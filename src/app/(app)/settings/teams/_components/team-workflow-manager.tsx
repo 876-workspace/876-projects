@@ -5,9 +5,11 @@ import type { WorkflowState } from '@876/projects/contracts'
 import { request } from '@/lib/client/request'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 const CATEGORIES = [
   { value: 'backlog', label: 'Backlog' },
@@ -54,6 +56,8 @@ export function TeamWorkflowManager({
   canManage: boolean
   loadError?: string | null
 }) {
+  const unsaved2 = useUnsavedChanges()
+  const unsaved = useUnsavedChanges()
   const [states, setStates] = useState(() =>
     sortStates(initialStates.filter((state) => !state.archivedAt))
   )
@@ -138,6 +142,7 @@ export function TeamWorkflowManager({
       color: draft.color,
     })
     if (result) {
+      unsaved2.markClean()
       setStates((current) => sortStates([...current, result]))
       setDraft({ ...draft, name: '' })
       setNotice(`Added ${result.name}.`)
@@ -154,6 +159,7 @@ export function TeamWorkflowManager({
       { name, color: editing.color }
     )
     if (result) {
+      unsaved.markClean()
       replaceState(result)
       setEditing(null)
     }
@@ -289,12 +295,10 @@ export function TeamWorkflowManager({
               <Button
                 type="button"
                 className="mt-3"
-                disabled={pending}
+                loading={pending}
                 onClick={customize}
               >
-                {pending
-                  ? 'Customizing...'
-                  : 'Customize workflow for this Team'}
+                Customize workflow for this Team
               </Button>
             ) : (
               <p className="text-fg-muted text-caption mt-1">
@@ -326,12 +330,14 @@ export function TeamWorkflowManager({
                   >
                     {editing?.id === state.id ? (
                       <form
+                        {...unsaved.formProps}
                         className="flex flex-wrap items-center gap-2"
                         onSubmit={(event) => {
                           event.preventDefault()
                           void saveEdit()
                         }}
                       >
+                        {unsaved.prompt}
                         <Input
                           aria-label={`Name for ${state.name}`}
                           value={editing.name}
@@ -351,14 +357,16 @@ export function TeamWorkflowManager({
                             })
                           }
                         />
-                        <Button type="submit" disabled={pending}>
+                        <ActionButton type="submit" busy={pending}>
                           Save
-                        </Button>
+                        </ActionButton>
                         <Button
                           type="button"
                           variant="ghost"
                           disabled={pending}
-                          onClick={() => setEditing(null)}
+                          onClick={() =>
+                            unsaved.requestLeave(() => setEditing(null))
+                          }
                         >
                           Cancel
                         </Button>
@@ -417,25 +425,26 @@ export function TeamWorkflowManager({
                           Edit
                         </Button>
                         {!state.isDefault ? (
-                          <Button
+                          <ActionButton
                             type="button"
                             variant="secondary"
-                            disabled={pending}
+                            busy={pending}
                             aria-label={`Set ${state.name} as default`}
                             onClick={() => setDefault(state)}
                           >
                             Set default
-                          </Button>
+                          </ActionButton>
                         ) : null}
-                        <Button
+                        <ActionButton
                           type="button"
                           variant="secondary"
-                          disabled={pending || states.length < 2}
+                          busy={pending}
+                          disabled={states.length < 2}
                           aria-label={`Archive ${state.name}`}
                           onClick={() => requestArchive(state)}
                         >
                           Archive
-                        </Button>
+                        </ActionButton>
                       </div>
                     ) : null}
                     {archiving?.id === state.id ? (
@@ -462,15 +471,16 @@ export function TeamWorkflowManager({
                           </NativeSelect>
                         </label>
                         <div className="mt-3 flex gap-2">
-                          <Button
+                          <ActionButton
                             type="button"
-                            disabled={pending || !archiving.replacementId}
+                            busy={pending}
+                            disabled={!archiving.replacementId}
                             onClick={() =>
                               archive(state, archiving.replacementId)
                             }
                           >
                             Archive and move Issues
-                          </Button>
+                          </ActionButton>
                           <Button
                             type="button"
                             variant="ghost"
@@ -491,12 +501,14 @@ export function TeamWorkflowManager({
 
         {canManage && states.length > 0 ? (
           <form
+            {...unsaved2.formProps}
             className="mt-4 flex flex-wrap items-end gap-3"
             onSubmit={(event) => {
               event.preventDefault()
               void addState()
             }}
           >
+            {unsaved2.prompt}
             <label className="text-fg text-caption flex min-w-48 flex-col gap-1.5 font-medium">
               State name
               <Input
@@ -535,9 +547,9 @@ export function TeamWorkflowManager({
                 }
               />
             </label>
-            <Button type="submit" disabled={pending}>
+            <ActionButton type="submit" busy={pending}>
               Add state
-            </Button>
+            </ActionButton>
           </form>
         ) : null}
       </CardContent>

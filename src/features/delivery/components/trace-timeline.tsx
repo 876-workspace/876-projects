@@ -61,8 +61,8 @@ export function TraceTimeline({
           />
           Failures only
         </label>
-        <Button type="submit" variant="secondary" disabled={pending}>
-          {pending ? 'Loading…' : 'Load events'}
+        <Button type="submit" variant="secondary" loading={pending}>
+          Load events
         </Button>
       </form>
       {error ? (

@@ -25,6 +25,7 @@ import {
 import { Callout } from '@/design-system/data/callout'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
+import { RecordSelect } from '@/features/pickers/record-select'
 
 type QuickCreateOptions = {
   teamId?: string | null
@@ -405,36 +406,32 @@ export function QuickCreateIssueHost({
                 </NativeSelect>
               </Field>
               <Field label="Assignee">
-                <NativeSelect
+                <RecordSelect
+                  kind="person"
                   aria-label="Assignee"
                   value={draft.assigneeUserId}
-                  onChange={(event) =>
-                    update('assigneeUserId', event.target.value)
-                  }
-                  className="w-full"
-                >
-                  <option value="">Unassigned</option>
-                  {(options?.members ?? []).map((member) => (
-                    <option key={member.userId} value={member.userId}>
-                      {member.label}
-                    </option>
-                  ))}
-                </NativeSelect>
+                  onValueChange={(next) => update('assigneeUserId', next)}
+                  options={(options?.members ?? []).map((item) => ({
+                    value: item.userId,
+                    name: item.label,
+                  }))}
+                  placeholder="Unassigned"
+                  clearLabel="Unassigned"
+                />
               </Field>
               <Field label="Project">
-                <NativeSelect
+                <RecordSelect
+                  kind="project"
                   aria-label="Project"
                   value={draft.projectId}
-                  onChange={(event) => update('projectId', event.target.value)}
-                  className="w-full"
-                >
-                  <option value="">No project</option>
-                  {(options?.projects ?? []).map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.name}
-                    </option>
-                  ))}
-                </NativeSelect>
+                  onValueChange={(next) => update('projectId', next)}
+                  options={(options?.projects ?? []).map((item) => ({
+                    value: item.id,
+                    name: item.name,
+                  }))}
+                  placeholder="No project"
+                  clearLabel="No project"
+                />
               </Field>
               <Field label="Due date">
                 <Input
@@ -495,12 +492,13 @@ export function QuickCreateIssueHost({
             >
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={!canSubmit}>
-              {saving
-                ? 'Creating…'
-                : draft.several
-                  ? 'Create issues'
-                  : 'Create issue'}
+            <Button
+              type="submit"
+              size="sm"
+              loading={saving}
+              disabled={!canSubmit}
+            >
+              {draft.several ? 'Create issues' : 'Create issue'}
             </Button>
           </DialogFooter>
         </form>

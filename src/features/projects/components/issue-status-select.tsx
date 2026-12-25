@@ -19,6 +19,7 @@ import {
 import { Label } from '@/design-system/forms/label'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Textarea } from '@/design-system/forms/textarea'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 
 export type IssueStatusOption = {
@@ -210,18 +211,17 @@ export function IssueStatusSelect({
                   placeholder="Explain why this state is changing"
                 />
                 <div className="flex items-center gap-2">
-                  <Button
+                  <ActionButton
                     type="button"
                     size="sm"
-                    disabled={
-                      pending || comment.trim() === '' || retryStatus === null
-                    }
+                    busy={pending}
+                    disabled={comment.trim() === '' || retryStatus === null}
                     onClick={() =>
                       retryStatus && void attemptMove(retryStatus, comment)
                     }
                   >
                     Retry with comment
-                  </Button>
+                  </ActionButton>
                   <Button
                     type="button"
                     size="sm"

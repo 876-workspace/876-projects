@@ -229,6 +229,7 @@ function AppAccessEntryPanel({
             <Button
               type="button"
               size="sm"
+              loading={roleSaving}
               disabled={!roleId || controlsDisabled || !onRoleChange}
               onClick={() => void changeRole(roleId)}
             >

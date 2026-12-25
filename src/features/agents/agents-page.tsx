@@ -53,6 +53,7 @@ import {
   MenuButton,
   type AppliedFilter,
 } from '@/design-system/overlays/filter-menu'
+import { Spinner } from '@/components/ui/components/spinner'
 
 export type AgentFilters = {
   state: 'live' | 'ended' | 'all'
@@ -591,8 +592,8 @@ export function AgentsPage({
                 ) : detail ? (
                   <SessionDetails session={detail} now={live.now} />
                 ) : (
-                  <p role="status" className="text-fg-muted text-sm">
-                    Loading agent session…
+                  <p className="text-fg-muted text-sm">
+                    <Spinner aria-label="Loading agent session" />
                   </p>
                 )}
               </CardContent>

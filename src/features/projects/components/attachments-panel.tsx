@@ -180,7 +180,7 @@ export function AttachmentsPanel({
                   type="button"
                   size="sm"
                   onClick={() => fileInput.current?.click()}
-                  disabled={uploading}
+                  loading={uploading}
                 >
                   Add file
                 </Button>
@@ -222,7 +222,7 @@ export function AttachmentsPanel({
                     variant="secondary"
                     size="sm"
                     aria-label={`Attach ${file.name}`}
-                    disabled={pendingFileId === file.fileId}
+                    loading={pendingFileId === file.fileId}
                     onClick={() => void linkExistingFile(file.fileId)}
                   >
                     Attach
@@ -278,7 +278,7 @@ export function AttachmentsPanel({
                         variant="secondary"
                         size="sm"
                         aria-label={`Remove ${row.name}`}
-                        disabled={pendingLinkId === row.linkId}
+                        loading={pendingLinkId === row.linkId}
                         onClick={() => void removeAttachment(row.linkId)}
                       >
                         Remove

@@ -14,6 +14,7 @@ import { NativeSelect } from '@/design-system/forms/native-select'
 import { Input } from '@/design-system/forms/input'
 import { PageTitle } from '@/design-system/layout/page'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export function OnboardingForm({
   existingOrgName,
@@ -22,6 +23,7 @@ export function OnboardingForm({
   existingOrgName?: string
   createNew?: boolean
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [name, setName] = useState('')
   const attempt = useRef<{ name: string; id: string } | null>(null)
@@ -62,8 +64,11 @@ export function OnboardingForm({
       return
     }
 
-    if (createNew) window.location.assign('/')
-    else {
+    if (createNew) {
+      unsaved.markClean()
+      window.location.assign('/')
+    } else {
+      unsaved.markClean()
       router.replace('/')
       router.refresh()
     }
@@ -79,9 +84,11 @@ export function OnboardingForm({
       }
     >
       <form
+        {...unsaved.formProps}
         onSubmit={handleSubmit}
         className="border-line bg-raised flex w-full flex-col gap-5 rounded-[18px] border p-6"
       >
+        {unsaved.prompt}
         <div>
           <PageTitle>
             {createNew
@@ -148,15 +155,14 @@ export function OnboardingForm({
         <Button
           type="submit"
           className="w-full"
-          disabled={submitting || (!existingOrgName && !name.trim())}
+          loading={submitting}
+          disabled={!existingOrgName && !name.trim()}
         >
-          {submitting
-            ? 'Setting up…'
-            : existingOrgName
-              ? 'Add 876 Projects'
-              : createNew
-                ? 'Create workspace'
-                : 'Continue'}
+          {existingOrgName
+            ? 'Add 876 Projects'
+            : createNew
+              ? 'Create workspace'
+              : 'Continue'}
         </Button>
         {createNew ? (
           <Link

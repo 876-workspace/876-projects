@@ -72,6 +72,18 @@ function find(
         ...args,
         where: { ...args.where, ...inProjects },
       })
+    case 'team':
+      return prisma.team.findMany({
+        ...args,
+        where: {
+          AND: [
+            args.where,
+            scope.teamIds ? { id: { in: [...scope.teamIds] } } : {},
+          ],
+          // A chip still names a team retired after it was chosen.
+          ...(search.ids ? {} : { retiredAt: null }),
+        },
+      })
     case 'task-list':
       return prisma.taskList.findMany({
         ...args,

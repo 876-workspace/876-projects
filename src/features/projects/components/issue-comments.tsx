@@ -46,6 +46,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/design-system/overlays/dialog'
+import { useDraftGuard } from '@/design-system/adaptive/form/use-draft-guard'
 
 type CommentResult = {
   data: Comment | null
@@ -147,6 +148,7 @@ export function IssueComments({
   const canSubmit = richMode
     ? !richDocFieldIsEmpty(fieldValue)
     : body.trim() !== ''
+  const unsaved = useDraftGuard(canSubmit)
 
   async function submit() {
     if (!canSubmit || pending) return
@@ -202,6 +204,7 @@ export function IssueComments({
       data-comment-links={preferences.commentLinks}
       data-comment-caret={preferences.commentCaret}
     >
+      {unsaved.prompt}
       <SectionHeader title="Comments" />
       <Card>
         <CardContent className="space-y-4">
@@ -300,9 +303,10 @@ export function IssueComments({
               <Button
                 type="button"
                 onClick={() => void submit()}
-                disabled={!canSubmit || pending}
+                loading={pending}
+                disabled={!canSubmit}
               >
-                {pending ? 'Adding comment…' : 'Add comment'}
+                Add comment
               </Button>
             </div>
           </section>
@@ -373,6 +377,9 @@ function CommentItem({
   const canSave = richEdit
     ? fieldValue !== null && !richDocFieldIsEmpty(fieldValue)
     : draft.trim() !== ''
+  const unsaved = useDraftGuard(
+    editing && (richEdit ? fieldValue !== null : draft !== comment.body)
+  )
 
   async function saveEdit() {
     if (!canSave || pending || !onUpdateComment) return
@@ -495,9 +502,9 @@ function CommentItem({
                     type="button"
                     onClick={() => void confirmDelete()}
                     className="bg-bad hover:bg-bad/90"
-                    disabled={pending}
+                    loading={pending}
                   >
-                    {pending ? 'Deleting…' : 'Delete'}
+                    Delete
                   </Button>
                 </DialogFooter>
               </DialogContent>
@@ -505,6 +512,7 @@ function CommentItem({
           ) : null}
         </div>
       </div>
+      {unsaved.prompt}
       {editing ? (
         <section
           aria-label="Edit comment"
@@ -561,10 +569,12 @@ function CommentItem({
             <Button
               type="button"
               variant="secondary"
-              onClick={() => {
-                setEditing(false)
-                setError(null)
-              }}
+              onClick={() =>
+                unsaved.requestLeave(() => {
+                  setEditing(false)
+                  setError(null)
+                })
+              }
               disabled={pending}
             >
               Cancel
@@ -572,9 +582,10 @@ function CommentItem({
             <Button
               type="button"
               onClick={() => void saveEdit()}
-              disabled={!canSave || pending}
+              loading={pending}
+              disabled={!canSave}
             >
-              {pending ? 'Saving…' : 'Save'}
+              Save
             </Button>
           </div>
         </section>

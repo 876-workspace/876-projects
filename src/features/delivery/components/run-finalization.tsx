@@ -19,7 +19,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/design-system/overlays/dialog'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export function RunFinalization({
   runId,
@@ -90,15 +92,15 @@ export function RunFinalization({
             <span className="text-small text-fg-muted">
               Generate a resume prompt for your agent
             </span>
-            <Button
+            <ActionButton
               type="button"
-              disabled={busy}
+              busy={busy}
               variant="secondary"
               size="sm"
               onClick={resume}
             >
               Resume
-            </Button>
+            </ActionButton>
           </div>
           {resumePrompt ? (
             <p className="bg-panel border-line rounded-control text-caption text-fg-body border p-3 select-all">
@@ -107,11 +109,13 @@ export function RunFinalization({
           ) : null}
         </div>
 
-        <form action={finalize} className="grid gap-4">
+        <GuardedForm action={finalize} className="grid gap-4">
           <label className="text-small text-fg flex flex-col gap-1.5 font-medium">
             Outcome
             <NativeSelect name="result" className="w-full">
-              <NativeSelectOption value="completed">Finalize</NativeSelectOption>
+              <NativeSelectOption value="completed">
+                Finalize
+              </NativeSelectOption>
               <NativeSelectOption value="partial">
                 Finalize with gaps
               </NativeSelectOption>
@@ -137,11 +141,7 @@ export function RunFinalization({
                   key={task.id}
                   className="text-small text-fg-body flex items-center gap-2"
                 >
-                  <input
-                    type="checkbox"
-                    name="completedTask"
-                    value={task.id}
-                  />
+                  <input type="checkbox" name="completedTask" value={task.id} />
                   <span>{task.title}</span>
                 </label>
               ))}
@@ -153,11 +153,11 @@ export function RunFinalization({
             </Callout>
           ) : null}
           <DialogFooter showCloseButton>
-            <Button type="submit" disabled={busy}>
-              {busy ? 'Finalizing…' : 'Record outcome'}
+            <Button type="submit" loading={busy}>
+              Record outcome
             </Button>
           </DialogFooter>
-        </form>
+        </GuardedForm>
       </DialogContent>
     </Dialog>
   )
@@ -194,11 +194,11 @@ export function RetryIssueLifecycle({
         type="button"
         variant="outline"
         size="sm"
-        disabled={busy}
+        loading={busy}
         title={message ?? undefined}
         onClick={retry}
       >
-        {busy ? 'Retrying…' : 'Retry Issue completion'}
+        Retry Issue completion
       </Button>
     </div>
   )

@@ -50,6 +50,7 @@ import {
 import { Callout } from '@/design-system/data/callout'
 import { Label } from '@/design-system/forms/label'
 import { Textarea } from '@/design-system/forms/textarea'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { Input } from '@/design-system/forms/input'
 import {
@@ -61,6 +62,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/design-system/overlays/dialog'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export interface ReleaseIssueSummary {
   id: string
@@ -243,6 +245,7 @@ export function ReleaseDetailView({
   canEditIssues?: boolean
   canManageRelease?: boolean
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [readinessOpen, setReadinessOpen] = useState(false)
   const [copiedVerify, setCopiedVerify] = useState(false)
@@ -395,6 +398,7 @@ export function ReleaseDetailView({
       setRollbackSuccess(
         `Rolled back ${resolvedUnitName} in ${rollbackEnv} from ${release.version} to ${rollbackTargetVersion}.`
       )
+      unsaved.markClean()
       router.refresh()
     } catch {
       setRollbackError('Could not reach the server to roll back.')
@@ -788,22 +792,20 @@ export function ReleaseDetailView({
               <Button
                 type="button"
                 size="sm"
-                disabled={savingNotes}
+                loading={savingNotes}
                 onClick={handleSaveNotes}
               >
-                {savingNotes ? 'Saving...' : 'Save notes'}
+                Save notes
               </Button>
               {canPublishReleases ? (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={approvingView === activeNoteTab}
+                  loading={approvingView === activeNoteTab}
                   onClick={() => handleApproveNotes(activeNoteTab)}
                 >
-                  {approvingView === activeNoteTab
-                    ? 'Approving...'
-                    : `Approve ${activeNoteTab} notes`}
+                  {`Approve ${activeNoteTab} notes`}
                 </Button>
               ) : null}
             </div>
@@ -1084,16 +1086,16 @@ export function ReleaseDetailView({
                       ) : null}
                     </div>
                     {canEditIssues ? (
-                      <Button
+                      <ActionButton
                         type="button"
                         variant="ghost"
                         size="sm"
-                        disabled={regressionBusy}
+                        busy={regressionBusy}
                         onClick={() => handleUnlinkRegression(ref)}
                       >
                         {/* TODO(guidance): Regression unlink button label has no copy in guidance/ui-copy.md. */}
                         Unlink
-                      </Button>
+                      </ActionButton>
                     ) : null}
                   </li>
                 )
@@ -1112,15 +1114,16 @@ export function ReleaseDetailView({
                   className="w-48"
                   disabled={regressionBusy}
                 />
-                <Button
+                <ActionButton
                   type="submit"
                   size="sm"
                   variant="secondary"
-                  disabled={regressionBusy || !regressionInput.trim()}
+                  busy={regressionBusy}
+                  disabled={!regressionInput.trim()}
                 >
                   {/* TODO(guidance): Regression link button label has no copy in guidance/ui-copy.md. */}
                   Add regression
-                </Button>
+                </ActionButton>
               </form>
             ) : null}
           </CardContent>
@@ -1157,9 +1160,20 @@ export function ReleaseDetailView({
         </CardContent>
       </Card>
 
-      <Dialog open={rollbackOpen} onOpenChange={setRollbackOpen}>
+      <Dialog
+        open={rollbackOpen}
+        onOpenChange={(open) => {
+          if (open) setRollbackOpen(true)
+          else unsaved.requestLeave(() => setRollbackOpen(false))
+        }}
+      >
         <DialogContent>
-          <form onSubmit={handleRollback} className="space-y-4">
+          <form
+            {...unsaved.formProps}
+            onSubmit={handleRollback}
+            className="space-y-4"
+          >
+            {unsaved.prompt}
             <DialogHeader>
               <DialogTitle>
                 {rollbackTargetVersion
@@ -1207,11 +1221,10 @@ export function ReleaseDetailView({
               </DialogClose>
               <Button
                 type="submit"
-                disabled={rollingBack || !rollbackReason.trim()}
+                loading={rollingBack}
+                disabled={!rollbackReason.trim()}
               >
-                {rollingBack
-                  ? 'Rolling back…'
-                  : `Roll back to ${rollbackTargetVersion ?? ''}`}
+                {`Roll back to ${rollbackTargetVersion ?? ''}`}
               </Button>
             </DialogFooter>
           </form>

@@ -10,6 +10,7 @@ import { customModuleStatusesClient } from '@/lib/client'
 import { ProjectsStatusEditor } from './status-editor.js'
 import { Callout } from '@/design-system/data/callout'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type StatusCategory = 'open' | 'in-progress' | 'done'
 
@@ -20,6 +21,7 @@ export function CustomModuleStatusesForm({
   moduleId: string
   initial: readonly CustomModuleStatus[]
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<ClientAppError | null>(null)
@@ -52,11 +54,17 @@ export function CustomModuleStatusesForm({
       return
     }
     setSaved(true)
+    unsaved.markClean()
     router.refresh()
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-5">
+    <form
+      {...unsaved.formProps}
+      onSubmit={onSubmit}
+      className="flex max-w-2xl flex-col gap-5"
+    >
+      {unsaved.prompt}
       {error ? (
         <Callout tone="negative" role="alert" label="Statuses not saved">
           {error.message}
@@ -78,8 +86,8 @@ export function CustomModuleStatusesForm({
           }))}
       />
       <div>
-        <Button type="submit" disabled={pending}>
-          {pending ? 'Saving…' : 'Save statuses'}
+        <Button type="submit" loading={pending}>
+          Save statuses
         </Button>
       </div>
     </form>

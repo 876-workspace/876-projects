@@ -55,6 +55,7 @@ import { FormRow } from '@/design-system/forms/form-row'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Input } from '@/design-system/forms/input'
 import { Textarea } from '@/design-system/forms/textarea'
+import { RecordSelect } from '@/features/pickers/record-select'
 
 type MemberOption = { userId: string; label: string }
 
@@ -807,49 +808,58 @@ function IssueForm({
           </ul>
         ) : null}
         <FormRow label="Project" htmlFor="project">
-          <NativeSelect
+          <RecordSelect
+            kind="project"
             id="project"
             disabled={unavailableFields.has('projectId')}
             value={projectId}
-            onChange={(event) => {
-              setProjectId(event.target.value)
+            onValueChange={(next) => {
+              setProjectId(next)
               setCycleId('')
               setParentIssueId('')
             }}
-            className="w-full"
-          >
-            <option value="">No project</option>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </NativeSelect>
+            options={projects.map((item) => ({
+              value: item.id,
+              name: item.name,
+            }))}
+            placeholder="No project"
+            clearLabel="No project"
+          />
         </FormRow>
         {!editing || teams.length > 0 ? (
           <FormRow label="Owning Team" htmlFor="issue-team">
-            <NativeSelect
+            <RecordSelect
+              kind="team"
               id="issue-team"
               disabled={unavailableFields.has('teamId')}
               value={teamId}
-              onChange={(event) => changeTeam(event.target.value)}
-              className="w-full"
-            >
-              {!issue?.teamId ? (
-                <option value="">
-                  {editing ? 'Leave unassigned' : 'Use the Project lead Team'}
-                </option>
-              ) : !teams.some((team) => team.id === issue.teamId) ? (
-                <option value={issue.teamId}>
-                  Current Team ({issue.teamId})
-                </option>
-              ) : null}
-              {teams.map((team) => (
-                <option key={team.id} value={team.id}>
-                  {team.name} ({team.key})
-                </option>
-              ))}
-            </NativeSelect>
+              onValueChange={(next) => changeTeam(next)}
+              options={[
+                ...(issue?.teamId &&
+                !teams.some((team) => team.id === issue.teamId)
+                  ? [
+                      {
+                        value: issue.teamId,
+                        name: `Current Team (${issue.teamId})`,
+                      },
+                    ]
+                  : []),
+                ...teams.map((team) => ({
+                  value: team.id,
+                  name: `${team.name} (${team.key})`,
+                })),
+              ]}
+              placeholder={
+                editing ? 'Leave unassigned' : 'Use the Project lead Team'
+              }
+              clearLabel={
+                issue?.teamId
+                  ? undefined
+                  : editing
+                    ? 'Leave unassigned'
+                    : 'Use the Project lead Team'
+              }
+            />
             <p className="text-fg-muted text-caption mt-1">
               {editing
                 ? 'Moving an Issue keeps its identifier and requires the destination Team to be attached to this Project. Issues with parent or child Issues must move as a subtree.'
@@ -892,20 +902,24 @@ function IssueForm({
           </NativeSelect>
         </FormRow>
         <FormRow label="Cycle" htmlFor="cycle">
-          <NativeSelect
+          <RecordSelect
+            kind="cycle"
             id="cycle"
             disabled={unavailableFields.has('cycleId')}
             value={cycleId}
-            onChange={(event) => setCycleId(event.target.value)}
-            className="w-full"
-          >
-            <option value="">No cycle</option>
-            {availableCycles.map((cycle) => (
-              <option key={cycle.id} value={cycle.id}>
-                {cycle.name}
-              </option>
-            ))}
-          </NativeSelect>
+            onValueChange={(next) => setCycleId(next)}
+            options={availableCycles.map((item) => ({
+              value: item.id,
+              name: item.name,
+            }))}
+            placeholder="No cycle"
+            clearLabel="No cycle"
+            projectId={projectId || undefined}
+            offers={(id) =>
+              !cycles.some((cycle) => cycle.id === id) ||
+              availableCycles.some((cycle) => cycle.id === id)
+            }
+          />
         </FormRow>
         <FormRow label="Parent" htmlFor="parent">
           <NativeSelect
@@ -944,7 +958,6 @@ function IssueForm({
         <FormActions
           onCancel={() => unsaved.requestLeave(() => router.back())}
           submitLabel={editing ? 'Save changes' : 'Create issue'}
-          pendingLabel={editing ? 'Saving…' : 'Creating…'}
           pending={pending}
         />
       </form>
@@ -996,49 +1009,60 @@ function IssueForm({
         />
       </FormRow>
       <FormRow label="Project" htmlFor="project">
-        <NativeSelect
+        <RecordSelect
+          kind="project"
           id="project"
           disabled={unavailableFields.has('projectId')}
           value={projectId}
-          onChange={(event) => {
-            setProjectId(event.target.value)
+          onValueChange={(next) => {
+            setProjectId(next)
             setGoalId('')
             setTaskListId('')
             setCycleId('')
             setParentIssueId('')
           }}
-          className="w-full"
-        >
-          <option value="">No project</option>
-          {projects.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.name}
-            </option>
-          ))}
-        </NativeSelect>
+          options={projects.map((item) => ({
+            value: item.id,
+            name: item.name,
+          }))}
+          placeholder="No project"
+          clearLabel="No project"
+        />
       </FormRow>
       {editing && teams.length > 0 ? (
         <FormRow label="Owning Team" htmlFor="issue-team">
-          <NativeSelect
+          <RecordSelect
+            kind="team"
             id="issue-team"
             disabled={unavailableFields.has('teamId')}
             value={teamId}
-            onChange={(event) => changeTeam(event.target.value)}
-            className="w-full"
-          >
-            {!issue?.teamId ? (
-              <option value="">Leave unassigned</option>
-            ) : !teams.some((team) => team.id === issue.teamId) ? (
-              <option value={issue.teamId}>
-                Current Team ({issue.teamId})
-              </option>
-            ) : null}
-            {teams.map((team) => (
-              <option key={team.id} value={team.id}>
-                {team.name} ({team.key})
-              </option>
-            ))}
-          </NativeSelect>
+            onValueChange={(next) => changeTeam(next)}
+            options={[
+              ...(issue?.teamId &&
+              !teams.some((team) => team.id === issue.teamId)
+                ? [
+                    {
+                      value: issue.teamId,
+                      name: `Current Team (${issue.teamId})`,
+                    },
+                  ]
+                : []),
+              ...teams.map((team) => ({
+                value: team.id,
+                name: `${team.name} (${team.key})`,
+              })),
+            ]}
+            placeholder={
+              editing ? 'Leave unassigned' : 'Use the Project lead Team'
+            }
+            clearLabel={
+              issue?.teamId
+                ? undefined
+                : editing
+                  ? 'Leave unassigned'
+                  : 'Use the Project lead Team'
+            }
+          />
         </FormRow>
       ) : null}
       <FormRow label="Type" htmlFor="type">
@@ -1090,20 +1114,20 @@ function IssueForm({
         </NativeSelect>
       </FormRow>
       <FormRow label="Goal" htmlFor="goal">
-        <NativeSelect
+        <RecordSelect
+          kind="goal"
           id="goal"
           disabled={!projectId || unavailableFields.has('goalId')}
           value={goalId}
-          onChange={(event) => setGoalId(event.target.value)}
-          className="w-full"
-        >
-          <option value="">No goal</option>
-          {availableGoals.map((goal) => (
-            <option key={goal.id} value={goal.id}>
-              {goal.name}
-            </option>
-          ))}
-        </NativeSelect>
+          onValueChange={(next) => setGoalId(next)}
+          options={availableGoals.map((item) => ({
+            value: item.id,
+            name: item.name,
+          }))}
+          placeholder="No goal"
+          clearLabel="No goal"
+          projectId={projectId}
+        />
       </FormRow>
       <FormRow label="Task list" htmlFor="task-list">
         <NativeSelect
@@ -1122,40 +1146,42 @@ function IssueForm({
         </NativeSelect>
       </FormRow>
       <FormRow label="Cycle" htmlFor="cycle">
-        <NativeSelect
+        <RecordSelect
+          kind="cycle"
           id="cycle"
           disabled={unavailableFields.has('cycleId')}
           value={cycleId}
-          onChange={(event) => setCycleId(event.target.value)}
-          className="w-full"
-        >
-          <option value="">No cycle</option>
-          {availableCycles.map((cycle) => (
-            <option key={cycle.id} value={cycle.id}>
-              {cycle.name}
-            </option>
-          ))}
-        </NativeSelect>
+          onValueChange={(next) => setCycleId(next)}
+          options={availableCycles.map((item) => ({
+            value: item.id,
+            name: item.name,
+          }))}
+          placeholder="No cycle"
+          clearLabel="No cycle"
+          projectId={projectId || undefined}
+          offers={(id) =>
+            !cycles.some((cycle) => cycle.id === id) ||
+            availableCycles.some((cycle) => cycle.id === id)
+          }
+        />
       </FormRow>
       {typeKey === 'bug' && (
         // TODO(guidance): "Introduced in" form row label has no copy in guidance/ui-copy.md.
         <FormRow label="Introduced in" htmlFor="introduced-in-release">
-          <NativeSelect
+          <RecordSelect
+            kind="release"
             id="introduced-in-release"
             disabled={unavailableFields.has('introducedInReleaseId')}
             value={introducedInReleaseId}
-            onChange={(event) => setIntroducedInReleaseId(event.target.value)}
-            className="w-full"
-          >
-            <option value="">None</option>
-            {releases.map((release) => (
-              <option key={release.id} value={release.id}>
-                {release.version
-                  ? `${release.name} (${release.version})`
-                  : release.name}
-              </option>
-            ))}
-          </NativeSelect>
+            onValueChange={(next) => setIntroducedInReleaseId(next)}
+            options={releases.map((item) => ({
+              value: item.id,
+              name: item.version ? `${item.name} (${item.version})` : item.name,
+            }))}
+            placeholder="None"
+            clearLabel="None"
+            projectId={projectId}
+          />
         </FormRow>
       )}
       <FormRow label="Priority" htmlFor="priority">
@@ -1177,20 +1203,19 @@ function IssueForm({
         </NativeSelect>
       </FormRow>
       <FormRow label="Assignee" htmlFor="assignee">
-        <NativeSelect
+        <RecordSelect
+          kind="person"
           id="assignee"
           disabled={unavailableFields.has('assigneeUserId')}
           value={assigneeUserId}
-          onChange={(event) => setAssigneeUserId(event.target.value)}
-          className="w-full"
-        >
-          <option value="">Unassigned</option>
-          {members.map((member) => (
-            <option key={member.userId} value={member.userId}>
-              {member.label}
-            </option>
-          ))}
-        </NativeSelect>
+          onValueChange={(next) => setAssigneeUserId(next)}
+          options={members.map((item) => ({
+            value: item.userId,
+            name: item.label,
+          }))}
+          placeholder="Unassigned"
+          clearLabel="Unassigned"
+        />
       </FormRow>
       <FormRow label="Parent" htmlFor="parent">
         <NativeSelect
@@ -1293,7 +1318,6 @@ function IssueForm({
       <FormActions
         onCancel={() => unsaved.requestLeave(() => router.back())}
         submitLabel={editing ? 'Save changes' : 'Create issue'}
-        pendingLabel={editing ? 'Saving…' : 'Creating…'}
         pending={pending}
         disabled={!title.trim()}
       />

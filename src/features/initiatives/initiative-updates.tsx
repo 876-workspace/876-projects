@@ -1,6 +1,9 @@
 'use client'
 
-import { UpdateChangeFactsPanel, UpdateChangePreview } from '@/features/projects/overview/update-change-facts'
+import {
+  UpdateChangeFactsPanel,
+  UpdateChangePreview,
+} from '@/features/projects/overview/update-change-facts'
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -15,10 +18,13 @@ import {
   initiativeHealthTone,
   progressText,
 } from './initiative-display'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { Callout } from '@/design-system/data/callout'
 import { Textarea } from '@/design-system/forms/textarea'
 import { NativeSelect } from '@/design-system/forms/native-select'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
+import { useDraftGuard } from '@/design-system/adaptive/form/use-draft-guard'
 
 type Health = 'on-track' | 'at-risk' | 'off-track'
 const HEALTHS: Health[] = ['on-track', 'at-risk', 'off-track']
@@ -72,6 +78,7 @@ function Comments({
   const [body, setBody] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const unsaved = useDraftGuard(body.trim() !== '')
   const url = `/api/initiatives/${encodeURIComponent(initiativeId)}/updates/${encodeURIComponent(updateId)}/comments`
 
   async function load() {
@@ -147,6 +154,7 @@ function Comments({
             setBody('')
           }}
         >
+          {unsaved.prompt}
           <label className="flex flex-col gap-1">
             <span className="text-fg-muted text-caption">Add a comment</span>
             <Textarea
@@ -155,13 +163,14 @@ function Comments({
               onChange={(e) => setBody(e.target.value)}
             />
           </label>
-          <Button
+          <ActionButton
             type="submit"
-            disabled={pending || !body.trim()}
+            busy={pending}
+            disabled={!body.trim()}
             className="min-h-11 self-start"
           >
             Comment
-          </Button>
+          </ActionButton>
         </form>
       ) : null}
     </div>
@@ -185,6 +194,7 @@ export function InitiativeUpdates({
   people: Readonly<Record<string, string>>
   canEdit: boolean
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [health, setHealth] = useState<Health>('on-track')
   const [body, setBody] = useState('')
@@ -205,6 +215,7 @@ export function InitiativeUpdates({
       setError(result.error.message)
       return false
     }
+    unsaved.markClean()
     router.refresh()
     return true
   }
@@ -232,21 +243,23 @@ export function InitiativeUpdates({
           {update.body}
         </p>
       ) : null}
-      {isDraft
-        ? canEdit && <UpdateChangePreview endpoint={`${base}/change-preview`} />
-        : <UpdateChangeFactsPanel facts={update.changeFacts} />}
+      {isDraft ? (
+        canEdit && <UpdateChangePreview endpoint={`${base}/change-preview`} />
+      ) : (
+        <UpdateChangeFactsPanel facts={update.changeFacts} />
+      )}
       {isDraft ? (
         canEdit ? (
-          <Button
+          <ActionButton
             type="button"
             className="min-h-11 self-start"
-            disabled={pending}
+            busy={pending}
             onClick={() =>
               void run(`${base}/${encodeURIComponent(update.id)}/publish`)
             }
           >
             Publish
-          </Button>
+          </ActionButton>
         ) : null
       ) : (
         <Comments
@@ -269,6 +282,7 @@ export function InitiativeUpdates({
       ) : null}
       {canEdit ? (
         <form
+          {...unsaved.formProps}
           className="flex flex-col gap-2"
           onSubmit={async (event) => {
             event.preventDefault()
@@ -276,6 +290,7 @@ export function InitiativeUpdates({
               setBody('')
           }}
         >
+          {unsaved.prompt}
           <label className="flex flex-col gap-1">
             <span className="text-fg-muted text-caption">Health</span>
             <NativeSelect
@@ -298,13 +313,13 @@ export function InitiativeUpdates({
             />
           </label>
           <UpdateChangePreview endpoint={`${base}/change-preview`} />
-          <Button
+          <ActionButton
             type="submit"
-            disabled={pending}
+            busy={pending}
             className="min-h-11 self-start"
           >
             Post update
-          </Button>
+          </ActionButton>
         </form>
       ) : null}
       {canEdit && drafts.length > 0 ? (

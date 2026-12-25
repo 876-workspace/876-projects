@@ -145,7 +145,7 @@ describe('DecisionBlock', () => {
     fireEvent.click(optB)
 
     expect(optB).toBeChecked()
-    expect(screen.getByText('Saving…')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Saving')
 
     resolveCreate({
       data: {

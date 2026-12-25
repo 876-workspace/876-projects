@@ -6,9 +6,10 @@ import {
   type IssueRetentionPolicy,
   type IssueRetentionPreview,
 } from '@876/projects/contracts'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Input } from '@/design-system/forms/input'
 import { request } from '@/lib/client/request'
+import { Spinner } from '@/components/ui/components/spinner'
 
 export function TeamIssueRetention({ teamId }: { teamId: string }) {
   const route = `/api/teams/${encodeURIComponent(teamId)}/issue-retention`
@@ -136,34 +137,35 @@ export function TeamIssueRetention({ teamId }: { teamId: string }) {
             />
           </label>
           <div className="flex flex-wrap gap-2">
-            <Button
+            <ActionButton
               type="button"
               variant="outline"
-              disabled={working || !result.success}
+              busy={working}
+              disabled={!result.success}
               onClick={review}
             >
               Preview eligible Issues
-            </Button>
+            </ActionButton>
             {preview && result.success && result.data === preview.days ? (
-              <Button
+              <ActionButton
                 type="button"
-                disabled={working}
+                busy={working}
                 onClick={() => save(preview.days)}
               >
                 {policy.days == null
                   ? 'Enable automatic archiving'
                   : 'Save retention policy'}
-              </Button>
+              </ActionButton>
             ) : null}
             {policy.days != null ? (
-              <Button
+              <ActionButton
                 type="button"
                 variant="ghost"
-                disabled={working}
+                busy={working}
                 onClick={() => save(null)}
               >
                 Turn off
-              </Button>
+              </ActionButton>
             ) : null}
           </div>
           {preview ? (
@@ -176,7 +178,9 @@ export function TeamIssueRetention({ teamId }: { teamId: string }) {
           ) : null}
         </>
       ) : !error ? (
-        <p role="status">Loading retention policy…</p>
+        <p>
+          <Spinner aria-label="Loading retention policy" />
+        </p>
       ) : null}
     </section>
   )

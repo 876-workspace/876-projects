@@ -22,9 +22,11 @@ const querySchema = z.object({
     'release',
     'task-list',
     'issue',
+    'team',
   ]),
   q: z.string().trim().max(200).optional(),
   cursor: id.optional(),
+  projectId: id.optional(),
   ids: z
     .string()
     .transform((value) => value.split(',').filter(Boolean))

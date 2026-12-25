@@ -4,6 +4,7 @@ import { useId, useState } from 'react'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { deliveryClient } from '@/lib/client/delivery'
 import type { PresenceExecution } from './types'
+import { Button } from '@/design-system/primitives/button'
 
 /** A model another agent on this card has run on, offered for a retry. */
 export type RetryModel = {
@@ -198,18 +199,17 @@ function RetryControl({
               ))}
             </NativeSelect>
           </label>
-          <button
+          <Button
+            variant={null}
+            size={null}
+            loading={state.kind === 'busy'}
             type="button"
             onClick={retry}
-            disabled={state.kind === 'busy'}
+
             className={ROW_BUTTON}
           >
-            {state.kind === 'busy'
-              ? 'Retrying…'
-              : remaining === 1
-                ? 'Start retry'
-                : `Retry ${remaining}`}
-          </button>
+            {remaining === 1 ? 'Start retry' : `Retry ${remaining}`}
+          </Button>
           <button
             type="button"
             onClick={() => {

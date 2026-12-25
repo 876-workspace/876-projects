@@ -21,6 +21,7 @@ import { issuesHref } from '@/features/projects/issues/issue-links'
 import { request } from '@/lib/client/request'
 import { cn } from '@/lib/utils'
 import { RecentlyCompletedRow } from './recently-completed-row'
+import { Spinner } from '@/components/ui/components/spinner'
 
 function plural(count: number, noun: string) {
   return `${count} ${count === 1 ? noun : `${noun}s`}`
@@ -203,8 +204,8 @@ export function RecentlyCompletedCard({
         {countLabel}
       </p>
       {pending ? (
-        <p role="status" className="text-fg-muted text-xs">
-          Loading view…
+        <p className="text-fg-muted text-xs">
+          <Spinner aria-label="Loading view" />
         </p>
       ) : null}
       {error ? (

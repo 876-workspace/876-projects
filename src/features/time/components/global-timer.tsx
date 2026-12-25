@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Clock } from '@/components/ui/icons'
 import { Overlay } from '@/design-system/adaptive/overlay/overlay'
 import { useIsCompact } from '@/design-system/adaptive/environment/use-size-class'
 import { Button } from '@/design-system/primitives/button'
-import { NativeSelect } from '@/design-system/forms/native-select'
 import {
   Popover,
   PopoverContent,
@@ -22,6 +22,8 @@ import {
   type IssueTimerTarget,
 } from './issue-timer-trigger.js'
 import { TimerControl, type RunningTimer } from '../ui/timer-control.js'
+import { Spinner } from '@/components/ui/components/spinner'
+import { RecordSelect } from '@/features/pickers/record-select'
 
 type TimerState = RunningTimer | null | undefined
 const LONG_RUNNING_SECONDS = 4 * 60 * 60
@@ -174,7 +176,9 @@ export function GlobalTimer() {
       {error ? <p role="alert">{error}</p> : null}
       {reloading || timer === undefined || (timer === null && !options) ? (
         !error ? (
-          <p role="status">Loading timer…</p>
+          <p>
+            <Spinner aria-label="Loading timer" />
+          </p>
         ) : null
       ) : timer ? (
         <fieldset disabled={pending}>
@@ -187,41 +191,41 @@ export function GlobalTimer() {
           />
         </fieldset>
       ) : options?.length ? (
-        <fieldset disabled={pending} className="space-y-2">
+        <div className="space-y-2">
           <label className="block text-sm" htmlFor="global-timer-project">
             Project
           </label>
-          <NativeSelect
+          <RecordSelect
+            kind="project"
             id="global-timer-project"
+            disabled={pending}
             value={selectedProject}
-            onChange={(event) => {
+            onValueChange={(next) => {
               setIssueTarget(null)
-              setProject(event.target.value)
+              setProject(next)
             }}
-          >
-            {!selectedProject ? (
-              <option value="">Choose a project</option>
-            ) : null}
-            {options.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </NativeSelect>
+            options={options.map((item) => ({
+              value: item.id,
+              name: item.name,
+            }))}
+            placeholder="Choose a project"
+          />
           {issueTarget ? (
             <p className="text-sm">Issue: {issueTarget.issueIdentifier}</p>
           ) : null}
-          <Button
+          <ActionButton
             size="sm"
+            busy={pending}
             disabled={!selectedProject}
             onClick={() => void mutate('start')}
           >
             Start timer
-          </Button>
+          </ActionButton>
           <p className="text-sm">Log a duration ending now</p>
           <div className="flex flex-wrap gap-1">
             {([15, 30, 60] as const).map((minutes) => (
-              <Button
+              <ActionButton
+                busy={pending}
                 key={minutes}
                 size="sm"
                 variant="outline"
@@ -229,10 +233,10 @@ export function GlobalTimer() {
                 onClick={() => void mutate(minutes)}
               >
                 Log {minutes} min
-              </Button>
+              </ActionButton>
             ))}
           </div>
-        </fieldset>
+        </div>
       ) : (
         <p>No projects available for time tracking.</p>
       )}

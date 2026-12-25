@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/design-system/overlays/dialog'
+import { useDraftGuard } from '@/design-system/adaptive/form/use-draft-guard'
 import { Callout } from '@/design-system/data/callout'
 import { Button } from '@/design-system/primitives/button'
 
@@ -44,7 +45,16 @@ export function AppliesToPicker({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const scope = (ids: readonly string[]) => JSON.stringify([...ids].sort())
+  const unsaved = useDraftGuard(
+    rule !== null &&
+      (scope(selectedProjects) !== scope(rule?.projectIds ?? []) ||
+        scope(selectedRepositories) !== scope(rule?.repositoryIds ?? []))
+  )
+
   if (!rule) return null
+
+  const close = () => unsaved.requestLeave(() => onOpenChange(false))
 
   function toggleId(list: string[], id: string): string[] {
     return list.includes(id)
@@ -75,6 +85,7 @@ export function AppliesToPicker({
       }
 
       onSaved(rule.id, selectedProjects, selectedRepositories)
+      unsaved.markClean()
       onOpenChange(false)
       router.refresh()
     } catch {
@@ -85,8 +96,9 @@ export function AppliesToPicker({
   }
 
   return (
-    <Dialog open onOpenChange={onOpenChange}>
+    <Dialog open onOpenChange={(open) => (open ? undefined : close())}>
       <DialogContent className="sm:max-w-lg">
+        {unsaved.prompt}
         <DialogHeader>
           <DialogTitle>Applies to — {rule.title}</DialogTitle>
           <DialogDescription>
@@ -180,15 +192,11 @@ export function AppliesToPicker({
         </div>
 
         <DialogFooter>
-          <Button
-            variant="secondary"
-            onClick={() => onOpenChange(false)}
-            disabled={saving}
-          >
+          <Button variant="secondary" onClick={close} disabled={saving}>
             Cancel
           </Button>
-          <Button onClick={handleSave} disabled={saving}>
-            {saving ? 'Saving…' : 'Save'}
+          <Button onClick={handleSave} loading={saving}>
+            Save
           </Button>
         </DialogFooter>
       </DialogContent>

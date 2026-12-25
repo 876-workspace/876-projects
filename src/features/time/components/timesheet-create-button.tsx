@@ -61,10 +61,10 @@ export function TimesheetCreateButton({ period }: { period: TimePeriod }) {
         type="button"
         size="sm"
         variant="outline"
-        disabled={pending}
+        loading={pending}
         onClick={create}
       >
-        {pending ? 'Creating…' : 'Create timesheet'}
+        Create timesheet
       </Button>
     </div>
   )

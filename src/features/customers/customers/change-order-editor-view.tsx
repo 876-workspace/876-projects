@@ -42,6 +42,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/design-system/data/table'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export type ChangeOrderEditorViewProps = {
   changeOrder: ChangeOrderDto
@@ -286,7 +287,7 @@ export function ChangeOrderEditorView({
         </div>
 
         {editable ? (
-          <form
+          <GuardedForm
             action={onUpdateChangeOrder}
             data-testid="update-change-order-form"
             className="space-y-3 border-t pt-3"
@@ -404,7 +405,7 @@ export function ChangeOrderEditorView({
             <button type="submit" className={PRIMARY_BUTTON_CLASS}>
               Save change order draft
             </button>
-          </form>
+          </GuardedForm>
         ) : (
           <p
             className="text-muted-foreground text-xs"
@@ -547,7 +548,7 @@ export function ChangeOrderEditorView({
         )}
 
         {editable ? (
-          <form
+          <GuardedForm
             action={onLinkIssues}
             data-testid="link-change-order-issues-form"
             className="flex flex-wrap items-end gap-2 border-t pt-3"
@@ -573,7 +574,7 @@ export function ChangeOrderEditorView({
             <button type="submit" className={SECONDARY_BUTTON_CLASS}>
               Link issues
             </button>
-          </form>
+          </GuardedForm>
         ) : null}
 
         {changeOrder.clientRequestIds.length > 0 ? (
@@ -643,7 +644,7 @@ export function ChangeOrderEditorView({
         ) : null}
 
         {editable ? (
-          <form
+          <GuardedForm
             action={onCreateQuote}
             data-testid="create-change-order-quote-form"
             className="space-y-3"
@@ -748,7 +749,7 @@ export function ChangeOrderEditorView({
                 ? 'Replace Billing quote'
                 : 'Create Billing quote'}
             </button>
-          </form>
+          </GuardedForm>
         ) : null}
       </section>
 
@@ -810,7 +811,7 @@ export function ChangeOrderEditorView({
             </ul>
           )}
 
-          <form
+          <GuardedForm
             action={onRequestApproval}
             data-testid="request-change-order-approval-form"
             className="flex flex-wrap items-end gap-2 border-t pt-3"
@@ -851,7 +852,7 @@ export function ChangeOrderEditorView({
             <button type="submit" className={SECONDARY_BUTTON_CLASS}>
               Request approval
             </button>
-          </form>
+          </GuardedForm>
         </section>
 
         <section
@@ -877,7 +878,7 @@ export function ChangeOrderEditorView({
               .
             </p>
           ) : promotable ? (
-            <form
+            <GuardedForm
               action={onPromoteToBaseline}
               data-testid="promote-change-order-form"
               className="space-y-3"
@@ -920,7 +921,7 @@ export function ChangeOrderEditorView({
               <button type="submit" className={PRIMARY_BUTTON_CLASS}>
                 Promote to next Scope Baseline
               </button>
-            </form>
+            </GuardedForm>
           ) : (
             <p className="text-muted-foreground text-xs">
               Approve this change order before promoting it to the next Scope

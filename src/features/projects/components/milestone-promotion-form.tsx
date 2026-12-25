@@ -7,10 +7,11 @@ import {
   type PromotionPreview,
   type PromotionReceipt,
 } from '@876/projects/contracts'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Input } from '@/design-system/forms/input'
 import { Textarea } from '@/design-system/forms/textarea'
 import { request } from '@/lib/client/request'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 const dateField = (value: number | null) =>
   value === null ? '' : new Date(value * 1000).toISOString().slice(0, 10)
@@ -22,6 +23,7 @@ export function MilestonePromotionForm({
 }: {
   preview: PromotionPreview
 }) {
+  const unsaved = useUnsavedChanges()
   const [name, setName] = useState(preview.sourceGoal.name.slice(0, 120))
   const [projectKey, setProjectKey] = useState('')
   const [description, setDescription] = useState(preview.description ?? '')
@@ -72,7 +74,10 @@ export function MilestonePromotionForm({
         setError(
           result.error?.message ?? 'The promotion could not be completed.'
         )
-      else setReceipt(result.data)
+      else {
+        unsaved.markClean()
+        setReceipt(result.data)
+      }
     } catch {
       setError(
         'The promotion could not be completed. You can check the existing promotion before retrying.'
@@ -124,14 +129,14 @@ export function MilestonePromotionForm({
           ))}
         </ul>
         {remaining.length ? (
-          <Button
+          <ActionButton
             type="button"
             variant="outline"
-            disabled={saving}
+            busy={saving}
             onClick={() => submit(true)}
           >
             Retry pending moves
-          </Button>
+          </ActionButton>
         ) : null}
         {error ? <p role="alert">{error}</p> : null}
       </section>
@@ -140,12 +145,14 @@ export function MilestonePromotionForm({
 
   return (
     <form
+      {...unsaved.formProps}
       className="max-w-3xl space-y-4"
       onSubmit={(event) => {
         event.preventDefault()
         void submit(false)
       }}
     >
+      {unsaved.prompt}
       <p>
         The original milestone stays in{' '}
         <strong>{preview.sourceProject.name}</strong>. The new Project keeps the
@@ -293,9 +300,9 @@ export function MilestonePromotionForm({
       </label>
       {error ? <p role="alert">{error}</p> : null}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={saving || !approved}>
+        <ActionButton type="submit" busy={saving} disabled={!approved}>
           Confirm create Project
-        </Button>
+        </ActionButton>
         <Link
           href={`/goals/${encodeURIComponent(preview.sourceGoal.id)}`}
           className="underline"

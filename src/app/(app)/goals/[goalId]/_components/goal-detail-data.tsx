@@ -25,6 +25,7 @@ import { GOAL_LOWER } from '@/lib/goal-term'
 import { listGoalCommentVisibility } from '@/lib/visibility'
 import { loadGoal, loadProject } from '@/lib/records/loaders'
 import { Callout } from '@/design-system/data/callout'
+import { Spinner } from '@/components/ui/components/spinner'
 
 export async function GoalDetailData({
   orgId,
@@ -229,7 +230,11 @@ export async function GoalDetailData({
           Linked plans
         </h2>
         <Suspense
-          fallback={<p className="text-fg-muted text-small">Loading plans…</p>}
+          fallback={
+            <p className="text-fg-muted text-small">
+              <Spinner aria-label="Loading plans" />
+            </p>
+          }
         >
           <PlansData
             orgId={orgId}
@@ -254,7 +259,9 @@ export async function GoalDetailData({
 
       <Suspense
         fallback={
-          <p className="text-fg-muted text-small">Loading attachments…</p>
+          <p className="text-fg-muted text-small">
+            <Spinner aria-label="Loading attachments" />
+          </p>
         }
       >
         <AttachmentsData

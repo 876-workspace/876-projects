@@ -14,6 +14,7 @@ import { FormRow } from '@/design-system/forms/form-row'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { request } from '@/lib/client/request'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export function WorkspaceIdentityForm({
   initial,
@@ -22,6 +23,7 @@ export function WorkspaceIdentityForm({
   initial: WorkspaceIdentity | null
   defaultName: string
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [value, setValue] = useState<WorkspaceIdentity>(
     initial ?? {
@@ -65,6 +67,7 @@ export function WorkspaceIdentityForm({
       setValue(result.data.identity)
       setSaved(result.data.identity)
       setMessage('Workspace identity saved.')
+      unsaved.markClean()
       router.refresh()
     } catch {
       setError('Workspace identity could not be saved.')
@@ -74,10 +77,12 @@ export function WorkspaceIdentityForm({
   }
   return (
     <form
+      {...unsaved.formProps}
       onSubmit={save}
       className="max-w-lg space-y-5"
       aria-label="Workspace identity"
     >
+      {unsaved.prompt}
       <FormRow label="Workspace name" htmlFor="workspace-display-name">
         <Input
           id="workspace-display-name"
@@ -133,8 +138,8 @@ export function WorkspaceIdentityForm({
       </FormRow>
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
-      <Button type="submit" disabled={busy}>
-        {busy ? 'Saving…' : 'Save workspace identity'}
+      <Button type="submit" loading={busy}>
+        Save workspace identity
       </Button>
     </form>
   )

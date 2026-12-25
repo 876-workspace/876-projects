@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { readinessChecks } from './overview-model.js'
 import { DrilldownDialog } from './progress-panel.js'
 import { useProjectMutation } from './use-project-mutation.js'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { InsightTile } from '@/design-system/insights'
 import {
@@ -123,16 +124,16 @@ export function ReadinessPanel({
                 >
                   Not yet
                 </Button>
-                <Button
+                <ActionButton
                   className="max-sm:min-h-11"
-                  disabled={mutation.pending}
+                  busy={mutation.pending}
                   onClick={async () => {
                     if (await mutation.save({ status: 'completed' }))
                       setConfirm(false)
                   }}
                 >
                   Complete Project
-                </Button>
+                </ActionButton>
               </DialogFooter>
             </DialogContent>
           </Dialog>

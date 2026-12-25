@@ -13,6 +13,7 @@ import { NativeSelect } from '@/design-system/forms/native-select'
 import { Textarea } from '@/design-system/forms/textarea'
 import { Button } from '@/design-system/primitives/button'
 import { request } from '@/lib/client/request'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 function optionsFor(field: CustomModuleField) {
   if (!Array.isArray(field.options)) return []
@@ -127,6 +128,7 @@ function IntakeField({ field }: { field: CustomModuleField }) {
 }
 
 export function CustomIntakeForm({ intake }: { intake: CustomModuleForm }) {
+  const unsaved = useUnsavedChanges()
   const { moduleId, form, fields } = intake
   const busy = useRef(false)
   const nonce = useRef<string | null>(null)
@@ -181,6 +183,7 @@ export function CustomIntakeForm({ intake }: { intake: CustomModuleForm }) {
         )
         return
       }
+      unsaved.markClean()
       setSubmitted(true)
     } catch {
       setError(
@@ -209,10 +212,12 @@ export function CustomIntakeForm({ intake }: { intake: CustomModuleForm }) {
     )
   return (
     <form
+      {...unsaved.formProps}
       onSubmit={submit}
       aria-label={form.heading}
       className="max-w-xl space-y-4"
     >
+      {unsaved.prompt}
       <FormRow label="Record title (required)" htmlFor="intake-record-title">
         <Input id="intake-record-title" name="title" required maxLength={300} />
       </FormRow>
@@ -220,8 +225,8 @@ export function CustomIntakeForm({ intake }: { intake: CustomModuleForm }) {
         <IntakeField key={field.id} field={field} />
       ))}
       {error && <p role="alert">{error}</p>}
-      <Button type="submit" disabled={pending}>
-        {pending ? 'Submitting…' : 'Submit response'}
+      <Button type="submit" loading={pending}>
+        Submit response
       </Button>
     </form>
   )

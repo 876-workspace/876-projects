@@ -92,16 +92,12 @@ export function ClientVisibleToggle({
       <Button
         type="button"
         variant="secondary"
-        disabled={pending}
+        loading={pending}
         onClick={toggle}
         aria-pressed={visible}
         aria-label={`${visible ? 'Hide from client' : 'Share with client'}: ${label}`}
       >
-        {pending
-          ? 'Saving…'
-          : visible
-            ? 'Hide from client'
-            : 'Share with client'}
+        {visible ? 'Hide from client' : 'Share with client'}
       </Button>
       {error ? (
         <span role="alert" className="text-bad text-xs">

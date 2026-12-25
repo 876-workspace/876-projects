@@ -15,6 +15,7 @@ import { FormRow } from '@/design-system/forms/form-row'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Input } from '@/design-system/forms/input'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 const METHODS: BillingMethod[] = [
   'non-billable',
@@ -31,6 +32,7 @@ export function BillingForm({
   projectId: string
   billing: ProjectBilling | null
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [method, setMethod] = useState<BillingMethod>(
     billing?.billingMethod ?? 'non-billable'
@@ -97,6 +99,7 @@ export function BillingForm({
       return
     }
 
+    unsaved.markClean()
     router.push(
       `/projects/${encodeURIComponent(result.data.projectId)}/finance`
     )
@@ -104,10 +107,12 @@ export function BillingForm({
 
   return (
     <form
+      {...unsaved.formProps}
       onSubmit={onSubmit}
       className="max-w-3xl space-y-5"
       aria-label="Edit billing"
     >
+      {unsaved.prompt}
       {error ? (
         <Callout
           tone="negative"
@@ -168,13 +173,13 @@ export function BillingForm({
         <Button
           type="button"
           variant="secondary"
-          onClick={() => router.back()}
+          onClick={() => unsaved.requestLeave(() => router.back())}
           disabled={pending}
         >
           Cancel
         </Button>
-        <Button type="submit" disabled={pending}>
-          {pending ? 'Saving…' : 'Save'}
+        <Button type="submit" loading={pending}>
+          Save
         </Button>
       </div>
     </form>

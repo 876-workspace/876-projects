@@ -19,6 +19,7 @@ import { FormRow } from '@/design-system/forms/form-row'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type EntityOption = 'project' | 'goal' | 'work-item'
 
@@ -48,6 +49,7 @@ export function LayoutForm({
   workItemTypes,
   availableByEntity,
 }: Props) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [name, setName] = useState(layout.name)
   const [entity, setEntity] = useState<LayoutEntity>(layout.entity)
@@ -109,12 +111,18 @@ export function LayoutForm({
       return
     }
 
+    unsaved.markClean()
     router.push('/settings/layouts')
     router.refresh()
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex max-w-4xl flex-col gap-5">
+    <form
+      {...unsaved.formProps}
+      onSubmit={onSubmit}
+      className="flex max-w-4xl flex-col gap-5"
+    >
+      {unsaved.prompt}
       {error ? (
         <Callout
           tone="negative"
@@ -193,13 +201,13 @@ export function LayoutForm({
         <Button
           type="button"
           variant="secondary"
-          onClick={() => router.back()}
+          onClick={() => unsaved.requestLeave(() => router.back())}
           disabled={pending}
         >
           Cancel
         </Button>
-        <Button type="submit" disabled={!name.trim() || pending}>
-          {pending ? 'Saving…' : editing ? 'Save changes' : 'Create layout'}
+        <Button type="submit" loading={pending} disabled={!name.trim()}>
+          {editing ? 'Save changes' : 'Create layout'}
         </Button>
       </div>
     </form>

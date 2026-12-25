@@ -23,6 +23,7 @@ import {
   CardTitle,
 } from '@/design-system/data/card'
 import { Input } from '@/design-system/forms/input'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { Callout } from '@/design-system/data/callout'
 
@@ -127,9 +128,13 @@ export function GanttBaselines({
                   maxLength={100}
                   className="w-48"
                 />
-                <Button type="submit" variant="secondary" disabled={capturing}>
+                <ActionButton
+                  type="submit"
+                  variant="secondary"
+                  busy={capturing}
+                >
                   Capture baseline
-                </Button>
+                </ActionButton>
               </form>
             ) : null}
           </div>
@@ -179,7 +184,7 @@ export function GanttBaselines({
                         type="button"
                         variant="secondary"
                         size="sm"
-                        disabled={deletingId === baseline.id}
+                        loading={deletingId === baseline.id}
                         aria-label={`Delete ${baseline.name}`}
                         onClick={() => remove(baseline.id)}
                       >

@@ -8,6 +8,7 @@ const requestMock = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/client/request', () => ({ request: requestMock }))
 
 import { TeamTriageSettings } from './team-triage-settings'
+import { pickRecord } from '@/test/pick-record'
 
 const people = [
   { userId: 'u1', label: 'Ada' },
@@ -36,7 +37,7 @@ describe('TeamTriageSettings', () => {
       />
     )
     await userEvent.click(screen.getByRole('switch', { name: 'Enable triage' }))
-    await userEvent.selectOptions(screen.getByLabelText(/Triage owner/), 'u1')
+    await pickRecord(/Triage owner/, 'Ada')
     await userEvent.click(screen.getByLabelText('Bo'))
     await userEvent.click(screen.getByLabelText('Ada'))
     await userEvent.click(

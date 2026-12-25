@@ -61,8 +61,8 @@ export function TranscriptSearch({
           placeholder="Search messages"
           className="min-w-48"
         />
-        <Button type="submit" variant="secondary" disabled={pending}>
-          {pending ? 'Searching…' : 'Search'}
+        <Button type="submit" variant="secondary" loading={pending}>
+          Search
         </Button>
       </form>
       {error ? (

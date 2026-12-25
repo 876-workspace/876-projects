@@ -146,10 +146,10 @@ export function InitiativeLifecycleActions({
                 variant={
                   confirmedAction === 'restore' ? 'default' : 'destructive'
                 }
-                disabled={pending}
+                loading={pending}
                 onClick={() => void apply()}
               >
-                {pending ? 'Saving…' : `${NAMES[confirmedAction]} Initiative`}
+                {`${NAMES[confirmedAction]} Initiative`}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

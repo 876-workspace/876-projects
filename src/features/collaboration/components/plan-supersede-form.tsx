@@ -6,6 +6,7 @@ import type { Plan, PlanSummary } from '@876/projects/contracts'
 import { plansClient } from '@/lib/client/plans'
 import { Callout } from '@/design-system/data/callout'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export function PlanSupersedeForm({
   plan,
@@ -14,6 +15,7 @@ export function PlanSupersedeForm({
   plan: Plan
   candidates: readonly PlanSummary[]
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -32,6 +34,7 @@ export function PlanSupersedeForm({
     <details className="text-small">
       <summary className="text-info cursor-pointer">Supersede plan</summary>
       <form
+        {...unsaved.formProps}
         className="mt-3 flex flex-col gap-3"
         onSubmit={async (event) => {
           event.preventDefault()
@@ -59,9 +62,13 @@ export function PlanSupersedeForm({
           })
           setPending(false)
           if (result.error) setError(result.error.message)
-          else router.refresh()
+          else {
+            unsaved.markClean()
+            router.refresh()
+          }
         }}
       >
+        {unsaved.prompt}
         <p className="text-fg-muted">
           Make this the current plan. Previous plans and their evidence remain
           available.
@@ -110,8 +117,8 @@ export function PlanSupersedeForm({
             {error}
           </Callout>
         ) : null}
-        <Button type="submit" disabled={pending}>
-          {pending ? 'Updating…' : 'Make current plan'}
+        <Button type="submit" loading={pending}>
+          Make current plan
         </Button>
       </form>
     </details>

@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { Badge } from '@/design-system/primitives/badge'
 import { deliveryClient } from '@/lib/client/delivery'
 import { runLabel } from '@/features/delivery/lib/run-label'
+import { Spinner } from '@/components/ui/components/spinner'
 
 type RunProgressState =
   | { state: 'loading' }
@@ -103,7 +104,9 @@ export default function RunProgressExhibit({ data }: { data: unknown }) {
         <div className="flex items-center gap-2">
           <span className="bg-fg-muted/40 size-2 animate-pulse rounded-full" />
           <span className="text-fg-muted text-small">{label}</span>
-          <span className="text-caption text-fg-muted ml-auto">Loading...</span>
+          <span className="text-caption text-fg-muted ml-auto">
+            <Spinner />
+          </span>
         </div>
       </div>
     )

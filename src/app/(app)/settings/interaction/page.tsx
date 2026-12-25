@@ -6,12 +6,13 @@ import {
   PageHeader,
   PageTitle,
 } from '@/design-system/layout/page'
-import { Button } from '@/design-system/primitives/button'
+import { PostSubmitButton } from '@/design-system/primitives/post-submit-button'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { readInteractionPreferences } from '@/lib/personalization/interaction-preferences'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export const metadata = { title: 'Keyboard and comments' }
 
@@ -43,7 +44,7 @@ export default async function InteractionSettings({
       ) : saved === 'yes' ? (
         <p role="status">Preferences saved.</p>
       ) : null}
-      <form
+      <GuardedForm
         action="/api/interaction-preferences"
         method="post"
         className="grid max-w-lg gap-4"
@@ -111,14 +112,13 @@ export default async function InteractionSettings({
             <option value="emphasized">Use the accent color</option>
           </NativeSelect>
         </label>
-        <Button
-          type="submit"
+        <PostSubmitButton
           className="justify-self-start"
           disabled={!stored?.data}
         >
           Save preferences
-        </Button>
-      </form>
+        </PostSubmitButton>
+      </GuardedForm>
     </section>
   )
 }

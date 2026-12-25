@@ -17,7 +17,7 @@ import {
   CardTitle,
 } from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 
 const RESPONSE_LABELS: Record<string, string> = {
   invited: 'Invited',
@@ -120,7 +120,7 @@ export function EventAttendeesPanel({
                     {RESPONSE_ACTIONS.map((action) => {
                       const active = attendee.response === action.response
                       return (
-                        <Button
+                        <ActionButton
                           key={action.response}
                           type="button"
                           variant={active ? 'default' : 'outline'}
@@ -128,10 +128,11 @@ export function EventAttendeesPanel({
                           onClick={() =>
                             respond(attendee.userId, action.response)
                           }
-                          disabled={pending || active}
+                          busy={pending}
+                          disabled={active}
                         >
                           {action.label}
-                        </Button>
+                        </ActionButton>
                       )
                     })}
                   </span>

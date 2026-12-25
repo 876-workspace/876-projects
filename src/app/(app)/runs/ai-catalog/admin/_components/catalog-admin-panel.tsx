@@ -14,6 +14,7 @@ import {
   type AiModel,
 } from '@876/projects/contracts'
 import { ModelPicker } from '@/ai/catalog/model-picker'
+import { useDraftGuard } from '@/design-system/adaptive/form/use-draft-guard'
 import { Callout } from '@/design-system/data/callout'
 import {
   Card,
@@ -25,6 +26,7 @@ import { Badge } from '@/design-system/primitives/badge'
 import { Button } from '@/design-system/primitives/button'
 import { deliveryClient } from '@/lib/client/delivery'
 import { CatalogSyncStatus } from '../../_components/catalog-sync-status'
+import { Spinner } from '@/components/ui/components/spinner'
 
 function formatChangeValue(value: unknown): string {
   if (value === null || value === undefined || value === '') return 'None'
@@ -145,6 +147,7 @@ function FamilyTreeRow({
   const nextParent = parentKey.trim() || null
   const dirty =
     trimmedName !== family.name || nextParent !== (family.parentKey ?? null)
+  const unsaved = useDraftGuard(dirty)
 
   const parentOptions = sameDeveloperFamilies.filter(
     (candidate) => candidate.key !== family.key
@@ -186,6 +189,7 @@ function FamilyTreeRow({
         className="border-line bg-raised rounded-control flex flex-col gap-2 border p-3"
         style={{ marginLeft: depth > 0 ? `${Math.min(depth, 4) * 16}px` : 0 }}
       >
+        {unsaved.prompt}
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <code className="text-fg font-mono font-medium">{family.key}</code>
@@ -214,7 +218,7 @@ function FamilyTreeRow({
                 setConfirming(false)
               }}
               disabled={saving}
-              className="border-line bg-surface text-fg h-(--console-control-sm) rounded-control border px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
+              className="border-line bg-surface text-fg rounded-control h-(--console-control-sm) border px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
             />
           </label>
 
@@ -228,7 +232,7 @@ function FamilyTreeRow({
                 setConfirming(false)
               }}
               disabled={saving}
-              className="border-line bg-surface text-fg h-(--console-control-sm) rounded-control border px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
+              className="border-line bg-surface text-fg rounded-control h-(--console-control-sm) border px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
             >
               <option value="">None (top level)</option>
               {parentOptions.map((option) => (
@@ -270,10 +274,10 @@ function FamilyTreeRow({
               <Button
                 type="button"
                 size="xs"
-                disabled={saving}
+                loading={saving}
                 onClick={() => void save()}
               >
-                {saving ? 'Saving…' : 'Confirm'}
+                Confirm
               </Button>
               <Button
                 type="button"
@@ -377,12 +381,10 @@ export function CatalogAdminPanel({
   >(null)
 
   // 4. Sync history state
-  const [sources] = React.useState<readonly AiCatalogSourceStatus[]>(
-    initialSources
-  )
-  const [runs, setRuns] = React.useState<readonly AiCatalogSyncRun[]>(
-    initialRuns
-  )
+  const [sources] =
+    React.useState<readonly AiCatalogSourceStatus[]>(initialSources)
+  const [runs, setRuns] =
+    React.useState<readonly AiCatalogSyncRun[]>(initialRuns)
   const [sourceFilter, setSourceFilter] = React.useState('')
   const [loadingRuns, setLoadingRuns] = React.useState(false)
 
@@ -479,6 +481,7 @@ export function CatalogAdminPanel({
 
   const hasModelChanges =
     pendingModelPayload !== null && Object.keys(pendingModelPayload).length > 0
+  const unsavedModel = useDraftGuard(hasModelChanges)
 
   async function saveModelChanges() {
     if (!loadedModel || !pendingModelPayload || !hasModelChanges) return
@@ -571,10 +574,10 @@ export function CatalogAdminPanel({
                 <Button
                   type="button"
                   size="sm"
-                  disabled={syncing}
+                  loading={syncing}
                   onClick={() => void runSyncNow()}
                 >
-                  {syncing ? 'Syncing…' : 'Confirm sync'}
+                  Confirm sync
                 </Button>
                 <Button
                   type="button"
@@ -606,8 +609,9 @@ export function CatalogAdminPanel({
                   {syncResult.reconciliation ? (
                     <p>
                       Reconciled {syncResult.reconciliation.resolved}{' '}
-                      observations ({syncResult.reconciliation.executionsUpdated}{' '}
-                      executions updated).
+                      observations (
+                      {syncResult.reconciliation.executionsUpdated} executions
+                      updated).
                     </p>
                   ) : null}
                 </div>
@@ -641,7 +645,7 @@ export function CatalogAdminPanel({
                   aria-label="Filter families by developer"
                   value={selectedDeveloper}
                   onChange={(event) => setSelectedDeveloper(event.target.value)}
-                  className="border-line bg-raised text-fg h-(--console-control-sm) rounded-control border px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
+                  className="border-line bg-raised text-fg rounded-control h-(--console-control-sm) border px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
                 >
                   {developerKeys.map((devKey) => (
                     <option key={devKey} value={devKey}>
@@ -695,20 +699,27 @@ export function CatalogAdminPanel({
           </p>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
+          {unsavedModel.prompt}
           <div className="max-w-md">
             <span className="text-fg-muted mb-1 block text-xs">
               Select a model to edit
             </span>
             <ModelPicker
               value={selectedModelKey ? { modelKey: selectedModelKey } : null}
-              onChange={(next) => void selectModel(next?.modelKey ?? '')}
+              onChange={(next) =>
+                unsavedModel.requestLeave(
+                  () => void selectModel(next?.modelKey ?? '')
+                )
+              }
               placeholder="Search models"
               disabled={loadingModel || savingModel}
             />
           </div>
 
           {loadingModel ? (
-            <p className="text-fg-muted text-sm">Loading model details…</p>
+            <p className="text-fg-muted text-sm">
+              <Spinner aria-label="Loading model details" />
+            </p>
           ) : null}
 
           {loadedModel ? (
@@ -734,7 +745,7 @@ export function CatalogAdminPanel({
                       setConfirmingModel(false)
                     }}
                     disabled={savingModel}
-                    className="border-line bg-raised text-fg h-(--console-control) rounded-control border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
+                    className="border-line bg-raised text-fg rounded-control h-(--console-control) border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
                   />
                 </label>
 
@@ -748,7 +759,7 @@ export function CatalogAdminPanel({
                       setConfirmingModel(false)
                     }}
                     disabled={savingModel}
-                    className="border-line bg-raised text-fg h-(--console-control) rounded-control border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
+                    className="border-line bg-raised text-fg rounded-control h-(--console-control) border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
                   >
                     {AI_LIFECYCLES.map((value) => (
                       <option key={value} value={value}>
@@ -771,7 +782,7 @@ export function CatalogAdminPanel({
                       setConfirmingModel(false)
                     }}
                     disabled={savingModel}
-                    className="border-line bg-raised text-fg h-(--console-control) rounded-control border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
+                    className="border-line bg-raised text-fg rounded-control h-(--console-control) border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
                   />
                 </label>
 
@@ -836,10 +847,10 @@ export function CatalogAdminPanel({
                     <Button
                       type="button"
                       size="xs"
-                      disabled={savingModel}
+                      loading={savingModel}
                       onClick={() => void saveModelChanges()}
                     >
-                      {savingModel ? 'Saving…' : 'Confirm'}
+                      Confirm
                     </Button>
                     <Button
                       type="button"
@@ -880,7 +891,7 @@ export function CatalogAdminPanel({
               value={sourceFilter}
               onChange={(event) => void changeSourceFilter(event.target.value)}
               disabled={loadingRuns}
-              className="border-line bg-raised text-fg h-(--console-control-sm) rounded-control border px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
+              className="border-line bg-raised text-fg rounded-control h-(--console-control-sm) border px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
             >
               <option value="">All sources</option>
               {sources.map((source) => (

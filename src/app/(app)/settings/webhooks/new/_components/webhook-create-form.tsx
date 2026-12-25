@@ -17,12 +17,14 @@ import { Label } from '@/design-system/forms/label'
 import { Input } from '@/design-system/forms/input'
 import { Button, buttonVariants } from '@/design-system/primitives/button'
 import Link from 'next/link'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type Props = {
   eventOptions: readonly string[]
 }
 
 export function WebhookCreateForm({ eventOptions }: Props) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<ClientAppError | null>(null)
@@ -56,12 +58,18 @@ export function WebhookCreateForm({ eventOptions }: Props) {
       })
       return
     }
+    unsaved.markClean()
     router.push('/settings/webhooks')
     router.refresh()
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+    <form
+      {...unsaved.formProps}
+      onSubmit={onSubmit}
+      className="flex flex-col gap-4"
+    >
+      {unsaved.prompt}
       {error ? (
         <Callout tone="negative" role="alert" label="Endpoint not created">
           {error.message}
@@ -99,8 +107,8 @@ export function WebhookCreateForm({ eventOptions }: Props) {
             Enabled
           </label>
           <div className="flex items-center gap-2">
-            <Button type="submit" disabled={pending}>
-              {pending ? 'Creating…' : 'Create endpoint'}
+            <Button type="submit" loading={pending}>
+              Create endpoint
             </Button>
             <Link
               href={'/settings/webhooks'}

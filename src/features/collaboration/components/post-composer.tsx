@@ -262,9 +262,10 @@ export function PostComposer({
             <Button
               className="min-h-11"
               type="submit"
-              disabled={pending || !canSubmit}
+              loading={pending}
+              disabled={!canSubmit}
             >
-              {pending ? 'Posting…' : parent ? 'Reply' : 'Post'}
+              {parent ? 'Reply' : 'Post'}
             </Button>
           </div>
         </form>

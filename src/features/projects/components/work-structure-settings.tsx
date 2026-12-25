@@ -36,8 +36,11 @@ import { FormRow } from '@/design-system/forms/form-row'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Textarea } from '@/design-system/forms/textarea'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { OrganizationDefinitionEditor } from './organization-definition-editor'
+import { RecordSelect } from '@/features/pickers/record-select'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type Props =
   | {
@@ -187,15 +190,16 @@ function ItemActions({ item }: { item: Item }) {
       />
     )
   return (
-    <Button
+    <ActionButton
       type="button"
       variant="secondary"
       size="sm"
-      disabled={pending || ('isDefault' in item && item.isDefault)}
+      busy={pending}
+      disabled={'isDefault' in item && item.isDefault}
       onClick={() => remove(item.id)}
     >
       Remove
-    </Button>
+    </ActionButton>
   )
 }
 
@@ -253,6 +257,7 @@ const LISTS: Record<
 >
 
 export function WorkStructureSettings(props: Props) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [name, setName] = useState('')
   const [key, setKey] = useState('')
@@ -334,6 +339,7 @@ export function WorkStructureSettings(props: Props) {
     setOptionsText('')
     setRequired(false)
     setTypeIds([])
+    unsaved.markClean()
     router.refresh()
   }
 
@@ -360,9 +366,11 @@ export function WorkStructureSettings(props: Props) {
     <div className="flex flex-col gap-6">
       <SettingsError error={error} />
       <form
+        {...unsaved.formProps}
         onSubmit={onSubmit}
         className="flex max-w-2xl min-w-0 flex-col gap-3"
       >
+        {unsaved.prompt}
         <Card>
           <CardHeader>
             <CardTitle
@@ -388,19 +396,17 @@ export function WorkStructureSettings(props: Props) {
             </FormRow>
             {props.kind === 'goals' ? (
               <FormRow label="Project" htmlFor="project" required>
-                <NativeSelect
+                <RecordSelect
+                  kind="project"
                   id="project"
                   value={goalProjectId}
-                  onChange={(event) => setGoalProjectId(event.target.value)}
-                  className="w-full"
-                >
-                  <option value="">Select a project…</option>
-                  {props.projects.map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.name}
-                    </option>
-                  ))}
-                </NativeSelect>
+                  onValueChange={(next) => setGoalProjectId(next)}
+                  options={props.projects.map((item) => ({
+                    value: item.id,
+                    name: item.name,
+                  }))}
+                  placeholder="Select a project…"
+                />
               </FormRow>
             ) : props.kind === 'custom-fields' ? (
               <>
@@ -480,16 +486,16 @@ export function WorkStructureSettings(props: Props) {
               <Button
                 type="submit"
 
+                loading={pending}
                 disabled={
                   !name.trim() ||
-                  pending ||
                   (props.kind === 'goals' && !goalProjectId) ||
                   (props.kind === 'custom-fields' &&
                     optionField &&
                     !optionsText.trim())
                 }
               >
-                {pending ? 'Saving…' : 'Add'}
+                Add
               </Button>
             </div>
           </CardContent>

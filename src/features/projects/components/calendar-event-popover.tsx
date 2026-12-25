@@ -39,7 +39,8 @@ import {
   AvatarGroupCount,
 } from '@/design-system/primitives/avatar'
 import { Badge } from '@/design-system/primitives/badge'
-import { Button, buttonVariants } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
+import { buttonVariants } from '@/design-system/primitives/button'
 import {
   CALENDAR_KIND_TONES,
   calendarEntryHref,
@@ -534,16 +535,17 @@ export function CalendarEventPopoverContent({
               {RSVP_ACTIONS.map((action) => {
                 const active = viewerAttendee.response === action.response
                 return (
-                  <Button
+                  <ActionButton
                     key={action.response}
                     type="button"
                     size="xs"
                     variant={active ? 'default' : 'outline'}
-                    disabled={pending || active}
+                    busy={pending}
+                    disabled={active}
                     onClick={() => void respond(action.response)}
                   >
                     {action.label}
-                  </Button>
+                  </ActionButton>
                 )
               })}
             </div>
