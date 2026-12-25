@@ -10,7 +10,9 @@ import { listViewerFrom } from '../list-views/index.js'
 import { initiativeCounts, initiativeViewFields } from './initiative-view.js'
 import type { ProjectActor } from '../projects/project-activity.js'
 import {
+  actorFromRequest,
   getRequestProjectAccessScope,
+  readableTeamIdsFor,
   resolveProjectActor,
   resolveProjectScope,
   sendAccessFailure,
@@ -101,7 +103,10 @@ export async function viewFields(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await initiativeViewFields(params.organizationId)
+    await initiativeViewFields(
+      params.organizationId,
+      await readableTeamIdsFor(actorFromRequest(req, res))
+    )
   )
 }
 

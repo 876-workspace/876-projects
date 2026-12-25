@@ -204,7 +204,9 @@ export async function initiativeCounts(
 }
 
 export async function initiativeViewFields(
-  organizationId: string
+  organizationId: string,
+  /** The Teams the caller may read, or undefined for all of them. */
+  readableTeamIds: readonly string[] | undefined
 ): Promise<Result<ResourceViewFields>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -213,7 +215,14 @@ export async function initiativeViewFields(
   const select = { id: true, name: true }
   const orderBy = { name: 'asc' as const }
   const [teams, labels] = await Promise.all([
-    prisma.team.findMany({ where: { tenantId }, orderBy, select }),
+    prisma.team.findMany({
+      where: {
+        tenantId,
+        ...(readableTeamIds ? { id: { in: [...readableTeamIds] } } : {}),
+      },
+      orderBy,
+      select,
+    }),
     prisma.label.findMany({
       where: { tenantId, archivedAt: null },
       orderBy,

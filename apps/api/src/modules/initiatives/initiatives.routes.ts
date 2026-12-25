@@ -26,7 +26,12 @@ export function createInitiativesRouter(): Router {
     attachOrganizationProjectScope(),
     controller.counts
   )
-  router.get('/view-fields', view, controller.viewFields)
+  router.get(
+    '/view-fields',
+    view,
+    attachOrganizationProjectScope(),
+    controller.viewFields
+  )
   router.post('/', edit, controller.create)
   router.get(
     '/rollups',

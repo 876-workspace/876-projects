@@ -3,7 +3,11 @@ import { z } from 'zod'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import { listViewerFrom } from '../list-views/index.js'
-import { getRequestProjectAccessScope } from '../software/project-access.js'
+import {
+  actorFromRequest,
+  getRequestProjectAccessScope,
+  readableTeamIdsFor,
+} from '../software/project-access.js'
 import {
   organizationParamsSchema,
   goalStatusSchema,
@@ -59,10 +63,10 @@ export async function goalViewFieldsController(req: Request, res: Response) {
   const { organizationId } = organizationParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await goalViewFields(
-      organizationId,
-      readableProjects(res).readableProjectIds
-    )
+    await goalViewFields(organizationId, {
+      projectIds: readableProjects(res).readableProjectIds,
+      teamIds: await readableTeamIdsFor(actorFromRequest(req, res)),
+    })
   )
 }
 

@@ -7,7 +7,9 @@ import * as listViews from '../../list-views/list-views.service.js'
 import type { ListViewer } from '../../list-views/list-views.access.js'
 import * as projects from '../../projects/projects.service.js'
 import * as tenants from '../../tenants/index.js'
+import { initiativeViewFields } from '../../initiatives/initiative-view.js'
 import { listOrganizationGoals } from '../../work-structure/goal-list.service.js'
+import { goalViewFields } from '../../work-structure/goal-view.js'
 import { counts, fields } from '../issue-view-reads.js'
 import * as service from '../issues.service.js'
 
@@ -296,6 +298,34 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
       expect(project!.options).toEqual([
         { value: projectId, label: 'Project VIEWA' },
       ])
+    })
+
+    it('names only the Teams the caller may read', async () => {
+      for (const name of ['Open', 'Secret'])
+        await prisma.team.create({
+          data: {
+            id: `tem_views_${name}`,
+            tenantId,
+            name,
+            key: `VW${name.slice(0, 1)}`,
+            slug: `views-${name.toLowerCase()}`,
+            createdAt: 1,
+            updatedAt: 1,
+          },
+        })
+      const readable = ['tem_views_Open']
+      const goals = await goalViewFields(org, {
+        projectIds: undefined,
+        teamIds: readable,
+      })
+      const initiative = await initiativeViewFields(org, readable)
+      for (const [result, field] of [
+        [goals, 'team'],
+        [initiative, 'leadTeam'],
+      ] as const)
+        expect(
+          result.data!.data.find((item) => item.id === field)!.options
+        ).toEqual([{ value: 'tem_views_Open', label: 'Open' }])
     })
 
     it('runs Project, Goal and Initiative views with empty sort values', async () => {

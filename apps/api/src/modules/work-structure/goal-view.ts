@@ -160,7 +160,10 @@ export async function goalCounts(
 
 export async function goalViewFields(
   organizationId: string,
-  readableProjectIds: readonly string[] | undefined
+  readable: {
+    projectIds: readonly string[] | undefined
+    teamIds: readonly string[] | undefined
+  }
 ): Promise<Result<ResourceViewFields>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -173,12 +176,21 @@ export async function goalViewFields(
       where: {
         tenantId,
         archivedAt: null,
-        ...(readableProjectIds ? { id: { in: [...readableProjectIds] } } : {}),
+        ...(readable.projectIds
+          ? { id: { in: [...readable.projectIds] } }
+          : {}),
       },
       orderBy,
       select,
     }),
-    prisma.team.findMany({ where: { tenantId }, orderBy, select }),
+    prisma.team.findMany({
+      where: {
+        tenantId,
+        ...(readable.teamIds ? { id: { in: [...readable.teamIds] } } : {}),
+      },
+      orderBy,
+      select,
+    }),
   ])
   const named = (rows: Array<{ id: string; name: string }>) =>
     rows.map((row) => ({ value: row.id, label: row.name }))
