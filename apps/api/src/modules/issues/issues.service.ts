@@ -2466,6 +2466,12 @@ async function updateWithoutOutbound(
     }
   }
 
+  // Closing never ends a session (PROJ-107), so the answer names what runs on.
+  const running =
+    !transaction && statusChanged && isClosedCategory(targetStatus?.category)
+      ? await runningSessionsSafely(tenant.id, updatedRow.id)
+      : {}
+
   const enrichment = await repository.getBatchEnrichment([updatedRow.id])
   const details = enrichment.get(updatedRow.id)
   const structure = await workStructure.getIssueStructure(tenant.id, updatedRow)
@@ -2486,6 +2492,7 @@ async function updateWithoutOutbound(
         ...structure,
       }),
       ...writing.fields,
+      ...running,
       ...(dependencyScheduleWarning
         ? { scheduleWarning: 'dependency-date-conflict' as const }
         : {}),
@@ -2494,6 +2501,35 @@ async function updateWithoutOutbound(
         : {}),
     },
     error: null,
+  }
+}
+
+function isClosedCategory(category: string | undefined): boolean {
+  return category === 'completed' || category === 'canceled'
+}
+
+/** The write already committed, so a failed lookup only leaves the list out. */
+async function runningSessionsSafely(
+  tenantId: string,
+  issueId: string
+): Promise<Pick<SerializedIssue, 'runningSessions'>> {
+  try {
+    const rows = await repository.listRunningSessions(tenantId, issueId)
+    if (!rows.length) return {}
+    return {
+      runningSessions: rows.map((row) => ({
+        executionId: row.id,
+        runId: row.runId,
+        role: row.role,
+        title: row.sessionTitle,
+      })),
+    }
+  } catch (error) {
+    getLogger('delivery-workflow').warn(
+      { issueId, err: error },
+      'issues.running_sessions_lookup_failed'
+    )
+    return {}
   }
 }
 
@@ -2698,7 +2734,17 @@ export async function bulkUpdate(
   for (const issueId of body.issueIds) {
     const result = await retrieve(organizationId, issueId)
     if (result.error) return { data: null, error: result.error }
-    data.push(result.data)
+    const moved = (body.operationsByIssue?.[issueId] ?? body.operations).some(
+      (operation) => operation.type === 'set-status'
+    )
+    data.push(
+      moved && isClosedCategory(result.data.state?.category)
+        ? {
+            ...result.data,
+            ...(await runningSessionsSafely(resolved.tenant.id, issueId)),
+          }
+        : result.data
+    )
   }
   return { data: { object: 'list', data }, error: null }
 }

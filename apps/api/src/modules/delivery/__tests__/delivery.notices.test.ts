@@ -158,6 +158,26 @@ describe('ExecutionNotice producers and endpoints', () => {
       })
     })
 
+    it('names the Issue and Brief in an ended worker notice (PROJ-341)', async () => {
+      await produceChildExitedNotice({
+        tenantId: 'tnt_1',
+        execution: {
+          ...childExecution,
+          run: { issue: { identifier: 'PROJ-9', creatorActorId: 'usr_1' } },
+        },
+        status: 'cancelled',
+        endNotice: '876-ended: ok run=r\nexecution: exec_child\nwork: done',
+        timestamp: 1700000000n,
+      })
+
+      expect(repository.createExecutionNotice).toHaveBeenCalledWith(
+        expect.objectContaining({
+          summary:
+            '876-ended: ok run=r\nissue: PROJ-9 brief: P2\nexecution: exec_child\nwork: done',
+        })
+      )
+    })
+
     it('produces child.exited notice for finished report with dedupeKey terminal:<child>', async () => {
       repository.createExecutionNotice.mockResolvedValueOnce({
         id: 'exntc_2',

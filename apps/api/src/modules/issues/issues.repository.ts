@@ -1836,6 +1836,22 @@ export async function findExecutionRunContext(
   }
 }
 
+/** Sessions still running on an Issue's Runs, oldest first. */
+export async function listRunningSessions(tenantId: string, issueId: string) {
+  return prisma.execution.findMany({
+    where: {
+      tenantId,
+      run: { issueId },
+      status: 'running',
+      finishedAt: null,
+      sessionOutcome: null,
+    },
+    select: { id: true, runId: true, role: true, sessionTitle: true },
+    orderBy: { createdAt: 'asc' },
+    take: 50,
+  })
+}
+
 export async function isAutoAssignAgentWorkEnabled(
   organizationId: string,
   projectId: string | null

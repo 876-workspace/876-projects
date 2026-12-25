@@ -71,6 +71,7 @@ const {
       transaction: vi.fn(),
       findExecutionRunContext: vi.fn(async () => null),
       isAutoAssignAgentWorkEnabled: vi.fn(async () => true),
+      listRunningSessions: vi.fn(async (): Promise<unknown[]> => []),
     },
     issueLinks: { summarizeLinks: vi.fn() },
     txMock: tx,
@@ -366,6 +367,30 @@ describe('issue state-change transitions', () => {
 
     expect(result.error?.code).toBe('projects/transition-requirements-unmet')
     expect(activeTx.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('names the sessions still running when an Issue is closed (PROJ-107)', async () => {
+    const running = {
+      id: 'agex_live',
+      runId: 'imprun_1',
+      role: 'orchestrator',
+      sessionTitle: 'Deliver it',
+    }
+    repository.listRunningSessions.mockResolvedValueOnce([running])
+    const result = await service.update('org_1', 'iss_1', { status: 'canceled' })
+
+    expect(repository.listRunningSessions).toHaveBeenCalledWith(
+      tenant.id,
+      'iss_1'
+    )
+    expect(result.data?.runningSessions).toEqual([
+      {
+        executionId: 'agex_live',
+        runId: 'imprun_1',
+        role: 'orchestrator',
+        title: 'Deliver it',
+      },
+    ])
   })
 
   it('skips the blueprint check when the status does not change', async () => {

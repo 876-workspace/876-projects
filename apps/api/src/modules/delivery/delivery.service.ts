@@ -708,6 +708,39 @@ export async function listRunPlanAdoptions(
   return { data: rows.map(serializeRunPlanAdoption), error: null }
 }
 
+/** Reopens a Run that completed while Briefs were unfinished. */
+async function reopenRun(
+  tenantId: string,
+  run: { id: string; projectId: string; issueId: string },
+  executionId: string | null | undefined
+): Promise<ServiceResult<SerializedRun>> {
+  const attribution = await validateExecution(tenantId, run.id, executionId)
+  if (attribution !== null) return { data: null, error: attribution }
+  const row = await repository.reopenCompletedRun(tenantId, run.id, {
+    executionId: executionId ?? null,
+    timestamp: toDbUnixSeconds(nowUnixSeconds()),
+  })
+  if (!row)
+    return {
+      data: null,
+      error: getError('projects/run-immutable', {
+        description:
+          'Only a completed Run with unfinished Briefs can be reopened.',
+      }),
+    }
+  await emitDeliveryEvent(tenantId, {
+    projectId: run.projectId,
+    issueId: run.issueId,
+    runId: row.id,
+    subjectType: 'run',
+    subjectId: row.id,
+    eventType: 'run.status-changed',
+    ...resolveEventActor({ executionId }),
+    metadata: { fromStatus: 'completed', toStatus: 'implementing' },
+  })
+  return { data: serializeRun(row), error: null }
+}
+
 export async function updateRun(
   organizationId: string,
   runId: string,
@@ -736,6 +769,9 @@ export async function updateRun(
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const run = await resolveRun(resolved.data.id, runId)
   if (run.error !== null) return run
+  // PROJ-266: the one write a completed Run accepts.
+  if (run.data.status === 'completed' && body.status === 'implementing')
+    return reopenRun(resolved.data.id, run.data, body.executionId)
   const immutable = assertRunMutable(run.data)
   if (immutable !== null) return { data: null, error: immutable }
   if (body.status !== undefined && body.status !== run.data.status) {

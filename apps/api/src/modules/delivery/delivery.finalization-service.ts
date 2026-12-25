@@ -309,10 +309,14 @@ export async function completeRun(
         body.result ?? 'completed',
         finalizerId
       )
-      const effectiveBlockers =
-        body.result === 'interrupted'
-          ? blockers.filter((blocker) => blocker.kind !== 'executions')
-          : blockers
+      const openBriefs = body.openBriefsReason
+        ? blockers.find((blocker) => blocker.kind === 'briefs')
+        : undefined
+      const effectiveBlockers = blockers.filter(
+        (blocker) =>
+          blocker !== openBriefs &&
+          !(body.result === 'interrupted' && blocker.kind === 'executions')
+      )
       if (effectiveBlockers.length)
         return {
           data: null,
@@ -322,25 +326,27 @@ export async function completeRun(
               resolve:
                 blocker.kind === 'tasks'
                   ? 'Provide final taskResolutions or use a non-success result.'
-                  : blocker.kind === 'executions'
-                    ? 'Finish child Executions before finalizing the shared Run.'
-                    : blocker.kind === 'checks'
-                      ? 'Record a passing result or provide a permitted waiver.'
-                      : blocker.kind === 'criteria'
-                        ? 'Pass or explicitly waive required acceptance criteria.'
-                        : blocker.kind === 'run-transition'
-                          ? 'Enter verifying before claiming successful completion.'
-                          : blocker.kind === 'docs-gate-contracts'
-                            ? DOCS_MESSAGES.contractBlocker.replace(
-                                '{n}',
-                                String(blocker.ids.length)
-                              )
-                            : blocker.kind === 'docs-gate-all'
-                              ? DOCS_MESSAGES.gateAll.replace(
+                  : blocker.kind === 'briefs'
+                    ? 'Finish these Briefs, or give openBriefsReason to complete the Run without them.'
+                    : blocker.kind === 'executions'
+                      ? 'Finish child Executions before finalizing the shared Run.'
+                      : blocker.kind === 'checks'
+                        ? 'Record a passing result or provide a permitted waiver.'
+                        : blocker.kind === 'criteria'
+                          ? 'Pass or explicitly waive required acceptance criteria.'
+                          : blocker.kind === 'run-transition'
+                            ? 'Enter verifying before claiming successful completion.'
+                            : blocker.kind === 'docs-gate-contracts'
+                              ? DOCS_MESSAGES.contractBlocker.replace(
                                   '{n}',
                                   String(blocker.ids.length)
                                 )
-                              : 'Resolve the semantic requirement or record a non-success result.',
+                              : blocker.kind === 'docs-gate-all'
+                                ? DOCS_MESSAGES.gateAll.replace(
+                                    '{n}',
+                                    String(blocker.ids.length)
+                                  )
+                                : 'Resolve the semantic requirement or record a non-success result.',
             })),
           }),
         }
@@ -430,7 +436,9 @@ export async function completeRun(
       }
       const row = await store.complete(now(), {
         result: body.result ?? undefined,
-        completionSummary: body.completionSummary ?? undefined,
+        completionSummary: openBriefs
+          ? `${body.completionSummary}\n\nCompleted with unfinished Briefs (${openBriefs.ids.join(', ')}): ${body.openBriefsReason}`
+          : (body.completionSummary ?? undefined),
         finalizingExecutionId: finalizerId,
         requestedFinalizerId: body.finalizingExecutionId ?? null,
         humanUserId,

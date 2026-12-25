@@ -239,6 +239,26 @@ describe('short live card', () => {
     expect(card.title).toBe('Orchestrate the live view')
     expect(card.sessionTitle).toBeNull()
   })
+  it('names the Issue of the newest live worker once its own is done (PROJ-343)', () => {
+    const at = new Date((NOW - 30) * 1000).toISOString()
+    const earlier = new Date((NOW - 90) * 1000).toISOString()
+    const done = { issueKey: 'PROJ-1', issueDone: true }
+    const card = toPresenceCard(
+      lead({
+        ...done,
+        lastActivityAt: at,
+        children: [
+          session({ id: 'w1', issueKey: 'PROJ-2', lastActivityAt: earlier }),
+          session({ id: 'w2', issueKey: 'PROJ-3', lastActivityAt: at }),
+        ],
+      }),
+      NOW
+    )
+    expect(card.issueKey).toBe('PROJ-3')
+    expect(card.destination).toBe('/issues/PROJ-3')
+    const idle = toPresenceCard(lead({ ...done, lastActivityAt: at }), NOW)
+    expect(idle.issueKey).toBeNull()
+  })
   it('keeps a solo worker card on its own name', () => {
     const card = toPresenceCard(
       session({ id: 'root', parentId: null, goalName: 'A goal' }),

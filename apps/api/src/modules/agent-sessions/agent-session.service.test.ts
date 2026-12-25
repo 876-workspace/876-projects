@@ -3544,6 +3544,32 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
     }
   })
 
+  it('leaves the Run open while a Brief is ready, queued or running (PROJ-266)', async () => {
+    rows.push(row('only', { runId: 'solo-run' }))
+    const brief = { findFirst: vi.fn().mockResolvedValue({ id: 'brief-1' }) }
+    Object.assign(tx, { brief })
+    try {
+      const res = await service.end('org', 'only', {
+        outcome: 'completed',
+        summary: 'Planned it',
+      })
+      expect(res.error).toBeNull()
+      expect(brief.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenantId: 'tenant',
+            runId: 'solo-run',
+            status: { in: ['ready', 'dispatched', 'running'] },
+          },
+        })
+      )
+      expect(tx.run.update).not.toHaveBeenCalled()
+      expect(mocks.endClosedRunExecutions).not.toHaveBeenCalled()
+    } finally {
+      delete (tx as unknown as { brief?: unknown }).brief
+    }
+  })
+
   it('leaves a session on a real Issue where it is when asked to leave the bucket (PROJ-261)', async () => {
     rows.push(row('real-root'))
     expect(

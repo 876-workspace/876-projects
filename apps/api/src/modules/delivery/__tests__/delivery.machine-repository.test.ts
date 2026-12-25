@@ -137,7 +137,8 @@ describe('delivery.machine repository', () => {
 
   it('reconciles an orphan on a machine heartbeat without a live view request', async () => {
     tx.machine.findUnique.mockResolvedValue({ sampledAt: null, inventories: null })
-    tx.execution.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'orphan' }])
+    // Closed Runs, never-started sessions, then orphans.
+    tx.execution.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'orphan' }])
     tx.$queryRaw.mockResolvedValueOnce([{ id: 'orphan' }])
     tx.execution.updateManyAndReturn.mockResolvedValueOnce([{ id: 'orphan' }])
     await recordMachineHeartbeat('tenant', 'machine', {}, 10_000n)

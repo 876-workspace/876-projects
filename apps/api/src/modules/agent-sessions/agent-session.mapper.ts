@@ -967,6 +967,9 @@ export function mapSession(
     projectId: row.run.projectId,
     issueId: issue.id,
     issueKey: unplanned ? null : issue.identifier,
+    ...(issue.completedAt != null || issue.canceledAt != null
+      ? { issueDone: true }
+      : {}),
     ...(unplanned ? { unplanned: true } : {}),
     runId: row.runId,
     runSteps: runSteps.map((step) =>

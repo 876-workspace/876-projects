@@ -313,6 +313,27 @@ const STAGE_PHASE: Record<
   waiting: { label: 'Waiting on you', tone: 'neutral' },
 }
 
+/**
+ * The open Issue of the live session heard from last, else the card's own
+ * Issue while that one is still open.
+ */
+function currentIssueKey(
+  sessions: readonly AgentSession[],
+  now: number
+): string | null {
+  const open = sessions.filter((entry) => entry.issueKey && !entry.issueDone)
+  const newest = open
+    .filter((entry) => isActiveAgentSession(entry, now * 1000))
+    .sort((a, b) =>
+      (b.lastActivityAt ?? b.startedAt).localeCompare(
+        a.lastActivityAt ?? a.startedAt
+      )
+    )[0]
+  return (
+    (newest ?? open.find((entry) => entry === sessions[0]))?.issueKey ?? null
+  )
+}
+
 /** Maps an agent-session tree to the props the restored Live card expects. */
 export function toPresenceCard(
   session: AgentSession,
@@ -362,8 +383,10 @@ export function toPresenceCard(
     : STAGE_PHASE[session.stage]
   const todos = toTodos(session)
   const inProgress = todos.filter((todo) => todo.status === 'in-progress')
+  // A live card names the work in progress, never a finished Issue.
+  const issueKey = terminal ? session.issueKey : currentIssueKey(all, now)
   const sessionTitle = isUntitled(own.title)
-    ? (session.issueKey ?? projectName?.trim() ?? 'Agent run')
+    ? (issueKey ?? projectName?.trim() ?? 'Agent run')
     : own.title
   // An orchestrator's card reads as the Goal it serves (D3).
   const goalName =
@@ -380,12 +403,10 @@ export function toPresenceCard(
     id: session.id,
     title: cardTitle,
     sessionTitle: goalName ? sessionTitle : null,
-    issueKey: session.issueKey,
+    issueKey,
     ...(session.unplanned ? { unplanned: true } : {}),
     projectName: projectName?.trim() || null,
-    destination: session.issueKey
-      ? `/issues/${encodeURIComponent(session.issueKey)}`
-      : null,
+    destination: issueKey ? `/issues/${encodeURIComponent(issueKey)}` : null,
     status,
     terminal,
     phase,
