@@ -1,0 +1,97 @@
+import { defineResourceViews } from '@876/projects/views'
+
+export const testResource = defineResourceViews({
+  resource: 'test.people',
+  label: 'People',
+  fields: [
+    {
+      id: 'name',
+      label: 'Name',
+      type: 'text',
+      filterable: true,
+      group: 'Main',
+    },
+    {
+      id: 'age',
+      label: 'Age',
+      type: 'number',
+      filterable: true,
+      group: 'Main',
+    },
+    {
+      id: 'balance',
+      label: 'Balance',
+      type: 'money',
+      filterable: true,
+      group: 'Main',
+    },
+    {
+      id: 'joined',
+      label: 'Joined',
+      type: 'date',
+      filterable: true,
+      group: 'Main',
+    },
+    {
+      id: 'active',
+      label: 'Active',
+      type: 'boolean',
+      filterable: true,
+      groupable: true,
+      group: 'Main',
+    },
+    {
+      id: 'tier',
+      label: 'Tier',
+      type: 'enum',
+      options: [
+        { value: 'gold', label: 'Gold' },
+        { value: 'silver', label: 'Silver' },
+      ],
+      filterable: true,
+      groupable: true,
+      group: 'Main',
+    },
+    {
+      id: 'owners',
+      label: 'Owners',
+      type: 'relation',
+      filterable: true,
+      group: 'Main',
+    },
+    {
+      id: 'secret',
+      label: 'Secret',
+      type: 'text',
+      filterable: false,
+      group: 'Main',
+    },
+  ],
+  columns: [
+    { id: 'name', label: 'Name', field: 'name', defaultVisible: true },
+    { id: 'age', label: 'Age', field: 'age', defaultVisible: false },
+  ],
+  sortable: ['name', 'age'],
+  layouts: ['table'],
+  systemViews: [
+    {
+      id: 'all',
+      label: 'All',
+      headingLabel: 'All people',
+      description: 'Every person.',
+      section: 'Default views',
+      definition: {},
+    },
+  ],
+  defaultView: 'all',
+  capabilities: {
+    filter: true,
+    sort: true,
+    columns: true,
+    grouping: true,
+    density: true,
+    savedViews: true,
+    counts: true,
+    export: true,
+  },
+})

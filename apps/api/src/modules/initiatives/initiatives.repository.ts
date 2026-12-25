@@ -2,6 +2,11 @@ import { INITIATIVE_MAX_DEPTH } from '@876/projects/contracts'
 
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import {
+  inIdOrder,
+  pageOfIds,
+  type IdPageRequest,
+} from '../../platform/views/id-page.js'
 import type { ProjectsError } from '../../http/errors.js'
 import type { ProjectActor } from '../projects/project-activity.js'
 import {
@@ -129,6 +134,29 @@ export async function list(
     take: page.limit + 1,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   })
+}
+
+/** One page of a view's Initiatives, in the view's own order. */
+export async function pageOfViewInitiatives(
+  tenantId: string,
+  filters: ListFilters,
+  viewWhere: Prisma.InitiativeWhereInput,
+  orderBy: Prisma.InitiativeOrderByWithRelationInput[],
+  page: IdPageRequest
+): Promise<{ rows: InitiativeRow[]; hasMore: boolean; totalCount: number }> {
+  const where = { AND: [whereFor(tenantId, filters), viewWhere] }
+  const ids = (
+    await prisma.initiative.findMany({ where, orderBy, select: { id: true } })
+  ).map((row) => row.id)
+  const slice = pageOfIds(ids, page)
+  const rows = await prisma.initiative.findMany({
+    where: { AND: [where, { id: { in: slice.ids } }] },
+  })
+  return {
+    rows: inIdOrder(rows, slice.ids),
+    hasMore: slice.hasMore,
+    totalCount: ids.length,
+  }
 }
 
 export function count(tenantId: string, filters: ListFilters) {

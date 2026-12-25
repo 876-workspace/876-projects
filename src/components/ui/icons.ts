@@ -110,6 +110,7 @@ import {
   PlayCircleIcon,
   FunnelIcon,
 } from '@heroicons/react/24/outline'
+import { StarIcon as StarOutlineIcon } from '@heroicons/react/24/outline'
 import { StarIcon } from '@heroicons/react/24/solid'
 
 export type IconComponent = React.ForwardRefExoticComponent<
@@ -303,6 +304,7 @@ export const StickyNote = ClipboardDocumentIcon
 export const Strikethrough = StrikethroughIcon
 export const Underline = UnderlineIcon
 export const Star = StarIcon
+export const StarOutline = StarOutlineIcon
 export const Sun = SunIcon
 export const SunMoon = SunIcon
 export const Terminal = CommandLineIcon

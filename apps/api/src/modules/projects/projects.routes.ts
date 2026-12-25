@@ -42,6 +42,20 @@ export function createProjectsRouter(): Router {
     attachOrganizationProjectScope(),
     controller.list
   )
+  for (const [path, handler] of [
+    ['/counts', controller.counts],
+    ['/view-fields', controller.viewFields],
+  ] as const)
+    router.get(
+      path,
+      requireInternalKeyOrSession({
+        operatorRead: true,
+        module: 'projects',
+        permission: 'projects.view',
+      }),
+      attachOrganizationProjectScope(),
+      handler
+    )
   router.use('/:projectId/teams', createProjectTeamsRouter())
   router.use('/:projectId/collaborators', createProjectCollaboratorsRouter())
   router.post(

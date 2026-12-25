@@ -32,6 +32,7 @@ import { createWorkspaceAnnouncementsRouter } from '../modules/workspace-announc
 import { createModuleStateRouter } from '../modules/module-state/index.js'
 import { createGuidanceRouter } from '../modules/guidance/index.js'
 import { createPreferencesRouter } from '../modules/preferences/index.js'
+import { createListViewsRouter } from '../modules/list-views/index.js'
 import { createReviewsRouter } from '../modules/reviews/index.js'
 import { createExternalWorkItemsRouter } from '../modules/external-work-items/index.js'
 
@@ -345,6 +346,10 @@ export function buildRoutes(
   router.use(
     '/v1/organizations/:organizationId/views',
     createSavedViewsRouter()
+  )
+  router.use(
+    '/v1/organizations/:organizationId/list-views',
+    createListViewsRouter()
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/software-entities',

@@ -1,7 +1,4 @@
-import type {
-  IssueFilter,
-  IssueFilterCondition,
-} from '@876/projects/contracts'
+import type { ViewCondition, ViewGroup } from '@876/projects/views'
 
 import { badInput, unsupported } from './linear-compat.errors.js'
 import { priorityToName, prioritiesLte } from './linear-compat.mapping.js'
@@ -37,8 +34,8 @@ export type LinearIssueFilter = {
 }
 
 export type TranslatedFilter = {
-  /** Native IssueFilter JSON, or undefined when no native condition applies. */
-  filterJson: string | undefined
+  /** The native view filter, or undefined when no native condition applies. */
+  filter: ViewGroup | undefined
   /** Positive id constraint (eq / in); empty array means nothing can match. */
   includeIds: string[] | undefined
   excludeIds: string[]
@@ -49,57 +46,79 @@ function present<T>(value: T | null | undefined): value is T {
   return value !== null && value !== undefined
 }
 
-/** Converts a Linear comparator on ids/enums into native conditions. */
+/** The Issue view fields a Linear filter can reach. */
+type Field =
+  | 'team'
+  | 'status'
+  | 'assignee'
+  | 'project'
+  | 'cycle'
+  | 'priority'
+  | 'label'
+
+/** Priority is a fixed choice; the rest point at records. */
+const CHOICES: ReadonlySet<Field> = new Set(['priority'])
+
+const including = (field: Field, values: string[]): ViewCondition => ({
+  field,
+  operator: CHOICES.has(field) ? 'is-any-of' : 'has-any',
+  value: values,
+})
+
+const excluding = (field: Field, values: string[]): ViewCondition => ({
+  field,
+  operator: CHOICES.has(field) ? 'is-none-of' : 'has-none',
+  value: values,
+})
+
+const emptiness = (field: Field, empty: boolean): ViewCondition => ({
+  field,
+  operator: empty ? 'is-empty' : 'is-not-empty',
+})
+
+/** Converts a Linear comparator on ids/enums into view conditions. */
 function comparatorConditions<T extends string | number>(
-  field: IssueFilterCondition['field'],
+  field: Field,
   comparator: Comparator<T>,
   path: ReadonlyArray<string | number>,
   map: (value: T) => string,
   state: { nothing: boolean },
   allowNull: boolean
-): IssueFilterCondition[] {
-  const out: IssueFilterCondition[] = []
+): ViewCondition[] {
+  const out: ViewCondition[] = []
   for (const key of Object.keys(comparator) as Array<keyof Comparator<T>>) {
     const value = comparator[key]
     if (!present(value)) continue
     switch (key) {
       case 'eq':
-        out.push({ kind: 'condition', field, operator: 'is', value: map(value as T) })
+        out.push(including(field, [map(value as T)]))
         break
       case 'neq':
-        out.push({ kind: 'condition', field, operator: 'isNot', value: map(value as T) })
+        out.push(excluding(field, [map(value as T)]))
         break
       case 'in': {
         const list = (value as T[]).map(map)
         if (list.length === 0) state.nothing = true
-        else out.push({ kind: 'condition', field, operator: 'isAnyOf', value: list })
+        else out.push(including(field, list))
         break
       }
       case 'nin': {
         const list = (value as T[]).map(map)
-        if (list.length > 0)
-          out.push({ kind: 'condition', field, operator: 'isNoneOf', value: list })
+        if (list.length > 0) out.push(excluding(field, list))
         break
       }
       case 'null':
         if (!allowNull)
-          throw unsupported(`null filter on ${String(field)}.`, [...path, key])
-        out.push({
-          kind: 'condition',
-          field,
-          operator: value === true ? 'isEmpty' : 'isNotEmpty',
-        })
+          throw unsupported(`null filter on ${field}.`, [...path, key])
+        out.push(emptiness(field, value === true))
         break
       case 'lte':
         if (field !== 'priority')
-          throw unsupported(`lte filter on ${String(field)}.`, [...path, key])
-        {
-          const names = prioritiesLte(value as number)
-          out.push({ kind: 'condition', field, operator: 'isAnyOf', value: names })
-        }
+          throw unsupported(`lte filter on ${field}.`, [...path, key])
+        out.push(including(field, prioritiesLte(value as number)))
         break
       default:
-        throw unsupported(`${key} filter on ${String(field)}.`, [...path, key])
+        throw unsupported(`${key} filter on ${field}.`, [...path, key])
     }
   }
   return out
@@ -124,7 +143,7 @@ export function translateIssueFilter(
   resolveIds: (values: string[]) => string[]
 ): TranslatedFilter {
   const result: TranslatedFilter = {
-    filterJson: undefined,
+    filter: undefined,
     includeIds: undefined,
     excludeIds: [],
     matchesNothing: false,
@@ -137,7 +156,7 @@ export function translateIssueFilter(
       present(filter.and) ? 'and' : 'or',
     ])
   const state = { nothing: false }
-  const conditions: IssueFilterCondition[] = []
+  const conditions: ViewCondition[] = []
   const ident = (value: string) => value
 
   if (filter.id) {
@@ -162,7 +181,7 @@ export function translateIssueFilter(
   }
   const relation = (
     name: 'team' | 'state' | 'assignee' | 'project' | 'cycle',
-    field: IssueFilterCondition['field'],
+    field: Field,
     allowNull: boolean
   ) => {
     const value = filter[name] as
@@ -176,11 +195,7 @@ export function translateIssueFilter(
       )
     if (present(value.null)) {
       if (!allowNull) throw unsupported(`null filter on ${name}.`, [...base, name, 'null'])
-      conditions.push({
-        kind: 'condition',
-        field,
-        operator: value.null === true ? 'isEmpty' : 'isNotEmpty',
-      })
+      conditions.push(emptiness(field, value.null === true))
     }
   }
   relation('team', 'team', false)
@@ -209,20 +224,10 @@ export function translateIssueFilter(
         ...comparatorConditions('label', comparator, [...base, 'labels', 'id'], ident, state, false)
       )
     if (present(filter.labels.null))
-      conditions.push({
-        kind: 'condition',
-        field: 'label',
-        operator: filter.labels.null === true ? 'isEmpty' : 'isNotEmpty',
-      })
+      conditions.push(emptiness('label', filter.labels.null === true))
   }
   if (conditions.length > 20) throw badInput('Too many filter conditions (max 20).')
   result.matchesNothing = state.nothing
-  if (conditions.length > 0) {
-    const native: IssueFilter = {
-      v: 1,
-      root: { kind: 'group', op: 'and', children: conditions },
-    }
-    result.filterJson = JSON.stringify(native)
-  }
+  if (conditions.length > 0) result.filter = { logic: 'and', conditions }
   return result
 }

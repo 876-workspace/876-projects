@@ -24,7 +24,11 @@ import * as cycles from './cycles.controller.js'
 import * as cyclesRepository from './cycles.repository.js'
 import * as goalDetails from './goal-details.controller.js'
 import * as goalPlanning from './goal-planning.controller.js'
-import { listOrganizationGoalsController } from './goal-list.controller.js'
+import {
+  goalCountsController,
+  goalViewFieldsController,
+  listOrganizationGoalsController,
+} from './goal-list.controller.js'
 import * as taskLists from './task-lists.controller.js'
 import * as taskListsRepository from './task-lists.repository.js'
 import * as controller from './work-structure.controller.js'
@@ -219,6 +223,16 @@ export function createWorkStructureRouter(): Router {
     '/goals',
     [requireInternalKey, requireModules('goals'), orgScope],
     controller.listGoals
+  )
+  router.get(
+    '/goals/counts',
+    [requireInternalKey, requireModules('goals'), orgScope],
+    goalCountsController
+  )
+  router.get(
+    '/goals/view-fields',
+    [requireInternalKey, requireModules('goals'), orgScope],
+    goalViewFieldsController
   )
   router.get(
     '/goals/all',
