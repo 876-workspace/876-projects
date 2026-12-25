@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { z } from 'zod'
 
 import {
@@ -13,6 +12,7 @@ import {
   type DetectedPlan,
 } from './plan-label.js'
 import { parseQuotaReset } from './quota.js'
+import type { UsageObservationInput } from '@876/projects'
 import type { LimitConfidence } from '@876/projects/usage-ledger'
 import type { LedgerRow } from './usage-ledger.js'
 import {
@@ -20,19 +20,10 @@ import {
   type T3UsageWindowSource,
 } from './t3-usage-source.js'
 
-export type HistoryUsageObservation = {
-  source: 'history-scan'
-  sourceEventId: string
-  sourceFingerprint: string
-  harnessKey: string
-  rawModel?: string
-  inputTokens: number
-  cachedInputTokens: number
-  cacheWriteTokens: number
-  outputTokens: number
-  reasoningTokens: number
-  quality: 'reported'
-  observedAt: number
+/** One request of a session file, as sent to the usage ledger. */
+export type UsageRecord = UsageObservationInput & {
+  source: 'transcript'
+  grain: 'request'
 }
 
 /** A reading as sent to the shared ledger. */
@@ -58,15 +49,6 @@ function tokenCount(raw: unknown): number | null {
     : null
 }
 
-export function buildFingerprint(
-  machineId: string,
-  harness: string,
-  historyDir: string
-): string {
-  const dirHash = createHash('sha256').update(historyDir).digest('hex')
-  return `${machineId}:${harness}:${dirHash}`
-}
-
 type RateLimitsPayload = {
   limit_id?: string
   primary?: {
@@ -90,17 +72,16 @@ export function readCodexRollout(
     machineId: string
     /** Canonical account ref; limits belong to an account. */
     accountRef: string
-    fingerprint: string
     harnessKey?: string
     buckets?: BucketMap
     confidence?: LimitConfidence
   }
 ): {
-  observations: HistoryUsageObservation[]
+  observations: UsageRecord[]
   limits: LimitInput[]
   planType: string | null
 } {
-  const observations: HistoryUsageObservation[] = []
+  const observations: UsageRecord[] = []
   const limits: LimitInput[] = []
   const harnessKey = ctx.harnessKey ?? 'codex'
   let detectedModel: string | undefined = undefined
@@ -168,17 +149,17 @@ export function readCodexRollout(
         continue
 
       observations.push({
-        source: 'history-scan',
-        sourceEventId: `codex:${ctx.sessionId}:${n}`,
-        sourceFingerprint: ctx.fingerprint,
+        requestKey: `codex:${ctx.sessionId}:${n}`,
+        source: 'transcript',
+        grain: 'request',
         harnessKey,
+        nativeSessionId: ctx.sessionId,
         ...(rawModel !== undefined ? { rawModel } : {}),
         inputTokens: input,
         cachedInputTokens: cached,
-        cacheWriteTokens: cacheWrite,
+        cacheWrite5mTokens: cacheWrite,
         outputTokens: output,
         reasoningTokens: reasoning,
-        quality: 'reported',
         observedAt,
       })
     }
@@ -345,11 +326,10 @@ export function readClaudeSession(
   text: string,
   ctx: {
     sessionId: string
-    fingerprint: string
     harnessKey?: string
   }
-): { observations: HistoryUsageObservation[] } {
-  const observations: HistoryUsageObservation[] = []
+): { observations: UsageRecord[] } {
+  const observations: UsageRecord[] = []
   const seen = new Set<string>()
   const harnessKey = ctx.harnessKey ?? 'claude-code'
 
@@ -383,9 +363,11 @@ export function readClaudeSession(
     // Without either id the line has no stable identity: counting it would collapse
     // every such line into one observation.
     if (!messageId && !requestId) continue
-    const dedupeKey = `${messageId}:${requestId}`
-    if (seen.has(dedupeKey)) continue
-    seen.add(dedupeKey)
+    const requestKey = requestId
+      ? `claude:${requestId}`
+      : `claude:msg:${messageId}`
+    if (seen.has(requestKey)) continue
+    seen.add(requestKey)
 
     const observedAt = parseTimestamp(parsed.timestamp)
     const input = tokenCount(usage.input_tokens)
@@ -401,17 +383,16 @@ export function readClaudeSession(
       continue
 
     observations.push({
-      source: 'history-scan',
-      sourceEventId: `claude:${ctx.sessionId}:${messageId}:${requestId}`,
-      sourceFingerprint: ctx.fingerprint,
+      requestKey,
+      source: 'transcript',
+      grain: 'request',
       harnessKey,
+      nativeSessionId: ctx.sessionId,
       ...(message.model ? { rawModel: String(message.model) } : {}),
       inputTokens: input + cacheRead + cacheCreation,
       cachedInputTokens: cacheRead,
-      cacheWriteTokens: cacheCreation,
+      cacheWrite5mTokens: cacheCreation,
       outputTokens: output,
-      reasoningTokens: 0,
-      quality: 'reported',
       observedAt,
     })
   }

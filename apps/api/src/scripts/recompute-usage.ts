@@ -83,9 +83,7 @@ export async function recomputeUsageBackfill(options: {
   let recomputed = 0
 
   for (;;) {
-    const conditions: Prisma.Sql[] = [
-      Prisma.sql`quality IN ('reported', 'estimated')`,
-    ]
+    const conditions: Prisma.Sql[] = []
     if (sinceSeconds !== null) {
       conditions.push(Prisma.sql`observed_at >= ${sinceSeconds}`)
     }
@@ -95,13 +93,15 @@ export async function recomputeUsageBackfill(options: {
       )
     }
 
-    const whereClause = Prisma.join(conditions, ' AND ')
+    const whereClause = conditions.length
+      ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`
+      : Prisma.empty
     const rows = await prisma.$queryRaw<
       { tenant_id: string; execution_id: string }[]
     >(Prisma.sql`
       SELECT DISTINCT tenant_id, execution_id
       FROM projects_usage_observations
-      WHERE ${whereClause}
+      ${whereClause}
       ORDER BY tenant_id ASC, execution_id ASC
       LIMIT ${pageSize}
     `)

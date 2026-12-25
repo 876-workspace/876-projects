@@ -7993,36 +7993,141 @@ export const runFinalizeResultSchema = z.object({
 })
 export type RunFinalizeResult = z.infer<typeof runFinalizeResultSchema>
 
-export const usageObservationInputSchema = z.strictObject({
-  source: z.enum(['history-scan', 'live-event', 'client-report', 'probe']),
-  sourceEventId: z.string().min(1).max(300),
-  sourceFingerprint: z.string().max(300).optional(),
-  harnessKey: z.string().max(100).optional(),
-  rawModel: z.string().max(200).optional(),
-  inputTokens: z.number().int().nonnegative(),
-  cachedInputTokens: z.number().int().nonnegative().default(0),
-  cacheWriteTokens: z.number().int().nonnegative().default(0),
-  outputTokens: z.number().int().nonnegative(),
-  reasoningTokens: z.number().int().nonnegative().default(0),
-  reportedCost: z.number().nonnegative().optional(),
-  quality: z.enum(['reported', 'derived', 'estimated', 'unavailable']),
-  observedAt: z.number().int(),
-})
+const reportedCountSchema = z
+  .number()
+  .int()
+  .nonnegative()
+  .nullable()
+  .default(null)
+
+/** Keys that only the server makes: client reports and records of the earlier reader. */
+const SERVER_REQUEST_KEY = /^(?:legacy|client):/
+
+export const usageSourceSchema = z.enum([
+  'transcript',
+  'telemetry',
+  'harness-output',
+  'self-report',
+])
+export type UsageSource = z.infer<typeof usageSourceSchema>
+
+export const usageGrainSchema = z.enum(['request', 'turn', 'session-total'])
+export type UsageGrain = z.infer<typeof usageGrainSchema>
+
+/** One provider request. A null count means that the tool did not report it. */
+export const usageObservationInputSchema = z
+  .strictObject({
+    requestKey: z
+      .string()
+      .min(1)
+      .max(300)
+      .refine((key) => !SERVER_REQUEST_KEY.test(key), {
+        message: 'A request key may not start with legacy: or client:.',
+      }),
+    source: usageSourceSchema,
+    grain: usageGrainSchema,
+    harnessKey: z.string().max(100).optional(),
+    rawModel: z.string().max(200).optional(),
+    accountRef: z.string().max(200).optional(),
+    nativeSessionId: z.string().max(200).optional(),
+    nativeAgentId: z.string().max(200).optional(),
+    querySource: z.enum(['main', 'subagent', 'background']).optional(),
+    /** Only what a reading itself can prove. */
+    funding: z.enum(['credits', 'local']).optional(),
+    /** Holds cache reads and writes. */
+    inputTokens: reportedCountSchema,
+    cachedInputTokens: reportedCountSchema,
+    /** Also the writes of a tool that does not split them. */
+    cacheWrite5mTokens: reportedCountSchema,
+    cacheWrite1hTokens: reportedCountSchema,
+    /** Holds reasoning. */
+    outputTokens: reportedCountSchema,
+    reasoningTokens: reportedCountSchema,
+    webSearchRequests: reportedCountSchema,
+    speed: z.enum(['fast', 'standard']).optional(),
+    harnessEstimate: z.number().nonnegative().optional(),
+    billedCost: z.number().nonnegative().optional(),
+    billedCurrency: z
+      .string()
+      .regex(/^[A-Z]{3}$/)
+      .optional(),
+    observedAt: z.number().int(),
+  })
+  .refine(
+    (row) =>
+      row.inputTokens === null ||
+      (row.cachedInputTokens ?? 0) +
+        (row.cacheWrite5mTokens ?? 0) +
+        (row.cacheWrite1hTokens ?? 0) <=
+        row.inputTokens,
+    {
+      message: 'Cached and written tokens must be part of the input.',
+      path: ['inputTokens'],
+    }
+  )
+  .refine(
+    (row) =>
+      row.outputTokens === null ||
+      (row.reasoningTokens ?? 0) <= row.outputTokens,
+    {
+      message: 'Reasoning tokens must be part of the output.',
+      path: ['outputTokens'],
+    }
+  )
 export type UsageObservationInput = z.input<typeof usageObservationInputSchema>
 
 export const recordUsageInputSchema = z.strictObject({
   observations: z.array(usageObservationInputSchema).max(2000),
+  /** Present while a whole session is read again. */
+  scan: z
+    .strictObject({
+      id: z.uuid(),
+      nativeSessionId: z.string().min(1).max(200),
+      done: z.boolean(),
+    })
+    .optional(),
+  /** The tool's own total for the session, only for checking. */
+  harnessTotalTokens: z.number().int().nonnegative().optional(),
+  /** The last read after the session ended has finished. */
+  final: z.boolean().optional(),
+  /** The session file could not be found. */
+  fileMissing: z.boolean().optional(),
 })
 export type RecordUsageInput = z.input<typeof recordUsageInputSchema>
 
+export const usageCompletenessSchema = z.enum([
+  'complete',
+  'partial',
+  'unavailable',
+])
+export type UsageCompleteness = z.infer<typeof usageCompletenessSchema>
+
+export const usageIncompleteReasonSchema = z.enum([
+  'running',
+  'older-reader',
+  'self-reported',
+  'missing-counts',
+  'tool-total-higher',
+  'file-missing',
+])
+export type UsageIncompleteReason = z.infer<typeof usageIncompleteReasonSchema>
+
+const usageCountSchema = z.number().int().nullable()
+const usageTokenCountShape = {
+  inputTokens: usageCountSchema,
+  cachedInputTokens: usageCountSchema,
+  cacheWrite5mTokens: usageCountSchema,
+  cacheWrite1hTokens: usageCountSchema,
+  outputTokens: usageCountSchema,
+  reasoningTokens: usageCountSchema,
+}
+
 export const executionUsageRollupSchema = z.object({
   executionId: z.string(),
-  inputTokens: z.number().int(),
-  cachedInputTokens: z.number().int(),
-  cacheWriteTokens: z.number().int(),
-  outputTokens: z.number().int(),
-  reasoningTokens: z.number().int(),
+  ...usageTokenCountShape,
   requestCount: z.number().int(),
+  completeness: usageCompletenessSchema,
+  incompleteReasons: z.array(usageIncompleteReasonSchema),
   reportedCost: z.string().nullable(),
   calculatedCost: z.string().nullable(),
   calculatedCurrency: z.string().nullable(),
@@ -8035,7 +8140,12 @@ export type ExecutionUsageRollup = z.infer<typeof executionUsageRollupSchema>
 
 export const recordUsageResultSchema = z.object({
   inserted: z.number().int(),
-  duplicates: z.number().int(),
+  updated: z.number().int(),
+  unchanged: z.number().int(),
+  /** Requests that another session already owns; they were left as they are. */
+  conflicts: z.number().int(),
+  /** Records that a finished re-read no longer found. */
+  removed: z.number().int(),
   rollup: executionUsageRollupSchema,
 })
 export type RecordUsageResult = z.infer<typeof recordUsageResultSchema>
@@ -8138,11 +8248,12 @@ export type UsageSummaryQuery = z.input<typeof usageSummaryQuerySchema>
 
 export const usageSummaryGroupSchema = z.object({
   key: z.string(),
-  inputTokens: z.number().int(),
-  cachedInputTokens: z.number().int(),
-  cacheWriteTokens: z.number().int(),
-  outputTokens: z.number().int(),
-  reasoningTokens: z.number().int(),
+  ...usageTokenCountShape,
+  /** `complete` when the usage of every execution in the group is. */
+  completeness: usageCompletenessSchema,
+  incompleteReasons: z.array(usageIncompleteReasonSchema),
+  /** Executions in the group whose usage is not complete. */
+  incompleteExecutions: z.number().int(),
   /** Priced sum even when some observations are unpriced; a consumer must show "excludes N unpriced" when unpricedObservations > 0. */
   cost: z.number().nullable(),
   costBasis: costBasisSchema,

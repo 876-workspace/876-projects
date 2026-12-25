@@ -1,0 +1,392 @@
+import { randomUUID } from 'node:crypto'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { RecordUsageInput } from '@876/projects'
+import { disconnectDb, prisma } from '../../db/index.js'
+import {
+  createUsageOrganization,
+  usageReading as reading,
+} from './__tests__/usage.fixture.js'
+import { recordClientUsage, recordUsage } from './delivery.usage-records.js'
+
+describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
+  'usage records in Postgres',
+  () => {
+    let org: Awaited<ReturnType<typeof createUsageOrganization>>
+    beforeAll(async () => {
+      org = await createUsageOrganization()
+    })
+    afterAll(async () => {
+      await org.remove()
+      await disconnectDb()
+    })
+
+    async function send(
+      executionId: string,
+      body: RecordUsageInput,
+      canWriteProject?: (projectId: string) => Promise<boolean>
+    ) {
+      const result = await recordUsage(org.organizationId, executionId, body, {
+        canWriteProject,
+      })
+      if (result.error) throw new Error(result.error.code)
+      return result.data
+    }
+
+    const records = (executionId: string) =>
+      prisma.usageObservation.findMany({
+        where: { tenantId: org.tenantId, executionId },
+        orderBy: { requestKey: 'asc' },
+      })
+    const totals = (executionId: string) =>
+      prisma.executionUsage.findUniqueOrThrow({
+        where: {
+          tenantId_executionId: { tenantId: org.tenantId, executionId },
+        },
+      })
+
+    it('keeps one record per request through every source and re-read', async () => {
+      const execution = await org.addExecution('states', {
+        nativeRef: 'claude-code:states',
+      })
+      const other = await org.addExecution('states_other', {
+        nativeRef: 'claude-code:states-other',
+      })
+      const a = `claude:${org.id('a')}`
+      const b = `claude:${org.id('b')}`
+      const inSession = { nativeSessionId: 'states' }
+      const outputOf = async (key: string) =>
+        (await records(execution)).find((row) => row.requestKey === key)
+
+      expect(
+        await send(execution, { observations: [reading(a, inSession)] })
+      ).toMatchObject({ inserted: 1, updated: 0, unchanged: 0 })
+
+      expect(
+        await send(execution, {
+          observations: [reading(a, { ...inSession, outputTokens: 500 })],
+        })
+      ).toMatchObject({ inserted: 0, updated: 1 })
+
+      await send(execution, {
+        observations: [
+          reading(a, {
+            ...inSession,
+            source: 'telemetry',
+            outputTokens: 480,
+            harnessEstimate: 0.02,
+          }),
+        ],
+      })
+      const merged = await outputOf(a)
+      expect(merged).toMatchObject({ source: 'transcript', outputTokens: 500 })
+      expect(merged?.harnessEstimate?.toString()).toBe('0.02')
+
+      const scan = {
+        observations: [
+          reading(a, { ...inSession, outputTokens: 450 }),
+          reading(b, { ...inSession, outputTokens: 7 }),
+        ],
+        scan: { id: randomUUID(), nativeSessionId: 'states', done: true },
+      }
+      expect(await send(execution, scan)).toMatchObject({
+        inserted: 1,
+        updated: 1,
+        removed: 0,
+      })
+      expect(await outputOf(a)).toMatchObject({ outputTokens: 450 })
+      expect((await outputOf(a))?.harnessEstimate?.toString()).toBe('0.02')
+
+      const before = await records(execution)
+      const again = { inserted: 0, updated: 0, unchanged: 2, removed: 0 }
+      expect(await send(execution, scan)).toMatchObject(again)
+      expect(await records(execution)).toEqual(before)
+      expect(
+        await send(execution, {
+          ...scan,
+          scan: { ...scan.scan, id: randomUUID() },
+        })
+      ).toMatchObject(again)
+
+      expect(
+        await send(other, {
+          observations: [
+            reading(a, {
+              nativeSessionId: 'states-other',
+              outputTokens: 9_000,
+            }),
+          ],
+        })
+      ).toMatchObject({ inserted: 0, updated: 0, conflicts: 1 })
+      expect(await outputOf(a)).toMatchObject({ outputTokens: 450 })
+      expect(await totals(execution)).toMatchObject({
+        inputTokens: 2_000,
+        outputTokens: 457,
+        requestCount: 2,
+      })
+    })
+
+    it('replaces what a finished re-read did not find, except background and other sessions', async () => {
+      const execution = await org.addExecution('scan', {
+        nativeRef: 'claude-code:scan',
+        finishedAt: BigInt(org.at),
+      })
+      const key = (name: string) => `claude:${org.id(name)}`
+      const inSession = { nativeSessionId: 'scan' }
+      await send(execution, {
+        observations: [
+          reading(key('gone'), inSession),
+          reading(key('kept'), inSession),
+          reading(key('title'), {
+            ...inSession,
+            source: 'telemetry',
+            querySource: 'background',
+          }),
+          reading(key('earlier'), { nativeSessionId: 'before-clear' }),
+        ],
+      })
+      const legacy = (id: string, sessionId: string) => ({
+        id: org.id(id),
+        tenantId: org.tenantId,
+        executionId: execution,
+        source: 'transcript',
+        requestKey: `legacy:history-scan:claude:${sessionId}:msg:${org.id(id)}`,
+        inputTokens: 5,
+        outputTokens: 5,
+        observedAt: BigInt(org.at),
+        ...org.stamps,
+      })
+      await prisma.usageObservation.createMany({
+        data: [legacy('old_scan', 'scan'), legacy('old_other', 'before-clear')],
+      })
+
+      const scan = { id: randomUUID(), nativeSessionId: 'scan' }
+      expect(
+        await send(execution, {
+          observations: [],
+          scan: { ...scan, done: true },
+          final: true,
+        })
+      ).toMatchObject({ removed: 0 })
+
+      await send(execution, {
+        observations: [reading(key('new'), inSession)],
+        scan: { ...scan, done: false },
+      })
+      expect(
+        await send(execution, {
+          observations: [reading(key('kept'), inSession)],
+          scan: { ...scan, done: true },
+          final: true,
+        })
+      ).toMatchObject({ removed: 2 })
+      expect((await records(execution)).map((row) => row.requestKey)).toEqual(
+        [
+          key('earlier'),
+          key('kept'),
+          key('new'),
+          key('title'),
+          legacy('old_other', 'before-clear').requestKey,
+        ].sort()
+      )
+      expect(await totals(execution)).toMatchObject({
+        completeness: 'partial',
+        incompleteReasons: ['older-reader'],
+      })
+    })
+
+    it('stores the same request once when two uploads arrive at the same moment', async () => {
+      const execution = await org.addExecution('race', {
+        nativeRef: 'claude-code:race',
+      })
+      const keys = Array.from(
+        { length: 60 },
+        (_, index) => `claude:${org.id(`race${index}`)}`
+      )
+      const upload = (outputTokens: number, order: string[]) =>
+        send(execution, {
+          observations: order.map((requestKey) =>
+            reading(requestKey, { nativeSessionId: 'race', outputTokens })
+          ),
+        })
+      const results = await Promise.all([
+        upload(10, keys),
+        upload(30, [...keys].reverse()),
+        upload(20, keys),
+      ])
+      expect(results.reduce((sum, result) => sum + result.inserted, 0)).toBe(60)
+      expect(await totals(execution)).toMatchObject({
+        inputTokens: 60_000,
+        outputTokens: 1_800,
+        requestCount: 60,
+      })
+    })
+
+    it('stores a request once when two executions without a session send it at the same moment', async () => {
+      const [first, second] = await Promise.all([
+        org.addExecution('blind_a'),
+        org.addExecution('blind_b'),
+      ])
+      const requestKey = `claude:${org.id('blind')}`
+      await Promise.all(
+        [first, second].map((execution) =>
+          send(execution, { observations: [reading(requestKey)] })
+        )
+      )
+      const rows = await prisma.usageObservation.findMany({
+        where: { tenantId: org.tenantId, requestKey },
+      })
+      expect(rows).toHaveLength(1)
+      const usage = await prisma.executionUsage.findMany({
+        where: {
+          tenantId: org.tenantId,
+          executionId: { in: [first, second] },
+        },
+      })
+      expect(usage.reduce((sum, row) => sum + (row.requestCount ?? 0), 0)).toBe(
+        1
+      )
+    })
+
+    it('gives a request to the execution that ran at its time, and moves it when that changes', async () => {
+      const nativeRef = 'claude-code:shared'
+      const first = await org.addExecution('shared_1', {
+        nativeRef,
+        startedAt: BigInt(org.at),
+      })
+      const key = (name: string) => `claude:${org.id(name)}`
+      const at = (offset: number, name: string) =>
+        reading(key(name), {
+          nativeSessionId: 'shared',
+          observedAt: org.at + offset,
+        })
+      await send(first, { observations: [at(10, 's1'), at(100, 's2')] })
+      expect(await totals(first)).toMatchObject({ requestCount: 2 })
+
+      const second = await org.addExecution('shared_2', {
+        nativeRef,
+        startedAt: BigInt(org.at + 50),
+      })
+      const child = await org.addExecution('shared_child', {
+        nativeRef: `${nativeRef}#helper`,
+        startedAt: BigInt(org.at + 60),
+      })
+      expect(
+        await send(second, { observations: [at(10, 's1'), at(100, 's2')] })
+      ).toMatchObject({ updated: 1, unchanged: 1 })
+      expect(await totals(first)).toMatchObject({
+        requestCount: 1,
+        inputTokens: 1_000,
+      })
+      expect(await totals(second)).toMatchObject({
+        requestCount: 1,
+        inputTokens: 1_000,
+      })
+      expect(await records(child)).toEqual([])
+    })
+
+    it('never writes into a project that the caller may not write to', async () => {
+      const secret = await org.addProject('secret')
+      const secretRun = await org.addRun(secret)
+      const nativeRef = 'claude-code:guarded'
+      const mine = await org.addExecution('guarded_mine', {
+        nativeRef,
+        startedAt: BigInt(org.at),
+      })
+      const theirs = await org.addExecution('guarded_theirs', {
+        nativeRef,
+        runId: secretRun,
+        startedAt: BigInt(org.at + 50),
+      })
+      const late = (outputTokens: number) =>
+        reading(`claude:${org.id('guarded')}`, {
+          nativeSessionId: 'guarded',
+          observedAt: org.at + 100,
+          outputTokens,
+        })
+      await send(theirs, { observations: [late(5)] })
+      expect(
+        await send(mine, { observations: [late(9)] }, async () => false)
+      ).toMatchObject({ conflicts: 1, updated: 0 })
+      expect((await records(theirs))[0]).toMatchObject({ outputTokens: 5 })
+
+      const own = reading(`claude:${org.id('guarded_own')}`, {
+        nativeSessionId: 'guarded',
+        observedAt: org.at + 100,
+      })
+      await send(mine, { observations: [own] }, async () => false)
+      expect(await records(mine)).toHaveLength(1)
+    })
+
+    it('follows the read of a session: open, finished, opened again, file gone', async () => {
+      const execution = await org.addExecution('states_read', {
+        nativeRef: 'claude-code:read',
+      })
+      const key = (name: string) => `claude:${org.id(name)}`
+      const inSession = { nativeSessionId: 'read' }
+      const state = async () => {
+        const { completeness, incompleteReasons } = await totals(execution)
+        return [completeness, ...incompleteReasons]
+      }
+      await send(execution, { observations: [reading(key('r1'), inSession)] })
+      expect(await state()).toEqual(['partial', 'running'])
+
+      await send(execution, { observations: [], final: true })
+      expect(await state()).toEqual(['complete'])
+
+      await send(execution, {
+        observations: [
+          reading(key('late'), {
+            ...inSession,
+            source: 'telemetry',
+            querySource: 'background',
+          }),
+        ],
+      })
+      expect(await state()).toEqual(['complete'])
+
+      await send(execution, { observations: [reading(key('r2'), inSession)] })
+      expect(await state()).toEqual(['partial', 'running'])
+
+      await send(execution, { observations: [], fileMissing: true })
+      expect(await state()).toEqual(['partial', 'file-missing'])
+      await send(execution, {
+        observations: [reading(key('r3'), inSession)],
+        final: true,
+        harnessTotalTokens: 1_000_000,
+      })
+      expect(await state()).toEqual(['partial', 'tool-total-higher'])
+    })
+
+    it('replaces only the counts that a later self-report has, and drops the report for real records', async () => {
+      const execution = await org.addExecution('report')
+      await recordClientUsage(org.tenantId, execution, { inputTokens: 900 })
+      await recordClientUsage(org.tenantId, execution, {
+        outputTokens: 70,
+        reportedCost: 0.5,
+      })
+      const [report] = await records(execution)
+      expect(report).toMatchObject({
+        requestKey: `client:${execution}`,
+        grain: 'session-total',
+        inputTokens: 900,
+        cachedInputTokens: null,
+        outputTokens: 70,
+        billedCost: null,
+      })
+      expect(report?.harnessEstimate?.toString()).toBe('0.5')
+      expect(await totals(execution)).toMatchObject({
+        inputTokens: 900,
+        incompleteReasons: ['self-reported'],
+      })
+
+      await send(execution, {
+        observations: [reading(`claude:${org.id('real')}`)],
+      })
+      expect(await totals(execution)).toMatchObject({
+        inputTokens: 1_000,
+        outputTokens: 1,
+        requestCount: 1,
+      })
+    })
+  }
+)

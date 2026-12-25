@@ -66,8 +66,13 @@ export function formatUsageSummary(summary: UsageSummaryOutput, now = Math.floor
     const unpricedPart = group.unpricedObservations > 0
       ? `, excludes ${group.unpricedObservations} unpriced`
       : ''
+    const tokens = (count: number | null) => count ?? 'unknown'
+    const partialPart =
+      group.completeness === 'complete'
+        ? ''
+        : `, partial: ${group.incompleteExecutions} sessions incomplete`
     lines.push(
-      `- ${group.key}: ${group.inputTokens} in / ${group.outputTokens} out tokens (${group.cachedInputTokens} cached), ${costPart}${unpricedPart}`
+      `- ${group.key}: ${tokens(group.inputTokens)} in / ${tokens(group.outputTokens)} out tokens (${tokens(group.cachedInputTokens)} cached), ${costPart}${unpricedPart}${partialPart}`
     )
   }
   if (summary.limits.length > 0) {

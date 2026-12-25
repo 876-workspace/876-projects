@@ -1,4 +1,9 @@
-import { totalTokens, type UsageSummaryGroup } from '@876/projects/contracts'
+import {
+  addTokenCounts,
+  emptyTokenCounts,
+  totalTokens,
+  type UsageSummaryGroup,
+} from '@876/projects/contracts'
 
 import type { AiDeliveryReportQuery } from '@/types/reporting'
 import { projects } from '@/lib/clients/projects'
@@ -68,18 +73,14 @@ const AI_USAGE_DASHBOARD = resolveDashboard(
 )
 
 function summarizeGroups(groups: readonly UsageSummaryGroup[]) {
-  let input = 0
-  let output = 0
-  let total = 0
+  const tokens = emptyTokenCounts()
   let unpriced = 0
   const currencies = new Set<string>()
   let cost = 0
   let hasPriced = false
 
   for (const group of groups) {
-    input += group.inputTokens
-    output += group.outputTokens
-    total += totalTokens(group)
+    addTokenCounts(tokens, group)
     unpriced += group.unpricedObservations
     if (group.cost !== null && group.currency) {
       currencies.add(group.currency.toUpperCase())
@@ -90,13 +91,26 @@ function summarizeGroups(groups: readonly UsageSummaryGroup[]) {
 
   const singleCurrency = currencies.size === 1 ? [...currencies][0]! : null
   return {
-    input,
-    output,
-    total,
+    input: tokens.inputTokens,
+    output: tokens.outputTokens,
+    total: totalTokens(tokens),
     unpriced,
     currency: singleCurrency,
     cost: hasPriced && singleCurrency ? cost : null,
   }
+}
+
+/** A group whose tokens nobody reported has no place in a ranking. */
+function tokenRows(
+  groups: readonly UsageSummaryGroup[],
+  labelOf: (key: string) => string = (key) => key
+) {
+  return groups.flatMap((group) => {
+    const value = totalTokens(group)
+    return value === null
+      ? []
+      : [{ key: group.key, label: labelOf(group.key), value }]
+  })
 }
 
 function majorToMinorCents(amount: number): bigint {
@@ -191,13 +205,14 @@ export async function AiDeliveryCostDashboardData({
 
   const tokenBuckets = sortedDays.flatMap((group, index) => {
     const start = parseCalendarDateSeconds(group.key)
-    if (start === null) return []
+    const value = totalTokens(group)
+    if (start === null || value === null) return []
     const prevGroup = sortedPrevDays[index]
     return [
       {
         start,
         end: start + 86_400,
-        value: totalTokens(group),
+        value,
         previous: prevGroup ? totalTokens(prevGroup) : null,
       },
     ]
@@ -317,11 +332,7 @@ export async function AiDeliveryCostDashboardData({
       metricLabel: 'Tokens',
       result: buildCountRankedMetric(
         'ai-project-tokens',
-        projectGroups.map((group) => ({
-          key: group.key,
-          label: projectNames.get(group.key) ?? group.key,
-          value: totalTokens(group),
-        })),
+        tokenRows(projectGroups, (key) => projectNames.get(key) ?? key),
         { period }
       ),
       rowHrefs: projectHrefs,
@@ -352,11 +363,7 @@ export async function AiDeliveryCostDashboardData({
       metricLabel: 'Tokens',
       result: buildCountRankedMetric(
         'ai-model-tokens',
-        modelGroups.map((group) => ({
-          key: group.key,
-          label: group.key,
-          value: totalTokens(group),
-        })),
+        tokenRows(modelGroups),
         { period }
       ),
       emptyMessage: 'No model usage recorded in this period.',
@@ -384,11 +391,7 @@ export async function AiDeliveryCostDashboardData({
       metricLabel: 'Tokens',
       result: buildCountRankedMetric(
         'ai-harness-tokens',
-        harnessGroups.map((group) => ({
-          key: group.key,
-          label: group.key,
-          value: totalTokens(group),
-        })),
+        tokenRows(harnessGroups),
         { period }
       ),
       emptyMessage: 'No harness usage recorded in this period.',
@@ -439,7 +442,7 @@ export async function AiDeliveryCostDashboardData({
 
   return (
     <div className="flex flex-col gap-4">
-      {totals.total > 0 || totals.cost !== null ? (
+      {totals.total || totals.cost !== null ? (
         <DashboardKpiStrip items={kpis} label="AI token and cost usage" />
       ) : null}
       <Dashboard

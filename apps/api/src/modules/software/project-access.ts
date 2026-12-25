@@ -1393,6 +1393,25 @@ export function requireProjectAccess(
   }
 }
 
+/** Whether this caller may write to a project other than the one the route names. */
+export function projectWriteCheck(
+  req: Request,
+  res: Response,
+  organizationId: string
+): (projectId: string) => Promise<boolean> {
+  return async (projectId) => {
+    const actor = await resolveProjectActor(req, res)
+    if (isPlainService(actor)) return !actor.operatorRead
+    const access = await resolveProjectScope(
+      organizationId,
+      projectId,
+      actor,
+      'write'
+    )
+    return access.error === null
+  }
+}
+
 /** Reads need read access; every other method needs write access. */
 export function requireProjectAccessByMethod(
   req: Request,

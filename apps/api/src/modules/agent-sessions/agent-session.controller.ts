@@ -9,9 +9,8 @@ import {
 import {
   getRequestProjectAccessScope,
   isEffectiveAdmin,
-  isPlainService,
+  projectWriteCheck,
   resolveProjectActor,
-  resolveProjectScope,
 } from '../software/project-access.js'
 import { listClaims } from '../issue-claims/issue-claim.list.js'
 import {
@@ -48,17 +47,7 @@ export async function start(req: Request, res: Response) {
       params.data.organizationId,
       body.data,
       getActorUserId(req, res),
-      async (projectId) => {
-        const actor = await resolveProjectActor(req, res)
-        if (isPlainService(actor)) return !actor.operatorRead
-        const access = await resolveProjectScope(
-          params.data.organizationId,
-          projectId,
-          actor,
-          'write'
-        )
-        return access.error === null
-      },
+      projectWriteCheck(req, res, params.data.organizationId),
       await resolveRunCreatorUserId(req, res)
     ),
     201
@@ -218,17 +207,11 @@ export async function update(req: Request, res: Response) {
         : {
             actorUserId: getActorUserId(req, res),
             createdByUserId,
-            canWriteProject: async (projectId) => {
-              const actor = await resolveProjectActor(req, res)
-              if (isPlainService(actor)) return !actor.operatorRead
-              const access = await resolveProjectScope(
-                params.data.organizationId,
-                projectId,
-                actor,
-                'write'
-              )
-              return access.error === null
-            },
+            canWriteProject: projectWriteCheck(
+              req,
+              res,
+              params.data.organizationId
+            ),
           }
     )
   )

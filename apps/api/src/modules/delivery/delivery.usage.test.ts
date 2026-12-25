@@ -7,11 +7,7 @@ import {
 } from '@876/projects'
 
 const m = vi.hoisted(() => ({
-  createMany: vi.fn(),
   findMany: vi.fn(),
-  findFirst: vi.fn(),
-  deleteMany: vi.fn(),
-  queryRaw: vi.fn(),
   executionFind: vi.fn(),
   executionFindMany: vi.fn(),
   executionUsageFind: vi.fn(),
@@ -30,13 +26,11 @@ const m = vi.hoisted(() => ({
   upsertExecutionUsage: vi.fn(),
   findExecutionIdsWithDescendants: vi.fn(),
   retrieveExecution: vi.fn(),
-  retrieveRun: vi.fn(),
   findOpenParentExecutionIds: vi.fn(),
   createExecutionNotice: vi.fn(),
   clearBucketRouteSuspensions: vi.fn(),
   listAccounts: vi.fn(),
   resolveEnabledTenant: vi.fn(),
-  resolveCatalogModel: vi.fn(),
   resolveForProject: vi.fn(),
   recordReading: vi.fn(),
 }))
@@ -44,18 +38,10 @@ const m = vi.hoisted(() => ({
 vi.mock('../../db/index.js', () => {
   const client = {
     usageObservation: {
-      createMany: m.createMany,
       findMany: m.findMany,
-      findFirst: m.findFirst,
-      deleteMany: m.deleteMany,
     },
     execution: { findFirst: m.executionFind, findMany: m.executionFindMany },
     executionUsage: { findFirst: m.executionUsageFind },
-    $queryRaw: m.queryRaw,
-    $transaction: async (
-      opsOrFn: Promise<unknown>[] | ((tx: unknown) => Promise<unknown>)
-    ) =>
-      typeof opsOrFn === 'function' ? opsOrFn(client) : Promise.all(opsOrFn),
     aiModelRoutePricing: { findMany: m.pricingFind },
     aiModel: { findFirst: m.modelFind },
     aiRoute: { findUnique: m.routeFindUnique, findMany: m.routeFindMany },
@@ -76,7 +62,6 @@ vi.mock('./delivery.repository.js', () => ({
   upsertExecutionUsage: m.upsertExecutionUsage,
   findExecutionIdsWithDescendants: m.findExecutionIdsWithDescendants,
   retrieveExecution: m.retrieveExecution,
-  retrieveRun: m.retrieveRun,
   findOpenParentExecutionIds: m.findOpenParentExecutionIds,
   createExecutionNotice: m.createExecutionNotice,
   clearBucketRouteSuspensions: m.clearBucketRouteSuspensions,
@@ -90,9 +75,6 @@ vi.mock('./delivery.accounts-repository.js', () => ({
 vi.mock('./delivery.service.js', () => ({
   resolveEnabledTenant: m.resolveEnabledTenant,
 }))
-vi.mock('../ai-catalog/index.js', () => ({
-  resolveCatalogModel: m.resolveCatalogModel,
-}))
 vi.mock('../preferences/index.js', () => ({
   resolveForProject: m.resolveForProject,
 }))
@@ -104,9 +86,8 @@ import {
   observationCacheSavings,
   observationCost,
   pricingRowsFor,
-  recordClientUsage,
+  recomputeExecutionUsage,
   recordLimitSnapshots,
-  recordUsage,
   usageByRun,
   usageSummary,
 } from './delivery.usage.js'
@@ -120,15 +101,15 @@ import {
 } from './delivery.quota-windows.js'
 
 const observation = {
-  source: 'live-event' as const,
-  sourceEventId: 'e1',
+  source: 'transcript' as const,
+  requestKey: 'claude:req_1',
   rawModel: 'claude-x',
   inputTokens: 1_000_000,
   cachedInputTokens: 200_000,
-  cacheWriteTokens: 0,
+  cacheWrite5mTokens: 0,
+  cacheWrite1hTokens: 0,
   outputTokens: 100_000,
   reasoningTokens: 0,
-  quality: 'reported' as const,
   observedAt: 1000,
 }
 
@@ -141,9 +122,8 @@ function stored(overrides: Record<string, unknown> = {}) {
     harnessKey: 'claude-code',
     modelKey: 'claude-x',
     rawModel: 'claude-x',
-    source: 'live-event',
-    sourceFingerprint: null,
-    reportedCost: null,
+    billedCost: null,
+    billedCurrency: null,
     observedAt: 1000n,
     ...overrides,
   }
@@ -176,8 +156,6 @@ beforeEach(() => {
     modelKey: 'claude-x',
     rawModelIdentifier: 'claude-x',
   })
-  m.retrieveRun.mockResolvedValue({ projectId: 'p1' })
-  m.resolveCatalogModel.mockResolvedValue({ canonicalModelKey: 'claude-x' })
   m.executionFind.mockResolvedValue({
     routeKey: 'native',
     runtimeConfiguration: null,
@@ -204,10 +182,7 @@ beforeEach(() => {
   ])
   m.findExecutionIdsWithDescendants.mockResolvedValue(['ex1'])
   m.pricingFind.mockResolvedValue([price])
-  m.createMany.mockResolvedValue({ count: 1 })
   m.findMany.mockResolvedValue([stored()])
-  m.findFirst.mockResolvedValue(null)
-  m.queryRaw.mockResolvedValue([{ id: 'ex1' }])
   m.snapshotFindMany.mockResolvedValue([])
   m.listAccounts.mockResolvedValue([])
   m.clearBucketRouteSuspensions.mockResolvedValue(0)
@@ -217,109 +192,54 @@ beforeEach(() => {
   m.createExecutionNotice.mockImplementation(async (n) => n)
 })
 
-describe('recordUsage', () => {
-  it('counts duplicates and keeps the rollup unchanged', async () => {
-    const first = await recordUsage('org', 'ex1', {
-      observations: [observation],
-    })
-    m.createMany.mockResolvedValue({ count: 0 })
-    const second = await recordUsage('org', 'ex1', {
-      observations: [observation],
-    })
-    expect(first.data?.inserted).toBe(1)
-    expect(second.data).toMatchObject({ inserted: 0, duplicates: 1 })
-    expect(second.data?.rollup).toEqual(first.data?.rollup)
-    expect(m.createMany).toHaveBeenCalledWith(
-      expect.objectContaining({ skipDuplicates: true })
-    )
-    // The duplicate post inserted nothing, so no budget work is done for it.
-    expect(m.resolveForProject).toHaveBeenCalledTimes(1)
-  })
-
-  it('stores rows with the Execution model as the fallback and rolls up only reported and estimated quality', async () => {
-    const { rawModel: _rawModel, ...withoutModel } = observation
-    await recordUsage('org', 'ex1', { observations: [withoutModel] })
-    expect(m.createMany.mock.calls[0]![0].data[0]).toMatchObject({
-      tenantId: 't1',
-      executionId: 'ex1',
-      projectId: 'p1',
-      rawModel: 'claude-x',
-      modelKey: 'claude-x',
-    })
-    expect(m.resolveCatalogModel).toHaveBeenCalledWith(
-      expect.objectContaining({ rawModelIdentifier: 'claude-x' })
-    )
-    expect(m.findMany).toHaveBeenCalledWith({
-      where: {
-        tenantId: 't1',
-        executionId: 'ex1',
-        quality: { in: ['reported', 'estimated'] },
-      },
-    })
-  })
-
-  it('checks budgets with the organization id, not the tenant id', async () => {
-    await recordUsage('org', 'ex1', { observations: [observation] })
-    expect(m.resolveForProject).toHaveBeenCalledWith('org', 'p1', [
-      'usage.budget',
-    ])
-  })
-
-  it('writes cacheReads and counts a client report only when nothing else describes the Execution', async () => {
-    m.findMany.mockResolvedValue([
-      stored(),
-      stored({ source: 'client-report', inputTokens: 5_000_000 }),
-    ])
-    const result = await recordUsage('org', 'ex1', {
-      observations: [observation],
-    })
-    expect(result.data?.rollup).toMatchObject({
+describe('recomputeExecutionUsage', () => {
+  it('counts a self-report only when nothing else describes the Execution', async () => {
+    const report = stored({ source: 'self-report', inputTokens: 5_000_000 })
+    m.findMany.mockResolvedValue([stored(), report])
+    expect(await recomputeExecutionUsage('t1', 'ex1')).toMatchObject({
       inputTokens: 1_000_000,
       requestCount: 1,
     })
-    expect(m.upsertExecutionUsage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        cacheWrites: 0,
-        cacheReads: 200_000,
-        cachedInputTokens: 200_000,
-        inputTokens: 1_000_000,
-      }),
-      expect.anything()
-    )
-    expect(m.upsertExecutionUsage.mock.calls[0]![0]).not.toHaveProperty(
-      'cacheWriteTokens'
-    )
 
-    m.findMany.mockResolvedValue([
-      stored({ source: 'client-report', inputTokens: 5_000_000 }),
-    ])
-    const only = await recordUsage('org', 'ex1', {
-      observations: [observation],
+    m.findMany.mockResolvedValue([report])
+    expect(await recomputeExecutionUsage('t1', 'ex1')).toMatchObject({
+      inputTokens: 5_000_000,
+      completeness: 'partial',
+      incompleteReasons: ['self-reported'],
     })
-    expect(only.data?.rollup.inputTokens).toBe(5_000_000)
+  })
+
+  it('keeps a count that nobody reported unknown', async () => {
+    m.findMany.mockResolvedValue([
+      stored({ reasoningTokens: null, cacheWrite5mTokens: null }),
+      stored({ reasoningTokens: null, cacheWrite5mTokens: 5 }),
+    ])
+    expect(await recomputeExecutionUsage('t1', 'ex1')).toMatchObject({
+      reasoningTokens: null,
+      cacheWrite5mTokens: 5,
+    })
   })
 
   it('reports unpriced observations instead of presenting a partial total', async () => {
     m.findMany.mockResolvedValue([
       stored(),
       stored({ modelKey: null, rawModel: 'mystery', inputTokens: 10 }),
+      stored({ outputTokens: null }),
     ])
-    const result = await recordUsage('org', 'ex1', {
-      observations: [observation],
+    expect(await recomputeExecutionUsage('t1', 'ex1')).toMatchObject({
+      calculatedCost: null,
+      calculatedCurrency: null,
+      pricingId: null,
+      unpricedObservations: 2,
     })
-    expect(result.data?.rollup.calculatedCost).toBeNull()
-    expect(result.data?.rollup.calculatedCurrency).toBeNull()
-    expect(result.data?.rollup.pricingId).toBeNull()
-    expect(result.data?.rollup.unpricedObservations).toBe(1)
   })
 
   it('prices tokens with Decimal arithmetic', async () => {
-    const result = await recordUsage('org', 'ex1', {
-      observations: [observation],
+    expect(await recomputeExecutionUsage('t1', 'ex1')).toMatchObject({
+      calculatedCost: '3.96',
+      calculatedCurrency: 'USD',
+      pricingId: 'price_1',
     })
-    expect(result.data?.rollup.calculatedCost).toBe('3.96')
-    expect(result.data?.rollup.calculatedCurrency).toBe('USD')
-    expect(result.data?.rollup.pricingId).toBe('price_1')
   })
 
   it('bills cache writes once and never goes negative', () => {
@@ -333,7 +253,8 @@ describe('recordUsage', () => {
         {
           inputTokens: 1500,
           cachedInputTokens: 300,
-          cacheWriteTokens: 200,
+          cacheWrite5mTokens: 150,
+          cacheWrite1hTokens: 50,
           outputTokens: 0,
         },
         writePrice
@@ -344,7 +265,8 @@ describe('recordUsage', () => {
         {
           inputTokens: 0,
           cachedInputTokens: 500,
-          cacheWriteTokens: 0,
+          cacheWrite5mTokens: 0,
+          cacheWrite1hTokens: 0,
           outputTokens: 0,
         },
         writePrice
@@ -352,136 +274,15 @@ describe('recordUsage', () => {
     ).toBe('0.00015')
   })
 
-  it('leaves the calculated cost null without a price and keeps the reported cost', async () => {
+  it('leaves the calculated cost null without a price and keeps the billed cost', async () => {
     m.pricingFind.mockResolvedValue([])
     m.findMany.mockResolvedValue([
-      stored({ reportedCost: new Prisma.Decimal('1.5') }),
+      stored({ billedCost: new Prisma.Decimal('1.5') }),
     ])
-    const result = await recordUsage('org', 'ex1', {
-      observations: [observation],
+    expect(await recomputeExecutionUsage('t1', 'ex1')).toMatchObject({
+      calculatedCost: null,
+      reportedCost: '1.5',
     })
-    expect(result.data?.rollup.calculatedCost).toBeNull()
-    expect(result.data?.rollup.reportedCost).toBe('1.5')
-  })
-})
-
-describe('recordClientUsage', () => {
-  it('replaces its one observation so repeats stay idempotent', async () => {
-    await recordClientUsage('t1', 'ex1', { outputTokens: 5, durationMs: 9 })
-    await recordClientUsage('t1', 'ex1', { outputTokens: 5, durationMs: 9 })
-    expect(m.deleteMany).toHaveBeenCalledTimes(2)
-    expect(m.deleteMany).toHaveBeenCalledWith({
-      where: { tenantId: 't1', executionId: 'ex1', source: 'client-report' },
-    })
-    const rows = m.createMany.mock.calls.map((c) => c[0].data)
-    expect(rows).toHaveLength(2)
-    expect(rows[0]).toHaveLength(1)
-    expect(rows[0][0]).toMatchObject({
-      source: 'client-report',
-      sourceEventId: 'client:ex1',
-      quality: 'reported',
-      rawModel: 'claude-x',
-      modelKey: 'claude-x',
-    })
-    expect(m.upsertExecutionUsage).toHaveBeenCalledWith(
-      expect.objectContaining({ durationMs: 9 }),
-      expect.anything()
-    )
-  })
-
-  it('preserves previously reported client usage fields on partial updates', async () => {
-    const previousCost = new Prisma.Decimal('0.12345678')
-    const existingRow = stored({
-      source: 'client-report',
-      inputTokens: 1000,
-      cachedInputTokens: 100,
-      cacheWriteTokens: 50,
-      outputTokens: 300,
-      reasoningTokens: 25,
-      reportedCost: previousCost,
-    })
-    m.findFirst.mockResolvedValueOnce(existingRow)
-    m.findMany.mockResolvedValueOnce([{ ...existingRow, outputTokens: 350 }])
-    m.executionUsageFind.mockResolvedValueOnce({ reportedCurrency: 'EUR' })
-    await recordClientUsage('t1', 'ex1', { outputTokens: 350 })
-    expect(m.queryRaw).toHaveBeenCalledOnce()
-    expect(m.findFirst).toHaveBeenCalledWith({
-      where: { tenantId: 't1', executionId: 'ex1', source: 'client-report' },
-    })
-    const inserted = m.createMany.mock.calls[0]![0].data[0]
-    expect(inserted).toMatchObject({
-      source: 'client-report',
-      inputTokens: 1000,
-      cachedInputTokens: 100,
-      cacheWriteTokens: 50,
-      outputTokens: 350,
-      reasoningTokens: 25,
-      reportedCost: previousCost,
-    })
-    expect(m.upsertExecutionUsage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        reportedCost: previousCost,
-        reportedCurrency: 'EUR',
-      }),
-      expect.anything()
-    )
-  })
-
-  it('records cacheReads when cachedInputTokens is omitted', async () => {
-    m.findFirst.mockResolvedValueOnce(null)
-    m.findMany.mockResolvedValueOnce([
-      stored({
-        source: 'client-report',
-        inputTokens: 1000,
-        cachedInputTokens: 400,
-        outputTokens: 100,
-      }),
-    ])
-    await recordClientUsage('t1', 'ex1', {
-      inputTokens: 1000,
-      cacheReads: 400,
-      outputTokens: 100,
-    })
-    const inserted = m.createMany.mock.calls[0]![0].data[0]
-    expect(inserted).toMatchObject({
-      inputTokens: 1000,
-      cachedInputTokens: 400,
-      outputTokens: 100,
-    })
-    expect(m.upsertExecutionUsage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        cachedInputTokens: 400,
-        cacheReads: 400,
-      }),
-      expect.anything()
-    )
-  })
-
-  it('clears stale reportedCurrency when direct observations supersede reportedCost with null', async () => {
-    m.executionUsageFind.mockResolvedValueOnce({ reportedCurrency: 'EUR' })
-    m.findMany.mockResolvedValueOnce([
-      stored({ source: 'live-event', reportedCost: null }),
-    ])
-    await recordUsage('org', 'ex1', { observations: [observation] })
-    expect(m.upsertExecutionUsage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        reportedCost: null,
-        reportedCurrency: null,
-      }),
-      expect.anything()
-    )
-  })
-})
-
-describe('recordClientUsage with a malformed report', () => {
-  it('skips it instead of failing the Execution update', async () => {
-    await expect(
-      recordClientUsage('t1', 'ex1', {
-        outputTokens: 1,
-        reportedCost: Infinity,
-      })
-    ).resolves.toBeUndefined()
-    expect(m.createMany).not.toHaveBeenCalled()
   })
 })
 
@@ -1068,7 +869,7 @@ describe('buildFleetAccounts', () => {
 })
 
 describe('usageSummary', () => {
-  it('groups by model and by day with exact sums and excludes derived observations', async () => {
+  it('groups by model and by day with exact sums and the state of its executions', async () => {
     const day1 = BigInt(Math.floor(Date.parse('2026-04-01T12:00:00Z') / 1000))
     const day2 = BigInt(Math.floor(Date.parse('2026-04-02T12:00:00Z') / 1000))
     m.findMany.mockResolvedValue([
@@ -1095,7 +896,6 @@ describe('usageSummary', () => {
     expect(m.findMany).toHaveBeenCalledWith({
       where: {
         tenantId: 't1',
-        quality: { in: ['reported', 'estimated'] },
         observedAt: {
           gte: BigInt(Date.parse('2026-04-01T00:00:00Z') / 1000),
           lt: BigInt(Date.parse('2026-04-03T00:00:00Z') / 1000),
@@ -1108,10 +908,14 @@ describe('usageSummary', () => {
         key: 'claude-x',
         inputTokens: 2_000_000,
         cachedInputTokens: 400_000,
-        cacheWriteTokens: 0,
+        cacheWrite5mTokens: 0,
+        cacheWrite1hTokens: 0,
         outputTokens: 200_000,
         reasoningTokens: 0,
         cost: 7.92,
+        completeness: 'partial',
+        incompleteReasons: [],
+        incompleteExecutions: 1,
         costBasis: 'api-equivalent',
         currency: 'USD',
         unpricedObservations: 0,
@@ -1122,10 +926,14 @@ describe('usageSummary', () => {
         key: 'gpt-5',
         inputTokens: 500_000,
         cachedInputTokens: 0,
-        cacheWriteTokens: 0,
+        cacheWrite5mTokens: 0,
+        cacheWrite1hTokens: 0,
         outputTokens: 50_000,
         reasoningTokens: 0,
         cost: null,
+        completeness: 'partial',
+        incompleteReasons: [],
+        incompleteExecutions: 1,
         costBasis: 'unknown',
         currency: null,
         unpricedObservations: 1,
@@ -1144,10 +952,14 @@ describe('usageSummary', () => {
         key: '2026-04-01',
         inputTokens: 1_000_000,
         cachedInputTokens: 200_000,
-        cacheWriteTokens: 0,
+        cacheWrite5mTokens: 0,
+        cacheWrite1hTokens: 0,
         outputTokens: 100_000,
         reasoningTokens: 0,
         cost: 3.96,
+        completeness: 'partial',
+        incompleteReasons: [],
+        incompleteExecutions: 1,
         costBasis: 'api-equivalent',
         currency: 'USD',
         unpricedObservations: 0,
@@ -1158,10 +970,14 @@ describe('usageSummary', () => {
         key: '2026-04-02',
         inputTokens: 1_500_000,
         cachedInputTokens: 200_000,
-        cacheWriteTokens: 0,
+        cacheWrite5mTokens: 0,
+        cacheWrite1hTokens: 0,
         outputTokens: 150_000,
         reasoningTokens: 0,
         cost: 3.96,
+        completeness: 'partial',
+        incompleteReasons: [],
+        incompleteExecutions: 1,
         costBasis: 'api-equivalent',
         currency: 'USD',
         unpricedObservations: 1,
@@ -1523,7 +1339,8 @@ describe('pricing choice, tiers, rollups, and worked example', () => {
         {
           inputTokens: 150_000,
           cachedInputTokens: 0,
-          cacheWriteTokens: 0,
+          cacheWrite5mTokens: 0,
+          cacheWrite1hTokens: 0,
           outputTokens: 10_000,
         },
         tieredPrice
@@ -1536,7 +1353,8 @@ describe('pricing choice, tiers, rollups, and worked example', () => {
         {
           inputTokens: 200_000,
           cachedInputTokens: 0,
-          cacheWriteTokens: 0,
+          cacheWrite5mTokens: 0,
+          cacheWrite1hTokens: 0,
           outputTokens: 10_000,
         },
         tieredPrice
@@ -1550,7 +1368,8 @@ describe('pricing choice, tiers, rollups, and worked example', () => {
         {
           inputTokens: 200_001,
           cachedInputTokens: 100_000,
-          cacheWriteTokens: 0,
+          cacheWrite5mTokens: 0,
+          cacheWrite1hTokens: 0,
           outputTokens: 10_000,
         },
         tieredPrice
@@ -1564,7 +1383,8 @@ describe('pricing choice, tiers, rollups, and worked example', () => {
         {
           inputTokens: 600_000,
           cachedInputTokens: 200_000,
-          cacheWriteTokens: 0,
+          cacheWrite5mTokens: 0,
+          cacheWrite1hTokens: 0,
           outputTokens: 10_000,
         },
         tieredPrice
@@ -1611,11 +1431,11 @@ describe('pricing choice, tiers, rollups, and worked example', () => {
     m.findMany.mockResolvedValue([
       // Execution 1 (native subscription) -> api-equivalent ($3.96, cacheSavings $0.54)
       stored({ executionId: 'ex_sub', observedAt: day1 }),
-      // Execution 2 (openrouter metered with reportedCost) -> reported ($5.00)
+      // Execution 2 (openrouter metered with a bill) -> reported ($5.00)
       stored({
         executionId: 'ex_gw',
         observedAt: day1,
-        reportedCost: new Prisma.Decimal('5'),
+        billedCost: new Prisma.Decimal('5'),
         inputTokens: 1_000_000,
         cachedInputTokens: 0,
         outputTokens: 100_000,
@@ -1646,7 +1466,7 @@ describe('pricing choice, tiers, rollups, and worked example', () => {
         reasoningCanonical: 'medium',
         runtimeConfiguration: null,
         harnessSession: { userId: 'u1' },
-        usage: { reportedCurrency: 'USD' },
+        usage: { completeness: 'complete', incompleteReasons: [] },
       },
     ])
     m.routeFindMany.mockResolvedValue([
@@ -1669,10 +1489,14 @@ describe('pricing choice, tiers, rollups, and worked example', () => {
         key: '2026-04-01',
         inputTokens: 2_100_000,
         cachedInputTokens: 200_000,
-        cacheWriteTokens: 0,
+        cacheWrite5mTokens: 0,
+        cacheWrite1hTokens: 0,
         outputTokens: 210_000,
         reasoningTokens: 0,
         cost: 8.96,
+        completeness: 'partial',
+        incompleteReasons: [],
+        incompleteExecutions: 1,
         costBasis: 'mixed',
         currency: 'USD',
         unpricedObservations: 1,
@@ -1804,7 +1628,8 @@ describe('pricing choice, tiers, rollups, and worked example', () => {
     const obs = {
       inputTokens: 1_000_000,
       cachedInputTokens: 800_000,
-      cacheWriteTokens: 0,
+      cacheWrite5mTokens: 0,
+      cacheWrite1hTokens: 0,
       outputTokens: 50_000,
     }
     // 200k plain * $2/1M = $0.40; 800k cached * $0.1/1M = $0.08; 50k output * $10/1M = $0.50 -> $0.98
@@ -1817,7 +1642,8 @@ describe('pricing choice, tiers, rollups, and worked example', () => {
     const written = {
       inputTokens: 13_100,
       cachedInputTokens: 10_000,
-      cacheWriteTokens: 3_000,
+      cacheWrite5mTokens: 1_000,
+      cacheWrite1hTokens: 2_000,
     }
     expect(observationCacheSavings(written, standard!).toString()).toBe(
       '0.0175'
@@ -1841,7 +1667,8 @@ describe('pricing choice, tiers, rollups, and worked example', () => {
         observedAt: 100n,
         inputTokens: 13_100,
         cachedInputTokens: 10_000,
-        cacheWriteTokens: 3_000,
+        cacheWrite5mTokens: 1_000,
+        cacheWrite1hTokens: 2_000,
         outputTokens: 500,
         reasoningTokens: 100,
       },

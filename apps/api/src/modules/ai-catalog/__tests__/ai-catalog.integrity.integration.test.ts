@@ -15,7 +15,7 @@ import { retrieveAiUsage } from '../../reports/reports.ai-repository.js'
 import { resolveCatalogModel } from '../ai-catalog.resolver.js'
 import * as executions from '../../delivery/delivery.execution-service.js'
 import * as runs from '../../delivery/delivery.service.js'
-import { recordClientUsage } from '../../delivery/delivery.usage.js'
+import { recordClientUsage } from '../../delivery/delivery.usage-records.js'
 import * as sessions from '../../harness-sessions/index.js'
 import { executionSchema } from '@876/projects/contracts'
 import { generateId } from '../../../platform/ids.js'
@@ -833,7 +833,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const costs = await prisma.executionUsage.findFirstOrThrow({
         where: { executionId: created.data.id },
       })
-      expect(costs.reportedCost?.toString()).toBe('0.12345678')
       expect(costs.calculatedCost?.toString()).toBe('0.23456789')
       for (const runtime of [
         { ...body.runtime, rawReasoningEffort: 'high' },
@@ -1008,17 +1007,17 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ])
 
       const observations = await prisma.usageObservation.findMany({
-        where: { tenantId: tenantA, executionId, source: 'client-report' },
+        where: { tenantId: tenantA, executionId },
       })
       expect(observations).toHaveLength(1)
       expect(observations[0]).toMatchObject({
         inputTokens: 1000,
         cachedInputTokens: 200,
-        cacheWriteTokens: 50,
+        cacheWrite5mTokens: 50,
         outputTokens: 350,
         reasoningTokens: 25,
       })
-      expect(observations[0]!.reportedCost?.toString()).toBe('0.12345678')
+      expect(observations[0]!.harnessEstimate?.toString()).toBe('0.12345678')
 
       const usage = await prisma.executionUsage.findUniqueOrThrow({
         where: { tenantId_executionId: { tenantId: tenantA, executionId } },
@@ -1031,9 +1030,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         outputTokens: 350,
         reasoningTokens: 25,
         durationMs: 42,
-        reportedCurrency: 'EUR',
+        // An agent cannot say what was billed.
+        reportedCost: null,
       })
-      expect(usage.reportedCost?.toString()).toBe('0.12345678')
       expect(
         await prisma.usageObservation.count({ where: { tenantId: tenantB } })
       ).toBe(0)
