@@ -10,7 +10,7 @@ Listed in the order the phases run.
 | 19 | CORE-193 | feature/instant-app-loading-19-database-connections-in-876-services | Claude Duet | Merged |
 | 20 | CORE-194 | feature/instant-app-loading-20-app-permission-check-in-core | Claude Duet | Merged |
 | 3 | PROJ-1193 | feature/instant-app-loading-03-start-up-reads-in-projects | Claude Duet | Merged |
-| 2 | PROJ-1192 | feature/instant-app-loading-02-streamed-frame-in-projects | Claude Duet | Ready |
+| 2 | PROJ-1192 | feature/instant-app-loading-02-streamed-frame-in-projects | Claude Duet | Merged |
 | 4 | PROJ-1194 | feature/instant-app-loading-04-navigation-feedback-in-projects | Claude Duet | Ready |
 | 5 | PROJ-1195 | feature/instant-app-loading-05-offline-shell-in-projects | Claude Duet | Ready |
 | 6 | PROJ-1196 | feature/instant-app-loading-06-home-sections-in-projects | Claude Duet | Ready |

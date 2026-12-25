@@ -30,6 +30,7 @@ import {
 import { openQuickCreateIssue } from '@/lib/quick-create'
 import type { ProjectsUiFeatures } from '@/types/features'
 import { clearLastUsageSummaries } from '@/features/usage/last-usage-summary'
+import { forgetPageBackground } from '@/components/ui/lib/page-background'
 import { request } from '@/lib/client/request'
 import type { CreateAction } from '@/lib/auth/create-actions'
 import {
@@ -138,6 +139,7 @@ export function Sidebar({
   async function handleSignOut() {
     await request<unknown>('/api/auth/logout', { method: 'POST' })
     clearLastUsageSummaries()
+    forgetPageBackground()
     window.location.assign('/login')
   }
 
