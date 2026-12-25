@@ -1,6 +1,15 @@
-import { createIssueFilter, decodeIssueFilterParam } from '@876/projects/contracts'
+import {
+  createIssueDisplayState,
+  createIssueFilter,
+  decodeIssueFilterParam,
+} from '@876/projects/contracts'
 import { describe, expect, it } from 'vitest'
-import { resolveWorkspaceSavedFilter, savedWorkspaceDisplay, writeWorkspaceFilter } from './workspace-saved-view'
+import {
+  resolveWorkspaceSavedFilter,
+  savedWorkspaceDisplay,
+  workspaceIssueViewSnapshot,
+  writeWorkspaceFilter,
+} from './workspace-saved-view'
 
 const condition = (value: string) =>
   ({ kind: 'condition', field: 'status', operator: 'is', value }) as const
@@ -42,5 +51,66 @@ describe('workspace saved views', () => {
       orderBy: 'manual',
       properties: ['status', 'status', 'obsolete'],
     })).toEqual({ group: 'priority', order: 'manual', properties: ['status'] })
+  })
+
+  it('captures the effective filter, flat filter controls, statuses and display', () => {
+    expect(
+      workspaceIssueViewSnapshot({
+        statusIds: ['todo', 'started'],
+        display: createIssueDisplayState({
+          group: 'priority',
+          order: 'manual',
+          properties: ['identifier', 'status'],
+        }),
+        query: {
+          project: 'prj_1',
+          assignee: 'usr_1',
+          label: 'label_1',
+          priority: 'high',
+        },
+      })
+    ).toEqual({
+      filters: createIssueFilter([
+        { kind: 'condition', field: 'project', operator: 'is', value: 'prj_1' },
+        { kind: 'condition', field: 'assignee', operator: 'is', value: 'usr_1' },
+        {
+          kind: 'condition',
+          field: 'status',
+          operator: 'isAnyOf',
+          value: ['todo', 'started'],
+        },
+        { kind: 'condition', field: 'priority', operator: 'is', value: 'high' },
+        { kind: 'condition', field: 'label', operator: 'is', value: 'label_1' },
+      ]),
+      display: {
+        layout: 'list',
+        groupBy: 'priority',
+        orderBy: 'manual',
+        properties: ['identifier', 'status'],
+      },
+    })
+  })
+
+  it('returns null for controls that cannot be represented in a saved issue filter', () => {
+    const display = createIssueDisplayState({ group: 'none' })
+    expect(
+      workspaceIssueViewSnapshot({ malformed: true, display })
+    ).toBeNull()
+    expect(
+      workspaceIssueViewSnapshot({ display, query: { q: 'search' } })
+    ).toBeNull()
+    expect(
+      workspaceIssueViewSnapshot({
+        display,
+        query: { github: 'linked' },
+      })
+    ).toBeNull()
+    expect(
+      workspaceIssueViewSnapshot({
+        display,
+        query: { includeArchived: true },
+      })
+    ).toBeNull()
+    expect(workspaceIssueViewSnapshot({ display, statusIds: [] })).toBeNull()
   })
 })
