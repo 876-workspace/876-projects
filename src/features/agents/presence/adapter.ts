@@ -280,6 +280,9 @@ export function toPresenceExecution(
     model: cleanModel,
     reasoningEffort: effort,
   })
+  const catalogModel = identity.modelName
+    ? session.identity.catalogModel
+    : undefined
   const todos = toTodos(session)
   const queued = session.processStatus === 'pending' && state !== 'ended'
   // 876 cannot see a cloud agent, so its session is never shown as live, not
@@ -309,9 +312,12 @@ export function toPresenceExecution(
     harnessName: identity.harnessName,
     harnessIconKey: identity.harnessIconKey,
     harnessKey: session.identity.harness.value?.trim() || null,
-    modelKey: identity.modelName ? cleanModel || null : null,
+    modelKey:
+      catalogModel?.key ?? (identity.modelName ? cleanModel || null : null),
+    // The catalog was asked and has no such model.
+    ...(catalogModel === null ? { inCatalog: false } : {}),
     rawModelIdentifier: rawModel,
-    modelName: identity.modelName,
+    modelName: catalogModel?.name ?? identity.modelName,
     modelIconKey: identity.modelIconKey,
     title:
       isWorker && live && activityOk

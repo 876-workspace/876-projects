@@ -1,5 +1,8 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
-import { resolveHarnessKey } from '@876/projects/shared/ai-branding/index'
+import {
+  findCatalogModel,
+  resolveHarnessKey,
+} from '@876/projects/shared/ai-branding/index'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import {
@@ -229,6 +232,35 @@ async function findModelByAlias(
   return byArray as AiModelRow | null
 }
 
+/**
+ * Every model's matching fields, with global aliases folded into the recorded
+ * ones: what a reported id with a prefix is matched against.
+ */
+export async function listModelIdentities(client = db()) {
+  const [models, aliases] = await Promise.all([
+    client.aiModel.findMany({
+      select: {
+        key: true,
+        name: true,
+        aliases: true,
+        developerOrgKey: true,
+        providerKey: true,
+      },
+    }),
+    client.aiModelAlias.findMany({
+      where: { scope: 'global' },
+      select: { alias: true, modelKey: true },
+    }),
+  ])
+  const global = new Map<string, string[]>()
+  for (const { alias, modelKey } of aliases)
+    global.set(modelKey, [...(global.get(modelKey) ?? []), alias])
+  return models.map((model) => ({
+    ...model,
+    aliases: [...model.aliases, ...(global.get(model.key) ?? [])],
+  }))
+}
+
 export async function findModel(
   key: string,
   options?: { tenantId?: string | null }
@@ -278,7 +310,8 @@ export async function findModel(
     }
   }
 
-  return null
+  const matched = findCatalogModel(candidate, await listModelIdentities())
+  return matched ? findModelByExactKey(matched.key) : null
 }
 
 export async function findRoute(key: string) {
