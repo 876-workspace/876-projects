@@ -21,6 +21,13 @@ Repository `876-workspace/876`.
 - `GET /organizations/:org_id/apps/:app_id/members/me` and `GET /features/evaluate` are separate requests from every app.
 - Count the queries of both routes with Prisma's query events. Put the numbers in the report as the "before".
 
+## State of the work
+
+- An earlier worker wrote most of this and stopped without a report. Its code is committed on your branch in the worktree `/root/wt/ial-20`. Check every requirement against it, and don't assume it is right or complete.
+- Main was merged in and is not committed; seven files hold conflict markers. Main now has its own version of section 3, "Starting Core": routes load on first use, one connection per request, and `modules/features/index.ts` is gone. Keep main's design for all of that and drop the branch's own `lazy-router.ts` where the two do the same. Keep the permission check of section 1 and the new request of section 2 from the branch.
+- Section 3 is then done on main. Only prove it: the routes, middleware and permissions of every route are the same before and after your change.
+- Read `git diff origin/main` at the end: it should show sections 1 and 2 only.
+
 ## Requirements
 
 ### 1. Permission check
@@ -85,3 +92,7 @@ Core used 427 ms of CPU or more in a quarter of requests on 2026-12-24. Apply se
 - [ ] One request replaces five for an app's start.
 - [ ] Every refusal is unchanged, proved by tests.
 - [ ] Cold CPU for Core is under 300 ms, or the report shows what prevents it.
+
+## Way of working
+
+Don't commit, push, switch branches, stash or reset. Do the work yourself: start no sub-agents. Run the Core typecheck with an 8 GB heap, and only when `free -m` shows 9 GB available. Write the report to `plans/instant-app-loading/reports/` in your worktree.
