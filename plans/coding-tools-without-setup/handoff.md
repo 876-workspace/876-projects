@@ -12,24 +12,21 @@ Don't use claude2 for anything: not for yourself, and not for a worker. The owne
 
 ## Current state
 
-- Plan: `plans/coding-tools-without-setup`, branch `feature/coding-tools-without-setup` in 876-projects. Run `imprun_01a2a929ba7f777a96f6007e61f68515`.
-- Phase 1 ended on powerhouse at about 18:54 UTC on 24 December 2026, execution `agex_01a2a92bd2667492ad3ab21223e420f8`. Its report is `reports/01-launch-of-any-installed-coding-tool.md` in `/root/wt/coding-tools-without-setup` there. Its work is uncommitted. Reviewed at 19:30 UTC by `agex_01a2a9707f02731492574e85991a6367`, which fixed three things on powerhouse in `cli/src/daemon/preflight.ts` and two tests: a profile that sets `CLAUDE_CONFIG_DIR` or `CODEX_HOME` no longer counts as a home install, so 876 is never written into a config directory that does not exist; the sign-in hint now reads "Not logged in. Run codex login."; and the tests that expected the old text now expect the new one. After the fixes, the CLI tests (`src/daemon/` plus the harness, model and command tests) fail exactly as at the base `/root/rel-base-p1`, 22 cases. The five `delegate --access standard` offline failures are among them, so they were already failing before Phase 1. `engine-board` flakes only under parallel load. `tsc --noEmit` passes in `cli`, `sdk` and `mcp`. Step 2 is left: commit.
-- You replace the Sonnet orchestrator `agex_01a2a9436da576f288e50c58202e4c3e` on claude3. The owner had it stopped on 24 December 2026 at 19:05 UTC.
-- hz-main has the same worktree path; this file is in it. Commit and push from either, never both at once.
-- Decisions #0304 and #0305 need a person's approval in 876 Projects. The owner said "Approved" in chat. An agent cannot mark them; they block nothing.
+As of 00:55 UTC on 25 December 2026.
+
+- Phases 1 and 2 are merged (#586), with a follow-up for two Grok launch faults and PROJ-1284 (#591). Main is `fc5852762`; both daemons run it.
+- Deployed once from `ace0945f6`: web `0e861d61`, API `37ca8da8`. The catalog sync preview had nothing to write. #591 changes the CLI and one SDK seed row, so it was not deployed.
+- The stored Grok reading (71%, resets 31 December 17:34 UTC) matched Grok's `/usage` screen, with one row for both machines.
+- On powerhouse, Grok resolved and preflighted with no model and replied with no `--model`. A full `eight76 delegate` without `--model` has not been run since #591.
+- The saved Grok `configDir` in `/root/.876/accounts.json` on both machines was made absolute by hand before #591. Backup: `accounts.json.bak-grok-tilde`.
+- The orchestrator's delegation token expired, so 876 has no final report, finalize or Issue close-out for this delivery.
+- The Claude Duet plan (PROJ-1271) holds the other launch defects found here.
 
 ## Resume steps
 
-1. Phase 1 has ended. Read its report on powerhouse.
-2. Review the whole diff against Brief 01, run its tests and typechecks on powerhouse, then commit. The repository rejects AI attribution lines.
-3. Pull the branch on powerhouse, then start Phase 2 there:
-   `eight76 run --name grok-tools-p2 --harness grok --model grok-4.7 --effort high --access trusted --brief impbrf_01a2a929c4ea767d9ad919724b326b41 --parent <your session> --cwd /root/wt/coding-tools-without-setup --max-runtime 10800000 --json`
-4. Review, test and commit Phase 2. Typecheck the web app and API on powerhouse; the API needs `--max-old-space-size=8192`.
-5. Merge main into the branch, open one pull request with `Issues:` PROJ-1242, PROJ-1243, PROJ-1076, PROJ-1106, PROJ-1125 and `Plan:`, and merge it.
-6. Before deploying, ask the other sessions who is deploying 876-projects or building on powerhouse (`ListAgents`, `SendMessage`). `fix/agent-and-fleet-repairs` must not be merged. `feature/instant-app-loading` is another orchestrator's.
-7. Deploy once, following "Release" below.
-8. On both machines, confirm Grok starts through `eight76 delegate --harness grok --effort high` with no setup command, and that its row in `projects_agent_limit_snapshots` matches Grok's `/usage` screen.
-9. Launch Phase 3 (Brief `impbrf_01a2a929c87f70c9a8fd54033f87790e`) on Grok, then finalize with `eight76 run finalize --run <run> --pr <url>`, close the Issues and remove both worktrees and the release folder.
+1. Run `eight76 delegate --harness grok --effort high --task "Reply ready"` on both machines.
+2. Launch Phase 3 (Brief `impbrf_01a2a929c87f70c9a8fd54033f87790e`) on Grok.
+3. Run `eight76 run finalize --run imprun_01a2a929ba7f777a96f6007e61f68515 --pr https://github.com/876-workspace/876-projects/pull/586`, then `plan.reconcile` (`dryRun`), close the Issues and remove both worktrees.
 
 ## Release
 
@@ -38,12 +35,13 @@ What worked on 24 December 2026, from a `git archive origin/main` export in `/ro
 - `pnpm install --frozen-lockfile --prefer-offline`, then `pnpm --filter @876/projects build`.
 - Web: copy `/root/migrate/out/projects.json` from hz-main into a 700 folder, export its values, set `NEXT_SKIP_BUILD_TYPECHECK=1` and `NODE_ENV=production`, run `npx opennextjs-cloudflare build` in a systemd user unit (about 10 minutes), load `/root/.config/876/cloudflare.env`, then `npx wrangler deploy`. Error 10021 is a startup limit: wait 45 seconds and deploy again without a rebuild. Shred the copied file.
 - API only if `apps/api` or SDK code it uses changed: build `packages/projects-provider-876` from 876 main, copy `dist` and `package.json` into `apps/api/node_modules/@876/projects-provider-876`, then `pnpm deploy:api`. New catalog seed rows also need the catalog sync.
-- Live now: web `2cb62abc`, API `94f58317`, main `f0f9f2961`.
+- Live now: web `0e861d61`, API `37ca8da8`, built from `ace0945f6`.
+- The catalog sync needs `PROJECTS_DATABASE_URL="${PROJECTS_DB_URL}&uselibpqcompat=true&schema=projects"` from `/root/.config/876/projects-db.env`.
 - Both daemons rebuild themselves from main after a merge; confirm with `eight76 daemon status`.
 
 ## Blockers
 
-None. Another orchestrator (CRM request conversation, `agex_01a2a962c1e170708d15e226864951e2`) also runs workers on powerhouse and on claude2. Look at the fleet board before heavy jobs there.
+The expired delegation token. Start the next orchestrator as a new session.
 
 ## References
 
