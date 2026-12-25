@@ -10,7 +10,7 @@ Since 2026-12-25 00:50 UTC the orchestrator of PROJ-1271 (low-friction agent lau
 
 | Phase | Issue | Worker | Starts after | Status |
 | --- | --- | --- | --- | --- |
-| 1 Colours, sidebar and table look | PROJ-1295 | Gemini Neon high | None | Running since 2026-12-25 |
+| 1 Colours, sidebar and table look | PROJ-1295 | Gemini Neon high | None | Not started |
 | 2 Adaptive layer sync | PROJ-1296 | Gemini Neon high | 1 | Not started |
 | 3 List view contract and API | PROJ-750 | Codex Sol medium; Sonnet high if Codex is still out | None | Not started |
 | 4 View heading and filters | PROJ-861 | Gemini Neon high | 2, 3 | Not started |
