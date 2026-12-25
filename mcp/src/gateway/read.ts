@@ -7,9 +7,15 @@ import { z } from 'zod'
 
 import type { Operation } from '../operations/index.js'
 import {
+  interpretRead,
+  isInputRefusal,
+  withCorrectedCall,
+} from './corrections.js'
+import {
   BATCH_TOO_LARGE,
   REF_NOT_SUPPORTED,
   notFound,
+  readAs,
   readFirstLine,
 } from './messages.js'
 import {
@@ -329,11 +335,48 @@ function docsPageSummary(result: CallToolResult): CallToolResult {
   }
 }
 
-/** The `projects_read` handler. */
+/**
+ * The `projects_read` handler. A call with one meaning runs as that, and the
+ * first line says so; a refused one carries the call that works.
+ */
 export async function handleRead(
   deps: GatewayDeps,
   args: ReadArgs,
   extra: ServerContext
+): Promise<CallToolResult> {
+  const intent = await interpretRead(deps, args)
+  const { resource, action = 'get' } = intent.args
+  if (intent.refused)
+    return withFirstLine(
+      intent.refused,
+      readFirstLine(resource, action, { count: 0 })
+    )
+  let ran = true
+  const result = await runRead(deps, intent.args, extra, (failed) => {
+    if (isInputRefusal(failed)) ran = false
+    return withCorrectedCall(failed, 'projects_read', args, intent.replaced)
+  })
+  const [first, ...rest] = result.content ?? []
+  // A refused input ran nothing, so it has nothing to report as read.
+  if (!intent.changed || !ran || first?.type !== 'text') return result
+  return {
+    ...result,
+    content: [
+      {
+        type: 'text',
+        text: `${readAs(resource, action, intent.changed)}${first.text}`,
+      },
+      ...rest,
+    ],
+  }
+}
+
+/** A read as it stands; `correct` adds the corrected call to an input refusal. */
+async function runRead(
+  deps: GatewayDeps,
+  args: ReadArgs,
+  extra: ServerContext,
+  correct: (result: CallToolResult) => Promise<CallToolResult>
 ): Promise<CallToolResult> {
   const action = args.action ?? 'get'
   const resolved = await resolveOperation(
@@ -451,6 +494,13 @@ export async function handleRead(
         result: project(result),
       }
     })
+    // Every ref takes the same filter, so one refusal answers for all.
+    const invalid = outcomes.find((o) => !o.ok && isInputRefusal(o.result))
+    if (invalid)
+      return withFirstLine(
+        await correct(invalid.result),
+        readFirstLine(args.resource, action, { count: 0 })
+      )
     if (outcomes.length === 1) {
       const only = outcomes[0]!
       if (!only.ok)
@@ -500,7 +550,7 @@ export async function handleRead(
   const raw = await deps.registry.dispatch(op.id, input, extra)
   if (raw.isError)
     return withFirstLine(
-      withNotAuthorizedText(raw, action, args.resource),
+      withNotAuthorizedText(await correct(raw), action, args.resource),
       readFirstLine(args.resource, action, { count: 0 })
     )
   const projected = project(raw)
