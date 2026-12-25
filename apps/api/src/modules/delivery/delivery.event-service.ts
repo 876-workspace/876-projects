@@ -1,3 +1,4 @@
+import type { ActivityFilter } from '@876/projects/activity-kinds'
 import type { DeliveryEvent } from '@876/projects/contracts'
 
 import * as eventRepository from './delivery.event-repository.js'
@@ -23,7 +24,12 @@ import { serializeDeliveryEvent } from './delivery.event-write.js'
 export async function listRunActivity(
   organizationId: string,
   runId: string,
-  query: { limit: number; startingAfter?: string }
+  query: {
+    limit: number
+    startingAfter?: string
+    kind?: ActivityFilter
+    actor?: string
+  }
 ): Promise<
   ServiceResult<{ items: DeliveryEvent[]; hasMore: boolean; totalCount: null }>
 > {

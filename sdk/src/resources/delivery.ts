@@ -1,3 +1,7 @@
+import {
+  appendActivityFilter,
+  type ActivityFilterQuery,
+} from '../activity-kinds.js'
 import { launchRecipeSchema, type LaunchRecipeInput } from '../delivery/launch-recipe.js'
 import type { RecordExternalExecutionInput } from '../external-execution.js'
 import {
@@ -719,13 +723,20 @@ export function createDeliveryResource(
     activity(
       organizationId: string,
       runId: string,
-      query: { limit?: number; startingAfter?: string } & RequestOptions = {}
+      query: ActivityFilterQuery & {
+        limit?: number
+        startingAfter?: string
+      } & RequestOptions = {}
     ) {
+      const search = new URLSearchParams(
+        toReportHistoryQueryString(query).slice(1)
+      )
+      appendActivityFilter(search, query)
       return request(
         runtime,
         {
           method: 'GET',
-          path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/activity${toReportHistoryQueryString(query)}`,
+          path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/activity${search.size ? `?${search}` : ''}`,
           signal: query.signal,
         },
         deliveryEventListSchema

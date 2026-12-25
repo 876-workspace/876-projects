@@ -110,6 +110,20 @@ import {
   PhotoIcon,
   PlayCircleIcon,
   FunnelIcon,
+  ArrowDownCircleIcon,
+  ArrowLeftStartOnRectangleIcon,
+  ArrowRightEndOnRectangleIcon,
+  ArrowsRightLeftIcon,
+  ArrowUpCircleIcon,
+  ArrowUturnLeftIcon,
+  BanknotesIcon,
+  CubeIcon,
+  MinusCircleIcon,
+  NoSymbolIcon,
+  PaperAirplaneIcon,
+  ReceiptRefundIcon,
+  Square3Stack3DIcon,
+  UserMinusIcon,
 } from '@heroicons/react/24/outline'
 import { StarIcon as StarOutlineIcon } from '@heroicons/react/24/outline'
 import { StarIcon } from '@heroicons/react/24/solid'
@@ -122,6 +136,22 @@ export type IconComponent = React.ForwardRefExoticComponent<
 >
 
 export {
+  BoltIcon,
+  PencilSquareIcon,
+  ArrowDownCircleIcon,
+  ArrowLeftStartOnRectangleIcon,
+  ArrowRightEndOnRectangleIcon,
+  ArrowsRightLeftIcon,
+  ArrowUpCircleIcon,
+  ArrowUturnLeftIcon,
+  BanknotesIcon,
+  CubeIcon,
+  MinusCircleIcon,
+  NoSymbolIcon,
+  PaperAirplaneIcon,
+  ReceiptRefundIcon,
+  Square3Stack3DIcon,
+  UserMinusIcon,
   ArchiveBoxIcon,
   ArrowLeftIcon,
   ArrowPathIcon,
