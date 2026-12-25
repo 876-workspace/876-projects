@@ -179,16 +179,17 @@ const configDirs: Record<string, (home: string) => string> = {
   gemini: (home) => join(home, '.gemini'),
   opencode: (home) => join(home, '.local', 'share', 'opencode'),
   cline: (home) => join(home, '.cline'),
+  grok: (home) => join(home, '.grok'),
 }
 
 /**
  * The account instance a harness runs under: its config directory, shown
- * relative to the user's home. Only `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and
- * `HOME` are ever consulted.
+ * relative to the user's home. Only `CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
+ * `GROK_HOME` and `HOME` are ever consulted.
  */
 export function accountInstance(
   harness: string,
-  env: Partial<Record<EnvKey, string | undefined>>,
+  env: Partial<Record<string, string | undefined>>,
   homeDir: string
 ): string | null {
   const explicit =
@@ -196,7 +197,9 @@ export function accountInstance(
       ? env.CLAUDE_CONFIG_DIR
       : harness === 'codex'
         ? env.CODEX_HOME
-        : undefined
+        : harness === 'grok'
+          ? env.GROK_HOME
+          : undefined
   const home = env.HOME ?? homeDir
   const dir = explicit ?? configDirs[harness]?.(home) ?? home
   return dir === homeDir
@@ -748,7 +751,9 @@ export function findWorkerAgyHubs(
     }
     return true
   }
-  const normalizedCwd = options.cwd ? options.cwd.replace(/\/+$/, '') || '/' : null
+  const normalizedCwd = options.cwd
+    ? options.cwd.replace(/\/+$/, '') || '/'
+    : null
   const hasOtherLiveAgyInCwd = (() => {
     if (!normalizedCwd) return false
     if (options.otherActiveCwds?.has(normalizedCwd)) return true

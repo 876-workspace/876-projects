@@ -310,7 +310,7 @@ describe('offline eight76 launches', () => {
     }
   })
 
-  it('launches an unknown model from an install without profiles', async () => {
+  it('refuses an unknown model when no tool is named and none lists it', async () => {
     await writeAccountsConfig(home, {
       accounts: {},
       instances: {
@@ -334,19 +334,11 @@ describe('offline eight76 launches', () => {
           attach: async () => ({ pid: 12345, startTime: null }),
         }
       )
-    ).toBe(0)
-    expect(
-      errors.some(
-        (line) => line.includes('unknown-new-model') && line.includes('launch')
-      )
-    ).toBe(true)
-    expect(await readOfflineExecution(home, id)).toMatchObject({
-      harness: 'codex',
-      model: 'unknown-new-model',
-      request: {
-        target: { harness: 'codex', model: 'unknown-new-model', account: 'local' },
-      },
-    })
+    ).toBe(1)
+    const payload = JSON.parse(lines.at(-1) ?? '') as { error?: string }
+    expect(payload.error).toContain('unknown-new-model')
+    expect(payload.error).toContain('--harness')
+    expect(await readOfflineExecution(home, id)).toBeNull()
   })
 
   it('does not start an offline delegate whose predecessors cannot be checked', async () => {
@@ -575,7 +567,9 @@ describe('offline eight76 launches', () => {
       expect(await isProcessAlive(pid, null)).toBe(false)
     )
     const loggedArgs = (await readFile(logFile, 'utf8')).split(/\r?\n/)
-    expect(loggedArgs).not.toContain('--dangerously-bypass-approvals-and-sandbox')
+    expect(loggedArgs).not.toContain(
+      '--dangerously-bypass-approvals-and-sandbox'
+    )
   })
 
   describe('worker access', () => {

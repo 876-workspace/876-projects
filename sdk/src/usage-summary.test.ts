@@ -211,6 +211,54 @@ describe('summarizeUsage', () => {
     expect(summary.ring.percent).toBe(percent)
   })
 
+  it('rings a Grok account by its weekly limit, reset and plan', () => {
+    const resetsAt = Date.UTC(2026, 11, 17, 17, 34, 23) / 1000
+    const summary = summarizeUsage(
+      [
+        account({
+          accountRef: 'grok_1',
+          label: 'Grok',
+          providerKey: 'xai',
+          planLabel: 'SuperGrok',
+          installs: [
+            {
+              machineId: 'machine_1',
+              harnessKey: 'grok',
+              configLocation: '~/.grok',
+            },
+          ],
+          windows: [
+            reading({
+              accountRef: 'grok_1',
+              harnessKey: 'grok',
+              bucket: 'grok',
+              windowKind: 'weekly',
+              windowMinutes: 10080,
+              usedPercent: 20,
+              resetsAt,
+              rawId: 'grok-weekly',
+            }),
+          ],
+        }),
+      ],
+      NOW,
+      'UTC'
+    )
+    expect(summary.accounts[0]).toMatchObject({
+      productName: 'Grok',
+      planName: 'SuperGrok',
+      providerKey: 'xai',
+      harnessKey: 'grok',
+    })
+    expect(summary.ring).toMatchObject({
+      percent: 20,
+      providerKey: 'xai',
+      accountRef: 'grok_1',
+      label: 'Usage: Grok weekly limit 20% used',
+    })
+    expect(summary.accounts[0]?.limits[0]?.resetsAt).toBe(resetsAt)
+  })
+
   it('reads on track when the worst limit is under 70%', () => {
     const summary = summarizeUsage([account()], NOW, 'UTC')
     expect(summary.ring).toMatchObject({ percent: 40, tone: 'neutral' })

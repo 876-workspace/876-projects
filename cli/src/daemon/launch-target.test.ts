@@ -40,6 +40,27 @@ const policy = {
 }
 
 describe('resolveLaunchTarget', () => {
+  it('keeps every account of a tool named with no model', () => {
+    const result = resolveLaunchTarget({
+      accounts,
+      target: { harness: 'agy', omitModelFlag: true },
+    })
+    expect(result.route).toMatchObject({ model: '', omitModelFlag: true })
+    expect(result.candidates.map((route) => route.instanceId)).toEqual([
+      'agy3',
+      'agy2',
+    ])
+    expect(result.label).toBe('agy3')
+  })
+  it('refuses a denied tool named with no model', () => {
+    expect(() =>
+      resolveLaunchTarget({
+        accounts,
+        target: { harness: 'codex', omitModelFlag: true },
+        rules: { allowed: [], denied: [{ harness: 'codex' }], sizeLimits: [] },
+      })
+    ).toThrow('No allowed model route')
+  })
   it('orders catalog bindings and returns all installs for the selected harness', () => {
     const result = resolveLaunchTarget({
       accounts,

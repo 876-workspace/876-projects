@@ -3,11 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  chooseLaunchModel,
   loadCatalog,
   parseModelKey,
   resolveLaunchModel,
   resolveModelFamilies,
   type CatalogApi,
+  type CatalogModel,
 } from './model-catalog.js'
 
 function binding(
@@ -167,27 +169,23 @@ describe('model catalog', () => {
     })
   })
 
-  it('rejects a retired id and lists the valid models', async () => {
+  it('passes a retired id through with one warning', async () => {
     const { api } = fakeApi(CODEX)
     const result = await resolveLaunchModel(home, api, {
       harness: 'codex',
       model: 'gpt-6.1-terra',
     })
-    expect(result.ok).toBe(false)
-    if (!result.ok) {
-      expect(result.error).toContain('is retired')
-      expect(result.error).toContain('gpt-6.2-terra')
-      expect(result.error).not.toContain('gpt-6.1-terra,')
-    }
+    expect(result.ok).toBe(true)
+    if (result.ok) expect(result.model).toBe('gpt-6.1-terra')
   })
 
-  it('rejects an unknown model', async () => {
+  it('passes an unknown model through for a named tool', async () => {
     const { api } = fakeApi(CODEX)
     const result = await resolveLaunchModel(home, api, {
       harness: 'codex',
       model: 'nope',
     })
-    expect(result).toMatchObject({ ok: false })
+    expect(result).toMatchObject({ ok: true, model: 'nope' })
   })
 
   it('serves a cache hit without a request and refreshes on a miss', async () => {
@@ -222,6 +220,193 @@ describe('model catalog', () => {
     } as unknown as CatalogApi
     expect(
       await resolveLaunchModel(home, api, { harness: 'codex', model: 'x' })
-    ).toEqual({ ok: true, model: 'x' })
+    ).toMatchObject({ ok: true, model: 'x' })
+  })
+})
+
+function catalogModel(
+  harness: string,
+  id: string,
+  status: CatalogModel['status'] = 'active',
+  alias: string | null = null
+): CatalogModel {
+  return {
+    harness,
+    id,
+    rawModelIdentifier: id,
+    displayName: null,
+    alias,
+    version: [],
+    status,
+    efforts: [],
+    lastSeenAt: 1,
+  }
+}
+
+describe('chooseLaunchModel', () => {
+  const grok = catalogModel('grok', 'grok-4.7', 'active', 'grok')
+  const retired = catalogModel('grok', 'grok-3', 'retired')
+  const terra = catalogModel('codex', 'gpt-6.2-terra', 'active', 'terra')
+  const claudeTerra = catalogModel('claude', 'claude-terra', 'active', 'terra')
+
+  it('uses the catalog model when the named tool lists it or an alias', () => {
+    const result = chooseLaunchModel({
+      catalog: [grok],
+      tools: [{ harness: 'grok', models: ['grok-4.7'], installed: true }],
+      installedTools: ['grok'],
+      harness: 'Grok',
+      model: 'grok',
+    })
+    expect(result).toMatchObject({
+      ok: true,
+      harness: 'grok',
+      id: 'grok-4.7',
+      omitModelFlag: false,
+    })
+    expect(result).not.toHaveProperty('warning')
+  })
+
+  it('keeps a model only the tool lists, with no warning', () => {
+    expect(
+      chooseLaunchModel({
+        catalog: [],
+        tools: [{ harness: 'grok', models: ['grok-local'], installed: true }],
+        installedTools: ['grok'],
+        harness: 'grok',
+        model: 'grok-local',
+      })
+    ).toEqual({
+      ok: true,
+      harness: 'grok',
+      id: 'grok-local',
+      rawModelIdentifier: 'grok-local',
+      omitModelFlag: false,
+    })
+  })
+
+  it('passes a made-up Grok model through with one warning that lists what Grok reports', () => {
+    const result = chooseLaunchModel({
+      catalog: [grok],
+      tools: [{ harness: 'grok', models: ['grok-4.7'], installed: true }],
+      installedTools: ['grok'],
+      harness: 'grok',
+      model: 'grok-does-not-exist',
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.id).toBe('grok-does-not-exist')
+    expect(result.warning).toContain('grok-4.7')
+    expect(result.warning).toContain('Launching it as typed')
+    expect(result.warning).not.toContain('grok-does-not-exist,')
+  })
+
+  it('passes a retired catalog model through with one warning', () => {
+    const result = chooseLaunchModel({
+      catalog: [grok, retired],
+      tools: [{ harness: 'grok', models: ['grok-4.7'], installed: true }],
+      installedTools: ['grok'],
+      harness: 'grok',
+      model: 'grok-3',
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.id).toBe('grok-3')
+    expect(result.warning).toContain('retired')
+    expect(result.warning).toContain('grok-4.7')
+  })
+
+  it('omits the model flag and records the tool default', () => {
+    expect(
+      chooseLaunchModel({
+        catalog: [grok],
+        tools: [
+          {
+            harness: 'grok',
+            models: ['grok-4.7'],
+            defaultModel: 'grok-4.7',
+            installed: true,
+          },
+        ],
+        installedTools: ['grok'],
+        harness: 'grok',
+      })
+    ).toMatchObject({ ok: true, id: 'grok-4.7', omitModelFlag: true })
+  })
+
+  it('omits the model flag and records nothing when the tool marks no default', () => {
+    expect(
+      chooseLaunchModel({
+        catalog: [grok],
+        tools: [{ harness: 'grok', models: ['grok-4.7'], installed: true }],
+        installedTools: ['grok'],
+        harness: 'grok',
+      })
+    ).toMatchObject({ ok: true, id: '', omitModelFlag: true })
+  })
+
+  it('prefers an installed tool when a catalog model matches several', () => {
+    expect(
+      chooseLaunchModel({
+        catalog: [claudeTerra, terra],
+        tools: [],
+        installedTools: ['codex'],
+        model: 'terra',
+      })
+    ).toMatchObject({ ok: true, harness: 'codex', id: 'gpt-6.2-terra' })
+  })
+
+  it('selects the one installed tool that lists a model the catalog lacks', () => {
+    const result = chooseLaunchModel({
+      catalog: [],
+      tools: [{ harness: 'custom', models: ['only-here'], installed: true }],
+      installedTools: ['custom', 'grok'],
+      model: 'only-here',
+    })
+    expect(result).toMatchObject({
+      ok: true,
+      harness: 'custom',
+      id: 'only-here',
+    })
+    expect(result).not.toHaveProperty('warning')
+  })
+
+  it('refuses a model no installed tool lists and names the installed tools', () => {
+    const result = chooseLaunchModel({
+      catalog: [grok],
+      tools: [{ harness: 'grok', models: ['grok-4.7'], installed: true }],
+      installedTools: ['grok', 'codex'],
+      model: 'missing-everywhere',
+    })
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.error).toContain('missing-everywhere')
+    expect(result.error).toContain('--harness')
+  })
+
+  it('refuses when more than one installed tool lists the model', () => {
+    const result = chooseLaunchModel({
+      catalog: [],
+      tools: [
+        { harness: 'grok', models: ['shared-model'], installed: true },
+        { harness: 'codex', models: ['shared-model'], installed: true },
+      ],
+      installedTools: ['grok', 'codex'],
+      model: 'shared-model',
+    })
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.error).toContain('more than one')
+  })
+
+  it('refuses an invalid model token', () => {
+    expect(
+      chooseLaunchModel({
+        catalog: [],
+        tools: [],
+        installedTools: [],
+        harness: 'grok',
+        model: '--flag',
+      }).ok
+    ).toBe(false)
   })
 })

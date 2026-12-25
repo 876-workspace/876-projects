@@ -35,7 +35,11 @@ export const harnessTapSchema = z.strictObject({
 })
 export type HarnessTap = z.infer<typeof harnessTapSchema>
 
-export const harnessModelProbeParserSchema = z.enum(['lines', 'json'])
+export const harnessModelProbeParserSchema = z.enum([
+  'lines',
+  'json',
+  'bullets',
+])
 export type HarnessModelProbeParser = z.infer<
   typeof harnessModelProbeParserSchema
 >

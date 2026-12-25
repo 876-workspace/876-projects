@@ -7,7 +7,27 @@ import {
   computeInstallAccountRef,
 } from '@876/projects/agent-daemon'
 import type { HostEnvironment } from '../env.js'
-import { installRouteOf, applyDetectedAccounts, assertSafeEnvVarName, attachDetectedInstances, detectAccounts, mapLocalInstance, readAccountsConfig, readProviderAccountMetadata, resolveAccountEntryRef, resolveAccountRefFromParts, resolveAccountTargetRef, resolveRouteAccount, syncAccountsToApi, upsertLocalAccount, writeAccountsConfig } from './accounts.js'
+import { rememberGrokIdentity } from './account-state.js'
+import {
+  ACCOUNT_CONFIG_VARIABLES,
+  installRouteOf,
+  applyDetectedAccounts,
+  assertSafeEnvVarName,
+  attachDetectedInstances,
+  defaultProviderForHarness,
+  detectAccounts,
+  grokAuthStamp,
+  mapLocalInstance,
+  readAccountsConfig,
+  readProviderAccountMetadata,
+  resolveAccountEntryRef,
+  resolveAccountRefFromParts,
+  resolveAccountTargetRef,
+  resolveRouteAccount,
+  syncAccountsToApi,
+  upsertLocalAccount,
+  writeAccountsConfig,
+} from './accounts.js'
 import { writeInstalls } from './test-installs.js'
 
 describe('accounts registry, salted refs, metadata readers, and API sync', () => {
@@ -27,6 +47,111 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
 
   afterEach(async () => {
     await rm(home, { recursive: true, force: true })
+  })
+
+  it('maps harness ids to canonical provider keys', () => {
+    expect(defaultProviderForHarness('claude')).toBe('anthropic')
+    expect(defaultProviderForHarness('claude-code')).toBe('anthropic')
+    expect(defaultProviderForHarness('codex')).toBe('openai')
+    expect(defaultProviderForHarness('agy')).toBe('google')
+    expect(defaultProviderForHarness('opencode')).toBe('opencode')
+    expect(defaultProviderForHarness('openrouter')).toBe('openrouter')
+    expect(defaultProviderForHarness('grok')).toBe('xai')
+    expect(ACCOUNT_CONFIG_VARIABLES.grok).toBe('GROK_HOME')
+  })
+
+  it('treats a Grok directory as signed in only when auth.json is larger than an empty object', async () => {
+    const dir = join(home, '.grok')
+    const secret = '{not-opened-secret}'
+    await mkdir(dir)
+    await writeFile(join(dir, 'auth.json'), '{}')
+    expect(await detectAccounts(host, { salt: 's', machineId: 'm' })).toEqual(
+      []
+    )
+    await writeFile(join(dir, 'auth.json'), secret)
+    const found = await detectAccounts(host, { salt: 's', machineId: 'm' })
+    expect(found).toMatchObject([
+      {
+        id: 'grok',
+        label: 'Grok',
+        harness: 'grok',
+        providerKey: 'xai',
+        kind: 'subscription',
+        accountRef: null,
+        confidence: 'low',
+        hashIdentity: null,
+        providerAccountId: null,
+      },
+    ])
+    expect(await readFile(join(dir, 'auth.json'), 'utf8')).toBe(secret)
+    const summary = await syncAccountsToApi({
+      homeDir: home,
+      machineId: 'm',
+      salt: 's',
+      host,
+      upsertAccount: vi.fn(async (input) => input as never),
+      upsertInstance: vi.fn(async (input) => input as never),
+    })
+    expect(summary.accounts).toBe(0)
+    expect(summary.skipped).toBeGreaterThan(0)
+    expect(await readFile(join(dir, 'auth.json'), 'utf8')).toBe(secret)
+  })
+
+  it('makes two Grok installs one account once they share a principal', async () => {
+    const salt = 'tenant-salt-grok'
+    const principal = '11111111-1111-4111-8111-111111111111'
+    const grok = join(home, '.grok')
+    const work = join(home, '.grok-work')
+    await mkdir(grok)
+    await mkdir(work)
+    await writeFile(join(grok, 'auth.json'), '{"signed":true}')
+    await writeFile(join(work, 'auth.json'), '{"signed":true,"other":1}')
+    const first = await applyDetectedAccounts(host, { salt, machineId: 'hz1' })
+    expect(Object.keys(first.config.accounts).sort()).toEqual([
+      'grok',
+      'grok-work',
+    ])
+    const stampA = await grokAuthStamp(grok)
+    const stampB = await grokAuthStamp(work)
+    expect(stampA).toEqual(expect.any(String))
+    expect(stampB).toEqual(expect.any(String))
+    await rememberGrokIdentity(home, grok, principal, stampA!)
+    await rememberGrokIdentity(home, work, principal, stampB!)
+    const logs: string[] = []
+    const second = await applyDetectedAccounts(host, {
+      salt,
+      machineId: 'hz1',
+      log: (line) => logs.push(line),
+    })
+    const ref = computeAccountRef({
+      salt,
+      providerKey: 'xai',
+      identity: principal,
+    })
+    expect(logs).toContain('accounts: Grok and Grok work are the same account')
+    expect(Object.keys(second.config.accounts)).toEqual(['grok'])
+    const detected = await detectAccounts(host, { salt, machineId: 'hz1' })
+    expect(detected.map((item) => item.accountRef)).toEqual([ref, ref])
+    expect(detected.every((item) => item.confidence === 'high')).toBe(true)
+
+    await writeFile(join(grok, 'auth.json'), '{"signed":true,"changed":1}')
+    const stale = await readProviderAccountMetadata({
+      harness: 'grok',
+      configDir: grok,
+      homeDir: home,
+    })
+    expect(stale).toMatchObject({
+      providerKey: 'xai',
+      hashIdentity: principal,
+      providerAccountId: null,
+      confidence: 'low',
+    })
+    const after = await detectAccounts(host, { salt, machineId: 'hz1' })
+    expect(after.find((item) => item.id === 'grok')).toMatchObject({
+      accountRef: ref,
+      confidence: 'low',
+      hashIdentity: principal,
+    })
   })
 
   it('reads non-secret metadata from Codex, Claude, Google, and OpenCode without trusting token fields', async () => {
@@ -787,7 +912,13 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
       recursive: true,
     })
     await writeFile(
-      join(home, 'work-home', '.gemini', 'antigravity-cli', 'antigravity-oauth-token'),
+      join(
+        home,
+        'work-home',
+        '.gemini',
+        'antigravity-cli',
+        'antigravity-oauth-token'
+      ),
       'opaque-token-never-opened'
     )
     // Unsigned-in ~/.codex (no auth.json) must be skipped
@@ -823,7 +954,9 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     })
 
     const upsertAccount = vi.fn(async (input) => ({ ...input }) as never)
-    const upsertInstance = vi.fn(async (input) => ({ id: 'inst', ...input }) as never)
+    const upsertInstance = vi.fn(
+      async (input) => ({ id: 'inst', ...input }) as never
+    )
     const summary = await syncAccountsToApi({
       homeDir: home,
       machineId: 'foxy-boxy',
@@ -901,7 +1034,9 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
 
     const logs: string[] = []
     const upsertAccount = vi.fn(async (input) => ({ ...input }) as never)
-    const upsertInstance = vi.fn(async (input) => ({ id: 'inst', ...input }) as never)
+    const upsertInstance = vi.fn(
+      async (input) => ({ id: 'inst', ...input }) as never
+    )
     const summary = await syncAccountsToApi({
       homeDir: home,
       machineId: 'hz1',
@@ -912,7 +1047,9 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
       upsertInstance,
     })
 
-    expect(logs).toEqual(['accounts: claude and claude-alt are the same account'])
+    expect(logs).toEqual([
+      'accounts: claude and claude-alt are the same account',
+    ])
     expect(summary).toEqual({ accounts: 1, instances: 2, skipped: 0 })
 
     const saved = await readAccountsConfig(home)
@@ -928,10 +1065,16 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     expect(upsertAccount).toHaveBeenCalledTimes(1)
     expect(upsertInstance).toHaveBeenCalledTimes(2)
     expect(upsertInstance).toHaveBeenCalledWith(
-      expect.objectContaining({ accountRef: expectedRef, configLocation: '~/.claude' })
+      expect.objectContaining({
+        accountRef: expectedRef,
+        configLocation: '~/.claude',
+      })
     )
     expect(upsertInstance).toHaveBeenCalledWith(
-      expect.objectContaining({ accountRef: expectedRef, configLocation: '~/.claude-account2' })
+      expect.objectContaining({
+        accountRef: expectedRef,
+        configLocation: '~/.claude-account2',
+      })
     )
   })
 
@@ -1012,14 +1155,58 @@ describe('the reference of a provider account', () => {
   })
 
   it.each([
-    ['no salt, full saved reference', { salt: null, hashIdentity: 'synth-claude-4', explicitAccountRef: saved }, saved, 'high'],
-    ['no salt, malformed saved reference', { salt: null, hashIdentity: 'synth-claude-4', explicitAccountRef: malformed }, null, 'low'],
-    ['install with a saved reference', { kind: 'install', explicitAccountRef: saved }, fromInstall, 'high'],
-    ['install with a readable identity', { kind: 'install', hashIdentity: 'synth-claude-4' }, fromInstall, 'high'],
-    ['identity over a full saved reference', { hashIdentity: 'synth-claude-4', explicitAccountRef: saved }, fromIdentity, 'high'],
-    ['identity over a malformed saved reference', { hashIdentity: 'synth-claude-4', explicitAccountRef: malformed }, fromIdentity, 'high'],
-    ['no identity, full saved reference', { explicitAccountRef: saved }, saved, 'high'],
-    ['no identity, malformed saved reference', { explicitAccountRef: malformed }, fromInstall, 'low'],
+    [
+      'no salt, full saved reference',
+      { salt: null, hashIdentity: 'synth-claude-4', explicitAccountRef: saved },
+      saved,
+      'high',
+    ],
+    [
+      'no salt, malformed saved reference',
+      {
+        salt: null,
+        hashIdentity: 'synth-claude-4',
+        explicitAccountRef: malformed,
+      },
+      null,
+      'low',
+    ],
+    [
+      'install with a saved reference',
+      { kind: 'install', explicitAccountRef: saved },
+      fromInstall,
+      'high',
+    ],
+    [
+      'install with a readable identity',
+      { kind: 'install', hashIdentity: 'synth-claude-4' },
+      fromInstall,
+      'high',
+    ],
+    [
+      'identity over a full saved reference',
+      { hashIdentity: 'synth-claude-4', explicitAccountRef: saved },
+      fromIdentity,
+      'high',
+    ],
+    [
+      'identity over a malformed saved reference',
+      { hashIdentity: 'synth-claude-4', explicitAccountRef: malformed },
+      fromIdentity,
+      'high',
+    ],
+    [
+      'no identity, full saved reference',
+      { explicitAccountRef: saved },
+      saved,
+      'high',
+    ],
+    [
+      'no identity, malformed saved reference',
+      { explicitAccountRef: malformed },
+      fromInstall,
+      'low',
+    ],
     ['no identity, nothing saved', {}, fromInstall, 'low'],
   ] as const)('%s', (_name, overrides, accountRef, confidence) => {
     expect(resolveAccountRefFromParts({ ...parts, ...overrides })).toEqual({
@@ -1194,7 +1381,14 @@ describe('installRouteOf', () => {
     ['/root/agy2-home/.gemini', '/root/agy2-home'],
     ['/root/agy3-home', '/root/agy3-home'],
   ])('runs agy mapped to %s with HOME %s', (configDir, home) => {
-    expect(installRouteOf({ id: 'agy', harness: 'agy', accountKey: 'agy', configDir, confidence: 'low' }).env)
-      .toEqual({ HOME: home })
+    expect(
+      installRouteOf({
+        id: 'agy',
+        harness: 'agy',
+        accountKey: 'agy',
+        configDir,
+        confidence: 'low',
+      }).env
+    ).toEqual({ HOME: home })
   })
 })

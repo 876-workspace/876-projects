@@ -1,4 +1,11 @@
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -65,7 +72,9 @@ describe('install secrets live in an env file, never in profiles or accounts', (
         },
       },
     })
-    expect(await readFile(join(home, '.876', 'accounts.json'), 'utf8')).not.toContain(KEY)
+    expect(
+      await readFile(join(home, '.876', 'accounts.json'), 'utf8')
+    ).not.toContain(KEY)
     const resolved = resolveLaunchTarget({
       target: { account: 'codex-deepseek', model: 'gpt-5' },
       accounts: await readAccountsConfig(home),
@@ -92,7 +101,7 @@ describe('install secrets live in an env file, never in profiles or accounts', (
     ).rejects.toThrow(/envFile/)
   })
 
-  it('refuses a launch profile holding a literal secret, and names it for doctor', async () => {
+  it('returns a launch profile that names a secret variable and never its value', async () => {
     await writeProfiles({
       'codex-deepseek-flash': {
         harness: 'codex',
@@ -101,19 +110,28 @@ describe('install secrets live in an env file, never in profiles or accounts', (
       },
       clean: { harness: 'codex', model: 'gpt-5', envFile: keys },
     })
-    const refused = await readLegacyLaunchProfile(env, 'codex-deepseek-flash')
-    expect(refused.ok).toBe(false)
-    expect(refused.ok ? '' : refused.error).toContain('AI_GATEWAY_API_KEY')
-    expect(refused.ok ? '' : refused.error).not.toContain(KEY)
+    const kept = await readLegacyLaunchProfile(env, 'codex-deepseek-flash')
+    expect(kept.ok).toBe(true)
+    if (!kept.ok) return
+    expect(kept.warning).toContain('AI_GATEWAY_API_KEY')
+    expect(kept.warning).not.toContain(KEY)
+    expect(JSON.stringify(kept)).not.toContain(KEY)
+    expect(kept.profile).toEqual({ harness: 'codex', model: 'deepseek-flash' })
     expect((await readLegacyLaunchProfile(env, 'clean')).ok).toBe(true)
     const problems = await findProfileSecrets(env)
-    expect(problems.map((problem) => problem.name)).toEqual(['codex-deepseek-flash'])
+    expect(problems.map((problem) => problem.name)).toEqual([
+      'codex-deepseek-flash',
+    ])
     await expect(importProfiles(env, true)).rejects.toThrow(/envFile/)
   })
 
   it('imports a profile’s envFile reference onto the install', async () => {
     await writeProfiles({
-      'codex-deepseek-pro': { harness: 'codex', model: 'deepseek-pro', envFile: keys },
+      'codex-deepseek-pro': {
+        harness: 'codex',
+        model: 'deepseek-pro',
+        envFile: keys,
+      },
     })
     await importProfiles(env)
     const config = await readAccountsConfig(home)

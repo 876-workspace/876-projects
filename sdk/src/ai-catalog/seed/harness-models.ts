@@ -148,6 +148,21 @@ function antigravityBindings(
   }))
 }
 
+function grokBuildBinding(
+  modelKey: string,
+  efforts: readonly string[]
+): SeedHarnessModel {
+  return {
+    harnessKey: 'grok-build',
+    modelKey,
+    routeKey: 'native',
+    rawModelIdentifier: modelKey,
+    sourceKey: 'xai',
+    lastVerifiedAt: V,
+    optionDescriptors: [effortDescriptor('effort', efforts, 'high')],
+  }
+}
+
 function cursorBinding(
   modelKey: string,
   efforts?: { options: readonly string[]; defaultValue?: string },
@@ -459,6 +474,12 @@ export const SEED_HARNESS_MODELS: SeedHarnessModel[] = [
     options: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
     defaultValue: 'high',
   }),
+
+  // Grok Build — `grok models` (https://docs.x.ai/build/cli/reference)
+  grokBuildBinding('grok-4.7', FOUR_EFFORTS_NO_MAX),
+  grokBuildBinding('grok-4.7-build-fast', FOUR_EFFORTS_NO_MAX),
+  grokBuildBinding('grok-4.6', FOUR_EFFORTS_NO_MAX),
+  grokBuildBinding('grok-4.5', THREE_EFFORTS),
 
   // GitHub Copilot — docs.github.com/en/copilot/reference/ai-models/supported-models
   copilotBinding('gpt-5.3-codex', FOUR_EFFORTS_NO_MAX),

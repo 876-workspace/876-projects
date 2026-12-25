@@ -12,7 +12,7 @@ import {
 import type { InstallRoute } from './launch-target.js'
 
 /** Harnesses with a usage reader that needs only the install's directory. */
-const READABLE = new Set(['agy', 'claude', 'codex'])
+const READABLE = new Set(['agy', 'claude', 'codex', 'grok'])
 
 /**
  * The files a harness rewrites on sign-in. Only their modification times are
@@ -27,6 +27,8 @@ export function signInFiles(
     return [join(env.CLAUDE_CONFIG_DIR, '.credentials.json')]
   if (harness === 'codex' && env.CODEX_HOME)
     return [join(env.CODEX_HOME, 'auth.json')]
+  if (harness === 'grok' && env.GROK_HOME)
+    return [join(env.GROK_HOME, 'auth.json')]
   if (harness === 'agy' && home)
     return [
       join(home, '.gemini', 'oauth_creds.json'),
@@ -70,7 +72,7 @@ async function claudeIdentity(dir: string): Promise<string | null> {
 
 /**
  * A digest of who the install is signed in as, or null when that cannot be told
- * without opening a token file (Codex).
+ * without opening a token file (Codex, Grok).
  */
 export async function signedInIdentity(
   harness: string,
@@ -88,7 +90,15 @@ export async function signedInIdentity(
               homeDir,
             }).catch(() => null)
           )?.hashIdentity ?? null)
-        : null
+        : harness === 'grok' && env.GROK_HOME
+          ? ((
+              await readProviderAccountMetadata({
+                harness,
+                configDir: env.GROK_HOME,
+                homeDir,
+              }).catch(() => null)
+            )?.hashIdentity ?? null)
+          : null
   return identity ? createHash('sha256').update(identity).digest('hex') : null
 }
 
@@ -108,7 +118,9 @@ export async function discoveredInstalls(
         ? { CLAUDE_CONFIG_DIR: dir }
         : install.harness === 'codex'
           ? { CODEX_HOME: dir }
-          : { HOME: agyHomeOf(dir) }
+          : install.harness === 'grok'
+            ? { GROK_HOME: dir }
+            : { HOME: agyHomeOf(dir) }
     const files = signInFiles(install.harness, { HOME: host.homeDir, ...env })
     // A Codex identity is minted here, so it proves no sign-in.
     const identified =

@@ -428,8 +428,15 @@ export const HARNESS_LAUNCH_PROFILES = {
   grok: profile('grok', [], flag('-p', '--single'), {
     source: 'https://docs.x.ai/build/cli/reference',
     fullAccessFlags: ['--always-approve'],
-    notes: 'Full-access flag verified with grok --help.',
+    notes:
+      'Full-access flag verified with grok --help. Model list from `grok models` (https://docs.x.ai/build/cli/reference).',
     effortFlags: ['--effort'],
+    probes: {
+      help: ['--help'],
+      version: ['--version'],
+      readOnly: [['-h'], ['-V'], ['models']],
+      models: { args: ['models'], parser: 'bullets' },
+    },
     mcp: {
       paths: ['.grok/config.toml'],
       format: 'toml',

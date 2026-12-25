@@ -1,4 +1,5 @@
 import { BRIEF_ENV, PARENT_SESSION_ENV } from '@876/projects/agent-lineage'
+import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
 import {
   buildWorkerPreamble,
@@ -20,6 +21,7 @@ import {
 import { headlessInstallEnv, ROOT_SANDBOX_ENV } from './daemon/root-sandbox.js'
 import type { HostEnvironment } from './env.js'
 import { launchHarnessId } from './harness.js'
+import { findBinary } from './harnesses/shared.js'
 import {
   buildDelegatedHarnessCommand,
   headlessAccessFor,
@@ -76,9 +78,17 @@ export async function buildNativeWorkerCommand(
   const harness = requested?.harness && launchHarnessId(requested.harness)
   let route: LaunchRoute
   try {
+    const availableHarnesses = (
+      await Promise.all(
+        Object.entries(HARNESS_LAUNCH_PROFILES).map(async ([id, config]) =>
+          (await findBinary(input.env, config.binaries)) ? id : null
+        )
+      )
+    ).filter((id): id is string => id !== null)
     const resolved = resolveLaunchTarget({
       target: { ...requested, ...(harness ? { harness } : {}) },
       accounts: await readAccountsConfig(input.env.homeDir),
+      availableHarnesses,
     })
     for (const warning of resolved.warnings) input.onWarning?.(warning)
     route = resolved.route
@@ -102,12 +112,12 @@ export async function buildNativeWorkerCommand(
       taskId: input.taskId,
       briefId: input.brief.id,
       harness: route.harness,
-      model: route.rawModelIdentifier,
+      model: route.omitModelFlag ? undefined : route.rawModelIdentifier,
+      omitModelFlag: route.omitModelFlag,
       effort:
-        route.rawModelIdentifier === route.model
-          ? route.effort
-          : undefined,
-      access: access === 'standard' ? 'standard' : headlessAccessFor(route.harness),
+        route.rawModelIdentifier === route.model ? route.effort : undefined,
+      access:
+        access === 'standard' ? 'standard' : headlessAccessFor(route.harness),
     },
     buildWorkerPreamble({
       brief: input.brief,
@@ -116,7 +126,7 @@ export async function buildNativeWorkerCommand(
     })
   )
   input.onWarning?.(
-    `Worker preferences cannot be verified for the native fallback; using ${access} access ${input.access ? 'as requested with --access' : 'from the route\'s own profile in ~/.876/accounts.json'}.`
+    `Worker preferences cannot be verified for the native fallback; using ${access} access ${input.access ? 'as requested with --access' : "from the route's own profile in ~/.876/accounts.json"}.`
   )
   const installEnv = headlessInstallEnv({ ...route, access })
   // The fallback prints a shell command. Only expose installation paths and
@@ -131,10 +141,11 @@ export async function buildNativeWorkerCommand(
     .map(([name, value]) => `${name}=${quote(value)}`)
   return [
     'env',
-    ...[...CHILD_SCOPED_VARS, ...STRIPPED_ORCHESTRATOR_VARS, ROOT_SANDBOX_ENV].flatMap((name) => [
-      '-u',
-      name,
-    ]),
+    ...[
+      ...CHILD_SCOPED_VARS,
+      ...STRIPPED_ORCHESTRATOR_VARS,
+      ROOT_SANDBOX_ENV,
+    ].flatMap((name) => ['-u', name]),
     `${BRIEF_ENV}=${quote(input.brief.id)}`,
     `${PARENT_SESSION_ENV}=${quote(input.parentExecutionId)}`,
     ...installEnvPairs,
