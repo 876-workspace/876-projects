@@ -2,6 +2,8 @@ import 'server-only'
 
 import { redirect } from 'next/navigation'
 
+import type { ProjectsContext } from '@/types/auth'
+
 import {
   canAccess,
   canAccessModule,
@@ -11,11 +13,28 @@ import {
 import { getProjectsContextResult } from './context.js'
 import { signInPath } from './reauth.js'
 
+/**
+ * Refuses an organization whose subscription does not admit it. The signed-in
+ * frame and every page guard apply this, because a page renders beside its
+ * layout.
+ */
+export function requireSubscription({
+  accessStatus,
+  role,
+}: Pick<ProjectsContext, 'accessStatus' | 'role'>) {
+  if (accessStatus === 'blocked') redirect('/no-access')
+  if (accessStatus !== 'active' && accessStatus !== 'trialing') {
+    if (role === 'super-admin' || role === 'admin') redirect('/onboarding')
+    redirect('/no-access')
+  }
+}
+
 export async function requireProjectsContext() {
   const result = await getProjectsContextResult()
   if (result.status === 'signed-out') redirect(signInPath(result.rejected))
   if (result.status === 'no-organization') redirect('/onboarding')
   if (result.status !== 'ok') redirect('/unavailable')
+  requireSubscription(result.context)
 
   return result.context
 }
