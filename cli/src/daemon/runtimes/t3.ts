@@ -25,7 +25,7 @@ import {
 } from '../launch/access.js'
 import { issueLaunchToken } from '../launch/token.js'
 import {
-  buildWorkerPreamble,
+  buildLaunchPreamble,
   guardWorkerPrompt,
 } from '../launch/worker-prompt.js'
 import { buildWorkerEnv } from '../launch/worker-env.js'
@@ -79,7 +79,9 @@ export type T3Session = {
 }
 
 /** The part of the worker environment T3 receives: the Projects variables only. */
-export function t3WorkerEnv(env: Record<string, string>): Record<string, string> {
+export function t3WorkerEnv(
+  env: Record<string, string>
+): Record<string, string> {
   return Object.fromEntries(
     Object.entries(env).filter(([key]) => key.startsWith('PROJECTS_'))
   )
@@ -96,7 +98,9 @@ export const connectT3Mcp: T3Connector = async (url, token) => {
   )
   const serverVersion = client.getServerVersion()?.version ?? null
   const tools = await client.listTools().catch(() => ({ tools: [] }))
-  const launchTool = tools.tools.find((tool) => tool.name === 't3_thread_launch')
+  const launchTool = tools.tools.find(
+    (tool) => tool.name === 't3_thread_launch'
+  )
   const launchAcceptsEnv = Boolean(
     (launchTool?.inputSchema?.properties as Record<string, unknown> | undefined)
       ?.env
@@ -478,16 +482,15 @@ export async function startT3Delegation(
 
   const maxRuntimeMs = options.maxRuntimeMs ?? route.maxRuntimeMs
   const prompt = (() => {
-    const lines = buildWorkerPreamble({
+    const lines = buildLaunchPreamble({
+      role: options.execution.role,
       brief: options.brief,
       cwd: options.cwd,
       continuationNote: options.execution.continuationNote,
       harness: route.harness,
       goal: options.goal,
     }).split('\n')
-    const identity = lines.findIndex((line) =>
-      line.startsWith('You are a delegated worker')
-    )
+    const identity = lines.findIndex((line) => line.startsWith('You are '))
     lines.splice(identity + 1, 0, `876 brief: ${options.brief.id}`)
     return guardWorkerPrompt(
       lines.join('\n'),

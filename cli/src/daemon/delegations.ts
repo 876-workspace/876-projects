@@ -117,7 +117,7 @@ import {
   rejectReasonForStartCode,
 } from './launch/reject-reasons.js'
 import {
-  buildWorkerPreamble,
+  buildLaunchPreamble,
   goalObjective,
   guardWorkerPrompt,
   loadLaunchBrief,
@@ -161,10 +161,7 @@ export async function resolveDelegationApi(
   const credentials = await resolveDaemonCredentials(homeDir)
   if (!credentials) return null
   const { baseUrl, organizationId, userId, credential } = credentials
-  const fetcher = retryRejectedServiceToken(
-    credential,
-    createRetryAfterFetch()
-  )
+  const fetcher = retryRejectedServiceToken(credential, createRetryAfterFetch())
   return {
     baseUrl,
     organizationId,
@@ -856,7 +853,8 @@ export async function startDelegation(
     timeoutMs: maxRuntimeMs,
   }
   const prompt = guardPrompt(
-    buildWorkerPreamble({
+    buildLaunchPreamble({
+      role: execution.role,
       brief,
       cwd,
       continuationNote: execution.continuationNote,
@@ -972,8 +970,7 @@ export async function startDelegation(
     : undefined
   const tapRuntime: LaunchTapRuntime | undefined = tapRegistration
     ? {
-        registerObserver: (input) =>
-          tapRegistration.registerObserver(input),
+        registerObserver: (input) => tapRegistration.registerObserver(input),
         revokeObserverCredential: (id) =>
           tapRegistration.revokeObserverCredential(id),
         observerTokens: options.observerTokens,
@@ -1237,4 +1234,3 @@ function effectiveRoute(route: InstallRoute): {
     ...(route.effort ? { effort: route.effort } : {}),
   }
 }
-

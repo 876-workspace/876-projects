@@ -17,7 +17,7 @@ import {
 } from '../harnesses/command.js'
 import type { DelegationApi } from './delegations.js'
 import { delegationReader } from './independent.js'
-import { buildWorkerPreamble } from './launch/worker-prompt.js'
+import { buildLaunchPreamble } from './launch/worker-prompt.js'
 import { resolveLaunchWithSdk, type LaunchTarget } from './launch-target.js'
 import {
   readDelegationAccess,
@@ -433,7 +433,8 @@ export async function buildLaunchRecipe(input: {
       headlessInstallEnv(route)
     )
     if (child.error) throw new Error(child.error)
-    const prompt = buildWorkerPreamble({
+    const prompt = buildLaunchPreamble({
+      role: execution.role,
       brief: briefResult.data,
       cwd,
       continuationNote: execution.continuationNote,
