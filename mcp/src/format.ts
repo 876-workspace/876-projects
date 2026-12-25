@@ -228,6 +228,12 @@ export function formatIssue(issue: Issue): string {
         )
         .join(', ')}`
     )
+  if (issue.closedRuns?.length)
+    lines.push(
+      `Closed Runs: ${issue.closedRuns
+        .map((run) => `${run.id} (${run.result})`)
+        .join(', ')}`
+    )
   if (issue.dependencyWarning)
     lines.push(`\n${formatDependencyWarning(issue.dependencyWarning)}`)
   return lines.join('\n')

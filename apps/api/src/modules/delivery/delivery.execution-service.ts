@@ -50,6 +50,7 @@ import {
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import * as repository from './delivery.repository.js'
+import { closeRunsOfEndedSessionsSafely } from './delivery.run-auto-close.js'
 import { recordClientUsage } from './delivery.usage.js'
 import {
   deliveredGuidance,
@@ -1236,8 +1237,10 @@ export async function updateExecution(
       ),
     }
   await applyUsage(tenantId, row.id, body.usage)
-  if (existing.status !== row.status && isTerminalExecutionStatus(row.status))
+  if (existing.status !== row.status && isTerminalExecutionStatus(row.status)) {
     await plans.recordEndCheckpointSafely(tenantId, [row.id])
+    await closeRunsOfEndedSessionsSafely(tenantId, [row.id])
+  }
   return { data: serializeExecution(row), error: null }
 }
 
@@ -1322,6 +1325,8 @@ export async function submitExecutionReport(
   if (row.briefId && body.reportResult) {
     await cascadeExecutionReportFinalSafely(tenantId, row.id, body.reportResult)
   }
+  if (isTerminalExecutionStatus(row.status))
+    await closeRunsOfEndedSessionsSafely(tenantId, [row.id])
   return { data: serializeExecution(row), error: null }
 }
 

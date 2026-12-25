@@ -69,6 +69,9 @@ export async function reconcileSignedMerge(
         'done',
         { type: 'system', id: 'github-merge' }
       )
+      const { closeRunsForIssuesSafely } =
+        await import('../delivery/delivery.run-auto-close.js')
+      await closeRunsForIssuesSafely(organizationId, applied.doneIssueIds)
     }
   }
   // Explicitly linked Runs drive post-merge Docs reconciliation. Links
