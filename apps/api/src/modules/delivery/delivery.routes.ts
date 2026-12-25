@@ -289,7 +289,13 @@ export function createDeliveryRouter(): Router {
     controller.listExecutionReports
   )
   router.get('/delivery/runs/neighbours', listGuards, runList.neighbours)
-  routeResourceList(router, '/delivery/runs', listGuards, runList)
+  routeResourceList(
+    router,
+    '/delivery/runs',
+    listGuards,
+    runList,
+    controller.listOrganizationRuns
+  )
   routeResourceList(router, '/delivery/plans', listGuards, planList)
   routeResourceList(router, '/delivery/decisions', listGuards, decisionList)
   routeResourceList(
@@ -297,15 +303,6 @@ export function createDeliveryRouter(): Router {
     '/delivery/verifications',
     listGuards,
     verificationList
-  )
-  router.get(
-    '/delivery/runs',
-    [
-      requireInternalKey,
-      requireModules('delivery'),
-      attachOrganizationProjectScope(),
-    ],
-    controller.listOrganizationRuns
   )
   router.get(
     '/delivery/reports/:reportId',

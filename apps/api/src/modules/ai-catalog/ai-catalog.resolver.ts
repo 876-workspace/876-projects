@@ -11,6 +11,7 @@ import { extractImpliedEffort, splitEffortSuffix } from './ai-catalog.effort.js'
 import * as repository from './ai-catalog.repository.js'
 
 export { extractImpliedEffort, splitEffortSuffix } from './ai-catalog.effort.js'
+export { findShownModel } from './ai-catalog.lookup.js'
 
 const log = getLogger('ai-catalog-resolver')
 
@@ -23,6 +24,13 @@ export type ResolvedCatalogModel = {
   nativeModelProviderKey: string | null
   observationId: string | null
   impliedEffort: string | null
+}
+
+/** Every model's matching fields, for a caller that names many ids at once. */
+export function listModelIdentities(
+  client?: Parameters<typeof repository.listModelIdentities>[0]
+) {
+  return repository.listModelIdentities(client)
 }
 
 async function resolveCoreLookup(
