@@ -19,8 +19,8 @@ Since 2026-12-25 00:50 UTC the orchestrator of PROJ-1271 (low-friction agent lau
 | 7 Planning lists | PROJ-1298 | Claude Duet | 6 | Merged |
 | 8 Delivery lists | PROJ-1299 | Claude Duet | 6 | Merged |
 | 9 Customer, time and intake lists | PROJ-1300 | Claude Duet | 6 | Merged, #616 |
-| 10 Settings lists and removals | PROJ-1301 | Claude Sonnet, high | 7, 8, 9 | Taken by the fleet |
-| 11 Record pages | PROJ-865 | Claude Sonnet, high | 6 | Taken by the fleet |
+| 10 Settings lists and removals | PROJ-1301 | Claude Sonnet, high | 7, 8, 9 | Running |
+| 11 Record pages | PROJ-865 | Claude Sonnet, high | 6 | Running |
 | 12 Activity timeline | PROJ-864 | Claude Sonnet, high | 2 | Running |
 | 13 Phone shell | PROJ-863 | Claude Sonnet, high | 10 | Taken by the fleet |
 | 14 Shared controls | PROJ-1302 | Claude Sonnet, high | 2 | Taken by the fleet |
