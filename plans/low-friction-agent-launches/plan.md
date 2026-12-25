@@ -35,27 +35,35 @@ Claude Duet writes Phases 1 to 12 in the cloud, from this folder alone. It has n
 
 | Phase | Name | Issues | Brief |
 | --- | --- | --- | --- |
-| 1 | Independent orchestrators and their instructions | PROJ-1248, PROJ-1205, PROJ-1258, PROJ-1259, PROJ-1265, PROJ-1250, PROJ-1280 | briefs/01-independent-orchestrators-and-their-instructions.md |
-| 2 | Harness and activity of every session | PROJ-1272, PROJ-1273, PROJ-1274, PROJ-1276, PROJ-1246, PROJ-1247, PROJ-1217, PROJ-1279 | briefs/02-harness-and-activity-of-every-session.md |
+| 1 | Independent orchestrators and their instructions | PROJ-1248, PROJ-1205, PROJ-1258, PROJ-1259, PROJ-1265, PROJ-1250 | briefs/01-independent-orchestrators-and-their-instructions.md |
+| 2 | Harness and activity of every session | PROJ-1272, PROJ-1273, PROJ-1274, PROJ-1276, PROJ-1246, PROJ-1247, PROJ-1217 | briefs/02-harness-and-activity-of-every-session.md |
 | 3 | Calls while 876 is slow or unavailable | PROJ-1275, PROJ-1277 | briefs/03-calls-while-876-is-slow-or-unavailable.md |
-| 4 | Short and consistent record calls | PROJ-1267, PROJ-1268, PROJ-1186, PROJ-1281, PROJ-1283 | briefs/04-short-and-consistent-record-calls.md |
+| 4 | Short and consistent record calls | PROJ-1267, PROJ-1268, PROJ-1186 | briefs/04-short-and-consistent-record-calls.md |
 | 5 | Agent types | PROJ-1262, PROJ-1257 | briefs/05-agent-types.md |
 | 6 | One launch check | PROJ-1263, PROJ-1251, PROJ-1143, PROJ-976, PROJ-337, PROJ-1172 | briefs/06-one-launch-check.md |
-| 7 | Start check and true end states | PROJ-1260, PROJ-1269, PROJ-1249, PROJ-1014, PROJ-1282 | briefs/07-start-check-and-true-end-states.md |
+| 7 | Start check and true end states | PROJ-1260, PROJ-1269, PROJ-1249, PROJ-1014 | briefs/07-start-check-and-true-end-states.md |
 | 8 | Delivery approval | PROJ-1266 | briefs/08-delivery-approval.md |
 | 9 | Handover to another account | PROJ-1261 | briefs/09-handover-to-another-account.md |
 | 10 | Batch runs | PROJ-1264 | briefs/10-batch-runs.md |
 | 11 | Plan import, finalize and test expectations | PROJ-1212, PROJ-1202, PROJ-1141, PROJ-1270 | briefs/11-plan-import-finalize-and-test-expectations.md |
-| 12 | Local tool and usage checks | PROJ-1236, PROJ-1241, PROJ-1284 | briefs/12-local-tool-and-usage-checks.md |
+| 12 | Local tool and usage checks | PROJ-1236, PROJ-1241 | briefs/12-local-tool-and-usage-checks.md |
 | 13 | Agent types and launch guide | PROJ-1278 | briefs/13-agent-types-and-launch-guide.md |
+| 14 | Agent context, repeated reports and catalog data | PROJ-1281, PROJ-1282, PROJ-1283, PROJ-1284, PROJ-1290, PROJ-1291, PROJ-1292 | briefs/14-agent-context-repeated-reports-and-catalog-data.md |
+| 15 | Launch answers and launch rights | PROJ-1285, PROJ-1286, PROJ-1287, PROJ-1288, PROJ-1289, PROJ-254, PROJ-184 | briefs/15-launch-answers-and-launch-rights.md |
+| 16 | Sessions moved to another parent | PROJ-1279, PROJ-1280 | briefs/16-sessions-moved-to-another-parent.md |
+| 17 | Finished fixes left on old pull requests | PROJ-1293 | briefs/17-finished-fixes-left-on-old-pull-requests.md |
+| 18 | Missing MCP operations | PROJ-462, PROJ-467, PROJ-468, PROJ-469, PROJ-470, PROJ-471, PROJ-472, PROJ-1148, PROJ-1138 | briefs/18-missing-mcp-operations.md |
+| 19 | Run and worker states | PROJ-107, PROJ-266, PROJ-870, PROJ-109, PROJ-351, PROJ-342, PROJ-343, PROJ-258, PROJ-341 | briefs/19-run-and-worker-states.md |
 
-Phase 5 needs Phase 1. Phases 6, 7 and 8 need Phase 5. Phase 9 needs Phases 7 and 8. Phase 10 needs Phase 6. Phases 2, 3, 4, 11 and 12 need nothing else.
+Phase 5 needs Phase 1. Phases 6, 7 and 8 need Phase 5. Phase 9 needs Phases 7 and 8. Phase 10 needs Phase 6. Phase 16 needs Phase 1. Phases 2, 3, 4, 11, 12, 14, 15, 17, 18 and 19 need nothing else.
+
+Phases 14 to 19 were added after the plan was handed to Claude Duet. Local workers build them, so that Duet's usage goes to its twelve phases.
 
 ## Risks
 
 - **The API must be released before main moves.** Installed command line tools rebuild themselves from main and would send fields the live API refuses. The integration branch merges to main only after the API and its migrations are deployed from it.
 - **Another delivery is removing and repairing tests** in this repository. Each phase merges main in before its pull request opens, and never restores a test that main deleted.
-- **The branch `fix/launch-without-model` is about to merge to main.** It changes `preflight.ts`, `launch-target.ts`, `accounts.ts`, `offline-launch.ts`, `native-worker-command.ts` and `cli/src/integration/doctor.ts`. Phases 1, 6 and 12 merge main in first and keep its fixes.
+- **Main changed the launch code** with pull request 591. Phases 1, 5, 6, 12 and 15 merge main in first and keep its fixes.
 - **An approval widens what an agent may do.** Only a signed-in person can create one, and Phase 8 tests every agent path against it.
 - **Phase 8 and part of Phase 5 change screens.** They reuse the existing settings and page components, and the owner sees screenshots before the release.
 

@@ -58,15 +58,6 @@ The launch stores what was asked for: type, parent, Issue, Brief, tool, model, f
 
 The refusal `agent-sessions/unfinished-children` lists the children only in its details. Put their ids, titles and states into the message, and say how to acknowledge or cancel them. Children that ended, were cancelled or were acknowledged before do not count. The report of 19 December 2026 says that cancelled children still did; prove it with a test before you change it.
 
-### 5. One notice for one final report
-
-A worker filed three final reports with the same summary within a minute, and its parent got three notices. The notice is deduplicated by report id (`report:<id>` in `delivery.notice-service.ts`), and each filing makes a new report.
-
-- Find out why the worker files again: a refused field, an unclear answer, or a retry after a timeout. Repair that cause, and name it in the report.
-- A final report whose content equals the current one returns that report, and creates no new report and no notice. `delivery.report-service.ts` already compares two reports field by field; use that function.
-- A changed final report replaces the earlier one and sends one notice that says "updated its final report".
-- The answer to a saved report says plainly that it is saved and that nothing more has to be filed.
-
 ## Constraints
 
 - No new execution status.
@@ -81,7 +72,7 @@ Restarting blocked sessions automatically.
 
 - `vitest run` on every test file you change and the existing tests of every file you change.
 - Typecheck of `sdk`, `cli`, `mcp`, `apps/api` and the web app.
-- New tests: every row of the start check; a worker that asks for the orchestrator type; a blocked end through each of the three paths; three workers on one Issue of which one finishes; a pull request opened after the report; and the same final report filed three times, also at the same moment.
+- New tests: every row of the start check; a worker that asks for the orchestrator type; a blocked end through each of the three paths; three workers on one Issue of which one finishes; and a pull request opened after the report.
 
 ## Deliverables
 

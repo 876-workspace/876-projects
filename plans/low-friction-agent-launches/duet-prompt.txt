@@ -11,17 +11,17 @@ READ FIRST
 1. AGENTS.md, for the code rules
 2. plans/low-friction-agent-launches/plan.md
 3. every file in plans/low-friction-agent-launches/decisions
-4. plans/low-friction-agent-launches/runbook.md, for the branch names
+4. plans/low-friction-agent-launches/runbook.md, for the branch names and a note on changes
 Read each Brief in full when you start its phase. A Brief wins over your own idea of the design. The code on the branch wins over a Brief when a fact in the Brief is wrong: correct for it and note it in the report.
 
 ORDER
 Do the phases in this order: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12.
 Phase 5 needs 1. Phases 6, 7 and 8 need 5. Phase 9 needs 7 and 8. Phase 10 needs 6. Phases 2, 3, 4, 11 and 12 need nothing.
-Phase 13 is not yours.
+Phases 13 to 19 are not yours. Others build them at the same time, so keep their changes when you merge.
 
 FOR EACH PHASE
 1. Create the branch named in runbook.md from origin/feature/low-friction-agent-launches. If a phase it needs is not merged yet, start from that phase's branch and merge in any others it needs.
-2. Merge origin/main into it. Other people are changing the launch code, and removing low-value tests. Keep their fixes, and never bring back a test that main deleted.
+2. Merge origin/feature/low-friction-agent-launches and origin/main into it, now and again before the pull request. Other people are changing the launch code, and removing low-value tests. Keep their fixes, and never bring back a test that main deleted.
 3. Build everything in the Brief. No parts left for later, no stubs, no compatibility code, no version fields.
 4. Follow the testing rules in .agents/rules/code. Write only tests that catch a realistic mistake. Run the test files you changed and the existing tests of the files you changed, then the typecheck of each package you touched. Fix what fails. If a test already fails on main, say so with its name, and do not change what it expects to make it pass.
 5. Look at your own full diff once, as a reviewer who is trying to find what is wrong with it. Check permissions at the API, two calls at the same moment, and what happens when a step fails halfway.

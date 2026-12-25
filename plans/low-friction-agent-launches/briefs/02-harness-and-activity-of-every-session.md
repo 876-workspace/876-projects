@@ -26,8 +26,6 @@ Read `../plan.md` and `../decisions/D06-names-of-coding-tools.md` first.
 - Find every other place where the daemon sends an object it did not build to a strict schema, and build that object too. List them in the report.
 - `eight76 fleet board` counts these workers as running on their machine and shows the Issue of each.
 
-- The board shows the parent that the API has now. In `cli/src/daemon/engine.ts` a known entry takes over `parentExecutionId` only when it had none, so after a move the daemon goes on sending the old parent. Take over a changed parent from the server, also when it becomes empty, and update the parent on the open execution request in the same transaction as the move in the API. Test a worker that is moved while it runs and while it is queued.
-
 ### 2. One list of tools and one name for each
 
 - One function in the SDK returns the catalog key for a launch name, catalog key, binary or MCP client name, in any case and with any separators. Reuse the name matching that `launchHarnessId` in `cli/src/harness.ts` already does; move it to the SDK if the API needs it.
