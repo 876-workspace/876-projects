@@ -22,6 +22,7 @@
     "tools:export": "tsx -C react-server -C projects-source src/scripts/export-tool-registry.ts",
     "build": "tsup",
     "typecheck": "tsc --noEmit",
+    "check:sizes": "vitest run src/gateway/sizes.test.ts",
     "lint": "eslint src",
     "test": "vitest run",
     "clean": "rm -rf dist .turbo",
