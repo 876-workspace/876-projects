@@ -281,6 +281,45 @@ describe('re-parent owner check (PROJ-210)', () => {
   })
 })
 
+describe('moving a session to the top level', () => {
+  it('refuses a delegated worker credential', async () => {
+    let status = 0
+    const res = {
+      locals: { projectsDelegation: { executionId: 'agex_worker' } },
+      status(code: number) {
+        status = code
+        return this
+      },
+      json() {
+        return this
+      },
+    }
+    await controller.update(
+      {
+        params: { organizationId: 'org', sessionId: 'agex_worker' },
+        body: { parentId: null },
+      } as never,
+      res as never
+    )
+    expect(status).toBe(403)
+    expect(service.update).not.toHaveBeenCalled()
+  })
+
+  it("passes a null parent for the person's own credentials", async () => {
+    service.update.mockResolvedValue({
+      data: { id: 'agex_worker' },
+      error: null,
+    })
+    const response = await request(createApp())
+      .post(`${basePath}/agex_worker/update`)
+      .send({ parentId: null })
+    expect(response.status).toBe(200)
+    expect(service.update).toHaveBeenCalledWith('org', 'agex_worker', {
+      parentId: null,
+    })
+  })
+})
+
 describe('rebind placement owner check (PROJ-243)', () => {
   it('refuses issueKey or project placement from a delegated worker credential', async () => {
     let status = 0

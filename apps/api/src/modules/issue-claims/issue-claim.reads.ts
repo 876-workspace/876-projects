@@ -18,6 +18,7 @@ export type IssueClaimSummary = {
   projectId: string
   sessionId: string
   parentSessionId: string | null
+  launchedBySessionId?: string
   runId: string
   harness: string | null
   accountLabel: string | null
@@ -34,6 +35,7 @@ const claimInclude = {
   execution: {
     select: {
       harnessKey: true,
+      launchedByExecutionId: true,
       lastServerActivityAt: true,
       runtimeBinding: { select: { heartbeatAt: true } },
     },
@@ -55,6 +57,9 @@ export function summarizeClaim(row: ClaimRow): IssueClaimSummary {
     projectId: row.projectId,
     sessionId: row.executionId,
     parentSessionId: row.parentExecutionId,
+    ...(row.execution.launchedByExecutionId
+      ? { launchedBySessionId: row.execution.launchedByExecutionId }
+      : {}),
     runId: row.runId,
     harness: row.harnessKey ?? row.execution.harnessKey,
     accountLabel: row.accountLabel,
@@ -139,7 +144,7 @@ export async function listProjectClaims(
       return {
         ...summary,
         issueIdentifier: row.issue.identifier,
-        line: `${row.issue.identifier} ${holder} ${age(Number(timestamp - row.startedAt))}${summary.scopePaths.length ? ` ${summary.scopePaths.slice(0, 3).join(',')}` : ''}`,
+        line: `${row.issue.identifier} ${holder} ${age(Number(timestamp - row.startedAt))}${summary.scopePaths.length ? ` ${summary.scopePaths.slice(0, 3).join(',')}` : ''}${summary.launchedBySessionId ? ` Launched by ${summary.launchedBySessionId}` : ''}`,
       }
     })
 }

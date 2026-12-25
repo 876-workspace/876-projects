@@ -62,7 +62,7 @@ export function formatEndNotice(input: {
     ? `\nleftover processes: ${safe(formatLeftoverProcessesNote(input.leftoverProcesses))}`
     : ''
   const changeCount = input.sharedTree
-    ? 'change count unavailable in shared worktree'
+    ? 'shared folder'
     : input.changedFiles === null
       ? 'change count unavailable'
       : `${input.changedFiles} ${input.changedFiles === 1 ? 'file' : 'files'} changed`

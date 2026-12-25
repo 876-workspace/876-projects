@@ -89,12 +89,20 @@ export interface AgentSession {
   rootId: string
   parentId: string | null
   depth: number
+  /**
+   * On a top-level session that was launched or moved to work on its own: the
+   * session it came from, for information only. `title` is null when that
+   * session has none or sits on another project.
+   */
+  launchedBy?: { sessionId: string; title: string | null } | null
   projectId: string
   /** Who started the session. Absent until the server reports it; the live view then assumes the viewer. */
   userId?: string | null
   userName?: string | null
   issueId: string
   issueKey: string | null
+  /** True when the session's Issue is completed or canceled. */
+  issueDone?: boolean
   /** True when the session's Run is on the project's standing no-Issue bucket. */
   unplanned?: boolean
   runId: string
@@ -413,10 +421,11 @@ export interface UpdateAgentSessionInput {
   identityNativePid?: number
   /**
    * Re-parents this live session under another live session of the same
-   * project (lineage only; Run membership is unchanged). Refused for
-   * delegated worker credentials and for cycles.
+   * project, or with `null` moves it and its workers to the top level
+   * (lineage only; Run membership is unchanged). Refused for delegated worker
+   * credentials and for cycles.
    */
-  parentId?: string
+  parentId?: string | null
   /** Moves an open root session on the standing no-Issue bucket to this Issue's Run. */
   issueKey?: string
   /** Target project id when moving an unplanned root session off the no-Issue bucket. */

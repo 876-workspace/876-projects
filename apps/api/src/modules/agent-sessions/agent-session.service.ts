@@ -58,6 +58,7 @@ import { recordEndCheckpointSafely } from '../plans/index.js'
 import { missingChangesetNotices } from '../releases/index.js'
 import { createRunTaskInTransaction } from '../run-tasks/index.js'
 import { UNPLANNED_ACTOR_ID } from '../delivery/delivery.lifecycle.js'
+import { OPEN_COMPLETION_BRIEF_STATUSES } from '../delivery/delivery.completion.js'
 import { setOpenRunCreatorIfMissing } from '../delivery/delivery.run-creator-service.js'
 import { deriveRunAttempts } from '../delivery/delivery.attempt-service.js'
 import { deriveRunMilestones } from '../delivery/delivery.milestone-service.js'
@@ -648,6 +649,47 @@ export async function countActiveAgentSessions(
   return (await listActiveAgentSessions(input)).length
 }
 
+/**
+ * Titles the launcher of each top-level session that has one. A launcher may be
+ * outside the loaded tree; one on another project keeps its title to itself,
+ * since the reader may not have that project.
+ */
+async function nameLaunchers(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  tree: AgentSession[],
+  rows: SessionRow[]
+) {
+  const launched = tree.filter((session) => session.launchedBy)
+  if (!launched.length) return
+  const ids = [
+    ...new Set(launched.map((session) => session.launchedBy!.sessionId)),
+  ]
+  const loaded = new Map(rows.map((row) => [row.id, row]))
+  const missing = ids.filter((id) => !loaded.has(id))
+  const found = missing.length
+    ? await tx.execution.findMany({
+        where: { tenantId, id: { in: missing } },
+        select: {
+          id: true,
+          sessionTitle: true,
+          run: { select: { projectId: true } },
+        },
+      })
+    : []
+  const launchers = new Map(
+    [...found, ...ids.flatMap((id) => loaded.get(id) ?? [])].map((row) => [
+      row.id,
+      row,
+    ])
+  )
+  for (const session of launched) {
+    const launcher = launchers.get(session.launchedBy!.sessionId)
+    if (launcher?.run.projectId === session.projectId)
+      session.launchedBy!.title = launcher.sessionTitle
+  }
+}
+
 /** What a tree shows beyond its rows, already read by the caller. */
 type LoadedTreeInputs = Omit<treeRepository.SessionDetails, 'rows'> & {
   milestones: ReturnType<typeof deriveRunMilestones>
@@ -879,19 +921,20 @@ async function treesOf(
     chosen,
     digesting
   )
-  const tree = treeWithReports(
-    chosen.outlines.map(({ row }) => details.rows.get(row.id) ?? row),
-    {
+  const rows = chosen.outlines.map(
+    ({ row }) => details.rows.get(row.id) ?? row
+  )
+  const tree = treeWithReports(rows, {
       ...details,
       milestones: deriveRunMilestones(
         organizationId,
         runIds,
         evidence.milestones
       ),
-      attempts: deriveRunAttempts(runIds, evidence.attempts),
-      at: chosen.at,
-    }
-  )
+    attempts: deriveRunAttempts(runIds, evidence.attempts),
+    at: chosen.at,
+  })
+  await nameLaunchers(tx, tenantId, tree, rows)
   const numbers = briefAttemptNumbers(chosen.attempts)
   for (const session of flatten(tree))
     session.attempt = numbers.get(session.id) ?? null
@@ -2190,14 +2233,20 @@ export async function status(
 
 /**
  * Moves a live session (and its subtree's depth) under another live session
- * of the same project. Lineage only: Run membership stays as it is (D09).
+ * of the same project, or with `null` to the top level, where the session it
+ * left is recorded as its launcher. Lineage only: Run membership stays as it
+ * is (D09). Its open Issue claims follow it.
  */
 async function reparent(
   tx: Prisma.TransactionClient,
   tenantId: string,
   row: SessionRow,
-  parentId: string
+  parentId: string | null
 ) {
+  if (parentId === null) {
+    await moveLineage(tx, tenantId, row, null, 0)
+    return
+  }
   const invalid = () =>
     fail('agent-sessions/invalid-parent', { param: 'parentId' })
   if (parentId === row.id) return invalid()
@@ -2223,10 +2272,29 @@ async function reparent(
   const depth = parent.delegationDepth + 1
   if (depth > (parent.run.delegationMaxDepth ?? 2))
     fail('agent-sessions/depth-exceeded', { param: 'parentId' })
+  await moveLineage(tx, tenantId, row, parent.id, depth)
+}
+
+/** Writes a session's new parent and depth, on itself, its claims and its subtree. */
+async function moveLineage(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  row: SessionRow,
+  parentId: string | null,
+  depth: number
+) {
   const delta = depth - row.delegationDepth
   await tx.execution.update({
     where: { id: row.id },
-    data: { parentExecutionId: parent.id, delegationDepth: depth },
+    data: {
+      parentExecutionId: parentId,
+      delegationDepth: depth,
+      launchedByExecutionId: parentId === null ? row.parentExecutionId : null,
+    },
+  })
+  await tx.issueClaim.updateMany({
+    where: { tenantId, executionId: row.id, releasedAt: null },
+    data: { parentExecutionId: parentId },
   })
   if (delta === 0) return
   let level = [row.id]
@@ -2775,7 +2843,22 @@ export async function end(
               select: { id: true },
             })
           : null
-      if (handingOff || standing || otherLiveRoot) {
+      // PROJ-266: open Briefs keep the Run, or nobody could launch them.
+      const openBrief =
+        !handingOff &&
+        !standing &&
+        !otherLiveRoot &&
+        typeof tx.brief?.findFirst === 'function'
+          ? await tx.brief.findFirst({
+              where: {
+                tenantId,
+                runId: row.runId,
+                status: { in: OPEN_COMPLETION_BRIEF_STATUSES },
+              },
+              select: { id: true },
+            })
+          : null
+      if (handingOff || standing || otherLiveRoot || openBrief) {
         // A handoff ends this execution, not the Run that owns the plan. The
         // next orchestrator can join that existing Run without losing lineage.
         const endedChildren = await repository.endSessionDescendants(

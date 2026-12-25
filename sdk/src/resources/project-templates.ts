@@ -1,6 +1,7 @@
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
 import {
+  deletedSchema,
   projectSchema,
   projectTemplateListSchema,
   projectTemplateSchema,
@@ -95,7 +96,7 @@ export function createProjectTemplatesResource(runtime: Runtime) {
           path: `${root(organizationId)}/${encodeURIComponent(templateId)}`,
           signal: options.signal,
         },
-        projectTemplateSchema
+        deletedSchema
       )
     },
     versions(organizationId: string, templateId: string, options: RequestOptions = {}) {

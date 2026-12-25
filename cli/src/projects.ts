@@ -126,7 +126,7 @@ export type LaunchProjectsClient = {
   revokeDelegationToken(tokenId: string): Promise<LaunchResult<boolean>>
   refreshDelegationToken(
     tokenId: string,
-    parentExecutionId: string,
+    parentExecutionId: string | undefined,
     ttlSeconds: number
   ): Promise<LaunchResult<{ expiresAt: number }>>
   registerObserver(
@@ -233,7 +233,7 @@ export function createLaunchProjectsClient(
         await projects.delivery.delegation.refresh(
           org,
           id,
-          { parentExecutionId, ttlSeconds },
+          { ...(parentExecutionId ? { parentExecutionId } : {}), ttlSeconds },
           requestOptions()
         ),
         ({ expiresAt }) => ({ expiresAt })
