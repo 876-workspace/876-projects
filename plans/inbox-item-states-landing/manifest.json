@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798197543,
+  "project": "PROJ",
+  "planId": "wpg_01a2acecf5267215935fd33bd6070ead",
+  "runId": "imprun_01a2acecf9a27494865277aec15dd76a",
+  "issueId": "iss_01a27aa2ec1d77118d99a1bc3170d280",
+  "issue": "PROJ-876",
+  "goal": "my-work-personal-workspace",
+  "goalId": "ms_01a27aa1cb747300a93c814989a67de5",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2acecf5267215935fd33bd6070ead",
+      "action": "created",
+      "base": {
+        "title": "Inbox item states on current main",
+        "body": "## Summary\n\nPull request #453 adds done, snooze, reasons and grouping to notifications, and the agent notification kinds. It has waited since 19 December. It changes no screen.\n\n## Approach\n\n| Phase | Name | Brief |\n| --- | --- | --- |\n| Phase 1 | Inbox states on current main | `briefs/01-inbox-states-on-main.md` |\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a27aa1cb747300a93c814989a67de5",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a27aa2ec1d77118d99a1bc3170d280",
+      "action": "updated"
+    },
+    "briefs/01-inbox-states-on-main.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2acecfe6277d29e3d807652bec8f2",
+      "action": "created",
+      "base": {
+        "title": "Inbox states on current main",
+        "objective": "The change in pull request #453 (`origin/feat/inbox-item-states-and-agent-kinds`) works on current `main`.",
+        "body": "## Objective\n\nThe change in pull request #453 (`origin/feat/inbox-item-states-and-agent-kinds`) works on current `main`.\n\n## Requirements\n\n- [ ] Run `git merge --no-commit --no-ff origin/feat/inbox-item-states-and-agent-kinds`.\n- [ ] Six files conflict. Solve them like this:\n\n| File | Rule |\n| --- | --- |\n| `agent-session.work-state.test.ts` and `agent-session.work-state.ts` | `main` has the newer version, from #454. Keep `main`'s, and make this change use its type |\n| `automation.routes.test.ts`, `automation.service.test.ts`, `sdk/src/resources/notifications.test.ts` | `main` removed many tests on purpose. Keep `main`'s version and add only the cases that cover this change |\n| `delivery.runtime-service.ts`, `sdk/src/contracts.ts` | Keep both sides |\n\n- [ ] Rename the migration folder `20261215120000_notification_inbox_states` to `20261225090000_notification_inbox_states`, and change every mention of the old name. Do not change its SQL unless `schema/workflow-automation.prisma` on `main` now differs from what it expects.\n- [ ] Compare the merged files with the pull request. Nothing of its code may be lost. Check that each of these still calls the agent notifications: `updateExecution`, the runtime terminal path, `completeRun`, Decision create and update, and the sweep in `src/workers/automation.ts`.\n- [ ] The routes `GET /notifications`, `GET /notifications/counts`, `POST /notifications/:id/done`, `/undone`, `/snooze`, `POST /notifications/done` and the read route touch only the caller's own notifications in the caller's tenant. Name each query and its filters in the report.\n- [ ] The sweep must not write to a person again when it runs a second time. Name the test that shows it.\n- [ ] Change no screen.\n\n## Verification\n\n- `pnpm --filter @876/projects-api run generate`, then `pnpm --filter @876/projects-api exec vitest run src/modules/automation src/workers src/modules/agent-sessions`\n- `pnpm --filter @876/projects-api exec vitest run src/modules/delivery src/modules/collaboration`\n- `pnpm --filter @876/projects exec vitest run src/resources/notifications.test.ts`\n- `node scripts/check-database-schema.mjs`\n- `pnpm --filter @876/projects typecheck`, then `NODE_OPTIONS=--max-old-space-size=8192 pnpm --filter @876/projects-api typecheck`\n\n## Constraints\n\n- Follow `AGENTS.md`. Change nothing the requirements don't name.\n- Don't commit, push or start other agents. Leave the merge uncommitted.\n- Port 5432 on this machine is a live database. Never connect to it, and never run a migration against any database.\n- If a requirement can't be met as written, stop that part and say why in the report.\n\n## Deliverables\n\nThe uncommitted change, and the report with one row per check: the command and the result you saw.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    }
+  }
+}
