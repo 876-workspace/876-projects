@@ -198,7 +198,7 @@ describe('usage-readers', () => {
     ])
   })
 
-  it('1. Codex fixture (3 token_count events, rate_limits with primary 300 min and secondary 10080 min) -> 3 observations with exact numbers and ids, and 2 limits (session, weekly)', async () => {
+  it('1. Codex fixture (rate_limits with primary 300 min and secondary 10080 min) -> 2 limits (session, weekly)', async () => {
     const text = await readFile(
       join(FIXTURES_DIR, 'codex-rollout.jsonl'),
       'utf8'
@@ -206,56 +206,8 @@ describe('usage-readers', () => {
     const testAccount = 'codex-account-1'
 
     const result = readCodexRollout(text, {
-      sessionId: 'sess_codex_123',
       machineId: 'host_codex_test',
       accountRef: testAccount,
-    })
-
-    expect(result.observations).toHaveLength(3)
-
-    expect(result.observations[0]).toEqual({
-      requestKey: 'codex:sess_codex_123:1',
-      source: 'transcript',
-      grain: 'request',
-      nativeSessionId: 'sess_codex_123',
-      harnessKey: 'codex',
-      rawModel: 'o3-mini',
-      inputTokens: 100,
-      cachedInputTokens: 20,
-      cacheWrite5mTokens: 10,
-      outputTokens: 50,
-      reasoningTokens: 15,
-      observedAt: Math.floor(Date.parse('2026-11-09T10:00:00.000Z') / 1000),
-    })
-
-    expect(result.observations[1]).toEqual({
-      requestKey: 'codex:sess_codex_123:2',
-      source: 'transcript',
-      grain: 'request',
-      nativeSessionId: 'sess_codex_123',
-      harnessKey: 'codex',
-      rawModel: 'o3-mini',
-      inputTokens: 200,
-      cachedInputTokens: 50,
-      cacheWrite5mTokens: 0,
-      outputTokens: 70,
-      reasoningTokens: 30,
-      observedAt: Math.floor(Date.parse('2026-11-09T10:05:00.000Z') / 1000),
-    })
-
-    expect(result.observations[2]).toEqual({
-      requestKey: 'codex:sess_codex_123:3',
-      source: 'transcript',
-      grain: 'request',
-      nativeSessionId: 'sess_codex_123',
-      harnessKey: 'codex',
-      rawModel: 'o3-mini',
-      inputTokens: 300,
-      cachedInputTokens: 100,
-      cacheWrite5mTokens: 25,
-      outputTokens: 80,
-      reasoningTokens: 20,
-      observedAt: Math.floor(Date.parse('2026-11-09T10:10:00.000Z') / 1000),
     })
 
     expect(result.limits).toHaveLength(2)
@@ -306,7 +258,6 @@ describe('usage-readers', () => {
 
   it('returns normalized planType from the last Codex rate_limits and null for unknown values', () => {
     const ctx = {
-      sessionId: 'sess_plus',
       machineId: 'host_codex_test',
       accountRef: 'codex-account-plus',
     }
@@ -361,42 +312,12 @@ describe('usage-readers', () => {
     let codexResult: ReturnType<typeof readCodexRollout> | undefined
     expect(() => {
       codexResult = readCodexRollout(text, {
-        sessionId: 'sess_malformed',
         machineId: 'host_test',
         accountRef: '0'.repeat(64),
       })
     }).not.toThrow()
 
-    expect(codexResult?.observations).toHaveLength(1)
-    expect(codexResult?.observations[0].inputTokens).toBe(50)
     expect(codexResult?.limits).toHaveLength(0)
-  })
-
-  it('skips readings with a malformed number instead of poisoning the batch', () => {
-    const line = (usage: Record<string, unknown>) =>
-      JSON.stringify({
-        type: 'event_msg',
-        timestamp: '2026-11-09T10:00:00.000Z',
-        payload: { type: 'token_count', info: { last_token_usage: usage } },
-      })
-    const text = [
-      line({ input_tokens: 'abc', output_tokens: 1 }),
-      line({ input_tokens: 1.5, output_tokens: 1 }),
-      line({ input_tokens: -3, output_tokens: 1 }),
-      line({ input_tokens: 10, output_tokens: 2 }),
-    ].join('\n')
-    const result = readCodexRollout(text, {
-      sessionId: 's',
-      machineId: 'h',
-      accountRef: '0'.repeat(64),
-    })
-    expect(result.observations).toHaveLength(1)
-    // The event number still counts skipped readings, so ids stay stable between scans.
-    expect(result.observations[0]).toMatchObject({
-      requestKey: 'codex:s:4',
-      inputTokens: 10,
-      outputTokens: 2,
-    })
   })
 
   it('skips a limit window without a valid used_percent and keeps one entry per window kind', () => {
@@ -411,7 +332,6 @@ describe('usage-readers', () => {
         },
       })
     const ctx = {
-      sessionId: 's',
       machineId: 'h',
       accountRef: '0'.repeat(64),
     }

@@ -28,7 +28,7 @@ async function collectJsonlFiles(dir: string, out: string[], depth = 0): Promise
   }
 }
 
-async function readFileTail(filePath: string, limitBytes: number): Promise<string> {
+export async function readFileTail(filePath: string, limitBytes: number): Promise<string> {
   const handle = await open(filePath, 'r')
   try {
     const { size } = await handle.stat()
@@ -73,7 +73,6 @@ export async function readLatestCodexRolloutPlan(
       const text = await readFileTail(file, CODEX_ROLLOUT_TAIL_BYTES)
       if (!text) continue
       const parsed = readCodexRollout(text, {
-        sessionId: 'profile',
         machineId: 'local',
         accountRef: 'codex',
       })

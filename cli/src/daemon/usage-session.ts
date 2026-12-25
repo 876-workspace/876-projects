@@ -51,11 +51,14 @@ export type UsageLineReader = (line: string) => boolean
 
 /** Turns the files of one session into its requests, however often each is seen. */
 export type SessionUsageReader = {
-  /** Only a line with this text is worth parsing. */
-  marker: string
+  /** Only a line with one of these texts is worth parsing. */
+  markers: string[]
   /** Called when a file is read from its start. */
   openFile(file: { agentId: string | null }): UsageLineReader
-  records(): UsageRecord[]
+  /** The requests so far. The last read also has what waited for a later line. */
+  records(final: boolean): UsageRecord[]
+  /** The tool's own total, when the files hold one. */
+  toolTotal(): number | null
 }
 
 type FilePosition = {
@@ -80,15 +83,16 @@ const NEWLINE = 0x0a
 async function readLines(input: {
   path: string
   offset: number
-  marker: string
+  markers: string[]
   final: boolean
   onLine: (line: string) => void
 }): Promise<number> {
-  const marker = Buffer.from(input.marker)
+  const markers = input.markers.map((marker) => Buffer.from(marker))
   let offset = input.offset
   let parts: Buffer[] = []
   const handle = (bytes: Buffer) => {
-    if (bytes.includes(marker)) input.onLine(bytes.toString('utf8'))
+    if (markers.some((marker) => bytes.includes(marker)))
+      input.onLine(bytes.toString('utf8'))
   }
   for await (const data of createReadStream(input.path, { start: offset })) {
     const chunk = data as Buffer
@@ -139,7 +143,7 @@ export async function readSessionFiles(input: {
     current.offset = await readLines({
       path: file.path,
       offset: current.offset,
-      marker: state.reader.marker,
+      markers: state.reader.markers,
       final: input.final,
       onLine: (line) => {
         if (!current.read(line)) current.skipped += 1

@@ -652,7 +652,6 @@ export async function readHarnessUsage(
             },
           }),
           {
-            sessionId: 'reader',
             machineId: deps.machineId ?? 'reader',
             accountRef: subject.accountRef,
             buckets: deps.buckets,

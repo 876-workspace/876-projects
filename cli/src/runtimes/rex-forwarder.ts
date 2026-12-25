@@ -17,6 +17,7 @@ import {
 } from '../daemon/usage-capture.js'
 import { configFolderEnv } from '../daemon/session-artifacts.js'
 import type { LaunchTapParams } from '@876/projects/agent-daemon'
+import { parseNativeRef } from '@876/projects/agent-lineage'
 import type { ObserverTokens } from '../daemon/taps/observer-tokens.js'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
@@ -780,6 +781,14 @@ export class RexForwarder {
       executionId: entry.executionId,
       state,
       final: true,
+      hasOwnExecution: (nativeSessionId) =>
+        [...this.tracked.values()].some(
+          (other) =>
+            other !== entry &&
+            other.nativeRef != null &&
+            parseNativeRef(other.nativeRef)?.nativeSessionId ===
+              nativeSessionId
+        ),
       label: entry.executionId,
     }).finally(() => {
       state.running = null

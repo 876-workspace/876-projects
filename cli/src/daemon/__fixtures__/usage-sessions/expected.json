@@ -110,6 +110,182 @@
    }
   }
  },
+ "codex-records-exceed-events": {
+  "records": 5,
+  "rec_input_tokens": 151350,
+  "rec_cached_input_tokens": 124544,
+  "rec_cache_write_input_tokens": 0,
+  "rec_output_tokens": 451,
+  "rec_reasoning_output_tokens": 0,
+  "rec_total_tokens": 151801,
+  "token_count_events": 4,
+  "token_count_repeats": 0,
+  "final_running_total": 111252,
+  "by_model": {
+   "gpt-6.2-sol": {
+    "requests": 5,
+    "input_tokens": 151350,
+    "cached_input_tokens": 124544,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 451,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 151801
+   }
+  }
+ },
+ "codex-model-switch": {
+  "records": 6,
+  "rec_input_tokens": 237237,
+  "rec_cached_input_tokens": 148480,
+  "rec_cache_write_input_tokens": 0,
+  "rec_output_tokens": 955,
+  "rec_reasoning_output_tokens": 0,
+  "rec_total_tokens": 238192,
+  "token_count_events": 7,
+  "token_count_repeats": 1,
+  "final_running_total": 238192,
+  "by_model": {
+   "gpt-6.1-terra": {
+    "requests": 5,
+    "input_tokens": 182034,
+    "cached_input_tokens": 148480,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 817,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 182851
+   },
+   "gpt-6.3-astra": {
+    "requests": 1,
+    "input_tokens": 55203,
+    "cached_input_tokens": 0,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 138,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 55341
+   }
+  }
+ },
+ "codex-repeated-events": {
+  "records": 2,
+  "rec_input_tokens": 44970,
+  "rec_cached_input_tokens": 30336,
+  "rec_cache_write_input_tokens": 0,
+  "rec_output_tokens": 277,
+  "rec_reasoning_output_tokens": 0,
+  "rec_total_tokens": 45247,
+  "token_count_events": 3,
+  "token_count_repeats": 1,
+  "final_running_total": 45247,
+  "by_model": {
+   "gpt-6.1-sol": {
+    "requests": 2,
+    "input_tokens": 44970,
+    "cached_input_tokens": 30336,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 277,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 45247
+   }
+  }
+ },
+ "codex-fork": {
+  "parent": {
+   "records": 210,
+   "rec_input_tokens": 14031994,
+   "rec_cached_input_tokens": 13936896,
+   "rec_cache_write_input_tokens": 0,
+   "rec_output_tokens": 18798,
+   "rec_reasoning_output_tokens": 946,
+   "rec_total_tokens": 14050792,
+   "token_count_events": 210,
+   "token_count_repeats": 0,
+   "final_running_total": 14050792,
+   "by_model": {
+    "gpt-6.1-terra": {
+     "requests": 210,
+     "input_tokens": 14031994,
+     "cached_input_tokens": 13936896,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 18798,
+     "reasoning_output_tokens": 946,
+     "total_tokens": 14050792
+    }
+   }
+  },
+  "child": {
+   "records": 55,
+   "rec_input_tokens": 3369859,
+   "rec_cached_input_tokens": 3232000,
+   "rec_cache_write_input_tokens": 0,
+   "rec_output_tokens": 8274,
+   "rec_reasoning_output_tokens": 748,
+   "rec_total_tokens": 3378133,
+   "token_count_events": 55,
+   "token_count_repeats": 0,
+   "final_running_total": 3378133,
+   "by_model": {
+    "gpt-6.1-terra": {
+     "requests": 55,
+     "input_tokens": 3369859,
+     "cached_input_tokens": 3232000,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 8274,
+     "reasoning_output_tokens": 748,
+     "total_tokens": 3378133
+    }
+   }
+  },
+  "response_ids_in_both": 0
+ },
+ "codex-subagent": {
+  "parent": {
+   "records": 28,
+   "rec_input_tokens": 1227072,
+   "rec_cached_input_tokens": 1182976,
+   "rec_cache_write_input_tokens": 0,
+   "rec_output_tokens": 2996,
+   "rec_reasoning_output_tokens": 100,
+   "rec_total_tokens": 1230068,
+   "token_count_events": 28,
+   "token_count_repeats": 0,
+   "final_running_total": 1230068,
+   "by_model": {
+    "gpt-6.1-terra": {
+     "requests": 28,
+     "input_tokens": 1227072,
+     "cached_input_tokens": 1182976,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 2996,
+     "reasoning_output_tokens": 100,
+     "total_tokens": 1230068
+    }
+   }
+  },
+  "child": {
+   "records": 1,
+   "rec_input_tokens": 11833,
+   "rec_cached_input_tokens": 6016,
+   "rec_cache_write_input_tokens": 0,
+   "rec_output_tokens": 184,
+   "rec_reasoning_output_tokens": 121,
+   "rec_total_tokens": 12017,
+   "token_count_events": 1,
+   "token_count_repeats": 0,
+   "final_running_total": 12017,
+   "by_model": {
+    "codex-auto-review": {
+     "requests": 1,
+     "input_tokens": 11833,
+     "cached_input_tokens": 6016,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 184,
+     "reasoning_output_tokens": 121,
+     "total_tokens": 12017
+    }
+   }
+  },
+  "response_ids_in_both": 0
+ },
  "claude-copied-session": {
   "note": "made from claude-subagents; project-a is the older, shorter copy",
   "project-a": {
@@ -138,5 +314,10 @@
    },
    "apiValueUsd": "2.7825046"
   }
+ },
+ "codex-events-only": {
+  "note": "made from codex-repeated-events without its token_usage_record lines",
+  "requests": 2,
+  "final_running_total": 45247
  }
 }

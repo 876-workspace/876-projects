@@ -23,9 +23,9 @@ function read(files: { text: string; agentId?: string }[]) {
   for (const file of files) {
     const onLine = reader.openFile({ agentId: file.agentId ?? null })
     for (const line of file.text.split('\n'))
-      if (line.includes(reader.marker) && !onLine(line)) skipped += 1
+      if (line.includes(reader.markers[0]!) && !onLine(line)) skipped += 1
   }
-  return { records: reader.records(), skipped }
+  return { records: reader.records(true), skipped }
 }
 
 function summary(records: UsageRecord[]) {

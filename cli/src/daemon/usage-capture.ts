@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
 
 import type { AgentSession, RecordUsageInput } from '@876/projects'
+import { readFileTail } from './account-profile.js'
 import { identifySession } from './resume.js'
 import {
   findSessionFiles,
@@ -9,7 +9,8 @@ import {
   sessionTool,
 } from './session-artifacts.js'
 import { createClaudeUsageReader } from './usage-claude.js'
-import { readCodexRollout, type LimitInput } from './usage-readers.js'
+import { createCodexUsageReader } from './usage-codex.js'
+import { readCodexRollout } from './usage-readers.js'
 import {
   readSessionFiles,
   type SessionReadState,
@@ -62,7 +63,10 @@ export type SessionUsage = {
   /** False when the session left no file on this machine. */
   found: boolean
   records: UsageRecord[]
-  limits: LimitInput[]
+  /** The tool's own total, when the files hold one. */
+  toolTotal: number | null
+  /** The newest main file. */
+  mainFile: string | null
 }
 
 /** Reads the usage in the files of one session. Null for a tool without a reader. */
@@ -71,46 +75,48 @@ export async function readSessionUsage(input: {
   harness: string
   nativeSessionId: string
   configDir?: string | null
+  /** The launch's model, for a file that names none. */
+  fallbackModel?: string
+  /** Whether a session that this one started has an execution of its own. */
+  hasOwnExecution?: (nativeSessionId: string) => boolean
   /** Kept between reads of a running session. */
   state: Pick<UsageCaptureState, 'session'>
   final: boolean
-  codex: { machineId: string; accountRef: string; fallbackModel?: string }
   onSkipped: (count: number) => void
 }): Promise<SessionUsage | null> {
   const { harness, nativeSessionId, state } = input
   const tool = sessionTool(harness)
   if (!tool) return null
   const files = await findSessionFiles(input)
-  if (files.main.length === 0 && files.agents.length === 0)
-    return { found: false, records: [], limits: [] }
-
-  if (tool === 'codex') {
-    const content = await readFile(files.main[0]!, 'utf8')
-    const parsed = readCodexRollout(content, {
-      ...input.codex,
-      sessionId: nativeSessionId,
-      harnessKey: 'codex',
-    })
-    return { found: true, records: parsed.observations, limits: parsed.limits }
-  }
+  const agents = files.agents.filter(
+    (file) => tool === 'claude' || !input.hasOwnExecution?.(file.agentId)
+  )
+  const mainFile = files.main[0] ?? null
+  if (!mainFile && agents.length === 0)
+    return { found: false, records: [], toolTotal: null, mainFile }
 
   state.session ??= {
-    reader: createClaudeUsageReader({ sessionId: nativeSessionId }),
+    reader:
+      tool === 'claude'
+        ? createClaudeUsageReader({ sessionId: nativeSessionId })
+        : createCodexUsageReader({
+            sessionId: nativeSessionId,
+            fallbackModel: input.fallbackModel,
+          }),
     files: new Map(),
   }
   await readSessionFiles({
     state: state.session,
-    files: [
-      ...files.main.map((path) => ({ path, agentId: null })),
-      ...files.agents,
-    ],
+    files: [...files.main.map((path) => ({ path, agentId: null })), ...agents],
     final: input.final,
     onSkipped: input.onSkipped,
   })
+  const { reader } = state.session
   return {
     found: true,
-    records: state.session.reader.records(),
-    limits: [],
+    records: reader.records(input.final),
+    toolTotal: reader.toolTotal(),
+    mainFile,
   }
 }
 
@@ -142,6 +148,8 @@ export async function captureUsage(input: {
   /** The session has ended, so this is its last read. */
   final: boolean
   session?: Pick<AgentSession, 'projectId' | 'identity'> | null
+  /** Whether a session that this one started has an execution of its own. */
+  hasOwnExecution?: (nativeSessionId: string) => boolean
   label?: string
 }): Promise<void> {
   const { deps, entry, executionId, state, final } = input
@@ -161,12 +169,8 @@ export async function captureUsage(input: {
       configDir: launchConfigDir(identity.harness, entry.launch?.installEnv),
       state,
       final,
-      codex: {
-        fallbackModel: session.identity.model.value ?? undefined,
-        machineId: deps.machineId,
-        accountRef:
-          entry.launch?.accountRef ?? entry.launch?.usageAccount ?? 'codex',
-      },
+      fallbackModel: session.identity.model.value ?? undefined,
+      hasOwnExecution: input.hasOwnExecution,
       onSkipped: (count) =>
         deps.log(
           `usage: skipped ${count} unreadable lines in a ${identity.harness} session file of ${executionId}`
@@ -193,7 +197,7 @@ export async function captureUsage(input: {
         ? []
         : [{ record, hash }]
     })
-    const total = state.harnessTotalTokens
+    const total = state.harnessTotalTokens ?? usage.toolTotal
     for (let i = 0; i < fresh.length || (final && i === 0); i += USAGE_BATCH) {
       const batch = fresh.slice(i, i + USAGE_BATCH)
       const last = final && i + USAGE_BATCH >= fresh.length
@@ -214,19 +218,44 @@ export async function captureUsage(input: {
         state.sent.set(record.requestKey, hash)
     }
 
-    if (usage.limits.length > 0) {
-      const observedAt = usage.limits[0]!.observedAt
-      const limitKey = `limits:${deps.machineId}:${observedAt}`
-      await deps.outbox.enqueue(limitKey, executionId, {
-        kind: 'limits',
-        body: { snapshots: usage.limits },
+    if (sessionTool(identity.harness) === 'codex' && usage.mainFile)
+      await sendCodexLimits({
+        deps,
+        executionId,
+        path: usage.mainFile,
+        accountRef:
+          entry.launch?.accountRef ?? entry.launch?.usageAccount ?? 'codex',
       })
-    }
   } catch (error) {
     deps.log(
       `usage capture failed for ${label}: ${error instanceof Error ? error.name : 'unknown error'}`
     )
   }
+}
+
+/** How many bytes from the end of a session file hold its last limits. */
+const LIMITS_TAIL_BYTES = 8 * 1024 * 1024
+
+/** A Codex session file also holds the limits of its account. */
+async function sendCodexLimits(input: {
+  deps: UsageCaptureDeps
+  executionId: string
+  path: string
+  accountRef: string
+}): Promise<void> {
+  const { deps } = input
+  const text = await readFileTail(input.path, LIMITS_TAIL_BYTES)
+  const { limits } = readCodexRollout(text, {
+    machineId: deps.machineId,
+    accountRef: input.accountRef,
+    harnessKey: 'codex',
+  })
+  if (limits.length === 0) return
+  await deps.outbox.enqueue(
+    `limits:${deps.machineId}:${limits[0]!.observedAt}`,
+    input.executionId,
+    { kind: 'limits', body: { snapshots: limits } }
+  )
 }
 
 async function usageTrackingEnabled(

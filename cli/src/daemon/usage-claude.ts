@@ -174,7 +174,7 @@ export function createClaudeUsageReader(ctx: {
     harnessKey: ctx.harnessKey ?? 'claude-code',
   }
   return {
-    marker: '"usage"',
+    markers: ['"usage"'],
     openFile: (file) => (line) => {
       const parsed = parseLine(line, file, context)
       if (parsed === 'broken') return false
@@ -193,6 +193,8 @@ export function createClaudeUsageReader(ctx: {
             ? (record.reasoningTokens ?? null)
             : Math.min(record.reasoningTokens, record.outputTokens),
       })),
+    // Only the output of a headless run holds a total.
+    toolTotal: () => null,
   }
 }
 
