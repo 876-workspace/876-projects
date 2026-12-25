@@ -264,6 +264,7 @@ const NON_PROJECT_ORG_GET_ROUTES = new Set<string>([
   '/v1/organizations/:organizationId/guidance-admin/:slug/revisions/:revisionId',
   '/v1/organizations/:organizationId/guidance-admin/:slug',
   '/v1/organizations/:organizationId/preferences/definitions',
+  '/v1/organizations/:organizationId/dashboard-layouts/:surface',
   '/v1/organizations/:organizationId/preferences/:key',
   '/v1/organizations/:organizationId/labels/:labelId',
   '/v1/organizations/:organizationId/delivery/daemon/commands',
