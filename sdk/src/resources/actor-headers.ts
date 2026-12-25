@@ -8,14 +8,18 @@ export interface ListViewRequestOptions extends ActorRequestOptions {
   actorPermissions?: readonly string[]
   /** The person's organization membership; the Teams list needs it. */
   actorMembershipId?: string
+  /** The person's app roles; a custom module may be limited to some. */
+  actorRoleKeys?: readonly string[]
 }
 
 export function actorHeaders({
   actorUserId,
   actorPermissions,
   actorMembershipId,
+  actorRoleKeys,
 }: ListViewRequestOptions) {
-  if (!actorUserId && !actorPermissions && !actorMembershipId) return {}
+  if (!actorUserId && !actorPermissions && !actorMembershipId && !actorRoleKeys)
+    return {}
   return {
     headers: {
       ...(actorUserId ? { 'x-actor-user-id': actorUserId } : {}),
@@ -25,6 +29,7 @@ export function actorHeaders({
       ...(actorMembershipId
         ? { 'x-actor-membership-id': actorMembershipId }
         : {}),
+      ...(actorRoleKeys ? { 'x-app-role-keys': actorRoleKeys.join(',') } : {}),
     },
   }
 }

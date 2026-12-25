@@ -28,6 +28,9 @@ const MODULES = [
   'cycles',
   'delivery',
   'documentation',
+  'time-tracking',
+  'custom-data',
+  'customers',
 ]
 
 const permissionsOf = ({ edit }: Person) => [
@@ -67,16 +70,31 @@ export function listHarness(prefix: string, scopeOf: (list: ListKey) => Query) {
   const known: Record<string, Person> = people
   const app = createApp()
 
-  const get = (who: Who, path: string, query: Query = {}) =>
+  const headers = (who: Who, roles: string[] = []) => ({
+    [SERVICE_TOKEN_HEADER]: 'service',
+    'x-actor-session-token': who,
+    'x-actor-user-id': people[who].userId,
+    'x-actor-membership-id': `mem_${people[who].userId}`,
+    'x-actor-permissions': permissionsOf(people[who]).join(','),
+    'x-app-role-keys': roles.join(','),
+  })
+
+  const get = (
+    who: Who,
+    path: string,
+    query: Query = {},
+    roles: string[] = []
+  ) =>
     request(app)
       .get(`/v1/organizations/${org}/${path}`)
       .query(query)
-      .set({
-        [SERVICE_TOKEN_HEADER]: 'service',
-        'x-actor-session-token': who,
-        'x-actor-membership-id': `mem_${people[who].userId}`,
-        'x-actor-permissions': permissionsOf(people[who]).join(','),
-      })
+      .set(headers(who, roles))
+
+  const post = (who: Who, path: string, body: object, roles: string[] = []) =>
+    request(app)
+      .post(`/v1/organizations/${org}/${path}`)
+      .send(body)
+      .set(headers(who, roles))
 
   /** The rows of a list, read as the SDK reads them. */
   async function rows<Key extends ListKey>(
@@ -122,13 +140,14 @@ export function listHarness(prefix: string, scopeOf: (list: ListKey) => Query) {
   }
 
   /** The shared test setup puts the real providers back after each test. */
-  function signIn() {
+  function signIn(others: Parameters<typeof setProvidersForTest>[0] = {}) {
     setServiceAuthenticatorForTests(
       createFakeServiceAuthenticator({
         service: fakePrincipal({ scopes: ['projects.platform.manage'] }),
       })
     )
     setProvidersForTest({
+      ...others,
       identity: {
         ...providers.identity,
         verifySessionToken: async (token) => {
@@ -184,5 +203,5 @@ export function listHarness(prefix: string, scopeOf: (list: ListKey) => Query) {
     })
   }
 
-  return { org, otherOrg, people, get, rows, checkViews, signIn }
+  return { org, otherOrg, people, get, post, rows, checkViews, signIn }
 }

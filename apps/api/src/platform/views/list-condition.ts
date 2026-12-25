@@ -1,7 +1,8 @@
-import type {
-  PrismaWhere,
-  ViewFieldBuilder,
-  ViewFieldPathMapping,
+import {
+  literalText,
+  type PrismaWhere,
+  type ViewFieldBuilder,
+  type ViewFieldPathMapping,
 } from './compile.js'
 
 /** Wraps a column match in whatever relation holds the column. */
@@ -58,6 +59,12 @@ export function derivedCondition(
   }
 }
 
+/** A column holds this text, whatever its case. */
+export const holdsText = (q: string) => ({
+  contains: literalText(q),
+  mode: 'insensitive' as const,
+})
+
 /** Text search over some columns of the row itself. */
 export const searchColumns = (
   q: string | undefined,
@@ -66,7 +73,7 @@ export const searchColumns = (
   q
     ? {
         OR: columns.map((column) => ({
-          [column]: { contains: q, mode: 'insensitive' },
+          [column]: holdsText(q),
         })),
       }
     : {}
