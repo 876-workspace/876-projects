@@ -733,7 +733,7 @@ describe('delivery.managed-delegation-service', () => {
             scopePaths: ['apps/api/src/billing/**'],
             dataLevel: 'restricted',
           },
-          target: { harness: 'codex', model: 'gpt-5.4' },
+          target: { harness: 'codex-cli', model: 'gpt-5.4' },
         })
       )
       expect(repository.createManagedDelegation).not.toHaveBeenCalled()

@@ -1,3 +1,4 @@
+import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 import {
   toDelegationStatus,
   launchRecipeSchema,
@@ -245,9 +246,11 @@ export function deriveTaskBriefTitle(
  * or attach the worker to an Issue's phase Brief.
  */
 function taskBriefFileTitle(task: string): string | null {
-  const match = task.trim().match(
-    /^Do the Brief at\s+(?:"(\/[^"\r\n]+\.md)"|'(\/[^'\r\n]+\.md)'|(\/[^\s]+\.md))\.?$/i
-  )
+  const match = task
+    .trim()
+    .match(
+      /^Do the Brief at\s+(?:"(\/[^"\r\n]+\.md)"|'(\/[^'\r\n]+\.md)'|(\/[^\s]+\.md))\.?$/i
+    )
   const path = match?.[1] ?? match?.[2] ?? match?.[3]
   if (!path) return null
   const label = path
@@ -263,17 +266,24 @@ function taskBriefFileTitle(task: string): string | null {
 
 function importedBriefPath(ref: string) {
   const normalized = ref.trim().replaceAll('\\', '/').replace(/^\.\//, '')
-  const match = /^(.*)\/briefs\/([a-z0-9][a-z0-9_-]{0,119})\.md$/i.exec(normalized)
+  const match = /^(.*)\/briefs\/([a-z0-9][a-z0-9_-]{0,119})\.md$/i.exec(
+    normalized
+  )
   if (!match) return null
   const folder = match[1]!
   const parts = folder.replace(/^\//, '').split('/')
-  if (parts.some((part) => !part || part === '.' || part === '..') || parts.length > 24)
+  if (
+    parts.some((part) => !part || part === '.' || part === '..') ||
+    parts.length > 24
+  )
     return null
   // Host paths contain a checkout prefix. Match only exact stored folder
   // refs against candidate suffixes, and reject an ambiguous match.
   return {
     key: match[2]!,
-    planSourceRefs: parts.map((_, index) => `plan:${parts.slice(index).join('/')}`),
+    planSourceRefs: parts.map(
+      (_, index) => `plan:${parts.slice(index).join('/')}`
+    ),
   }
 }
 
@@ -434,7 +444,10 @@ export async function createDelegation(
       if (contextRun.error !== null) return contextRun
       const projectId = effectiveIssue?.projectId ?? contextRun.data.projectId
       brief = await repository.findImportedBriefByPath(
-        tenantId, projectId, file.key, file.planSourceRefs
+        tenantId,
+        projectId,
+        file.key,
+        file.planSourceRefs
       )
     }
     if (!brief) {
@@ -693,7 +706,10 @@ export async function createDelegation(
     // Fail open: a budget lookup failure never blocks a delegation.
   }
 
-  const requestedHarness = body.target?.harness ?? null
+  // Stored as its catalog key (D06), whatever name the launcher used.
+  const requestedHarness = body.target?.harness
+    ? harnessCatalogKey(body.target.harness)
+    : null
   const requestedModel = body.target?.model ?? null
   // Without a model the route is chosen on the daemon, which checks every rule
   // (including model families from the catalog) against the route it picks.
@@ -1089,10 +1105,15 @@ export async function buildLaunchRecipe(
   )
   if (!snapshot || snapshot.parentExecutionId !== parentExecutionId)
     return { data: null, error: getError('projects/execution-not-found') }
-  if (snapshot.runtimeBinding?.runtimeStatus !== 'pending' || snapshot.status !== 'queued')
+  if (
+    snapshot.runtimeBinding?.runtimeStatus !== 'pending' ||
+    snapshot.status !== 'queued'
+  )
     return {
       data: null,
-      error: getError('projects/invalid-request', { message: 'A launch recipe requires a pending Execution.' }),
+      error: getError('projects/invalid-request', {
+        message: 'A launch recipe requires a pending Execution.',
+      }),
     }
   return {
     data: launchRecipeSchema.parse({

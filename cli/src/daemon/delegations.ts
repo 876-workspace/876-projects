@@ -47,7 +47,7 @@ import {
 } from '@876/projects/runtime/tap'
 
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
-import { launchHarnessId } from '../harness.js'
+import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { launchModel } from '../model-token.js'
 import {
   buildDelegatedHarnessCommand,
@@ -991,6 +991,7 @@ export async function startDelegation(
           tapRegistration.revokeObserverCredential(id),
         observerTokens: options.observerTokens,
         onObserverCleared: tapRegistration.onObserverCleared,
+        forgetObserver: () => tapRegistration.forgetObserver(),
       }
     : undefined
   const resolvedAccount = await resolveRouteAccount(

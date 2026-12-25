@@ -588,6 +588,8 @@ export async function runDaemon(
           clearNotices()
         void running.onDelivered(op, { ok: true, ...result })
       },
+      onObserverGone: (executionId, observerId) =>
+        running.onObserverGone(executionId, observerId),
     }
   )
   let lastApiError: string | null = null

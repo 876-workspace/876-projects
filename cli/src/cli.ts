@@ -27,7 +27,7 @@ import {
   type McpLoadAccount,
 } from './integration/mcp-loading.js'
 import type { HarnessDetection, HarnessId, HarnessMcpState } from './harness.js'
-import { launchHarnessId } from './harness.js'
+import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { readCredentials } from './integration/credentials.js'
 import {
   syncAllHarnesses,

@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { AgentIdentity, AgentRow } from './agent-row'
+import { AgentIdentity, AgentRow, shownHarness } from './agent-row'
 import type { PresenceExecution } from './types'
 
 afterEach(cleanup)
@@ -102,5 +102,17 @@ describe('AgentRow', () => {
     expect(
       meta.querySelector('[data-slot="model-name"] img')
     ).toHaveAttribute('src', '/models/gemini.svg')
+  })
+})
+
+describe('shownHarness', () => {
+  it.each([
+    [{ harnessName: 'Codex' }, 'Codex'],
+    [{ harnessName: 'Unknown harness', queued: true }, null],
+    [{ harnessName: 'Unknown harness', launchFailed: true }, 'Not started'],
+    [{ harnessName: 'Codex', launchFailed: true }, 'Codex'],
+    [{ harnessName: 'Unknown harness' }, 'Unknown harness'],
+  ])('names the tool of %j as %j', (execution, shown) => {
+    expect(shownHarness(execution)).toBe(shown)
   })
 })

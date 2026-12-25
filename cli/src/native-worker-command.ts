@@ -20,7 +20,7 @@ import {
 } from './daemon/launch-target.js'
 import { headlessInstallEnv, ROOT_SANDBOX_ENV } from './daemon/root-sandbox.js'
 import type { HostEnvironment } from './env.js'
-import { launchHarnessId } from './harness.js'
+import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { findBinary } from './harnesses/shared.js'
 import {
   buildDelegatedHarnessCommand,

@@ -50,6 +50,7 @@ import {
   hasHooks,
   staleHooks,
   hasMcpEntry,
+  managedOpenCodePlugins,
   mcpEntryProblem,
 } from './setup.js'
 
@@ -350,10 +351,20 @@ export async function runDoctor(
     if (target.hooks && target.hooksFile) {
       const hooks = await readOptional(target.hooksFile(env.homeDir))
       const ok = hasHooks(target.id as HookHarness, hooks)
+      // OpenCode reads plugins from two folders; more than one managed copy
+      // forwards every event twice.
+      const copies =
+        target.id === 'opencode'
+          ? await managedOpenCodePlugins(env.homeDir)
+          : []
       checks.push({
         name: `${target.id} hooks`,
-        ok,
-        detail: ok ? 'present' : 'missing; run eight76 setup',
+        ok: ok && copies.length <= 1,
+        detail: !ok
+          ? 'missing; run eight76 setup'
+          : copies.length > 1
+            ? `${copies.length} managed plugin files (${copies.join(', ')}); run eight76 setup to keep one`
+            : 'present',
       })
       const stale = staleHooks(target.id as HookHarness, hooks)
       if (stale.length)

@@ -4,7 +4,7 @@ import type { AgentSession, Brief } from '@876/projects'
 
 import { describeApiError } from '../api-error.js'
 import { buildDelegatedHarnessCommand, forwardCodexMcpEnv } from '../harnesses/command.js'
-import { launchHarnessId } from '../harness.js'
+import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import type { RexClient } from '../runtimes/rex-client.js'
 import type { RexLaunch } from '../runtimes/rex-runner.js'
 import { buildChildEnv } from './child-env.js'

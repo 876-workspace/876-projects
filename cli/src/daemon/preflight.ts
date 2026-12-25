@@ -14,11 +14,8 @@ import {
 } from '@876/projects/ai-catalog/seed'
 import { resolveMcpLaunch, type McpLaunch } from '../canonical.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
-import {
-  harnessDisplayName,
-  launchHarnessId,
-  type HarnessId,
-} from '../harness.js'
+import { harnessDisplayName, type HarnessId } from '../harness.js'
+import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { harnessConfigPaths } from '../harnesses/adapters.js'
 import { findBinary } from '../harnesses/shared.js'
 import { isValidModelToken, launchModel } from '../model-token.js'

@@ -271,6 +271,10 @@ function httpStatusOf(result: {
   return match ? Number(match[1]) : undefined
 }
 
+/** Refusals that mean the observer stopped, so its credential and events are void. */
+const OBSERVER_GONE =
+  /code:\s*projects\/(?:runtime-observer-not-found|runtime-credential-invalid|runtime-binding-invalid)\b/i
+
 function classifyMintFailure(result: {
   error: string | null
   status?: number
@@ -285,7 +289,12 @@ function classifyMintFailure(result: {
     status !== undefined && status >= 400 && status < 500
       ? false
       : !permanentCode
-  return { ok: false, retry, message }
+  return {
+    ok: false,
+    retry,
+    message,
+    ...(OBSERVER_GONE.test(message) ? { observerGone: true as const } : {}),
+  }
 }
 
 async function deliverRuntimeEvents(
@@ -368,12 +377,13 @@ async function deliverRuntimeEvents(
   }
 
   const status = httpStatusOf(res)
-  const retry = status === undefined || status === 0 || status >= 500
-  return {
-    ok: false,
-    retry,
-    message: oneLine(res.error),
+  const message = oneLine(res.error)
+  if (OBSERVER_GONE.test(message)) {
+    tokens.forget(observerId)
+    return { ok: false, retry: false, message, observerGone: true }
   }
+  const retry = status === undefined || status === 0 || status >= 500
+  return { ok: false, retry, message }
 }
 
 /** `userId` is the person this daemon runs for; their personal setting applies. */
