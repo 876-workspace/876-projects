@@ -29,6 +29,8 @@ export const TOOL_FEATURES: Readonly<Record<string, keyof AgentFeatures>> = {
   'cycle.update': 'cycles',
   'time_entry.list': 'timeTracking',
   'time_entry.create': 'timeTracking',
+  'time_entry.update': 'timeTracking',
+  'time_entry.delete': 'timeTracking',
   'time_summary.get': 'timeTracking',
   'report.get_time': 'timeTracking',
   'capture.create': 'captures',

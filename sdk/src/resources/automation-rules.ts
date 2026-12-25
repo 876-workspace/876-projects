@@ -6,6 +6,7 @@ import {
   automationPreviewSchema,
   automationRunListSchema,
   automationTestSchema,
+  deletedSchema,
   type AutomationAction,
   type AutomationDateOffset,
   type AutomationTrigger,
@@ -130,7 +131,7 @@ export function createAutomationRulesResource(runtime: Runtime) {
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
           signal: options.signal,
         },
-        automationRuleSchema
+        deletedSchema
       )
     },
     listRuns(organizationId: string, id: string, options: RequestOptions = {}) {
