@@ -83,7 +83,7 @@ function DataTableColumnHeader<TData extends RowData, TValue>({
       <button
         type="button"
         className={cn(
-          'group/sort text-small text-fg-muted hover:text-fg rounded-control inline-flex h-8 cursor-pointer items-center gap-1.5 px-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)',
+          'group/sort text-fg-muted hover:text-fg rounded-control [font:inherit] [letter-spacing:inherit] [text-transform:inherit] inline-flex h-8 cursor-pointer items-center gap-1.5 px-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)',
           align === 'right' ? '-mr-2' : '-ml-2'
         )}
         onClick={(event) => {

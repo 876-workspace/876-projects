@@ -179,9 +179,11 @@
     height: var(--console-table-head);
     padding-inline: var(--console-table-cell-x);
     color: var(--console-fg-muted);
-    font-size: var(--console-text-small);
-    font-weight: 400;
+    font-size: calc(11px * var(--projects-font-scale, 1));
+    font-weight: 500;
+    letter-spacing: 0.06em;
     text-align: left;
+    text-transform: uppercase;
     white-space: nowrap;
   }
   /* The divider is painted, not a border, so it can stop at the text edge
@@ -213,27 +215,27 @@
   .ds-table[data-density='compact'] tbody td {
     height: var(--console-table-row-compact);
   }
-  .ds-table tbody tr:last-child td {
+  /* Striped rows with rounded ends; a hovered row is tinted. Selection keeps
+     its own fill on both stripes. */
+  .ds-table tbody td {
     background-image: none;
   }
-  .ds-table tbody tr:hover td,
+  .ds-table tbody tr:nth-child(even) td {
+    background-color: color-mix(in oklab, var(--console-frame) 70%, transparent);
+  }
+  .ds-table tbody tr:hover td {
+    background-color: var(--console-hover);
+  }
   .ds-table tbody tr[data-state='selected'] td {
-    background-color: var(--console-raised);
-    background-image: none;
+    background-color: var(--console-accent-soft);
   }
-  .ds-table tbody tr:hover td:first-child,
-  .ds-table tbody tr[data-state='selected'] td:first-child {
+  .ds-table tbody tr td:first-child {
     border-start-start-radius: var(--console-radius-row);
     border-end-start-radius: var(--console-radius-row);
   }
-  .ds-table tbody tr:hover td:last-child,
-  .ds-table tbody tr[data-state='selected'] td:last-child {
+  .ds-table tbody tr td:last-child {
     border-start-end-radius: var(--console-radius-row);
     border-end-end-radius: var(--console-radius-row);
-  }
-  .ds-table tbody tr:hover,
-  .ds-table tbody tr[data-state='selected'] {
-    filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.05));
   }
   /* ── Card surface for hand-built cards ───────────────────────────────────
      The look of `Card` (panel fill, hairline edge, card radius and shadow)
