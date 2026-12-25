@@ -41,6 +41,8 @@ type ViewTableOptions<Row extends RowData> = {
     row: Row,
     field: string
   ) => ReturnType<GroupBucketInput<Row>['getValue']>
+  /** The name of the group a row is in, for a field without fixed options. */
+  groupLabel?: (row: Row, field: string) => string | undefined
 }
 
 type ViewTableProps<Row extends RowData> = Pick<
@@ -69,7 +71,7 @@ type ViewTableProps<Row extends RowData> = Pick<
 export function viewTableProps<Row extends RowData>(
   view: ResourceViewController,
   cells: Readonly<Record<string, ViewTableColumn<Row>>>,
-  { rows, groupValue, onExport }: ViewTableOptions<Row>
+  { rows, groupValue, groupLabel, onExport }: ViewTableOptions<Row>
 ): ViewTableProps<Row> {
   const { resource } = view
   const controls: DataTableColumnControls = {
@@ -105,6 +107,7 @@ export function viewTableProps<Row extends RowData>(
             field: groupField,
             groupCounts: view.groupCounts,
             getValue: (row) => groupValue(row, groupField.id),
+            getLabel: (row) => groupLabel?.(row, groupField.id),
           }).map(({ valueLabel, icon: badge, ...group }) => ({
             ...group,
             label: valueLabel,

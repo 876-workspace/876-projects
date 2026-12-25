@@ -33,6 +33,7 @@ import {
   metricCount,
   type HeadlineMetrics,
 } from '@/features/projects/headline-metrics'
+import { issuesHref } from '@/features/projects/issues/issue-links'
 import type { MyWorkResult } from '@/types/issues'
 
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
@@ -135,7 +136,7 @@ function HomeHeadline({ metrics }: { metrics: HomeHeadlineMetrics }) {
                   .join(', ')
               : undefined
           }
-          href="/issues?view=mine"
+          href={issuesHref('mine')}
         />
         <HeadlineTile
           title="Due this week"
@@ -143,7 +144,7 @@ function HomeHeadline({ metrics }: { metrics: HomeHeadlineMetrics }) {
             headlineMetric(user, 'issues-due-soon'),
             'due work'
           )}
-          href="/issues?view=mine"
+          href={issuesHref('mine')}
         />
         <HeadlineTile
           title="Active agents"

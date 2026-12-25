@@ -1,14 +1,12 @@
 'use client'
 
 import * as React from 'react'
-import { useSearchParams } from 'next/navigation'
-import { resolveListView } from '@/components/ui/lib/list-view'
 import type { PhoneRowDefinition } from '@/components/ui/phone-list'
 
 import { cn } from '@/lib/utils'
 import { QuerySearchBar } from '@/components/patterns/query-search-bar'
 import { DataTablePagination } from '@/design-system/data/data-table-pagination'
-import { ListViewSwitcher } from '@/design-system/data/list-view-switcher'
+import { ViewLayoutSwitcher } from '@/design-system/views/view-layout-switcher'
 
 import type { PageAction } from '../actions/types'
 import { useSizeClass } from '../environment/use-size-class'
@@ -88,24 +86,29 @@ function Header({
   title,
   actions = NO_ACTIONS,
   layoutSwitcher = false,
+  extra,
   children,
 }: {
   title: React.ReactNode
   actions?: readonly PageAction[]
-  /** The table, list and cards switch beside the actions on medium and expanded. */
+  /** The layouts of the page's view, beside the actions on medium and expanded. */
   layoutSwitcher?: boolean
+  /** The list's own controls, before the layouts. */
+  extra?: React.ReactNode
   /** `ResourceList.Controls`, on the header's second row. */
   children?: React.ReactNode
 }) {
-  const layout = resolveListView(useSearchParams().get('layout') ?? undefined)
   return (
     <PageHeader.Root>
       <PageHeader.Title>{title}</PageHeader.Title>
       <PageHeader.Actions
         actions={actions}
         extra={
-          layoutSwitcher ? (
-            <ListViewSwitcher value={layout} paramKey="layout" />
+          layoutSwitcher || extra ? (
+            <>
+              {extra}
+              {layoutSwitcher ? <ViewLayoutSwitcher /> : null}
+            </>
           ) : undefined
         }
       />
@@ -187,6 +190,7 @@ function Body<Row extends { id: string }>({
   phoneRow,
   load,
   resetKey,
+  refreshKey,
   filtered,
   onClearFilters,
 }: {
@@ -194,6 +198,7 @@ function Body<Row extends { id: string }>({
   phoneRow: PhoneRowDefinition<Row>
   load: ResourceListLoad<Row>
   resetKey: string
+  refreshKey?: string
   filtered?: boolean
   onClearFilters?: () => void
 }) {
@@ -204,6 +209,7 @@ function Body<Row extends { id: string }>({
       definition={phoneRow}
       load={load}
       resetKey={resetKey}
+      refreshKey={refreshKey}
       filtered={filtered}
       onClearFilters={onClearFilters}
     />

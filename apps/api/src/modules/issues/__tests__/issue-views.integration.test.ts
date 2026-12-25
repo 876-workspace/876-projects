@@ -12,6 +12,7 @@ import { listOrganizationGoals } from '../../work-structure/goal-list.service.js
 import { goalViewFields } from '../../work-structure/goal-view.js'
 import { viewOptions } from '../../list-views/view-options.service.js'
 import { counts } from '../issue-view-reads.js'
+import { readIssueNeighbours } from '../issue-neighbours.js'
 import * as service from '../issues.service.js'
 
 const org = 'org_issue_views_integration_test'
@@ -209,6 +210,76 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
         'urgent',
         'high',
       ])
+    })
+
+    it('steps through 60 Issues on three pages, each once', async () => {
+      const project = await addProject(tenantId, 'VIEWD')
+      const cycle = 'cyc_views_steps'
+      const priorities = ['urgent', 'high', 'medium', 'low', 'none'] as const
+      await prisma.cycle.create({
+        data: {
+          id: cycle,
+          tenantId,
+          projectId: project,
+          name: 'Steps',
+          number: 1,
+          startsAt: 1,
+          endsAt: 2,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      })
+      for (let index = 0; index < 60; index += 1)
+        await service.create(
+          org,
+          {
+            title: `Step ${index}`,
+            projectId: project,
+            priority: priorities[index % 5],
+            ...(index < 3 ? { cycleId: cycle } : {}),
+          },
+          { actor }
+        )
+      const query = { view: 'system:active', sort: 'priority', project }
+      const pages: string[][] = []
+      let after: string | undefined
+      do {
+        const page = await service.list(org, {
+          ...query,
+          limit: 20,
+          ...(after ? { starting_after: after } : {}),
+        })
+        pages.push(page.data!.items.map((item) => item.id))
+        after = page.data!.hasMore ? pages.at(-1)!.at(-1) : undefined
+      } while (after)
+      expect(pages.map((page) => page.length)).toEqual([20, 20, 20])
+      const order = pages.flat()
+      expect(new Set(order).size).toBe(60)
+
+      // The step after a page's last row is the next page's first row.
+      const step = await readIssueNeighbours(order[19]!, (cursor) =>
+        service.list(org, { ...query, ...cursor, limit: 1 })
+      )
+      expect(step.data).toMatchObject({
+        previous: { id: order[18] },
+        next: { id: order[20] },
+      })
+
+      // A cycle's own list is a scope beside the view, for rows and counts.
+      const inCycle = await service.list(org, {
+        view: 'system:all',
+        cycleId: cycle,
+      })
+      expect(inCycle.data!.totalCount).toBe(3)
+      const counted = await counts(
+        org,
+        { views: 'all', cycleId: cycle },
+        {},
+        viewer('user_a')
+      )
+      expect(counted.data).toMatchObject({ data: [{ count: 3 }] })
+      await prisma.issue.deleteMany({ where: { projectId: project } })
+      await prisma.project.delete({ where: { id: project } })
     })
 
     it("hides another person's private view and checks revisions", async () => {

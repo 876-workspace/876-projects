@@ -27,7 +27,10 @@ import {
   updateIssueBodySchema,
 } from './issues.schemas.js'
 import * as service from './issues.service.js'
-import { issueNeighboursInPage, parseIssueNeighbourQuery } from './issue-neighbours.js'
+import {
+  parseIssueNeighbourQuery,
+  readIssueNeighbours,
+} from './issue-neighbours.js'
 import {
   canBulkEditIssue,
   type IssueTeamAccessContext,
@@ -107,15 +110,18 @@ export async function viewFields(req: Request, res: Response) {
 }
 
 export async function neighbours(req: Request, res: Response) {
-  const { anchor, hideChildren, listQuery: query } = parseIssueNeighbourQuery(req.query)
-  const { result } = await readIssueCollection(req, res, query)
-  if (result.error !== null) return sendProjectsResult(res, result)
-  const page = hideChildren
-    ? result.data.items.filter((issue) => !issue.parentIssueId)
-    : result.data.items
-  const neighbours = issueNeighboursInPage(page, anchor)
-  if (!neighbours) return sendProjectsError(res, 'projects/issue-not-found')
-  return sendProjectsResult(res, neighbours)
+  const { anchor, list } = parseIssueNeighbourQuery(req.query)
+  return sendProjectsResult(
+    res,
+    await readIssueNeighbours(anchor, async (cursor) => {
+      const { result } = await readIssueCollection(req, res, {
+        ...list,
+        ...cursor,
+        limit: 1,
+      })
+      return result
+    })
+  )
 }
 
 const SYNTHETIC_OPERATOR_USER_IDS = new Set(['local-operator'])

@@ -41,11 +41,7 @@ import {
   type ViewUrlState,
 } from '@876/projects/views'
 
-import {
-  expandRecordCollectionParams,
-  recordCollectionParams,
-  RECORD_COLLECTION_VIEW,
-} from '../lib/collection-state'
+import { expandRecordCollectionParams } from '../lib/collection-state'
 import type { ViewPreferenceSaver } from '../components/use-view-heading'
 import type { ViewMenuItem } from '../lib/view-menu'
 import { normalizeDefinitionForCompare, pruneFilterGroup } from './filter-utils'
@@ -62,6 +58,8 @@ export type ViewEditorState = {
   mode: 'create' | 'edit'
   name: string
   visibility: ListViewVisibility
+  /** On a project's list, where a new view goes. */
+  scope?: 'project' | 'workspace'
   /** What the editor opened with, to tell whether anything changed. */
   initial: { name: string; visibility: ListViewVisibility }
 }
@@ -91,7 +89,9 @@ export interface UseResourceViewOptions {
   resource: ResourceViewsDefinition
   /** The saved views and preferences key, such as `projects.issues`. */
   resourceKey: string
-  /** Views made here belong to this project instead of the workspace. */
+  /** The person's favourites, default and pins; the resource's when left out. */
+  preferenceKey?: string
+  /** The list of one project: a new view may belong to it or the workspace. */
   projectId?: string
   basePath: string
   initialPreference: PinnedViewPreference
@@ -236,6 +236,8 @@ export interface ResourceViewController {
   loadedAt: number | null
   /** Monotonic counter bumped when the user clicks Refresh. */
   refreshVersion: number
+  /** Counts again, after a change that may have moved records between views. */
+  recount: () => void
   /** Searches a relation field's options; absent when the list has no relation field. */
   loadFieldOptions?: (
     params: RelationOptionsParams
@@ -267,6 +269,7 @@ export interface ResourceViewController {
   startEditingView: () => void
   setEditorName: (name: string) => void
   setEditorVisibility: (visibility: ListViewVisibility) => void
+  setEditorScope: (scope: 'project' | 'workspace') => void
   /** Leaves edit mode and restores the filters and display from before it. */
   cancelEditing: () => void
   /** Creates or updates the view, then leaves edit mode on it. */
@@ -312,6 +315,7 @@ export interface ResourceViewController {
 export function useResourceView({
   resource: baseResource,
   resourceKey,
+  preferenceKey = resourceKey,
   projectId,
   basePath,
   initialPreference,
@@ -345,6 +349,11 @@ export function useResourceView({
   >([])
   const [loadedAt, setLoadedAt] = React.useState<number | null>(null)
   const [refreshVersion, setRefreshVersion] = React.useState(0)
+  const [countVersion, setCountVersion] = React.useState(0)
+  const recount = React.useCallback(
+    () => setCountVersion((version) => version + 1),
+    []
+  )
   const [searchedLabels, setSearchedLabels] = React.useState<
     Record<string, Record<string, string>>
   >({})
@@ -440,7 +449,7 @@ export function useResourceView({
     pending: prefPending,
     update: updatePreference,
   } = useViewPreferences({
-    resource: preferencesAvailable ? resourceKey : undefined,
+    resource: preferencesAvailable ? preferenceKey : undefined,
     initial: initialPreference,
     save: savePreference,
     onError: handlePreferenceError,
@@ -500,11 +509,7 @@ export function useResourceView({
 
   // Decode URL state against the effective resource.
   const rawSearch = searchParams.toString()
-  const parentSearch = searchParams.has(RECORD_COLLECTION_VIEW)
-    ? recordCollectionParams(searchParams).toString()
-    : searchParams.has('ctx')
-      ? rawSearch
-      : null
+  const parentSearch = searchParams.has('ctx') ? rawSearch : null
   const [restoredDraft, setRestoredDraft] = React.useState<{
     from: string
     value: string
@@ -522,6 +527,11 @@ export function useResourceView({
       basePath,
       storage
     )
+    if (expanded.missingDraft)
+      notifyRef.current?.(
+        'The filter in this link is no longer available. Showing the view without it.',
+        'error'
+      )
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setRestoredDraft({ from: parentSearch, value: expanded.params.toString() })
   }, [basePath, parentSearch])
@@ -905,6 +915,7 @@ export function useResourceView({
     effectiveResource.capabilities.counts,
     systemViewRefsKey,
     refreshVersion,
+    countVersion,
   ])
 
   // Load current view count (and group counts when grouped).
@@ -973,6 +984,7 @@ export function useResourceView({
     loadCurrentCount,
     loadGroupCounts,
     refreshVersion,
+    countVersion,
     systemCounts,
   ])
 
@@ -1434,9 +1446,16 @@ export function useResourceView({
         name: editing?.name ?? '',
         visibility: editing?.visibility ?? ('private' as const),
       }
-      setViewEditor({ mode, ...initial, initial })
+      setViewEditor({
+        mode,
+        ...initial,
+        ...(mode === 'create' && projectId
+          ? { scope: 'project' as const }
+          : {}),
+        initial,
+      })
     },
-    [activeSavedView, columnDisplay, collapsedGroups]
+    [activeSavedView, columnDisplay, collapsedGroups, projectId]
   )
   const startCreatingView = React.useCallback(
     () => startEditor('create'),
@@ -1457,6 +1476,9 @@ export function useResourceView({
     },
     []
   )
+  const setEditorScope = React.useCallback((scope: 'project' | 'workspace') => {
+    setViewEditor((current) => (current ? { ...current, scope } : current))
+  }, [])
   const cancelEditing = React.useCallback(() => {
     const restore = editorRestore.current
     editorRestore.current = null
@@ -1489,7 +1511,7 @@ export function useResourceView({
     if (viewEditor.mode === 'create') {
       const created = await savedViewsState.create({
         resource: resourceKey,
-        ...(projectId ? { projectId } : {}),
+        ...(projectId && viewEditor.scope !== 'workspace' ? { projectId } : {}),
         name,
         definition: currentDefinition,
         visibility,
@@ -1659,6 +1681,7 @@ export function useResourceView({
     startEditingView,
     setEditorName,
     setEditorVisibility,
+    setEditorScope,
     cancelEditing,
     saveEditor,
     editorCanSave,
@@ -1690,6 +1713,7 @@ export function useResourceView({
     deleteActiveView,
     copyViewLink,
     markLoaded,
+    recount,
     triggerRefresh,
   }
 }

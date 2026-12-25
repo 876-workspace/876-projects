@@ -55,10 +55,7 @@ export const issueWorkKindSchema = z.enum([
 
 export const listIssuesQuerySchema = z
   .strictObject({
-    /**
-     * A view's extra conditions, base64url. A value that starts with `{` is the
-     * older Issue filter JSON.
-     */
+    /** A view's extra conditions, base64url. */
     filter: z.string().min(1).optional(),
     /** `system:<id>` or `saved:<id>`. */
     view: z.string().trim().min(1).optional(),
@@ -104,6 +101,9 @@ export const issueCountsQuerySchema = z.strictObject({
   q: z.string().trim().min(1).optional(),
   project: z.string().trim().min(1).optional(),
   team: z.string().trim().min(1).optional(),
+  goalId: z.string().trim().min(1).optional(),
+  cycleId: z.string().trim().min(1).optional(),
+  label: z.string().trim().min(1).optional(),
   include_archived: z.enum(['true', 'false']).optional(),
 })
 

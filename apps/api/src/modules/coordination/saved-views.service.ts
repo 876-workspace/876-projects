@@ -50,6 +50,14 @@ function validateFilters(
   subjectType: SavedViewSubjectType,
   filters: unknown
 ): { filters: unknown; error: null } | { filters: null; error: ProjectsError } {
+  if (subjectType === 'issue')
+    return {
+      filters: null,
+      error: getError('projects/invalid-request', {
+        param: 'subjectType',
+        description: 'Issue views are saved as list views.',
+      }),
+    }
   const parsed = savedViewFilterSchemaFor(subjectType).safeParse(filters)
   if (parsed.success) return { filters: parsed.data, error: null }
   return {

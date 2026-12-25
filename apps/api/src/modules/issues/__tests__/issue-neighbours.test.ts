@@ -1,34 +1,37 @@
-import { describe, expect, it } from 'vitest'
-import { issueNeighboursInPage, parseIssueNeighbourQuery } from '../issue-neighbours.js'
+import { describe, expect, it, vi } from 'vitest'
 
-const first = { id: 'issue_1', identifier: 'ENG-1' }
-const second = { id: 'issue_2', identifier: 'ENG-2' }
-const third = { id: 'issue_3', identifier: 'ENG-3' }
-const sorted = [third, first, second]
+import {
+  parseIssueNeighbourQuery,
+  readIssueNeighbours,
+} from '../issue-neighbours.js'
 
-describe('authorized Issues page neighbours', () => {
-  it('uses the supplied order and exposes only the reference fields', () => {
-    expect(issueNeighboursInPage([{ ...third, privateData: 'hidden' }, first, second] as (typeof first)[], 'ENG-1'))
-      .toEqual({ previous: third, next: second })
-  })
-  it('returns one-sided neighbours at page boundaries', () => {
-    expect(issueNeighboursInPage(sorted, 'issue_3')).toEqual({ previous: null, next: first })
-    expect(issueNeighboursInPage(sorted, 'issue_2')).toEqual({ previous: first, next: null })
-  })
-  it('does not return records for an anchor missing from the scoped page', () => {
-    expect(issueNeighboursInPage(sorted, 'HIDDEN-1')).toBeNull()
-    expect(issueNeighboursInPage([], 'issue_1')).toBeNull()
-  })
-})
+const issue = (id: string) => ({ id, identifier: id.toUpperCase() })
 
-
-it('removes the two navigation fields before strict list query validation', () => {
-  expect(parseIssueNeighbourQuery({
-    anchor: 'ENG-1', hide_children: 'true', order: 'manual', starting_after: 'issue_3',
-  })).toEqual({
-    anchor: 'ENG-1',
-    hideChildren: true,
-    listQuery: { order: 'manual', starting_after: 'issue_3' },
+describe('Issue neighbours', () => {
+  it('reads one Issue on each side and returns only its reference', async () => {
+    const readPage = vi.fn(async (cursor: object) => ({
+      data: {
+        items: [
+          { ...issue('ending_before' in cursor ? 'eng-1' : 'eng-3'), title: 'x' },
+        ],
+      },
+      error: null,
+    }))
+    expect(await readIssueNeighbours('eng-2', readPage)).toEqual({
+      data: { previous: issue('eng-1'), next: issue('eng-3') },
+      error: null,
+    })
   })
-  expect(() => parseIssueNeighbourQuery({ anchor: ['ENG-1', 'ENG-2'] })).toThrow()
+
+  it('takes the page size and cursor out of the list query', () => {
+    expect(
+      parseIssueNeighbourQuery({
+        anchor: 'eng-2',
+        view: 'system:active',
+        limit: '100',
+        starting_after: 'eng-9',
+      })
+    ).toEqual({ anchor: 'eng-2', list: { view: 'system:active' } })
+    expect(() => parseIssueNeighbourQuery({ anchor: ['a', 'b'] })).toThrow()
+  })
 })

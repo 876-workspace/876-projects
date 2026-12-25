@@ -122,7 +122,7 @@ describe('Home dashboard', () => {
       screen
         .getByRole('link', { name: 'View completed activity' })
         .getAttribute('href')
-    ).toBe('/issues?status=completed')
+    ).toBe('/issues?view=system%3Acompleted')
   })
 
   it('shows an unavailable metric as unavailable, not zero', () => {

@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 
 import { Page } from '@/design-system/layout/page'
+import type { IssueCollection } from '@/features/projects/issues/issue-collection'
 import { IssueDetailData } from './issue-detail-data.js'
 import { IssueDetailSkeleton } from './issue-detail-skeleton.js'
 import type { IssuePageSection } from './issue-route-page.js'
@@ -43,7 +44,7 @@ export function IssuePageComponentComposition({
   issueRef: string
   section: IssuePageSection
   activityCursor?: string
-  collection?: string
+  collection: IssueCollection | null
 }) {
   return (
     <IssueSheetRoot>

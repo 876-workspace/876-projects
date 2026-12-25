@@ -1,4 +1,3 @@
-import { readIssueCollection, issueInCollectionHref } from '@/features/projects/components/issue-collection-context'
 import { IssueTimerTrigger } from '@/features/time/components/issue-timer-trigger'
 import Link from 'next/link'
 import { IssueArchiveAction } from '@/features/projects/components/issue-archive-action'
@@ -30,8 +29,10 @@ import {
   issueEventExecutionId,
 } from '@/features/projects/activity-agent'
 import { loadActivityAgentMap } from '@/features/projects/load-activity-agents'
+import type { IssueCollection } from '@/features/projects/issues/issue-collection'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
+import { listViewActor } from '@/lib/views/view-api'
 import { getIssueVisibility } from '@/lib/visibility'
 
 import { IssueActivityTimeline } from './issue-activity.js'
@@ -83,7 +84,8 @@ export async function IssueDetailData({
   issueRef: string
   section: IssuePageSection
   activityCursor?: string
-  collection?: string
+  /** The list the Issue was opened from. */
+  collection: IssueCollection | null
 }) {
   const decodedIssueRef = decodeURIComponent(issueRef)
   const issuePromise = projects.issues.retrieve(orgId, decodedIssueRef)
@@ -103,7 +105,6 @@ export async function IssueDetailData({
     )
 
   const issue = issueResult.data
-  const source = readIssueCollection(collection)
   const statesPromise = projects.workflowStates.list(orgId, {
     teamId: issue.teamId ?? undefined,
   })
@@ -223,14 +224,20 @@ export async function IssueDetailData({
         <IssueHeader
           issue={issue}
           parentIssue={parentResult.data}
-          issuesHref={source?.back ?? "/issues"}
+          issuesHref={collection?.back ?? '/issues'}
           canEdit={canEdit}
           revision={issue.revision}
           controls={
             <>
-              {source && collection ? (
+              {collection?.query ? (
                 <Suspense fallback={null}>
-                  <CollectionLinks orgId={orgId} anchor={issue.id} token={collection} query={source.query} />
+                  <CollectionLinks
+                    orgId={orgId}
+                    userId={userId}
+                    issueId={issue.id}
+                    query={collection.query}
+                    hrefFor={collection.hrefFor}
+                  />
                 </Suspense>
               ) : null}
               {canTrackTime && issue.projectId && issue.archivedAt == null ? (
@@ -680,27 +687,42 @@ async function IssueActivityData({
   )
 }
 
-async function CollectionLinks({ orgId, anchor, token, query }: {
+/** The Issues before and after this one in the list it was opened from. */
+async function CollectionLinks({
+  orgId,
+  userId,
+  issueId,
+  query,
+  hrefFor,
+}: {
   orgId: string
-  anchor: string
-  token: string
-  query: string
+  userId: string
+  issueId: string
+  query: NonNullable<IssueCollection['query']>
+  hrefFor: IssueCollection['hrefFor']
 }) {
-  let result
-  try {
-    result = await projects.issues.neighbours(orgId, anchor, query)
-  } catch {
-    return null
-  }
-  if (result.error || !result.data) return null
+  // Without an answer the page only misses its next and previous links.
+  const result = await listViewActor(orgId, userId)
+    .then((actor) =>
+      projects.issues.neighbours(orgId, issueId, { ...query, ...actor })
+    )
+    .catch(() => null)
+  if (!result?.data) return null
   const { previous, next } = result.data
   return (
     <>
       {previous ? (
-        <Link className="text-small underline" href={issueInCollectionHref('/issues', previous.identifier, token)}>Previous issue</Link>
+        <Link
+          className="text-small underline"
+          href={hrefFor(previous.identifier)}
+        >
+          Previous issue
+        </Link>
       ) : null}
       {next ? (
-        <Link className="text-small underline" href={issueInCollectionHref('/issues', next.identifier, token)}>Next issue</Link>
+        <Link className="text-small underline" href={hrefFor(next.identifier)}>
+          Next issue
+        </Link>
       ) : null}
     </>
   )

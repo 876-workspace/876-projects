@@ -2515,7 +2515,7 @@ describe('issues module', () => {
     })
   })
 
-  it('GET /v1/organizations/:organizationId/issues rejects an invalid filter with 422', async () => {
+  it('GET /v1/organizations/:organizationId/issues rejects a filter that does not decode', async () => {
     repository.list.mockResolvedValue([])
     repository.count.mockResolvedValue(0)
 
@@ -2524,50 +2524,11 @@ describe('issues module', () => {
       '/v1/organizations/org_test_1/issues?filter=%7Bnot-json'
     )
 
-    expect(response.status).toBe(422)
+    expect(response.status).toBe(400)
     expect(response.body).toMatchObject({
-      error: { code: 'projects/invalid-issue-filter' },
+      error: { code: 'views/invalid-filter' },
     })
     expect(repository.list).not.toHaveBeenCalled()
-  })
-
-  it('maps an untranslatable filter to invalid-issue-filter instead of throwing', () => {
-    const untranslatable = {
-      v: 1 as const,
-      root: {
-        kind: 'group' as const,
-        op: 'and' as const,
-        children: [
-          {
-            kind: 'condition' as const,
-            field: 'priority' as const,
-            operator: 'before' as const,
-            value: 1700000000,
-          },
-        ],
-      },
-    }
-
-    expect(
-      service.issueFilterTranslationError('tnt_1', untranslatable)
-    ).toMatchObject({ code: 'projects/invalid-issue-filter' })
-    expect(
-      service.issueFilterTranslationError('tnt_1', {
-        v: 1 as const,
-        root: {
-          kind: 'group' as const,
-          op: 'and' as const,
-          children: [
-            {
-              kind: 'condition' as const,
-              field: 'priority',
-              operator: 'is',
-              value: 'urgent',
-            },
-          ],
-        },
-      })
-    ).toBeNull()
   })
 
   it('DELETE /v1/organizations/:organizationId/issues/:issueRef soft deletes and returns tombstone via HTTP', async () => {

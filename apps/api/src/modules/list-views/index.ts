@@ -1,3 +1,11 @@
+export { convertSavedView } from './convert-saved-views.js'
+export { issueFilterSchema } from './stored-issue-filter.js'
+export type {
+  IssueFilterCondition,
+  IssueFilterField,
+  IssueFilterOperator,
+  IssueFilterValue,
+} from './stored-issue-filter.js'
 export { createListViewsRouter } from './list-views.routes.js'
 export { listViewerFrom } from './list-views.viewer.js'
 export { savedViewReader, viewerTimeZone } from './saved-view-reader.js'

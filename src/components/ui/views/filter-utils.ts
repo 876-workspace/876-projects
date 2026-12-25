@@ -392,6 +392,8 @@ export interface GroupBucketInput<TData> {
   field: ResourceViewField
   groupCounts: ReadonlyArray<{ value: string | boolean | null; count: number }>
   getValue: (row: TData) => string | boolean | null | undefined
+  /** Names a value the field has no option for, from a row that holds it. */
+  getLabel?: (row: TData) => string | undefined
   getIcon?: (value: string | boolean | null) => React.ReactNode
 }
 
@@ -423,14 +425,17 @@ function formatGroupValueLabel(
 }
 
 /**
- * Groups page rows into `DataTableGroup` buckets in server order, attaching
- * server-side counts from Phase 3 `view-counts?groupBy=...`.
+ * Groups page rows into `DataTableGroup` buckets with the server's counts. A
+ * field with known options lists every option in its own order, so a group
+ * with no rows on this page, or none at all, still shows. Other groups follow
+ * the rows.
  */
 export function buildDataTableGroups<TData>({
   rows,
   field,
   groupCounts,
   getValue,
+  getLabel,
   getIcon,
 }: GroupBucketInput<TData>): BuiltDataTableGroup<TData>[] {
   if (rows.length === 0) return []
@@ -442,8 +447,12 @@ export function buildDataTableGroups<TData>({
 
   const buckets = new Map<
     string,
-    { rawValue: string | boolean | null; rows: TData[] }
+    { rawValue: string | boolean | null; label?: string; rows: TData[] }
   >()
+  const options = field.options ?? []
+  for (const option of options)
+    buckets.set(option.value, { rawValue: option.value, rows: [] })
+  const named = new Set(options.map((option) => option.value))
   for (const row of rows) {
     const raw = getValue(row) ?? null
     const key = serializeGroupKey(raw)
@@ -451,14 +460,16 @@ export function buildDataTableGroups<TData>({
     if (existing) {
       existing.rows.push(row)
     } else {
-      buckets.set(key, { rawValue: raw, rows: [row] })
+      buckets.set(key, { rawValue: raw, label: getLabel?.(row), rows: [row] })
     }
   }
 
   return Array.from(buckets.entries()).map(([key, bucket]) => ({
     key,
     fieldLabel: field.label,
-    valueLabel: formatGroupValueLabel(field, bucket.rawValue),
+    valueLabel:
+      (named.has(key) ? undefined : bucket.label) ??
+      formatGroupValueLabel(field, bucket.rawValue),
     count: countByKey.get(key) ?? bucket.rows.length,
     icon: getIcon ? getIcon(bucket.rawValue) : undefined,
     rows: bucket.rows,

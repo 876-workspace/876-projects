@@ -2,6 +2,7 @@ import 'server-only'
 
 import { apiJson } from '@876/projects/shared/core/api'
 import type {
+  IssueListScope,
   ListView,
   ListViewResourceKey,
   ResourceViewCountsParams,
@@ -14,9 +15,11 @@ import {
 } from '@876/projects/views'
 
 import { projectsErrorStatus } from '@/app/api/_lib/error-status'
+import { DATA_TABLE_DEFAULT_LIMIT } from '@/components/ui/lib/data-table-limit'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { canAccess, resolveAccessContext } from '@/lib/auth/access-context'
 import { requireApiAccess } from '@/lib/auth/api-permission'
+import type { ViewListParams } from '@/lib/client/list-views'
 import { projects } from '@/lib/clients/projects'
 
 import { isListViewResource, listAccess } from './list-access'
@@ -126,6 +129,34 @@ export function readViewParams(
   }
 }
 
+/** `readViewParams` with the search, page size and cursor of one page of rows. */
+export function readViewListParams(
+  search: URLSearchParams,
+  resourceKey: ListViewResourceKey
+): (ViewListParams & { error?: undefined }) | { error: string } {
+  const params = readViewParams(search, resourceKey)
+  if (params.error !== undefined) return params
+  const limit = Number(search.get('limit') ?? DATA_TABLE_DEFAULT_LIMIT)
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100)
+    return { error: 'The page size must be from 1 to 100.' }
+  return {
+    ...params,
+    q: search.get('q')?.trim() || undefined,
+    limit,
+    startingAfter: search.get('starting_after') ?? undefined,
+    endingBefore: search.get('ending_before') ?? undefined,
+  }
+}
+
+/** The one record whose Issues a list shows, such as a project or a cycle. */
+export function readIssueScope(search: URLSearchParams): IssueListScope {
+  return Object.fromEntries(
+    (['project', 'team', 'goalId', 'cycleId', 'label'] as const).flatMap(
+      (key) => (search.get(key) ? [[key, search.get(key)]] : [])
+    )
+  )
+}
+
 /** `readViewParams` for the counts of a list's views or groups. */
 export function readViewCountsParams(
   search: URLSearchParams,
@@ -140,6 +171,9 @@ export function readViewCountsParams(
     q: search.get('q')?.trim() || undefined,
     group: search.get('group') ?? undefined,
     views,
+    ...(resourceKey === 'projects.issues'
+      ? { scope: readIssueScope(search) }
+      : {}),
   }
 }
 

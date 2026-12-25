@@ -564,11 +564,11 @@ describe.skipIf(!enabled)('coordination against isolated PostgreSQL', () => {
     await views.createView(
       A.org,
       {
-        subjectType: 'issue',
+        subjectType: 'project',
         scopeType: 'project',
         scopeId: A.project,
         name: 'Scoped to A',
-        filters: { v: 1, root: { kind: 'group', op: 'and', children: [] } },
+        filters: { v: 1 },
       },
       alice
     )

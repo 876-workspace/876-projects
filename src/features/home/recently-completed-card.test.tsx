@@ -8,10 +8,8 @@ import {
   within,
 } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  decodeIssueFilterParam,
-  type RecentlyCompleted,
-} from '@876/projects/contracts'
+import type { RecentlyCompleted } from '@876/projects/contracts'
+import { decodeViewState } from '@876/projects/views'
 const load = vi.hoisted(() => vi.fn())
 const preferences = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn() }))
 vi.mock('@/lib/client/request', () => ({ request: load }))
@@ -206,7 +204,7 @@ describe('Recently completed card', () => {
     fireEvent.click(screen.getByRole('button', { name: /14 issues/ }))
     expect(screen.getByRole('link', { name: 'View all 14' })).toHaveAttribute(
       'href',
-      '/issues?status=completed&project=PROJ'
+      '/projects/p/issues?view=system%3Acompleted'
     )
   })
 
@@ -231,10 +229,13 @@ describe('Recently completed card', () => {
       .getByRole('link', { name: 'View all 14' })
       .getAttribute('href')!
     const params = new URL(href, 'http://localhost').searchParams
-    expect(params.get('status')).toBe('completed')
-    expect(decodeIssueFilterParam(params.get('f')!)?.root.children).toEqual([
-      { kind: 'condition', field: 'goal', operator: 'is', value: 'goal_1' },
-    ])
+    expect(decodeViewState(params, undefined).state).toEqual({
+      view: 'system:completed',
+      filter: {
+        logic: 'and',
+        conditions: [{ field: 'goal', operator: 'has-any', value: ['goal_1'] }],
+      },
+    })
   })
 
   it('updates the URL, keeps existing rows while loading and applies the new scope', async () => {

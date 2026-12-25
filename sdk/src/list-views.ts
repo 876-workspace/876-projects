@@ -102,10 +102,21 @@ export interface ResourceViewListParams {
   sort?: ViewSort
 }
 
+/** The record an Issue list belongs to. No filter can widen it. */
+export interface IssueListScope {
+  project?: string
+  team?: string
+  goalId?: string
+  cycleId?: string
+  label?: string
+}
+
 export interface ResourceViewCountsParams extends Pick<
   ResourceViewListParams,
   'view' | 'filter'
 > {
+  /** Limits Issue counts to one record, like the list itself. */
+  scope?: IssueListScope
   q?: string
   /** Standard views to count. */
   views?: string[]

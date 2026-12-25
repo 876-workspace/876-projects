@@ -5,7 +5,6 @@ import {
 import type { IssueOrder } from './issues.schemas.js'
 import { issueLabelTermWhere } from './label-term-where.js'
 import { DEFAULT_BRANCH_FORMAT } from '@876/projects/branch-name'
-import type { IssueFilter } from '@876/projects/contracts'
 import type { ViewSort } from '@876/projects/views'
 import { generateId } from '../../platform/ids.js'
 import { prisma } from '../../db/index.js'
@@ -16,7 +15,6 @@ import {
   AUTO_ASSIGN_AGENT_WORK_PREFERENCE,
   AUTO_ASSIGN_AGENT_WORK_SETTING_KEY,
 } from './issues.auto-assignee.js'
-import { issueFilterToPrismaWhere } from './issue-filter-query.js'
 import type { IssueEventRow, IssueRow } from './issues.serializers.js'
 import type { DependencyOrderChecks } from './issue-dependency-order.js'
 import { lockLiveGoal } from '../work-structure/goal-lock.js'
@@ -47,7 +45,6 @@ export function findTriageState(tenantId: string, teamId: string) {
 }
 
 export type ListIssuesOptions = {
-  filter?: IssueFilter
   /** Conditions of a list view, already compiled. */
   viewWhere?: Record<string, unknown>
   /** A view sort no named order can page, ranked here instead. */
@@ -85,7 +82,6 @@ export type ListIssuesOptions = {
 }
 
 export type CountIssuesOptions = {
-  filter?: IssueFilter
   viewWhere?: Record<string, unknown>
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
@@ -281,22 +277,9 @@ export type TransactionRepo = {
   teamIsActiveOnProject: (projectId: string, teamId: string) => Promise<boolean>
 }
 
-/**
- * The default `archivedAt: null` scope yields only to an explicit top-level
- * `archived` condition under an AND root. An `archived` condition inside an
- * OR group must not widen results to archived issues.
- */
-function governsArchivedVisibility(filter: IssueFilter | undefined): boolean {
-  if (!filter || filter.root.op !== 'and') return false
-  return filter.root.children.some(
-    (child) => child.kind === 'condition' && child.field === 'archived'
-  )
-}
-
 export function buildWhereClause(
   tenantId: string,
   options: {
-    filter?: IssueFilter
     viewWhere?: Record<string, unknown>
     github?: 'linked' | 'not-linked' | 'open' | 'closed'
     project?: string
@@ -336,8 +319,7 @@ export function buildWhereClause(
     }
 
   if (!options.includeDeleted) where.deletedAt = null
-  if (!options.includeArchived && !governsArchivedVisibility(options.filter))
-    where.archivedAt = null
+  if (!options.includeArchived) where.archivedAt = null
   if (options.creator) where.creatorUserId = options.creator
   if (options.claimed !== undefined)
     where.claims = options.claimed
@@ -445,8 +427,6 @@ export function buildWhereClause(
       })
     }
   }
-  if (options.filter)
-    andConditions.push(issueFilterToPrismaWhere(tenantId, options.filter))
   if (options.viewWhere) andConditions.push(options.viewWhere)
   if (andConditions.length > 0) where.AND = andConditions
   return where

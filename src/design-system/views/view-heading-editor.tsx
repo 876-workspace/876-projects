@@ -10,6 +10,7 @@ import {
   type HeadingAction,
 } from '@/components/ui/views/view-heading-state'
 import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
 import { Button } from '@/design-system/primitives/button'
 
 import { ViewDisplayMenu } from './view-display-menu'
@@ -126,6 +127,22 @@ export function ViewHeadingEditor({
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {pills}
           <div className="ms-auto flex items-center gap-2">
+            {editor.scope ? (
+              <NativeSelect
+                size="sm"
+                aria-label="Save this view in"
+                value={editor.scope}
+                disabled={view.pending}
+                onChange={(event) =>
+                  view.setEditorScope(
+                    event.target.value === 'workspace' ? 'workspace' : 'project'
+                  )
+                }
+              >
+                <option value="project">In this project</option>
+                <option value="workspace">In the workspace</option>
+              </NativeSelect>
+            ) : null}
             <ViewSharingPicker
               value={editor.visibility}
               disabled={view.pending}

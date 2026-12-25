@@ -34,6 +34,7 @@ export function PhoneListBody<Row extends { id: string }>({
   definition,
   load,
   resetKey,
+  refreshKey,
   filtered = false,
   onClearFilters,
 }: {
@@ -41,6 +42,8 @@ export function PhoneListBody<Row extends { id: string }>({
   load: ResourceListLoad<Row>
   /** Changes with the view, filter, search and sort; starts the list over. */
   resetKey: string
+  /** Changes when newer rows may exist; reads the shown rows again in place. */
+  refreshKey?: string
   filtered?: boolean
   onClearFilters?: () => void
 }) {
@@ -66,6 +69,16 @@ export function PhoneListBody<Row extends { id: string }>({
       ? { rows: restored.rows, hasMore: restored.hasMore }
       : undefined,
   })
+
+  const { refresh } = pages
+  const seen = React.useRef({ refreshKey, resetKey })
+  React.useEffect(() => {
+    const before = seen.current
+    seen.current = { refreshKey, resetKey }
+    // A new query reads its own rows.
+    if (before.resetKey === resetKey && before.refreshKey !== refreshKey)
+      refresh()
+  }, [refresh, refreshKey, resetKey])
 
   React.useLayoutEffect(() => {
     if (!restored) return
@@ -125,7 +138,7 @@ export function PhoneListBody<Row extends { id: string }>({
         <PhoneRecordList
           rows={pages.rows}
           definition={scoped}
-          swipe={false}
+          swipe={Boolean(definition.actions)}
           rowClassName="ds-list-row"
           hasMore={pages.hasMore}
           loadingMore={pages.loadingMore}

@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { cache } from 'react'
 import type { ListView, ListViewResourceKey } from '@876/projects/list-views'
 import type { ViewPreference } from '@876/projects/preferences'
 
@@ -8,6 +9,7 @@ import { projects } from '@/lib/clients/projects'
 import { readPersonalViews } from '@/lib/personalization/view-preference-store'
 import { getNamedViewPreference } from '@/lib/personalization/views'
 
+import { listPreferenceKey } from './list-preference-key'
 import { listViewActor, withOwnerNames } from './view-api'
 
 /** What a list page needs to show saved views, loaded on the server. */
@@ -21,16 +23,18 @@ export type ResourceViewsBootstrap =
 
 /**
  * The person's saved views and preferences for one list. When either cannot
- * be read the list still works on its standard views.
+ * be read the list still works on its standard views. A layout and its page
+ * share one read.
  */
-export async function loadResourceViews(
+export const loadResourceViews = cache(async function loadResourceViews(
   resource: ListViewResourceKey,
-  options: { projectId?: string } = {}
+  /** Adds the project's own views to the workspace's. */
+  projectId?: string
 ): Promise<ResourceViewsBootstrap> {
   const { orgId, userId } = await requireProjectsContext()
   const [views, stored] = await Promise.all([
     listViewActor(orgId, userId).then((actor) =>
-      projects.listViews.list(orgId, { resource, ...options, ...actor })
+      projects.listViews.list(orgId, { resource, projectId, ...actor })
     ),
     readPersonalViews(orgId, userId).catch(() => null),
   ])
@@ -38,6 +42,9 @@ export async function loadResourceViews(
   return {
     available: true,
     savedViews: await withOwnerNames(orgId, views.data.data),
-    preference: getNamedViewPreference(stored.data.views, resource),
+    preference: getNamedViewPreference(
+      stored.data.views,
+      listPreferenceKey(resource, projectId)
+    ),
   }
-}
+})

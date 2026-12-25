@@ -173,8 +173,8 @@ interface DataTableProps<TData extends RowData> {
   phoneFooterMetrics?: React.ReactNode
 
   /**
-   * The dense spreadsheet look with its row numbers. Only Issues (until
-   * Phase 6) and Runs (until Phase 8) use it.
+   * The dense spreadsheet look with its row numbers. Only Runs uses it, until
+   * Phase 8.
    */
   variant?: 'default' | 'grid'
   numberedRows?: boolean
@@ -221,74 +221,74 @@ function isEmptyValue(cell: {
   }
 }
 
-function selectionColumn<TData extends RowData>() {
-  return {
-    id: 'select',
-    enableSorting: false,
-    enableHiding: false,
-    size: SELECT_COLUMN_WIDTH,
-    meta: {
-      headerClassName: 'w-9 px-2 text-center',
-      cellClassName: 'w-9 px-2 text-center',
-    } satisfies DataTableColumnMeta,
-    header: ({ table }: { table: LegacyReactTable<TData> }) => {
-      const allSelected = table.getIsAllPageRowsSelected()
-      return (
-        <Checkbox
-          checked={allSelected}
-          indeterminate={!allSelected && table.getIsSomePageRowsSelected()}
-          onCheckedChange={(checked) =>
-            table.toggleAllPageRowsSelected(Boolean(checked))
-          }
-          aria-label="Select all"
-        />
-      )
-    },
-    cell: ({
-      row,
-      table,
-    }: {
-      table: LegacyReactTable<TData>
-      row: {
-        getIsSelected: () => boolean
-        getCanSelect: () => boolean
-        toggleSelected: (value?: boolean) => void
-      }
-    }) => (
+/**
+ * The table's own columns are made once: a header or cell function made on
+ * each render would be a new component each time, and lose the focus.
+ */
+const SELECTION_COLUMN = {
+  id: 'select',
+  enableSorting: false,
+  enableHiding: false,
+  size: SELECT_COLUMN_WIDTH,
+  meta: {
+    headerClassName: 'w-9 px-2 text-center',
+    cellClassName: 'w-9 px-2 text-center',
+  } satisfies DataTableColumnMeta,
+  header: ({ table }: { table: LegacyReactTable<RowData> }) => {
+    const allSelected = table.getIsAllPageRowsSelected()
+    return (
       <Checkbox
-        // Quiet until a row is selected, then every box shows.
-        className={cn(
-          'transition-opacity [@media(hover:none)]:opacity-100',
-          !table.getIsSomeRowsSelected() &&
-            !table.getIsAllRowsSelected() &&
-            'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100'
-        )}
-        checked={row.getIsSelected()}
-        disabled={!row.getCanSelect()}
-        onClick={(event) => event.stopPropagation()}
-        onCheckedChange={(checked) => row.toggleSelected(Boolean(checked))}
-        aria-label="Select row"
+        checked={allSelected}
+        indeterminate={!allSelected && table.getIsSomePageRowsSelected()}
+        onCheckedChange={(checked) =>
+          table.toggleAllPageRowsSelected(Boolean(checked))
+        }
+        aria-label="Select all"
       />
-    ),
-  } as unknown as LegacyColumnDef<TData, unknown>
+    )
+  },
+  cell: ({
+    row,
+    table,
+  }: {
+    table: LegacyReactTable<RowData>
+    row: {
+      getIsSelected: () => boolean
+      getCanSelect: () => boolean
+      toggleSelected: (value?: boolean) => void
+    }
+  }) => (
+    <Checkbox
+      // Quiet until a row is selected, then every box shows.
+      className={cn(
+        'transition-opacity [@media(hover:none)]:opacity-100',
+        !table.getIsSomeRowsSelected() &&
+          !table.getIsAllRowsSelected() &&
+          'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100'
+      )}
+      checked={row.getIsSelected()}
+      disabled={!row.getCanSelect()}
+      onClick={(event) => event.stopPropagation()}
+      onCheckedChange={(checked) => row.toggleSelected(Boolean(checked))}
+      aria-label="Select row"
+    />
+  ),
 }
 
-function rowNumberColumn<TData extends RowData>() {
-  return {
-    id: 'rowNumber',
-    enableSorting: false,
-    enableHiding: false,
-    size: 42,
-    meta: {
-      headerClassName: 'w-10 px-2 text-right',
-      cellClassName: 'w-10 px-2 text-right text-caption text-fg-faint',
-    } satisfies DataTableColumnMeta,
-    header: () => (
-      <span aria-label="Row number" className="text-fg-faint font-mono">
-        #
-      </span>
-    ),
-  } as unknown as LegacyColumnDef<TData, unknown>
+const ROW_NUMBER_COLUMN = {
+  id: 'rowNumber',
+  enableSorting: false,
+  enableHiding: false,
+  size: 42,
+  meta: {
+    headerClassName: 'w-10 px-2 text-right',
+    cellClassName: 'w-10 px-2 text-right text-caption text-fg-faint',
+  } satisfies DataTableColumnMeta,
+  header: () => (
+    <span aria-label="Row number" className="text-fg-faint font-mono">
+      #
+    </span>
+  ),
 }
 
 /**
@@ -367,9 +367,12 @@ function DataTable<TData extends RowData>({
     const placed = order.flatMap(
       (id) => columns.find((column) => column.id === id) ?? []
     )
+    const own = [
+      ...(selectable ? [SELECTION_COLUMN] : []),
+      ...(numberedRows ? [ROW_NUMBER_COLUMN] : []),
+    ] as unknown as LegacyColumnDef<TData, unknown>[]
     return [
-      ...(selectable ? [selectionColumn<TData>()] : []),
-      ...(numberedRows ? [rowNumberColumn<TData>()] : []),
+      ...own,
       ...placed,
       // Columns the view does not know, such as a row menu, come last.
       ...columns.filter((column) => !placed.includes(column)),

@@ -6,6 +6,7 @@ import {
 import { z } from 'zod'
 
 import { validateExternalUrl } from '../coordination/index.js'
+import { issueFilterSchema } from '../list-views/index.js'
 
 export const DAY_SECONDS = 86400
 export const TEMPLATE_SCHEMA_VERSION = 1 as const
@@ -221,10 +222,13 @@ export const templateSavedViewSchema = z
     position: z.number().int().min(0).max(1_000_000).optional(),
   })
   .superRefine((view, context) => {
-    // Same schemas as a live saved view.
+    // An Issue view keeps the older filter; it becomes a list view.
     if (view.filters !== undefined) {
-      const parsed = savedViewFilterSchemaFor(
-        view.subjectType ?? 'issue'
+      const subject = view.subjectType ?? 'issue'
+      const parsed = (
+        subject === 'issue'
+          ? issueFilterSchema
+          : savedViewFilterSchemaFor(subject)
       ).safeParse(view.filters)
       if (!parsed.success)
         context.addIssue({

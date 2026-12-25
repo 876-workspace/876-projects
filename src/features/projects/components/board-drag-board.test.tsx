@@ -83,13 +83,7 @@ afterEach(cleanup)
 
 describe('BoardDragBoard', () => {
   it('moves an issue through its state control', async () => {
-    render(
-      <BoardDragBoard
-        issues={[makeBoardIssue()]}
-        states={STATES}
-        issuesHref="/issues"
-      />
-    )
+    render(<BoardDragBoard issues={[makeBoardIssue()]} states={STATES} />)
 
     fireEvent.change(screen.getByLabelText('Move PROJ-1 to state'), {
       target: { value: 'done' },
@@ -108,7 +102,6 @@ describe('BoardDragBoard', () => {
       <BoardDragBoard
         issues={[makeBoardIssue()]}
         states={STATES}
-        issuesHref="/issues"
         currentUserId="user_1"
       />
     )
@@ -121,13 +114,7 @@ describe('BoardDragBoard', () => {
   })
 
   it('shows a local error with a comment retry when the move needs one', async () => {
-    render(
-      <BoardDragBoard
-        issues={[makeBoardIssue()]}
-        states={STATES}
-        issuesHref="/issues"
-      />
-    )
+    render(<BoardDragBoard issues={[makeBoardIssue()]} states={STATES} />)
     mocks.update.mockResolvedValue({
       data: null,
       error: {

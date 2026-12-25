@@ -1,4 +1,5 @@
 import { createIssueInTransaction } from '../issues/index.js'
+import { convertSavedView } from '../list-views/index.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { nullableToDbUnixSeconds } from '../../platform/timestamps.js'
@@ -498,23 +499,36 @@ export async function instantiateInTransaction(
       })
     }
 
-    for (const view of input.plan.defaultSavedViews) {
+    for (const { position, ...view } of input.plan.defaultSavedViews) {
+      const row = {
+        ...view,
+        id: generateId('savedView'),
+        tenantId: input.tenantId,
+        scopeType: 'project',
+        scopeId: projectId,
+        visibility: 'shared',
+        ownerUserId: 'system:template',
+        createdAt: input.now,
+        updatedAt: input.now,
+      }
+      // The Issues list reads list views; the other lists still read these.
+      if (view.subjectType === 'issue') {
+        const converted = convertSavedView(row)
+        if (!converted.data) continue
+        await tx.projectsListView.create({
+          data: {
+            ...converted.data,
+            definition: converted.data.definition as never,
+          },
+        })
+        continue
+      }
       await tx.savedView.create({
         data: {
-          id: generateId('savedView'),
-          tenantId: input.tenantId,
-          subjectType: view.subjectType,
-          scopeType: 'project',
-          scopeId: projectId,
-          name: view.name,
-          description: view.description,
+          ...row,
           filters: view.filters as never,
           display: view.display as never,
-          position: view.position,
-          visibility: 'shared',
-          ownerUserId: 'system:template',
-          createdAt: input.now,
-          updatedAt: input.now,
+          position,
         },
       })
     }

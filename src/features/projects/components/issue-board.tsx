@@ -1,5 +1,7 @@
+'use client'
+
 import Link from 'next/link'
-import type { Issue, IssueDisplayProperty } from '@876/projects/contracts'
+import type { Issue } from '@876/projects/contracts'
 import { formatIssuePriority } from '@876/projects/issue-state'
 import type { ReactNode } from 'react'
 
@@ -9,6 +11,7 @@ import { WorkItemRow } from '@/components/patterns/work-item-row'
 import { formatDate } from '@/features/projects/format-date'
 import { toneForStateCategory } from '@/features/projects/status-tones'
 import { BoardClaim } from '@/features/fleet/board-claim'
+import { useIssueHref } from '@/features/projects/issues/issue-href'
 import { personLabel } from '@/lib/people/display'
 import { IssueBoardSelection } from '@/features/projects/components/issue-board-selection'
 
@@ -18,23 +21,21 @@ import { IssueBoardSelection } from '@/features/projects/components/issue-board-
  */
 export function IssueBoardCard({
   issue,
-  issuesHref,
   footer,
   actions,
   assigneeLabels = {},
   properties,
 }: {
   issue: Issue
-  issuesHref: string
   footer?: ReactNode
   actions?: ReactNode
   assigneeLabels?: Readonly<Record<string, string>>
-  properties?: readonly IssueDisplayProperty[]
+  properties?: readonly string[]
 }) {
   const visible = properties ? new Set(properties) : null
-  const shows = (property: IssueDisplayProperty) =>
+  const shows = (property: string) =>
     visible ? visible.has(property) : false
-  const href = `${issuesHref}/${encodeURIComponent(issue.identifier)}`
+  const href = useIssueHref()(issue.identifier)
   return (
     <div className="border-line bg-raised rounded-row hover:border-line-strong min-w-0 border p-3 shadow-sm transition-colors">
       <div className="flex items-center gap-2">
@@ -205,16 +206,14 @@ export type IssueBoardGroup = {
 
 export type IssueBoardProps = {
   groups: readonly IssueBoardGroup[]
-  issuesHref: string
   renderCard?: (issue: Issue) => ReactNode
   assigneeLabels?: Readonly<Record<string, string>>
-  properties?: readonly IssueDisplayProperty[]
+  properties?: readonly string[]
 }
 
 function boardCard(
   issue: Issue,
   {
-    issuesHref,
     renderCard,
     assigneeLabels = {},
     properties,
@@ -225,34 +224,9 @@ function boardCard(
   ) : (
     <IssueBoardCard
       issue={issue}
-      issuesHref={issuesHref}
       assigneeLabels={assigneeLabels}
       properties={properties}
     />
-  )
-}
-
-/** Horizontal snap columns for desktop viewports. */
-export function IssueBoardColumns(props: IssueBoardProps) {
-  const { groups } = props
-  return (
-    <div className="relative -mx-1 hidden [scrollbar-width:none] snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 md:flex [&::-webkit-scrollbar]:hidden">
-      {groups.map((group) => (
-        <IssueBoardColumn
-          key={group.key}
-          label={group.label}
-          count={group.issues.length}
-        >
-          {group.issues.length === 0 ? (
-            <p className="text-fg-muted px-1.5 py-2 text-xs">No items</p>
-          ) : (
-            group.issues.map((issue) => (
-              <div key={issue.id}>{boardCard(issue, props)}</div>
-            ))
-          )}
-        </IssueBoardColumn>
-      ))}
-    </div>
   )
 }
 
@@ -281,29 +255,5 @@ export function IssueBoardStacked(props: IssueBoardProps) {
         </section>
       ))}
     </div>
-  )
-}
-
-/**
- * Issue board: horizontal snap columns on desktop, stacked groups on phones.
- */
-export function IssueBoard(props: IssueBoardProps) {
-  const { groups } = props
-  if (groups.length === 0) {
-    return (
-      <p className="text-fg-muted text-small">
-        No work items match these filters.
-      </p>
-    )
-  }
-  return (
-    <>
-      <div className="hidden md:block">
-        <IssueBoardColumns {...props} />
-      </div>
-      <div className="md:hidden">
-        <IssueBoardStacked {...props} />
-      </div>
-    </>
   )
 }

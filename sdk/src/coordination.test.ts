@@ -1,18 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  createIssueFilter,
   savedViewFilterSchemaFor,
   statusUpdateProgressSchema,
 } from './index.js'
 
 describe('saved view filter schemas', () => {
-  it('validates issue views with the Issue filter schema', () => {
-    const schema = savedViewFilterSchemaFor('issue')
-    expect(schema.safeParse(createIssueFilter()).success).toBe(true)
-    expect(schema.safeParse({ v: 1, status: ['open'] }).success).toBe(false)
-  })
-
   it('validates minimal project and initiative filters strictly', () => {
     const project = savedViewFilterSchemaFor('project')
     expect(project.safeParse({ v: 1, health: ['at-risk'] }).success).toBe(true)
