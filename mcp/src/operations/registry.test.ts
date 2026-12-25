@@ -188,6 +188,7 @@ describe('operation registry', () => {
         'docs_coverage.get',
         'docs_error.get',
         'docs_error.list',
+        'docs_page.get',
         'docs_page.search',
         'docs_policy.get',
         'docs_publication.get',
