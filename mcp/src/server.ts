@@ -49,6 +49,7 @@ import {
 } from './operations/index.js'
 import { createFeatureCache, featureCacheShare } from './feature-cache.js'
 import { registerGatewayTools } from './gateway/index.js'
+import { createReferenceResolver } from './gateway/resolve.js'
 import { createFleetReader } from './fleet.js'
 import { mcpToolSignal, noteApiOutcome } from './request-guard.js'
 
@@ -208,6 +209,7 @@ export function buildProjectsMcpServerWithRegistry(
     features: () => features,
     config,
     authenticate: () => credentialDenial(client, config),
+    resolveReferences: createReferenceResolver(client, config.organizationId),
   })
   const tools = withNoticeAppender(
     withLiveGuidance(
