@@ -3,6 +3,10 @@ import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
 import type { HumanPrincipal } from '@876/projects/teams'
 
 import { prisma } from '../../db/index.js'
+import {
+  NO_NAME_ACCESS,
+  type NameAccess,
+} from '../../platform/activity-names.js'
 import { isOperatorRead } from '../../http/authority.js'
 import {
   getError,
@@ -176,6 +180,25 @@ export async function readableTeamIdsFor(
     return undefined
   const principal = effectiveTeamPrincipal(actor)
   return principal ? listReadableTeamIds(principal) : []
+}
+
+/** The records this request may be told the names of. */
+export function recordNameAccess(
+  req: Request,
+  res: Response,
+  organizationId: string
+): NameAccess {
+  return async () => {
+    const tenant = await tenants.resolveTenant(organizationId)
+    if (!tenant) return NO_NAME_ACCESS()
+    const actor = await resolveProjectActor(req, res, tenant.id)
+    if (isPlainService(actor)) return {}
+    const scope = await getAccessibleProjectScope(tenant.id, actor)
+    return {
+      projectIds: scope.unrestricted ? undefined : [...scope.readableIds],
+      teamIds: await readableTeamIdsFor(actor),
+    }
+  }
 }
 
 /** Answers an access failure thrown while resolving the caller; false when it is not one. */

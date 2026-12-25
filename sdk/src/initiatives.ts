@@ -124,6 +124,9 @@ export const initiativeEventSchema = z.object({
   actorId: z.string().nullable(),
   from: z.string().nullable(),
   to: z.string().nullable(),
+  /** Names of the records `from` and `to` point at, on filtered reads. */
+  fromName: z.string().nullable().optional(),
+  toName: z.string().nullable().optional(),
   createdAt: z.number(),
 })
 export type InitiativeEvent = z.infer<typeof initiativeEventSchema>

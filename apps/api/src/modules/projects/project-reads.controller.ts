@@ -1,3 +1,5 @@
+import { activityFilterShape } from '../../platform/activity-filter.js'
+import { listWorkspaceActivity } from '../collaboration/index.js'
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 
@@ -6,6 +8,9 @@ import { sendProjectsResult } from '../../http/result.js'
 import {
   actorFromRequest,
   evaluateProjectAccess,
+  getRequestProjectAccessScope,
+  readableTeamIdsFor,
+  recordNameAccess,
   resolveProjectActor,
 } from '../software/project-access.js'
 import * as tenants from '../tenants/index.js'
@@ -25,6 +30,15 @@ type Result<T> = { data: T; error: null } | { data: null; error: ProjectsError }
 const activityUnionQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).optional(),
   cursor: z.string().min(1).max(500).optional(),
+  entityType: z.enum(['issue', 'plan', 'run']).optional(),
+  entityId: z.string().trim().min(1).max(200).optional(),
+  ...activityFilterShape,
+})
+
+const workspaceActivityQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  cursor: z.string().trim().min(1).max(500).optional(),
+  ...activityFilterShape,
 })
 
 const provenanceParamsSchema = projectParamsSchema.extend({
@@ -85,8 +99,11 @@ export async function activityUnion(req: Request, res: Response) {
     scope.data.tenantId,
     scope.data.projectId,
     {
-      ...(query.limit ? { limit: query.limit } : {}),
-      ...(query.cursor ? { cursor: query.cursor } : {}),
+      ...query,
+      names: recordNameAccess(req, res, params.organizationId),
+      readableTeamIds: await readableTeamIdsFor(
+        await resolveProjectActor(req, res, scope.data.tenantId)
+      ),
     }
   )
   // The service already stamps `object`.
@@ -140,5 +157,32 @@ export async function docsPageProvenance(req: Request, res: Response) {
       'projects.docs-page-provenance',
       { projectId: scope.data.projectId }
     )
+  )
+}
+
+/** History across every project the caller can read. */
+export async function workspaceActivity(req: Request, res: Response) {
+  const { organizationId } = organizationParamsSchema.parse(req.params)
+  const query = workspaceActivityQuerySchema.parse(req.query)
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return sendProjectsResult(res, {
+      data: null,
+      error: getError('projects/tenant-not-found'),
+    })
+  const scope = getRequestProjectAccessScope(res)
+  const actor = await resolveProjectActor(req, res, tenant.id)
+  return sendProjectsResult(
+    res,
+    await listWorkspaceActivity(tenant.id, {
+      ...query,
+      names: recordNameAccess(req, res, organizationId),
+      // No scope means the caller was never narrowed, which only a route
+      // without the scope middleware could cause: read nothing.
+      projectIds: scope?.unrestricted
+        ? undefined
+        : [...(scope?.readableIds ?? [])],
+      readableTeamIds: await readableTeamIdsFor(actor),
+    })
   )
 }

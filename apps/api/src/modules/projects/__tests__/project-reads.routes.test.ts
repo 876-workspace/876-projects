@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
       findFirst: vi.fn(),
     },
     projectTeam: { findMany: vi.fn().mockResolvedValue([]) },
+    team: { findMany: vi.fn().mockResolvedValue([]) },
   } as Record<string, Record<string, unknown>>,
 }))
 
@@ -309,7 +310,13 @@ describe('scope enforcement', () => {
     expect(mocks.listProjectActivityUnion).toHaveBeenCalledWith(
       'ten_1',
       'prj_1',
-      { limit: 10, cursor: '5:evt' }
+      // A member of no Team reads only the Issues no Team owns.
+      {
+        limit: 10,
+        cursor: '5:evt',
+        readableTeamIds: [],
+        names: expect.any(Function),
+      }
     )
   })
 

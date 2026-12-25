@@ -1,3 +1,4 @@
+import { parseActivityParams } from '@/features/activity/activity-params'
 import { readIssueCollection } from '@/features/projects/issues/issue-collection'
 import { canAccess, canAccessModule } from '@/lib/auth/access-context'
 import {
@@ -49,9 +50,7 @@ export async function IssueRoutePage({
       }
       issueRef={issueRef}
       section={section}
-      activityCursor={
-        typeof query?.cursor === 'string' ? query.cursor : undefined
-      }
+      activity={parseActivityParams(query ?? {})}
       collection={readIssueCollection(query ?? {})}
     />
   )
