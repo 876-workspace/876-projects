@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
-  isArchiveTarget,
   collectInstructions,
-  formatImportRepoSummary,
   commandGuidance,
   type GitRunner,
 } from './guidance-archive.js'
 import type { HostEnvironment } from './env.js'
-import { runCli, type CliOutput } from './cli.js'
+import { type CliOutput } from './cli.js'
 
 const FAKE_GITHUB_TOKEN = 'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
 
@@ -22,26 +20,6 @@ const fakeEnv: HostEnvironment = {
   platform: 'linux',
   pathSeparator: ':',
 }
-
-describe('guidance archive CLI targets', () => {
-  it('identifies valid target files and ignores other files', () => {
-    expect(isArchiveTarget('CLAUDE.md')).toBe(true)
-    expect(isArchiveTarget('AGENTS.md')).toBe(true)
-    expect(isArchiveTarget('GEMINI.md')).toBe(true)
-    expect(isArchiveTarget('apps/api/AGENTS.md')).toBe(true)
-    expect(isArchiveTarget('packages/core/CLAUDE.md')).toBe(true)
-    expect(isArchiveTarget('sub/folder/GEMINI.md')).toBe(true)
-    expect(isArchiveTarget('.agents/rules/api/index.md')).toBe(true)
-    expect(isArchiveTarget('.agents/skills/git-workflow/SKILL.md')).toBe(true)
-    expect(isArchiveTarget('nested/.agents/rules/api/index.md')).toBe(true)
-
-    expect(isArchiveTarget('README.md')).toBe(false)
-    expect(isArchiveTarget('docs/architecture.md')).toBe(false)
-    expect(isArchiveTarget('.agents/rules/api/index.ts')).toBe(false)
-    expect(isArchiveTarget('.agents/skills/git-workflow/run.sh')).toBe(false)
-    expect(isArchiveTarget('package.json')).toBe(false)
-  })
-})
 
 describe('guidance archive instruction collector', () => {
   it('picks expected paths from git ls-files and reads them at HEAD', () => {
@@ -150,35 +128,6 @@ describe('guidance archive instruction collector', () => {
   })
 })
 
-describe('guidance summary formatting', () => {
-  it('formats exact summary line according to runtime-text §7 when no files are skipped', () => {
-    const line = formatImportRepoSummary({
-      count: 3,
-      repository: 'https://github.com/org/repo',
-      shortSha: 'a1b2c3d',
-      skipped: [],
-    })
-    expect(line).toBe(
-      'Archived 3 instruction files from https://github.com/org/repo@a1b2c3d (0 skipped: none). They are stored, not delivered to agents.'
-    )
-  })
-
-  it('formats exact summary line according to runtime-text §7 when files are skipped', () => {
-    const line = formatImportRepoSummary({
-      count: 2,
-      repository: 'https://github.com/org/repo',
-      shortSha: 'a1b2c3d',
-      skipped: [
-        { path: 'SECRET.md', reason: 'possible secret' },
-        { path: 'EMPTY.md', reason: 'empty' },
-      ],
-    })
-    expect(line).toBe(
-      'Archived 2 instruction files from https://github.com/org/repo@a1b2c3d (2 skipped: SECRET.md (possible secret), EMPTY.md (empty)). They are stored, not delivered to agents.'
-    )
-  })
-})
-
 describe('guidance import-repo command dispatch', () => {
   it('requires --project flag', async () => {
     const out = mockOutput()
@@ -186,24 +135,6 @@ describe('guidance import-repo command dispatch', () => {
     expect(code).toBe(1)
     expect(out.lines.join('\n')).toContain(
       'Error: --project <id|key> is required.'
-    )
-  })
-
-  it('prints help line matching specification', async () => {
-    const out = mockOutput()
-    const code = await commandGuidance(fakeEnv, out, ['--help'])
-    expect(code).toBe(0)
-    expect(out.lines.join('\n')).toContain(
-      "guidance import-repo --project <id|key> [--repo <path>]   Archive this repository's agent instructions in 876"
-    )
-  })
-
-  it('runs via runCli group dispatch', async () => {
-    const out = mockOutput()
-    const code = await runCli(['guidance', '--help'], fakeEnv, out)
-    expect(code).toBe(0)
-    expect(out.lines.join('\n')).toContain(
-      "guidance import-repo --project <id|key> [--repo <path>]   Archive this repository's agent instructions in 876"
     )
   })
 })

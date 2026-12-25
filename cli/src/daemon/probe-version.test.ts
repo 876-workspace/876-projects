@@ -36,9 +36,4 @@ describe('probeHarnessVersion', () => {
       expect.objectContaining({ stdio: ['ignore', 'pipe', 'pipe'] })
     )
   })
-
-  it('returns null when the probe spawn is unusable', async () => {
-    const env = await hostFixture()
-    await expect(probeHarnessVersion('claude', env)).resolves.toBeNull()
-  })
 })

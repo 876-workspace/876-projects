@@ -1070,23 +1070,33 @@ describe('setup', () => {
     { args: [], tty: true, expected: 0, prompts: 1 },
     { args: [], tty: false, expected: 2, prompts: 0 },
     { args: ['--harness', '--yes'], tty: true, expected: 2, prompts: 0 },
-  ])('leaves harness configuration untouched with $args and tty=$tty', async ({ args, tty, expected, prompts }) => {
-    const h = home()
-    mkdirSync(join(h, '.claude'))
-    const settings = join(h, '.claude', 'settings.json')
-    writeFileSync(settings, '{"theme":"dark"}')
-    const ask = vi.fn(async () => '')
-    const log = vi.fn()
-    const code = await runIntegrationCommand('setup', args, envFor(h), {
-      log, ask, readStdin: async () => '', stdinIsTTY: tty, env: {}, cwd: h,
-    })
-    expect(code).toBe(expected)
-    expect(ask).toHaveBeenCalledTimes(prompts)
-    if (args.includes('--help') || args.includes('-h'))
-      expect(log).toHaveBeenCalledWith(expect.stringContaining('Usage: eight76 setup'))
-    expect(read(settings, 'utf8')).toBe('{"theme":"dark"}')
-    expect(existsSync(join(h, '.claude.json'))).toBe(false)
-  })
+  ])(
+    'leaves harness configuration untouched with $args and tty=$tty',
+    async ({ args, tty, expected, prompts }) => {
+      const h = home()
+      mkdirSync(join(h, '.claude'))
+      const settings = join(h, '.claude', 'settings.json')
+      writeFileSync(settings, '{"theme":"dark"}')
+      const ask = vi.fn(async () => '')
+      const log = vi.fn()
+      const code = await runIntegrationCommand('setup', args, envFor(h), {
+        log,
+        ask,
+        readStdin: async () => '',
+        stdinIsTTY: tty,
+        env: {},
+        cwd: h,
+      })
+      expect(code).toBe(expected)
+      expect(ask).toHaveBeenCalledTimes(prompts)
+      if (args.includes('--help') || args.includes('-h'))
+        expect(log).toHaveBeenCalledWith(
+          expect.stringContaining('Usage: eight76 setup')
+        )
+      expect(read(settings, 'utf8')).toBe('{"theme":"dark"}')
+      expect(existsSync(join(h, '.claude.json'))).toBe(false)
+    }
+  )
 
   it('detects agy in dry-run without prompts or config writes', async () => {
     const h = home()
@@ -1339,20 +1349,35 @@ describe('doctor', () => {
   it('reports one line per check and fails without credentials', async () => {
     const h = home()
     mkdirSync(join(h, '.codex'))
+    const previousDaemon = process.env.PROJECTS_DAEMON_DIR
+    const previousApi = process.env.PROJECTS_API_URL
+    delete process.env.PROJECTS_DAEMON_DIR
+    delete process.env.PROJECTS_API_URL
     const fetchMock = (async () =>
       new Response('', { status: 200 })) as unknown as typeof fetch
-    const checks = await runDoctor(envFor(h), fetchMock)
-    expect(checks.map((c) => c.name)).toEqual(['credentials', 'codex mcp'])
-    expect(checks.every((c) => !c.ok)).toBe(true)
-    await setupTarget(
-      SETUP_TARGETS.find((t) => t.id === 'codex')!,
-      envFor(h),
-      { cli: ['eight76'], launch: mcpLaunch(null) }
-    )
-    const after = await runDoctor(envFor(h), fetchMock)
-    expect(
-      after.filter((c) => c.name.startsWith('codex')).every((c) => c.ok)
-    ).toBe(true)
+    try {
+      const checks = await runDoctor(envFor(h), fetchMock, undefined, null, {
+        env: {},
+      })
+      expect(checks.map((c) => c.name)).toEqual(['credentials', 'codex mcp'])
+      expect(checks.every((c) => !c.ok)).toBe(true)
+      await setupTarget(
+        SETUP_TARGETS.find((t) => t.id === 'codex')!,
+        envFor(h),
+        { cli: ['eight76'], launch: mcpLaunch(null) }
+      )
+      const after = await runDoctor(envFor(h), fetchMock, undefined, null, {
+        env: {},
+      })
+      expect(
+        after.filter((c) => c.name.startsWith('codex')).every((c) => c.ok)
+      ).toBe(true)
+    } finally {
+      if (previousDaemon === undefined) delete process.env.PROJECTS_DAEMON_DIR
+      else process.env.PROJECTS_DAEMON_DIR = previousDaemon
+      if (previousApi === undefined) delete process.env.PROJECTS_API_URL
+      else process.env.PROJECTS_API_URL = previousApi
+    }
   })
 
   it('reports CLI and MCP build provenance and fails stale or missing builds', async () => {
@@ -1502,7 +1527,12 @@ describe('automatic harness lifecycle', () => {
       env: { PROJECTS_EXECUTION_ID: 'ses_c', PROJECTS_LAUNCHED_BY: 'eight76' },
       api,
     }
-    await runHook('claude-code', 'SessionStart', JSON.stringify({ session_id: 'c' }), deps)
+    await runHook(
+      'claude-code',
+      'SessionStart',
+      JSON.stringify({ session_id: 'c' }),
+      deps
+    )
     calls.length = 0
     const prompt = () =>
       runHook(
@@ -1640,6 +1670,7 @@ describe('automatic harness lifecycle', () => {
             model: 'gemini-initial',
             source: 'observed',
           },
+          identityNativeRef: 'agy:native',
         },
       ],
       [
@@ -1651,6 +1682,7 @@ describe('automatic harness lifecycle', () => {
             model: 'gemini-next',
             source: 'observed',
           },
+          identityNativeRef: 'agy:native',
         },
       ],
       [
@@ -1842,7 +1874,10 @@ describe('automatic harness lifecycle', () => {
         [
           'update',
           'bound',
-          { identity: { harness, model: expected, source: 'observed' } },
+          {
+            identity: { harness, model: expected, source: 'observed' },
+            identityNativeRef: `${harness}:n`,
+          },
         ],
       ])
     }
@@ -1899,6 +1934,7 @@ describe('automatic harness lifecycle', () => {
             model: 'child-model',
             source: 'observed',
           },
+          identityNativeRef: 'codex:d',
         },
       ],
       [
@@ -1967,6 +2003,7 @@ describe('automatic harness lifecycle', () => {
           model: 'actual',
           source: 'observed',
         },
+        identityNativeRef: 'claude-code:manual',
       },
     ])
   })
@@ -2433,6 +2470,7 @@ describe('sub-agent visibility', () => {
           model: 'claude-opus-5-5',
           source: 'observed',
         }),
+        identityNativeRef: 'claude-code:p',
       },
     ])
 
