@@ -8,6 +8,17 @@ import {
 } from '@876/projects/preferences'
 import { projects } from '@/lib/clients/projects'
 
+export function toPersonalTheme(stored: {
+  value?: unknown
+  revision: number | null
+}) {
+  const parsed = personalThemeSchema.safeParse(stored.value)
+  return {
+    value: parsed.success ? parsed.data : DEFAULT_PERSONAL_THEME,
+    revision: stored.revision ?? 0,
+  }
+}
+
 export const readPersonalTheme = cache(
   async (orgId: string, userId: string) => {
     const result = await projects.preferences.retrieve(
@@ -16,13 +27,6 @@ export const readPersonalTheme = cache(
       { userId }
     )
     if (!result.data) return { data: null, error: result.error }
-    const parsed = personalThemeSchema.safeParse(result.data.value)
-    return {
-      data: {
-        value: parsed.success ? parsed.data : DEFAULT_PERSONAL_THEME,
-        revision: result.data.revision ?? 0,
-      },
-      error: null,
-    }
+    return { data: toPersonalTheme(result.data), error: null }
   }
 )

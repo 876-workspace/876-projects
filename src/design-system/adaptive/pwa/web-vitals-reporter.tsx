@@ -2,14 +2,17 @@
 
 import { useParams, usePathname } from 'next/navigation'
 import { useReportWebVitals } from 'next/web-vitals'
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 
 import { sizeClassForWidth } from '../environment/breakpoints'
+import { takeTimings } from './timing-queue'
 import {
   FULL_TIER_SAMPLE_RATE,
+  MAX_TIMINGS_PER_BATCH,
   MAX_VITALS_PER_BATCH,
   VITAL_NAMES,
   routePattern,
+  type Timing,
   type Vital,
   type VitalsBatch,
 } from './vitals'
@@ -32,9 +35,14 @@ function perfTier(): VitalsBatch['perfTier'] {
     : 'full'
 }
 
-/** Sends one page view's metrics; a no-op when there are none. */
-export function sendVitals(route: string, metrics: Vital[]) {
-  if (metrics.length === 0 || typeof navigator.sendBeacon !== 'function') return
+/** Sends one page view's measurements; a no-op when there are none. */
+export function sendVitals(
+  route: string,
+  metrics: Vital[],
+  timings: Timing[] = []
+) {
+  if (metrics.length + timings.length === 0) return
+  if (typeof navigator.sendBeacon !== 'function') return
   const batch: VitalsBatch = {
     route,
     sizeClass: sizeClassForWidth(window.innerWidth),
@@ -42,6 +50,7 @@ export function sendVitals(route: string, metrics: Vital[]) {
     connection: connectionType(),
     buildId: process.env.NEXT_PUBLIC_BUILD_ID ?? 'unknown',
     metrics: metrics.slice(0, MAX_VITALS_PER_BATCH),
+    timings: timings.slice(0, MAX_TIMINGS_PER_BATCH),
   }
   navigator.sendBeacon(
     VITALS_ENDPOINT,
@@ -55,9 +64,9 @@ export function shouldSample(tier: VitalsBatch['perfTier'], roll: number) {
 }
 
 /**
- * Collects Core Web Vitals for each page view and sends them in one beacon
- * to `/api/vitals` when the page is hidden or the route changes. Mounted in
- * the root layout.
+ * Collects Core Web Vitals and page timings for each page view and sends them
+ * in one beacon to `/api/vitals` when the page is hidden or the route changes.
+ * Mounted in the root layout.
  */
 export function WebVitalsReporter() {
   const pathname = usePathname()
@@ -81,8 +90,17 @@ export function WebVitalsReporter() {
     })
   })
 
+  const flush = useCallback(() => {
+    const metrics = pending.current.splice(0)
+    const timings = takeTimings()
+    if (metrics.length + timings.length === 0) return
+
+    // A page view can hold timings and no vitals: sample it the same way.
+    sampled.current ??= shouldSample(perfTier(), Math.random())
+    if (sampled.current) sendVitals(routeRef.current, metrics, timings)
+  }, [])
+
   useEffect(() => {
-    const flush = () => sendVitals(routeRef.current, pending.current.splice(0))
     const onHide = () => {
       if (document.visibilityState === 'hidden') flush()
     }
@@ -92,14 +110,14 @@ export function WebVitalsReporter() {
       document.removeEventListener('visibilitychange', onHide)
       window.removeEventListener('pagehide', flush)
     }
-  }, [])
+  }, [flush])
 
   // A client navigation ends the page view: send what the last route gathered.
   useEffect(() => {
     if (routeRef.current === route) return
-    sendVitals(routeRef.current, pending.current.splice(0))
+    flush()
     routeRef.current = route
-  }, [route])
+  }, [route, flush])
 
   return null
 }

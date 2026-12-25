@@ -26,6 +26,7 @@ import { recordProjectEvents } from '../projects/project-activity.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import type { CoreTeamPerson } from '../../platform/team-identity.js'
 import {
+  listForPrincipal,
   prisma,
   withLockedTeam,
   type TeamTransaction,
@@ -448,6 +449,20 @@ export async function retrieve(p: HumanPrincipal, teamId: string) {
   const { team, resolved } = await access(prisma, p, teamId)
   if (!canDiscoverTeam(p, resolved)) return fail('projects/team-not-found')
   return serializeTeam(team)
+}
+
+/** The Teams with triage on among the first page of those this person sees. */
+export async function listTriageEnabledTeams(p: HumanPrincipal) {
+  const limit = 50
+  const rows = await listForPrincipal(p.tenantId, p.membershipId, {
+    limit,
+    includeRetired: false,
+    regularMember: p.memberType === 'member',
+  })
+  return rows
+    .slice(0, limit)
+    .filter((team) => team.status === 'active' && team.triageEnabled)
+    .map(({ id, name, key }) => ({ id, name, key }))
 }
 
 /** Team IDs a human principal may read; callers apply this before pagination/counting. */
