@@ -5,7 +5,7 @@ import type { ClientRequestListRow } from '@876/projects/contracts'
 
 import { useActionCommands } from '@/design-system/adaptive/actions/action-commands'
 import type { PageAction } from '@/design-system/adaptive/actions/types'
-import { ArrowDownTrayIcon, PlusIcon } from '@/components/ui/icons'
+import { ArrowDownFromLine, PlusIcon } from '@/components/ui/icons'
 import { formatClientRequestNumber } from '@/features/customers/customers/constants'
 import { requestDetailHref } from '@/features/customers/data/hrefs'
 import {
@@ -175,7 +175,7 @@ const ACTIONS: PageAction[] = [
     kind: 'command',
     command: IMPORT,
     label: 'Import from the CRM',
-    icon: <ArrowDownTrayIcon aria-hidden="true" />,
+    icon: <ArrowDownFromLine aria-hidden="true" />,
     placement: 'overflow',
   },
 ]
