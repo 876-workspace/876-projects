@@ -89,7 +89,7 @@ describe('account names consent and Codex reference', () => {
     expect(sent.planLabel).toBe('max')
   })
 
-  it('lets an owner-set planLabel in accounts.json win over detected plan', async () => {
+  it('lets a detected plan win over an owner-set planLabel, which is the fallback', async () => {
     await writeAccountsConfig(home, {
       accounts: {
         claude: {
@@ -112,7 +112,36 @@ describe('account names consent and Codex reference', () => {
       },
     })
     const sent = await sync({ readSignInFiles: false, showAccountNames: false })
-    expect(sent.planLabel).toBe('ultra')
+    expect(sent.planLabel).toBe('max')
+
+    const empty = join(home, 'empty-profile')
+    await mkdir(empty, { recursive: true })
+    await writeAccountsConfig(home, {
+      accounts: {
+        claude: {
+          accountKey: 'claude',
+          label: 'Claude',
+          providerKey: 'anthropic',
+          kind: 'subscription',
+          providerAccountId: 'synth-claude',
+          planLabel: 'ultra',
+        },
+      },
+      instances: {
+        c1: {
+          id: 'c1',
+          harness: 'claude',
+          accountKey: 'claude',
+          configDir: empty,
+          confidence: 'high',
+        },
+      },
+    })
+    const fallback = await sync({
+      readSignInFiles: false,
+      showAccountNames: false,
+    })
+    expect(fallback.planLabel).toBe('ultra')
   })
 
   it('forwards persisted detected plans from usage collection for agy and codex accounts', async () => {
@@ -123,7 +152,7 @@ describe('account names consent and Codex reference', () => {
           label: 'Antigravity 1',
           providerKey: 'google',
           kind: 'subscription',
-          accountRef: 'ref_agy_1',
+          accountRef: 'ab'.repeat(32),
         },
       },
       instances: {
@@ -137,7 +166,7 @@ describe('account names consent and Codex reference', () => {
       },
     })
     await mergeDetectedPlans(home, {
-      ref_agy_1: { label: 'pro', source: 'agy-quota' },
+      ['ab'.repeat(32)]: { label: 'pro', source: 'agy-quota' },
     })
     const sent = await sync({ readSignInFiles: false, showAccountNames: false })
     expect(sent.planLabel).toBe('pro')

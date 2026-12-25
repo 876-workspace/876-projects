@@ -226,14 +226,20 @@ const NEEDS_DETAIL = new Set([
   ...Object.keys(HARNESS_ALIASES),
 ])
 
+/** How many `/proc/<pid>/stat` reads run at once. A serial walk falls behind a busy machine. */
+const PROC_READ_CONCURRENCY = 32
+
 /** Reads the process table from `/proc`; env, cmdline and cwd only for harness candidates. */
 export async function readProcfs(root = '/proc'): Promise<ProcessTable> {
   const table: ProcessTable = new Map()
   const uptime = Number(
     (await readFile(join(root, 'uptime'), 'utf8').catch(() => '')).split(' ')[0]
   )
-  for (const entry of await readdir(root).catch(() => [] as string[])) {
-    if (!/^\d+$/.test(entry)) continue
+  const entries = (await readdir(root).catch(() => [] as string[])).filter(
+    (entry) => /^\d+$/.test(entry)
+  )
+  let cursor = 0
+  const readEntry = async (entry: string) => {
     const pid = Number(entry)
     try {
       const stat = await readFile(join(root, entry, 'stat'), 'utf8')
@@ -244,7 +250,7 @@ export async function readProcfs(root = '/proc'): Promise<ProcessTable> {
         .trim()
         .split(/\s+/)
       // Fields are numbered from 3 in proc(5); `fields[0]` is the state.
-      if (fields[0] === 'Z') continue
+      if (fields[0] === 'Z') return
       const ticks = Number(fields[11]) + Number(fields[12])
       const start = Number(fields[19])
       const raw: RawProcess = {
@@ -287,6 +293,17 @@ export async function readProcfs(root = '/proc'): Promise<ProcessTable> {
       /* The process exited while it was being read. */
     }
   }
+  await Promise.all(
+    Array.from(
+      { length: Math.min(PROC_READ_CONCURRENCY, entries.length) },
+      async () => {
+        while (cursor < entries.length) {
+          const entry = entries[cursor++]
+          if (entry) await readEntry(entry)
+        }
+      }
+    )
+  )
   return table
 }
 
