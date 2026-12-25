@@ -1,3 +1,8 @@
+import {
+  NO_NAME_ACCESS,
+  withRecordNames,
+  type NameAccess,
+} from '../../platform/activity-names.js'
 import type { ProjectProgress } from '@876/projects/project-progress'
 import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
@@ -87,9 +92,55 @@ export type ProjectOverview = {
  * are counted in `totals` but not named here; the Teams route applies the
  * per-caller visibility rules the overview cannot.
  */
+type ActivityRow = {
+  id: string
+  eventType: string
+  actorType: string
+  actorId: string | null
+  metadata: unknown
+  createdAt: bigint
+}
+
+/** Overview history with the names of the records its changes point at. */
+async function withActivityNames(
+  tenantId: string,
+  rows: readonly ActivityRow[],
+  names: NameAccess
+) {
+  const named = await withRecordNames(
+    tenantId,
+    rows.map((row) => {
+      const metadata = (row.metadata ?? {}) as Record<string, unknown>
+      const text = (value: unknown) =>
+        typeof value === 'string' ? value : null
+      return {
+        row,
+        metadata,
+        from: text(metadata.from),
+        to: text(metadata.to),
+      }
+    }),
+    { from: 'from', to: 'to' },
+    names
+  )
+  return named.map(({ row, metadata, fromName, toName }) => ({
+    id: row.id,
+    eventType: row.eventType,
+    actorType: row.actorType,
+    actorId: row.actorId,
+    metadata: {
+      ...metadata,
+      ...(fromName ? { fromName } : {}),
+      ...(toName ? { toName } : {}),
+    },
+    createdAt: fromDbUnixSeconds(row.createdAt),
+  }))
+}
+
 export async function getProjectOverview(
   organizationId: string,
-  projectId: string
+  projectId: string,
+  names: NameAccess = NO_NAME_ACCESS
 ) {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -228,14 +279,7 @@ export async function getProjectOverview(
         createdAt: fromDbUnixSeconds(entry.createdAt),
         blockedBy: entry.blockedByProject,
       })),
-      recentActivity: activity.map((event) => ({
-        id: event.id,
-        eventType: event.eventType,
-        actorType: event.actorType,
-        actorId: event.actorId,
-        metadata: event.metadata as Record<string, unknown>,
-        createdAt: fromDbUnixSeconds(event.createdAt),
-      })),
+      recentActivity: await withActivityNames(tenantId, activity, names),
       totals: {
         teams: teamTotal,
         members: memberTotal,

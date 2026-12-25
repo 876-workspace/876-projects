@@ -63,6 +63,8 @@ import { SOFTWARE_ENTITY_KINDS } from './types/software.js'
 import { DOCS_UNIT_KINDS } from './docs-templates.js'
 import type { ServiceCredential } from './shared/core/service-auth/client.js'
 import { z } from 'zod'
+
+import type { ActivityFilterQuery } from './activity-kinds.js'
 import {
   ISSUE_DEPENDENCY_SATISFIED_WHEN,
   ISSUE_DEPENDENCY_TYPES,
@@ -1451,6 +1453,9 @@ export const issueEventSchema = z.object({
   type: z.string(),
   fromValue: z.string().nullable(),
   toValue: z.string().nullable(),
+  /** Names of the records `fromValue` and `toValue` point at, on filtered reads. */
+  fromName: z.string().nullable().optional(),
+  toName: z.string().nullable().optional(),
   metadata: z.record(z.string(), z.unknown()).nullable().optional(),
   createdAt: z.number(),
 })
@@ -4084,6 +4089,7 @@ export const activityItemSchema = z.object({
       kind: z.enum(['human', 'agent']),
       label: z.string().optional(),
       ownerUserId: z.string().nullable().optional(),
+      executionId: z.string().optional(),
     })
     .optional(),
   object: z.literal('projects.activity-item'),
@@ -4095,6 +4101,9 @@ export const activityItemSchema = z.object({
   type: z.string(),
   fromValue: z.string().nullable(),
   toValue: z.string().nullable(),
+  /** Names of the records `fromValue` and `toValue` point at, on filtered reads. */
+  fromName: z.string().nullable().optional(),
+  toName: z.string().nullable().optional(),
   createdAt: z.number(),
 })
 export type ActivityItem = z.infer<typeof activityItemSchema>
@@ -4526,7 +4535,7 @@ export interface UpdateNotificationPreferencesInput {
   kinds: Partial<Record<NotificationKind, boolean>>
 }
 
-export interface ListActivityQuery {
+export interface ListActivityQuery extends ActivityFilterQuery {
   limit?: number
   cursor?: string
 }

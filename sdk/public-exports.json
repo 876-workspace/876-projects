@@ -89,6 +89,7 @@
     "./notices",
     "./delegation-policy",
     "./accounts",
+    "./activity-kinds",
     "./plan-catalog",
     "./route-health",
     "./usage-ledger"

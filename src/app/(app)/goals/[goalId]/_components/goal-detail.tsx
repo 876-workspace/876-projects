@@ -5,7 +5,6 @@ import type {
   GoalCustomField,
   GoalCustomFieldValue,
   GoalDetail,
-  GoalEvent,
   GoalSummary,
   GoalPlanning,
 } from '@876/projects/contracts'
@@ -65,7 +64,7 @@ export function GoalDetailView({
   nextIssues,
   childGoalRecords,
   now,
-  events,
+  activity,
   fields,
   fieldValues,
   ownerLabels,
@@ -89,7 +88,8 @@ export function GoalDetailView({
   nextIssues?: NextIssuesState
   childGoalRecords: readonly Goal[] | null
   now: number
-  events: readonly GoalEvent[]
+  /** The goal's history, already loaded and filtered. */
+  activity?: ReactNode
   fields: readonly GoalCustomField[]
   fieldValues: readonly GoalCustomFieldValue[]
   ownerLabels: Readonly<Record<string, string>>
@@ -251,54 +251,12 @@ export function GoalDetailView({
             </Section>
           ) : null}
 
-          <Section aria-label="Activity">
-            <SectionHeader title="Activity" />
-            <Card>
-              <CardContent>
-                {events.length === 0 ? (
-                  <p className="text-fg-muted text-small">No activity yet.</p>
-                ) : (
-                  <ol
-                    aria-label={`${goalNoun} activity`}
-                    className="border-line border-l"
-                  >
-                    {events.map((event) => (
-                      <li
-                        key={event.id}
-                        className="text-small relative pb-5 pl-5 last:pb-0"
-                      >
-                        <span className="bg-fg-muted absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span className="text-fg font-medium">
-                            {event.actorUserId
-                              ? (ownerLabels[event.actorUserId] ??
-                                event.actorUserId)
-                              : 'System'}
-                          </span>
-                          <span className="text-fg-muted">
-                            {event.type.replaceAll('-', ' ')}
-                          </span>
-                          {event.fromValue || event.toValue ? (
-                            <span className="text-fg-muted">
-                              {event.fromValue ?? '—'} → {event.toValue ?? '—'}
-                            </span>
-                          ) : null}
-                        </div>
-                        <time
-                          className="text-fg-muted text-caption mt-1 block"
-                          dateTime={new Date(
-                            event.createdAt * 1000
-                          ).toISOString()}
-                        >
-                          {formatDate(event.createdAt)}
-                        </time>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </CardContent>
-            </Card>
-          </Section>
+          {activity ? (
+            <Section aria-label="Activity">
+              <SectionHeader title="Activity" />
+              {activity}
+            </Section>
+          ) : null}
         </div>
 
         <Section aria-label={`${goalNoun} details`}>

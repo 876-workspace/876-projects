@@ -11,6 +11,7 @@ import {
   actorFromRequest,
   getRequestProjectAccessScope,
   readableTeamIdsFor,
+  recordNameAccess,
   resolveProjectActor,
   resolveProjectScope,
   sendAccessFailure,
@@ -357,7 +358,8 @@ export async function listActivity(req: Request, res: Response) {
     await service.listActivity(
       params.organizationId,
       params.initiativeId,
-      query
+      query,
+      recordNameAccess(req, res, params.organizationId)
     ),
     `${base(params.organizationId)}/${params.initiativeId}/activity`
   )

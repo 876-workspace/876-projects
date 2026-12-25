@@ -3,6 +3,10 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 
 import { toSearchParams } from '@/lib/search-params'
+import { ActivityHistory } from '@/features/activity/activity-history'
+import { parseActivityParams } from '@/features/activity/activity-params'
+import { fromGoalEvent } from '@/features/activity/activity-sources'
+import { toActivityEntries } from '@/features/activity/to-activity-entry'
 import { GoalDetailView } from '@/app/(app)/goals/[goalId]/_components/goal-detail'
 import { goalMetricQuery } from '@/app/(app)/goals/[goalId]/_components/goal-insights'
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
@@ -68,6 +72,11 @@ export async function GoalDetailData({
   const issueRef = closed.get('issue')
   closed.delete('issue')
   const goalPath = `/goals/${encodeURIComponent(goalId)}`
+  // The filters keep the rest of the page's URL: the Issue list's own.
+  const kept = toSearchParams(searchParams)
+  for (const name of ['issue', 'activity', 'actor', 'activityCursor'])
+    kept.delete(name)
+  const activityParams = parseActivityParams(searchParams)
   const previewResult = issueRef
     ? await projects.issues.retrieve(orgId, issueRef)
     : null
@@ -88,7 +97,12 @@ export async function GoalDetailData({
   ] = await Promise.all([
     projects.projects.retrieve(orgId, goal.projectId),
     projects.goals.comments.list(orgId, goal.id),
-    projects.goals.events.list(orgId, goal.id),
+    projects.goals.events.list(orgId, goal.id, {
+      kind: activityParams.kind,
+      actor: activityParams.actor,
+      limit: 30,
+      startingAfter: activityParams.cursor,
+    }),
     projects.goals.customFields.list(orgId),
     projects.goals.customFields.values.list(orgId, goal.id),
     loadMemberLabels(orgId),
@@ -157,7 +171,23 @@ export async function GoalDetailData({
         nextIssues={nextIssues}
         childGoalRecords={childGoalRecords}
         now={now}
-        events={events.data?.data ?? []}
+        activity={
+          <ActivityHistory
+            href={kept.size ? `${goalPath}?${kept}` : goalPath}
+            params={activityParams}
+            entries={toActivityEntries(
+              (events.data?.data ?? []).map(fromGoalEvent),
+              { people: members.labels }
+            )}
+            nextCursor={
+              events.data?.has_more
+                ? (events.data.data.at(-1)?.id ?? null)
+                : null
+            }
+            people={members.memberOptions}
+            error={events.error?.message}
+          />
+        }
         fields={fields.data?.data ?? []}
         fieldValues={values.data?.data ?? []}
         ownerLabels={members.labels}
@@ -229,16 +259,18 @@ export async function GoalDetailData({
         </Suspense>
       </section>
 
-      <GoalComments
-        goalId={goal.id}
-        comments={comments.data?.data ?? []}
-        currentUserId={currentUserId}
-        userLabels={members.labels}
-        canEdit={canEdit}
-        clientVisibilityById={commentVisibility}
-        commentVisibilityBasePath={`/api/goals/${encodeURIComponent(goal.id)}/comments`}
-        canToggleClientVisibility={canEdit}
-      />
+      <div id="goal-comments" className="scroll-mt-24">
+        <GoalComments
+          goalId={goal.id}
+          comments={comments.data?.data ?? []}
+          currentUserId={currentUserId}
+          userLabels={members.labels}
+          canEdit={canEdit}
+          clientVisibilityById={commentVisibility}
+          commentVisibilityBasePath={`/api/goals/${encodeURIComponent(goal.id)}/comments`}
+          canToggleClientVisibility={canEdit}
+        />
+      </div>
 
       <Suspense
         fallback={

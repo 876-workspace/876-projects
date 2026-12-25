@@ -1,22 +1,3 @@
-export type UiActivityItem = {
-  href?: string
-  object: 'projects.activity'
-  id: string
-  kind: string
-  subjectType:
-    | 'project'
-    | 'goal'
-    | 'work-item'
-    | 'timesheet'
-    | 'automation-run'
-    | 'discussion'
-  subjectId: string
-  subjectLabel: string
-  actorLabel: string | null
-  summary: string
-  createdAt: number
-}
-
 export type UiDiscussion = {
   object: 'projects.discussion'
   id: string

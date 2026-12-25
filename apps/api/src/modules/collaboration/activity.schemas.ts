@@ -1,3 +1,4 @@
+import { activityFilterShape } from '../../platform/activity-filter.js'
 import { z } from 'zod'
 
 export const projectParamsSchema = z.strictObject({
@@ -8,6 +9,7 @@ export const projectParamsSchema = z.strictObject({
 export const activityQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).optional(),
   cursor: z.string().trim().min(1).optional(),
+  ...activityFilterShape,
 })
 
 export type ActivityQuery = z.infer<typeof activityQuerySchema>

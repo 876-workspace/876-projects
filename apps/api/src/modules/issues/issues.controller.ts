@@ -1,3 +1,5 @@
+import { recordNameAccess } from '../software/project-access.js'
+import { activityFilterShape } from '../../platform/activity-filter.js'
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 
@@ -332,12 +334,14 @@ export async function listEvents(req: Request, res: Response) {
     .strictObject({
       limit: z.coerce.number().int().min(1).max(100).optional(),
       starting_after: z.string().min(1).optional(),
+      ...activityFilterShape,
     })
     .parse(req.query)
   const result = await service.listIssueActivity(
     params.organizationId,
     params.issueRef,
-    query
+    query,
+    recordNameAccess(req, res, params.organizationId)
   )
   return sendProjectsList(
     res,

@@ -88,6 +88,18 @@ From the interface standard plan's Phase 5. Projects has one record table (D07):
 
 A table without a `phoneRow` scrolls sideways on a phone with its first column fixed.
 
+## Activity timeline
+
+From the interface standard plan's Phase 12. `components/ui/activity/` is copied from `packages/ui/src/activity/`, without its test. Keep these differences when syncing:
+
+- Days and times use the viewer's locale and time zone, not the organization's regional settings.
+- A change marked `long` says it changed and shows both values on request.
+- `actorMark` is an agent's harness mark, drawn with Projects' `ActivityAgentMark`. Entries name no people, apps or organizations with marks, so `EntityLabel` is not copied.
+- `ActivityFilters` (event type and date range) is left out. Projects filters by kind with `ActivityViewTabs` and by person with `ActorFilterSelect`.
+- The spinner and error state use Projects' copies of those components.
+
+`features/activity/` is Projects' own: the event kinds come from `@876/projects/activity-kinds`, and `to-activity-entry.ts` is the only place an event gets its sentence.
+
 ## Vendored shared modules (D05)
 
 Copied unchanged from `packages/ui/src/` into `src/components/ui/`. They keep their relative imports, which resolve to Projects' existing copies of `components/`, `hooks/`, `lib/` and `icons.ts`.
