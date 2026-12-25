@@ -167,6 +167,9 @@ export const projects = {
   get knowledge() {
     return getServiceClient().knowledge
   },
+  get dashboardLayouts() {
+    return getServiceClient().dashboardLayouts
+  },
   get homeDashboard() {
     return getServiceClient().homeDashboard
   },

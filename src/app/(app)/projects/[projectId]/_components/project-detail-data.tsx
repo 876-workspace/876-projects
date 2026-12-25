@@ -9,6 +9,12 @@ import { ProjectCustomFieldsPanel } from '@/features/projects/components/project
 import { loadActivityAgentMap } from '@/features/projects/load-activity-agents'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { loadNextIssues } from '@/features/projects/load-next-issues'
+import { InsightTileData } from '@/features/layouts/insight-tile-data'
+import { loadLayout } from '@/features/layouts/load-layout'
+import { slotKey } from '@/features/layouts/slot-key'
+import { TileBoundary } from '@/features/layouts/tile-boundary'
+import { insightDefinition } from '@/features/insights/catalog'
+import { FailureNotice } from '@/design-system/data/failure-notice'
 import { ProjectOverview } from '@/features/projects/overview/project-overview'
 import { projects } from '@/lib/clients/projects'
 import type { MetricRequest } from '@876/projects/metrics'
@@ -74,12 +80,15 @@ export async function ProjectDetailData({
   projectId,
   canEdit,
   roleKeys,
+  customizing = false,
 }: {
   orgId: string
   userId: string
   projectId: string
   canEdit: boolean
   roleKeys: readonly string[]
+  /** The viewer is editing the page's layout. */
+  customizing?: boolean
 }) {
   const [
     overviewResult,
@@ -93,6 +102,7 @@ export async function ProjectDetailData({
     projectFieldsResult,
     metricsResult,
     nextIssues,
+    { layout, error: layoutError },
   ] = await Promise.all([
     projects.projects.overview(orgId, projectId),
     projects.projects.progress.history(orgId, projectId, { days: 30 }),
@@ -109,6 +119,14 @@ export async function ProjectDetailData({
     projects.projectCustomFields.list(orgId),
     loadProjectMetrics(orgId, projectId),
     loadNextIssues(orgId, { scope: 'project', id: projectId }),
+    loadLayout({
+      orgId,
+      userId,
+      surface: 'project-overview',
+      permissions: roleKeys,
+      // Only the fallback reads this; the service resolves the real modules.
+      modules: ['projects', 'issues', 'delivery'],
+    }),
   ])
 
   if (overviewResult.error?.code === 'projects/project-not-found') notFound()
@@ -163,8 +181,38 @@ export async function ProjectDetailData({
           : null,
     }))
 
+  const editing = customizing && !layoutError
+  const projectHref = `/projects/${encodeURIComponent(project.id)}`
+  const insightSlots = Object.fromEntries(
+    layout.tiles.flatMap((tile) => {
+      const definition = insightDefinition(tile.insightKey)
+      if (!definition) return []
+      const key = slotKey(tile)
+      return [
+        [
+          key,
+          <TileBoundary key={key} name={definition.name}>
+            <InsightTileData
+              orgId={orgId}
+              userId={userId}
+              tile={{ ...tile, scope: { type: 'project', id: project.id } }}
+              options={{ project: [], goal: [], team: [] }}
+              caption="This project"
+            />
+          </TileBoundary>,
+        ],
+      ]
+    })
+  )
+
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      {layoutError ? (
+        <FailureNotice
+          label="Your layout could not be loaded"
+          error={{ message: layoutError }}
+        />
+      ) : null}
       {enrichmentError ? (
         <Callout
           tone="negative"
@@ -212,7 +260,33 @@ export async function ProjectDetailData({
         initiatives={
           <ProjectInitiativeChips orgId={orgId} projectId={projectId} />
         }
-        actions={projectRecordActions({ id: project.id, canEdit })}
+        layout={{
+          tiles: layout.tiles,
+          editor: editing
+            ? {
+                available: layout.available,
+                canSetOrganizationDefault: layout.canSetOrganizationDefault,
+                // Insights here always read this project.
+                scopes: { project: [], goal: [], team: [] },
+                widgetModules: [],
+              }
+            : undefined,
+        }}
+        insightSlots={insightSlots}
+        actions={[
+          ...projectRecordActions({ id: project.id, canEdit }),
+          ...(layoutError || editing
+            ? []
+            : [
+                {
+                  id: 'project.customize',
+                  kind: 'link' as const,
+                  href: `${projectHref}?customize=1`,
+                  label: 'Customize',
+                  placement: 'overflow' as const,
+                },
+              ]),
+        ]}
         controls={
           <>
             <SubscribeButton subjectType="project" subjectId={project.id} />
