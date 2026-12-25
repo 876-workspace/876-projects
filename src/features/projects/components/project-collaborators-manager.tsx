@@ -6,7 +6,9 @@ import { useState } from 'react'
 import { request } from '@/lib/client/request'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
+import { EntitySelect } from '@/design-system/adaptive/pickers/entity-select'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type Person = { id: string; name: string; email: string | null }
 type ProjectPerson = {
@@ -32,6 +34,7 @@ export function ProjectCollaboratorsManager({
   members: Person[]
   canEdit: boolean
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [memberId, setMemberId] = useState('')
   const [role, setRole] = useState<'lead' | 'editor' | 'viewer'>('editor')
@@ -53,6 +56,7 @@ export function ProjectCollaboratorsManager({
         setError(result.error.message)
         return false
       }
+      unsaved.markClean()
       router.refresh()
       return true
     } catch {
@@ -90,8 +94,16 @@ export function ProjectCollaboratorsManager({
             <ul className="divide-line divide-y">
               {collaborators.map((c) => {
                 const person = byId.get(c.membershipId)
-                const name = recordDisplayName(person?.name ?? person?.email, 'Former member', c.membershipId)
-                const email = recordDisplayName(person?.email, '', c.membershipId)
+                const name = recordDisplayName(
+                  person?.name ?? person?.email,
+                  'Former member',
+                  c.membershipId
+                )
+                const email = recordDisplayName(
+                  person?.email,
+                  '',
+                  c.membershipId
+                )
                 const onlyLead = c.role === 'lead' && leadCount <= 1
                 return (
                   <li
@@ -99,10 +111,10 @@ export function ProjectCollaboratorsManager({
                     className="flex flex-wrap items-center justify-between gap-3 py-2"
                   >
                     <div>
-                      <p className="text-fg text-small">
-                        {name}
-                      </p>
-                      {email && email !== name ? <p className="text-fg-muted text-caption">{email}</p> : null}
+                      <p className="text-fg text-small">{name}</p>
+                      {email && email !== name ? (
+                        <p className="text-fg-muted text-caption">{email}</p>
+                      ) : null}
                     </div>
                     {canEdit ? (
                       <div className="flex gap-2">
@@ -123,9 +135,10 @@ export function ProjectCollaboratorsManager({
                           <option value="editor">Member</option>
                           <option value="viewer">Viewer</option>
                         </select>
-                        <Button
+                        <ActionButton
                           variant="secondary"
-                          disabled={pending || onlyLead}
+                          busy={pending}
+                          disabled={onlyLead}
                           onClick={() =>
                             void mutate(
                               `${root}/${encodeURIComponent(c.membershipId)}`,
@@ -134,7 +147,7 @@ export function ProjectCollaboratorsManager({
                           }
                         >
                           Remove
-                        </Button>
+                        </ActionButton>
                       </div>
                     ) : (
                       <span className="text-fg-muted text-caption">
@@ -152,6 +165,7 @@ export function ProjectCollaboratorsManager({
           )}
           {canEdit ? (
             <form
+              {...unsaved.formProps}
               className="flex flex-wrap items-end gap-3"
               onSubmit={async (event) => {
                 event.preventDefault()
@@ -162,22 +176,22 @@ export function ProjectCollaboratorsManager({
                   setMemberId('')
               }}
             >
+              {unsaved.prompt}
               <label className="text-fg text-caption flex min-w-56 flex-col gap-1.5 font-medium">
                 Add a person
-                <select
+                <EntitySelect
+                  kind="person"
                   required
-                  className="rounded-control border-line bg-raised border px-3 py-2"
                   value={memberId}
-                  onChange={(event) => setMemberId(event.target.value)}
-                >
-                  <option value="">Choose a person</option>
-                  {available.map((member) => (
-                    <option key={member.id} value={member.id}>
-                      {member.name}
-                      {member.email ? ` · ${member.email}` : ''}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={(next) => setMemberId(next)}
+                  options={available.map((item) => ({
+                    value: item.id,
+                    name: item.email
+                      ? `${item.name} · ${item.email}`
+                      : item.name,
+                  }))}
+                  placeholder="Choose a person"
+                />
               </label>
               <label className="text-fg text-caption flex min-w-36 flex-col gap-1.5 font-medium">
                 Role
@@ -193,9 +207,9 @@ export function ProjectCollaboratorsManager({
                   <option value="viewer">Viewer</option>
                 </select>
               </label>
-              <Button type="submit" disabled={pending || !memberId}>
+              <ActionButton type="submit" busy={pending} disabled={!memberId}>
                 Add person
-              </Button>
+              </ActionButton>
             </form>
           ) : null}
         </div>

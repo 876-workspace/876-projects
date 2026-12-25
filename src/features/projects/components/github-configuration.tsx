@@ -7,7 +7,8 @@ import {
 } from '@876/projects/external-work-items'
 import { client } from '@/lib/client'
 import { NativeSelect } from '@/design-system/forms/native-select'
-import { Button } from '@/design-system/primitives/button'
+import { useDraftGuard } from '@/design-system/adaptive/form/use-draft-guard'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Input } from '@/design-system/forms/input'
 import { Textarea } from '@/design-system/forms/textarea'
 
@@ -49,6 +50,25 @@ export function GitHubConfiguration({
   const [remoteId, setRemoteId] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  // What each part of the page holds that has not been sent.
+  const settingsDraft = JSON.stringify([
+    policy,
+    primary,
+    allowMerge,
+    requireVerification,
+    mappings,
+    labels,
+  ])
+  const connectionDraft = JSON.stringify([installation, remoteId])
+  const [savedSettings, setSavedSettings] = useState(settingsDraft)
+  const [savedConnection, setSavedConnection] = useState(connectionDraft)
+  const [savedAssociation, setSavedAssociation] = useState('')
+  const unsaved = useDraftGuard(
+    settingsDraft !== savedSettings ||
+      connectionDraft !== savedConnection ||
+      associatedRepository !== savedAssociation ||
+      newRepositoryName !== ''
+  )
   async function save() {
     const labelMappings: Record<string, string> = {}
     for (const line of labels.split('\n').filter((value) => value.trim())) {
@@ -80,7 +100,10 @@ export function GitHubConfiguration({
         parsed.data
       )
       setMessage(result.error?.message ?? 'GitHub publication settings saved.')
-      if (!result.error) router.refresh()
+      if (!result.error) {
+        setSavedSettings(settingsDraft)
+        router.refresh()
+      }
     } catch {
       setMessage('Configuration could not be saved. Please retry.')
     } finally {
@@ -97,7 +120,10 @@ export function GitHubConfiguration({
       setMessage(
         result.error?.message ?? 'Repository connected through the GitHub App.'
       )
-      if (!result.error) router.refresh()
+      if (!result.error) {
+        setSavedConnection(connectionDraft)
+        router.refresh()
+      }
     } catch {
       setMessage('Configuration could not be saved. Please retry.')
     } finally {
@@ -114,7 +140,10 @@ export function GitHubConfiguration({
       setMessage(
         result.error?.message ?? 'Repository associated with this project.'
       )
-      if (!result.error) router.refresh()
+      if (!result.error) {
+        setSavedAssociation(associatedRepository)
+        router.refresh()
+      }
     } catch {
       setMessage('Repository association could not be saved. Please retry.')
     } finally {
@@ -134,6 +163,7 @@ export function GitHubConfiguration({
       )
       if (!result.error) {
         setAssociatedRepository(result.data.id)
+        setSavedAssociation(result.data.id)
         setNewRepositoryName('')
         router.refresh()
       }
@@ -145,6 +175,7 @@ export function GitHubConfiguration({
   }
   return (
     <div className="flex max-w-2xl flex-col gap-6">
+      {unsaved.prompt}
       {message && <p role="status">{message}</p>}
       <fieldset
         disabled={!canEdit || busy}
@@ -170,12 +201,13 @@ export function GitHubConfiguration({
               ))}
           </NativeSelect>
         </label>
-        <Button
+        <ActionButton
+          busy={busy}
           disabled={!associatedRepository}
           onClick={() => void associate()}
         >
           Associate repository
-        </Button>
+        </ActionButton>
         <label className="text-small grid gap-1.5">
           New repository name
           <Input
@@ -191,13 +223,14 @@ export function GitHubConfiguration({
             onChange={(event) => setDefaultBranch(event.target.value)}
           />
         </label>
-        <Button
+        <ActionButton
+          busy={busy}
           disabled={!newRepositoryName.trim() || !defaultBranch.trim()}
           variant="secondary"
           onClick={() => void registerRepository()}
         >
           Register repository
-        </Button>
+        </ActionButton>
         <p className="text-fg-muted text-sm">
           This registers an existing repository in Projects. It does not create
           a GitHub repository.
@@ -295,7 +328,9 @@ export function GitHubConfiguration({
           exposed.
         </p>
         <div>
-          <Button onClick={() => void save()}>Save settings</Button>
+          <ActionButton busy={busy} onClick={() => void save()}>
+            Save settings
+          </ActionButton>
         </div>
       </fieldset>
       <fieldset
@@ -343,7 +378,8 @@ export function GitHubConfiguration({
             onChange={(event) => setRemoteId(event.target.value)}
           />
         </label>
-        <Button
+        <ActionButton
+          busy={busy}
           disabled={
             !repository ||
             !/^\d+$/.test(installation) ||
@@ -352,7 +388,7 @@ export function GitHubConfiguration({
           onClick={() => void connect()}
         >
           Connect repository
-        </Button>
+        </ActionButton>
       </fieldset>
     </div>
   )

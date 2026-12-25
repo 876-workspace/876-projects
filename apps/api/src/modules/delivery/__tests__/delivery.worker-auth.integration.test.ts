@@ -15,6 +15,17 @@ vi.mock('../../../platform/team-identity.js', async (importOriginal) => ({
     typeof import('../../../platform/team-identity.js')
   >()),
   resolveTeamFlags: async () => new Set(),
+  loadCoreTeamPeople: async () => [
+    {
+      membershipId: 'mem_launcher',
+      userId: 'usr_launcher',
+      organizationRole: 'staff',
+      status: 'active',
+      memberType: 'member',
+      projectsAccess: true,
+      permissions: ['projects.view', 'projects.edit'],
+    },
+  ],
 }))
 
 describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
@@ -29,8 +40,11 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       executionId = `agex_${suffix}`
     const outsideProjectId = `prj_outside_${suffix}`
     const otherIssueId = `iss_other_${suffix}`
-    const goalId = `goal_${suffix}`
-    const outsideGoalId = `goal_outside_${suffix}`
+    const goalId = `ms_${suffix}`
+    const outsideGoalId = `ms_outside_${suffix}`
+    // A Run a person launched: an extra grant reaches as far as they can write.
+    const launchedRunId = `imprun_launched_${suffix}`
+    const launchedExecutionId = `agex_launched_${suffix}`
     const decisionId = `dec_${suffix}`
     const parentExecutionId = `agex_parent_${suffix}`
     let planId: string
@@ -100,6 +114,35 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           runId,
           role: 'implementer',
           parentExecutionId,
+          harnessKey: 'codex',
+          status: 'running',
+          startedAt: at,
+          createdAt: at,
+          updatedAt: at,
+        },
+      })
+      await prisma.run.create({
+        data: {
+          id: launchedRunId,
+          tenantId,
+          projectId,
+          issueId,
+          number: 2,
+          title: 'Launched run',
+          targets: [],
+          status: 'implementing',
+          executionPattern: 'direct',
+          createdByUserId: 'usr_launcher',
+          createdAt: at,
+          updatedAt: at,
+        },
+      })
+      await prisma.execution.create({
+        data: {
+          id: launchedExecutionId,
+          tenantId,
+          runId: launchedRunId,
+          role: 'implementer',
           harnessKey: 'codex',
           status: 'running',
           startedAt: at,
@@ -253,9 +296,11 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     it.each(['issue', 'goal'] as const)(
       'renames a project %s with additional authority',
       async (resource) => {
-        const issued = await issueDelegationToken(organizationId, executionId, {
-          additionalCapabilities: ['issue.update', 'goal.manage'],
-        })
+        const issued = await issueDelegationToken(
+          organizationId,
+          launchedExecutionId,
+          { additionalCapabilities: ['issue.update', 'goal.manage'] }
+        )
         if (issued.error) throw new Error(issued.error.message)
         const [path, field] =
           resource === 'issue'

@@ -12,5 +12,6 @@ Some tests on `chore/projects-release-merge` fail for reasons older than the wor
 | Phase | Name | Brief |
 | --- | --- | --- |
 | 1 | Inactivity test of eight76 wait | `briefs/01-wait-inactivity-test.md` |
+| 2 | Delivery database suite | `briefs/02-delivery-database-suite.md` |
 
 Tests that the full run finds later get their own Brief here.

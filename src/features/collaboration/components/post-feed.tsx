@@ -36,6 +36,7 @@ import { PostReplyBody } from './post-body.js'
 import { createReferenceResolver } from '@/lib/client/references'
 import { ReactionBar } from './reaction-bar.js'
 import { PostComposer } from './post-composer.js'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { PageHeader, PageTitle } from '@/design-system/layout/page'
 import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
@@ -224,11 +225,11 @@ function PostActions({
       <div className="bg-popover absolute right-0 z-10 flex min-w-48 flex-col rounded-md border p-2 shadow-sm">
         {(['pinned', 'locked', 'clientVisible', 'delete'] as const).map(
           (flag) => (
-            <Button
+            <ActionButton
               key={flag}
               type="button"
               variant="ghost"
-              disabled={pending}
+              busy={pending}
               onClick={() => update(flag)}
             >
               {flag === 'pinned'
@@ -244,7 +245,7 @@ function PostActions({
                       ? 'Hide from clients'
                       : 'Make client visible'
                     : 'Delete post'}
-            </Button>
+            </ActionButton>
           )
         )}
         {error ? <p role="alert">{error}</p> : null}
@@ -494,8 +495,8 @@ export function PostFeed({
       )}
       {error ? <p role="alert">{error}</p> : null}
       {page.has_more ? (
-        <Button variant="ghost" disabled={loading} onClick={loadMore}>
-          {loading ? 'Loading…' : 'Load more'}
+        <Button variant="ghost" loading={loading} onClick={loadMore}>
+          Load more
         </Button>
       ) : null}
       {composer ? (
@@ -642,12 +643,12 @@ export function PostThread({
         ))}
       </section>
       {page.has_more ? (
-        <Button variant="ghost" disabled={loading} onClick={loadMore}>
-          {loading ? 'Loading…' : 'Load more replies'}
+        <Button variant="ghost" loading={loading} onClick={loadMore}>
+          Load more replies
         </Button>
       ) : null}
       {error ? <p role="alert">{error}</p> : null}
-      <div className="bg-background border-line sticky bottom-[calc(var(--projects-mobile-fab-bottom)+0.5rem)] mt-4 border-t py-3 sm:bottom-0">
+      <div className="bg-background border-line compact:bottom-(--console-dock-clearance) sticky bottom-0 mt-4 border-t py-3">
         {root.locked ? (
           <p role="status" className="text-fg-muted text-sm">
             Replies are turned off for this post.

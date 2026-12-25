@@ -6,7 +6,9 @@ import type { TeamHierarchyPreview } from '@876/projects/teams'
 import { request } from '@/lib/client/request'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
+import { RecordSelect } from '@/features/pickers/record-select'
 
 type TeamOption = { id: string; name: string; key: string }
 
@@ -92,31 +94,32 @@ export function TeamHierarchyManager({
             >
               <label className="text-fg text-caption flex min-w-56 flex-col gap-1.5 font-medium">
                 Parent Team
-                <select
-                  className="rounded-control border-line bg-raised text-fg border px-3 py-2"
+                <RecordSelect
+                  kind="team"
                   value={nextParent}
-                  onChange={(event) => {
-                    setNextParent(event.target.value)
+                  onValueChange={(next) => {
+                    setNextParent(next)
                     setPreview(null)
                   }}
-                >
-                  <option value="">Top level</option>
-                  {teams
+                  options={teams
                     .filter((team) => team.id !== teamId)
-                    .map((team) => (
-                      <option key={team.id} value={team.id}>
-                        {team.name} ({team.key})
-                      </option>
-                    ))}
-                </select>
+                    .map((team) => ({
+                      value: team.id,
+                      name: `${team.name} (${team.key})`,
+                    }))}
+                  placeholder="Top level"
+                  clearLabel="Top level"
+                  offers={(id) => id !== teamId}
+                />
               </label>
-              <Button
+              <ActionButton
                 type="submit"
                 variant="secondary"
-                disabled={pending || nextParent === (parentTeamId ?? '')}
+                busy={pending}
+                disabled={nextParent === (parentTeamId ?? '')}
               >
                 Preview change
-              </Button>
+              </ActionButton>
             </form>
             {preview ? (
               <div className="rounded-control border-line bg-filled mt-3 border p-3">
@@ -135,9 +138,9 @@ export function TeamHierarchyManager({
                   {preview.membershipEffects.ineligibleMemberships}.
                 </p>
                 <div className="mt-3 flex gap-2">
-                  <Button
+                  <ActionButton
                     type="button"
-                    disabled={pending}
+                    busy={pending}
                     onClick={async () => {
                       const result = await call(`${base}/parent`, 'PUT', {
                         parentTeamId: previewParent,
@@ -150,7 +153,7 @@ export function TeamHierarchyManager({
                     }}
                   >
                     Apply hierarchy change
-                  </Button>
+                  </ActionButton>
                   <Button
                     type="button"
                     variant="ghost"

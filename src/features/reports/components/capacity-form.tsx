@@ -22,9 +22,10 @@ import {
   CardTitle,
 } from '@/design-system/data/card'
 import { FormRow } from '@/design-system/forms/form-row'
-import { NativeSelect } from '@/design-system/forms/native-select'
 import { Input } from '@/design-system/forms/input'
 import { Button } from '@/design-system/primitives/button'
+import { RecordSelect } from '@/features/pickers/record-select'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type Props =
   | { mode: 'create'; members: CapacityMemberOption[]; capacity?: never }
@@ -55,6 +56,7 @@ function todayInput(): string {
 }
 
 export function CapacityForm(props: Props) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const editing = props.mode === 'edit'
   const record = props.mode === 'edit' ? props.capacity : null
@@ -141,15 +143,18 @@ export function CapacityForm(props: Props) {
       return
     }
 
+    unsaved.markClean()
     router.push('/settings/capacity')
   }
 
   return (
     <form
+      {...unsaved.formProps}
       onSubmit={onSubmit}
       className="flex max-w-3xl flex-col gap-5"
       aria-label={editing ? 'Edit capacity' : 'New capacity'}
     >
+      {unsaved.prompt}
       {error ? (
         <Callout
           tone="negative"
@@ -175,19 +180,17 @@ export function CapacityForm(props: Props) {
             </FormRow>
           ) : (
             <FormRow label="Member" htmlFor="capacity-member" required>
-              <NativeSelect
+              <RecordSelect
+                kind="person"
                 id="capacity-member"
                 value={userId}
-                onChange={(event) => setUserId(event.target.value)}
-                className="w-full"
-              >
-                <option value="">Choose a member</option>
-                {members.map((member) => (
-                  <option key={member.id} value={member.id}>
-                    {member.label}
-                  </option>
-                ))}
-              </NativeSelect>
+                onValueChange={(next) => setUserId(next)}
+                options={members.map((item) => ({
+                  value: item.id,
+                  name: item.label,
+                }))}
+                placeholder="Choose a member"
+              />
             </FormRow>
           )}
 
@@ -224,13 +227,13 @@ export function CapacityForm(props: Props) {
             <Button
               type="button"
               variant="secondary"
-              onClick={() => router.back()}
+              onClick={() => unsaved.requestLeave(() => router.back())}
               disabled={pending}
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={pending}>
-              {pending ? 'Saving…' : editing ? 'Save' : 'Add'}
+            <Button type="submit" loading={pending}>
+              {editing ? 'Save' : 'Add'}
             </Button>
           </div>
         </CardContent>

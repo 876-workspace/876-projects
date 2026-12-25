@@ -212,7 +212,7 @@ describe('IssueComments', () => {
     expect(screen.queryByText('Comment not added')).toBeNull()
   })
 
-  it('submit, while pending, disables the Comment button', () => {
+  it('submit, while pending, shows the Comment button busy', () => {
     let resolveCreate!: (value: CreateCommentResult) => void
     const pendingResult = new Promise<CreateCommentResult>((resolve) => {
       resolveCreate = resolve
@@ -226,9 +226,9 @@ describe('IssueComments', () => {
     fireEvent.change(composer(), { target: { value: 'Sending now.' } })
     fireEvent.click(commentButton())
 
-    expect(
-      screen.getByRole('button', { name: 'Adding comment…' })
-    ).toBeDisabled()
+    expect(commentButton()).toHaveAttribute('aria-busy', 'true')
+    fireEvent.click(commentButton())
+    expect(onCreateComment).toHaveBeenCalledTimes(1)
 
     resolveCreate({
       data: makeComment({ id: 'comment_reply_7', body: 'Sending now.' }),

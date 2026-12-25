@@ -232,8 +232,6 @@
     env(safe-area-inset-top, 0px) + var(--console-safe-top-extra)
   );
   --console-phone-bar-top: calc(var(--console-safe-top) + 4px);
-  /* Width the floating actions capsule covers at the right of the title row. */
-  --console-topbar-float-reserve: 128px;
   /* Width the desktop usage ring and timer cover at the right of the title row. */
   --console-header-float-reserve: 40px;
   --console-header-float-reserve-timer: 160px;

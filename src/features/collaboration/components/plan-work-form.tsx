@@ -11,6 +11,11 @@ import { NativeSelect } from '@/design-system/forms/native-select'
 import { Textarea } from '@/design-system/forms/textarea'
 import { Input } from '@/design-system/forms/input'
 import { Button } from '@/design-system/primitives/button'
+import {
+  RecordFormSelect,
+  RecordSelect,
+} from '@/features/pickers/record-select'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type WorkAction =
   'link-issue' | 'link-goal' | 'create-issues' | 'create-goal' | 'plan'
@@ -51,6 +56,7 @@ export function PlanWorkForm({
   workItemTypes?: WorkItemTypeOption[]
   goalOwnerField: ReactNode
 }) {
+  const unsaved = useUnsavedChanges()
   const goalNoun = GOAL_SINGULAR
   const goalLower = GOAL_LOWER
   const router = useRouter()
@@ -196,6 +202,7 @@ export function PlanWorkForm({
       return
     }
     setPlan(result.data)
+    unsaved.markClean()
     router.push(
       `/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(plan.id)}`
     )
@@ -205,7 +212,12 @@ export function PlanWorkForm({
     .filter((link) => link.targetType === 'issue')
     .map((link) => link.targetId)
   return (
-    <form onSubmit={submit} className="flex max-w-2xl flex-col gap-5">
+    <form
+      {...unsaved.formProps}
+      onSubmit={submit}
+      className="flex max-w-2xl flex-col gap-5"
+    >
+      {unsaved.prompt}
       {error ? (
         <Callout tone="negative" role="alert" label="The work was not saved">
           {error.message}
@@ -284,20 +296,18 @@ export function PlanWorkForm({
             >
               {goalNoun}
             </label>
-            <NativeSelect
+            <RecordSelect
+              kind="goal"
               id="work-goal"
               value={hierarchyGoal}
-              onChange={(event) => setHierarchyGoal(event.target.value)}
-              className="w-full"
-            >
-              <option value="">Plan default</option>
-              <option value={NO_GOAL_VALUE}>No {goalNoun}</option>
-              {goals.map((goal) => (
-                <option key={goal.id} value={goal.id}>
-                  {goal.label}
-                </option>
-              ))}
-            </NativeSelect>
+              onValueChange={(next) => setHierarchyGoal(next)}
+              options={[
+                { value: NO_GOAL_VALUE, name: `No ${goalNoun}` },
+                ...goals.map((goal) => ({ value: goal.id, name: goal.label })),
+              ]}
+              placeholder="Plan default"
+              clearLabel="Plan default"
+            />
             <p className="text-fg-muted text-caption mt-1">
               {planGoalIds.length === 1
                 ? `Preselected from this Plan’s single linked ${goalLower}.`
@@ -404,24 +414,22 @@ export function PlanWorkForm({
           >
             Goal
           </label>
-          <NativeSelect
+          <RecordFormSelect
+            kind="goal"
             id="work-target"
             name="targetId"
             required
-            className="w-full"
-          >
-            <option value="">Choose…</option>
-            {goals.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </NativeSelect>
+            options={goals.map((goal) => ({
+              value: goal.id,
+              name: goal.label,
+            }))}
+            placeholder="Choose…"
+          />
         </div>
       )}
       <div>
-        <Button type="submit" disabled={pending}>
-          {pending ? 'Saving…' : 'Save work'}
+        <Button type="submit" loading={pending}>
+          Save work
         </Button>
       </div>
     </form>

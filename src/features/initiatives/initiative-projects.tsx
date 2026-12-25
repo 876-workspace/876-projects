@@ -1,10 +1,17 @@
 'use client'
 
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import type { InitiativeProject } from '@876/projects/contracts'
 
+import { Folder } from '@/components/ui/icons'
+import { useActionCommands } from '@/design-system/adaptive/actions/action-commands'
+import type { PageAction } from '@/design-system/adaptive/actions/types'
+import { CollectionEditor } from '@/design-system/adaptive/collection-section/collection-editor'
+import {
+  CollectionRow,
+  CollectionSection,
+} from '@/design-system/adaptive/collection-section/collection-section'
 import { Badge } from '@/design-system/primitives/badge'
 import {
   projectHealthTone,
@@ -17,9 +24,9 @@ import {
 import { formatDate } from '@/features/projects/format-date'
 import { request } from '@/lib/client/request'
 import { Callout } from '@/design-system/data/callout'
-import { Button } from '@/design-system/primitives/button'
-import { NativeSelect } from '@/design-system/forms/native-select'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Input } from '@/design-system/forms/input'
+import { RecordSelect } from '@/features/pickers/record-select'
 
 type Option = { value: string; label: string }
 
@@ -38,6 +45,7 @@ export function InitiativeProjects({
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [attachId, setAttachId] = useState('')
+  const [attaching, setAttaching] = useState(false)
   const [newName, setNewName] = useState('')
   const base = `/api/initiatives/${encodeURIComponent(initiativeId)}/projects`
 
@@ -58,6 +66,18 @@ export function InitiativeProjects({
     return true
   }
 
+  async function attach() {
+    // The editor keeps what was chosen and shows why it was not attached.
+    if (!attachId) throw new Error('Choose a Project.')
+    const result = await request(base, {
+      method: 'POST',
+      body: JSON.stringify({ projectId: attachId }),
+    })
+    if (result.error) throw new Error(result.error.message)
+    setAttachId('')
+    router.refresh()
+  }
+
   function move(index: number, delta: -1 | 1) {
     const ids = links.map((link) => link.projectId)
     const target = index + delta
@@ -66,130 +86,106 @@ export function InitiativeProjects({
     void run(`${base}/order`, 'PUT', { projectIds: ids })
   }
 
+  useActionCommands({
+    'initiative-projects.move-up': (args) => move(Number(args), -1),
+    'initiative-projects.move-down': (args) => move(Number(args), 1),
+    'initiative-projects.detach': (args) =>
+      void run(`${base}/${encodeURIComponent(String(args))}`, 'DELETE'),
+  })
+
+  function rowActions(link: InitiativeProject, index: number): PageAction[] {
+    if (!canEdit) return []
+    const row = { kind: 'command', placement: 'overflow' } as const
+    return [
+      {
+        ...row,
+        id: 'up',
+        label: 'Move up',
+        command: 'initiative-projects.move-up',
+        args: index,
+        disabled: pending || index === 0,
+      },
+      {
+        ...row,
+        id: 'down',
+        label: 'Move down',
+        command: 'initiative-projects.move-down',
+        args: index,
+        disabled: pending || index === links.length - 1,
+      },
+      {
+        ...row,
+        id: 'detach',
+        label: 'Detach',
+        tone: 'destructive',
+        command: 'initiative-projects.detach',
+        args: link.projectId,
+        disabled: pending,
+      },
+    ]
+  }
+
   return (
-    <section aria-label="Projects" className="flex flex-col gap-3">
-      <h2 className="text-fg text-small font-semibold">Projects</h2>
+    <div className="flex flex-col gap-3">
       {error ? (
         <Callout tone="negative" role="alert" label="Projects not changed">
           {error}
         </Callout>
       ) : null}
-      {links.length === 0 ? (
-        <p className="text-fg-muted text-small">
-          No Projects are attached yet.
-        </p>
-      ) : (
-        <ol className="divide-line divide-y">
-          {links.map((link, index) => (
-            <li
-              key={link.id}
-              className="flex flex-wrap items-center gap-3 py-2"
-            >
-              <span className="min-w-0 flex-1">
-                <Link
-                  href={`/projects/${link.projectId}`}
-                  className="text-fg text-small font-medium hover:underline"
-                >
-                  {link.project.name}
-                </Link>
-                <span className="text-fg-muted text-caption block">
-                  {link.project.key}
-                  {link.project.targetDate
-                    ? ` · Target ${formatDate(link.project.targetDate)}`
-                    : ''}
-                </span>
-              </span>
-              <Badge tone={projectStatusTone(link.project.status as never)}>
-                {formatProjectStatus(link.project.status as never)}
-              </Badge>
-              <Badge tone={projectHealthTone(link.project.health as never)}>
-                {formatProjectHealth(link.project.health as never)}
-              </Badge>
-              {canEdit ? (
-                <span className="flex gap-1">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    aria-label={`Move ${link.project.name} up`}
-                    disabled={pending || index === 0}
-                    onClick={() => move(index, -1)}
-                    className="min-h-11 min-w-11"
-                  >
-                    Up
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    aria-label={`Move ${link.project.name} down`}
-                    disabled={pending || index === links.length - 1}
-                    onClick={() => move(index, 1)}
-                    className="min-h-11 min-w-11"
-                  >
-                    Down
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    aria-label={`Detach ${link.project.name}`}
-                    disabled={pending}
-                    onClick={() =>
-                      void run(
-                        `${base}/${encodeURIComponent(link.projectId)}`,
-                        'DELETE'
-                      )
-                    }
-                    className="min-h-11"
-                  >
-                    Detach
-                  </Button>
-                </span>
-              ) : null}
-            </li>
-          ))}
-        </ol>
-      )}
+      <CollectionSection
+        title="Projects"
+        items={links}
+        emptyTitle="No Projects are attached yet."
+        emptyIcon={<Folder aria-hidden="true" />}
+        addLabel="Attach a Project"
+        readOnly={!canEdit}
+        onAdd={() => setAttaching(true)}
+        renderRow={(link, index) => (
+          <CollectionRow
+            key={link.id}
+            href={`/projects/${link.projectId}`}
+            title={link.project.name}
+            subtitle={
+              link.project.targetDate
+                ? `${link.project.key} · Target ${formatDate(link.project.targetDate)}`
+                : link.project.key
+            }
+            badge={
+              <>
+                <Badge tone={projectStatusTone(link.project.status as never)}>
+                  {formatProjectStatus(link.project.status as never)}
+                </Badge>
+                <Badge tone={projectHealthTone(link.project.health as never)}>
+                  {formatProjectHealth(link.project.health as never)}
+                </Badge>
+              </>
+            }
+            actions={rowActions(link, index)}
+          />
+        )}
+      />
       {canEdit ? (
         <div className="flex flex-col gap-3">
-          <form
-            className="flex flex-wrap items-end gap-2"
-            onSubmit={async (event) => {
-              event.preventDefault()
-              if (
-                attachId &&
-                (await run(base, 'POST', { projectId: attachId }))
-              )
-                setAttachId('')
-            }}
+          <CollectionEditor
+            id={`initiative-projects.attach.${initiativeId}`}
+            open={attaching}
+            onOpenChange={setAttaching}
+            title="Attach a Project"
+            onSave={attach}
           >
-            <label
-              htmlFor="attach-project-select"
-              className="flex flex-col gap-1"
-            >
-              <span className="text-fg-muted text-caption">
-                Attach a Project
-              </span>
-              <NativeSelect
-                id="attach-project-select"
-                aria-label="Attach a Project"
-                value={attachId}
-                onChange={(e) => setAttachId(e.target.value)}
-              >
-                <option value="">Choose a Project</option>
-                {attachable.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </NativeSelect>
-            </label>
-            <Button
-              type="submit"
-              disabled={pending || !attachId}
-              className="min-h-11"
-            >
-              Attach
-            </Button>
-          </form>
+            <RecordSelect
+              kind="project"
+              aria-label="Attach a Project"
+              value={attachId}
+              onValueChange={(next) => setAttachId(next)}
+              options={attachable.map((item) => ({
+                value: item.value,
+                name: item.label,
+              }))}
+              placeholder="Choose a Project"
+              offers={(id) => !links.some((link) => link.projectId === id)}
+            />
+          </CollectionEditor>
           <form
             className="flex flex-wrap items-end gap-2"
             onSubmit={async (event) => {
@@ -213,16 +209,17 @@ export function InitiativeProjects({
                 onChange={(e) => setNewName(e.target.value)}
               />
             </label>
-            <Button
+            <ActionButton
               type="submit"
-              disabled={pending || !newName.trim()}
+              busy={pending}
+              disabled={!newName.trim()}
               className="min-h-11"
             >
               Create Project
-            </Button>
+            </ActionButton>
           </form>
         </div>
       ) : null}
-    </section>
+    </div>
   )
 }

@@ -12,7 +12,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/design-system/overlays/dialog'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export type SaveReportValues = {
   name: string
@@ -34,6 +36,7 @@ export function SaveReportDialog({
   /** Resolves to the message to show, or `null` when saved. */
   onSubmit: (values: SaveReportValues) => Promise<string | null>
 }) {
+  const unsaved = useUnsavedChanges()
   const [name, setName] = useState(initial?.name ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [visibility, setVisibility] = useState(
@@ -54,16 +57,30 @@ export function SaveReportDialog({
     })
     setBusy(false)
     if (failure) setError(failure)
-    else onClose()
+    else {
+      unsaved.markClean()
+      onClose()
+    }
   }
 
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        // Closing drops what was typed, so a changed form asks first.
+        if (!open) unsaved.requestLeave(onClose)
+      }}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        <form className="flex flex-col gap-4" onSubmit={submit}>
+        <form
+          {...unsaved.formProps}
+          className="flex flex-col gap-4"
+          onSubmit={submit}
+        >
+          {unsaved.prompt}
           <label className="text-fg text-small flex flex-col gap-1.5 font-medium">
             Name
             <Input
@@ -112,9 +129,9 @@ export function SaveReportDialog({
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={busy}>
+            <ActionButton type="submit" busy={busy}>
               Save report
-            </Button>
+            </ActionButton>
           </DialogFooter>
         </form>
       </DialogContent>

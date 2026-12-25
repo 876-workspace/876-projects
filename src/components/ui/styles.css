@@ -6,6 +6,24 @@
 @source './components';
 @source './auth';
 
+/* The loading ring (`Spinner`). With reduced motion it fades instead of turning. */
+@theme {
+  --animate-ring: ring-turn 0.7s linear infinite;
+  --animate-ring-fade: ring-fade 1.6s ease-in-out infinite;
+
+  @keyframes ring-turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes ring-fade {
+    50% {
+      opacity: 0.35;
+    }
+  }
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -535,33 +553,6 @@
     var(--color-error) 10%,
     var(--auth-card-surface)
   );
-}
-
-#auth-page .auth-spinner {
-  display: inline-block;
-  width: 1.25rem;
-  height: 1.25rem;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 999px;
-  animation: auth-spin 0.6s linear infinite;
-}
-
-#auth-page .auth-spinner-sm {
-  width: 1rem;
-  height: 1rem;
-}
-
-#auth-page .auth-spinner-xs {
-  width: 0.85rem;
-  height: 0.85rem;
-  border-width: 1.5px;
-}
-
-@keyframes auth-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 @keyframes auth-notice-in {

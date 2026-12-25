@@ -15,6 +15,7 @@ import { formatDateTime } from '@/features/projects/format-date'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Button } from '@/design-system/primitives/button'
 import { Callout } from '@/design-system/data/callout'
+import { Spinner } from '@/components/ui/components/spinner'
 
 function ArtifactReader({
   page,
@@ -85,9 +86,14 @@ function ArtifactReader({
         <p className="text-fg-muted text-caption mb-4">
           {documentKindLabel(page.kind)} · Updated{' '}
           {formatDateTime(page.updatedAt)} ·{' '}
-          {detail
-            ? formatDocumentCount(detail.currentRevision, 'revision')
-            : 'Loading revision'}
+          {detail ? (
+            formatDocumentCount(detail.currentRevision, 'revision')
+          ) : (
+            <>
+              <Spinner decorative className="mr-1.5 inline size-3" />
+              Loading revision
+            </>
+          )}
         </p>
         {detail ? (
           <div className="text-fg-muted text-caption mb-4">
@@ -111,8 +117,8 @@ function ArtifactReader({
         {detail ? (
           <Markdown content={normalizeDocumentNewlines(detail.page.body)} />
         ) : !error ? (
-          <p role="status" className="text-fg-muted text-small">
-            Loading document…
+          <p className="text-fg-muted text-small">
+            <Spinner aria-label="Loading document" />
           </p>
         ) : null}
       </CardContent>
@@ -280,8 +286,8 @@ export function DeliveryArtifactStrip({
         </Callout>
       ) : null}
       {more ? (
-        <Button variant="ghost" size="sm" disabled={loading} onClick={loadMore}>
-          {loading ? 'Loading documents…' : 'Load more documents'}
+        <Button variant="ghost" size="sm" loading={loading} onClick={loadMore}>
+          Load more documents
         </Button>
       ) : null}
     </div>

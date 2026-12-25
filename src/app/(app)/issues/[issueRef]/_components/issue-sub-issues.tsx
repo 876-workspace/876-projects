@@ -7,6 +7,7 @@ import type { Issue } from '@876/projects/contracts'
 
 import { toast } from '@/components/ui/components/sonner'
 import { issuesClient } from '@/lib/client'
+import { ActionButton } from '@/design-system/primitives/action-button'
 
 function neighboursAfterMove(
   subIssues: readonly Issue[],
@@ -220,13 +221,16 @@ export function IssueSubIssues({
               placeholder="Add sub-issue"
               className="border-line bg-surface-1 text-small min-w-0 flex-1 rounded border px-2 py-1"
             />
-            <button
+            <ActionButton
+              variant={null}
+              size={null}
+              busy={pending}
               type="submit"
-              disabled={pending || !title.trim()}
+              disabled={!title.trim()}
               className="text-info text-small disabled:opacity-50"
             >
               Add sub-issue
-            </button>
+            </ActionButton>
           </form>
           <button
             type="button"
@@ -254,14 +258,17 @@ export function IssueSubIssues({
                   <li key={`${index}-${value}`}>{value}</li>
                 ))}
               </ul>
-              <button
+              <ActionButton
+                variant={null}
+                size={null}
+                busy={pending}
                 type="button"
-                disabled={pending || titles.length < 1 || titles.length > 50}
+                disabled={titles.length < 1 || titles.length > 50}
                 onClick={() => void create(titles)}
                 className="text-info text-small disabled:opacity-50"
               >
                 Create {titles.length} sub-issues
-              </button>
+              </ActionButton>
             </div>
           ) : null}
         </>

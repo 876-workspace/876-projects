@@ -4,6 +4,7 @@ import { useState } from 'react'
 import type { CleanupItem, FleetStatus, Machine } from '@876/projects/contracts'
 import { formatRelativeTime } from '@/features/agents/polling/relative-time'
 import { FleetBadge } from './fleet-badge'
+import { Button } from '@/design-system/primitives/button'
 
 type Proposals =
   | { kind: 'idle' }
@@ -87,16 +88,17 @@ export function MachineCleanup({
           </ul>
         ) : (
           <div className="flex items-center gap-3">
-            <button
+            <Button
+              variant={null}
+              size={null}
+              loading={proposals.kind === 'loading'}
               type="button"
               onClick={loadProposals}
-              disabled={proposals.kind === 'loading'}
+
               className="border-line text-fg hover:bg-filled focus-visible:outline-info min-h-11 rounded-lg border px-3 text-xs focus-visible:outline-2"
             >
-              {proposals.kind === 'loading'
-                ? 'Loading proposals…'
-                : `Show ${cleanup.proposals} proposed ${cleanup.proposals === 1 ? 'cleanup' : 'cleanups'}`}
-            </button>
+              {`Show ${cleanup.proposals} proposed ${cleanup.proposals === 1 ? 'cleanup' : 'cleanups'}`}
+            </Button>
             {proposals.kind === 'error' ? (
               <span role="status" className="text-bad text-xs">
                 Proposals could not be loaded.

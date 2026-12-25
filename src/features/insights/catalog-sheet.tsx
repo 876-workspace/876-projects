@@ -3,7 +3,6 @@
 import { useState, type ReactNode } from 'react'
 import { INSIGHT_CATEGORIES } from '@876/projects/contracts'
 
-import { Input } from '@/design-system/forms/input'
 import {
   Sheet,
   SheetContent,
@@ -14,6 +13,7 @@ import {
 import { Button } from '@/design-system/primitives/button'
 import { INSIGHT_CATALOG } from './catalog'
 import { defaultScope, type ScopeOptions } from './edit'
+import { InlineSearchInput } from '@/design-system/forms/inline-search-input'
 
 export type CatalogEntry = {
   key: string
@@ -94,12 +94,13 @@ export function CatalogSheet({
           </SheetDescription>
         </SheetHeader>
         <div className="flex flex-col gap-4 overflow-y-auto px-5 pt-1 pb-5">
-          <Input
+          <InlineSearchInput
             type="search"
-            aria-label="Search tiles"
+            ariaLabel="Search tiles"
             placeholder="Search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={setQuery}
+            slashShortcut
           />
           {found.length === 0 ? (
             <p className="text-small text-fg-muted">Nothing matches.</p>

@@ -30,6 +30,8 @@ import { Badge } from '@/design-system/primitives/badge'
 import { Button } from '@/design-system/primitives/button'
 
 import { readApiJson } from './release-helpers.js'
+import { Spinner } from '@/components/ui/components/spinner'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type Unit = { id: string; name: string }
 
@@ -52,6 +54,7 @@ export function ReleaseUnitPanel({
   initialStatus: ReleaseUnitStatus | null
   canManageReleases: boolean
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [unit, setUnit] = useState(units[0])
   const [status, setStatus] = useState(initialStatus)
@@ -113,6 +116,7 @@ export function ReleaseUnitPanel({
         return
       }
       setPrepareOpen(false)
+      unsaved.markClean()
       router.refresh()
     } catch {
       setPrepareError('Could not prepare release.')
@@ -153,8 +157,9 @@ export function ReleaseUnitPanel({
           <Dialog
             open={prepareOpen}
             onOpenChange={(open) => {
-              setPrepareOpen(open)
-              if (!open) return
+              if (!open)
+                return unsaved.requestLeave(() => setPrepareOpen(false))
+              setPrepareOpen(true)
               setPrepareError(null)
               setVersion(status?.proposedVersion ?? '')
             }}
@@ -163,7 +168,12 @@ export function ReleaseUnitPanel({
               Prepare release
             </DialogTrigger>
             <DialogContent>
-              <form onSubmit={prepare} className="space-y-4">
+              <form
+                {...unsaved.formProps}
+                onSubmit={prepare}
+                className="space-y-4"
+              >
+                {unsaved.prompt}
                 <DialogHeader>
                   <DialogTitle>
                     {`Prepare ${unit.name} ${status?.proposedVersion ?? ''}`.trim()}
@@ -206,8 +216,8 @@ export function ReleaseUnitPanel({
                   >
                     Cancel
                   </DialogClose>
-                  <Button type="submit" disabled={preparing}>
-                    {preparing ? 'Preparing…' : 'Prepare release'}
+                  <Button type="submit" loading={preparing}>
+                    Prepare release
                   </Button>
                 </DialogFooter>
               </form>
@@ -223,8 +233,8 @@ export function ReleaseUnitPanel({
             </Callout>
           </div>
         ) : loading ? (
-          <p role="status" className="text-fg-muted text-small px-card">
-            Loading changes…
+          <p className="text-fg-muted text-small px-card">
+            <Spinner aria-label="Loading changes" />
           </p>
         ) : pending.length === 0 ? (
           <p className="text-fg-muted text-small px-card">

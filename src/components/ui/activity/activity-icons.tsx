@@ -22,7 +22,6 @@ import {
   ExclamationTriangleIcon,
   EyeIcon,
   KeyIcon,
-  Loader2Icon,
   MinusCircleIcon,
   NoSymbolIcon,
   PaperAirplaneIcon,
@@ -39,6 +38,7 @@ import {
   XCircleIcon,
   type IconComponent,
 } from '../icons'
+import { SpinnerRing } from '../components/spinner'
 import type {
   ActivityEntry,
   ActivityIconKey,
@@ -127,7 +127,7 @@ export const ACTIVITY_STATUS: Readonly<
   completed: { icon: CheckCircleIcon, tone: 'success', label: 'Completed' },
   failed: { icon: XCircleIcon, tone: 'danger', label: 'Failed' },
   running: {
-    icon: Loader2Icon,
+    icon: SpinnerRing,
     tone: 'info',
     label: 'Running',
   },

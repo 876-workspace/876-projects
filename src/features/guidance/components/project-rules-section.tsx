@@ -110,9 +110,9 @@ export function ProjectRulesSection({
         variant="outline"
         size="sm"
         onClick={() => handlePromote(rule)}
-        disabled={promotingId === rule.id}
+        loading={promotingId === rule.id}
       >
-        {promotingId === rule.id ? 'Promoting…' : 'Promote to shared rule'}
+        Promote to shared rule
       </Button>
     ) : null
 

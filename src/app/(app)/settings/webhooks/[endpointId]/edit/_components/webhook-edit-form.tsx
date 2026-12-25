@@ -19,6 +19,7 @@ import { Label } from '@/design-system/forms/label'
 import { Input } from '@/design-system/forms/input'
 import { Button, buttonVariants } from '@/design-system/primitives/button'
 import Link from 'next/link'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type Props = {
   endpointId: string
@@ -35,6 +36,7 @@ export function WebhookEditForm({
   initialEnabled,
   eventOptions,
 }: Props) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<ClientAppError | null>(null)
@@ -72,6 +74,7 @@ export function WebhookEditForm({
       return
     }
     setSaved(true)
+    unsaved.markClean()
     router.refresh()
   }
 
@@ -97,7 +100,12 @@ export function WebhookEditForm({
 
   return (
     <div className="flex flex-col gap-8">
-      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <form
+        {...unsaved.formProps}
+        onSubmit={onSubmit}
+        className="flex flex-col gap-4"
+      >
+        {unsaved.prompt}
         {error ? (
           <Callout tone="negative" role="alert" label="Endpoint not updated">
             {error.message}
@@ -143,8 +151,8 @@ export function WebhookEditForm({
               Enabled
             </label>
             <div className="flex items-center gap-2">
-              <Button type="submit" disabled={pending}>
-                {pending ? 'Saving…' : 'Save endpoint'}
+              <Button type="submit" loading={pending}>
+                Save endpoint
               </Button>
               <Link
                 href={`/settings/webhooks/${encodeURIComponent(endpointId)}`}
@@ -171,10 +179,10 @@ export function WebhookEditForm({
             <Button
               type="button"
               variant="secondary"
-              disabled={pending}
+              loading={pending}
               onClick={() => void onRotate()}
             >
-              {pending ? 'Rotating…' : 'Rotate secret'}
+              Rotate secret
             </Button>
           </div>
           {rotatedSecret !== null ? (

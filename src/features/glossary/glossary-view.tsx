@@ -8,6 +8,7 @@ import {
   type GlossaryTermEntry,
 } from './glossary-matcher'
 import { Card } from '@/design-system/data/card'
+import { Button } from '@/design-system/primitives/button'
 
 export type GlossaryViewProps = {
   terms: readonly GlossaryTermEntry[]
@@ -429,14 +430,17 @@ export function GlossaryView({
       ) : null}
       {searchTerms === null && hasMore && fetchParams ? (
         <div className="flex justify-center">
-          <button
+          <Button
+            variant={null}
+            size={null}
+            loading={loadingMore}
             type="button"
-            disabled={loadingMore}
+
             onClick={handleLoadMore}
             className="border-line bg-raised text-fg hover:bg-muted rounded-md border px-4 py-1.5 text-sm font-medium disabled:opacity-50"
           >
-            {loadingMore ? 'Loading…' : 'Load more terms'}
-          </button>
+            Load more terms
+          </Button>
         </div>
       ) : null}
     </div>

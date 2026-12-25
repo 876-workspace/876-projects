@@ -52,6 +52,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/design-system/data/table'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export type EngagementDetailViewProps = {
   engagement: EngagementDto
@@ -149,7 +150,7 @@ export function EngagementDetailView({
             further.
           </p>
         ) : (
-          <form
+          <GuardedForm
             action={onTransition}
             data-testid="transition-engagement-form"
             className="flex flex-wrap items-end gap-2 rounded border p-3"
@@ -211,7 +212,7 @@ export function EngagementDetailView({
             <button type="submit" className={PRIMARY_BUTTON_CLASS}>
               Transition status
             </button>
-          </form>
+          </GuardedForm>
         )}
       </section>
 
@@ -287,7 +288,7 @@ export function EngagementDetailView({
           </div>
         )}
 
-        <form
+        <GuardedForm
           action={onLinkProject}
           data-testid="link-engagement-project-form"
           className="flex flex-wrap items-end gap-2 rounded border p-3"
@@ -296,6 +297,7 @@ export function EngagementDetailView({
             Project
             <ProjectSelectField
               projects={unlinkedProjects}
+              excluded={[...linkedProjectIds]}
               name="projectId"
               required
             />
@@ -321,7 +323,7 @@ export function EngagementDetailView({
           <button type="submit" className={PRIMARY_BUTTON_CLASS}>
             Link project
           </button>
-        </form>
+        </GuardedForm>
       </section>
 
       <section
@@ -332,7 +334,7 @@ export function EngagementDetailView({
           Engagement details
         </h3>
 
-        <form
+        <GuardedForm
           action={onUpdate}
           data-testid="edit-engagement-form"
           className="space-y-3 rounded border p-4"
@@ -449,7 +451,7 @@ export function EngagementDetailView({
           <button type="submit" className={PRIMARY_BUTTON_CLASS}>
             Save details
           </button>
-        </form>
+        </GuardedForm>
       </section>
 
       <section
@@ -669,7 +671,7 @@ export function EngagementDetailView({
                   </div>
 
                   {onRequestBaselineApproval && needsApproval ? (
-                    <form
+                    <GuardedForm
                       action={onRequestBaselineApproval}
                       data-testid={`request-baseline-approval-${baseline.id}`}
                       className="flex flex-wrap items-end gap-2 border-t pt-2"
@@ -715,7 +717,7 @@ export function EngagementDetailView({
                       <button type="submit" className={SECONDARY_BUTTON_CLASS}>
                         Request approval
                       </button>
-                    </form>
+                    </GuardedForm>
                   ) : null}
                 </div>
               )
@@ -724,7 +726,7 @@ export function EngagementDetailView({
         )}
 
         {onCreateBaseline ? (
-          <form
+          <GuardedForm
             action={onCreateBaseline}
             data-testid="create-baseline-form"
             className="space-y-3 border-t pt-3"
@@ -785,7 +787,7 @@ export function EngagementDetailView({
             <button type="submit" className={PRIMARY_BUTTON_CLASS}>
               Create scope baseline
             </button>
-          </form>
+          </GuardedForm>
         ) : null}
       </section>
 
@@ -856,7 +858,7 @@ export function EngagementDetailView({
               Create a scope baseline before raising a change order.
             </p>
           ) : (
-            <form
+            <GuardedForm
               action={onCreateChangeOrder}
               data-testid="create-change-order-form"
               className="space-y-3 border-t pt-3"
@@ -914,7 +916,7 @@ export function EngagementDetailView({
               <button type="submit" className={PRIMARY_BUTTON_CLASS}>
                 Create change order
               </button>
-            </form>
+            </GuardedForm>
           )
         ) : null}
       </section>

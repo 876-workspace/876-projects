@@ -27,6 +27,7 @@ import {
 import { GripVertical } from '@/components/ui/icons'
 import { Callout } from '@/design-system/data/callout'
 import { InsightGrid, InsightTile } from '@/design-system/insights'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { insightDefinition } from '@/features/insights/catalog'
 import {
@@ -316,25 +317,25 @@ export function LayoutGrid({
           <Button variant="ghost" disabled={busy} onClick={leave}>
             Cancel
           </Button>
-          <Button
+          <ActionButton
             variant="ghost"
-            disabled={busy}
+            busy={busy}
             onClick={() => send('DELETE')}
           >
             Reset to default
-          </Button>
+          </ActionButton>
           {editor.canSetOrganizationDefault ? (
-            <Button
+            <ActionButton
               variant="outline"
-              disabled={busy}
+              busy={busy}
               onClick={() => send('PUT', 'organization')}
             >
               Save as organization default
-            </Button>
+            </ActionButton>
           ) : null}
-          <Button disabled={busy} onClick={() => send('PUT', 'personal')}>
+          <ActionButton busy={busy} onClick={() => send('PUT', 'personal')}>
             Save
-          </Button>
+          </ActionButton>
         </div>
       ) : null}
       {error ? (

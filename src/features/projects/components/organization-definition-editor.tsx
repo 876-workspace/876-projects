@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
 import { Callout } from '@/design-system/data/callout'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { Input } from '@/design-system/forms/input'
 import { Textarea } from '@/design-system/forms/textarea'
@@ -18,6 +19,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/design-system/overlays/alert-dialog'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type Metadata = {
   name: string
@@ -47,6 +49,7 @@ export function OrganizationDefinitionEditor({
   onSave: (patch: Partial<Metadata>) => Promise<Result>
   onArchive: () => Promise<Result>
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const id = useId()
   const lock = useRef(false)
@@ -73,6 +76,7 @@ export function OrganizationDefinitionEditor({
         return false
       }
       setFeedback(message)
+      unsaved.markClean()
       router.refresh()
       return true
     } catch {
@@ -182,7 +186,7 @@ export function OrganizationDefinitionEditor({
               <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
               <AlertDialogAction
                 variant={archived ? 'default' : 'destructive'}
-                disabled={busy}
+                loading={busy}
                 onClick={async () => {
                   if (
                     await run(onArchive, archived ? 'Restored.' : 'Archived.')
@@ -208,10 +212,12 @@ export function OrganizationDefinitionEditor({
       ) : null}
       {editing ? (
         <form
+          {...unsaved.formProps}
           onSubmit={save}
           aria-label={`Edit ${initial.name}`}
           className="flex min-w-0 flex-col gap-2"
         >
+          {unsaved.prompt}
           <label htmlFor={id + '-name'}>Name</label>
           <Input
             id={id + '-name'}
@@ -272,15 +278,16 @@ export function OrganizationDefinitionEditor({
               Required
             </label>
           ) : null}
-          <Button
+          <ActionButton
             type="submit"
             size="sm"
+            busy={busy}
             disabled={
-              busy || !next.name || !positionValid || !Object.keys(patch).length
+              !next.name || !positionValid || !Object.keys(patch).length
             }
           >
             Save changes
-          </Button>
+          </ActionButton>
         </form>
       ) : null}
     </div>

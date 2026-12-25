@@ -11,6 +11,7 @@ import { Button } from '@/design-system/primitives/button'
 import { Label } from '@/design-system/forms/label'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 function formatResume(pausedUntil: number | null | undefined): string {
   if (!pausedUntil) return 'shortly'
@@ -19,6 +20,7 @@ function formatResume(pausedUntil: number | null | undefined): string {
 
 /** Starts a read-only Linear API import and follows its fetch progress. */
 export function LinearApiImportForm() {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [token, setToken] = useState('')
   const [tokenType, setTokenType] = useState<'api-key' | 'oauth'>('api-key')
@@ -87,6 +89,8 @@ export function LinearApiImportForm() {
     })
     setPending(false)
     setToken('')
+    // A started job holds everything the form asked for.
+    if (result.data) unsaved.markClean()
     if (result.error || !result.data) {
       setError({
         code: result.error?.code ?? 'projects/import-create-failed',
@@ -126,10 +130,10 @@ export function LinearApiImportForm() {
           {paused || (error && !failed) ? (
             <Button
               type="button"
-              disabled={pending}
+              loading={pending}
               onClick={() => void advance(job.id)}
             >
-              {pending ? 'Resuming…' : 'Resume'}
+              Resume
             </Button>
           ) : null}
           {failed ? (
@@ -150,7 +154,12 @@ export function LinearApiImportForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+    <form
+      {...unsaved.formProps}
+      onSubmit={onSubmit}
+      className="flex flex-col gap-4"
+    >
+      {unsaved.prompt}
       {error ? (
         <Callout tone="negative" role="alert" label="Import not started">
           {error.message}
@@ -202,8 +211,8 @@ export function LinearApiImportForm() {
         />
       </div>
       <div>
-        <Button type="submit" disabled={pending}>
-          {pending ? 'Connecting…' : 'Fetch from Linear'}
+        <Button type="submit" loading={pending}>
+          Fetch from Linear
         </Button>
       </div>
     </form>

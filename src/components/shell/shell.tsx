@@ -155,18 +155,20 @@ export async function Shell({
                       <DockHost>
                         <AppShellMain>
                           {/* The phone shell: the top bar and its in-flow
-                            reserve, the dock and More. */}
+                            reserve, the dock and More. On phones the usage
+                            ring and the timer sit in the bar's actions
+                            capsule. */}
                           <FramePhoneShell
                             navigation={navigation}
                             viewer={viewer}
+                            canTrackTime={canTrackTime}
                             settingsEntries={settingsEntries}
                             createActions={createActions}
                             globalAdd={uiFeatures.globalAdd}
                             quickCreateEnabled={canCreateIssue}
                             showSearch={uiFeatures.searchBar}
                           />
-                          {/* After the phone shell, so on a phone it starts
-                            below the top bar's reserve. */}
+                          {/* Medium and expanded only. */}
                           <FrameFloatStrip
                             navigation={navigation}
                             viewer={viewer}

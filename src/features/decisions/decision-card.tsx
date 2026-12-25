@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Badge } from '@/design-system/primitives/badge'
 import { decisionStatusLabel, decisionStatusTone } from './decision-status'
+import { Spinner } from '@/components/ui/components/spinner'
 
 export type ResolvedDecision = {
   id: string
@@ -20,7 +21,12 @@ export type DecisionCardState =
 
 /** The body of a decision hover card. */
 export function DecisionCard({ state }: { state: DecisionCardState }) {
-  if (state.kind === 'loading') return <span>Loading…</span>
+  if (state.kind === 'loading')
+    return (
+      <span>
+        <Spinner />
+      </span>
+    )
   if (state.kind === 'unavailable') return <span>Decision not available.</span>
   const { decision } = state
   return (

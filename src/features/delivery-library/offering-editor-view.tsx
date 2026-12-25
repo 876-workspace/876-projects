@@ -23,6 +23,7 @@ import {
   PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
 } from './shared'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export type OfferingEditorActions = {
   onUpdateOffering: FormAction
@@ -228,7 +229,7 @@ function CapabilityEditor({
               </li>
             ))}
           </ul>
-          <form
+          <GuardedForm
             action={actions.onAddPrice}
             data-testid={`add-price-form-${capability.id}`}
             className="flex flex-wrap items-end gap-2"
@@ -256,7 +257,7 @@ function CapabilityEditor({
             <button type="submit" className={SECONDARY_BUTTON_CLASS}>
               Link Billing item
             </button>
-          </form>
+          </GuardedForm>
         </section>
 
         <section
@@ -375,7 +376,7 @@ export function OfferingEditorView({
         <PageTitle>{offering.name}</PageTitle>
       </PageHeader>
 
-      <form
+      <GuardedForm
         action={actions.onUpdateOffering}
         data-testid="update-offering-form"
         className="grid gap-3 rounded border p-4 sm:grid-cols-2"
@@ -443,7 +444,7 @@ export function OfferingEditorView({
             Save offering
           </button>
         </div>
-      </form>
+      </GuardedForm>
 
       <section className="space-y-3" data-testid="capabilities-section">
         <h2 className="text-sm font-semibold">Capabilities</h2>

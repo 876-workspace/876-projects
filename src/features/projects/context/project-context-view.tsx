@@ -13,10 +13,13 @@ import {
   CheckCircleIcon,
   AlertCircle,
 } from '@/components/ui/icons'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { Input } from '@/design-system/forms/input'
 import { SectionHeader } from '@/components/patterns/section'
 import { Card } from '@/design-system/data/card'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
+import { Spinner } from '@/components/ui/components/spinner'
 
 export type EntityWithDetail = {
   entity: SerializedEntity
@@ -52,6 +55,7 @@ export function ProjectContextView({
   sources,
   canEdit,
 }: ProjectContextViewProps) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [isAdding, setIsAdding] = useState(false)
   const [newKey, setNewKey] = useState('')
@@ -98,6 +102,7 @@ export function ProjectContextView({
       setNewKey('')
       setNewName('')
       setNewSummary('')
+      unsaved.markClean()
       router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -174,9 +179,11 @@ export function ProjectContextView({
       {/* Add Entity Form */}
       {isAdding && (
         <form
+          {...unsaved.formProps}
           onSubmit={handleAddEntity}
           className="border-line bg-raised flex flex-col gap-4 rounded-lg border p-4"
         >
+          {unsaved.prompt}
           <div className="flex items-center justify-between">
             <h3 className="text-fg text-sm font-semibold">
               Add Software Entity
@@ -260,13 +267,14 @@ export function ProjectContextView({
           </div>
 
           <div className="flex items-center gap-2 pt-2">
-            <Button
+            <ActionButton
               type="submit"
               size="sm"
-              disabled={busy || !newKey.trim() || !newName.trim()}
+              busy={busy}
+              disabled={!newKey.trim() || !newName.trim()}
             >
               Save entity
-            </Button>
+            </ActionButton>
             <Button
               type="button"
               variant="ghost"
@@ -525,6 +533,7 @@ function EntityCard({
       </button>
       {expanded && loading && (
         <p className="text-fg-muted text-xs" role="status">
+          <Spinner decorative className="mr-1.5 inline size-3" />
           Loading details
         </p>
       )}
@@ -630,7 +639,11 @@ function EntityCard({
             {detail.links.map((link) => {
               const isLinkConfirmed = link.verificationState === 'confirmed'
               const href = linkHref(projectId, link.subjectType, link.subjectId)
-              const label = recordDisplayName(link.title, 'Record unavailable', link.subjectId)
+              const label = recordDisplayName(
+                link.title,
+                'Record unavailable',
+                link.subjectId
+              )
               return (
                 <span
                   key={link.id}

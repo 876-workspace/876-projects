@@ -7,8 +7,12 @@ import { Badge } from '@/components/ui/components/badge'
 import { Button } from '@/components/ui/components/button'
 import { FormRow } from '@/components/ui/components/form-row'
 import { Input } from '@/components/ui/components/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/components/native-select'
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/components/ui/components/native-select'
 import { SearchableSelect } from '@/components/ui/components/searchable-select'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export const EMPLOYMENT_TYPES = [
   { value: 'full-time', label: 'Full-time' },
@@ -182,6 +186,7 @@ function WorkProfileForm({
   managers: readonly WorkProfileOption[]
   onSave: (value: WorkProfileValue) => Promise<WorkProfileSaveError | null>
 }) {
+  const unsaved = useUnsavedChanges()
   const [draft, setDraft] = useState(value)
   const [error, setError] = useState<WorkProfileSaveError | null>(null)
   const [isPending, startTransition] = useTransition()
@@ -204,16 +209,20 @@ function WorkProfileForm({
 
     setError(null)
     startTransition(async () => {
-      setError(await onSave(draft))
+      const failure = await onSave(draft)
+      if (!failure) unsaved.markClean()
+      setError(failure)
     })
   }
 
   return (
     <form
+      {...unsaved.formProps}
       aria-label="Work profile"
       onSubmit={submit}
       className="ds-card space-y-5 p-5"
     >
+      {unsaved.prompt}
       {error ? <AppError error={error} variant="banner" /> : null}
 
       <FormRow htmlFor="wp-employee-number" label="Employee number">
@@ -324,8 +333,8 @@ function WorkProfileForm({
       </FormRow>
 
       <div className="flex justify-end">
-        <Button type="submit" disabled={isPending}>
-          {isPending ? 'Saving…' : 'Save'}
+        <Button type="submit" loading={isPending}>
+          Save
         </Button>
       </div>
     </form>

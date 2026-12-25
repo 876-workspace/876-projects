@@ -102,10 +102,11 @@ export function LocalInvoiceDraftAction({
         <div className="mt-3 flex flex-wrap gap-2">
           <Button
             type="button"
-            disabled={pending || invoiceId !== null}
+            loading={pending}
+            disabled={invoiceId !== null}
             onClick={createDraft}
           >
-            {pending ? 'Creating draft…' : 'Create invoice draft'}
+            Create invoice draft
           </Button>
           <Link
             href={setupHref}

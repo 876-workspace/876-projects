@@ -1,7 +1,9 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
+import { createElement } from 'react'
 
-import { Briefcase } from '@/components/ui/icons'
+import { Briefcase, Mail, Phone } from '@/components/ui/icons'
+import type { PageAction } from '@/design-system/adaptive/actions/types'
 import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import { CustomerAvatar } from '@/design-system/primitives/customer-avatar'
 import { IconTile } from '@/design-system/primitives/icon-tile'
@@ -23,6 +25,45 @@ import {
   formatEngagementStatus,
   formatEngagementType,
 } from './constants'
+
+/** Built once at module scope: action icons travel through the phone registry. */
+const EMAIL_ICON = createElement(Mail, { 'aria-hidden': true })
+const CALL_ICON = createElement(Phone, { 'aria-hidden': true })
+
+/** Email and Call for the primary contact, where the contact has them. */
+function contactActions(
+  contact:
+    | {
+        email?: string | null
+        mobilePhone?: string | null
+        workPhone?: string | null
+      }
+    | null
+    | undefined
+): PageAction[] {
+  const actions: PageAction[] = []
+  const email = contact?.email?.trim()
+  const phone = contact?.mobilePhone?.trim() || contact?.workPhone?.trim()
+  if (email)
+    actions.push({
+      id: 'customer.email',
+      kind: 'link',
+      href: `mailto:${email}`,
+      label: 'Email',
+      icon: EMAIL_ICON,
+      placement: 'secondary',
+    })
+  if (phone)
+    actions.push({
+      id: 'customer.call',
+      kind: 'link',
+      href: `tel:${phone.replace(/\s+/g, '')}`,
+      label: 'Call',
+      icon: CALL_ICON,
+      placement: 'secondary',
+    })
+  return actions
+}
 
 /** The customer's header, drawn by the Customers layout. */
 export async function CustomerRecordHeader({
@@ -59,6 +100,9 @@ export async function CustomerRecordHeader({
             ? formatContactName(customer.primaryContact)
             : null,
         ]}
+      />
+      <RecordDetail.QuickActions
+        actions={contactActions(customer.primaryContact)}
       />
     </>
   )

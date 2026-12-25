@@ -22,6 +22,7 @@ import type {
   ResourceListFooterInfo,
   ResourceListLoad,
 } from './types'
+import { useSlashFocus } from '@/design-system/forms/use-slash-focus'
 
 const NO_ACTIONS: readonly PageAction[] = []
 
@@ -130,16 +131,6 @@ function Controls({ children }: { children: React.ReactNode }) {
 }
 
 /** True when a key press started in something the user types into. */
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  return (
-    target.isContentEditable ||
-    target.closest(
-      'input, textarea, select, [contenteditable]:not([contenteditable="false"])'
-    ) !== null
-  )
-}
-
 /**
  * The list's search field: the first child of `ResourceList.Controls`, so it
  * leads the header's second row on every list page (D01). It writes `?q=`
@@ -154,19 +145,7 @@ function Search({
   basePath: string
 }) {
   const ref = React.useRef<HTMLDivElement>(null)
-  React.useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== '/' || event.defaultPrevented) return
-      if (event.ctrlKey || event.metaKey || event.altKey) return
-      if (isTypingTarget(event.target)) return
-      const input = ref.current?.querySelector('input')
-      if (!input || input.disabled) return
-      event.preventDefault()
-      input.focus()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [])
+  useSlashFocus(ref)
   return (
     <div ref={ref} data-slot="list-search" className="ds-list-search">
       <React.Suspense>

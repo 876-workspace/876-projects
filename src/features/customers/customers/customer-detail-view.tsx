@@ -35,6 +35,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/design-system/data/table'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export type CustomerDetailViewProps = {
   customer: CustomerDetailDto
@@ -144,7 +145,7 @@ export function CustomerDetailView({
                     </TableCell>
                     <TableCell className="whitespace-normal">
                       <div className="flex flex-wrap items-center justify-end gap-2">
-                        <form
+                        <GuardedForm
                           action={onUpdateLink}
                           data-testid={`update-customer-link-form-${link.id}`}
                           className="flex items-center gap-1.5"
@@ -181,7 +182,7 @@ export function CustomerDetailView({
                           >
                             Update
                           </button>
-                        </form>
+                        </GuardedForm>
                         <form
                           action={onUnlinkProject}
                           data-testid={`unlink-customer-link-form-${link.id}`}
@@ -208,7 +209,7 @@ export function CustomerDetailView({
           </div>
         )}
 
-        <form
+        <GuardedForm
           action={onLinkProject}
           data-testid="link-customer-project-form"
           className="flex flex-wrap items-end gap-2 rounded border p-3"
@@ -217,6 +218,7 @@ export function CustomerDetailView({
             Project
             <ProjectSelectField
               projects={unlinkedProjects}
+              excluded={[...linkedProjectIds]}
               name="projectId"
               required
             />
@@ -245,7 +247,7 @@ export function CustomerDetailView({
           <button type="submit" className={PRIMARY_BUTTON_CLASS}>
             Link project
           </button>
-        </form>
+        </GuardedForm>
       </section>
 
       <section

@@ -1,9 +1,10 @@
 'use client'
 
+import { Spinner } from '@/components/ui/components/spinner'
+import { Button } from '@/design-system/primitives/button'
 import { useEffect, useState } from 'react'
 import { subscriptionsClient } from '@/lib/client/collaboration'
 import { DropdownMenuItem } from '@/design-system/overlays/dropdown-menu'
-import { Button } from '@/design-system/primitives/button'
 
 type SubscribeButtonProps = {
   subjectType: 'project' | 'work-item'
@@ -73,16 +74,13 @@ export function SubscribeButton({
   }
 
   const subscribed = state.status === 'ready' && state.subscribed
+  const waiting = state.status === 'loading' || pending
   const label =
-    state.status === 'loading'
-      ? 'Loading subscription…'
-      : state.status === 'error'
-        ? 'Subscription unavailable'
-        : pending
-          ? 'Updating…'
-          : subscribed
-            ? 'Unsubscribe'
-            : 'Subscribe'
+    state.status === 'error'
+      ? 'Subscription unavailable'
+      : subscribed
+        ? 'Unsubscribe'
+        : 'Subscribe'
   const error = state.status === 'error' ? state.message : actionError
 
   if (menuItem)
@@ -92,6 +90,7 @@ export function SubscribeButton({
         onClick={() => void toggle()}
         className={className}
       >
+        {waiting ? <Spinner decorative /> : null}
         {actionError ?? label}
       </DropdownMenuItem>
     )
@@ -101,8 +100,8 @@ export function SubscribeButton({
       <Button
         type="button"
         variant="secondary"
-        aria-busy={state.status === 'loading' || pending}
-        disabled={state.status !== 'ready' || pending}
+        loading={waiting}
+        disabled={state.status !== 'ready'}
         onClick={() => void toggle()}
         className={className}
       >

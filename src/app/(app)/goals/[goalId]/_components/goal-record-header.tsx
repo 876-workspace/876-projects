@@ -13,7 +13,7 @@ import { loadGoal, loadProject } from '@/lib/records/loaders'
 import { recordDisplayName } from '@/lib/records/display-name'
 import { getGoalVisibility } from '@/lib/visibility'
 
-import { goalRecordActions } from '../_lib/goal-actions'
+import { goalQuickActions, goalRecordActions } from '../_lib/goal-actions'
 
 const STATUS = {
   completed: { label: 'Completed', tone: 'positive' },
@@ -86,6 +86,9 @@ export async function GoalRecordHeader({
             ? `${base}/clone`
             : undefined,
         })}
+      />
+      <RecordDetail.QuickActions
+        actions={goalQuickActions({ id: goal.id, canComment: canEdit })}
       />
       <div className="flex flex-wrap items-center gap-1.5">
         <Suspense fallback={null}>

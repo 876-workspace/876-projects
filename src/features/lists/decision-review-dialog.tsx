@@ -15,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/design-system/overlays/dialog'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { deliveryClient } from '@/lib/client/delivery'
 
 /** Accepts or rejects one proposed decision, with an optional note. */
@@ -81,16 +81,16 @@ export function DecisionReviewDialog({
           />
         </div>
         <DialogFooter>
-          <Button
+          <ActionButton
             variant="outline"
-            disabled={pending}
+            busy={pending}
             onClick={() => void decide('rejected')}
           >
             Reject
-          </Button>
-          <Button disabled={pending} onClick={() => void decide('accepted')}>
+          </ActionButton>
+          <ActionButton busy={pending} onClick={() => void decide('accepted')}>
             Accept
-          </Button>
+          </ActionButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

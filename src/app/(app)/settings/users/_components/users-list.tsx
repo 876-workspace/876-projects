@@ -1,10 +1,12 @@
 'use client'
 
-import { useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo, type ReactNode } from 'react'
 import type { UserListRow } from '@876/projects/contracts'
 
 import { ListSection } from '@/features/lists/list-section'
 import { NONE, RecordName } from '@/features/lists/list-cells'
+import { UnlessViewSays } from '@/features/lists/unless-view-says'
+import { useConfirm } from '@/features/lists/use-confirm'
 import type { ListDefinition, ListPage } from '@/features/lists/list-types'
 import { Callout } from '@/design-system/data/callout'
 import { Badge } from '@/design-system/primitives/badge'
@@ -65,11 +67,14 @@ function userDefinition({
   canInviteMembers,
   viewerMembershipId,
   invites,
+  cancelInvite,
 }: {
   canManageMembers: boolean
   canInviteMembers: boolean
   viewerMembershipId: string | null
   invites: InviteActions
+  /** Asks first, then cancels the invitation. */
+  cancelInvite: (row: UserListRow) => void
 }): ListDefinition<UserListRow> {
   return {
     copy: {
@@ -149,7 +154,7 @@ function userDefinition({
                 size="sm"
                 variant="ghost"
                 disabled={disabled}
-                onClick={() => void invites.cancel(row)}
+                onClick={() => cancelInvite(row)}
               >
                 Cancel
               </Button>
@@ -167,7 +172,12 @@ function userDefinition({
         row.position,
         row.kind === 'member' ? row.email : null,
       ],
-      meta: (row) => (row.status === 'active' ? null : <Status row={row} />),
+      meta: (row) =>
+        row.status === 'active' ? null : (
+          <UnlessViewSays status={row.status}>
+            <Status row={row} />
+          </UnlessViewSays>
+        ),
       actions: (row) =>
         row.kind === 'invite' && canInviteMembers
           ? [
@@ -179,7 +189,7 @@ function userDefinition({
               {
                 label: 'Cancel invitation',
                 tone: 'destructive' as const,
-                onSelect: () => void invites.cancel(row),
+                onSelect: () => cancelInvite(row),
               },
             ]
           : [],
@@ -203,6 +213,18 @@ export function UsersList({
   children?: ReactNode
 }) {
   const invites = useInviteActions()
+  const { ask, dialog } = useConfirm()
+  const { cancel } = invites
+  const cancelInvite = useCallback(
+    (row: UserListRow) =>
+      ask({
+        title: `Cancel the invitation for ${nameOf(row)}?`,
+        description: 'The invitation link stops working.',
+        submitLabel: 'Cancel invitation',
+        run: () => void cancel(row),
+      }),
+    [ask, cancel]
+  )
   const definition = useMemo(
     () =>
       userDefinition({
@@ -210,8 +232,15 @@ export function UsersList({
         canInviteMembers,
         viewerMembershipId,
         invites,
+        cancelInvite,
       }),
-    [canManageMembers, canInviteMembers, viewerMembershipId, invites]
+    [
+      canManageMembers,
+      canInviteMembers,
+      viewerMembershipId,
+      invites,
+      cancelInvite,
+    ]
   )
   const { notice } = invites
   return (
@@ -243,6 +272,7 @@ export function UsersList({
           ) : null}
         </Callout>
       ) : null}
+      {dialog}
     </ListSection>
   )
 }

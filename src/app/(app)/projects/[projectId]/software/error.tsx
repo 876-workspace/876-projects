@@ -24,8 +24,13 @@ export default function SoftwareError({
       <div className="flex max-w-xl flex-col gap-3 py-12">
         <PageTitle>Software could not be shown</PageTitle>
         <p className="text-fg-muted text-small">
-          {error.message || 'This page could not be rendered.'}
+          This page could not be rendered.
         </p>
+        {error.digest ? (
+          <p className="text-fg-muted text-caption font-mono">
+            Reference {error.digest}
+          </p>
+        ) : null}
         <div>
           <Button type="button" onClick={retry}>
             Try again

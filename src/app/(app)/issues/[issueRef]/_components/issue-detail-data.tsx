@@ -43,6 +43,7 @@ import { IssueWorkPanel } from './issue-work-panel.js'
 import type { IssuePageSection } from './issue-route-page.js'
 import { Callout } from '@/design-system/data/callout'
 import { Skeleton } from '@/design-system/data/skeleton'
+import { Spinner } from '@/components/ui/components/spinner'
 
 export async function IssueDetailData({
   orgId,
@@ -260,8 +261,8 @@ export async function IssueDetailData({
               {canViewDocs && issue.projectId ? (
                 <Suspense
                   fallback={
-                    <p role="status" className="text-fg-muted text-small mt-4">
-                      Loading documents…
+                    <p className="text-fg-muted text-small mt-4">
+                      <Spinner aria-label="Loading documents" />
                     </p>
                   }
                 >
@@ -372,7 +373,9 @@ export async function IssueDetailData({
               externalTracking={
                 <Suspense
                   fallback={
-                    <span className="text-fg-muted text-caption">Loading…</span>
+                    <span className="text-fg-muted text-caption">
+                      <Spinner />
+                    </span>
                   }
                 >
                   {issue.projectId ? (
@@ -442,7 +445,7 @@ export async function IssueDetailData({
           <Suspense
             fallback={
               <div className="text-fg-muted text-small px-3.5 py-3">
-                Loading reminders…
+                <Spinner aria-label="Loading reminders" />
               </div>
             }
           >

@@ -4,7 +4,14 @@ import type {
   NavEntry,
   NavGroupDefinition,
 } from '@876/projects/shared/core/access/index'
-import { createElement, useRef, useState, type ReactNode } from 'react'
+import {
+  createElement,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { usePathname } from 'next/navigation'
 
 import { ExclamationCircleIcon, Folder, PlusIcon } from '@/components/ui/icons'
@@ -29,6 +36,9 @@ import {
 import { PhoneTopBar } from '@/design-system/adaptive/shell/phone-top-bar'
 import { resolveProjectsTopBar } from '@/design-system/adaptive/shell/projects-top-bars'
 import { TOP_BAR_CONFIGS } from '@/design-system/adaptive/shell/top-bar-config'
+import { syncListRestoreOwner } from '@/design-system/adaptive/resource-list/use-list-restore'
+import { GroupedListRow } from '@/design-system/navigation/grouped-list'
+import { OPEN_ISSUE_TIMER } from '@/features/time/components/issue-timer-trigger'
 import type { CreateAction } from '@/lib/auth/create-actions'
 import { cn } from '@/lib/utils'
 
@@ -214,27 +224,42 @@ export function activityGroup({
 
 /**
  * What the shell itself puts in the top bar: the create actions, published
- * outermost so a page's own actions replace them, and the status slot (the
- * usage ring) on configurations that show status. A page's own status wins.
+ * outermost so a page's own actions replace them, and the status slot. The
+ * usage ring shows on configurations that show status; the timer shows on
+ * every one, so a running timer is never out of sight and the trigger on an
+ * Issue always has a listener. A page's own status wins.
  */
 function ShellTopBarDefaults({
   actions,
   status,
+  timer,
 }: {
   actions: readonly PageAction[]
   status: ReactNode
+  timer: ReactNode
 }) {
   const anchor = useRef<HTMLSpanElement>(null)
   usePublishPhoneActions(actions.length > 0 ? actions : null, { anchor })
   const pathname = usePathname() ?? '/'
   const chrome = usePageChrome()
   const config = chrome.config ?? resolveProjectsTopBar(pathname).config
+  const ring = TOP_BAR_CONFIGS[config].status ? status : null
+  // The same node until its parts change: this component also reads the
+  // chrome, so a new node on each render would declare forever.
+  const items = useMemo(
+    () =>
+      ring || timer ? (
+        <>
+          {ring}
+          {timer}
+        </>
+      ) : undefined,
+    [ring, timer]
+  )
   return (
     <>
       <PhoneActionsAnchor ref={anchor} />
-      <PageChrome
-        status={status && TOP_BAR_CONFIGS[config].status ? status : undefined}
-      />
+      <PageChrome status={items} />
     </>
   )
 }
@@ -255,6 +280,7 @@ export function PhoneShell({
   quickCreateEnabled = false,
   showSearch = true,
   status = null,
+  timer = null,
 }: {
   navigation: readonly NavGroupDefinition[]
   /** Optional counts of waiting items by entry key, shown as a badge. */
@@ -273,10 +299,17 @@ export function PhoneShell({
   showSearch?: boolean
   /** The top bar's status slot, such as the usage ring. */
   status?: ReactNode
+  /** The time tracker, for a person who may track time. */
+  timer?: ReactNode
 }) {
   const pathname = usePathname() ?? '/'
   const chrome = useShellChrome()
   const [moreOpen, setMoreOpen] = useState(false)
+
+  // Lists kept for going back belong to one person in one organization.
+  const viewer = chrome?.viewer
+  const owner = viewer ? JSON.stringify([viewer.orgId, viewer.userId]) : null
+  useEffect(() => syncListRestoreOwner(owner), [owner])
 
   const notificationCount = chrome?.notificationCount ?? 0
   const triageCount = chrome?.triageCount ?? null
@@ -324,6 +357,7 @@ export function PhoneShell({
       <ShellTopBarDefaults
         actions={globalAdd ? shellCreateActions(createActions) : []}
         status={status}
+        timer={timer}
       />
       <PhoneTopBar defaults={resolveProjectsTopBar(pathname)} />
 
@@ -367,14 +401,27 @@ export function PhoneShell({
           }
           accountRows={
             chrome ? (
-              <MoreAccountRows
-                currentOrg={chrome.currentOrg}
-                orgs={chrome.orgs}
-                apps={chrome.apps}
-                showOrgSwitcher={chrome.uiFeatures.orgSwitcher}
-                showAppSwitcher={chrome.uiFeatures.appSwitcher}
-                onNavigate={() => setMoreOpen(false)}
-              />
+              <>
+                {timer ? (
+                  // The sheet it opens takes More's place.
+                  <GroupedListRow
+                    icon={<NavIcon icon="time" className="size-full" />}
+                    title="Time tracker"
+                    chevron={false}
+                    onClick={() =>
+                      window.dispatchEvent(new CustomEvent(OPEN_ISSUE_TIMER))
+                    }
+                  />
+                ) : null}
+                <MoreAccountRows
+                  currentOrg={chrome.currentOrg}
+                  orgs={chrome.orgs}
+                  apps={chrome.apps}
+                  showOrgSwitcher={chrome.uiFeatures.orgSwitcher}
+                  showAppSwitcher={chrome.uiFeatures.appSwitcher}
+                  onNavigate={() => setMoreOpen(false)}
+                />
+              </>
             ) : null
           }
           signOut={chrome ? <MoreSignOutRow /> : null}

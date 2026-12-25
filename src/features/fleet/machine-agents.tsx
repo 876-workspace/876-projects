@@ -272,10 +272,10 @@ export function MachineStuckAgents({
           <Button
             size="xs"
             variant="outline"
-            disabled={end.kind === 'working'}
+            loading={end.kind === 'working'}
             onClick={() => setEnd({ kind: 'confirm' })}
           >
-            {end.kind === 'working' ? 'Marking ended…' : 'Mark as ended'}
+            Mark as ended
           </Button>
         ) : null}
         {end.kind === 'error' ? (

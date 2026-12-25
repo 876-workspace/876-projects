@@ -23,6 +23,7 @@ import {
   PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
 } from './shared.js'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export type HandoverChecklistViewProps = {
   checklist: HandoverChecklistResponse
@@ -127,7 +128,7 @@ function HandoverItemRow({
         </form>
       </div>
 
-      <form
+      <GuardedForm
         action={onUpdateItem}
         data-testid={`handover-update-item-${item.id}`}
         className="grid gap-2 border-t pt-2 sm:grid-cols-4"
@@ -193,7 +194,7 @@ function HandoverItemRow({
             className={INPUT_CLASS}
           />
         </label>
-      </form>
+      </GuardedForm>
     </div>
   )
 }
@@ -299,7 +300,7 @@ export function HandoverChecklistView({
         </div>
       )}
 
-      <form
+      <GuardedForm
         action={onCreateItem}
         data-testid="handover-create-item-form"
         className="bg-muted/20 grid gap-3 rounded-md border p-4 sm:grid-cols-2"
@@ -390,7 +391,7 @@ export function HandoverChecklistView({
             Add handover item
           </button>
         </div>
-      </form>
+      </GuardedForm>
 
       <div
         className="bg-muted/20 space-y-3 rounded-md border p-4"
@@ -438,7 +439,7 @@ export function HandoverChecklistView({
         ) : null}
 
         {handoverApproval && handoverApproval.decision === 'pending' ? (
-          <form
+          <GuardedForm
             action={onDecideApproval}
             data-testid="handover-decide-approval-form"
             className="grid gap-2 border-t pt-3 sm:grid-cols-4"
@@ -501,10 +502,10 @@ export function HandoverChecklistView({
                 className={INPUT_CLASS}
               />
             </label>
-          </form>
+          </GuardedForm>
         ) : null}
 
-        <form
+        <GuardedForm
           action={onRequestApproval}
           data-testid="handover-request-approval-form"
           className="flex flex-wrap items-end gap-2 border-t pt-3"
@@ -533,7 +534,7 @@ export function HandoverChecklistView({
           >
             Request handover approval
           </button>
-        </form>
+        </GuardedForm>
       </div>
     </section>
   )

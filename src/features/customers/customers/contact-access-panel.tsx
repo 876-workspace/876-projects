@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/design-system/data/table'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export type ContactAccessScope = {
   scopeType: 'engagement' | 'project'
@@ -227,7 +228,7 @@ export function ContactAccessPanel({
           Create an engagement or link a project before inviting contacts.
         </p>
       ) : (
-        <form
+        <GuardedForm
           action={onInvite}
           className="space-y-3 rounded border p-4"
           data-testid="contact-access-invite-form"
@@ -275,7 +276,7 @@ export function ContactAccessPanel({
           <button type="submit" className={PRIMARY_BUTTON_CLASS}>
             Invite and send link
           </button>
-        </form>
+        </GuardedForm>
       )}
     </section>
   )

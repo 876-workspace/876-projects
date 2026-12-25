@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { StatusUpdateFeedChange } from '@876/projects/contracts'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { request } from '@/lib/client/request'
 
 export function FollowUpdateSubject({
@@ -47,15 +47,15 @@ export function FollowUpdateSubject({
   }
   return (
     <div className="text-small">
-      <Button
+      <ActionButton
         type="button"
         size="sm"
         variant="outline"
-        disabled={saving}
+        busy={saving}
         onClick={toggle}
       >
         {inherited ? 'Hide from Following' : followed ? 'Unfollow' : 'Follow'}
-      </Button>
+      </ActionButton>
       {inherited ? (
         <p className="text-fg-muted text-caption">
           Included via a followed initiative.
@@ -113,17 +113,17 @@ export function WeeklyUpdateDigest({
   }
   return (
     <div className="text-small grid gap-1">
-      <Button
+      <ActionButton
         type="button"
         variant="outline"
         size="sm"
-        disabled={saving}
+        busy={saving}
         onClick={toggle}
       >
         {preference.enabled
           ? 'Turn off weekly digest'
           : 'Turn on weekly digest'}
-      </Button>
+      </ActionButton>
       <p className="text-fg-muted text-caption">
         One in-app notice for a week with readable updates you follow. No email.
       </p>

@@ -10,11 +10,13 @@ import {
 } from '@/components/ui/components/avatar'
 import type { OrgSwitcherOrg } from '@/components/ui/components/org-switcher'
 import type { SidebarUserMenuUser } from '@/components/ui/components/sidebar-user-menu'
+import { Spinner } from '@/components/ui/components/spinner'
 import { clearLastUsageSummaries } from '@/features/usage/last-usage-summary'
 import { forgetPageBackground } from '@/components/ui/lib/page-background'
 import { request } from '@/lib/client/request'
 
 import { Overlay } from '@/design-system/adaptive/overlay/overlay'
+import { clearListRestore } from '@/design-system/adaptive/resource-list/use-list-restore'
 import {
   GroupedList,
   GroupedListRow,
@@ -52,6 +54,7 @@ function useAccountActions(currentOrgId: string | undefined) {
     try {
       await request<unknown>('/api/auth/logout', { method: 'POST' })
       clearLastUsageSummaries()
+      clearListRestore()
       forgetPageBackground()
       window.location.assign('/login')
     } finally {
@@ -72,6 +75,7 @@ function useAccountActions(currentOrgId: string | undefined) {
         console.error('[projects.switch_org.failed]', result.error)
         return
       }
+      clearListRestore()
       window.location.assign('/')
     } finally {
       setSwitchingOrgId(null)
@@ -118,11 +122,11 @@ function WorkspaceRows({
                 key={org.id}
                 title={org.name ?? 'Organization'}
                 value={
-                  switchingOrgId === org.id
-                    ? 'Switching…'
-                    : isCurrent
-                      ? 'Current'
-                      : undefined
+                  switchingOrgId === org.id ? (
+                    <Spinner aria-label="Switching" />
+                  ) : isCurrent ? (
+                    'Current'
+                  ) : undefined
                 }
                 current={isCurrent}
                 disabled={Boolean(switchingOrgId)}
@@ -183,7 +187,12 @@ function SignOutRow({
 }) {
   return (
     <GroupedListRow
-      title={pending ? 'Signing out…' : 'Sign out'}
+      title={
+        <span className="inline-flex items-center justify-center gap-2">
+          Sign out
+          {pending ? <Spinner aria-label="Signing out" /> : null}
+        </span>
+      }
       destructive
       disabled={pending}
       onClick={onSignOut}

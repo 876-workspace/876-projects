@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/design-system/overlays/dialog'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 
 export function DashboardNameDialog({
@@ -65,9 +66,9 @@ export function DashboardNameDialog({
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={busy}>
+            <ActionButton type="submit" busy={busy}>
               {submitLabel}
-            </Button>
+            </ActionButton>
           </DialogFooter>
         </form>
       </DialogContent>

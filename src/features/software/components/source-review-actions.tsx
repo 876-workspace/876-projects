@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { client } from '@/lib/client'
 import { Input } from '@/design-system/forms/input'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 
 export function SourceReviewActions({
   projectId,
@@ -60,24 +60,25 @@ export function SourceReviewActions({
           aria-label="Verified commit"
         />
       </label>
-      <Button
+      <ActionButton
         type="button"
         size="sm"
         variant="secondary"
-        disabled={busy || !/^[0-9a-f]{40,64}$/.test(revision)}
+        busy={busy}
+        disabled={!/^[0-9a-f]{40,64}$/.test(revision)}
         onClick={() => submit('mark-current')}
       >
         Mark current
-      </Button>
-      <Button
+      </ActionButton>
+      <ActionButton
         type="button"
         size="sm"
         variant="secondary"
-        disabled={busy}
+        busy={busy}
         onClick={() => submit('needs-review')}
       >
         Needs review
-      </Button>
+      </ActionButton>
       {error ? (
         <p role="alert" className="text-bad text-caption w-full">
           {error}
@@ -96,15 +97,16 @@ export function SourceReviewActions({
               aria-label="Replacement repository path"
             />
           </label>
-          <Button
+          <ActionButton
             type="button"
             size="sm"
             variant="secondary"
-            disabled={busy || !locator.trim()}
+            busy={busy}
+            disabled={!locator.trim()}
             onClick={() => submit('retarget')}
           >
             Retarget path
-          </Button>
+          </ActionButton>
         </>
       ) : null}
     </div>

@@ -22,6 +22,7 @@ import { Callout } from '@/design-system/data/callout'
 import { FormRow } from '@/design-system/forms/form-row'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export function RecordCreateForm({
   moduleId,
@@ -44,6 +45,7 @@ export function RecordCreateForm({
   cancelHref: string
   successHrefBase: string
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [statusKey, setStatusKey] = useState(defaultStatusKey(statuses))
   const [pending, setPending] = useState(false)
@@ -99,12 +101,18 @@ export function RecordCreateForm({
       return
     }
 
+    unsaved.markClean()
     router.push(`${successHrefBase}/${encodeURIComponent(result.data.id)}`)
     router.refresh()
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex max-w-3xl flex-col gap-6">
+    <form
+      {...unsaved.formProps}
+      onSubmit={onSubmit}
+      className="flex max-w-3xl flex-col gap-6"
+    >
+      {unsaved.prompt}
       {error ? (
         <Callout
           tone="negative"
@@ -137,8 +145,8 @@ export function RecordCreateForm({
       </div>
       <ProjectsLayoutRenderer layout={effectiveLayout} fields={descriptors} />
       <div className="flex gap-2">
-        <Button type="submit" disabled={pending}>
-          {pending ? 'Creating…' : 'Create record'}
+        <Button type="submit" loading={pending}>
+          Create record
         </Button>
         <Button
           type="button"

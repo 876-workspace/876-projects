@@ -21,7 +21,7 @@ import {
   TableRow,
 } from '@/design-system/data/table'
 import { Callout } from '@/design-system/data/callout'
-import { NativeSelect } from '@/design-system/forms/native-select'
+import { RecordSelect } from '@/features/pickers/record-select'
 
 export type MappableMember = {
   userId: string
@@ -119,24 +119,21 @@ export function LinearPeopleMapping({
                     ) : null}
                   </TableCell>
                   <TableCell>
-                    <NativeSelect
+                    <RecordSelect
+                      kind="person"
                       aria-label={`876 member for ${person.name ?? person.linearId}`}
-                      value={person.userId ?? ''}
                       disabled={!editable || pendingId !== null}
-                      onChange={(event) =>
-                        void onChange(person, event.target.value)
-                      }
-                    >
-                      <option value="">
-                        No match (historical attribution only)
-                      </option>
-                      {members.map((member) => (
-                        <option key={member.userId} value={member.userId}>
-                          {member.name}
-                          {member.email ? ` · ${member.email}` : ''}
-                        </option>
-                      ))}
-                    </NativeSelect>
+                      value={person.userId ?? ''}
+                      onValueChange={(next) => void onChange(person, next)}
+                      options={members.map((item) => ({
+                        value: item.userId,
+                        name: item.email
+                          ? `${item.name} · ${item.email}`
+                          : item.name,
+                      }))}
+                      placeholder="No match (historical attribution only)"
+                      clearLabel="No match (historical attribution only)"
+                    />
                   </TableCell>
                   <TableCell className="text-fg-muted text-small">
                     {matchLabel(person)}

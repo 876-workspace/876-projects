@@ -8,6 +8,7 @@ import type {
   ExecutionTurnContract,
   TimelineEntryContract,
 } from '@876/projects/contracts'
+import { Button } from '@/design-system/primitives/button'
 
 const KIND_GROUPS = [
   {
@@ -292,14 +293,17 @@ export function RuntimeTimeline({
         </button>
       ) : null}
       {timeline.hasMore ? (
-        <button
+        <Button
+          variant={null}
+          size={null}
+          loading={loading}
           type="button"
-          disabled={loading}
+
           onClick={loadNextPage}
           className="text-fg mt-2 min-h-11 text-sm underline underline-offset-4"
         >
-          {loading ? 'Loading history…' : 'Load more history'}
-        </button>
+          Load more history
+        </Button>
       ) : null}
       {error ? (
         <p role="alert" className="text-bad text-sm">

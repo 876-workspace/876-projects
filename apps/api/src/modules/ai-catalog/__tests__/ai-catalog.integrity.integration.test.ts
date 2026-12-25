@@ -10,7 +10,7 @@ import {
   reconcileObservation,
   resolveCatalogLabels,
 } from '../ai-catalog.service.js'
-import { reconcileExactObservations } from '../ai-catalog.reconciliation.js'
+import { reconcileAllExactObservations } from '../ai-catalog.reconciliation.js'
 import { retrieveAiUsage } from '../../reports/reports.ai-repository.js'
 import { resolveCatalogModel } from '../ai-catalog.resolver.js'
 import * as executions from '../../delivery/delivery.execution-service.js'
@@ -128,6 +128,30 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         sourceKey: null,
         createdAt: stamp,
         lastSeenAt: stamp,
+      })
+    }
+
+    // Once the catalogue knows a route, a harness must be bound to it.
+    async function bindNativeRoute() {
+      await prisma.aiRoute.upsert({
+        where: { key: 'native' },
+        create: {
+          id: 'native',
+          key: 'native',
+          name: 'Native',
+          sourceKey: 'seed',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+        update: {},
+      })
+      await prisma.aiHarnessRoute.create({
+        data: {
+          id: randomUUID(),
+          harnessKey,
+          routeKey: 'native',
+          createdAt: stamp,
+        },
       })
     }
 
@@ -666,8 +690,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         createdAt: stamp,
         lastSeenAt: stamp,
       })
+      // Every page: other tenants' unresolved rows share the queue.
       expect(
-        (await reconcileExactObservations()).resolved
+        (await reconcileAllExactObservations()).resolved
       ).toBeGreaterThanOrEqual(1)
       const after = await prisma.execution.findUniqueOrThrow({
         where: { id: execution.data.id },
@@ -728,6 +753,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     })
 
     it('refines runtime options, preserves bound identity and freezes terminal evidence', async () => {
+      await bindNativeRoute()
       const projectId = generateId('project'),
         issueId = generateId('issue')
       await prisma.project.create({
@@ -917,6 +943,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     })
 
     it('serializes concurrent partial client usage updates without P2002, lost fields, currency drift or cross-tenant writes', async () => {
+      await bindNativeRoute()
       const projectId = generateId('project'),
         issueId = generateId('issue')
       await prisma.project.create({

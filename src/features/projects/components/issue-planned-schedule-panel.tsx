@@ -8,9 +8,11 @@ import { showScheduleWarning } from './schedule-warning.js'
 import { issuesClient } from '@/lib/client'
 import { issueLinksClient } from '@/lib/client/issue-links'
 import { RailSection } from '@/components/patterns/rail-section'
+import { useDraftGuard } from '@/design-system/adaptive/form/use-draft-guard'
 import { Label } from '@/design-system/forms/label'
 import { Input } from '@/design-system/forms/input'
 import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 
 function dateInputValue(timestamp: number | null): string {
   if (timestamp === null) return ''
@@ -83,6 +85,7 @@ export function IssuePlannedSchedulePanel({
     plannedFinish !== savedValues.plannedFinish ||
     plannedDuration !== savedValues.plannedDuration
   const dirty = dirtySchedule || progress !== savedValues.progress
+  const unsaved = useDraftGuard(editing && dirty)
   const hasSchedule =
     plannedStartDate !== null ||
     plannedFinishDate !== null ||
@@ -194,6 +197,7 @@ export function IssuePlannedSchedulePanel({
             Edit schedule
           </button>
         ) : null}
+        {unsaved.prompt}
         {editing ? (
           <div className="space-y-3">
             {error ? (
@@ -251,26 +255,31 @@ export function IssuePlannedSchedulePanel({
               </p>
             ) : null}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <button
+              <ActionButton
+                variant={null}
+                size={null}
+                busy={pending}
                 type="button"
                 onClick={() => void suggestFromDependencies()}
-                disabled={pending}
+
                 className="focus-visible:outline-info text-fg-muted hover:text-fg inline-flex h-8 cursor-pointer items-center rounded-md px-1 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
               >
                 Suggest from dependencies
-              </button>
+              </ActionButton>
               <span className="flex items-center gap-2">
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => {
-                    setPlannedStart(savedValues.plannedStart)
-                    setPlannedFinish(savedValues.plannedFinish)
-                    setPlannedDuration(savedValues.plannedDuration)
-                    setProgress(savedValues.progress)
-                    setEditing(false)
-                  }}
+                  onClick={() =>
+                    unsaved.requestLeave(() => {
+                      setPlannedStart(savedValues.plannedStart)
+                      setPlannedFinish(savedValues.plannedFinish)
+                      setPlannedDuration(savedValues.plannedDuration)
+                      setProgress(savedValues.progress)
+                      setEditing(false)
+                    })
+                  }
                 >
                   Cancel
                 </Button>
@@ -279,9 +288,9 @@ export function IssuePlannedSchedulePanel({
                     type="button"
                     size="sm"
                     onClick={() => void savePlannedSchedule()}
-                    disabled={pending}
+                    loading={pending}
                   >
-                    {pending ? 'Saving…' : 'Save schedule'}
+                    Save schedule
                   </Button>
                 ) : null}
               </span>

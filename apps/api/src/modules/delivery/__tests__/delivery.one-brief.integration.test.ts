@@ -1793,6 +1793,15 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         where: { id: { in: [parent.id, child.id, grandchild.id] } },
       })
       expect(familyRows.every((r) => r.runId === run2.id)).toBe(true)
+      // The Run 2 attempt finishes, which releases its claim on the Issue.
+      await prisma.execution.update({
+        where: { id: movedFamily.execution.id },
+        data: {
+          status: 'completed',
+          finishedAt: stamp + 25n,
+          updatedAt: stamp + 25n,
+        },
+      })
 
       // 3. Finished unattached child Execution cannot join a Brief (no side-effecting move).
       const orch = await prisma.execution.create({
@@ -1945,7 +1954,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const p2Root = ok(
         await planService.createPhaseBrief(orgA, phase2Id, {
           key: '02-s4-root',
-          title: 'P2 Root',
+          title: 'Second phase root',
           bodyMarkdown: 'Body',
           status: 'ready',
         })
@@ -1953,7 +1962,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const p2C1 = ok(
         await planService.createPhaseBrief(orgA, phase2Id, {
           key: '02a-s4-c1',
-          title: 'P2 Child 1',
+          title: 'Second phase child one',
           bodyMarkdown: 'Body',
           parentBriefId: p2Root.id,
           status: 'ready',
@@ -1962,7 +1971,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const p2C2 = ok(
         await planService.createPhaseBrief(orgA, phase2Id, {
           key: '02b-s4-c2',
-          title: 'P2 Child 2',
+          title: 'Second phase child two',
           bodyMarkdown: 'Body',
           parentBriefId: p2Root.id,
           status: 'ready',
@@ -2649,7 +2658,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const headinglessBrief = ok(
         await planService.createPhaseBrief(orgA, phase2Id, {
           key: '02-api-headingless',
-          title: 'Headingless API Brief: Special #1',
+          title: 'Headingless API export: special #1',
           bodyMarkdown: 'Body with no H1 heading at all.',
           scopePaths: ['apps/api/src/b.ts'],
           status: 'ready',
@@ -2668,7 +2677,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ].join('\n')
       const exportedHeadingless = [
         '---',
-        'title: "Headingless API Brief: Special #1"',
+        'title: "Headingless API export: special #1"',
         'scopePaths:',
         '  - apps/api/src/b.ts',
         '---',
@@ -2709,7 +2718,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(after1.currentRevision).toBe(1)
       expect(after1.bodyMarkdown).toBe('# Phase One API Brief\n\nBody without leading newline.')
       expect(after2.currentRevision).toBe(1)
-      expect(after2.title).toBe('Headingless API Brief: Special #1')
+      expect(after2.title).toBe('Headingless API export: special #1')
       expect(after2.bodyMarkdown).toBe('Body with no H1 heading at all.')
       // Org B cannot import into Org A's Plan.
       expect(

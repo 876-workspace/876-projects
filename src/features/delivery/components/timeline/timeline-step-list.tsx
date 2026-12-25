@@ -72,15 +72,10 @@ function StepStatusIcon({ kind }: { kind: TimelineStepStatusKind }) {
   switch (kind) {
     case 'passed':
       return (
-        <CheckCircle
-          aria-hidden="true"
-          className="text-good size-4 shrink-0"
-        />
+        <CheckCircle aria-hidden="true" className="text-good size-4 shrink-0" />
       )
     case 'failed':
-      return (
-        <XCircle aria-hidden="true" className="text-bad size-4 shrink-0" />
-      )
+      return <XCircle aria-hidden="true" className="text-bad size-4 shrink-0" />
     case 'running':
       return <Clock aria-hidden="true" className="text-data size-4 shrink-0" />
     case 'waiting':
@@ -187,19 +182,21 @@ function InlineDecisionRow({
               type="button"
               variant="outline"
               size="sm"
+              loading={pending === 'rejected'}
               disabled={pending !== null}
               onClick={() => void submitDecision('rejected')}
             >
-              {pending === 'rejected' ? 'Rejecting…' : 'Reject'}
+              Reject
             </Button>
             <Button
               type="button"
               variant="default"
               size="sm"
+              loading={pending === 'accepted'}
               disabled={pending !== null}
               onClick={() => void submitDecision('accepted')}
             >
-              {pending === 'accepted' ? 'Accepting…' : 'Accept'}
+              Accept
             </Button>
           </div>
         ) : (
@@ -426,10 +423,10 @@ export function TimelineStepList({
               type="button"
               variant="outline"
               size="xs"
-              disabled={loadingTrace}
+              loading={loadingTrace}
               onClick={() => void loadExecutionTrace()}
             >
-              {loadingTrace ? 'Loading runtime trace…' : 'Load runtime trace'}
+              Load runtime trace
             </Button>
           </div>
         ) : null}
@@ -477,10 +474,10 @@ export function TimelineStepList({
               const isExpanded = expandedIds.has(row.id)
               const hasOutput = Boolean(
                 row.markdownOutput ||
-                  row.codeOutput ||
-                  row.criteria.length > 0 ||
-                  row.metaBadges.length > 0 ||
-                  row.href
+                row.codeOutput ||
+                row.criteria.length > 0 ||
+                row.metaBadges.length > 0 ||
+                row.href
               )
               const panelId = `step-output-${row.id}`
 
@@ -491,8 +488,7 @@ export function TimelineStepList({
                   data-active={activeRowId === row.id ? 'true' : undefined}
                   className={cn(
                     'py-2.5 first:pt-0 last:pb-0',
-                    activeRowId === row.id &&
-                      'bg-raised rounded-row -mx-2 px-2'
+                    activeRowId === row.id && 'bg-raised rounded-row -mx-2 px-2'
                   )}
                 >
                   <div className="flex items-start gap-2.5">
@@ -596,7 +592,7 @@ export function TimelineStepList({
                       ) : null}
 
                       {row.codeOutput ? (
-                        <pre className="bg-raised border-line text-fg-body text-caption rounded-control overflow-x-auto border p-3 font-mono whitespace-pre-wrap break-words">
+                        <pre className="bg-raised border-line text-fg-body text-caption rounded-control overflow-x-auto border p-3 font-mono break-words whitespace-pre-wrap">
                           <code>{row.codeOutput}</code>
                         </pre>
                       ) : null}

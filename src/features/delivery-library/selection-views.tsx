@@ -42,6 +42,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/design-system/data/table'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export type SelectionPickerValues = {
   engagementId?: string
@@ -296,7 +297,7 @@ function OfferingChooser({
     (offering) => offering.status === 'active'
   )
   return (
-    <form
+    <GuardedForm
       method="get"
       action={deliveryLibrarySelectHref()}
       data-testid="choose-offering-form"
@@ -342,7 +343,7 @@ function OfferingChooser({
           Continue
         </button>
       </div>
-    </form>
+    </GuardedForm>
   )
 }
 
@@ -438,7 +439,7 @@ export function SelectionPickerView({
 
       {offering && values.engagementId ? (
         <>
-          <form
+          <GuardedForm
             method="get"
             action={deliveryLibrarySelectHref()}
             data-testid="choose-capabilities-form"
@@ -513,7 +514,7 @@ export function SelectionPickerView({
             >
               Preview prices
             </button>
-          </form>
+          </GuardedForm>
 
           {preview ? (
             <section

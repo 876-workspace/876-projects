@@ -31,6 +31,7 @@ import { TimelineHeader } from './timeline/timeline-header.js'
 import { loadRunReviews } from '@/features/reviews/load-review-data'
 import { Callout } from '@/design-system/data/callout'
 import { Skeleton } from '@/design-system/data/skeleton'
+import { Spinner } from '@/components/ui/components/spinner'
 
 async function RunPanelData({
   orgId,
@@ -124,8 +125,8 @@ async function RunPanelData({
           {canViewDocs ? (
             <Suspense
               fallback={
-                <p role="status" className="text-fg-muted text-small">
-                  Loading linked documents…
+                <p className="text-fg-muted text-small">
+                  <Spinner aria-label="Loading linked documents" />
                 </p>
               }
             >
@@ -160,10 +161,18 @@ async function RunPanelData({
         <>
           <RunTasksPanel detail={{ tasks }} />
           <Suspense
-            fallback={<p role="status">Loading agent checklist…</p>}
+            fallback={
+              <p>
+                <Spinner aria-label="Loading agent checklist" />
+              </p>
+            }
           ></Suspense>
           <Suspense
-            fallback={<p role="status">Loading authorization evidence…</p>}
+            fallback={
+              <p>
+                <Spinner aria-label="Loading authorization evidence" />
+              </p>
+            }
           >
             <AuthorizationEvidenceData
               orgId={orgId}

@@ -38,6 +38,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/design-system/data/table'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export type ProjectClientTabProps = {
   projectId: string
@@ -148,7 +149,7 @@ export function ProjectClientTab({
                     </TableCell>
                     <TableCell className="whitespace-normal">
                       <div className="flex flex-wrap items-center justify-end gap-2">
-                        <form
+                        <GuardedForm
                           action={onUpdateCustomerLink}
                           data-testid={`update-project-customer-form-${link.id}`}
                           className="flex items-center gap-1.5"
@@ -180,7 +181,7 @@ export function ProjectClientTab({
                           >
                             Update
                           </button>
-                        </form>
+                        </GuardedForm>
                         <form
                           action={onUnlinkCustomerLink}
                           data-testid={`unlink-project-customer-form-${link.id}`}
@@ -202,7 +203,7 @@ export function ProjectClientTab({
           </div>
         )}
 
-        <form
+        <GuardedForm
           action={onLinkCustomer}
           data-testid="link-project-customer-form"
           className="flex flex-wrap items-end gap-2 rounded border p-3"
@@ -211,6 +212,7 @@ export function ProjectClientTab({
             Customer
             <CustomerSelectField
               customers={unlinkedCustomers}
+              excluded={[...linkedCustomerIds]}
               name="billingCustomerId"
               required
             />
@@ -243,7 +245,7 @@ export function ProjectClientTab({
           <button type="submit" className={PRIMARY_BUTTON_CLASS}>
             Link customer
           </button>
-        </form>
+        </GuardedForm>
       </section>
 
       <section
@@ -341,7 +343,7 @@ export function ProjectClientTab({
           </div>
         )}
 
-        <form
+        <GuardedForm
           action={onLinkEngagement}
           data-testid="link-project-engagement-form"
           className="flex flex-wrap items-end gap-2 rounded border p-3"
@@ -369,7 +371,7 @@ export function ProjectClientTab({
           <button type="submit" className={PRIMARY_BUTTON_CLASS}>
             Link engagement
           </button>
-        </form>
+        </GuardedForm>
       </section>
     </div>
   )

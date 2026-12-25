@@ -10,6 +10,7 @@ import type { AssignableOrgRole } from '../_lib/member-utils.js'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 const ROLE_HINTS: Record<AssignableOrgRole, string> = {
   admin: 'Can see and manage all organization and private projects.',
@@ -45,6 +46,7 @@ export function UsersInvitationsSection({
 }: {
   projects: InvitableProject[]
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<AssignableOrgRole>('member')
@@ -99,13 +101,13 @@ export function UsersInvitationsSection({
     setEmail('')
     setSelectedProjectIds([])
 
-    if (created.url)
-      setLatestLink({ email: created.email, url: created.url })
+    if (created.url) setLatestLink({ email: created.email, url: created.url })
     const pendingNote =
       created.pendingProjectIds && created.pendingProjectIds.length > 0
         ? ` Add them to the ${created.pendingProjectIds.length} selected project${created.pendingProjectIds.length === 1 ? '' : 's'} once they accept.`
         : ''
     setStatusMessage(`Invitation created for ${created.email}.${pendingNote}`)
+    unsaved.markClean()
     router.refresh()
   }
 
@@ -157,7 +159,12 @@ export function UsersInvitationsSection({
                 </Button>
               </div>
             ) : null}
-            <form onSubmit={handleInviteSubmit} className="flex flex-col gap-3">
+            <form
+              {...unsaved.formProps}
+              onSubmit={handleInviteSubmit}
+              className="flex flex-col gap-3"
+            >
+              {unsaved.prompt}
               <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end">
                 <label className="text-fg-muted text-caption flex flex-col gap-1">
                   <span>Email</span>
@@ -187,8 +194,8 @@ export function UsersInvitationsSection({
                     <option value="guest">Guest</option>
                   </select>
                 </label>
-                <Button type="submit" disabled={submitting}>
-                  {submitting ? 'Inviting...' : 'Invite'}
+                <Button type="submit" loading={submitting}>
+                  Invite
                 </Button>
               </div>
               <p className="text-fg-muted text-caption">{ROLE_HINTS[role]}</p>
@@ -229,7 +236,6 @@ export function UsersInvitationsSection({
           </div>
         </CardContent>
       </Card>
-
     </div>
   )
 }

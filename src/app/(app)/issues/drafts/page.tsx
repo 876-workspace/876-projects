@@ -9,6 +9,10 @@ import {
   PageTitle,
 } from '@/design-system/layout/page'
 import { buttonVariants } from '@/design-system/primitives/button'
+import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
+import { CompactOnly } from '@/design-system/adaptive/environment/size-class-gate'
+import { PageHeaderActions } from '@/design-system/adaptive/page-header/page-header-actions'
+import { cn } from '@/lib/utils'
 import { DiscardIssueDraft } from '@/features/projects/components/discard-issue-draft'
 import {
   requireAppAccess,
@@ -40,9 +44,17 @@ export default async function IssueDraftsPage({
         </PageDescription>
       </PageHeader>
       <div className="max-w-3xl space-y-4">
+        <CompactOnly>
+          <PageHeaderActions
+            actions={[newAction('issues.drafts', '/issues/new', 'New issue')]}
+          />
+        </CompactOnly>
         <Link
           href="/issues/new"
-          className={buttonVariants({ variant: 'outline' })}
+          className={cn(
+            buttonVariants({ variant: 'outline' }),
+            'compact:hidden'
+          )}
         >
           New issue
         </Link>

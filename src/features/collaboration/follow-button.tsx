@@ -1,6 +1,6 @@
 'use client'
 
-import { Button } from '@/components/ui/components/button'
+import { PostSubmitButton } from '@/design-system/primitives/post-submit-button'
 
 type FollowButtonProps = {
   following: boolean
@@ -11,9 +11,9 @@ export function FollowButton({ following, action }: FollowButtonProps) {
   return (
     <form action={action} method="post">
       <input type="hidden" name="following" value={String(!following)} />
-      <Button type="submit" variant="outline" aria-pressed={following}>
+      <PostSubmitButton variant="outline" aria-pressed={following}>
         {following ? 'Following' : 'Follow'}
-      </Button>
+      </PostSubmitButton>
     </form>
   )
 }

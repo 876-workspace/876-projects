@@ -16,7 +16,8 @@ import {
   AvatarGroupCount,
 } from '@/design-system/primitives/avatar'
 import { Badge } from '@/design-system/primitives/badge'
-import { Button, buttonVariants } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
+import { buttonVariants } from '@/design-system/primitives/button'
 import { describeRecurrence } from '@/features/projects/event-input'
 import { eventsClient } from '@/lib/client/events'
 import { personLabel } from '@/lib/people/display'
@@ -371,16 +372,17 @@ export function EventDetailWorkspace({
                 {RSVP_ACTIONS.map((action) => {
                   const active = viewerAttendee.response === action.response
                   return (
-                    <Button
+                    <ActionButton
                       key={action.response}
                       type="button"
                       size="sm"
                       variant={active ? 'default' : 'outline'}
-                      disabled={rsvpPending || active}
+                      busy={rsvpPending}
+                      disabled={active}
                       onClick={() => void respondFooter(action.response)}
                     >
                       {action.label}
-                    </Button>
+                    </ActionButton>
                   )
                 })}
               </div>

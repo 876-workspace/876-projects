@@ -13,7 +13,8 @@ import { docsPageHref } from '@/features/docs/docs-tree'
 import { Callout } from '@/design-system/data/callout'
 import { Page, PageBack, PageTitle } from '@/design-system/layout/page'
 import { Input } from '@/design-system/forms/input'
-import { Button } from '@/design-system/primitives/button'
+import { ActionSubmitButton } from '@/design-system/primitives/action-submit-button'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export async function generateMetadata({
   params,
@@ -104,7 +105,7 @@ export default async function NewDocsPage({
           {error}
         </Callout>
       ) : null}
-      <form action={create} className="grid max-w-3xl gap-4">
+      <GuardedForm action={create} className="grid max-w-3xl gap-4">
         <FormRow label="Title" htmlFor="docs-title" required>
           <Input id="docs-title" name="title" required maxLength={300} />
         </FormRow>
@@ -132,9 +133,9 @@ export default async function NewDocsPage({
           />
         </FormRow>
         <div>
-          <Button type="submit">Publish</Button>
+          <ActionSubmitButton>Publish</ActionSubmitButton>
         </div>
-      </form>
+      </GuardedForm>
     </Page>
   )
 }
