@@ -223,6 +223,8 @@ export async function update(
   const favorites = await repository.favoriteCounts(organizationId)
   const view = serialize(current, viewer, favorites)
   if (written) return { data: view, error: null }
+  // The owner may have made it private since; a conflict must not show it.
+  if (!canSeeListView(current, viewer)) return notFound()
   const conflict = new SavedViewConflictError(view)
   return fail(
     getError('projects/list-view-conflict', {
