@@ -64,6 +64,8 @@ export type ViewListParams = ResourceViewListParams & {
   limit?: number
   startingAfter?: string
   endingBefore?: string
+  /** Reads these rows again as they are now, whatever the view asks for. */
+  ids?: readonly string[]
 }
 
 /** One page of the records a relation filter can name. */
@@ -109,6 +111,7 @@ export function createListViewApi(
           limit: params.limit?.toString(),
           starting_after: params.startingAfter,
           ending_before: params.endingBefore,
+          ids: params.ids?.join(','),
           ...scope,
           resource,
         }),
@@ -125,10 +128,11 @@ export function createListViewApi(
           resource,
         })
       ),
-    fields: () => request(withQuery(`${ROOT}/fields`, { resource })),
+    fields: () => request(withQuery(`${ROOT}/fields`, { ...scope, resource })),
     options: (params) =>
       request(
         withQuery(`${ROOT}/options`, {
+          ...scope,
           resource,
           record: params.record,
           q: params.q || undefined,

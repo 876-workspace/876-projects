@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 
 import {
   PhoneRecordListLoading,
@@ -28,7 +28,13 @@ import type { ServedRows } from '@/lib/views/view-list-request'
 
 import { useListContext } from './list-context'
 import { ListRowMenu, phoneRowActions } from './list-row-menu'
-import type { ListDefinition, ListPage, ListRowAction } from './list-types'
+import { LiveRows } from './live-rows'
+import type {
+  ListDefinition,
+  ListFooter,
+  ListPage,
+  ListRowAction,
+} from './list-types'
 
 type RowsProps<Row extends { id: string }> = {
   definition: ListDefinition<Row>
@@ -36,7 +42,7 @@ type RowsProps<Row extends { id: string }> = {
 }
 
 /**
- * The rows of a planning list as its view draws them: a table or the list's
+ * The rows of a list as its view draws them: a table or the list's
  * own layout, and two-line rows on a phone.
  */
 export function ListRowsData<Row extends { id: string }>(
@@ -98,7 +104,29 @@ function Rows<Row extends { id: string }>({
   return Layout ? (
     <Layout rows={rows} people={people} avatars={avatars} />
   ) : (
-    <TableLayout definition={definition} rows={rows} />
+    <CurrentRows definition={definition} rows={rows}>
+      {(current) => <TableLayout definition={definition} rows={current} />}
+    </CurrentRows>
+  )
+}
+
+/** The rows as they are now, in the order they were read. */
+function CurrentRows<Row extends { id: string }>({
+  definition: { isLive },
+  rows,
+  children,
+}: {
+  definition: ListDefinition<Row>
+  rows: Row[]
+  children: (rows: Row[]) => ReactNode
+}) {
+  const { api } = useListContext()
+  return isLive ? (
+    <LiveRows api={api} rows={rows} isLive={isLive}>
+      {children}
+    </LiveRows>
+  ) : (
+    children(rows)
   )
 }
 
@@ -164,12 +192,14 @@ function TableLayout<Row extends { id: string }>({
     [definition, context]
   )
   const phoneRow = usePhoneRow(definition)
+  const footer = definition.footer?.(rows)
   const { columns, ...table } = viewTableProps(view, cells, {
     rows,
     groupValue,
     groupLabel: (row, field) =>
       groupLabel?.(row, field, context) ??
       view.relationLabels[field]?.[groupValue?.(row, field) ?? ''],
+    totals: footer?.totals,
   })
   return (
     <Card className="px-card">
@@ -180,6 +210,9 @@ function TableLayout<Row extends { id: string }>({
         caption={view.resource.label}
         phoneRow={phoneRow}
         getRowHref={href}
+        bulkActions={definition.bulkActions}
+        showFooter={footer !== undefined}
+        footerSummary={footer?.summary}
       />
     </Card>
   )
@@ -200,9 +233,30 @@ function PhoneRows<Row extends { id: string }>({
       refreshKey={phone.refreshKey}
       filtered={phone.filtered}
       onClearFilters={phone.clearFilters}
+      withRows={(rows, draw) => (
+        <CurrentRows definition={definition} rows={rows}>
+          {(current) => (
+            <>
+              {draw(current)}
+              {definition.footer ? (
+                <PhoneFooter {...definition.footer(current)} />
+              ) : null}
+            </>
+          )}
+        </CurrentRows>
+      )}
     />
   )
 }
+
+const PhoneFooter = ({ summary, totals }: ListFooter) => (
+  <p className="border-divider text-caption text-fg-muted px-card flex flex-wrap items-center gap-x-3 gap-y-1 border-t py-2 tabular-nums">
+    <span className="mr-auto">{summary}</span>
+    {Object.entries(totals).map(([column, total]) => (
+      <span key={column}>{total}</span>
+    ))}
+  </p>
+)
 
 /** The list's shape while its rows are read. */
 function RowsLoading() {

@@ -1,10 +1,11 @@
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import type { ListRows } from '@876/projects/contracts'
 import type { ListScope } from '@876/projects/list-views'
 import type { ViewLayout } from '@876/projects/views'
 
 import type { PhoneRowDefinition } from '@/components/ui/phone-list'
 import type { ResourceListCopy } from '@/design-system/adaptive/resource-list/types'
+import type { DataTableBulkAction } from '@/design-system/data/data-table-action-bar'
 import type { ViewTableColumn } from '@/design-system/data/table-view'
 import type { PersonLabels } from '@/lib/people/display'
 import type { ResourceViewsBootstrap } from '@/lib/views/load-resource-views'
@@ -37,8 +38,13 @@ export type ListRowAction = {
 /** What a column, phone row or layout needs beside the row itself. */
 export type ListRowContext = Pick<ListSetup, 'people' | 'avatars'>
 
+export type ListFooter = {
+  summary: string
+  totals: Readonly<Record<string, ReactNode>>
+}
+
 /**
- * How one planning list draws its rows. The view says which rows and columns
+ * How one list draws its rows. The view says which rows and columns
  * show; this says how each one reads.
  */
 export type ListDefinition<Row extends { id: string }> = {
@@ -58,6 +64,12 @@ export type ListDefinition<Row extends { id: string }> = {
     context: ListRowContext
   ) => string | undefined
   rowActions?: (row: Row) => ListRowAction[]
+  /** What a table offers for the rows a person selects. */
+  bulkActions?: readonly DataTableBulkAction<Row>[]
+  /** Rows that still change. They are read again where they stand. */
+  isLive?: (row: Row) => boolean
+  /** What the rows on the page add up to, in total and by column ID. */
+  footer?: (rows: readonly Row[]) => ListFooter
   /** Layouts other than the table. */
   layouts?: Partial<
     Record<ViewLayout, ComponentType<{ rows: Row[] } & ListRowContext>>

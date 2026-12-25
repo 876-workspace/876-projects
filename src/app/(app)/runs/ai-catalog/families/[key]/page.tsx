@@ -17,7 +17,7 @@ import {
 } from '@/design-system/data/card'
 import { Skeleton } from '@/design-system/data/skeleton'
 import { Page, PageBack, PageTitle } from '@/design-system/layout/page'
-import { CatalogModelList } from '../../_components/catalog-model-list'
+import { CatalogModelsTable } from '../../_components/catalog-tables'
 
 export const metadata: Metadata = { title: 'Model family' }
 
@@ -113,9 +113,9 @@ async function FamilyDetailData({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <CatalogModelList
-              items={models}
-              emptyLabel="No models in this family."
+            <CatalogModelsTable
+              rows={models}
+              emptyTitle="No models in this family"
             />
           </CardContent>
         </Card>

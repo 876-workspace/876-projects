@@ -103,7 +103,6 @@ import {
   listProjectActivityUnion,
   normalizeActivityActorKind,
 } from '../project-activity.js'
-import { getProjectRunsRollup } from '../project-runs.service.js'
 
 describe('P4 Project Execution Services', () => {
   const tenantId = 'ten_1'
@@ -444,88 +443,6 @@ describe('P4 Project Execution Services', () => {
       expect(normalizeActivityActorKind('user')).toBe('human')
       expect(normalizeActivityActorKind('agent')).toBe('agent')
       expect(normalizeActivityActorKind('automation')).toBe('system')
-    })
-  })
-
-  describe('getProjectRunsRollup', () => {
-    it('groups runs into needsAttention, active, and completed and filters by team/issue/agent', async () => {
-      mockPrisma.run.findMany.mockResolvedValue([
-        {
-          id: 'run_fail',
-          number: 1,
-          title: 'Failed Run',
-          status: 'failed',
-          result: 'failed',
-          summary: 'Tests failed',
-          issueId: 'iss_1',
-          startedAt: 1700000000n,
-          completedAt: 1700000100n,
-          createdAt: 1700000000n,
-          updatedAt: 1700000100n,
-          issue: {
-            id: 'iss_1',
-            identifier: 'PRJ-1',
-            title: 'First issue',
-            teamId: 'team_1',
-            team: { id: 'team_1', key: 'ENG', name: 'Engineering' },
-          },
-          executions: [
-            {
-              id: 'agex_1',
-              role: 'implementer',
-              harnessKey: 'claude-code',
-              modelKey: 'claude-sonnet',
-              status: 'failed',
-              startedAt: 1700000000n,
-              finishedAt: 1700000100n,
-              terminationReason: 'error',
-            },
-          ],
-          verifications: [{ id: 'ver_1', name: 'unit', status: 'failed' }],
-        },
-        {
-          id: 'run_active',
-          number: 2,
-          title: 'Active Run',
-          status: 'implementing',
-          result: null,
-          summary: null,
-          issueId: 'iss_2',
-          startedAt: 1700000200n,
-          completedAt: null,
-          createdAt: 1700000200n,
-          updatedAt: 1700000300n,
-          issue: {
-            id: 'iss_2',
-            identifier: 'PRJ-2',
-            title: 'Second issue',
-            teamId: 'team_1',
-            team: { id: 'team_1', key: 'ENG', name: 'Engineering' },
-          },
-          executions: [
-            {
-              id: 'agex_2',
-              role: 'implementer',
-              harnessKey: 'codex',
-              modelKey: 'gpt-5',
-              status: 'active',
-              startedAt: 1700000200n,
-              finishedAt: null,
-              terminationReason: null,
-            },
-          ],
-          verifications: [],
-        },
-      ])
-      mockPrisma.workItemDevelopmentLink.findMany.mockResolvedValue([])
-
-      const res = await getProjectRunsRollup(tenantId, projectId, {
-        agent: 'codex',
-      })
-      expect(res.error).toBeNull()
-      expect(res.data!.active).toHaveLength(1)
-      expect(res.data!.needsAttention).toHaveLength(1)
-      expect(res.data!.availableAgents).toEqual(['claude-code', 'codex'])
     })
   })
 })

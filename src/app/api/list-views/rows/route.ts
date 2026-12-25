@@ -14,7 +14,10 @@ import {
 /** One page of a planning list's rows. Issues have a route of their own. */
 export async function GET(request: Request) {
   const search = new URL(request.url).searchParams
-  const access = await authorizeListView(search.get('resource'))
+  const access = await authorizeListView(
+    search.get('resource'),
+    search.get('project')
+  )
   if (access.response) return access.response
   if (access.resource === 'projects.issues')
     return badViewRequest('Issues are read at /api/issues.')

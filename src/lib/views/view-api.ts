@@ -78,11 +78,13 @@ type Authorized =
 
 /** Checks that the caller may open the list a view request is about. */
 export async function authorizeListView(
-  resource: string | null | undefined
+  resource: string | null | undefined,
+  /** The project the list is a tab of. */
+  project?: string | null
 ): Promise<Authorized> {
   if (!isListViewResource(resource))
     return { response: badViewRequest('This list has no views.') }
-  const auth = await requireApiAccess(listAccess(resource))
+  const auth = await requireApiAccess(listAccess(resource, project))
   if (auth.response) return { response: auth.response }
   return {
     response: null,
@@ -103,7 +105,10 @@ export async function authorizeSavedView(id: string) {
   const actor = await listViewActor(auth.orgId, auth.userId)
   const view = await projects.listViews.retrieve(auth.orgId, id, actor)
   if (view.error) return { response: viewFailure(view.error) }
-  const access = await authorizeListView(view.data.resourceKey)
+  const access = await authorizeListView(
+    view.data.resourceKey,
+    view.data.projectId
+  )
   if (access.response) return { response: access.response }
   return { response: null, orgId: auth.orgId, actor, view: view.data }
 }
@@ -164,6 +169,7 @@ export function readViewListParams(
     limit,
     startingAfter: search.get('starting_after') ?? undefined,
     endingBefore: search.get('ending_before') ?? undefined,
+    ids: search.get('ids')?.split(',').filter(Boolean),
   }
 }
 

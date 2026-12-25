@@ -24,8 +24,8 @@ import { listResource } from './list-resource'
 import type { ListPage, ListSetup } from './list-types'
 
 /** Lets in people who may open the list, and says what else they may do. */
-const requireListAccess = (resource: keyof ListRows) =>
-  requireAppAccess(listAccess(resource))
+const requireListAccess = (resource: keyof ListRows, scope: ListScope) =>
+  requireAppAccess(listAccess(resource, scope.project))
 
 /** The views of a list; one without saved views asks for none. */
 const viewsOf = (
@@ -41,7 +41,7 @@ export async function loadList(
   resource: keyof ListRows,
   scope: ListScope = {}
 ): Promise<ListSetup> {
-  const access = await requireListAccess(resource)
+  const access = await requireListAccess(resource, scope)
   const { orgId } = await requireProjectsContext()
   const [views, members] = await Promise.all([
     viewsOf(resource, scope),
@@ -64,7 +64,7 @@ export async function serveListRows<Key extends keyof ListRows>(
   searchParams: FilterQueryInput,
   scope: ListScope = {}
 ): Promise<ServedRows<ListPage<ListRows[Key]>>> {
-  const access = await requireListAccess(resource)
+  const access = await requireListAccess(resource, scope)
   const { orgId, userId } = await requireProjectsContext()
   return serveViewRows<ListPage<ListRows[Key]>>({
     resource: listResource(resource, canAccess(access, 'projects.edit')),

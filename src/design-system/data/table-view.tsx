@@ -43,6 +43,8 @@ type ViewTableOptions<Row extends RowData> = {
   ) => ReturnType<GroupBucketInput<Row>['getValue']>
   /** The name of the group a row is in, for a field without fixed options. */
   groupLabel?: (row: Row, field: string) => string | undefined
+  /** What a column adds up to, by column ID, for a table with a footer. */
+  totals?: Readonly<Record<string, React.ReactNode>>
 }
 
 type ViewTableProps<Row extends RowData> = Pick<
@@ -71,7 +73,7 @@ type ViewTableProps<Row extends RowData> = Pick<
 export function viewTableProps<Row extends RowData>(
   view: ResourceViewController,
   cells: Readonly<Record<string, ViewTableColumn<Row>>>,
-  { rows, groupValue, groupLabel, onExport }: ViewTableOptions<Row>
+  { rows, groupValue, groupLabel, totals, onExport }: ViewTableOptions<Row>
 ): ViewTableProps<Row> {
   const { resource } = view
   const controls: DataTableColumnControls = {
@@ -89,7 +91,7 @@ export function viewTableProps<Row extends RowData>(
 
   return {
     columns: controls.order.map((id) =>
-      viewColumn(view, controls, id, cells[id]!)
+      viewColumn(view, controls, id, cells[id]!, totals?.[id])
     ),
     columnControls: controls,
     tableSettings: <DataTableSettings view={view} onExport={onExport} />,
@@ -125,6 +127,7 @@ type ViewColumnMeta<Row> = DataTableColumnMeta & {
   icon?: React.ReactNode
   actions: ViewColumnActions
   render: (row: Row) => React.ReactNode
+  total?: React.ReactNode
 }
 
 /**
@@ -159,11 +162,18 @@ function ViewBodyCell<Row extends RowData>({
   return (column.columnDef.meta as ViewColumnMeta<Row>).render(row.original)
 }
 
+const ViewFooterCell = <Row extends RowData>({
+  column,
+}: {
+  column: LegacyColumn<Row, unknown>
+}) => (column.columnDef.meta as ViewColumnMeta<Row>).total
+
 function viewColumn<Row extends RowData>(
   view: ResourceViewController,
   controls: DataTableColumnControls,
   id: string,
-  { cell, icon, cellClassName }: ViewTableColumn<Row>
+  { cell, icon, cellClassName }: ViewTableColumn<Row>,
+  total: React.ReactNode
 ): LegacyColumnDef<Row, unknown> {
   const definition = view.resource.columnsById[id]
   const actions = columnActions(view, controls, id)
@@ -174,6 +184,7 @@ function viewColumn<Row extends RowData>(
     icon,
     actions,
     render: cell,
+    total,
   }
   return {
     id,
@@ -182,6 +193,7 @@ function viewColumn<Row extends RowData>(
     meta,
     header: ViewHeaderCell,
     cell: ViewBodyCell,
+    ...(total ? { footer: ViewFooterCell } : {}),
   }
 }
 

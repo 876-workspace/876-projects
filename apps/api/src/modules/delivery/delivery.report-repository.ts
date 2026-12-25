@@ -250,7 +250,7 @@ export function listReportsByRun(
   })
 }
 
-const REPORT_SUMMARY_SELECT = {
+export const REPORT_SUMMARY_SELECT = {
   artifactMetadata: true,
   id: true,
   tenantId: true,
@@ -302,6 +302,23 @@ function filter<T>(value: T | T[] | undefined) {
     : { in: Array.isArray(value) ? value : [value] }
 }
 
+/** Runs of one of these models; what a launch resolved to wins. */
+export const executedModelWhere = (
+  models: string | string[]
+): Prisma.ExecutionWhereInput => ({
+  OR: [
+    { launchProvenance: { is: { resolvedModel: filter(models) } } },
+    {
+      modelKey: filter(models),
+      OR: [
+        { launchProvenance: null },
+        { launchProvenance: { is: { resolvedModel: null } } },
+        { launchProvenance: { is: { resolvedModel: '' } } },
+      ],
+    },
+  ],
+})
+
 export function reportListWhere(
   tenantId: string,
   query: ListExecutionReportsQuery,
@@ -337,29 +354,7 @@ export function reportListWhere(
     execution: {
       tenantId,
       role: filter(query.role),
-      ...(query.modelKey
-        ? {
-            AND: [
-              {
-                OR: [
-                  {
-                    launchProvenance: {
-                      is: { resolvedModel: filter(query.modelKey) },
-                    },
-                  },
-                  {
-                    modelKey: filter(query.modelKey),
-                    OR: [
-                      { launchProvenance: null },
-                      { launchProvenance: { is: { resolvedModel: null } } },
-                      { launchProvenance: { is: { resolvedModel: '' } } },
-                    ],
-                  },
-                ],
-              },
-            ],
-          }
-        : {}),
+      ...(query.modelKey ? { AND: [executedModelWhere(query.modelKey)] } : {}),
       modelProviderKey: filter(query.modelProviderKey),
       harnessKey: filter(query.harnessKey),
       routeKey: filter(query.routeKey),

@@ -1,23 +1,9 @@
-import request from 'supertest'
-import type { Express } from 'express'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { SERVICE_TOKEN_HEADER } from '@876/projects/shared/core/service-auth/claims'
-import { LIST_ROW_SCHEMAS } from '@876/projects/contracts'
 import { LIST_VIEW_PATHS } from '@876/projects/list-views'
-import {
-  encodeFilterParam,
-  RESOURCE_VIEWS,
-  type ViewCondition,
-} from '@876/projects/views'
+import { encodeFilterParam } from '@876/projects/views'
 
-import { createApp } from '../../../application.js'
 import { prisma } from '../../../db/index.js'
-import { setServiceAuthenticatorForTests } from '../../../http/scoped-auth.js'
-import { providers, setProvidersForTest } from '../../../providers/index.js'
-import {
-  createFakeServiceAuthenticator,
-  fakePrincipal,
-} from '../../../test/fake-service-auth.js'
+import { filter, listHarness } from './list-harness.js'
 
 const ORG = 'org_planning_lists'
 const OTHER_ORG = 'org_planning_lists_other'
@@ -27,72 +13,26 @@ const DAY = 86_400
 const NOW = Math.floor(Date.now() / 1000)
 const at = { createdAt: NOW, updatedAt: NOW }
 
-type Person = { userId: string; org: string; role: string; edit: boolean }
-const PEOPLE: Record<string, Person> = {
-  admin: { userId: 'usr_pl_admin', org: ORG, role: 'admin', edit: true },
-  member: { userId: 'usr_pl_member', org: ORG, role: 'member', edit: false },
-  stranger: {
-    userId: 'usr_pl_other',
-    org: OTHER_ORG,
-    role: 'admin',
-    edit: true,
-  },
-}
-
-const permissionsOf = ({ edit }: Person) => [
-  'projects.view',
-  'issues.view',
-  'labels.view',
-  ...(edit ? ['projects.edit'] : []),
-]
-
-type ListKey = keyof typeof LIST_ROW_SCHEMAS
-const LISTS = Object.keys(LIST_ROW_SCHEMAS) as ListKey[]
-
-const filter = (...conditions: ViewCondition[]) =>
-  encodeFilterParam({ logic: 'and', conditions })
+// Task lists are a tab of one Project.
+const { people, get, rows, checkViews, signIn } = listHarness(
+  'planning_lists',
+  (list): Record<string, string> =>
+    list === 'projects.task-lists' ? { project: 'prj_pl_open' } : {}
+)
+const LISTS = [
+  'projects.projects',
+  'projects.goals',
+  'projects.initiatives',
+  'projects.cycles',
+  'projects.labels',
+  'projects.teams',
+  'projects.task-lists',
+  'projects.updates',
+] as const
 
 describe.skipIf(process.env.PROJECTS_PROJECT_DB_TESTS !== '1')(
   'planning lists on views (PostgreSQL)',
   () => {
-    let app: Express
-
-    const get = (
-      who: keyof typeof PEOPLE,
-      path: string,
-      query: Record<string, string> = {},
-      org = ORG
-    ) =>
-      request(app)
-        .get(`/v1/organizations/${org}/${path}`)
-        .query(query)
-        .set({
-          [SERVICE_TOKEN_HEADER]: 'service',
-          'x-actor-session-token': who,
-          'x-actor-membership-id': `mem_${PEOPLE[who]!.userId}`,
-          'x-actor-permissions': permissionsOf(PEOPLE[who]!).join(','),
-        })
-
-    /** The rows of a list, read as the SDK reads them. */
-    async function rows<Key extends ListKey>(
-      list: Key,
-      query: Record<string, string> = {},
-      who: keyof typeof PEOPLE = 'admin'
-    ) {
-      const response = await get(who, LIST_VIEW_PATHS[list], {
-        view: 'system:all',
-        ...(list === 'projects.task-lists' ? { project: 'prj_pl_open' } : {}),
-        ...query,
-      })
-      expect(response.status, JSON.stringify(response.body)).toBe(200)
-      const page = response.body.data as { data: unknown[]; has_more: boolean }
-      return {
-        ids: (page.data as Array<{ id: string }>).map((row) => row.id),
-        items: page.data.map((row) => LIST_ROW_SCHEMAS[list].parse(row)),
-        hasMore: page.has_more,
-      }
-    }
-
     async function clean() {
       const where = { tenantId: { in: [TENANT, OTHER_TENANT] } }
       await prisma.teamAuditEvent.deleteMany({ where })
@@ -118,72 +58,9 @@ describe.skipIf(process.env.PROJECTS_PROJECT_DB_TESTS !== '1')(
         },
       })
 
-    // The shared test setup puts the real providers back after each test.
-    beforeEach(() => {
-      setServiceAuthenticatorForTests(
-        createFakeServiceAuthenticator({
-          service: fakePrincipal({ scopes: ['projects.platform.manage'] }),
-        })
-      )
-      setProvidersForTest({
-        identity: {
-          ...providers.identity,
-          verifySessionToken: async (token) => {
-            const person = PEOPLE[token]
-            return person
-              ? {
-                  userId: person.userId,
-                  organizationId: person.org,
-                  realm: 'enterprise',
-                }
-              : null
-          },
-          resolveSessionAccess: async ({ userId, organizationId }) => {
-            const person = Object.values(PEOPLE).find(
-              (entry) => entry.userId === userId && entry.org === organizationId
-            )
-            if (!person) return { status: 'denied' as const }
-            return {
-              status: 'ok' as const,
-              access: {
-                userId,
-                organizationId,
-                appId: 'app_projects',
-                modules: ['projects', 'issues', 'goals', 'cycles'],
-                permissions: permissionsOf(person),
-                membershipId: `mem_${userId}`,
-                organizationRole: person.role,
-                memberType: 'member',
-              },
-            }
-          },
-          loadCoreTeamPeople: async (organizationId) =>
-            Object.values(PEOPLE)
-              .filter((person) => person.org === organizationId)
-              .map((person) => ({
-                membershipId: `mem_${person.userId}`,
-                userId: person.userId,
-                organizationRole: person.role,
-                status: 'active' as const,
-                memberType: 'member' as const,
-                projectsAccess: true,
-                permissions: permissionsOf(person),
-              })),
-        },
-        entitlements: {
-          resolveModules: async (_org, verified) => [...(verified ?? [])],
-          resolveTeamEntitlements: async () => null,
-        },
-        flags: {
-          resolveTeamFlags: async () => new Set(['projects_teams_schema']),
-          evaluateTeamFlags: async () => new Set(),
-        },
-      })
-    })
+    beforeEach(signIn)
 
     beforeAll(async () => {
-      app = createApp()
-
       await clean()
       await prisma.tenant.createMany({
         data: [
@@ -287,7 +164,7 @@ describe.skipIf(process.env.PROJECTS_PROJECT_DB_TESTS !== '1')(
           name: `Initiative ${index}`,
           slug: `initiative-${index}`,
           status: index < 26 ? 'active' : 'planned',
-          ownerUserId: index === 0 ? PEOPLE.member!.userId : null,
+          ownerUserId: index === 0 ? people.member.userId : null,
           ...at,
         })),
       })
@@ -335,7 +212,7 @@ describe.skipIf(process.env.PROJECTS_PROJECT_DB_TESTS !== '1')(
             subjectId: `prj_pl_${subject}`,
             health: 'on-track',
             body: `Update ${id}`,
-            authorUserId: PEOPLE.admin!.userId,
+            authorUserId: people.admin.userId,
             publishedAt,
             ...at,
           },
@@ -348,31 +225,7 @@ describe.skipIf(process.env.PROJECTS_PROJECT_DB_TESTS !== '1')(
 
     it.each(LISTS)(
       '%s runs every standard view, its counts and fields',
-      async (list) => {
-        const { systemViews } = RESOURCE_VIEWS[list]!
-        for (const view of systemViews)
-          await rows(list, { view: `system:${view.id}` })
-        const scope: Record<string, string> =
-          list === 'projects.task-lists' ? { project: 'prj_pl_open' } : {}
-        const counts = await get('admin', `${LIST_VIEW_PATHS[list]}/counts`, {
-          ...scope,
-          views: systemViews.map((view) => view.id).join(','),
-        })
-        expect(counts.status, JSON.stringify(counts.body)).toBe(200)
-        for (const { view, count } of counts.body.data.data as Array<{
-          view: string
-          count: number
-        }>) {
-          const page = await rows(list, { view, limit: '100' })
-          expect(page.ids, `${list} ${view}`).toHaveLength(count)
-        }
-        const fields = await get(
-          'admin',
-          `${LIST_VIEW_PATHS[list]}/view-fields`,
-          scope
-        )
-        expect(fields.status, JSON.stringify(fields.body)).toBe(200)
-      }
+      async (list) => void (await checkViews(list))
     )
 
     it.each(LISTS)('%s belongs to its organization', async (list) => {

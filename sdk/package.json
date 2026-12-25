@@ -172,12 +172,6 @@
       "import": "./dist/document-quality.js",
       "default": "./dist/document-quality.js"
     },
-    "./project-execution": {
-      "projects-source": "./src/project-execution.ts",
-      "types": "./dist/project-execution.d.ts",
-      "import": "./dist/project-execution.js",
-      "default": "./dist/project-execution.js"
-    },
     "./project-reads": {
       "projects-source": "./src/project-reads.ts",
       "types": "./dist/project-reads.d.ts",

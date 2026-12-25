@@ -224,6 +224,7 @@ model BehaviourChange {
   issue     Issue?             @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: SetNull)
 
   @@unique([tenantId, id])
+  @@index([tenantId, createdAt])
   @@index([tenantId, projectId, createdAt])
   @@index([tenantId, entityId])
   @@index([tenantId, statementId])

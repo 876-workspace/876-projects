@@ -49,7 +49,6 @@
     "./planning-folder",
     "./agent-features",
     "./product",
-    "./project-execution",
     "./project-identity",
     "./project-progress",
     "./path-claims",

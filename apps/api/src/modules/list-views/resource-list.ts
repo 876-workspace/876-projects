@@ -1,4 +1,10 @@
-import type { NextFunction, Request, RequestHandler, Response } from 'express'
+import type {
+  NextFunction,
+  Request,
+  RequestHandler,
+  Response,
+  Router,
+} from 'express'
 import { z, type ZodType } from 'zod'
 import type { ResourceViewsDefinition, ViewGroup } from '@876/projects/views'
 
@@ -13,7 +19,11 @@ import type {
   ViewFieldMap,
   ViewSortMap,
 } from '../../platform/views/compile.js'
-import { inIdOrder, pageOfIds } from '../../platform/views/id-page.js'
+import {
+  inIdOrder,
+  pageOfIds,
+  type IdPageRequest,
+} from '../../platform/views/id-page.js'
 import { listCounts, viewFields } from '../../platform/views/list-counts.js'
 import {
   filterConditions,
@@ -46,6 +56,11 @@ export type ResourceList<Scope, Item extends { id: string }> = {
   resource: ResourceViewsDefinition
   /** Archived rows show only when a view's filter asks about them. */
   archives?: boolean
+  /**
+   * For a list that can hold many thousands of rows: the database reads only
+   * the page. Every column it sorts by must always have a value.
+   */
+  long?: boolean
   /** Query fields that keep the list inside another record. */
   scope?: { [Key in keyof Scope]-?: ZodType<Scope[Key]> }
   model: () => ListModel
@@ -68,7 +83,8 @@ export type ResourceList<Scope, Item extends { id: string }> = {
   >
   /** Choices only this organization has, for the fields that offer them. */
   options?: (
-    request: ListRequest
+    request: ListRequest,
+    query: Scope
   ) => Promise<Record<string, Array<{ value: string; label: string }>>>
   /** The rows of one page, in any order. */
   items: (request: ListRequest, ids: string[]) => Promise<Item[]>
@@ -85,6 +101,12 @@ const viewSchema = {
 }
 const pageSchema = {
   ...viewSchema,
+  /** Reads the named rows as they are now; the view does not limit them. */
+  ids: z
+    .string()
+    .transform((value) => value.split(',').filter(Boolean))
+    .pipe(z.array(z.string().max(160)).min(1).max(100))
+    .optional(),
   sort: text(200),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   starting_after: text(160),
@@ -159,13 +181,42 @@ export function resourceListHandlers<
     }
   }
 
-  const ids = async (where: PrismaWhere, orderBy: unknown[]) => {
+  const readIds = async (
+    where: PrismaWhere,
+    orderBy: unknown[],
+    range: Record<string, unknown> = {}
+  ) => {
     const rows = await list.model().findMany({
       where,
       orderBy: [...orderBy, { id: 'asc' }],
       select: { id: true },
+      ...range,
     } as never)
     return (rows as Array<{ id: string }>).map((row) => row.id)
+  }
+
+  async function pageIds(
+    where: PrismaWhere,
+    orderBy: unknown[],
+    page: IdPageRequest
+  ) {
+    const { startingAfter, endingBefore, limit } = page
+    const cursor = startingAfter ?? endingBefore
+    if (cursor === undefined) {
+      const found = await readIds(where, orderBy, { take: limit + 1 })
+      return pageOfIds(found, page)
+    }
+    if (!list.long) return pageOfIds(await readIds(where, orderBy), page)
+    const back = startingAfter === undefined
+    const found = await readIds(where, orderBy, {
+      cursor: { id: cursor },
+      skip: 1,
+      take: back ? -(limit + 1) : limit + 1,
+    })
+    return {
+      ids: back ? found.slice(-limit) : found.slice(0, limit),
+      hasMore: found.length > limit,
+    }
   }
 
   return {
@@ -175,19 +226,28 @@ export function resourceListHandlers<
       if (opened.error !== null) return sendProjectsResult(res, opened)
       const request = opened.data
       const [view, rows] = await Promise.all([
-        resolve(request, query),
+        query.ids ? null : resolve(request, query),
         list.where(request, query as unknown as Scope & { q?: string }),
       ])
-      if (view.error !== null) return sendProjectsResult(res, view)
+      if (view && view.error !== null) return sendProjectsResult(res, view)
       if (rows.error !== null) return sendProjectsResult(res, rows)
-      const page = pageOfIds(
-        await ids({ AND: [rows.data, view.data.where] }, view.data.orderBy),
-        {
-          startingAfter: query.starting_after,
-          endingBefore: query.ending_before,
-          limit: query.limit,
-        }
-      )
+      const page = view
+        ? await pageIds(
+            { AND: [rows.data, view.data.where] },
+            view.data.orderBy,
+            {
+              startingAfter: query.starting_after,
+              endingBefore: query.ending_before,
+              limit: query.limit,
+            }
+          )
+        : {
+            ids: await readIds(
+              { AND: [rows.data, { id: { in: query.ids } }] },
+              []
+            ),
+            hasMore: false,
+          }
       const items = page.ids.length ? await list.items(request, page.ids) : []
       return sendProjectsList(
         res,
@@ -253,15 +313,33 @@ export function resourceListHandlers<
     },
 
     async viewFields(req: Request, res: Response) {
+      const query = z.strictObject(scope).parse(req.query)
       const opened = await open(req, res)
       if (opened.error !== null) return sendProjectsResult(res, opened)
-      const options = (await list.options?.(opened.data)) ?? {}
+      const options = (await list.options?.(opened.data, query as Scope)) ?? {}
       return sendProjectsResult(res, {
         data: viewFields(resource, options),
         error: null,
       })
     },
   }
+}
+
+type ListHandlers = ReturnType<typeof resourceListHandlers>
+
+/** Serves a list's rows, counts and fields at one path, behind one guard. */
+export function routeResourceList(
+  router: Router,
+  path: string,
+  guards: RequestHandler[],
+  handlers: ListHandlers,
+  /** The older list at the same path, for requests that name no view. */
+  older?: Handler
+) {
+  const under = path === '/' ? '' : path
+  router.get(`${under}/counts`, guards, handlers.counts)
+  router.get(`${under}/view-fields`, guards, handlers.viewFields)
+  router.get(path, guards, older ? viewOr(handlers.list, older) : handlers.list)
 }
 
 type Handler = (req: Request, res: Response, next: NextFunction) => unknown

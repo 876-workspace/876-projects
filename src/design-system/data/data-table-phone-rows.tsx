@@ -33,12 +33,11 @@ const MAX_META_VALUES = 2
 /** How many meta cells are rendered, so empty ones can drop out and others fill in. */
 const MAX_META_CANDIDATES = 6
 
-const HIDDEN = new Set(['select', 'rowNumber'])
 const TRAILING = new Set(['status', 'actions'])
 
 function roleOf(cell: InferredPhoneCell, first: boolean): DataTableMobileRole {
   if (cell.role) return cell.role
-  if (HIDDEN.has(cell.id)) return 'hidden'
+  if (cell.id === 'select') return 'hidden'
   if (TRAILING.has(cell.id)) return 'trailing'
   return first ? 'primary' : 'meta'
 }
@@ -118,7 +117,7 @@ export function InferredPhoneRow({
     }
   }, [])
 
-  const firstId = cells.find((cell) => !HIDDEN.has(cell.id))?.id
+  const firstId = cells.find((cell) => cell.id !== 'select')?.id
   const pick = (role: DataTableMobileRole) =>
     cells.filter((cell) => roleOf(cell, cell.id === firstId) === role)
   const meta = pick('meta')

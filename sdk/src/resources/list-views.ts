@@ -9,6 +9,7 @@ import {
   resourceViewFieldsSchema,
   viewOptionsSchema,
   type CreateListView,
+  type ListScope,
   type ListViewResourceKey,
   type ResourceViewCountsParams,
   type ResourceViewPageParams,
@@ -182,6 +183,7 @@ export function createListViewsResource(runtime: Runtime) {
             limit: params.limit?.toString(),
             starting_after: params.startingAfter,
             ending_before: params.endingBefore,
+            ids: params.ids?.join(','),
           }),
           signal: options.signal,
           ...actorHeaders(options),
@@ -240,17 +242,20 @@ export function createListViewsResource(runtime: Runtime) {
         viewOptionsSchema
       )
     },
-    /** The fields a list can be filtered on, with this organization's options. */
+    /** The fields a list can be filtered on, with the options of its scope. */
     fields(
       organizationId: string,
       resource: ListViewResourceKey,
-      options: ListViewRequestOptions = {}
+      { scope, ...options }: { scope?: ListScope } & ListViewRequestOptions = {}
     ) {
       return request(
         runtime,
         {
           method: 'GET',
-          path: `${organization(organizationId)}/${LIST_VIEW_PATHS[resource]}/view-fields`,
+          path: withQuery(
+            `${organization(organizationId)}/${LIST_VIEW_PATHS[resource]}/view-fields`,
+            { ...scope }
+          ),
           signal: options.signal,
           ...actorHeaders(options),
         },

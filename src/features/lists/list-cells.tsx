@@ -2,8 +2,9 @@
 
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import type { WorkProgress } from '@876/projects/contracts'
+import type { ListRows, WorkProgress } from '@876/projects/contracts'
 import { projectInitials } from '@876/projects/project-identity'
+import { RESOURCE_VIEWS } from '@876/projects/views'
 
 import {
   Avatar,
@@ -21,6 +22,16 @@ import type { ListRowContext } from './list-types'
 const LINK =
   'rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-(--console-focus)'
 
+/** A fixed choice as the list's filters name it. */
+export const choiceLabel = (
+  resource: keyof ListRows,
+  field: string,
+  value: string
+) =>
+  RESOURCE_VIEWS[resource]!.fieldsById[field]?.options?.find(
+    (option) => option.value === value
+  )?.label ?? value
+
 export const NONE = <span className="text-fg-muted">—</span>
 
 /** A record's name, which opens it, over one quiet line about it. */
@@ -29,11 +40,14 @@ export function RecordName({
   href,
   mark,
   detail,
+  trailing,
 }: {
   name: string
   href?: string
   mark?: ReactNode
   detail?: ReactNode
+  /** A count or marker after the name. */
+  trailing?: ReactNode
 }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
@@ -52,6 +66,7 @@ export function RecordName({
           </span>
         ) : null}
       </span>
+      {trailing}
     </span>
   )
 }
@@ -135,6 +150,24 @@ export const ProjectCell = ({
     hidden="Private project"
   />
 )
+
+/** The Issue a row belongs to, by its key; the title is its tooltip. */
+export const IssueCell = ({
+  issue,
+}: {
+  issue: { identifier: string; title?: string } | null
+}) =>
+  issue ? (
+    <Link
+      href={`/issues/${encodeURIComponent(issue.identifier)}`}
+      title={issue.title}
+      className={`text-fg-muted text-caption font-mono ${LINK}`}
+    >
+      {issue.identifier}
+    </Link>
+  ) : (
+    NONE
+  )
 
 export const DateCell = ({ value }: { value: number | null }) =>
   value === null ? NONE : <>{formatDate(value)}</>

@@ -154,6 +154,17 @@ const NON_PROJECT_ORG_GET_ROUTES = new Set<string>([
   '/v1/organizations/:organizationId/task-lists',
   '/v1/organizations/:organizationId/task-lists/counts',
   '/v1/organizations/:organizationId/task-lists/view-fields',
+  // The same, in delivery-lists.integration.test.ts.
+  ...['delivery/plans', 'delivery/decisions', 'delivery/verifications', 'releases'].flatMap(
+    (list) =>
+      ['', '/counts', '/view-fields'].map(
+        (part) => `/v1/organizations/:organizationId/${list}${part}`
+      )
+  ),
+  // The model catalogue belongs to no project.
+  '/v1/organizations/:organizationId/delivery/ai-models',
+  '/v1/organizations/:organizationId/delivery/ai-models/counts',
+  '/v1/organizations/:organizationId/delivery/ai-models/view-fields',
   '/v1/organizations/:organizationId/teams/entitlements',
   '/v1/organizations/:organizationId/teams/:teamId',
   '/v1/organizations/:organizationId/teams/:teamId/members',
@@ -1659,6 +1670,9 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       'initiatives',
       'issues',
       'status-update-feed',
+      'delivery/runs',
+      'delivery/reports',
+      'behaviour-changes',
     ]
     const LIST_VIEW_SURFACES = [
       ...VIEW_LISTS.flatMap((list) => [

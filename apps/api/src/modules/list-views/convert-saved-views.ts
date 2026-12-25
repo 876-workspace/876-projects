@@ -482,9 +482,15 @@ export function movePreferenceKeys(stored: unknown) {
 
   for (const [target, sources] of Object.entries(PREFERENCE_KEY_MOVES)) {
     if (map[target]) continue
-    // Variants of a key, such as `plans.status.project`, belong to it too.
+    // Variants of a key belong to it too: `issues.status.project`, and
+    // `plans.prj_1.status`, which each Project had of its own.
     const keys = Object.keys(map).filter((key) =>
-      sources.some((source) => key === source || key.startsWith(`${source}.`))
+      sources.some(
+        (source) =>
+          key === source ||
+          key.startsWith(`${source}.`) ||
+          (source === 'plans.status' && /^plans\..+\.status$/.test(key))
+      )
     )
     if (keys.length === 0) continue
     keys.sort(

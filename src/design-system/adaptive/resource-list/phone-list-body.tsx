@@ -37,6 +37,7 @@ export function PhoneListBody<Row extends { id: string }>({
   refreshKey,
   filtered = false,
   onClearFilters,
+  withRows,
 }: {
   definition: PhoneRowDefinition<Row>
   load: ResourceListLoad<Row>
@@ -46,6 +47,11 @@ export function PhoneListBody<Row extends { id: string }>({
   refreshKey?: string
   filtered?: boolean
   onClearFilters?: () => void
+  /** Draws the rows with more around them, or with newer copies of them. */
+  withRows?: (
+    rows: Row[],
+    draw: (rows: Row[]) => React.ReactNode
+  ) => React.ReactNode
 }) {
   // Inside a RecordCollectionScope, row links keep the collection (prev and
   // next on the record), as the desktop rows do.
@@ -119,6 +125,21 @@ export function PhoneListBody<Row extends { id: string }>({
         online: isOnline(),
       })
 
+  const draw = (rows: Row[]) => (
+    <PhoneRecordList
+      rows={rows}
+      definition={scoped}
+      swipe={Boolean(definition.actions)}
+      rowClassName="ds-list-row"
+      hasMore={pages.hasMore}
+      loadingMore={pages.loadingMore}
+      loadMoreError={pages.loadMoreError?.message ?? null}
+      onLoadMore={pages.loadMore}
+      loadMargin={PHONE_LIST_ROOT_MARGIN}
+      loadMoreButton="on-error"
+    />
+  )
+
   return (
     <div
       data-slot="resource-list-phone"
@@ -135,18 +156,7 @@ export function PhoneListBody<Row extends { id: string }>({
           onClearFilters={onClearFilters}
         />
       ) : (
-        <PhoneRecordList
-          rows={pages.rows}
-          definition={scoped}
-          swipe={Boolean(definition.actions)}
-          rowClassName="ds-list-row"
-          hasMore={pages.hasMore}
-          loadingMore={pages.loadingMore}
-          loadMoreError={pages.loadMoreError?.message ?? null}
-          onLoadMore={pages.loadMore}
-          loadMargin={PHONE_LIST_ROOT_MARGIN}
-          loadMoreButton="on-error"
-        />
+        (withRows?.(pages.rows, draw) ?? draw(pages.rows))
       )}
     </div>
   )
