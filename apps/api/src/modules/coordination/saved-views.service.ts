@@ -50,12 +50,17 @@ function validateFilters(
   subjectType: SavedViewSubjectType,
   filters: unknown
 ): { filters: unknown; error: null } | { filters: null; error: ProjectsError } {
-  if (subjectType === 'issue')
+  // Their lists read list views, so a view kept here would never be shown.
+  if (
+    subjectType === 'issue' ||
+    subjectType === 'project' ||
+    subjectType === 'initiative'
+  )
     return {
       filters: null,
       error: getError('projects/invalid-request', {
         param: 'subjectType',
-        description: 'Issue views are saved as list views.',
+        description: 'Views of this list are saved as list views.',
       }),
     }
   const parsed = savedViewFilterSchemaFor(subjectType).safeParse(filters)

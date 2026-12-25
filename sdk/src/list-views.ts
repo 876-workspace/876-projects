@@ -90,6 +90,11 @@ export const LIST_VIEW_PATHS = {
   'projects.projects': 'projects',
   'projects.goals': 'goals/all',
   'projects.initiatives': 'initiatives',
+  'projects.cycles': 'cycles',
+  'projects.labels': 'labels',
+  'projects.teams': 'teams',
+  'projects.task-lists': 'task-lists',
+  'projects.updates': 'status-update-feed',
 } as const
 export type ListViewResourceKey = keyof typeof LIST_VIEW_PATHS
 
@@ -102,20 +107,33 @@ export interface ResourceViewListParams {
   sort?: ViewSort
 }
 
-/** The record an Issue list belongs to. No filter can widen it. */
-export interface IssueListScope {
+/** The record a list belongs to. No filter can widen it. */
+export interface ListScope {
   project?: string
   team?: string
+}
+
+/** The record an Issue list belongs to. */
+export interface IssueListScope extends ListScope {
   goalId?: string
   cycleId?: string
   label?: string
+}
+
+/** One page of a list: its view, search, size and cursor. */
+export interface ResourceViewPageParams extends ResourceViewListParams {
+  q?: string
+  limit?: number
+  startingAfter?: string
+  endingBefore?: string
+  scope?: ListScope
 }
 
 export interface ResourceViewCountsParams extends Pick<
   ResourceViewListParams,
   'view' | 'filter'
 > {
-  /** Limits Issue counts to one record, like the list itself. */
+  /** Limits the counts to one record, like the list itself. */
   scope?: IssueListScope
   q?: string
   /** Standard views to count. */
@@ -168,9 +186,11 @@ export type ResourceViewFields = z.infer<typeof resourceViewFieldsSchema>
 /** Record kinds whose names the API searches for a relation filter. */
 export const VIEW_OPTION_RECORDS = [
   'project',
+  'initiative',
   'goal',
   'cycle',
   'release',
+  'task-list',
 ] as const
 export const viewOptionRecordSchema = z.enum(VIEW_OPTION_RECORDS)
 export type ViewOptionRecord = z.infer<typeof viewOptionRecordSchema>

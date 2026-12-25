@@ -82,6 +82,7 @@ export function issueFieldMap(tenantId: string): ViewFieldMap {
     goal: condition('goal'),
     cycle: condition('cycle'),
     release: condition('release'),
+    taskList: listCondition(ownColumn, 'taskListId', true),
     label: condition('label'),
     parent: listCondition(ownColumn, 'parentIssueId', true),
     estimate: { path: 'estimate', type: 'number', nullable: true },

@@ -45,20 +45,6 @@ export const listInitiativesQuerySchema = z.strictObject({
   include_archived: z.enum(['true', 'false']).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
   starting_after: id.optional(),
-  /** Paging backwards is for view lists only. */
-  ending_before: id.optional(),
-  view: z.string().trim().min(1).optional(),
-  filter: z.string().min(1).optional(),
-  sort: z.string().trim().min(1).optional(),
-})
-
-/** Counts per standard view, or per value of `group` within one view. */
-export const initiativeCountsQuerySchema = z.strictObject({
-  view: z.string().trim().min(1).optional(),
-  filter: z.string().min(1).optional(),
-  views: z.string().trim().min(1).optional(),
-  group: z.string().trim().min(1).optional(),
-  q: id.optional(),
 })
 
 export const createInitiativeBodySchema = z.strictObject({

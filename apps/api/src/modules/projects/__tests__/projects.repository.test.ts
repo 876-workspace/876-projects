@@ -18,13 +18,11 @@ beforeEach(() => {
 })
 
 describe('projects repository membership filter', () => {
-  it('omits the ProjectMember filter when memberUserId is not set', () => {
-    const where = repository.buildWhereClause('ten_1', {})
-    expect(where).toEqual({
-      tenantId: 'ten_1',
-      archivedAt: null,
+  it('omits the ProjectMember filter when memberUserId is not set', async () => {
+    await repository.count('ten_1', {})
+    expect(prismaMock.project.count).toHaveBeenCalledWith({
+      where: { tenantId: 'ten_1', archivedAt: null },
     })
-    expect('members' in where).toBe(false)
   })
 
   it('filters to projects with a matching ProjectMember by userId', async () => {

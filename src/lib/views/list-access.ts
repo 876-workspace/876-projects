@@ -8,6 +8,11 @@ const LIST_ACCESS: Readonly<Record<ListViewResourceKey, ListAccess>> = {
   'projects.projects': { module: 'projects', permission: 'projects.view' },
   'projects.goals': { module: 'goals', permission: 'projects.view' },
   'projects.initiatives': { module: 'projects', permission: 'projects.view' },
+  'projects.cycles': { module: 'cycles', permission: 'projects.view' },
+  'projects.labels': { module: 'issues', permission: 'labels.view' },
+  'projects.teams': { module: 'projects', permission: 'projects.view' },
+  'projects.task-lists': { module: 'projects', permission: 'projects.view' },
+  'projects.updates': { module: 'projects', permission: 'projects.view' },
 }
 
 export function isListViewResource(

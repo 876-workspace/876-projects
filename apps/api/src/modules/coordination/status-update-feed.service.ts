@@ -23,7 +23,8 @@ import {
 
 type Input = { tenantId: string; actor: KnowledgeActor }
 
-async function visibility({ tenantId, actor }: Input) {
+/** What the caller may read in the feed, or null when they may not open it. */
+export async function feedVisibility({ tenantId, actor }: Input) {
   if (actor.kind !== 'person' || actor.denied || !actor.userId) return null
   const [projects, teamIds] = await Promise.all([
     getAccessibleProjectScope(tenantId, actor),
@@ -78,7 +79,7 @@ export async function listStatusUpdateFeed(
   const cursor = query.after ? parseUpdateCursor(query.after) : null
   if (query.after && !cursor)
     return { data: null, error: getError('projects/invalid-request') }
-  const scope = await visibility(input)
+  const scope = await feedVisibility(input)
   if (!scope) return { data: null, error: getError('projects/forbidden') }
   if (query.teamId && scope.teamIds && !scope.teamIds.includes(query.teamId))
     return { data: { items: [], next: null }, error: null }
@@ -98,7 +99,7 @@ export async function readFeedUpdate(
   input: Input,
   updateId: string
 ): Promise<ServiceResult<StatusUpdateFeedArticle>> {
-  const scope = await visibility(input)
+  const scope = await feedVisibility(input)
   if (!scope) return { data: null, error: getError('projects/forbidden') }
   const [row] = await selectFeed(
     scope,
@@ -121,7 +122,7 @@ export async function setUpdateFollowing(
   input: Input,
   change: StatusUpdateFeedChange
 ): Promise<ServiceResult<StatusUpdateFeedChange>> {
-  const scope = await visibility(input)
+  const scope = await feedVisibility(input)
   if (
     !scope ||
     !(await subjectCanBeFollowed(scope, change.subjectType, change.subjectId))
@@ -151,7 +152,7 @@ export async function hasFollowedUpdates(
   from: number,
   before: number
 ) {
-  const scope = await visibility(input)
+  const scope = await feedVisibility(input)
   if (!scope) return false
   return (
     (await selectFeed(scope, { mode: 'following', limit: 1 }, { from, before }))

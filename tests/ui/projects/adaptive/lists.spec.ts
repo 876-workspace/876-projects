@@ -14,16 +14,16 @@ test.describe('resource lists', () => {
   test('mounts one body: phone rows on a phone, the table elsewhere', async ({
     page,
   }, testInfo) => {
-    const cycles = page.getByTestId('list-cycles')
+    const labels = page.getByTestId('list-labels')
     if (isPhone(testInfo.project.name)) {
       await expect(
-        cycles.locator('[data-slot="phone-record-list"]')
+        labels.locator('[data-slot="phone-record-list"]')
       ).toBeVisible()
-      await expect(cycles.locator('table')).toHaveCount(0)
+      await expect(labels.locator('table')).toHaveCount(0)
     } else {
-      await expect(cycles.locator('table')).toBeVisible()
+      await expect(labels.locator('table')).toBeVisible()
       await expect(
-        cycles.locator('[data-slot="phone-record-list"]')
+        labels.locator('[data-slot="phone-record-list"]')
       ).toHaveCount(0)
     }
   })
@@ -33,14 +33,14 @@ test.describe('resource lists', () => {
   }, testInfo) => {
     test.skip(!isPhone(testInfo.project.name), 'phone rows only')
     const row = page
-      .getByTestId('list-cycles')
-      .getByRole('link', { name: /View cycle Cycle 1:/ })
+      .getByTestId('list-labels')
+      .getByRole('link', { name: /^View Documentation/ })
     await expect(row).toBeVisible()
   })
 
-  test('shows the empty state with its action', async ({ page }) => {
+  test('shows the empty state', async ({ page }) => {
     await page.goto(`${gallerySection('lists')}&resource=empty`)
-    await expect(page.getByText('No cycles yet')).toBeVisible()
+    await expect(page.getByText('No labels yet')).toBeVisible()
   })
 
   test('passes the adaptive checks', async ({ page }) => {

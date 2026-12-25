@@ -117,6 +117,9 @@ const NON_PROJECT_ORG_GET_ROUTES = new Set<string>([
   '/v1/organizations/:organizationId/workflow-states',
   '/v1/organizations/:organizationId/workflow-states/:id',
   '/v1/organizations/:organizationId/labels',
+  // Labels belong to the organization, never to a Project.
+  '/v1/organizations/:organizationId/labels/counts',
+  '/v1/organizations/:organizationId/labels/view-fields',
   '/v1/organizations/:organizationId/labels/:id',
   '/v1/organizations/:organizationId/presets',
   '/v1/organizations/:organizationId/custom-fields',
@@ -140,6 +143,17 @@ const NON_PROJECT_ORG_GET_ROUTES = new Set<string>([
   '/v1/organizations/:organizationId/reminders',
   '/v1/organizations/:organizationId/reminders/due',
   '/v1/organizations/:organizationId/teams',
+  // Teams have an access rule of their own (visibleTeamsWhere).
+  '/v1/organizations/:organizationId/teams/counts',
+  '/v1/organizations/:organizationId/teams/view-fields',
+  // Saved views hold filters, not records, and follow their own sharing rule.
+  '/v1/organizations/:organizationId/list-views',
+  '/v1/organizations/:organizationId/list-views/:viewId',
+  // One Project's lists: `project` is a query field, and a hidden one answers
+  // 404 in planning-lists.integration.test.ts.
+  '/v1/organizations/:organizationId/task-lists',
+  '/v1/organizations/:organizationId/task-lists/counts',
+  '/v1/organizations/:organizationId/task-lists/view-fields',
   '/v1/organizations/:organizationId/teams/entitlements',
   '/v1/organizations/:organizationId/teams/:teamId',
   '/v1/organizations/:organizationId/teams/:teamId/members',
@@ -1638,6 +1652,23 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
             path === '/v1/organizations/:organizationId/delivery/attribution')
       )
 
+    const VIEW_LISTS = [
+      'projects',
+      'goals/all',
+      'cycles',
+      'initiatives',
+      'issues',
+      'status-update-feed',
+    ]
+    const LIST_VIEW_SURFACES = [
+      ...VIEW_LISTS.flatMap((list) => [
+        { route: list, query: 'view=system:all' },
+        { route: `${list}/counts`, query: '' },
+        { route: `${list}/view-fields`, query: '' },
+      ]),
+      { route: 'list-views/options', query: 'record=project' },
+    ]
+
     const ORG_LIST_GET_SURFACES: Array<{
       routeTemplate: string
       path: (actorUserId: string) => string
@@ -1653,13 +1684,23 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         },
       },
       {
-        routeTemplate: '/v1/organizations/:organizationId/projects/portfolio',
-        path: () => `/v1/organizations/${ORG_ID}/projects/portfolio`,
+        routeTemplate: '/v1/organizations/:organizationId/projects',
+        path: () => `/v1/organizations/${ORG_ID}/projects?view=system:all`,
         checkLeak: (text, hidden, hiddenName) => {
           expect(text).not.toContain(hidden.id)
           expect(text).not.toContain(hiddenName)
         },
       },
+      ...LIST_VIEW_SURFACES.map(({ route, query }) => ({
+        routeTemplate: `/v1/organizations/:organizationId/${route}`,
+        // The updates people read need a person; agents are denied with 403.
+        agentStatus: route.startsWith('status-update-feed') ? 403 : 200,
+        path: () => `/v1/organizations/${ORG_ID}/${route}?${query}`,
+        checkLeak: (text: string, hidden: ProjectFixture, hiddenName: string) => {
+          expect(text).not.toContain(hidden.id)
+          expect(text).not.toContain(hiddenName)
+        },
+      })),
       {
         routeTemplate: '/v1/organizations/:organizationId/issues',
         path: () => `/v1/organizations/${ORG_ID}/issues?q=${encodeURIComponent(suffix)}`,

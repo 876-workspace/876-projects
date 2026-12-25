@@ -186,85 +186,21 @@ describe('saved view validation', () => {
     expect((await views.removeView('org_a', row.id, alice)).error?.code).toBe('projects/saved-view-not-found')
   })
 
-  it('leaves Issue views to the list views', async () => {
-    const result = await views.createView(
-      'org_a',
-      { ...base, subjectType: 'issue', filters: { v: 1 } },
-      alice
-    )
-    expect(result.error).toMatchObject({
-      code: 'projects/invalid-request',
-      param: 'subjectType',
-    })
-    expect(repository.createSavedView).not.toHaveBeenCalled()
-  })
-
-  it('validates project filters strictly', async () => {
-    const bad = await views.createView(
-      'org_a',
-      { ...base, subjectType: 'project', filters: { v: 1, bogus: 1 } },
-      alice
-    )
-    expect(bad.error?.code).toBe('projects/invalid-request')
-  })
-
-  it('accepts initiative views with the extended filters', async () => {
-    const ok = await views.createView(
-      'org_a',
-      {
-        ...base,
-        subjectType: 'initiative',
-        filters: {
-          v: 1,
-          status: ['active'],
-          priority: ['high'],
-          labelId: ['l'],
-        },
-      },
-      alice
-    )
-    expect(ok.error).toBeNull()
-    const bad = await views.createView(
-      'org_a',
-      { ...base, subjectType: 'initiative', filters: { v: 1, bogus: 1 } },
-      alice
-    )
-    expect(bad.error?.code).toBe('projects/invalid-request')
-  })
-
-  it('scopes a view to an existing Initiative only', async () => {
-    const scoped = (scopeId: string) =>
-      views.createView(
+  it.each(['issue', 'project', 'initiative'])(
+    'refuses a view of %s, whose list reads list views',
+    async (subjectType) => {
+      const result = await views.createView(
         'org_a',
-        {
-          subjectType: 'project',
-          scopeType: 'initiative',
-          scopeId,
-          name: 'V',
-          filters: { v: 1 },
-        },
+        { ...base, subjectType, filters: { v: 1 } } as never,
         alice
       )
-    expect((await scoped('ini_1')).error).toBeNull()
-    expect((await scoped('ini_x')).error?.code).toBe(
-      'projects/initiative-not-found'
-    )
-  })
-
-  it('requires projects.edit to create a shared view', async () => {
-    const result = await views.createView(
-      'org_a',
-      {
-        ...base,
-        subjectType: 'project',
-        filters: { v: 1 },
-        visibility: 'shared',
-      },
-      alice
-    )
-    expect(result.error?.code).toBe('projects/forbidden')
-    expect(repository.createSavedView).not.toHaveBeenCalled()
-  })
+      expect(result.error).toMatchObject({
+        code: 'projects/invalid-request',
+        param: 'subjectType',
+      })
+      expect(repository.createSavedView).not.toHaveBeenCalled()
+    }
+  )
 
   it('treats another user’s personal view as missing', async () => {
     repository.retrieveSavedView.mockResolvedValue({

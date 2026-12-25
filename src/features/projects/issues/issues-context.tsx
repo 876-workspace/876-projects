@@ -62,7 +62,7 @@ export function IssuesViewScope({
   // asked for each time.
   const api = useMemo(
     () =>
-      createListViewApi('projects.issues', '/api/issues', JSON.parse(scopeKey)),
+      createListViewApi('projects.issues', JSON.parse(scopeKey), '/api/issues'),
     [scopeKey]
   )
   const value = useMemo<IssuesContextValue>(

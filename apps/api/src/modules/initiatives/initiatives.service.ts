@@ -16,8 +16,6 @@ import {
   type ProjectActor,
 } from '../projects/project-activity.js'
 import * as tenants from '../tenants/index.js'
-import type { ListViewer } from '../list-views/index.js'
-import { resolveInitiativeView } from './initiative-view.js'
 import { recordInitiativeEvents } from './initiatives.activity.js'
 import * as repository from './initiatives.repository.js'
 import type {
@@ -138,13 +136,7 @@ export async function checkParent(
 
 export async function list(
   organizationId: string,
-  query: ListInitiativesQuery,
-  /** Who reads saved views; without one, only shared views resolve. */
-  viewer: ListViewer = {
-    userId: null,
-    permissions: [],
-    readableProjectIds: null,
-  }
+  query: ListInitiativesQuery
 ): Promise<ServiceResult<Page<SerializedInitiative>>> {
   const tenant = await tenantFor(organizationId)
   if (tenant.error) return { data: null, error: tenant.error }
@@ -186,41 +178,13 @@ export async function list(
     }
   }
 
-  const view = await resolveInitiativeView(
-    organizationId,
-    tenantId,
-    query,
-    viewer
-  )
-  if (view.error !== null) return { data: null, error: view.error }
-
-  let pagedRows
-  let hasMore
-  let totalCount
-  if (view.data) {
-    const page = await repository.pageOfViewInitiatives(
-      tenantId,
-      filters,
-      view.data.where,
-      view.data.orderBy,
-      {
-        startingAfter: query.starting_after,
-        endingBefore: query.ending_before,
-        limit,
-      }
-    )
-    pagedRows = page.rows
-    hasMore = page.hasMore
-    totalCount = page.totalCount
-  } else {
-    const rows = await repository.list(tenantId, filters, {
-      limit,
-      startingAfter: query.starting_after,
-    })
-    hasMore = rows.length > limit
-    pagedRows = hasMore ? rows.slice(0, limit) : rows
-    totalCount = await repository.count(tenantId, filters)
-  }
+  const rows = await repository.list(tenantId, filters, {
+    limit,
+    startingAfter: query.starting_after,
+  })
+  const hasMore = rows.length > limit
+  const pagedRows = hasMore ? rows.slice(0, limit) : rows
+  const totalCount = await repository.count(tenantId, filters)
   const cadence = await cadenceStatesFor(tenantId, pagedRows)
   return {
     data: {
@@ -312,7 +276,7 @@ export async function create(
   throw new Error('Could not allocate a unique Initiative slug.')
 }
 
-async function cadenceStatesFor(
+export async function cadenceStatesFor(
   tenantId: string,
   rows: readonly {
     id: string

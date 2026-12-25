@@ -26,6 +26,10 @@ import {
   PENDING_STEP_COOKIE,
   readPendingStep,
 } from '@/lib/auth/pending-state'
+import {
+  checkSocialTransaction,
+  endSocialTransaction,
+} from '@/lib/auth/social-transaction'
 import type { AuthChallenge } from '@876/projects/auth'
 import { completeOidcSignInRequest } from '@/lib/auth/oidc'
 import { isLocalIdentity, isOidcAuth } from '@/lib/configuration'
@@ -46,10 +50,23 @@ const DEFAULT_DESTINATION = '/auth/complete'
  * and mobile browsers request this URL more than once often enough that a
  * duplicate hit was undoing an otherwise successful sign-in. See
  * `@876/core/auth/callback-session` for why.
+ *
+ * The code is exchanged only when `state` matches the cookie the sign-in start
+ * set in this browser (`@/lib/auth/social-transaction`), which also holds the
+ * PKCE verifier. The cookie is cleared on every answer.
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   // Community OIDC completes against the local directory, not the hosted API.
   if (isOidcAuth()) return completeOidcSignInRequest(request)
+
+  const response = await completeSocialSignIn(request)
+  if (!isLocalIdentity()) endSocialTransaction(response)
+  return response
+}
+
+async function completeSocialSignIn(
+  request: NextRequest
+): Promise<NextResponse> {
   const returnTo = resolveReturnTo(request)
 
   const oauthError = request.nextUrl.searchParams.get('error')
@@ -78,6 +95,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return redirectToLogin(request, 'auth/missing-code', returnTo)
   }
 
+  const transaction = checkSocialTransaction(request)
+  if (typeof transaction === 'string') {
+    // A repeat that arrives after the first answer cleared the cookie.
+    if (transaction === 'missing' && (await hasEstablishedSession(request)))
+      return continueIntoApp(request, returnTo)
+    return redirectToLogin(request, 'auth/oauth-failed', returnTo)
+  }
+
   // A locally valid cookie can refer to a revoked session. Exchange a fresh
   // code before falling back to the cookie for a replay of a spent code.
   let apiResponse: Response
@@ -92,7 +117,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       // The API validates this body strictly (`code`, `codeVerifier`,
       // `invitationToken`) and answers 422 to anything else. Browser context
       // travels in the forwarded request-context headers, as in /api/auth.
-      body: JSON.stringify({ code }),
+      body: JSON.stringify({ code, codeVerifier: transaction.verifier }),
     })
   } catch {
     return redirectToLogin(request, 'auth/oauth-failed', returnTo)

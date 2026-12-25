@@ -57,6 +57,11 @@ function find(
           ...(search.ids ? {} : { archivedAt: null }),
         },
       })
+    case 'initiative':
+      return prisma.initiative.findMany({
+        ...args,
+        where: { ...args.where, ...(search.ids ? {} : { archivedAt: null }) },
+      })
     case 'goal':
       return prisma.goal.findMany({
         ...args,
@@ -66,6 +71,11 @@ function find(
       return prisma.release.findMany({
         ...args,
         where: { ...args.where, ...inProjects },
+      })
+    case 'task-list':
+      return prisma.taskList.findMany({
+        ...args,
+        where: { ...args.where, ...inProjects, deletedAt: null },
       })
     case 'cycle':
       return prisma.cycle.findMany({

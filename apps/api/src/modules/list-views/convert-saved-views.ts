@@ -460,6 +460,8 @@ export const PREFERENCE_KEY_MOVES: Readonly<Record<string, readonly string[]>> =
     'projects.projects': ['projects.status'],
     'projects.goals': ['goals.status'],
     'projects.initiatives': ['initiatives.status'],
+    'projects.cycles': ['cycles.status'],
+    'projects.teams': ['teams.status'],
     'projects.plans': ['plans.status'],
   }
 

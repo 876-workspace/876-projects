@@ -585,7 +585,15 @@ export interface ResourceViewFieldOption {
 
 /** What a relation field points at, so its values can be searched and named. */
 export type ViewRecordKind =
-  'person' | 'customer' | 'project' | 'goal' | 'cycle' | 'release' | 'issue'
+  | 'person'
+  | 'customer'
+  | 'project'
+  | 'initiative'
+  | 'goal'
+  | 'cycle'
+  | 'release'
+  | 'task-list'
+  | 'issue'
 
 /** A filterable or displayable field declared by a resource. */
 export interface ResourceViewField {

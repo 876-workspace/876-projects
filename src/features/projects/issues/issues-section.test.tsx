@@ -201,6 +201,7 @@ describe('standard views', () => {
       await screen.findByText('Issue 1')
       const [request] = rowRequests()
       expect(Object.fromEntries(request!.searchParams)).toEqual({
+        resource: 'projects.issues',
         view: `system:${id}`,
         limit: '20',
       })

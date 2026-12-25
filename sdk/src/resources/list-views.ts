@@ -1,3 +1,5 @@
+import type { ZodType } from 'zod'
+
 import {
   encodeResourceViewQuery,
   LIST_VIEW_PATHS,
@@ -9,12 +11,16 @@ import {
   type CreateListView,
   type ListViewResourceKey,
   type ResourceViewCountsParams,
+  type ResourceViewPageParams,
   type UpdateListView,
   type ViewOptionsParams,
 } from '../list-views.js'
+import { LIST_ROW_SCHEMAS, type ListRows } from '../list-rows.js'
+import { createListSchema } from '../list-schema.js'
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
 import { deletedSchema } from '../types.js'
+import { RESOURCE_VIEWS } from '../views/resources/index.js'
 import { actorHeaders, type ListViewRequestOptions } from './actor-headers.js'
 
 export type { ListViewRequestOptions }
@@ -42,14 +48,24 @@ export function createListViewsResource(runtime: Runtime) {
       organizationId: string,
       query: { resource: string; projectId?: string } & ListViewRequestOptions
     ) {
-      const { signal, actorUserId, actorPermissions, ...params } = query
+      const {
+        signal,
+        actorUserId,
+        actorPermissions,
+        actorMembershipId,
+        ...params
+      } = query
       return request(
         runtime,
         {
           method: 'GET',
           path: withQuery(root(organizationId), params),
           signal,
-          ...actorHeaders({ actorUserId, actorPermissions }),
+          ...actorHeaders({
+            actorUserId,
+            actorPermissions,
+            actorMembershipId,
+          }),
         },
         listViewListSchema
       )
@@ -137,6 +153,40 @@ export function createListViewsResource(runtime: Runtime) {
           ...actorHeaders(options),
         },
         deletedSchema
+      )
+    },
+    /** One page of a list's rows, with the names and totals its columns show. */
+    rows<Key extends keyof ListRows>(
+      organizationId: string,
+      resource: Key,
+      params: ResourceViewPageParams = {},
+      options: ListViewRequestOptions = {}
+    ) {
+      const path = `${organization(organizationId)}/${LIST_VIEW_PATHS[resource]}`
+      const {
+        // The older list answers a request that names no view.
+        view = `system:${RESOURCE_VIEWS[resource]!.defaultView}`,
+        filter,
+        sort,
+      } = encodeResourceViewQuery(params)
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: withQuery(path, {
+            ...params.scope,
+            view,
+            filter,
+            sort,
+            q: params.q,
+            limit: params.limit?.toString(),
+            starting_after: params.startingAfter,
+            ending_before: params.endingBefore,
+          }),
+          signal: options.signal,
+          ...actorHeaders(options),
+        },
+        createListSchema<ZodType<ListRows[Key]>>(LIST_ROW_SCHEMAS[resource])
       )
     },
     /** Counts for a list's standard views, or per group value. */

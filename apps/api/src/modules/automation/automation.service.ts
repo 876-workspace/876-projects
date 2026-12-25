@@ -650,7 +650,7 @@ export async function listNotifications(
     data: rows.map((row) => {
       const notification = serializeNotification(row)
       if (row.subjectType === 'project-updates-feed') {
-        return { ...notification, href: '/project-updates?mode=following' }
+        return { ...notification, href: '/project-updates?view=system%3Afollowing' }
       }
       if (row.subjectType === 'daily-review') {
         return {

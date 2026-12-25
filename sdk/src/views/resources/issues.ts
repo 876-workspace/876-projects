@@ -108,6 +108,7 @@ export const issueViews = defineResourceViews({
     relation('goal', 'Goal', true, 'goal'),
     relation('cycle', 'Cycle', true, 'cycle'),
     relation('release', 'Release', true, 'release'),
+    relation('taskList', 'Task list', false, 'task-list'),
     relation('label', 'Label', false),
     relation('parent', 'Parent', false, 'issue'),
     {
