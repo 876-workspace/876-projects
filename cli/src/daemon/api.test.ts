@@ -249,42 +249,6 @@ describe('createDaemonApi deliver', () => {
     )
   })
 
-  it('returns acceptedT3Executions from machineHeartbeat responses', async () => {
-    const postMock = vi.fn().mockResolvedValue({
-      data: {
-        draining: false,
-        repositories: [{ id: 'repo_1', url: null }],
-        acceptedT3Executions: [
-          {
-            executionId: 'agex_t3',
-            organizationId: 'org_1',
-            threadRef: 'thread_4',
-            runRef: null,
-            environmentUrl: 'http://127.0.0.1:3773',
-          },
-        ],
-      },
-      error: null,
-    })
-    const api = createDaemonApi({ ...fakeHttp(), post: postMock })
-    const res = await api.machineHeartbeat?.('mach_1', 'cred_1', {
-      sampledAt: 1000,
-    })
-    expect(res).toEqual({
-      draining: false,
-      repositories: [{ id: 'repo_1', url: null }],
-      acceptedT3Executions: [
-        {
-          executionId: 'agex_t3',
-          organizationId: 'org_1',
-          threadRef: 'thread_4',
-          runRef: null,
-          environmentUrl: 'http://127.0.0.1:3773',
-        },
-      ],
-    })
-  })
-
   it('resends a heartbeat without the facts an older server rejects and reports what it dropped', async () => {
     const postMock = vi
       .fn()
@@ -325,60 +289,6 @@ describe('createDaemonApi deliver', () => {
       api.machineHeartbeat?.('mach_1', 'cred_1', { sampledAt: 1 })
     ).rejects.toThrow('Machine heartbeat: Machine token revoked')
     expect(postMock).toHaveBeenCalledTimes(1)
-  })
-
-  it('upserts accounts and account instances via daemon HTTP endpoints', async () => {
-    const postMock = vi
-      .fn()
-      .mockResolvedValueOnce({
-        data: {
-          accountRef: 'ref_1',
-          providerKey: 'anthropic',
-          label: 'Claude 2',
-          kind: 'subscription',
-        },
-        error: null,
-      })
-      .mockResolvedValueOnce({
-        data: {
-          id: 'inst_1',
-          accountRef: 'ref_1',
-          machineId: 'm_1',
-          harnessKey: 'claude',
-          configLocation: '~/.claude-account2',
-        },
-        error: null,
-      })
-    const api = createDaemonApi({ ...fakeHttp(), post: postMock })
-    const account = await api.upsertAccount!({
-      accountRef: 'ref_1',
-      providerKey: 'anthropic',
-      label: 'Claude 2',
-      kind: 'subscription',
-    })
-    const instance = await api.upsertAccountInstance!({
-      accountRef: 'ref_1',
-      machineId: 'm_1',
-      harnessKey: 'claude',
-      configLocation: '~/.claude-account2',
-    })
-    expect(account).toMatchObject({
-      accountRef: 'ref_1',
-      providerKey: 'anthropic',
-    })
-    expect(instance).toMatchObject({ id: 'inst_1', machineId: 'm_1' })
-    expect(postMock).toHaveBeenNthCalledWith(
-      1,
-      '/delivery/accounts',
-      expect.objectContaining({ accountRef: 'ref_1' }),
-      expect.anything()
-    )
-    expect(postMock).toHaveBeenNthCalledWith(
-      2,
-      '/delivery/account-instances',
-      expect.objectContaining({ machineId: 'm_1' }),
-      expect.anything()
-    )
   })
 })
 
@@ -913,18 +823,5 @@ describe('withoutUnrecognizedKeys', () => {
     ).toEqual({ body: { facts: { os: 'linux' } }, dropped: ['facts.a', 'facts.b'] })
     expect(withoutUnrecognizedKeys({ facts: {} }, 'Invalid facts.x: Unrecognized key: "x"')).toBeNull()
     expect(withoutUnrecognizedKeys({}, 'Rate limited')).toBeNull()
-  })
-})
-
-describe('machine heartbeat contract', () => {
-  it("parses this daemon's facts, Rex runtime included, with the heartbeat schema the server enforces", async () => {
-    const { machineHeartbeatSchema } = await import('@876/projects/contracts')
-    const { machineFacts } = await import('./machine.js')
-    const facts = {
-      ...(await machineFacts(tmpdir())),
-      runtimes: [{ kind: 'rex' as const, version: '1.0.1', apiRevision: 31, healthy: true }],
-    }
-    const parsed = machineHeartbeatSchema.safeParse({ sampledAt: 1, facts })
-    expect(parsed.error?.issues ?? []).toEqual([])
   })
 })

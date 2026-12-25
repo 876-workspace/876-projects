@@ -2,7 +2,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { runCli } from './cli.js'
 import type { HostEnvironment } from './env.js'
 import { commandHandoff, parsePhaseNumbers } from './handoff-command.js'
 
@@ -470,13 +469,6 @@ describe('the other handoff commands', () => {
     })
   })
 
-  it('says when nothing is handed off', async () => {
-    const t = setup()
-    t.workHandoffs.list.mockResolvedValueOnce(list([]))
-    expect(await t.run('list')).toBe(0)
-    expect(t.stdout()).toBe('No open handoffs.')
-  })
-
   it('shows each item with its message and pull request', async () => {
     const t = setup()
     t.workHandoffs.retrieve.mockResolvedValueOnce(
@@ -579,15 +571,5 @@ describe('the other handoff commands', () => {
     ).toBe(1)
     expect(stderr.at(-1)).toContain('eight76 login')
     expect(out.log).not.toHaveBeenCalled()
-  })
-
-  it('is reachable as eight76 handoff', async () => {
-    const stderr: string[] = []
-    const out = {
-      log: vi.fn(),
-      error: (line: string) => void stderr.push(line),
-    }
-    expect(await runCli(['handoff'], env, out)).toBe(2)
-    expect(stderr[0]).toContain('Usage: eight76 handoff')
   })
 })

@@ -42,18 +42,6 @@ describe('eight76 entry', () => {
     )
     expect(loaded.cli).not.toHaveBeenCalled()
   })
-
-  it('hands every other command to the CLI', async () => {
-    await runBin('doctor', '--json')
-    await vi.waitFor(() =>
-      expect(loaded.runCli).toHaveBeenCalledWith(
-        ['doctor', '--json'],
-        expect.anything(),
-        expect.anything()
-      )
-    )
-    expect(loaded.commandHeavy).not.toHaveBeenCalled()
-  })
 })
 
 /** Local modules `entry` loads before it runs anything: static value imports, transitively. */

@@ -1,11 +1,27 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { chmod, copyFile, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  copyFile,
+  mkdir,
+  mkdtemp,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'tsup'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import {
   createFrameReader,
   encodeFrame,
@@ -39,7 +55,10 @@ async function makeTempDir(prefix = 'eight76-guard-test-'): Promise<string> {
   return dir
 }
 
-async function createExecutable(filePath: string, content: string): Promise<void> {
+async function createExecutable(
+  filePath: string,
+  content: string
+): Promise<void> {
   await mkdir(dirname(filePath), { recursive: true })
   await writeFile(filePath, content, 'utf8')
   await chmod(filePath, 0o755)
@@ -49,7 +68,7 @@ async function writeSyntheticProcStat(
   procRoot: string,
   pid: number,
   startTime: string,
-  rssPages = 0,
+  rssPages = 0
 ): Promise<void> {
   const procDir = join(procRoot, String(pid))
   await mkdir(procDir, { recursive: true })
@@ -66,7 +85,7 @@ async function writeSyntheticProcStat(
 
 async function startMockDaemonSocket(
   socketPath: string,
-  handler: (req: DaemonRequest) => unknown,
+  handler: (req: DaemonRequest) => unknown
 ): Promise<Server> {
   await mkdir(dirname(socketPath), { recursive: true })
   const server = createServer((socket) => {
@@ -85,10 +104,10 @@ async function startMockDaemonSocket(
                 code: 'error',
                 message: error instanceof Error ? error.message : String(error),
               },
-            }),
+            })
           )
         }
-      }),
+      })
     )
   })
   await new Promise<void>((resolveListen, rejectListen) => {
@@ -102,7 +121,7 @@ async function startMockDaemonSocket(
 function runCommandAsync(
   command: string,
   args: string[],
-  options: { env: Record<string, string | undefined>; cwd?: string },
+  options: { env: Record<string, string | undefined>; cwd?: string }
 ): Promise<{ status: number; stdout: string; stderr: string }> {
   return new Promise((resolveRun) => {
     const cleanEnv: Record<string, string> = {}
@@ -164,6 +183,12 @@ beforeAll(async () => {
   })
   bundledGuardJs = join(bundleDir, 'guard.js')
   bundledEntrySh = join(bundleDir, 'guard.sh')
+  // The bundle is outside the package, so Node can still resolve its dependencies.
+  await symlink(
+    join(CLI_ROOT, 'node_modules'),
+    join(bundleDir, 'node_modules'),
+    'dir'
+  )
   await copyFile(ENTRY_SH_PATH, bundledEntrySh)
   await chmod(bundledEntrySh, 0o755)
 }, 30_000)
@@ -181,10 +206,12 @@ afterEach(async () => {
       (server) =>
         new Promise<void>((resolveClose) => {
           server.close(() => resolveClose())
-        }),
-    ),
+        })
+    )
   )
-  await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
+  await Promise.all(
+    tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true }))
+  )
 })
 
 describe('resolveRealTool and wait duration parsing', () => {
@@ -204,12 +231,12 @@ describe('resolveRealTool and wait duration parsing', () => {
     await createExecutable(join(realDir, 'pnpm'), '#!/bin/sh\necho real\n')
 
     const pathEnv = `${guardAlias}:${guardDir}/:${loopDir}:${realDir}`
-    expect(resolveRealTool('pnpm', { pathEnv, selfPath: join(guardDir, 'pnpm') })).toBe(
-      join(realDir, 'pnpm'),
-    )
-    expect(resolveRealTool('pnpm', { pathEnv, selfPath: join(guardAlias, 'pnpm') })).toBe(
-      join(realDir, 'pnpm'),
-    )
+    expect(
+      resolveRealTool('pnpm', { pathEnv, selfPath: join(guardDir, 'pnpm') })
+    ).toBe(join(realDir, 'pnpm'))
+    expect(
+      resolveRealTool('pnpm', { pathEnv, selfPath: join(guardAlias, 'pnpm') })
+    ).toBe(join(realDir, 'pnpm'))
   })
 
   it('throws exit 127 when only the guard exists on PATH or tool is absent', async () => {
@@ -219,11 +246,17 @@ describe('resolveRealTool and wait duration parsing', () => {
     await symlink(bundledEntrySh, join(guardDir, 'tsc'))
 
     expect(() =>
-      resolveRealTool('tsc', { pathEnv: guardDir, selfPath: join(guardDir, 'tsc') }),
+      resolveRealTool('tsc', {
+        pathEnv: guardDir,
+        selfPath: join(guardDir, 'tsc'),
+      })
     ).toThrow(GuardToolNotFoundError)
 
     try {
-      resolveRealTool('tsc', { pathEnv: guardDir, selfPath: join(guardDir, 'tsc') })
+      resolveRealTool('tsc', {
+        pathEnv: guardDir,
+        selfPath: join(guardDir, 'tsc'),
+      })
     } catch (error) {
       expect(error).toBeInstanceOf(GuardToolNotFoundError)
       expect((error as GuardToolNotFoundError).exitCode).toBe(127)
@@ -261,11 +294,15 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
     const client: DaemonClient = {
       call: vi.fn(async () => ({ ok: true })),
     } as unknown as DaemonClient
-    const spawned: Array<{ cmd: string; args: readonly string[]; env: Record<string, string> }> = []
+    const spawned: Array<{
+      cmd: string
+      args: readonly string[]
+      env: Record<string, string>
+    }> = []
     const spawnTool = async (
       cmd: string,
       args: readonly string[],
-      env: Record<string, string>,
+      env: Record<string, string>
     ) => {
       spawned.push({ cmd, args, env })
       return 0
@@ -315,7 +352,9 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
     })
     expect(codeA).toBe(4)
     expect(warningsA).toHaveLength(1)
-    expect(warningsA[0]).toMatch(/warning:.*Invalid signature|warning:.*Invalid JSON/i)
+    expect(warningsA[0]).toMatch(
+      /warning:.*Invalid signature|warning:.*Invalid JSON/i
+    )
 
     await rm(join(root, '.876', 'heavy-signatures.json'))
     const warningsB: string[] = []
@@ -383,7 +422,12 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
     const spawnA = vi.fn(async () => 0)
     const timeoutCode = await runGuard('tsc', [], {
       homeDir: root,
-      env: { PATH: realDir, HOME: root, PROJECTS_DAEMON: 'off', EIGHT76_GUARD_WAIT: '20s' },
+      env: {
+        PATH: realDir,
+        HOME: root,
+        PROJECTS_DAEMON: 'off',
+        EIGHT76_GUARD_WAIT: '20s',
+      },
       proc: fakeProc,
       now: () => fakeNow,
       sleep: async (ms) => {
@@ -397,8 +441,12 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
 
     expect(timeoutCode).toBe(75)
     expect(spawnA).not.toHaveBeenCalled()
-    expect(busyStderr.some((l) => l.startsWith('876-guard: waiting for capacity'))).toBe(true)
-    expect(busyStderr[busyStderr.length - 1]).toContain('876-host-busy: machine=worker-1 class=check key=tsc:')
+    expect(
+      busyStderr.some((l) => l.startsWith('876-guard: waiting for capacity'))
+    ).toBe(true)
+    expect(busyStderr[busyStderr.length - 1]).toContain(
+      '876-host-busy: machine=worker-1 class=check key=tsc:'
+    )
     expect(busyStderr[busyStderr.length - 1]).toContain('retry-after=120s')
 
     let checks = 0
@@ -406,7 +454,12 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
     const spawnB = vi.fn(async () => 0)
     const freedCode = await runGuard('tsc', [], {
       homeDir: root,
-      env: { PATH: realDir, HOME: root, PROJECTS_DAEMON: 'off', EIGHT76_GUARD_WAIT: '20s' },
+      env: {
+        PATH: realDir,
+        HOME: root,
+        PROJECTS_DAEMON: 'off',
+        EIGHT76_GUARD_WAIT: '20s',
+      },
       proc: fakeProc,
       now: () => fakeNow,
       sleep: async (ms) => {
@@ -416,7 +469,9 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
       resolveMachineNameFn: async () => 'worker-1',
       readLocalHeavyCheckFn: async () => {
         checks++
-        return checks === 1 ? busyCheck : { ...busyCheck, busy: false, holders: [] }
+        return checks === 1
+          ? busyCheck
+          : { ...busyCheck, busy: false, holders: [] }
       },
       spawnTool: spawnB,
       stderr: (line) => wakeStderr.push(line),
@@ -498,7 +553,7 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
     expect(statusCalls.length).toBeGreaterThan(0)
 
     const waitStatusLines = stderrLines.filter((line) =>
-      line.startsWith('876-guard: waiting for capacity'),
+      line.startsWith('876-guard: waiting for capacity')
     )
     // Status lines emitted at 15s, 30s, 45s, 60s, 75s before timeout at 90s.
     expect(waitStatusLines).toHaveLength(5)
@@ -670,7 +725,7 @@ describe('entry.sh + bundled guard.js end-to-end execution', () => {
         'fi',
         'echo "pnpm:$*"',
         'exit 0',
-      ].join('\n'),
+      ].join('\n')
     )
     await createExecutable(
       join(realDir, 'turbo'),
@@ -678,7 +733,7 @@ describe('entry.sh + bundled guard.js end-to-end execution', () => {
         '#!/bin/sh',
         'echo "turbo:active=${EIGHT76_HEAVY_ACTIVE:-}:off=${EIGHT76_GUARD:-}"',
         'exec tsc --noEmit',
-      ].join('\n'),
+      ].join('\n')
     )
     await createExecutable(
       join(realDir, 'tsc'),
@@ -686,7 +741,7 @@ describe('entry.sh + bundled guard.js end-to-end execution', () => {
         '#!/bin/sh',
         'echo "tsc:active=${EIGHT76_HEAVY_ACTIVE:-}:off=${EIGHT76_GUARD:-}"',
         'exit 3',
-      ].join('\n'),
+      ].join('\n')
     )
 
     const enqueuedKeys: string[] = []
@@ -698,7 +753,11 @@ describe('entry.sh + bundled guard.js end-to-end execution', () => {
       if (req.method === 'heavy.enqueue') {
         const key = String(req.params.key)
         enqueuedKeys.push(key)
-        return { id: `job-${enqueuedKeys.length}`, state: 'admitted', machine: 'test-box' }
+        return {
+          id: `job-${enqueuedKeys.length}`,
+          state: 'admitted',
+          machine: 'test-box',
+        }
       }
       if (req.method === 'heavy.started') {
         startedCount++
@@ -711,7 +770,7 @@ describe('entry.sh + bundled guard.js end-to-end execution', () => {
       throw new Error(`unexpected ${req.method}`)
     })
 
-    const env = {
+    const env: NodeJS.ProcessEnv = {
       ...process.env,
       HOME: root,
       PATH: `${guardAlias}:${guardDir}:${realDir}:${process.env.PATH ?? ''}`,
@@ -722,6 +781,8 @@ describe('entry.sh + bundled guard.js end-to-end execution', () => {
       EIGHT76_HEAVY_ACTIVE: undefined,
       EIGHT76_GUARD: undefined,
     }
+    delete env.NO_COLOR
+    delete env.FORCE_COLOR
 
     // 1) Guarded nested heavy chain: pnpm check -> turbo check -> tsc --noEmit.
     const nested = await runCommandAsync(join(guardDir, 'pnpm'), ['check'], {
@@ -753,10 +814,14 @@ describe('entry.sh + bundled guard.js end-to-end execution', () => {
     expect(enqueuedKeys).toEqual(['pnpm-check:repo'])
 
     // 3) PATH containing only guard directory exits 127 cleanly.
-    const selfOnly = await runCommandAsync(join(guardDir, 'pnpm'), ['--version'], {
-      cwd: repoDir,
-      env: { ...env, PATH: `${guardAlias}:${guardDir}` },
-    })
+    const selfOnly = await runCommandAsync(
+      join(guardDir, 'pnpm'),
+      ['--version'],
+      {
+        cwd: repoDir,
+        env: { ...env, PATH: `${guardAlias}:${guardDir}` },
+      }
+    )
     expect(selfOnly.status).toBe(127)
     expect(selfOnly.stderr).toMatch(/found only inside guard directory/)
 
@@ -772,10 +837,14 @@ describe('entry.sh + bundled guard.js end-to-end execution', () => {
     expect(badSigs.stderr).toMatch(/warning:.*Invalid JSON/i)
 
     // 5) Missing guard JS runner fails open in entry.sh with 1-line warning.
-    const missingRunner = await runCommandAsync(join(guardDir, 'tsc'), ['--noEmit'], {
-      cwd: repoDir,
-      env: { ...env, EIGHT76_GUARD_RUNNER: join(root, 'missing-guard.js') },
-    })
+    const missingRunner = await runCommandAsync(
+      join(guardDir, 'tsc'),
+      ['--noEmit'],
+      {
+        cwd: repoDir,
+        env: { ...env, EIGHT76_GUARD_RUNNER: join(root, 'missing-guard.js') },
+      }
+    )
     expect(missingRunner.status).toBe(3)
     expect(missingRunner.stderr.trim().split('\n')).toHaveLength(1)
     expect(missingRunner.stderr).toMatch(/warning:.*guard runner unavailable/)
@@ -793,7 +862,10 @@ describe('entry.sh + bundled guard.js end-to-end execution', () => {
     await mkdir(realDir, { recursive: true })
 
     await symlink(bundledEntrySh, join(guardDir, 'tsc'))
-    await createExecutable(join(realDir, 'tsc'), '#!/bin/sh\necho should-not-run\nexit 0\n')
+    await createExecutable(
+      join(realDir, 'tsc'),
+      '#!/bin/sh\necho should-not-run\nexit 0\n'
+    )
 
     const finished: Array<{ id: string; expired?: boolean }> = []
     await startMockDaemonSocket(socketPath, (req) => {
@@ -833,7 +905,9 @@ describe('entry.sh + bundled guard.js end-to-end execution', () => {
     expect(result.status).toBe(75)
     expect(result.stdout).toBe('')
     expect(finished).toEqual([{ id: 'job-timeout', expired: true }])
-    expect(result.stderr).toContain('876-host-busy: machine=worker-1 class=check key=tsc:repo')
+    expect(result.stderr).toContain(
+      '876-host-busy: machine=worker-1 class=check key=tsc:repo'
+    )
     expect(result.stderr).toContain('retry-after=75s')
     expect(result.stderr).toContain('could-not-run-here: host busy.')
   })
@@ -858,12 +932,17 @@ describe('entry.sh + bundled guard.js end-to-end execution', () => {
     }
     delete env.EIGHT76_HEAVY_ACTIVE
     delete env.EIGHT76_GUARD
+    delete env.NO_COLOR
+    delete env.FORCE_COLOR
 
     const guardedSamples: number[] = []
     const directSamples: number[] = []
 
     // Warmup one call first.
-    const check = spawnSync(join(guardDir, 'pnpm'), ['--version'], { env, encoding: 'utf8' })
+    const check = spawnSync(join(guardDir, 'pnpm'), ['--version'], {
+      env,
+      encoding: 'utf8',
+    })
     expect(check.status).toBe(0)
     expect(check.stdout.trim()).toBe('10.0.0')
     expect(check.stderr).toBe('')

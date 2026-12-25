@@ -79,24 +79,37 @@ async function launch(executionId: string, command: string[]) {
 }
 
 describe('daemon commands', () => {
-  it.each(['text', 'json'])('shows the running build alongside an older refresh record in %s status', async (format) => {
-    await writeFile(localToolsRefreshFile(join(home, 'daemon')), JSON.stringify({
-      builtSha: '4baef2419496', result: 'ok', at: 1,
-    }))
+  it.each(['text', 'json'])(
+    'shows the running build alongside an older refresh record in %s status',
+    async (format) => {
+      await writeFile(
+        localToolsRefreshFile(join(home, 'daemon')),
+        JSON.stringify({
+          builtSha: '4baef2419496',
+          result: 'ok',
+          at: 1,
+        })
+      )
 
-    const args = format === 'json' ? ['status', '--json'] : ['status']
-    expect(await commandDaemon(host(), out, args)).toBe(0)
+      const args = format === 'json' ? ['status', '--json'] : ['status']
+      expect(await commandDaemon(host(), out, args)).toBe(0)
 
-    if (format === 'json') {
-      expect(JSON.parse(lines[0]!)).toMatchObject({
-        commit: '1f880227', localTools: { builtSha: '4baef2419496' },
-      })
-    } else {
-      expect(lines[0]).toBe(`daemon running, pid ${process.pid}, version test, build 1f880227`)
-      expect(lines).toContain('last scheduled refresh: built 4baef2419496 at 1970-01-01T00:00:00.001Z')
-      expect(lines).toContain('running daemon build: 1f880227')
+      if (format === 'json') {
+        expect(JSON.parse(lines[0]!)).toMatchObject({
+          commit: '1f880227',
+          localTools: { builtSha: '4baef2419496' },
+        })
+      } else {
+        expect(lines[0]).toBe(
+          `daemon running, pid ${process.pid}, version test, build 1f880227`
+        )
+        expect(lines).toContain(
+          'last scheduled refresh: built 4baef2419496 at 1970-01-01T00:00:00.001Z'
+        )
+        expect(lines).toContain('running daemon build: 1f880227')
+      }
     }
-  })
+  )
 
   it('prints status as JSON including headroom and renders headroom in human output', async () => {
     expect(await commandDaemon(host(), out, ['status', '--json'])).toBe(0)
@@ -115,7 +128,9 @@ describe('daemon commands', () => {
     lines = []
     expect(await commandDaemon(host(), out, ['status'])).toBe(0)
     expect(lines).toContainEqual(
-      expect.stringMatching(/^workers 0 of 3, 8192 MB available \(local daemon sample at .*Z\)$/)
+      expect.stringMatching(
+        /^workers 0 of 3, 8192 MB available \(local daemon sample at .*Z\)$/
+      )
     )
   })
 
@@ -138,7 +153,9 @@ describe('daemon commands', () => {
       await commandWait(host(), out, ['agex_w', '--timeout', '5000'])
     ).toBe(1)
     expect(lines).toHaveLength(1)
-    expect(lines[0]).toMatch(/^agex_w startup_failed reason=\S+ report=none\nFleet context/)
+    expect(lines[0]).toMatch(
+      /^agex_w startup_failed reason=\S+ report=none\nFleet context/
+    )
   })
 
   it('waits for any child of the parent session', async () => {
@@ -160,7 +177,9 @@ describe('daemon commands', () => {
     expect(
       await commandWait(host(), out, ['agex_slow', '--timeout', '300'])
     ).toBe(2)
-    expect(lines[0]).toMatch(/^timeout after \d+s; children still running: 1\nFleet context/)
+    expect(lines[0]).toMatch(
+      /^timeout after \d+s; children still running: 1\nFleet context/
+    )
     await commandCancel(host(), out, ['agex_slow'])
     await commandWait(host(), out, ['agex_slow', '--timeout', '5000'])
   })
@@ -168,23 +187,33 @@ describe('daemon commands', () => {
   it('waits for a locally running worker even if the API says its session ended', async () => {
     const executionId = 'agex_reported_early'
     await launch(executionId, ['sleep', '30'])
-    const session: DaemonApi['session'] = async () => ({
-      id: executionId,
-      parentId: 'agex_p',
-      state: 'ended',
-      endedAt: '2026-11-28T04:00:00Z',
-      processStatus: 'running',
-      outcome: 'completed',
-      endReason: null,
-      report: { id: 'rep_early' },
-    }) as unknown as Awaited<ReturnType<DaemonApi['session']>>
+    const session: DaemonApi['session'] = async () =>
+      ({
+        id: executionId,
+        parentId: 'agex_p',
+        state: 'ended',
+        endedAt: '2026-11-28T04:00:00Z',
+        processStatus: 'running',
+        outcome: 'completed',
+        endReason: null,
+        report: { id: 'rep_early' },
+      }) as unknown as Awaited<ReturnType<DaemonApi['session']>>
 
-    const code = await commandWait(host(), out, [executionId, '--timeout', '0'], {
-      api: withWholeSession({ ...api, session }),
-    })
+    const code = await commandWait(
+      host(),
+      out,
+      [executionId, '--timeout', '0'],
+      {
+        api: withWholeSession({ ...api, session }),
+      }
+    )
 
     expect(code).toBe(2)
-    expect(lines).toEqual([expect.stringContaining('timeout after 0s; children still running: 1\nFleet context')])
+    expect(lines).toEqual([
+      expect.stringContaining(
+        'timeout after 0s; children still running: 1\nFleet context'
+      ),
+    ])
     await commandCancel(host(), out, [executionId])
   })
 
@@ -201,7 +230,11 @@ describe('daemon commands', () => {
       }),
     } as unknown as DaemonClient
     expect(
-      await commandWait(host(), out, ['agex_flaky', '--timeout', '1500'], { client, api: null, pollMs: 100 })
+      await commandWait(host(), out, ['agex_flaky', '--timeout', '1500'], {
+        client,
+        api: null,
+        pollMs: 100,
+      })
     ).toBe(2)
     expect(calls).toBeGreaterThan(2)
     expect(lines.at(-1)).toMatch(/^timeout after \d+s/)
@@ -215,24 +248,42 @@ describe('daemon commands', () => {
     await commandWait(host(), out, ['agex_k', '--timeout', '5000'])
   })
 
-  it('lists only the caller\'s own workers when sessions share a Run (PROJ-245)', async () => {
+  it("lists only the caller's own workers when sessions share a Run (PROJ-245)", async () => {
     const identity = { harness: { value: 'codex' }, model: { value: 'gpt' } }
     const session: DaemonApi['session'] = async () =>
       ({
         children: [
-          { id: 'agex_mine', parentId: 'agex_p', identity, processStatus: 'running', startedAt: '2026-11-24T00:00:00Z' },
-          { id: 'agex_other_orchestrator', parentId: 'agex_root', identity, processStatus: 'running', startedAt: '2026-11-24T00:00:00Z' },
+          {
+            id: 'agex_mine',
+            parentId: 'agex_p',
+            identity,
+            processStatus: 'running',
+            startedAt: '2026-11-24T00:00:00Z',
+          },
+          {
+            id: 'agex_other_orchestrator',
+            parentId: 'agex_root',
+            identity,
+            processStatus: 'running',
+            startedAt: '2026-11-24T00:00:00Z',
+          },
         ],
       }) as unknown as Awaited<ReturnType<DaemonApi['session']>>
-    const resolveApi = vi.spyOn(daemonApi, 'resolveDaemonApi').mockResolvedValue(withWholeSession({
-      ...api,
-      session,
-    }))
+    const resolveApi = vi
+      .spyOn(daemonApi, 'resolveDaemonApi')
+      .mockResolvedValue(
+        withWholeSession({
+          ...api,
+          session,
+        })
+      )
     try {
-      expect(await commandChildren(host(), out, ['--parent', 'agex_p', '--json'])).toBe(0)
-      expect(JSON.parse(lines[0]!).map((c: { executionId: string }) => c.executionId)).toEqual([
-        'agex_mine',
-      ])
+      expect(
+        await commandChildren(host(), out, ['--parent', 'agex_p', '--json'])
+      ).toBe(0)
+      expect(
+        JSON.parse(lines[0]!).map((c: { executionId: string }) => c.executionId)
+      ).toEqual(['agex_mine'])
     } finally {
       resolveApi.mockRestore()
     }
@@ -255,10 +306,14 @@ describe('daemon commands', () => {
           summary: 'Working',
         })),
       }) as unknown as Awaited<ReturnType<DaemonApi['session']>>
-    const resolveApi = vi.spyOn(daemonApi, 'resolveDaemonApi').mockResolvedValue(withWholeSession({
-      ...api,
-      session,
-    }))
+    const resolveApi = vi
+      .spyOn(daemonApi, 'resolveDaemonApi')
+      .mockResolvedValue(
+        withWholeSession({
+          ...api,
+          session,
+        })
+      )
 
     try {
       const args = ['--parent', 'agex_p']
@@ -411,7 +466,11 @@ describe('daemon commands', () => {
       { api: mockApi, pollMs: 50 }
     )
     expect(code).toBe(0)
-    expect(lines).toEqual([expect.stringContaining('agex_still_running exited reason=none report=rep_new\nFleet context')])
+    expect(lines).toEqual([
+      expect.stringContaining(
+        'agex_still_running exited reason=none report=rep_new\nFleet context'
+      ),
+    ])
   })
 
   it('exits immediately on --any when all API children are already terminal and daemon has none live', async () => {
@@ -449,7 +508,9 @@ describe('daemon commands', () => {
     )
     expect(code).toBe(2)
     expect(Date.now() - started).toBeLessThan(2000)
-    expect(lines[0]).toMatch(/^timeout after \d+s; children still running: 0\nFleet context/)
+    expect(lines[0]).toMatch(
+      /^timeout after \d+s; children still running: 0\nFleet context/
+    )
   })
 
   it('exits immediately on --any when the parent has no children at all', async () => {
@@ -476,7 +537,9 @@ describe('daemon commands', () => {
     )
     expect(code).toBe(2)
     expect(Date.now() - started).toBeLessThan(2000)
-    expect(lines[0]).toMatch(/^timeout after \d+s; children still running: 0\nFleet context/)
+    expect(lines[0]).toMatch(
+      /^timeout after \d+s; children still running: 0\nFleet context/
+    )
   })
 
   it('does not abort --any early on a transient initial API outage when a remote child finishes next', async () => {
@@ -518,7 +581,9 @@ describe('daemon commands', () => {
     expect(code).toBe(0)
     expect(calls).toBeGreaterThanOrEqual(2)
     expect(lines).toEqual([
-      expect.stringContaining('agex_remote_child exited reason=none report=rep_remote_child\nFleet context'),
+      expect.stringContaining(
+        'agex_remote_child exited reason=none report=rep_remote_child\nFleet context'
+      ),
     ])
   })
 
@@ -566,7 +631,11 @@ describe('daemon commands', () => {
       { client: downClient as never, api: mockApi, pollMs: 50 }
     )
     expect(code).toBe(0)
-    expect(lines).toEqual([expect.stringContaining('agex_reappeared exited reason=none report=none\nFleet context')])
+    expect(lines).toEqual([
+      expect.stringContaining(
+        'agex_reappeared exited reason=none report=none\nFleet context'
+      ),
+    ])
   })
 
   it('asks the server for the parent session on a backoff while nothing changes', async () => {
@@ -659,7 +728,11 @@ describe('daemon commands', () => {
     )
     expect(code).toBe(0)
     expect(Date.now() - started).toBeLessThan(1000)
-    expect(lines).toEqual([expect.stringContaining('agex_remote_done exited reason=none report=rep_remote\nFleet context')])
+    expect(lines).toEqual([
+      expect.stringContaining(
+        'agex_remote_done exited reason=none report=rep_remote\nFleet context'
+      ),
+    ])
   })
 
   it('does not lose an event when an earlier events.next client disconnects mid-wait', async () => {
@@ -726,7 +799,10 @@ describe('daemon commands', () => {
           data: null,
           error: '403 Forbidden: delegated credential refused',
         }),
-        revokeObserverCredential: async () => ({ data: { ok: true }, error: null }),
+        revokeObserverCredential: async () => ({
+          data: { ok: true },
+          error: null,
+        }),
       },
     }
     daemon = await runDaemon({
@@ -781,7 +857,9 @@ describe('daemon commands', () => {
 
     lines = []
     expect(await commandDaemon(host(), out, ['status'])).toBe(0)
-    expect(lines.join('\n')).toContain('agex_unobs managed running (unobserved)')
+    expect(lines.join('\n')).toContain(
+      'agex_unobs managed running (unobserved)'
+    )
 
     lines = []
     expect(await commandChildren(host(), out, ['--parent', 'agex_p'])).toBe(0)
@@ -935,7 +1013,9 @@ describe('commandDaemon start ping retry (PROJ-706)', () => {
     expect(code).toBe(1)
     expect(clock).toBe(10_000)
     expect(sleeps.length).toBe(40)
-    expect(lines).toEqual(['The daemon is not running and could not be started.'])
+    expect(lines).toEqual([
+      'The daemon is not running and could not be started.',
+    ])
   })
 })
 
@@ -1206,10 +1286,13 @@ describe('PROJ-244: eight76 wait return conditions', () => {
     expect(lines[0]).toContain('Invalid --inactivity-timeout')
 
     lines = []
+    // The writer outlives the silence limit. A host process-table scan can make
+    // the daemon's poll slower than a few hundred milliseconds, so the limit
+    // stays above one slow poll and below the writer's lifetime.
     await launch('agex_active_writer', [
       process.execPath,
       '-e',
-      'console.log("tick 0"); let n = 0; const t = setInterval(() => { console.log("tick " + (++n)); if (n >= 10) { clearInterval(t); process.exit(0); } }, 70);',
+      'const fs=require("node:fs"); let n=0; const t=setInterval(()=>{ fs.writeSync(1,"tick "+(++n)+"\\n"); if(n>=30){ clearInterval(t); process.exit(0);} }, 100);',
     ])
     const activeCode = await commandWait(
       host(),
@@ -1217,16 +1300,20 @@ describe('PROJ-244: eight76 wait return conditions', () => {
       [
         'agex_active_writer',
         '--timeout',
-        '5000',
+        '8000',
         '--inactivity-timeout',
-        '450',
+        '1500',
         '--json',
       ],
       { api: null, pollMs: 50 }
     )
     expect(activeCode).toBe(1)
     const activeParsed = JSON.parse(lines[0]!)
+    // It ends within 15 s with no report, so it is a failed launch (Brief 15,
+    // launch answers and launch rights), not an inactivity timeout.
+    expect(activeParsed.endReason).toBe('startup-failed')
     expect(activeParsed.waitReason).not.toBe('inactivity-timeout')
+    expect(activeParsed.workerEndReason).toBe('crash')
 
     // --inactivity-timeout 0 disables inactivity detection and lets --timeout decide.
     lines = []
@@ -1456,7 +1543,8 @@ describe('PROJ-244: eight76 wait return conditions', () => {
     await daemon?.stop()
     daemon = null
 
-    const deliveredOps: Array<{ kind: string; body: Record<string, unknown> }> = []
+    const deliveredOps: Array<{ kind: string; body: Record<string, unknown> }> =
+      []
     const trackingApi: DaemonApi = withWholeSession({
       session: async (id) =>
         ({
@@ -1569,7 +1657,11 @@ describe('PROJ-244: eight76 wait return conditions', () => {
   it('normalizes catalog harness keys and reads runtime.metadata.accountRef when checking quota from API sessions', async () => {
     const startedIso = new Date(Date.now() - 10_000).toISOString()
     const freshActivityIso = new Date().toISOString()
-    let seenScope: { harness: string; accountRef: string; sinceSec: number } | null = null
+    let seenScope: {
+      harness: string
+      accountRef: string
+      sinceSec: number
+    } | null = null
     const catalogApi: DaemonApi = withWholeSession({
       ...api,
       session: async () =>
@@ -1696,8 +1788,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
                 executionId: 'agex_wait_adm',
                 phase: poll === 1 ? 'queued' : 'running',
                 managed: true,
-                queuedReason:
-                  poll === 1 ? '2 workers running (limit 2)' : null,
+                queuedReason: poll === 1 ? '2 workers running (limit 2)' : null,
                 admission:
                   poll === 1
                     ? {
