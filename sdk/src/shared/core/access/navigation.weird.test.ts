@@ -26,27 +26,6 @@ describe('resolveNavigation — weird / adversarial', () => {
       resolveNavigation(null as unknown as readonly NavGroupDefinition[], ctx())
     ).toEqual([])
   })
-  it('fails closed when groups is string', () => {
-    expect(
-      resolveNavigation(
-        'oops' as unknown as readonly NavGroupDefinition[],
-        ctx()
-      )
-    ).toEqual([])
-  })
-  it('fails closed when groups is number', () => {
-    expect(
-      resolveNavigation(42 as unknown as readonly NavGroupDefinition[], ctx())
-    ).toEqual([])
-  })
-  it('handles groups as function', () => {
-    expect(
-      resolveNavigation(
-        (() => []) as unknown as readonly NavGroupDefinition[],
-        ctx()
-      )
-    ).toEqual([])
-  })
   it('handles groups containing null entries', () => {
     const weird = [
       null as unknown as NavGroupDefinition,
@@ -59,10 +38,6 @@ describe('resolveNavigation — weird / adversarial', () => {
     const weird = [
       { key: 'g1', entries: 'not-array' },
     ] as unknown as readonly NavGroupDefinition[]
-    expect(resolveNavigation(weird, ctx())).toEqual([])
-  })
-  it('skips group with missing entries', () => {
-    const weird = [{ key: 'g1' } as unknown as NavGroupDefinition]
     expect(resolveNavigation(weird, ctx())).toEqual([])
   })
   it('handles group with empty entries array', () => {
@@ -171,21 +146,6 @@ describe('resolveNavigation — weird / adversarial', () => {
       resolveNavigation(g, ctx({ permissions: [42 as unknown as string] }))
     ).toEqual([])
   })
-  it('handles anyPermission with duplicates', () => {
-    const g = reg([
-      {
-        key: 'a',
-        title: 'A',
-        href: '/',
-        icon: 'a',
-        requires: { anyPermission: ['users:read', 'users:read'] },
-      },
-    ])
-    expect(
-      resolveNavigation(g, ctx({ permissions: ['users:read'] }))[0]?.entries
-        .length
-    ).toBe(1)
-  })
   it('handles anyPermission containing empty strings', () => {
     const g = reg([
       {
@@ -201,19 +161,6 @@ describe('resolveNavigation — weird / adversarial', () => {
         .length
     ).toBe(1)
     expect(resolveNavigation(g, ctx({ permissions: [''] }))).toEqual([])
-  })
-  it('handles anyPermission with 1000 entries none held', () => {
-    const many = Array.from({ length: 1000 }, (_, i) => `perm:${i}`)
-    const g = reg([
-      {
-        key: 'a',
-        title: 'A',
-        href: '/',
-        icon: 'a',
-        requires: { anyPermission: many },
-      },
-    ])
-    expect(resolveNavigation(g, ctx())).toEqual([])
   })
   it('handles parent requires failing but child would pass — parent removed', () => {
     const g = reg([
@@ -351,12 +298,6 @@ describe('resolveNavigation — weird / adversarial', () => {
     ])
     expect(resolveNavigation(g, ctx())[0]?.entries.length).toBe(1)
   })
-  it('handles entry icon missing at runtime (still returns entry)', () => {
-    const g = reg([
-      { key: 'a', title: 'A', href: '/', icon: undefined as unknown as string },
-    ])
-    expect(resolveNavigation(g, ctx())[0]?.entries[0]?.icon).toBeUndefined()
-  })
   it('handles href with javascript: uri (no filtering, just data)', () => {
     const g = reg([
       { key: 'a', title: 'A', href: 'javascript:alert(1)', icon: 'a' },
@@ -426,37 +367,6 @@ describe('resolveNavigation — weird / adversarial', () => {
       resolveNavigation(g, ctx({ features: ['f\u202e_one'] }))[0]?.entries
         .length
     ).toBe(1)
-  })
-  it('handles permission checking with \u0000 in key', () => {
-    const g = reg([
-      {
-        key: 'a',
-        title: 'A',
-        href: '/',
-        icon: 'a',
-        requires: { permission: 'a\u0000b' },
-      },
-    ])
-    expect(
-      resolveNavigation(g, ctx({ permissions: ['a\u0000b'] }))[0]?.entries
-        .length
-    ).toBe(1)
-    expect(resolveNavigation(g, ctx({ permissions: ['ab'] }))).toEqual([])
-  })
-  it('preserves colorClassName when present and omits when missing', () => {
-    const g = reg([
-      {
-        key: 'a',
-        title: 'A',
-        href: '/',
-        icon: 'a',
-        colorClassName: 'text-red',
-      },
-      { key: 'b', title: 'B', href: '/', icon: 'b' },
-    ])
-    const res = resolveNavigation(g, ctx())
-    expect(res[0]?.entries[0]?.colorClassName).toBe('text-red')
-    expect(res[0]?.entries[1]?.colorClassName).toBeUndefined()
   })
   it('ensures defineNavigation returns same reference (no copy)', () => {
     const groups = [

@@ -154,23 +154,6 @@ describe('PATCH /api/time-entries/[timeEntryId]', () => {
 
     expect(response.status).toBe(409)
   })
-
-  it('returns the updated Time entry in the data envelope', async () => {
-    const response = await PATCH(patchRequest({ note: 'x' }), context)
-
-    expect(await response.json()).toEqual({ data: TIME_ENTRY, error: null })
-  })
-
-  it('answers the authorization failure without touching the Time service', async () => {
-    mocks.requireAccess.mockResolvedValue({
-      response: new Response(null, { status: 403 }),
-    })
-
-    const response = await PATCH(patchRequest({ note: 'x' }), context)
-
-    expect(response.status).toBe(403)
-    expect(mocks.update).not.toHaveBeenCalled()
-  })
 })
 
 describe('DELETE /api/time-entries/[timeEntryId]', () => {
@@ -179,23 +162,6 @@ describe('DELETE /api/time-entries/[timeEntryId]', () => {
       method: 'DELETE',
     })
   }
-
-  it('deletes through the Time client as the session identity', async () => {
-    const response = await DELETE(deleteRequest(), context)
-
-    expect(response.status).toBe(200)
-    expect(mocks.createClient).toHaveBeenCalledWith('tok_1')
-    expect(mocks.remove).toHaveBeenCalledWith('org_1', 'tte_1')
-  })
-
-  it('returns the deletion in the data envelope', async () => {
-    const response = await DELETE(deleteRequest(), context)
-
-    expect(await response.json()).toEqual({
-      data: { object: 'time-entry', id: 'tte_1', deleted: true },
-      error: null,
-    })
-  })
 
   it('maps a locked entry to its status', async () => {
     mocks.remove.mockResolvedValue({

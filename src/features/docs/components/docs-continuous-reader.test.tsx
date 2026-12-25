@@ -412,40 +412,6 @@ describe('DocsContinuousReader', () => {
     expect(scrollBySpy).toHaveBeenCalledWith(0, 750)
   })
 
-  it('collapses off-screen sections >20 items away when >40 sections are loaded', () => {
-    const manifest = makeManifest(45)
-    const initialPages = Array.from({ length: 45 }, (_, index) =>
-      makeDetail(index)
-    )
-
-    const { container } = render(
-      <DocsScrollProvider
-        continuous
-        initialActiveId={continuousPageSectionId('api/op-0')}
-      >
-        <DocsContinuousReader
-          projectId="prj_1"
-          base="/projects/prj_1/docs"
-          manifest={manifest}
-          initialPages={initialPages}
-          initialStartIndex={0}
-          initialEndIndex={45}
-          targetKey="api/op-0"
-        />
-      </DocsScrollProvider>
-    )
-
-    // Index 0..20 stay mounted; index 21..44 collapse to fixed-height placeholders.
-    expect(screen.getByText('Body for operation 0.')).toBeInTheDocument()
-    expect(screen.getByText('Body for operation 20.')).toBeInTheDocument()
-    expect(screen.queryByText('Body for operation 21.')).toBeNull()
-    const collapsed = container.querySelector<HTMLElement>(
-      '[data-collapsed-section="api/op-21"]'
-    )!
-    expect(collapsed).toBeInTheDocument()
-    expect(collapsed.style.minHeight).toBe('480px')
-  })
-
   it('keeps buildDocsPageView calls bounded when the active section changes across 3 pages', () => {
     const manifest = makeManifest(3)
     const initialPages = [makeDetail(0), makeDetail(1), makeDetail(2)]

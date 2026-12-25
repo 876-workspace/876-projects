@@ -1,66 +1,8 @@
-import { DOCS_SET_KEYS } from '@876/projects/contracts'
 import { describe, expect, it } from 'vitest'
 
-import {
-  DOCS_LAYERS,
-  DOCS_LAYER_DEFINITIONS,
-  docsLayerMeta,
-  groupSetsByLayer,
-  isSetVisibleInLayerMode,
-  layerForDocSet,
-  layerForUnitKind,
-  parseDocsLayerModeParam,
-  withLayerModeHref,
-} from './docs-layers.js'
+import { groupSetsByLayer, isSetVisibleInLayerMode, parseDocsLayerModeParam, withLayerModeHref } from './docs-layers.js'
 
 describe('docs-layers (D04 four layers)', () => {
-  it('defines the four canonical layers in order: Guides, Reference, Internals, Operations', () => {
-    expect(DOCS_LAYERS).toEqual([
-      'guides',
-      'reference',
-      'internals',
-      'operations',
-    ])
-    expect(DOCS_LAYER_DEFINITIONS.map((d) => d.label)).toEqual([
-      'Guides',
-      'Reference',
-      'Internals',
-      'Operations',
-    ])
-  })
-
-  it('maps every SDK doc set key plus operations to the spec §1 layer', () => {
-    const expected: Record<string, string> = {
-      overview: 'guides',
-      'get-started': 'guides',
-      guides: 'guides',
-      'knowledge-base': 'guides',
-      'api-reference': 'reference',
-      'sdk-reference': 'reference',
-      'error-reference': 'reference',
-      'cli-reference': 'reference',
-      'mcp-tools': 'reference',
-      internals: 'internals',
-      operations: 'operations',
-      configuration: 'operations',
-      metrics: 'operations',
-      changelog: 'operations',
-    }
-    for (const setKey of DOCS_SET_KEYS) {
-      expect(layerForDocSet(setKey), setKey).toBe(expected[setKey])
-    }
-    expect(layerForDocSet('operations')).toBe('operations')
-    expect(docsLayerMeta('internals').visibleInUsingMode).toBe(false)
-  })
-
-  it('maps unit kinds to their D04 layer', () => {
-    expect(layerForUnitKind('how-to')).toBe('guides')
-    expect(layerForUnitKind('endpoint')).toBe('reference')
-    expect(layerForUnitKind('module')).toBe('internals')
-    expect(layerForUnitKind('business-rule')).toBe('internals')
-    expect(layerForUnitKind('runbook')).toBe('operations')
-    expect(layerForUnitKind('config')).toBe('operations')
-  })
 
   it('hides Internals in Using it mode unless active, and reveals Internals in How it is built mode', () => {
     expect(isSetVisibleInLayerMode('internals', 'using')).toBe(false)

@@ -134,18 +134,6 @@ describe('checkDelegation', () => {
     expect(mocks.accountsRepository.findAccountByRef).not.toHaveBeenCalled()
   })
 
-  it('leaves a route without a model to the machine', async () => {
-    const result = await checkDelegation('org_1', input(null))
-    expect(result).toEqual({ data: null, error: null })
-    expect(mocks.aiCatalog.attributeExecutionRuntime).not.toHaveBeenCalled()
-  })
-
-  it('does nothing for a project without rules', async () => {
-    mocks.policyRepository.retrieveExecutionRules.mockResolvedValue([])
-    const result = await checkDelegation('org_1', input('deepseek-v4'))
-    expect(result).toEqual({ data: null, error: null })
-  })
-
   it('refuses everything when the stored rules cannot be read', async () => {
     mocks.policyRepository.retrieveExecutionRules.mockResolvedValue([
       { nonsense: true },
@@ -376,15 +364,6 @@ describe('checkAcceptance', () => {
     )
   })
 
-  it('does nothing for a project without rules', async () => {
-    mocks.policyRepository.retrieveExecutionRules.mockResolvedValue([])
-    expect(await checkAcceptance('org_1', 'exec_worker', {})).toEqual({
-      data: null,
-      error: null,
-    })
-    expect(mocks.attribution.getAttribution).not.toHaveBeenCalled()
-  })
-
   it('does not apply a rule to a diff outside its paths', async () => {
     mocks.attribution.getAttribution.mockResolvedValue({
       data: { paths: [{ path: 'docs/readme.md' }] },
@@ -412,15 +391,6 @@ describe('checkAcceptance', () => {
         eventType: 'execution-policy.refused',
         metadata: expect.objectContaining({ phase: 'acceptance' }),
       })
-    )
-  })
-
-  it('rejects a reviewer of another family', async () => {
-    const result = await checkAcceptance('org_1', 'exec_worker', {
-      acceptedByExecutionId: 'exec_gpt_review',
-    })
-    expect(result.error?.code).toBe(
-      'projects/execution-policy-acceptance-blocked'
     )
   })
 

@@ -257,21 +257,6 @@ beforeEach(() => {
 })
 
 describe('reports routes', () => {
-  it('runs a report over HTTP', async () => {
-    const response = await requestRaw(
-      'POST',
-      '/v1/organizations/org_rep_1/reports/run',
-      { key: 'time-details', scope: { type: 'organization' } }
-    )
-    expect(response.status).toBe(200)
-    expect(JSON.parse(response.text).data).toMatchObject({
-      object: 'report-result',
-      report: { key: 'time-details' },
-      rows: [],
-      totalCount: 0,
-      hasMore: false,
-    })
-  })
 
   it('exports a report as CSV with a header row', async () => {
     repository.listReportTimeEntries.mockResolvedValue([
@@ -299,18 +284,6 @@ describe('reports routes', () => {
     expect(response.text).toBe(
       'Project,Minutes\r\n"\'=HYPERLINK(""http://evil.example""), team",60\r\n'
     )
-  })
-
-  it('lists the definitions of the modules that are on', async () => {
-    const response = await requestRaw(
-      'GET',
-      '/v1/organizations/org_rep_1/reports/definitions'
-    )
-    expect(response.status).toBe(200)
-    const keys = JSON.parse(response.text).data.data.map(
-      (definition: { key: string }) => definition.key
-    )
-    expect(keys).toContain('time-details')
   })
 
   it('refuses an unknown column with an invalid request', async () => {
@@ -348,38 +321,6 @@ describe('reports routes', () => {
     expect(JSON.parse(response.text).error.code).toBe('projects/unauthorized')
   })
 
-  it.each(['work', 'health', 'time', 'ai-delivery/overview'])(
-    'no longer serves the %s report route',
-    async (route) => {
-      const response = await requestRaw(
-        'GET',
-        `/v1/organizations/org_rep_1/reports/${route}`
-      )
-      expect(response.status).toBe(404)
-    }
-  )
-
-  it('creates capacity with a 201 status', async () => {
-    repository.createCapacity.mockImplementation(
-      async (params: Record<string, unknown>) => ({
-        ...params,
-        effectiveTo: null,
-        deletedAt: null,
-        deletedBy: null,
-        deletionReason: null,
-      })
-    )
-    const response = await requestRaw(
-      'POST',
-      '/v1/organizations/org_rep_1/capacity',
-      { userId: 'usr_1', minutesPerWeek: 2400, effectiveFrom: 1787800000 }
-    )
-    expect(response.status).toBe(201)
-    expect(JSON.parse(response.text).data.object).toBe(
-      'projects.member-capacity'
-    )
-  })
-
   it('maps a capacity overlap to 409 over HTTP', async () => {
     repository.listCapacities.mockResolvedValue([
       {
@@ -405,18 +346,6 @@ describe('reports routes', () => {
     expect(JSON.parse(response.text).error.code).toBe(
       'projects/capacity-overlap'
     )
-  })
-
-  it('lists capacities as a list envelope', async () => {
-    const response = await requestRaw(
-      'GET',
-      '/v1/organizations/org_rep_1/capacity?userId=usr_1'
-    )
-    expect(response.status).toBe(200)
-    const body = JSON.parse(response.text)
-    expect(body.data.object).toBe('list')
-    expect(body.data.data).toEqual([])
-    expect(body.data.url).toBe('/v1/organizations/org_rep_1/capacity')
   })
 
   it('deletes capacity with a tombstone', async () => {

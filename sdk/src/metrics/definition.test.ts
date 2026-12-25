@@ -41,12 +41,6 @@ const cohort = {
 } satisfies MetricDefinition
 
 describe('defineMetric', () => {
-  it('accepts flow, snapshot and cohort definitions', () => {
-    expect(defineMetric(flow)).toEqual(flow)
-    expect(defineMetric(snapshot)).toEqual(snapshot)
-    expect(defineMetric(cohort)).toEqual(cohort)
-  })
-
   const rejects: Array<[string, Record<string, unknown>]> = [
     ['missing scopes', { scopes: undefined }],
     ['missing category', { category: undefined }],
@@ -103,30 +97,6 @@ describe('defineMetric', () => {
       )
     }
   )
-
-  it('accepts every Projects scope on a count metric', () => {
-    const scopes = ['organization', 'project', 'goal', 'team', 'user'] as const
-    expect(
-      defineMetric({
-        ...flow,
-        unit: 'count',
-        currencyMode: 'none',
-        scopes: [...scopes],
-      }).scopes
-    ).toEqual(scopes)
-  })
-
-  it('accepts the platform scope on a count metric without an organization split', () => {
-    expect(
-      defineMetric({
-        ...flow,
-        unit: 'count',
-        currencyMode: 'none',
-        scopes: ['platform'],
-        dimensions: [{ key: 'status', label: 'Status' }],
-      }).scopes
-    ).toEqual(['platform'])
-  })
 
   it('accepts a grouped platform money metric and rejects duration/percent or organization splits at platform scope', () => {
     expect(

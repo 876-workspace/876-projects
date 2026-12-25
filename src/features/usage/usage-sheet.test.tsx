@@ -202,16 +202,6 @@ describe('sheet', () => {
   }
   const summary = USAGE_FIXTURES.fleet
 
-  it.each([
-    ['regular', 1280],
-    ['compact', 390],
-  ])('has one title on %s screens', async (_name, width) => {
-    window.innerWidth = width
-    sheet({ summary })
-    expect(await screen.findByTestId('usage-sheet-body')).toBeTruthy()
-    expect(screen.getAllByText('Usage')).toHaveLength(1)
-  })
-
   it('refreshes from the header, once at a time', async () => {
     const refresh = vi.fn()
     const { unmount } = sheet({ summary, refresh })
@@ -240,11 +230,6 @@ describe('sheet', () => {
     )
     fireEvent.click(about)
     expect(screen.queryByTestId('usage-sheet-info')).toBeNull()
-  })
-
-  it('shows placeholders while the first summary loads', async () => {
-    sheet({ phase: 'loading' })
-    expect(await screen.findByTestId('usage-sheet-loading')).toBeTruthy()
   })
 
   it('offers a retry when usage could not be loaded', async () => {

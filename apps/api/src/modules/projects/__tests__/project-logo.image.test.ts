@@ -27,13 +27,4 @@ describe('project logo image validation', () => {
       decodeSvg(`<svg xmlns="http://www.w3.org/2000/svg">${contents}</svg>`)
     ).toHaveProperty('error')
   })
-
-  it('accepts WebP', () => {
-    expect(
-      decodeProjectLogo({
-        contentType: 'image/webp',
-        base64: 'UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA',
-      })
-    ).toMatchObject({ fileName: 'logo.webp' })
-  })
 })

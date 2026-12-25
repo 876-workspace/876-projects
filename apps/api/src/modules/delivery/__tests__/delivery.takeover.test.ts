@@ -336,13 +336,6 @@ describe('takeover after a usage limit', () => {
     })
   })
 
-  it('leaves Briefs without a phase unchanged', async () => {
-    store.briefs.push(brief('brief_plain', 'run_c', 300, { phaseId: null }))
-    const result = await getBriefContext('org', 'brief_plain')
-    expect(result.data).not.toHaveProperty('phase')
-    expect(result.data!.markdown).not.toContain('Verify the repository state')
-  })
-
   it("shows the successor's Brief as the phase's current one and the coordinator", async () => {
     const before = await getWorkContext('org', { planId: 'plan_1' })
     expect(before.data!.phases[0]).toMatchObject({

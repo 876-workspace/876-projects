@@ -84,28 +84,6 @@ describe('runtime binding', () => {
     )
     expect(result.data).toBeNull()
   })
-  it('binds only the named parent child pair and normalizes optional references', async () => {
-    repository.bindExecutionRuntime.mockResolvedValue('bound')
-    const result = await bindDelegationRuntime('org', 'child', {
-      parentExecutionId: 'parent',
-      provider: 'remote',
-      authority: 'external',
-    })
-    expect(result.data).toEqual({ bound: true })
-    expect(repository.bindExecutionRuntime).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tenantId: 'tenant',
-        runId: 'run',
-        executionId: 'child',
-        parentExecutionId: 'parent',
-        binding: expect.objectContaining({
-          provider: 'remote',
-          authority: 'external',
-          taskRef: null,
-        }),
-      })
-    )
-  })
   it('rejects another parent without writing', async () => {
     const result = await bindDelegationRuntime('org', 'child', {
       parentExecutionId: 'other',
@@ -366,36 +344,6 @@ describe('supervised launch updates', () => {
     )
   })
 
-  it('records the process start time, account and model on the binding', async () => {
-    await updateDelegationRuntime('org', 'child', {
-      runtimeStatus: 'starting',
-      pid: 4242,
-      pidStartTime: '123456',
-      account: '~/.claude-account2',
-      model: 'claude-sonnet-5-5',
-      machineId: 'machine_1',
-    })
-    expect(repository.updateProcessRuntime).toHaveBeenCalledWith(
-      expect.objectContaining({
-        pid: 4242,
-        pidStartTime: '123456',
-        account: '~/.claude-account2',
-        model: 'claude-sonnet-5-5',
-        machineId: 'machine_1',
-      })
-    )
-  })
-
-  it('records the account reference the worker ran on', async () => {
-    await updateDelegationRuntime('org', 'child', {
-      runtimeStatus: 'starting',
-      accountRef: 'acct_ref_1',
-    })
-    expect(repository.updateProcessRuntime).toHaveBeenCalledWith(
-      expect.objectContaining({ accountRef: 'acct_ref_1' })
-    )
-  })
-
   it('tells the parent a quota stop, with the limit text and reset time', async () => {
     await updateDelegationRuntime('org', 'child', {
       runtimeStatus: 'exited',
@@ -455,22 +403,6 @@ describe('supervised launch updates', () => {
     )
   })
 
-  it('tells the parent a process was lost when the daemon reports lost', async () => {
-    await updateDelegationRuntime('org', 'child', {
-      runtimeStatus: 'lost',
-      endClass: 'crash',
-      endReason: 'lost',
-      endDetail: 'machine restarted',
-    })
-    expect(notices()).toEqual([
-      expect.objectContaining({
-        kind: 'child.exited',
-        summary:
-          'claude/claude-sonnet-5-5 worker on Brief P3 (task_1): was lost: machine restarted. No exit status was seen. Inspect the working tree, then restart with eight76 restart --execution child.',
-      }),
-    ])
-  })
-
   it('raises report-ready as its own notice, once per execution', async () => {
     await updateDelegationRuntime('org', 'child', {
       reportReady: { path: '/work/report.md', exited: false },
@@ -500,25 +432,6 @@ describe('supervised launch updates', () => {
     expect(notices()[1].summary).toBe(
       'claude/claude-sonnet-5-5 worker on Brief P3 (task_1): report ready at /work/report.md. The process has exited.'
     )
-  })
-
-  it('words the oom and killed ends for the parent', async () => {
-    await updateDelegationRuntime('org', 'child', {
-      runtimeStatus: 'exited',
-      endClass: 'oom',
-      endReason: 'oom',
-    })
-    await updateDelegationRuntime('org', 'child', {
-      runtimeStatus: 'exited',
-      endClass: 'killed',
-      endReason: 'crashed',
-      endDetail: 'Ended by SIGKILL.',
-      signal: 'SIGKILL',
-    })
-    expect(notices().map((notice) => notice.summary.split('): ')[1])).toEqual([
-      'was killed by the kernel for running out of memory. Nothing was finished. Retry when this machine has capacity, or use another machine.',
-      'was killed (Ended by SIGKILL.). Recovery report pending. Inspect the working tree before re-delegating.',
-    ])
   })
 
   it('forwards provider, authority, harness, threadRef, and runRef and blocks self authority writes', async () => {

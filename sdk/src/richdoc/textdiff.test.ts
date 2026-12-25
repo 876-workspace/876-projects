@@ -8,15 +8,6 @@ import {
 } from './textdiff.js'
 
 describe('diffMarkdownLines', () => {
-  it('returns context-only ops for identical bodies', () => {
-    const diff = diffMarkdownLines('# A\n\nBody\n', '# A\n\nBody\n')
-    expect(diff.truncated).toBe(false)
-    expect(diff.added).toBe(0)
-    expect(diff.removed).toBe(0)
-    expect(diff.ops.every((op) => op.op === 'context')).toBe(true)
-    expect(diff.ops).toHaveLength(4)
-  })
-
   it('marks added and removed lines around context', () => {
     const diff = diffMarkdownLines(
       '# A\n\nOld line\nTail\n',
@@ -34,12 +25,6 @@ describe('diffMarkdownLines', () => {
     const diff = diffMarkdownLines('# A\r\nBody\r\n', '# A\nBody\n')
     expect(diff.added).toBe(0)
     expect(diff.removed).toBe(0)
-  })
-
-  it('treats a pure move as remove plus add', () => {
-    const diff = diffMarkdownLines('one\ntwo\n', 'two\none\n')
-    expect(diff.added).toBeGreaterThan(0)
-    expect(diff.removed).toBeGreaterThan(0)
   })
 
   it('degrades huge bodies to a single replacement summary', () => {

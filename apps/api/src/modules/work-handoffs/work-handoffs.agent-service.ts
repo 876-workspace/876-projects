@@ -13,19 +13,17 @@ import { HANDOFF_RUNTIME_PROVIDER } from '../delivery/handoff-runtime.js'
 import {
   cascadeBriefExecutionBoundSafely,
   mapBriefPlacementTxError,
+  createExecutionInTransaction,
   openOrFindRunForIssue,
   prepareBriefAttempt,
   resolveRun,
+  retrieveBriefRecord,
   runIsMutable,
   UNPLANNED_ACTOR_ID,
   writeExecutionReport,
   type OpenDecisionBlocker,
   type ServiceResult,
 } from '../delivery/index.js'
-import {
-  createExecution,
-  retrieveBrief,
-} from '../delivery/delivery.repository.js'
 import * as developmentLinks from '../development-links/index.js'
 import {
   claimIssue,
@@ -415,7 +413,7 @@ function forAgent(error: ProjectsError, position: number): Failure {
 }
 
 type StartPlan = {
-  brief: NonNullable<Awaited<ReturnType<typeof retrieveBrief>>>
+  brief: NonNullable<Awaited<ReturnType<typeof retrieveBriefRecord>>>
   issue: Awaited<ReturnType<typeof resolveIssue>>
   run: NonNullable<Awaited<ReturnType<typeof resolveRun>>['data']>
   attempt: NonNullable<Awaited<ReturnType<typeof prepareBriefAttempt>>['data']>
@@ -431,7 +429,7 @@ async function planStart(
   item: HandoffItemRow
 ): Promise<Failure | { data: StartPlan; error: null }> {
   const timestamp = now()
-  const brief = await retrieveBrief(tenantId, item.briefId)
+  const brief = await retrieveBriefRecord(tenantId, item.briefId)
   if (!brief) return unavailable(item)
   if (isBriefClosedForAttempts(brief))
     return forAgent(getError('projects/brief-closed'), item.position)
@@ -479,7 +477,7 @@ async function startItem(
   const { tenantId } = agent
   const { harnessKey: harness, model } = item.handoff
   const executionId = generateId('execution')
-  const created = await createExecution(
+  const created = await createExecutionInTransaction(
     {
       ...attribution,
       id: executionId,

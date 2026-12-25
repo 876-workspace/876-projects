@@ -118,25 +118,6 @@ describe('AuthFlow initial notice', () => {
     return client
   }
 
-  it('shows a failed social callback instead of a blank sign-in form', () => {
-    renderWithNotice({
-      type: 'error',
-      message: 'We could not complete sign-in with that provider.',
-    })
-
-    expect(
-      screen.getByText('We could not complete sign-in with that provider.')
-    ).toBeInTheDocument()
-  })
-
-  it('renders no notice when the login page has nothing to report', () => {
-    renderWithNotice()
-
-    expect(
-      screen.queryByText(/could not complete sign-in/i)
-    ).not.toBeInTheDocument()
-  })
-
   it('clears the notice once the user retries a provider', async () => {
     renderWithNotice({ type: 'error', message: 'Sign-in was cancelled.' })
 

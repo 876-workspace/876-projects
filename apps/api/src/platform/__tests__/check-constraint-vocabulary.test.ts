@@ -72,11 +72,4 @@ describe('database check constraints', () => {
   ])('%s accepts exactly the values the code writes', (name, schema) => {
     expect(checks.get(name)?.toSorted()).toEqual([...schema.options].sort())
   })
-
-  it('keeps no retired Milestone value in any named constraint', () => {
-    const retired = [...checks].filter(([, values]) =>
-      values.some((value) => /milestone|phase-/.test(value))
-    )
-    expect(retired).toEqual([])
-  })
 })

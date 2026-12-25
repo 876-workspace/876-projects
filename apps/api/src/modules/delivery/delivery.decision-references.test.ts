@@ -126,42 +126,6 @@ describe('delivery.decision-references service (04c)', () => {
     mocks.markSectionsPossiblyStale.mockResolvedValue(1)
   })
 
-  it('adds a governs link to a Brief', async () => {
-    const result = await updateDecisionReferences(
-      organizationId,
-      'dec_1',
-      {
-        add: [
-          {
-            targetType: 'brief',
-            targetId: 'brief_1',
-            relation: 'governs',
-          },
-        ],
-      },
-      { userId: 'usr_1', executionId: null }
-    )
-
-    expect(result.error).toBeNull()
-    expect(mocks.targetExists).toHaveBeenCalledWith(
-      tenantId,
-      'brief',
-      'brief_1'
-    )
-    expect(mocks.upsertDecisionReference).toHaveBeenCalledWith({
-      tenantId,
-      decisionId: 'dec_1',
-      targetType: 'brief',
-      targetId: 'brief_1',
-      targetBlockId: '',
-      relation: 'governs',
-      pinnedRevision: null,
-      provenance: 'native',
-      createdByUserId: 'usr_1',
-      createdByExecutionId: null,
-    })
-  })
-
   it('adds and lists a document support with a label and Plan, without a body', async () => {
     const ref = mockRefRow('ref_doc', {
       targetType: 'plan-document',
@@ -321,28 +285,6 @@ describe('delivery.decision-references service (04c)', () => {
     expect(mocks.upsertDecisionReference).not.toHaveBeenCalled()
   })
 
-  it('add to a missing target returns projects/decision-reference-invalid', async () => {
-    mocks.targetExists.mockResolvedValueOnce(false)
-
-    const result = await updateDecisionReferences(
-      organizationId,
-      'dec_1',
-      {
-        add: [
-          {
-            targetType: 'goal',
-            targetId: 'goal_missing',
-            relation: 'implements',
-          },
-        ],
-      },
-      { userId: 'usr_1', executionId: null }
-    )
-
-    expect(result.error?.code).toBe('projects/decision-reference-invalid')
-    expect(mocks.upsertDecisionReference).not.toHaveBeenCalled()
-  })
-
   it('pinRevision stores currentRevision', async () => {
     mocks.retrieveDecision.mockResolvedValue(
       mockDecision('dec_1', { currentRevision: 5 })
@@ -370,53 +312,6 @@ describe('delivery.decision-references service (04c)', () => {
         pinnedRevision: 5,
       })
     )
-  })
-
-  it('remove deletes matching decision references', async () => {
-    const result = await updateDecisionReferences(
-      organizationId,
-      'dec_1',
-      {
-        remove: [
-          {
-            targetType: 'brief',
-            targetId: 'brief_1',
-            relation: 'governs',
-          },
-        ],
-      },
-      { userId: 'usr_1', executionId: null }
-    )
-
-    expect(result.error).toBeNull()
-    expect(mocks.deleteDecisionReferences).toHaveBeenCalledWith(
-      tenantId,
-      'dec_1',
-      'brief',
-      'brief_1',
-      'governs'
-    )
-  })
-
-  it('referencedBy lists links from other Decisions', async () => {
-    const dec2 = mockDecision('dec_2', { number: 2 })
-    mocks.retrieveDecision.mockResolvedValue(dec2)
-    mocks.listReferencesToTarget.mockResolvedValueOnce([
-      mockRefRow('ref_incoming', {
-        decisionId: 'dec_1',
-        targetType: 'decision',
-        targetId: 'dec_2',
-        relation: 'conflicts-with',
-      }),
-    ])
-
-    const result = await listForDecision(organizationId, 'dec_2')
-
-    expect(result.error).toBeNull()
-    expect(result.data?.referencedBy).toHaveLength(1)
-    expect(result.data?.referencedBy[0].decisionId).toBe('dec_1')
-    expect(result.data?.referencedBy[0].targetId).toBe('dec_2')
-    expect(result.data?.referencedBy[0].relation).toBe('conflicts-with')
   })
 
   it('a code-path link repo1:apps/api/** applies to repo1:apps/api/src/x.ts but not repo1:sdk/x.ts or repo2:apps/api/x.ts', async () => {

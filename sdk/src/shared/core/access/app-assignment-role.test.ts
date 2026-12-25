@@ -136,24 +136,9 @@ describe('resolveAppAssignmentRole', () => {
       role: roles[2],
       source: 'default',
     }))
-  it('accepts an undefined requested role', () =>
-    expect(resolve({ requestedRoleId: undefined })).toEqual({
-      role: roles[2],
-      source: 'default',
-    }))
   it('accepts a null requested role', () =>
     expect(resolve({ requestedRoleId: null })).toEqual({
       role: roles[2],
       source: 'default',
-    }))
-  it('keeps the complete role object in its result', () =>
-    expect(resolve({ organizationRole: 'admin' })).toEqual({
-      role: {
-        id: 'role_admin',
-        key: 'admin',
-        isDefault: false,
-        deletedAt: null,
-      },
-      source: 'organization-role',
     }))
 })

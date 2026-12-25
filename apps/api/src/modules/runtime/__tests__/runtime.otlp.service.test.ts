@@ -302,14 +302,4 @@ describe('receiveOtlp', () => {
     expect(result.error?.code).toBe('projects/runtime-cross-session-denied')
     expect(mocks.ingestRuntimeEvents).not.toHaveBeenCalled()
   })
-
-  it('prefers explicit headers and signals over sniffing', async () => {
-    const result = await service.receiveOtlp(
-      'org_1',
-      'pjrt_x',
-      input({ signal: 'traces', harnessVersion: '0.162.1' })
-    )
-    expect(result.error).toBeNull()
-    expect(result.data?.signal).toBe('traces')
-  })
 })

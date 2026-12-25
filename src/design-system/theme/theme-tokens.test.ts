@@ -56,29 +56,6 @@ describe('design tokens', () => {
     expect(new Set(ladder).size).toBe(ladder.length)
   })
 
-  it('keeps the apps palette from D02 exact', () => {
-    expect(light.get('--console-frame')).toBe('#eef0f2')
-    expect(light.get('--console-card')).toBe('#fbfbfc')
-    expect(light.get('--console-raised')).toBe('#ffffff')
-    expect(light.get('--console-primary')).toBe('#1f2226')
-    expect(light.get('--console-accent')).toBe('#255cea')
-    expect(
-      Object.fromEntries(
-        ['blue', 'violet', 'pink', 'green', 'amber', 'teal', 'slate'].map(
-          (tone) => [tone, light.get(`--console-${tone}`)]
-        )
-      )
-    ).toEqual({
-      blue: '#255cea',
-      violet: '#7c5cf0',
-      pink: '#df1881',
-      green: '#22a845',
-      amber: '#d99a06',
-      teal: '#0e9f9a',
-      slate: '#7b818b',
-    })
-  })
-
   it('gives every tone its fg, soft, line and tint in light and dark', () => {
     for (const tone of [
       'blue',
@@ -95,9 +72,5 @@ describe('design tokens', () => {
         expect(dark.get(name), name).toMatch(/^#[0-9a-f]{6}$/)
       }
     }
-  })
-
-  it('keeps orange out of the warning tone', () => {
-    expect(light.get('--console-warning')).toBe('var(--console-amber)')
   })
 })

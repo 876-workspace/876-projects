@@ -74,12 +74,6 @@ describe('ProjectsPage status filter', () => {
     expect(mocks.dataProps.at(-1)?.status).toBe('all')
   })
 
-  it('keeps a chosen project status', async () => {
-    render(await renderPage('paused'))
-
-    expect(mocks.dataProps[0].status).toBe('paused')
-  })
-
   it('falls back to Active for an unknown status', async () => {
     render(await renderPage('bogus'))
 

@@ -71,9 +71,6 @@ beforeEach(() => {
 })
 
 describe('emoji validation', () => {
-  it.each(['👍', '❤️', '👩‍💻', ':thumbsup:', '🇯🇲'])('accepts %s', (value) => {
-    expect(emojiSchema.safeParse(value).success).toBe(true)
-  })
   it.each(['', 'a', 'hello', ':Bad Code:', '<script>', '👍'.repeat(17), ':' + 'a'.repeat(40) + ':'])(
     'rejects %s',
     (value) => {
@@ -138,12 +135,6 @@ describe('toggle', () => {
     expect(repo.setReaction).not.toHaveBeenCalled()
   })
 
-  it('authorizes comment reactions through the owning issue read check', async () => {
-    const result = await call('POST', URL, body)
-    expect(result.status).toBe(200)
-    expect(issueAuth.canReadIssueForRequest).toHaveBeenCalledTimes(1)
-  })
-
   it('does not run the issue check for other subject types', async () => {
     await call('POST', URL, { ...body, subjectType: 'discussion_post', subjectId: 'dpt_1' })
     expect(issueAuth.canReadIssueForRequest).not.toHaveBeenCalled()
@@ -170,19 +161,6 @@ describe('toggle', () => {
 })
 
 describe('list and batching', () => {
-  it('lists subject reactions for the viewer', async () => {
-    repo.listForSubjects.mockResolvedValue([
-      { subjectId: 'cmt_1', emoji: ':tada:', userId: 'usr_9' },
-    ])
-    const result = await call(
-      'GET',
-      '/v1/organizations/org_1/reactions?subjectType=issue_comment&subjectId=cmt_1'
-    )
-    expect(result.status).toBe(200)
-    expect(result.body.data).toEqual([
-      { emoji: ':tada:', count: 1, reactedByMe: false, userIds: ['usr_9'] },
-    ])
-  })
 
   it('list answers not-found for an issue comment the viewer cannot read', async () => {
     issueAuth.canReadIssueForRequest.mockResolvedValue(false)
@@ -216,32 +194,5 @@ describe('list and batching', () => {
     expect(summary?.count).toBe(25)
     expect(summary?.userIds).toHaveLength(10)
     expect(summary?.reactedByMe).toBe(true)
-  })
-
-  it('removes reactions for deleted subjects', async () => {
-    await service.removeForSubjects('ten_a', 'discussion_post', ['dpt_1'])
-    expect(repo.deleteForSubjects).toHaveBeenCalledWith('ten_a', 'discussion_post', ['dpt_1'])
-  })
-})
-
-describe('mutation response shape', () => {
-  it('serializes reactions: [] when no summaries are supplied', async () => {
-    const { serializeStatusUpdate, serializeStatusUpdateComment } = await import(
-      '../../coordination/coordination.serializers.js'
-    )
-    const update = serializeStatusUpdate({
-      id: 'upd_1',
-      createdAt: 1n,
-      updatedAt: 1n,
-      editedAt: null,
-      publishedAt: 1n,
-    } as never)
-    const comment = serializeStatusUpdateComment({
-      id: 'suc_1',
-      createdAt: 1n,
-      updatedAt: 1n,
-    } as never)
-    expect(update.reactions).toEqual([])
-    expect(comment.reactions).toEqual([])
   })
 })

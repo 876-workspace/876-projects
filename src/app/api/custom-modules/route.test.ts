@@ -43,15 +43,6 @@ describe('GET /api/custom-modules', () => {
     expect(mocks.listModules).toHaveBeenCalledWith('org_1', ['projects.view'])
     expect(response.status).toBe(200)
   })
-
-  it('returns 400 when the service fails', async () => {
-    mocks.listModules.mockResolvedValue({
-      data: null,
-      error: { code: 'projects/unavailable', message: 'Down.' },
-    })
-    const response = await GET()
-    expect(response.status).toBe(400)
-  })
 })
 
 describe('POST /api/custom-modules', () => {

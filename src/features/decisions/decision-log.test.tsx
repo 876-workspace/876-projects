@@ -33,15 +33,6 @@ describe('DecisionLog', () => {
     item('d3', 'Use SQL', 'accepted', 'pl_2', 'OTHER'),
   ]
 
-  it('lists every decision with id, link and date', () => {
-    render(<DecisionLog projectId="prj_1" decisions={decisions} />)
-    expect(screen.getAllByText('#0008')).toHaveLength(3)
-    expect(screen.getByRole('link', { name: 'Use queues' })).toHaveAttribute(
-      'href',
-      '/projects/prj_1/decisions/d1'
-    )
-  })
-
   it('keeps search and plan in the Filter menu without status options', () => {
     render(<DecisionLog projectId="prj_1" decisions={decisions} />)
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }))

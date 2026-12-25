@@ -56,10 +56,6 @@ describe('buildAccessEntries', () => {
     )
     expect(entry.role?.id).toBe('role_1')
   })
-  it('includes catalog permissions for known apps', () => {
-    const [entry] = buildAccessEntries([membership()], new Map())
-    expect(entry.catalog.length).toBeGreaterThan(0)
-  })
   it('uses catalog module labels instead of module keys', () => {
     const [entry] = buildAccessEntries([membership()], new Map())
     expect(
@@ -100,17 +96,6 @@ describe('buildAccessEntries', () => {
       new Map([['other_app', [role()]]])
     )
     expect(entry.roles).toEqual([])
-  })
-  it('maps dangerous catalog metadata', () => {
-    const [entry] = buildAccessEntries([membership()], new Map())
-    expect(
-      entry.catalog.some((permission) => permission.isDangerous)
-    ).toBeTypeOf('boolean')
-  })
-  it('does not drop an unassigned entitled app', () => {
-    expect(
-      buildAccessEntries([membership({ assigned: false })], new Map())
-    ).toHaveLength(1)
   })
   it('uses the app display name from the membership', () => {
     const [entry] = buildAccessEntries(

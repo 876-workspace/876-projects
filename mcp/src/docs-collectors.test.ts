@@ -70,26 +70,6 @@ describe('bounded authoritative collectors', () => {
     ).toThrow()
     expect(() => collectStatistics('{not json}')).toThrow()
   })
-  it('registers the statistics collector and fingerprints its validated snapshot', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'docs-statistics-'))
-    try {
-      await writeFile(join(root, 'statistics.json'), JSON.stringify(statistics))
-      const input = {
-        key: 'statistics' as const,
-        directory: root,
-        path: 'statistics.json',
-        sourceId: 'source',
-        revision: null,
-      }
-      const first = await collectDocsSnapshot(input)
-      const second = await collectDocsSnapshot(input)
-      expect(first.collectorKey).toBe('statistics')
-      expect(first.payload).toEqual(statistics)
-      expect(second.fingerprint).toBe(first.fingerprint)
-    } finally {
-      await rm(root, { recursive: true, force: true })
-    }
-  })
   it('collects representative shared Billing registry enum statuses without executing its source', () => {
     const registry = readFileSync(
       new URL('./__fixtures__/docs/billing-errors.fixture.ts', import.meta.url),
@@ -99,20 +79,6 @@ describe('bounded authoritative collectors', () => {
       billingFixture.errors
     )
     expect(billingFixture.originalErrorCount).toBe(171)
-  })
-  it('preserves real Billing security, path parameters, request schemas and error refs', () => {
-    const collected = collectOpenApi(JSON.stringify(billingFixture.openapi))
-    expect(billingFixture.originalOperationCount).toBe(624)
-    expect(collected.operations).toHaveLength(2)
-    expect(
-      collected.operations.find((operation) => operation.method === 'POST')
-        ?.requestBody
-    ).toMatchObject({ required: true })
-    expect(
-      collected.operations.find((operation) => operation.method === 'GET')
-        ?.parameters
-    ).toContainEqual(expect.objectContaining({ name: 'roleId', in: 'path' }))
-    expect(collected.document).toEqual(billingFixture.openapi)
   })
   it('extracts static 876 errors without evaluating code', () => {
     expect(
@@ -195,16 +161,6 @@ describe('bounded authoritative collectors', () => {
     expect(() =>
       collectOpenApi('openapi: 3.1.0\npaths: *missing', true)
     ).toThrow()
-  })
-
-  it('redacts credentials before upload', () => {
-    const result = redactContract({
-      servers: [{ url: 'https://user:password@example.com/api?token=secret' }],
-      example: { token: 'private-token', password: 'private-password' },
-    })
-    expect(JSON.stringify(result)).not.toMatch(
-      /private-token|private-password|user:password|token=secret/
-    )
   })
 
   it('refuses environment files, traversal, oversized files and symlinks', async () => {

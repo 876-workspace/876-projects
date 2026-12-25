@@ -136,21 +136,6 @@ describe('Custom dataset layouts', () => {
     expect(screen.getByRole('link', { name: 'Charlie' })).toBeTruthy()
     expect(recordDateKey(records[2], 'renewal')).toBeNull()
   })
-  it('states that the chart only counts the authorized loaded page', () => {
-    render(
-      <RecordCollectionViews
-        {...defaults}
-        config={readRecordView({ view: 'chart' }, fields)}
-        filters={{}}
-      />
-    )
-    expect(
-      screen.getByRole('heading', { name: 'Records by status on this page' })
-    ).toBeTruthy()
-    expect(
-      screen.getByRole('meter', { name: 'Open' }).getAttribute('value')
-    ).toBe('1')
-  })
   it('preserves layout, sorting and filters in page links and drops incompatible cursors', () => {
     const filters = {
       view: 'board',

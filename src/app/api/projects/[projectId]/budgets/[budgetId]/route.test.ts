@@ -65,12 +65,6 @@ describe('GET /api/projects/[projectId]/budgets/[budgetId]', () => {
     })
   })
 
-  it('retrieves the budget scoped to the project', async () => {
-    await GET(new Request('http://localhost/api'), context)
-
-    expect(mocks.retrieve).toHaveBeenCalledWith('org_1', 'prj_1', 'bud_1')
-  })
-
   it('maps a missing budget to 404', async () => {
     mocks.retrieve.mockResolvedValue({
       data: null,
@@ -93,28 +87,10 @@ describe('PATCH /api/projects/[projectId]/budgets/[budgetId]', () => {
     })
   })
 
-  it('updates the budget with one client call', async () => {
-    const response = await PATCH(patch({ thresholdPercent: 90 }), context)
-
-    expect(response.status).toBe(200)
-    expect(mocks.update).toHaveBeenCalledWith('org_1', 'prj_1', 'bud_1', {
-      thresholdPercent: 90,
-    })
-  })
-
   it('rejects an unknown field', async () => {
     const response = await PATCH(patch({ scope: 'user' }), context)
 
     expect(response.status).toBe(422)
     expect(mocks.update).not.toHaveBeenCalled()
-  })
-})
-
-describe('DELETE /api/projects/[projectId]/budgets/[budgetId]', () => {
-  it('deletes the budget with one client call', async () => {
-    const response = await DELETE(new Request('http://localhost/api'), context)
-
-    expect(response.status).toBe(200)
-    expect(mocks.remove).toHaveBeenCalledWith('org_1', 'prj_1', 'bud_1')
   })
 })

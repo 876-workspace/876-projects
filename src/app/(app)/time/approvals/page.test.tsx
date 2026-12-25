@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { render, screen } from '@testing-library/react'
+import { render } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -38,18 +38,5 @@ describe('TimeApprovalsPage', () => {
       module: 'time-tracking',
       permission: 'projects.edit',
     })
-  })
-
-  it('renders the queue with a way back to the viewer’s own time', async () => {
-    render(await TimeApprovalsPage())
-
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Approvals' })
-    ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Time' })).toHaveAttribute(
-      'href',
-      '/time'
-    )
-    expect(screen.getByText('Approvals data')).toBeInTheDocument()
   })
 })

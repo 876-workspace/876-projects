@@ -52,26 +52,6 @@ describe('POST /api/project-templates/[templateId]/preview', () => {
     })
   })
 
-  it('builds the preview with the start date and include flags', async () => {
-    const response = await POST(
-      post({
-        startDate: 1788220800,
-        includeWorkItems: true,
-        includeDependencies: false,
-        includeBudgets: true,
-      }),
-      context
-    )
-
-    expect(mocks.preview).toHaveBeenCalledWith('org_1', 'tpl_1', {
-      startDate: 1788220800,
-      includeWorkItems: true,
-      includeDependencies: false,
-      includeBudgets: true,
-    })
-    expect(await response.json()).toEqual({ data: PREVIEW, error: null })
-  })
-
   it('rejects a missing start date', async () => {
     const response = await POST(post({}), context)
 

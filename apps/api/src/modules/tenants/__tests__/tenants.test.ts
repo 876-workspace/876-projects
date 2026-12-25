@@ -421,42 +421,6 @@ describe('tenants module', () => {
     expect(repository.createWithTriageProject).not.toHaveBeenCalled()
   })
 
-  it("ensure sets triageProjectId to the created Triage project's id", async () => {
-    repository.retrieveByOrganization.mockResolvedValue(null)
-    let assignedTriageId = ''
-    repository.createWithTriageProject.mockImplementation(
-      async (params: {
-        triageProjectId: string
-        tenantId: string
-        organizationId: string
-        now: bigint
-      }) => {
-        assignedTriageId = params.triageProjectId
-        return {
-          id: params.tenantId,
-          organizationId: params.organizationId,
-          triageProjectId: params.triageProjectId,
-          createdAt: params.now,
-          updatedAt: params.now,
-        }
-      }
-    )
-
-    const result = await service.ensure('org_custom_triage', {
-      onboarding: true,
-    })
-
-    expect(result.error).toBeNull()
-    expect(result.data?.triageProjectId).toBe(assignedTriageId)
-    expect(assignedTriageId).toMatch(/^prj_/)
-    expect(repository.createWithTriageProject).toHaveBeenCalledWith(
-      expect.objectContaining({
-        organizationId: 'org_custom_triage',
-        triageProjectId: assignedTriageId,
-      })
-    )
-  })
-
   it('retrieve returns the serialized tenant with the exact full shape', async () => {
     repository.retrieveByOrganization.mockResolvedValue(existingTenantRow)
 

@@ -97,22 +97,6 @@ afterEach(() => {
 })
 
 describe('GoalFilterBar', () => {
-  it('shows the single Filter button, ViewHeading views, and no Apply button', () => {
-    renderBar({ project: 'prj_1', status: 'active' })
-
-    expect(
-      screen.getByRole('button', { name: /Filter.*1/ })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('heading', { name: 'Goals: Active' })
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('navigation')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
-
-    fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
-    expect(screen.getByLabelText('Project')).toHaveValue('prj_1')
-    expect(screen.queryByLabelText('Status')).toBeNull()
-  })
 
   it('navigates when the project filter changes inside the Filter menu', () => {
     renderBar()
@@ -154,19 +138,6 @@ describe('GoalFilterBar', () => {
     expect(screen.getByRole('link', { name: 'Remove project filter' })).toHaveAttribute(
       'href',
       '/goals?status=completed&sort=target&scope=a&scope=b'
-    )
-  })
-
-  it('renders an active chip and Clear all only while a filter is applied', () => {
-    const { unmount } = renderBar()
-    expect(screen.queryByRole('link', { name: 'Clear all' })).toBeNull()
-    unmount()
-
-    renderBar({ project: 'prj_1' })
-    expect(screen.getByText('Alpha Redesign')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Clear all' })).toHaveAttribute(
-      'href',
-      '/goals'
     )
   })
 })

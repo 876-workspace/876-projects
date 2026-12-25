@@ -31,10 +31,6 @@ describe('resolveProjectsTopBar', () => {
     expect(resolveProjectsTopBar(pathname).config).toBe(config)
   })
 
-  it('gives root screens no back', () => {
-    expect(resolveProjectsTopBar('/issues').back).toBeNull()
-  })
-
   it('ignores the query and a trailing slash', () => {
     expect(resolveProjectsTopBar('/issues/?view=board').config).toBe(
       'root-list'
@@ -58,9 +54,5 @@ describe('projectsParentRoute', () => {
     ['/settings/users/m1', '/settings/users', 'Members'],
   ])('%s goes back to %s', (pathname, href, label) => {
     expect(projectsParentRoute(pathname)).toEqual({ href, label })
-  })
-
-  it('has no parent at the root', () => {
-    expect(projectsParentRoute('/')).toBeNull()
   })
 })

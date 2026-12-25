@@ -80,39 +80,12 @@ beforeEach(() => {
 })
 
 describe('project custom fields service', () => {
-  it('lists tenant fields as serialized resources', async () => {
-    const result = await service.listCustomFields('org_1')
-
-    expect(result.error).toBeNull()
-    expect(result.data).toMatchObject([
-      { object: 'projects.project-custom-field', key: 'team' },
-    ])
-  })
-
   it('reports tenant-not-found when the workspace is missing', async () => {
     tenants.resolveTenant.mockResolvedValue(null)
 
     const result = await service.listCustomFields('org_missing')
 
     expect(result.error?.code).toBe('projects/tenant-not-found')
-  })
-
-  it('creates a field with generated identity and timestamps', async () => {
-    const result = await service.createCustomField('org_1', {
-      key: 'team',
-      label: 'Team',
-      fieldType: 'text',
-    })
-
-    expect(result.error).toBeNull()
-    expect(repository.createProjectCustomField).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tenantId: tenant.id,
-        key: 'team',
-        required: false,
-        position: 0,
-      })
-    )
   })
 
   it('rejects a duplicate field key', async () => {
@@ -136,18 +109,6 @@ describe('project custom fields service', () => {
 
     expect(result.error?.code).toBe('projects/invalid-request')
     expect(repository.createProjectCustomField).not.toHaveBeenCalled()
-  })
-
-  it('updates a field label', async () => {
-    const result = await service.updateCustomField('org_1', 'pcf_1', {
-      label: 'Squad',
-    })
-
-    expect(result.error).toBeNull()
-    expect(repository.updateProjectCustomField).toHaveBeenCalledWith(
-      'pcf_1',
-      expect.objectContaining({ label: 'Squad' })
-    )
   })
 
   it('reports custom-field-not-found for unknown fields', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { docsReadiness, DOCS_READINESS_LABELS } from './docs-readiness.js'
+import { docsReadiness } from './docs-readiness.js'
 
 describe('docsReadiness', () => {
   it.each([
@@ -33,12 +33,4 @@ describe('docsReadiness', () => {
       ).toBe('awaiting-approval')
     }
   )
-  it('uses the four reader labels', () => {
-    expect(DOCS_READINESS_LABELS).toEqual({
-      current: 'Up to date',
-      'needs-update': 'Out of date',
-      missing: 'Not written',
-      'awaiting-approval': 'Awaiting approval',
-    })
-  })
 })

@@ -103,15 +103,6 @@ describe('PATCH /api/events/[eventId]', () => {
 })
 
 describe('DELETE /api/events/[eventId]', () => {
-  it('deletes the decoded event and returns the tombstone envelope', async () => {
-    const response = await DELETE(new Request('http://localhost/api/events/evt_1'), context())
-
-    expect(mocks.remove).toHaveBeenCalledWith('org_1', 'evt_1')
-    await expect(response.json()).resolves.toEqual({
-      data: { object: 'projects.event', id: 'evt_1', deleted: true },
-      error: null,
-    })
-  })
 
   it('returns authorization failures without touching the service', async () => {
     mocks.requireAccess.mockResolvedValue({

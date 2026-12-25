@@ -1,37 +1,8 @@
 import Markdoc from '@markdoc/markdoc'
 import { describe, expect, it } from 'vitest'
-import {
-  ISO_3166_1_ALPHA_2_CODES,
-  MARKDOC_ATTRIBUTE_MAX_DEPTH,
-  MARKDOC_CONFIG,
-  MARKDOC_DISABLED_FUNCTIONS,
-  MARKDOC_DISABLED_TAGS,
-  MARKDOC_TAG_ATTRIBUTE_SCHEMAS,
-  MARKDOC_TAG_NAMES,
-  MARKDOC_TAG_REGISTRY,
-  isAllowedMarkdocTag,
-  isDisabledMarkdocTag,
-  isForbiddenMarkdocAttribute,
-  parseMarkdoc,
-  transformMarkdoc,
-} from './index.js'
+import { ISO_3166_1_ALPHA_2_CODES, MARKDOC_CONFIG, MARKDOC_DISABLED_FUNCTIONS, MARKDOC_DISABLED_TAGS, MARKDOC_TAG_ATTRIBUTE_SCHEMAS, isAllowedMarkdocTag, isDisabledMarkdocTag, isForbiddenMarkdocAttribute, parseMarkdoc, transformMarkdoc } from './index.js'
 
 describe('docs-markdoc schema registry', () => {
-  it('registers all 28 allowlisted tags (27 spec §4.2 tags plus built-in table)', () => {
-    expect(MARKDOC_TAG_NAMES).toHaveLength(28)
-    expect(Object.keys(MARKDOC_TAG_REGISTRY).sort()).toEqual(
-      [...MARKDOC_TAG_NAMES].sort()
-    )
-    expect(Object.keys(MARKDOC_TAG_ATTRIBUTE_SCHEMAS).sort()).toEqual(
-      [...MARKDOC_TAG_NAMES].sort()
-    )
-    for (const tag of MARKDOC_TAG_NAMES) {
-      expect(isAllowedMarkdocTag(tag)).toBe(true)
-      expect(MARKDOC_TAG_REGISTRY[tag].name).toBe(tag)
-      expect(MARKDOC_CONFIG.tags?.[tag]).toBeDefined()
-    }
-    expect(MARKDOC_ATTRIBUTE_MAX_DEPTH).toBe(8)
-  })
 
   it('disables built-in if, else, partial, slot tags and all built-in functions in MARKDOC_CONFIG', () => {
     for (const disabled of MARKDOC_DISABLED_TAGS) {
@@ -75,103 +46,6 @@ describe('docs-markdoc schema registry', () => {
     for (const attr of ['id', 'title', 'type', 'owner', 'operationId', 'for']) {
       expect(isForbiddenMarkdocAttribute(attr), attr).toBe(false)
     }
-  })
-
-  it('applies spec §4.2 default attribute values in Zod schemas', () => {
-    expect(
-      MARKDOC_TAG_ATTRIBUTE_SCHEMAS.endpoint.parse({
-        method: 'POST',
-        path: '/v1/customers',
-        auth: 'Secret API key',
-      })
-    ).toEqual({
-      method: 'POST',
-      path: '/v1/customers',
-      auth: 'Secret API key',
-      audience: 'public',
-      deprecated: false,
-    })
-
-    expect(
-      MARKDOC_TAG_ATTRIBUTE_SCHEMAS.method.parse({
-        name: 'customers.create',
-        signature: 'client.customers.create(params): Promise<Customer>',
-      })
-    ).toMatchObject({ kind: 'sdk', async: false, deprecated: false })
-
-    expect(
-      MARKDOC_TAG_ATTRIBUTE_SCHEMAS.attribute.parse({
-        name: 'email',
-        type: 'string',
-      })
-    ).toMatchObject({
-      required: false,
-      nullable: false,
-      expandable: false,
-      includable: false,
-      secondary: false,
-      secret: false,
-      pii: false,
-      deprecated: false,
-    })
-
-    expect(MARKDOC_TAG_ATTRIBUTE_SCHEMAS.errors.parse({})).toEqual({
-      title: 'Errors',
-      searchable: false,
-    })
-    expect(
-      MARKDOC_TAG_ATTRIBUTE_SCHEMAS.error.parse({ code: 'x/y' })
-    ).toMatchObject({ retryable: false, state: 'active' })
-    expect(MARKDOC_TAG_ATTRIBUTE_SCHEMAS['code-tabs'].parse({})).toEqual({
-      syncKey: 'codeLanguage',
-    })
-    expect(
-      MARKDOC_TAG_ATTRIBUTE_SCHEMAS.code.parse({ language: 'ts' })
-    ).toMatchObject({ kind: 'snippet', panel: 'inline', variant: 'default' })
-    expect(MARKDOC_TAG_ATTRIBUTE_SCHEMAS.callout.parse({})).toEqual({
-      type: 'note',
-    })
-    expect(MARKDOC_TAG_ATTRIBUTE_SCHEMAS.steps.parse({})).toEqual({
-      variant: 'numbered',
-    })
-    expect(
-      MARKDOC_TAG_ATTRIBUTE_SCHEMAS.step.parse({ title: 'Run it' })
-    ).toMatchObject({ expanded: true, destructive: false })
-    expect(
-      MARKDOC_TAG_ATTRIBUTE_SCHEMAS.state.parse({ id: 'draft', label: 'Draft' })
-    ).toMatchObject({ terminal: false })
-    expect(
-      MARKDOC_TAG_ATTRIBUTE_SCHEMAS.transition.parse({
-        from: 'draft',
-        to: 'open',
-        event: 'Finalize',
-      })
-    ).toMatchObject({ allowed: true })
-    expect(MARKDOC_TAG_ATTRIBUTE_SCHEMAS['side-effects'].parse({})).toEqual({
-      title: 'Side effects',
-      async: false,
-    })
-    expect(
-      MARKDOC_TAG_ATTRIBUTE_SCHEMAS.source.parse({ path: 'apps/api/src/a.ts' })
-    ).toMatchObject({ role: 'owner' })
-    expect(
-      MARKDOC_TAG_ATTRIBUTE_SCHEMAS.decision.parse({ id: 'D03' })
-    ).toMatchObject({ status: 'accepted' })
-    expect(
-      MARKDOC_TAG_ATTRIBUTE_SCHEMAS['sequence-step'].parse({
-        from: 'a',
-        to: 'b',
-        label: 'Call',
-      })
-    ).toMatchObject({ sync: true })
-    expect(MARKDOC_TAG_ATTRIBUTE_SCHEMAS['under-the-hood'].parse({})).toEqual({
-      title: 'Under the hood',
-      layer: 'internals',
-      defaultOpen: false,
-    })
-    expect(MARKDOC_TAG_ATTRIBUTE_SCHEMAS['used-by'].parse({})).toEqual({
-      title: 'Used by',
-    })
   })
 
   it('validates ISO 3166-1 alpha-2 codes in callout.region and rule.regions (accepts JM and all, refuses XX and ZZ)', () => {

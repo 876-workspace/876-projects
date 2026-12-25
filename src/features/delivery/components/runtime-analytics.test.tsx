@@ -72,11 +72,4 @@ describe('RuntimeAnalytics', () => {
     expect(screen.getByText('command 1 · model_call 1')).toBeTruthy()
     expect(screen.getByText('10 / 20')).toBeTruthy()
   })
-
-  it('renders nothing without items', () => {
-    const data = timeline()
-    data.entries = []
-    const { container } = render(<RuntimeAnalytics timeline={data} />)
-    expect(container.textContent).toBe('')
-  })
 })

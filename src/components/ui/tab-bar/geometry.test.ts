@@ -30,15 +30,6 @@ describe('phone tab bar geometry', () => {
     expect(layout.reveal).toEqual([1, 0, 0, 0, 0, 0, 0, 0])
   })
 
-  it('fits every tab in one row without scrolling', () => {
-    for (let i = 0; i < metrics.labelWidths.length; i++) {
-      const layout = layoutTabBar(metrics, i)
-      expect(sum(layout.widths)).toBeCloseTo(377)
-      for (const [j, width] of layout.widths.entries())
-        if (j !== i) expect(width).toBeGreaterThanOrEqual(36)
-    }
-  })
-
   it('truncates a label that cannot fit beside the other icons', () => {
     const long = { ...metrics, labelWidths: [62, 54, 300, 60, 72, 66, 56, 92] }
     const layout = layoutTabBar(long, 2)

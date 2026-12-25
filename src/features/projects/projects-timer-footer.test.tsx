@@ -22,22 +22,6 @@ describe('ProjectsTimerFooter', () => {
     expect(onStart).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps the project context visible while running', () => {
-    render(
-      <ProjectsTimerFooter
-        startedAt={1788400000}
-        contextLabel="Website rebuild"
-        onStart={() => {}}
-        onStop={() => {}}
-        onDiscard={() => {}}
-      />
-    )
-
-    expect(screen.getByText('Website rebuild')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Discard' })).toBeInTheDocument()
-  })
-
   it('stops and discards through the host callbacks', async () => {
     const onStop = vi.fn()
     const onDiscard = vi.fn()

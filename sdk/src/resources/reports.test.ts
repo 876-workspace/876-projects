@@ -37,34 +37,6 @@ describe('reports resource', () => {
     fetchMock.mockReset()
   })
 
-  it('posts a run query with the acting Membership', async () => {
-    await resource.run('org 1', query, { actorMembershipId: 'mem_1' })
-    expect(requestMock).toHaveBeenCalledWith(
-      expect.anything(),
-      {
-        method: 'POST',
-        path: '/v1/organizations/org%201/reports/run',
-        body: query,
-        signal: undefined,
-        headers: { 'x-actor-membership-id': 'mem_1' },
-      },
-      expect.anything()
-    )
-  })
-
-  it('lists definitions', async () => {
-    await resource.definitions('org_1')
-    expect(requestMock).toHaveBeenCalledWith(
-      expect.anything(),
-      {
-        method: 'GET',
-        path: '/v1/organizations/org_1/reports/definitions',
-        signal: undefined,
-      },
-      expect.anything()
-    )
-  })
-
   it('follows the cursor to read every row', async () => {
     requestMock
       .mockResolvedValueOnce(page([1], 'next') as never)

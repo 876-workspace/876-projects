@@ -58,7 +58,7 @@ import {
   probeDelegationOutage,
   projectsRequestDeadline,
 } from './offline-executions.js'
-import { isValidModelToken } from '../model-token.js'
+import { isValidModelToken, launchModel } from '../model-token.js'
 import { readProjectManifest } from '../project-manifest.js'
 import {
   checkLocalInstallBeforeLaunch,
@@ -479,6 +479,7 @@ async function resolveAttachTarget(
         },
         accounts: await readAccountsForLaunch(env, args.account),
         ...(availableHarnesses ? { availableHarnesses } : {}),
+        homeDir: env.homeDir,
       })
     )
     if (resolved.route.runtime === 't3')
@@ -796,9 +797,12 @@ async function runAttached(
     effectiveCwd,
     mcpTools.status === 'missing' || mcpTools.status === 'broken'
   )
+  const recorded = launchModel(target.route).record
   const command = buildInteractiveHarnessCommand({
     harness: target.harness,
-    model: target.route.model,
+    model: target.route.omitModelFlag
+      ? undefined
+      : (recorded ?? target.route.model),
     effort: target.route.effort,
     access: target.route.access,
     extraArgs: target.route.args,
@@ -884,17 +888,21 @@ async function runAttached(
       pidStartTime: startTime,
       ...(account ? { account } : {}),
       harness: catalogHarnessKey(target.harness),
-      model: target.route.model,
-      launchSelection: {
-        source: 'run-attach',
-        harness: catalogHarnessKey(target.harness),
-        model: target.route.model,
-        ...(target.route.effort ? { effort: target.route.effort } : {}),
-        ...(target.route.account &&
-        /^[a-z0-9][a-z0-9._@+-]{0,119}$/i.test(target.route.account)
-          ? { account: target.route.account }
-          : {}),
-      },
+      model: recorded,
+      ...(recorded
+        ? {
+            launchSelection: {
+              source: 'run-attach' as const,
+              harness: catalogHarnessKey(target.harness),
+              model: recorded,
+              ...(target.route.effort ? { effort: target.route.effort } : {}),
+              ...(target.route.account &&
+              /^[a-z0-9][a-z0-9._@+-]{0,119}$/i.test(target.route.account)
+                ? { account: target.route.account }
+                : {}),
+            },
+          }
+        : {}),
       ...(resolvedMachineId ? { machineId: resolvedMachineId } : {}),
       metadata: {
         tmuxSession: args.name,
@@ -1189,7 +1197,7 @@ export async function commandRun(
             attach: async ({ command, cwd, env, injection, route, prompt }) => {
               const interactive = buildInteractiveHarnessCommand({
                 harness: route.harness,
-                model: route.model,
+                model: route.omitModelFlag ? undefined : route.model,
                 effort: route.effort,
                 access: route.access,
                 extraArgs: route.args,

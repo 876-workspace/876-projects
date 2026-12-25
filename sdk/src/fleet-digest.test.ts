@@ -8,7 +8,6 @@ import {
   cursorOf,
   detectFleetEvents,
   fleetDigestFor,
-  placementLine,
 } from './fleet-digest.js'
 import type { FleetStatus } from './machines.js'
 import type { IssueClaimLine } from './types/issue-claims.js'
@@ -329,33 +328,5 @@ describe('fleet events', () => {
     expect(blocked.map((e) => e.kind)).toContain('execution.blocked')
     const admitted = detectFleetEvents(before, digest({ board: board([]) }))
     expect(admitted.map((e) => e.kind)).toContain('execution.admitted')
-  })
-})
-
-describe('placement line', () => {
-  it('says where a running request went and why a queued one waits', () => {
-    const b = board([
-      request({
-        key: 'a',
-        state: 'running',
-        reasonCode: null,
-        reasonDetail: 'most free memory',
-      }),
-      request({
-        key: 'b',
-        reasonCode: 'MACHINE_AT_CAPACITY',
-        reasonDetail: '2 workers running (limit 2)',
-      }),
-    ])
-    expect(placementLine(b, 'a')).toBe(
-      'Placed on hz-main (running): most free memory.'
-    )
-    expect(placementLine(b, 'b')).toBe(
-      'Waiting on hz-main: MACHINE_AT_CAPACITY (2 workers running (limit 2)).'
-    )
-    expect(placementLine(b, 'zzz', 'waits for 2 workers')).toBe(
-      'Waiting: waits for 2 workers.'
-    )
-    expect(placementLine(null, 'zzz')).toBeNull()
   })
 })

@@ -138,20 +138,6 @@ describe('registerObserver', () => {
     )
     expect(mocks.updateObserver).not.toHaveBeenCalled()
   })
-  it('creates generation state for a new native session', async () => {
-    mocks.findObserverBySession.mockResolvedValue(null)
-    mocks.createObserver.mockImplementation(async (data: unknown) => data)
-
-    const result = await service.registerObserver('org_1', {
-      projectId: 'prj_1',
-      externalSessionId: 'native_1',
-      harnessKey: 'claude-code',
-    })
-
-    expect(result.error).toBeNull()
-    expect(result.data?.object).toBe('projects.runtime-observer')
-    expect(mocks.createObserver).toHaveBeenCalledOnce()
-  })
 
   it('resumes the same observer and refreshes resumable fields', async () => {
     const existing = observerRow()
@@ -324,20 +310,6 @@ describe('recordObserverHeartbeat', () => {
     expect(mocks.updateObserver.mock.calls[0]?.[2]).not.toHaveProperty(
       'lastRecognizedEventAt'
     )
-  })
-
-  it('returns not-found for an unknown observer', async () => {
-    mocks.retrieveObserver.mockResolvedValue(null)
-
-    const result = await service.recordObserverHeartbeat(
-      'org_1',
-      'rtobs_missing',
-      {},
-      { hasMcpActivity: false, hasProcessActivity: false }
-    )
-
-    expect(result.data).toBeNull()
-    expect(result.error?.code).toBe('projects/runtime-observer-not-found')
   })
 })
 

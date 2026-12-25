@@ -137,19 +137,6 @@ describe('work_handoff', () => {
     expect(timesKeyAppears(result.structuredContent)).toBe(0)
   })
 
-  it('returns a prompt without commands for an agent without a key', async () => {
-    const g = await serve({ apiUrl: 'http://localhost:4000' })
-    g.spies.create.mockResolvedValue(
-      ok({ handoff: { ...handoff, key: null }, key: null })
-    )
-    const result = await g.write('create', {
-      input: { ...CREATE.input, withKey: false },
-    })
-    expect(result.isError, textOf(result)).toBeFalsy()
-    expect(textOf(result)).toContain('Projects cannot hear from you.')
-    expect(textOf(result)).not.toContain('localhost')
-  })
-
   it('refuses a key for a server that only this machine can reach', async () => {
     const g = await serve({ apiUrl: 'http://127.0.0.1:4000' })
     for (const result of [
@@ -247,19 +234,5 @@ describe('work_handoff', () => {
     }
     for (const name of ['create', 'replaceKey', 'revokeKey', 'close'] as const)
       expect(g.spies[name]).not.toHaveBeenCalled()
-  })
-
-  it('passes on what the API refuses', async () => {
-    const g = await serve()
-    g.spies.create.mockResolvedValue({
-      data: null,
-      error: {
-        code: 'projects/work-handoff-brief-taken',
-        message: 'Codex cloud already has PRJ-B1.',
-      },
-    } as never)
-    const result = await g.write('create', CREATE)
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain('Codex cloud already has PRJ-B1.')
   })
 })

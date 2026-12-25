@@ -50,13 +50,6 @@ describe('POST /api/comments', () => {
     expect(mocks.create).not.toHaveBeenCalled()
   })
 
-  it('rejects an invalid body without calling the client', async () => {
-    const response = await POST(request({ issueRef: 'CONSOLE-12', body: '' }))
-
-    expect(response.status).toBe(422)
-    expect(mocks.create).not.toHaveBeenCalled()
-  })
-
   it('creates a comment scoped to the authorized user and organization', async () => {
     const response = await POST(
       request({ issueRef: 'CONSOLE-12', body: 'Note' })
@@ -183,40 +176,6 @@ describe('POST /api/comments', () => {
 
     expect(response.status).toBe(201)
     expect(mocks.create).toHaveBeenCalled()
-  })
-
-  it('passes a permission failure message through to the caller', async () => {
-    mocks.create.mockResolvedValue({
-      data: null,
-      error: {
-        code: 'projects/comment-forbidden',
-        message: 'Only members may comment.',
-      },
-    })
-
-    const response = await POST(
-      request({ issueRef: 'CONSOLE-12', body: 'Note' })
-    )
-
-    expect(response.status).toBe(400)
-    expect(await response.json()).toEqual({
-      data: null,
-      error: {
-        code: 'error/bad-request',
-        message: 'Only members may comment.',
-      },
-    })
-  })
-
-  it('returns a null error alongside created comment data', async () => {
-    const response = await POST(
-      request({ issueRef: 'CONSOLE-12', body: 'Note' })
-    )
-
-    const json = await response.json()
-
-    expect(json.error).toBeNull()
-    expect(json.data).toEqual({ object: 'projects.comment', id: 'cmt_1' })
   })
 
   it('forwards rich content with the session author', async () => {

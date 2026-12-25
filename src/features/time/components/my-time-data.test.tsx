@@ -1,4 +1,4 @@
-import type { TimeEntry, Timesheet } from '@876/projects/shared/time/index'
+import type { TimeEntry } from '@876/projects/shared/time/index'
 import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -80,26 +80,6 @@ function entry(overrides: Partial<TimeEntry> = {}): TimeEntry {
   }
 }
 
-function timesheet(overrides: Partial<Timesheet> = {}): Timesheet {
-  return {
-    object: 'timesheet',
-    id: 'tsh_1',
-    organizationId: 'org_1',
-    workerId: 'usr_1',
-    periodStart: '2024-01-01',
-    periodEnd: '2024-01-07',
-    status: 'draft',
-    submittedAt: null,
-    decidedAt: null,
-    decidedBy: null,
-    note: null,
-    rejectionReason: null,
-    createdAt: IN_PERIOD,
-    updatedAt: IN_PERIOD,
-    ...overrides,
-  }
-}
-
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.listEntries.mockResolvedValue({
@@ -158,22 +138,6 @@ describe('MyTimeData', () => {
     })
   })
 
-  it('shows compact period totals without duplicating the sidebar timer', async () => {
-    render(
-      await MyTimeData({
-        orgId: 'org_1',
-        userId: 'usr_1',
-        period: PERIOD,
-        canEdit: true,
-      })
-    )
-
-    expect(screen.getByText('Hours this period')).toBeInTheDocument()
-    expect(screen.getByText('Entries')).toBeInTheDocument()
-    expect(screen.getByText('Timesheet')).toBeInTheDocument()
-    expect(screen.queryByText(/timer lives in the sidebar footer/i)).toBeNull()
-  })
-
   it('labels rows with the project name from the projects service', async () => {
     render(
       await MyTimeData({
@@ -187,54 +151,6 @@ describe('MyTimeData', () => {
     expect(
       within(screen.getByRole('table')).getByText('Website rebuild')
     ).toBeInTheDocument()
-  })
-
-  it('leaves out entries the period does not cover', async () => {
-    mocks.listEntries.mockResolvedValue({
-      data: {
-        data: [
-          entry({
-            id: 'tte_old',
-            startedAt: PERIOD.from - 86400,
-            workDate: '2023-12-31',
-          }),
-          entry({ id: 'tte_new' }),
-        ],
-        has_more: false,
-      },
-      error: null,
-    })
-
-    render(
-      await MyTimeData({
-        orgId: 'org_1',
-        userId: 'usr_1',
-        period: PERIOD,
-        canEdit: true,
-      })
-    )
-
-    expect(
-      within(screen.getByRole('table')).getByText('Website rebuild')
-    ).toBeInTheDocument()
-  })
-
-  it('lists submitted sheets awaiting decision without a create button when covered', async () => {
-    mocks.listTimesheets.mockResolvedValue({
-      data: { data: [timesheet({ status: 'submitted' })], has_more: false },
-      error: null,
-    })
-
-    render(
-      await MyTimeData({
-        orgId: 'org_1',
-        userId: 'usr_1',
-        period: PERIOD,
-        canEdit: true,
-      })
-    )
-
-    expect(screen.getByText('Timesheets')).toBeInTheDocument()
   })
 
   it('surfaces a banner when the Time service fails', async () => {

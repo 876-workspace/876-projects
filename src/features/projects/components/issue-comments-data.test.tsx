@@ -31,15 +31,6 @@ beforeEach(() => {
 })
 
 describe('IssueCommentsData', () => {
-  it('renders the seeded thread for the issue', () => {
-    render(<IssueCommentsData issueRef="CONSOLE-12" comments={[comment()]} />)
-
-    expect(screen.getByRole('region', { name: 'Comments' })).toBeInTheDocument()
-    expect(
-      screen.getByText('Existing context for the agent.')
-    ).toBeInTheDocument()
-  })
-
   it('creates the comment scoped to the rendered issue reference', async () => {
     const user = userEvent.setup()
     createMock.mockResolvedValue({

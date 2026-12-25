@@ -24,6 +24,7 @@ import {
 } from '@876/projects/agent-lineage'
 import { withSessionStateLock } from '@876/projects/agent-session-state'
 
+import { launchModel } from '../model-token.js'
 import { resolveDelegationApi, type DelegationApi } from './delegations.js'
 import { isProcessAlive } from './watcher.js'
 import { OFFLINE_EXECUTION_ENV } from './child-env.js'
@@ -293,7 +294,7 @@ async function syncExecution(
         briefId,
         allowOpenDecisions,
         harnessKey: record.harness,
-        rawModelIdentifier: record.model,
+        rawModelIdentifier: launchModel({ model: record.model }).record,
         rawReasoningEffort: record.effort,
         startedAt: Math.floor(record.startedAt / 1000),
       },
@@ -322,6 +323,7 @@ async function syncExecution(
     (await isProcessAlive(record.pid, record.pidStartTime))
   if (alive && record.executionId) return
   const account = record.account ?? record.request.target?.account
+  const recorded = launchModel({ model: record.model }).record
   const result = await delivery.delegation.runtimeUpdate(
     org,
     executionId,
@@ -339,17 +341,21 @@ async function syncExecution(
         : {}),
       pid: record.pid,
       pidStartTime: record.pidStartTime,
-      model: record.model,
+      model: recorded,
       harness: record.harness,
-      launchSelection: {
-        source: 'offline-replay',
-        harness: record.harness,
-        model: record.model,
-        ...(record.effort ? { effort: record.effort } : {}),
-        ...(account && /^[a-z0-9][a-z0-9._@+-]{0,119}$/i.test(account)
-          ? { account }
-          : {}),
-      },
+      ...(recorded
+        ? {
+            launchSelection: {
+              source: 'offline-replay' as const,
+              harness: record.harness,
+              model: recorded,
+              ...(record.effort ? { effort: record.effort } : {}),
+              ...(account && /^[a-z0-9][a-z0-9._@+-]{0,119}$/i.test(account)
+                ? { account }
+                : {}),
+            },
+          }
+        : {}),
       metadata: {
         offlineExecutionId: record.id,
         cwd: record.cwd,

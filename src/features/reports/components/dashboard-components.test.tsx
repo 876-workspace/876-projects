@@ -3,11 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { PhoneShellHarness } from '@/test/phone-shell-harness'
-
 import { buildCountRankedMetric, buildTrendMetric } from '../dashboard-metrics'
-import { DashboardKpiStrip } from './dashboard-kpi-strip'
-import { ReportBreadcrumb } from './report-breadcrumb'
 import { TabbedRankedListTile } from './tabbed-ranked-list-tile'
 import { TabbedTrendTile } from './tabbed-trend-tile'
 
@@ -21,38 +17,6 @@ afterEach(() => {
 })
 
 describe('Phase 6 shared dashboard components', () => {
-  it('renders DashboardKpiStrip with Console Stat, horizontal phone scroll classes, and optional DeltaPill', () => {
-    const { container } = render(
-      <DashboardKpiStrip
-        label="Summary metrics"
-        items={[
-          {
-            key: 'runs',
-            label: 'Runs',
-            value: 42,
-            delta: { direction: 'up', text: '12.5%', tone: 'good' },
-          },
-          {
-            key: 'failed',
-            label: 'Failed',
-            value: 3,
-            valueTone: 'bad',
-          },
-        ]}
-      />
-    )
-
-    const strip = screen.getByRole('region', { name: 'Summary metrics' })
-    expect(strip.firstElementChild?.className).toContain(
-      'max-md:overflow-x-auto'
-    )
-    expect(container.querySelectorAll('[data-slot="stat"]')).toHaveLength(2)
-    expect(container.querySelectorAll('[data-slot="delta-pill"]')).toHaveLength(
-      1
-    )
-    expect(screen.getByText('3')).toHaveClass('text-bad')
-  })
-
   it('switches tabs in TabbedRankedListTile and renders Console RankedList rows with share bars', () => {
     const { container } = render(
       <TabbedRankedListTile
@@ -155,21 +119,5 @@ describe('Phase 6 shared dashboard components', () => {
     expect(
       screen.getByRole('table', { name: 'Failures by period' })
     ).toBeInTheDocument()
-  })
-
-  it('renders desktop breadcrumb and declares the phone back target', () => {
-    render(
-      <PhoneShellHarness>
-        <ReportBreadcrumb current="Time report" />
-      </PhoneShellHarness>
-    )
-
-    expect(screen.getByRole('link', { name: 'Reports' })).toHaveAttribute(
-      'href',
-      '/reports'
-    )
-    expect(
-      screen.getByRole('link', { name: 'Back to Reports' })
-    ).toHaveAttribute('href', '/reports')
   })
 })

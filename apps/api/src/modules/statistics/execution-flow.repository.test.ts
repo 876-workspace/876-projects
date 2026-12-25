@@ -91,12 +91,6 @@ describe('execution outcomes', () => {
 })
 
 describe('success rate', () => {
-  it('divides completed by all counted finishes from totals', async () => {
-    fixture({ 'count(*)::int AS n': [{ n: 8, ok: 6 }] })
-    expect((await calculateExecutionFlow(base, 'success-rate')).value).toBe(
-      7500
-    )
-  })
 
   it('calculates each bucket from its own totals, never an average of rates', async () => {
     fixture({

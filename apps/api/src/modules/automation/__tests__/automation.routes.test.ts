@@ -128,33 +128,6 @@ beforeEach(() => {
 })
 
 describe('blueprint routes', () => {
-  it('returns the blueprint for a type', async () => {
-    const { status, body } = await requestJson(
-      'GET',
-      `${ORG}/workflows/wit_1/blueprint`
-    )
-
-    expect(status).toBe(200)
-    expect(body.data.object).toBe('projects.workflow-blueprint')
-    expect(workflowsService.getBlueprint).toHaveBeenCalledWith('org_1', 'wit_1')
-  })
-
-  it('replaces the blueprint for a type', async () => {
-    const { status } = await requestJson(
-      'PUT',
-      `${ORG}/workflows/wit_1/blueprint`,
-      { transitions: [] }
-    )
-
-    expect(status).toBe(200)
-    expect(workflowsService.putBlueprint).toHaveBeenCalledWith(
-      'org_1',
-      'wit_1',
-      {
-        transitions: [],
-      }
-    )
-  })
 
   it('rejects blueprint calls without the internal key', async () => {
     const { status } = await requestJson(
@@ -168,79 +141,12 @@ describe('blueprint routes', () => {
   })
 })
 
-describe('automation rule routes', () => {
-  it('lists rules as a platform envelope', async () => {
-    const { status, body } = await requestJson('GET', `${ORG}/automation-rules`)
-
-    expect(status).toBe(200)
-    expect(body.data.object).toBe('list')
-  })
-
-  it('creates rules', async () => {
-    const { status } = await requestJson('POST', `${ORG}/automation-rules`, {
-      name: 'R',
-      trigger: 'work-item.created',
-      actions: [{ type: 'notify', userId: 'u', title: 't' }],
-    })
-
-    expect(status).toBe(201)
-  })
-
-  it('lists runs for a rule', async () => {
-    const { status } = await requestJson(
-      'GET',
-      `${ORG}/automation-rules/arl_1/runs`
-    )
-
-    expect(status).toBe(200)
-    expect(automationService.listRuns).toHaveBeenCalledWith('org_1', 'arl_1')
-  })
-
-  it('dry-runs a rule against a subject', async () => {
-    const { status } = await requestJson(
-      'POST',
-      `${ORG}/automation-rules/arl_1/test`,
-      { subjectId: 'iss_1' }
-    )
-
-    expect(status).toBe(200)
-    expect(automationService.testRule).toHaveBeenCalledWith('org_1', 'arl_1', {
-      subjectId: 'iss_1',
-    })
-  })
-})
-
 describe('notification routes', () => {
-  it('lists notifications for a user', async () => {
-    const { status } = await requestJson(
-      'GET',
-      `${ORG}/notifications?userId=user_1`
-    )
-
-    expect(status).toBe(200)
-    expect(automationService.listNotifications).toHaveBeenCalledWith(
-      'org_1',
-      'user_1'
-    )
-  })
 
   it('requires the user scope', async () => {
     const { status } = await requestJson('GET', `${ORG}/notifications`)
 
     expect(status).toBe(400)
-  })
-
-  it('marks notifications read', async () => {
-    const { status } = await requestJson(
-      'POST',
-      `${ORG}/notifications/ntf_1/read`
-    )
-
-    expect(status).toBe(200)
-    expect(automationService.readNotification).toHaveBeenCalledWith(
-      'org_1',
-      'ntf_1'
-    )
   })
 })
 

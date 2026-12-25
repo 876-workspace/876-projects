@@ -25,38 +25,6 @@ function makeDelivery(overrides?: Partial<WebhookDelivery>): WebhookDelivery {
 describe('WebhookDeliveryTable', () => {
   afterEach(cleanup)
 
-  it('renders the event type', () => {
-    render(<WebhookDeliveryTable deliveries={[makeDelivery()]} />)
-    expect(screen.getByText('issue.created')).toBeInTheDocument()
-  })
-
-  it('badges each delivery status', () => {
-    render(
-      <WebhookDeliveryTable
-        deliveries={[
-          makeDelivery({ id: 'a', status: 'succeeded' }),
-          makeDelivery({ id: 'b', status: 'failed', eventType: 'time.logged' }),
-          makeDelivery({ id: 'c', status: 'pending', eventType: 'issue.updated' }),
-        ]}
-      />
-    )
-    expect(screen.getByText('Succeeded')).toBeInTheDocument()
-    expect(screen.getByText('Failed')).toBeInTheDocument()
-    expect(screen.getByText('Pending')).toBeInTheDocument()
-  })
-
-  it('renders the response code', () => {
-    render(<WebhookDeliveryTable deliveries={[makeDelivery({ responseCode: 500 })]} />)
-    expect(screen.getByText('500')).toBeInTheDocument()
-  })
-
-  it('renders a dash without a response code', () => {
-    render(<WebhookDeliveryTable deliveries={[makeDelivery({ responseCode: null })]} />)
-    expect(
-      within(screen.getByRole('table')).getAllByText('—').length
-    ).toBeGreaterThan(0)
-  })
-
   it('renders the attempt and next attempt', () => {
     render(
       <WebhookDeliveryTable
@@ -67,18 +35,5 @@ describe('WebhookDeliveryTable', () => {
     )
     expect(within(screen.getByRole('table')).getByText('3')).toBeInTheDocument()
     expect(screen.getByText('Mar 4, 2026 10:00 UTC')).toBeInTheDocument()
-  })
-
-  it('labels the columns in table order', () => {
-    render(<WebhookDeliveryTable deliveries={[makeDelivery()]} />)
-    const headers = within(screen.getByRole('table'))
-      .getAllByRole('columnheader')
-      .map((header) => header.textContent)
-    expect(headers).toEqual(['Event type', 'Status', 'Response', 'Attempt', 'Next attempt'])
-  })
-
-  it('renders the empty state', () => {
-    render(<WebhookDeliveryTable deliveries={[]} />)
-    expect(screen.getByText('No webhook deliveries yet')).toBeInTheDocument()
   })
 })

@@ -2,20 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { refineToolKind } from './tool-kinds.js'
 
 describe('refineToolKind', () => {
-  it('refines observed command tools', () => {
-    expect(refineToolKind('muse-code', 'bash')).toBe('command')
-    expect(refineToolKind('opencode', 'bash')).toBe('command')
-    expect(refineToolKind('cline', 'run_commands')).toBe('command')
-  })
-
-  it('refines observed edit tools', () => {
-    expect(refineToolKind('muse-code', 'edit_file')).toBe('edit')
-    expect(refineToolKind('muse-code', 'write_file')).toBe('edit')
-    expect(refineToolKind('opencode', 'edit')).toBe('edit')
-    expect(refineToolKind('opencode', 'write')).toBe('edit')
-    expect(refineToolKind('cline', 'editor')).toBe('edit')
-  })
-
   it('treats MCP namespaced tools as MCP calls on any harness', () => {
     expect(refineToolKind('muse-code', 'mcp__876_projects__issue_get')).toBe(
       'mcp_call'

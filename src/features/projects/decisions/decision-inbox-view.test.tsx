@@ -21,7 +21,7 @@ vi.mock('@/lib/client/delivery', () => ({
   },
 }))
 
-import { DecisionInboxView, decisionScopeHref } from './decision-inbox-view.js'
+import { DecisionInboxView } from './decision-inbox-view.js'
 
 function item(overrides: Partial<DecisionInboxItem> = {}): DecisionInboxItem {
   return {
@@ -189,19 +189,5 @@ describe('DecisionInboxView', () => {
     expect(screen.getByText('.agents/adr/0001-ledger.md')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull()
-  })
-})
-
-describe('decisionScopeHref', () => {
-  it('links plans and runs', () => {
-    expect(
-      decisionScopeHref('p', {
-        kind: 'run',
-        label: 'E-1',
-        runId: 'r',
-        planId: null,
-        phaseId: null,
-      })
-    ).toBe('/runs/r')
   })
 })

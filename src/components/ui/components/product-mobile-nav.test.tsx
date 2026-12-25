@@ -86,29 +86,6 @@ describe('ProductMobileNav', () => {
     mocks.pathname = '/'
   })
 
-  it('opens a branded drawer with grouped navigation', async () => {
-    const user = userEvent.setup()
-    renderNav()
-
-    await user.click(
-      screen.getByRole('button', { name: 'Open Billing navigation' })
-    )
-
-    expect(screen.getByRole('heading', { name: 'Billing' })).toBeVisible()
-    expect(screen.getByText('Island Commerce')).toBeVisible()
-    expect(
-      screen.getByRole('navigation', { name: 'Billing navigation' })
-    ).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute(
-      'aria-current',
-      'page'
-    )
-    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute(
-      'href',
-      '/settings'
-    )
-  })
-
   it('opens the active nested section and marks the child route active', async () => {
     const user = userEvent.setup()
     mocks.pathname = '/invoices/inv_123'

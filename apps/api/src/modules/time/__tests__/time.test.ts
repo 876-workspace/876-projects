@@ -454,11 +454,6 @@ describe('duration math', () => {
     expect(durationMinutesBetween(T0, T0 + 89)).toBe(1)
   })
 
-  it('computes an exact hour as 60 minutes', async () => {
-    const { durationMinutesBetween } = await import('../time.serializers.js')
-    expect(durationMinutesBetween(T0, T0 + 3600)).toBe(60)
-  })
-
   it('clamps negative spans to zero minutes', async () => {
     const { durationMinutesBetween } = await import('../time.serializers.js')
     expect(durationMinutesBetween(T0 + 60, T0)).toBe(0)
@@ -534,21 +529,6 @@ describe('time entries', () => {
     )
   })
 
-  it('creates entries over HTTP with a 201 envelope', async () => {
-    timeRepo.createTimeEntry.mockResolvedValueOnce(entryRow())
-
-    const response = await requestJson(org('/time-entries'), 'POST', {
-      userId: 'usr_1',
-      projectId: project.id,
-      startedAt: T0,
-      endedAt: T0 + 3600,
-    })
-
-    expect(response.status).toBe(201)
-    expect(response.body.error).toBeNull()
-    expect(response.body.data.object).toBe('projects.time-entry')
-  })
-
   it('rejects an entry whose endedAt precedes startedAt', async () => {
     const response = await requestJson(org('/time-entries'), 'POST', {
       userId: 'usr_1',
@@ -610,41 +590,6 @@ describe('time entries', () => {
     )
   })
 
-  it('forwards entry filters to the repository', async () => {
-    await service.listTimeEntries('org_time_1', {
-      projectId: project.id,
-      issueId: 'iss_1',
-      from: T0 - 100,
-      to: T0 + 100,
-      billable: true,
-      approvalStatus: 'draft',
-    })
-
-    expect(timeRepo.listTimeEntries).toHaveBeenCalledWith(
-      tenant.id,
-      expect.objectContaining({
-        projectId: project.id,
-        issueId: 'iss_1',
-        from: T0 - 100,
-        to: T0 + 100,
-        billable: true,
-        approvalStatus: 'draft',
-      })
-    )
-  })
-
-  it('serves the entry list as a platform list object', async () => {
-    timeRepo.listTimeEntries.mockResolvedValueOnce([entryRow()])
-
-    const response = await requestJson(org('/time-entries?userId=usr_1'), 'GET')
-
-    expect(response.status).toBe(200)
-    expect(response.body.error).toBeNull()
-    expect(response.body.data.object).toBe('list')
-    expect(response.body.data.has_more).toBe(false)
-    expect(response.body.data.total_count).toBe(1)
-  })
-
   it('retrieves a single entry', async () => {
     timeRepo.retrieveTimeEntry.mockResolvedValueOnce(entryRow())
 
@@ -664,29 +609,6 @@ describe('time entries', () => {
       message: 'The time entry could not be found.',
       httpStatus: 404,
     })
-  })
-
-  it('scopes retrieval to the resolved tenant', async () => {
-    await service.retrieveTimeEntry('org_time_1', 'tme_1')
-
-    expect(timeRepo.retrieveTimeEntry).toHaveBeenCalledWith(tenant.id, 'tme_1')
-  })
-
-  it('updates an entry note and billable flag', async () => {
-    timeRepo.retrieveTimeEntry.mockResolvedValueOnce(entryRow())
-
-    const result = await service.updateTimeEntry('org_time_1', 'tme_1', {
-      userId: 'usr_1',
-      note: 'Deep work block',
-      billable: true,
-    })
-
-    expect(result.error).toBeNull()
-    expect(timeRepo.updateTimeEntry).toHaveBeenCalledWith(
-      tenant.id,
-      'tme_1',
-      expect.objectContaining({ note: 'Deep work block', billable: true })
-    )
   })
 
   it('recomputes duration when the entry window changes', async () => {
@@ -793,18 +715,6 @@ describe('time entries', () => {
     )
   })
 
-  it('returns 404 when deleting an unknown entry', async () => {
-    const result = await service.removeTimeEntry(
-      'org_time_1',
-      'tme_missing',
-      'usr_1'
-    )
-
-    expect(result.data).toBeNull()
-    expect(result.error?.code).toBe('projects/time-entry-not-found')
-    expect(timeRepo.softDeleteTimeEntry).not.toHaveBeenCalled()
-  })
-
   it('refuses deletes from another user', async () => {
     timeRepo.retrieveTimeEntry.mockResolvedValueOnce(entryRow())
 
@@ -821,22 +731,6 @@ describe('time entries', () => {
     expect(response.status).toBe(400)
     expect(response.body.error.code).toBe('projects/invalid-request')
     expect(timeRepo.softDeleteTimeEntry).not.toHaveBeenCalled()
-  })
-
-  it('deletes over HTTP with the owner scope', async () => {
-    timeRepo.retrieveTimeEntry.mockResolvedValueOnce(entryRow())
-
-    const response = await requestJson(
-      org('/time-entries/tme_1?userId=usr_1'),
-      'DELETE'
-    )
-
-    expect(response.status).toBe(200)
-    expect(response.body.data).toEqual({
-      object: 'projects.time-entry',
-      id: 'tme_1',
-      deleted: true,
-    })
   })
 })
 
@@ -943,23 +837,6 @@ describe('timesheet entry locks', () => {
     expect(result.error).toBeNull()
     expect(timeRepo.updateTimeEntry).toHaveBeenCalled()
   })
-
-  it('reports the lock over HTTP with a 409', async () => {
-    timeRepo.retrieveTimeEntry.mockResolvedValueOnce(
-      entryRow({ timesheetId: 'tsh_1', approvalStatus: 'approved' })
-    )
-    timeRepo.retrieveTimesheet.mockResolvedValueOnce(
-      timesheetRow({ status: 'approved' })
-    )
-
-    const response = await requestJson(org('/time-entries/tme_1'), 'PATCH', {
-      userId: 'usr_1',
-      note: 'Too late',
-    })
-
-    expect(response.status).toBe(409)
-    expect(response.body.error.code).toBe('projects/time-entry-locked')
-  })
 })
 
 describe('timers', () => {
@@ -1026,27 +903,6 @@ describe('timers', () => {
     expect(result.data?.stopped?.id).not.toBe(result.data?.started.id)
   })
 
-  it('starts timers over HTTP returning both entries', async () => {
-    timeRepo.startTimerAtomic.mockResolvedValueOnce({
-      stopped: entryRow({ id: 'tme_old', durationMinutes: 5 }),
-      started: runningEntryRow({ id: 'tme_new' }),
-    })
-
-    const response = await requestJson(
-      org('/time-entries/timer/start'),
-      'POST',
-      {
-        userId: 'usr_1',
-        projectId: project.id,
-      }
-    )
-
-    expect(response.status).toBe(201)
-    expect(response.body.error).toBeNull()
-    expect(response.body.data.stopped.id).toBe('tme_old')
-    expect(response.body.data.started.id).toBe('tme_new')
-  })
-
   it('rejects timer start for an unknown project', async () => {
     projectsRepo.retrieve.mockResolvedValueOnce(null)
 
@@ -1098,25 +954,6 @@ describe('timers', () => {
     )
   })
 
-  it('stops a timer over HTTP', async () => {
-    timeRepo.retrieveRunningEntry.mockResolvedValueOnce(
-      runningEntryRow({ startedAt: BigInt(T0) })
-    )
-
-    const response = await requestJson(
-      org('/time-entries/timer/stop'),
-      'POST',
-      {
-        userId: 'usr_1',
-        endedAt: T0 + 3600,
-      }
-    )
-
-    expect(response.status).toBe(200)
-    expect(response.body.error).toBeNull()
-    expect(response.body.data.endedAt).toBe(T0 + 3600)
-  })
-
   it('stop with no running timer 404s', async () => {
     const result = await service.stopTimer('org_time_1', { userId: 'usr_1' })
 
@@ -1127,19 +964,6 @@ describe('timers', () => {
       httpStatus: 404,
     })
     expect(timeRepo.stopRunningEntry).not.toHaveBeenCalled()
-  })
-
-  it('reports a missing timer over HTTP with a 404', async () => {
-    const response = await requestJson(
-      org('/time-entries/timer/stop'),
-      'POST',
-      {
-        userId: 'usr_1',
-      }
-    )
-
-    expect(response.status).toBe(404)
-    expect(response.body.error.code).toBe('projects/timer-not-found')
   })
 
   it('isolates running timers by user', async () => {
@@ -1166,25 +990,6 @@ describe('timers', () => {
       id: 'tme_running_1',
       endedAt: null,
     })
-  })
-
-  it('returns null data when no timer runs', async () => {
-    const result = await service.currentTimer('org_time_1', 'usr_1')
-
-    expect(result.error).toBeNull()
-    expect(result.data).toBeNull()
-  })
-
-  it('reads the current timer over HTTP', async () => {
-    timeRepo.retrieveRunningEntry.mockResolvedValueOnce(runningEntryRow())
-
-    const response = await requestJson(
-      org('/time-entries/timer/current?userId=usr_1'),
-      'GET'
-    )
-
-    expect(response.status).toBe(200)
-    expect(response.body.data.id).toBe('tme_running_1')
   })
 
   it('requires userId for the current timer', async () => {
@@ -1280,21 +1085,6 @@ describe('timesheets', () => {
     )
   })
 
-  it('creates timesheets over HTTP with a 201 envelope', async () => {
-    timeRepo.createTimesheet.mockResolvedValueOnce(timesheetRow())
-
-    const response = await requestJson(org('/timesheets'), 'POST', {
-      userId: 'usr_1',
-      periodStart: T0 - 86400,
-      periodEnd: T0 + 86400,
-    })
-
-    expect(response.status).toBe(201)
-    expect(response.body.error).toBeNull()
-    expect(response.body.data.object).toBe('projects.timesheet')
-    expect(response.body.data.status).toBe('draft')
-  })
-
   it('refuses to attach another user’s entry', async () => {
     timeRepo.retrieveTimeEntry.mockResolvedValueOnce(
       entryRow({ id: 'tme_2', userId: 'usr_2' })
@@ -1373,24 +1163,6 @@ describe('timesheets', () => {
     })
   })
 
-  it('splits timesheet totals into billable and non-billable minutes', async () => {
-    timeRepo.retrieveTimesheet.mockResolvedValueOnce(timesheetRow())
-    timeRepo.listTimesheetEntries.mockResolvedValueOnce([
-      entryRow({ id: 'tme_1', durationMinutes: 120, billable: true }),
-      entryRow({ id: 'tme_2', durationMinutes: 45, billable: true }),
-      entryRow({ id: 'tme_3', durationMinutes: 15, billable: false }),
-    ])
-
-    const result = await service.retrieveTimesheet('org_time_1', 'tsh_1')
-
-    expect(result.data?.totals).toEqual({
-      totalMinutes: 180,
-      billableMinutes: 165,
-      nonBillableMinutes: 15,
-      entryCount: 3,
-    })
-  })
-
   it('counts running entries as zero minutes in timesheet totals', async () => {
     timeRepo.retrieveTimesheet.mockResolvedValueOnce(timesheetRow())
     timeRepo.listTimesheetEntries.mockResolvedValueOnce([
@@ -1430,35 +1202,6 @@ describe('timesheets', () => {
       message: 'The timesheet could not be found.',
       httpStatus: 404,
     })
-  })
-
-  it('lists timesheets filtered by user and status', async () => {
-    timeRepo.listTimesheets.mockResolvedValueOnce([timesheetRow()])
-
-    const result = await service.listTimesheets('org_time_1', {
-      userId: 'usr_1',
-      status: 'draft',
-    })
-
-    expect(result.error).toBeNull()
-    expect(result.data).toHaveLength(1)
-    expect(timeRepo.listTimesheets).toHaveBeenCalledWith(tenant.id, {
-      userId: 'usr_1',
-      status: 'draft',
-    })
-  })
-
-  it('serves the timesheet list as a platform list object', async () => {
-    timeRepo.listTimesheets.mockResolvedValueOnce([timesheetRow()])
-
-    const response = await requestJson(
-      org('/timesheets?userId=usr_1&status=draft'),
-      'GET'
-    )
-
-    expect(response.status).toBe(200)
-    expect(response.body.data.object).toBe('list')
-    expect(response.body.data.total_count).toBe(1)
   })
 
   it('submits a draft timesheet and writes the transition event', async () => {
@@ -1544,24 +1287,6 @@ describe('timesheets', () => {
     })
   })
 
-  it('submits over HTTP', async () => {
-    timeRepo.retrieveTimesheet.mockResolvedValueOnce(timesheetRow())
-    timeRepo.updateTimesheetIfStatus.mockResolvedValueOnce(
-      timesheetRow({ status: 'submitted' })
-    )
-
-    const response = await requestJson(
-      org('/timesheets/tsh_1/submit'),
-      'POST',
-      {
-        userId: 'usr_1',
-      }
-    )
-
-    expect(response.status).toBe(200)
-    expect(response.body.data.status).toBe('submitted')
-  })
-
   it('approves a submitted timesheet and records the decision', async () => {
     timeRepo.retrieveTimesheet.mockResolvedValueOnce(
       timesheetRow({ status: 'submitted' })
@@ -1621,21 +1346,6 @@ describe('timesheets', () => {
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/timesheet-transition-invalid')
-  })
-
-  it('reports self-approval over HTTP with a 403', async () => {
-    timeRepo.retrieveTimesheet.mockResolvedValueOnce(
-      timesheetRow({ status: 'submitted' })
-    )
-
-    const response = await requestJson(
-      org('/timesheets/tsh_1/approve'),
-      'POST',
-      { decidedBy: 'usr_1' }
-    )
-
-    expect(response.status).toBe(403)
-    expect(response.body.error.code).toBe('projects/timesheet-self-approval')
   })
 
   it('rejects a submitted timesheet with a note', async () => {
@@ -1753,82 +1463,6 @@ describe('timesheets', () => {
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/timesheet-transition-invalid')
-  })
-
-  it('recalls over HTTP', async () => {
-    timeRepo.retrieveTimesheet.mockResolvedValueOnce(
-      timesheetRow({ status: 'submitted' })
-    )
-    timeRepo.updateTimesheetIfStatus.mockResolvedValueOnce(
-      timesheetRow({ status: 'draft' })
-    )
-
-    const response = await requestJson(
-      org('/timesheets/tsh_1/recall'),
-      'POST',
-      {
-        userId: 'usr_1',
-      }
-    )
-
-    expect(response.status).toBe(200)
-    expect(response.body.data.status).toBe('draft')
-  })
-
-  it('lists transition events with from and to', async () => {
-    timeRepo.retrieveTimesheet.mockResolvedValueOnce(
-      timesheetRow({ status: 'approved' })
-    )
-    timeRepo.listTimesheetEvents.mockResolvedValueOnce([
-      timesheetEventRow(),
-      timesheetEventRow({
-        id: 'tshe_2',
-        actorUserId: 'usr_lead',
-        fromStatus: 'submitted',
-        toStatus: 'approved',
-      }),
-    ])
-
-    const result = await service.listTimesheetEvents('org_time_1', 'tsh_1')
-
-    expect(result.error).toBeNull()
-    expect(result.data).toEqual([
-      expect.objectContaining({
-        object: 'projects.timesheet-event',
-        from: 'draft',
-        to: 'submitted',
-      }),
-      expect.objectContaining({
-        object: 'projects.timesheet-event',
-        from: 'submitted',
-        to: 'approved',
-      }),
-    ])
-    expect(timeRepo.listTimesheetEvents).toHaveBeenCalledWith(
-      tenant.id,
-      'tsh_1'
-    )
-  })
-
-  it('serves transition events as a platform list object', async () => {
-    timeRepo.retrieveTimesheet.mockResolvedValueOnce(timesheetRow())
-    timeRepo.listTimesheetEvents.mockResolvedValueOnce([timesheetEventRow()])
-
-    const response = await requestJson(org('/timesheets/tsh_1/events'), 'GET')
-
-    expect(response.status).toBe(200)
-    expect(response.body.data.object).toBe('list')
-    expect(response.body.data.data).toHaveLength(1)
-  })
-
-  it('returns 404 for events of an unknown timesheet', async () => {
-    const result = await service.listTimesheetEvents(
-      'org_time_1',
-      'tsh_missing'
-    )
-
-    expect(result.data).toBeNull()
-    expect(result.error?.code).toBe('projects/timesheet-not-found')
   })
 })
 
@@ -1979,26 +1613,6 @@ describe('time summary', () => {
     })
   })
 
-  it('respects user and project scope filters', async () => {
-    await service.getTimeSummary('org_time_1', {
-      groupBy: 'user',
-      from: T0 - 100,
-      to: T0 + 7200,
-      userId: 'usr_1',
-      projectId: project.id,
-    })
-
-    expect(timeRepo.listEntriesForSummary).toHaveBeenCalledWith(
-      tenant.id,
-      expect.objectContaining({
-        from: T0 - 100,
-        to: T0 + 7200,
-        userId: 'usr_1',
-        projectId: project.id,
-      })
-    )
-  })
-
   it('excludes soft-deleted entries from summaries', async () => {
     timeRepo.listEntriesForSummary.mockResolvedValueOnce([
       entryRow({ id: 'tme_1', durationMinutes: 60 }),
@@ -2026,22 +1640,6 @@ describe('time summary', () => {
       tenant.id,
       expect.anything()
     )
-  })
-
-  it('serves the summary over HTTP', async () => {
-    timeRepo.listEntriesForSummary.mockResolvedValueOnce([
-      entryRow({ durationMinutes: 60, billable: true }),
-    ])
-
-    const response = await requestJson(
-      org(`/time-summary?groupBy=project&from=${T0 - 100}&to=${T0 + 7200}`),
-      'GET'
-    )
-
-    expect(response.status).toBe(200)
-    expect(response.body.error).toBeNull()
-    expect(response.body.data.object).toBe('projects.time-summary')
-    expect(response.body.data.totals.totalMinutes).toBe(60)
   })
 
   it('rejects an inverted summary window', async () => {

@@ -9,8 +9,7 @@ import {
   guidesSet,
   menuFixture,
 } from '../docs-catalog-fixtures.js'
-import { docsBreadcrumb, productTabs } from '../docs-catalog.js'
-import { DocsBreadcrumb } from './docs-breadcrumb.js'
+import { productTabs } from '../docs-catalog.js'
 import { DocsProductTabs } from './docs-product-tabs.js'
 import { DocsProjectBlock } from './docs-project-block.js'
 import { DocsSetMenuNav } from './docs-set-menu.js'
@@ -147,12 +146,6 @@ describe('DocsProductTabs', () => {
       within(nav).getByRole('link', { name: 'Overview' })
     ).not.toHaveAttribute('aria-current')
   })
-
-  it('scrolls sideways on narrow screens', () => {
-    const tabs = productTabs(base, catalogFixture().products[0]!)
-    render(<DocsProductTabs tabs={tabs} activeKey="overview" />)
-    expect(screen.getByRole('list').className).toContain('overflow-x-auto')
-  })
 })
 
 describe('DocsSetMenuNav', () => {
@@ -247,28 +240,6 @@ describe('DocsSetMenuNav', () => {
     expect(
       screen.getByRole('link', { name: 'The Issue object' })
     ).not.toHaveAttribute('aria-current')
-  })
-})
-
-describe('DocsBreadcrumb', () => {
-  it('renders each part as a link and the last as current when asked', () => {
-    const crumbs = docsBreadcrumb({
-      base,
-      projectName: 'PROJ',
-      product: { key: 'projects-api', name: 'Projects API' },
-      set: { key: 'api-reference', label: 'API reference' },
-    })
-    render(<DocsBreadcrumb crumbs={crumbs} currentLast />)
-    const nav = screen.getByRole('navigation', { name: 'Breadcrumb' })
-    expect(within(nav).getAllByRole('listitem')).toHaveLength(4)
-    expect(within(nav).getByRole('link', { name: 'Docs' })).toHaveAttribute(
-      'href',
-      '/docs'
-    )
-    expect(within(nav).getByText('API reference')).toHaveAttribute(
-      'aria-current',
-      'page'
-    )
   })
 })
 

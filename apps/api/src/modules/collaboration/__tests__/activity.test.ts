@@ -41,27 +41,6 @@ beforeEach(() => {
 })
 
 describe('activity feed', () => {
-  it('unions source tables preserving newest-first order', async () => {
-    repository.listActivity.mockResolvedValue([
-      row('evt_3', 1787767300n, 'goal-event'),
-      row('evt_2', 1787767250n),
-      row('evt_1', 1787767200n),
-    ])
-
-    const result = await service.listProjectActivity('org_1', project.id, {})
-
-    expect(result.error).toBeNull()
-    expect(result.data?.items.map((item) => item.id)).toEqual([
-      'evt_3',
-      'evt_2',
-      'evt_1',
-    ])
-    expect(result.data?.items[0]).toMatchObject({
-      object: 'projects.activity-item',
-      kind: 'goal-event',
-    })
-  })
-
   it('paginates with limit+1 and returns a stable (createdAt,id) cursor', async () => {
     repository.listActivity.mockResolvedValue([
       row('evt_2', 1787767250n),

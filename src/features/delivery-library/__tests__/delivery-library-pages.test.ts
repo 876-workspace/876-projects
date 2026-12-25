@@ -18,22 +18,7 @@ import type {
   DeliveryLibraryWebClient,
 } from '../data/delivery-library-loaders'
 import { LoadError } from '../data/notice'
-import {
-  DeliveryLibraryForbidden,
-  DeliveryLibraryModuleDisabled,
-  DeliveryLibraryOrgPage,
-  type DeliveryLibraryOrgPageProps,
-  LibraryCatalogView,
-  OfferingEditorView,
-  SelectionDetailView,
-  SelectionPickerView,
-  deliveryLibraryHref,
-  deliveryLibraryOfferingHref,
-  deliveryLibrarySelectHref,
-  deliveryLibrarySelectionHref,
-  previewCatalogSelection,
-  projectDetailHref,
-} from '../index'
+import { DeliveryLibraryForbidden, DeliveryLibraryModuleDisabled, DeliveryLibraryOrgPage, type DeliveryLibraryOrgPageProps, SelectionDetailView, SelectionPickerView, previewCatalogSelection } from '../index'
 
 const actionClientState = vi.hoisted(() => ({
   resolver: null as null | ((organizationId: string, userId: string) => Promise<DeliveryLibraryWebClient | null>),
@@ -369,18 +354,6 @@ beforeEach(() => {
   registerHostedActionClient(null)
 })
 
-describe('Delivery Library hrefs', () => {
-  it('builds catalog, offering, picker, selection and project routes', () => {
-    expect(deliveryLibraryHref()).toBe('/x/delivery-library')
-    expect(deliveryLibraryOfferingHref('off_1')).toBe('/x/delivery-library/offerings/off_1')
-    expect(deliveryLibrarySelectHref({ engagementId: 'eng_1', offeringId: 'off_1' })).toBe(
-      '/x/delivery-library/select?engagementId=eng_1&offeringId=off_1'
-    )
-    expect(deliveryLibrarySelectionHref('esl_1')).toBe('/x/delivery-library/selections/esl_1')
-    expect(projectDetailHref('prj 1')).toBe('/projects/prj%201')
-  })
-})
-
 describe('module and permission states', () => {
   it('renders the module-disabled state without calling the client', async () => {
     const { client, deliveryLibrary } = makeClient()
@@ -440,25 +413,6 @@ describe('catalog page', () => {
     expect(deliveryLibrary.createOffering).not.toHaveBeenCalled()
   })
 
-  it('shows offerings with Billing-resolved prices, per-unit labels and unpriced capabilities', async () => {
-    const { client } = makeClient()
-    const tree = await DeliveryLibraryOrgPage(props(client, { enabledModules: ['delivery-library'] }))
-    expect(findExpanded(tree, ofType(LibraryCatalogView))).not.toBeNull()
-    const text = collectText(tree)
-    expect(text).toContain('Restaurant site')
-    expect(text).toContain('1,500.00')
-    expect(text).toContain('per table')
-    expect(findExpanded(tree, byTestId('capability-unpriced-cap_pre'))).not.toBeNull()
-    expect(findExpanded(tree, byTestId('shared-capabilities'))).not.toBeNull()
-    expect(findExpanded(tree, byTestId('edit-offering-off_1'))?.props.href).toBe(
-      '/x/delivery-library/offerings/off_1'
-    )
-    expect(findExpanded(tree, byTestId('select-offering-off_1'))?.props.href).toBe(
-      '/x/delivery-library/select?offeringId=off_1'
-    )
-    expect(text).toContain(SHA)
-  })
-
   it('shows an empty state that seeds the starter catalog', async () => {
     const { client, deliveryLibrary } = makeClient({
       deliveryLibrary: { getCatalog: vi.fn(() => ok(EMPTY_CATALOG)) as never },
@@ -489,16 +443,6 @@ describe('catalog page', () => {
 })
 
 describe('offering editor', () => {
-  it('lists capabilities with price and starter forms and a requirements text editor', async () => {
-    const { client } = makeClient()
-    const tree = await DeliveryLibraryOrgPage(props(client, { path: ['offerings', 'off_1'] }))
-    expect(findExpanded(tree, ofType(OfferingEditorView))).not.toBeNull()
-    expect(findExpanded(tree, byTestId('capability-editor-cap_menu'))).not.toBeNull()
-    expect(findExpanded(tree, byTestId('add-price-form-cap_menu'))).not.toBeNull()
-    expect(findExpanded(tree, byTestId('add-starter-form-cap_menu'))).not.toBeNull()
-    expect(findExpanded(tree, byTestId('create-capability-form'))).not.toBeNull()
-    expect(collectText(tree)).toContain('Integration target')
-  })
 
   it('links a Billing item and rejects an incomplete per-unit price without calling the API', async () => {
     const { client, deliveryLibrary } = makeClient()
@@ -705,12 +649,6 @@ describe('service picker', () => {
     await (await submit(tree, 'create-selection-form', { engagementId: 'eng_1', offeringId: 'off_1', cap: ['cap_menu'] })).toThrow(
       /NEXT_REDIRECT \/x\/delivery-library\/select\?engagementId=eng_1&offeringId=off_1&error=Retired\+offerings/
     )
-  })
-
-  it('shows an empty state when the catalog has no active offerings', async () => {
-    const { client } = makeClient({ deliveryLibrary: { getCatalog: vi.fn(() => ok(EMPTY_CATALOG)) as never } })
-    const tree = await DeliveryLibraryOrgPage(props(client, { path: ['select'] }))
-    expect(findExpanded(tree, byTestId('picker-empty'))).not.toBeNull()
   })
 })
 

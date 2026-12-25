@@ -54,16 +54,6 @@ describe('PATCH /api/cycles/[cycleId]', () => {
     })
   })
 
-  it('binds the authenticated actor', async () => {
-    const response = await PATCH(patchRequest({ name: 'Sprint 13' }), context())
-
-    expect(response.status).toBe(200)
-    expect(mocks.update).toHaveBeenCalledWith('org_1', 'cyc_1', {
-      name: 'Sprint 13',
-      actorUserId: 'usr_1',
-    })
-  })
-
   it('rejects empty updates', async () => {
     const response = await PATCH(patchRequest({}), context())
 

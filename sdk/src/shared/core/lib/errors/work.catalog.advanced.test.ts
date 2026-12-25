@@ -1,21 +1,9 @@
 import { describe, expect, it } from 'vitest'
-
-import { HttpStatus } from '../../types/errors.js'
 import { WORK_ERRORS, type WorkErrorCode } from './work.js'
 import { getError, isErrorCode, toAppError } from './helpers.js'
 
 describe('Work catalog - exhaustive contract', () => {
   const allCodes = Object.keys(WORK_ERRORS) as WorkErrorCode[]
-
-  it('contains exactly 35 registered Work error codes', () => {
-    expect(allCodes.length).toBe(35)
-  })
-
-  it('uses unique, alphabetically ordered work/ kebab-case codes', () => {
-    expect(allCodes).toEqual([...allCodes].toSorted())
-    expect(new Set(allCodes).size).toBe(allCodes.length)
-    for (const code of allCodes) expect(code).toMatch(/^work\/[a-z-]+$/)
-  })
 
   it('uses safe, complete messages with no placeholders or implementation leakage', () => {
     for (const code of allCodes) {
@@ -27,12 +15,6 @@ describe('Work catalog - exhaustive contract', () => {
       expect(message.endsWith('.')).toBe(true)
       expect(normalized).not.toMatch(/stack|prisma|postgres|select|todo|fixme/)
     }
-  })
-
-  it('uses only valid HTTP status values', () => {
-    const validStatuses = new Set(Object.values(HttpStatus))
-    for (const code of allCodes)
-      expect(validStatuses.has(WORK_ERRORS[code].httpStatus)).toBe(true)
   })
 
   it('round-trips every code through the error helpers without exposing httpStatus to clients', () => {

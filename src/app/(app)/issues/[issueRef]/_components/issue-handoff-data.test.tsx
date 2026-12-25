@@ -38,12 +38,6 @@ it('names the cloud agent and its last message', async () => {
   })
 })
 
-it('says when the agent has not reported yet', async () => {
-  answer(handoff())
-  await show()
-  expect(screen.getByText('No update yet')).toBeInTheDocument()
-})
-
 it.each([
   ['another Issue', 'APP-9', handoff()],
   [

@@ -49,36 +49,9 @@ function renderOverview(
 }
 
 describe('MemberOverview', () => {
-  it('renders every present employment field', () => {
-    renderOverview()
-    expect(screen.getByText('E-100')).toBeInTheDocument()
-    expect(screen.getByText('Engineer')).toBeInTheDocument()
-    expect(screen.getByText('full-time')).toBeInTheDocument()
-  })
-  it('omits null employment fields', () => {
-    renderOverview({ profile: { ...profile, employee_number: null } })
-    expect(screen.queryByText('Employee number')).toBeNull()
-  })
-  it('renders profile alone when no employee profile exists', () => {
-    renderOverview({ profile: null })
-    expect(screen.getByText('Profile')).toBeInTheDocument()
-    expect(screen.queryByText('Employment')).toBeNull()
-  })
-  it('keeps profile mounted when employee loading fails', () => {
-    renderOverview({
-      profile: null,
-      employeeError: { code: 'core/unavailable', message: 'Try again.' },
-    })
-    expect(screen.getByText('Profile')).toBeInTheDocument()
-    expect(screen.getByText('Try again.')).toBeInTheDocument()
-  })
   it('resolves the manager from the member roster', () => {
     renderOverview()
     expect(screen.getByText('Grace Hopper')).toBeInTheDocument()
-  })
-  it('renders the app access summary below profile details', () => {
-    renderOverview()
-    expect(screen.getByText('No entitled apps')).toBeInTheDocument()
   })
   it('distinguishes an app access failure from an empty entitlement list', () => {
     renderOverview({

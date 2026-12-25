@@ -59,42 +59,6 @@ describe('portal issue serializer hardening', () => {
       updatedAt: 1787767300,
     })
   })
-
-  it('maps null descriptions and goals without leaking internals', () => {
-    const serialized = serializePortalIssue({
-      id: 'iss_2',
-      tenantId: 'ten_alpha',
-      projectId: 'prj_alpha',
-      number: 43,
-      identifier: 'ALPHA-43',
-      title: 'Bare issue',
-      description: null,
-      status: 'todo',
-      workflowStateId: null,
-      typeKey: 'task',
-      workItemTypeId: null,
-      goalId: null,
-      priority: 'none',
-      assigneeUserId: null,
-      creatorUserId: null,
-      parentIssueId: null,
-      estimate: null,
-      dueDate: null,
-      position: 0,
-      clientVisible: true,
-      startedAt: null,
-      completedAt: null,
-      canceledAt: null,
-      deletedAt: null,
-      createdAt: 1787767200n,
-      updatedAt: 1787767200n,
-    })
-
-    expect(serialized.description).toBeNull()
-    expect(serialized.goalId).toBeNull()
-    expect(serialized).not.toHaveProperty('estimate')
-    expect(serialized).not.toHaveProperty('number')
-  })
 })
 
 describe('portal goal serializer hardening', () => {

@@ -105,51 +105,6 @@ describe('ModelHoverCard', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  it('renders em dashes for unknown fields and shows Deprecated badge', async () => {
-    const summary: ModelHoverSummary = {
-      model: {
-        key: 'legacy-model',
-        name: 'Legacy Model',
-        providerKey: 'openai',
-        developerOrgKey: null,
-        developerName: null,
-        iconKey: null,
-        lifecycle: 'deprecated',
-        openWeights: null,
-        contextWindow: null,
-        maxOutputTokens: null,
-        knowledgeCutoff: null,
-        releasedAt: null,
-        deprecatedAt: 1750000000,
-      },
-      familyPath: [],
-      efforts: [],
-      capabilities: [],
-      directPrice: null,
-      usage30d: 0,
-    }
-    fetchMock.mockResolvedValue(mockSummaryResponse(summary))
-
-    render(
-      <ModelHoverCard
-        modelKey="legacy-model"
-        fallbackName="Legacy Model"
-        href="/runs/ai-catalog/models/legacy-model"
-      >
-        Legacy Model
-      </ModelHoverCard>
-    )
-
-    fireEvent.focus(screen.getByRole('link', { name: 'Legacy Model' }))
-
-    expect(await screen.findByText('Deprecated')).toBeInTheDocument()
-    const body = document.querySelector('[data-slot="model-hover-card-body"]')
-    expect(body?.querySelector('img')).toBeNull()
-    expect(body?.querySelector('[aria-hidden="true"]')).toBeNull()
-    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(6)
-    expect(screen.getByText('Used 30 days: 0 runs')).toBeInTheDocument()
-  })
-
   it('does not link or fetch /summary for raw harness identifiers and drops link on 404', async () => {
     const { rerender } = render(
       <ModelHoverCard

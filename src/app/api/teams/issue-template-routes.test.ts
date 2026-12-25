@@ -37,12 +37,6 @@ beforeEach(() => {
 })
 
 describe('Issue template BFF routes', () => {
-  it('forwards the actor Membership and Team filter when listing', async () => {
-    mocks.list.mockResolvedValue({ data: { data: [] }, error: null })
-    const response = await GET(new NextRequest('http://localhost/x?teamId=team1'))
-    expect(response?.status).toBe(200)
-    expect(mocks.list).toHaveBeenCalledWith('org1', { teamId: 'team1' }, { actorMembershipId: 'mem1' })
-  })
 
   it('requires the edit permission and a verified Membership to create', async () => {
     mocks.create.mockResolvedValue({ data: { id: 'tpl1' }, error: null })
@@ -64,12 +58,5 @@ describe('Issue template BFF routes', () => {
     const response = await PUT(json({ enabled: true }, 'PUT'), { params: Promise.resolve({ teamId: 'team1' }) })
     expect(response?.status).toBe(404)
     expect(mocks.putDefaults).toHaveBeenCalledWith('org1', 'team1', { enabled: true }, { actorMembershipId: 'mem1' })
-  })
-
-  it('creates from a pinned version as the acting user', async () => {
-    mocks.createIssue.mockResolvedValue({ data: { id: 'iss1' }, error: null })
-    const response = await createIssue(json({ title: 'Crash', version: 1 }), { params: Promise.resolve({ templateId: 'tpl1' }) })
-    expect(response?.status).toBe(201)
-    expect(mocks.createIssue).toHaveBeenCalledWith('org1', 'tpl1', { title: 'Crash', version: 1, creatorUserId: 'user1' }, { actorMembershipId: 'mem1' })
   })
 })

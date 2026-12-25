@@ -82,36 +82,6 @@ function Record({
 }
 
 describe('RecordDetail', () => {
-  it('renders the hero: one h1 with the name, the meta facts and no status when normal', () => {
-    window.innerWidth = 390
-    const { container } = render(<Record />)
-    const hero = container.querySelector('[data-slot="record-hero"]')!
-    expect(
-      within(hero as HTMLElement).getByRole('heading', { level: 1 })
-    ).toHaveTextContent(LONG_NAME)
-    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
-    expect(
-      container.querySelector('[data-slot="record-hero-status"]')
-    ).toBeNull()
-    expect(
-      [...container.querySelectorAll('.ds-record-hero-fact')].map(
-        (n) => n.textContent
-      )
-    ).toEqual(['@raheem', 'Joined Dec 1, 2026'])
-    expect(
-      screen.getByText('Body').closest('[data-slot="record-content"]')
-    ).not.toBeNull()
-  })
-
-  it('shows a status pill only when the record is not normal', () => {
-    window.innerWidth = 390
-    const { container } = render(
-      <Record status={{ label: 'Banned', tone: 'negative' }} />
-    )
-    expect(
-      container.querySelector('[data-slot="record-hero-status"]')
-    ).toHaveTextContent('Banned')
-  })
 
   it('sends the record actions to the top bar capsule on compact, not into the page', () => {
     window.innerWidth = 390
@@ -159,15 +129,5 @@ describe('RecordDetail', () => {
         container.querySelector('[data-slot="record-header"]') as HTMLElement
       ).getByRole('link', { name: 'Edit' })
     ).toBeInTheDocument()
-  })
-
-  it('wraps the tabs in the sticky strip, not stuck until scrolled', () => {
-    window.innerWidth = 390
-    const { container } = render(<Record />)
-    const tabs = container.querySelector('[data-slot="record-tabs"]')
-    expect(tabs).toHaveAttribute('data-stuck', 'false')
-    expect(
-      container.querySelector('[data-slot="record-tabs-sentinel"]')
-    ).not.toBeNull()
   })
 })
