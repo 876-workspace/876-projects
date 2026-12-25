@@ -71,7 +71,14 @@ export const accountReportSchema = z.strictObject({
   tool: key.nullable(),
   plan: z.strictObject({
     label: z.string().min(1).max(100),
-    from: z.enum(['detected', 'entered']),
+    /** The tool said it, it follows from the limits, or a person entered it. */
+    from: z.enum(['reported', 'limits', 'entered']),
+    endsAt: unixSeconds.optional(),
+  }).optional(),
+  /** Models the account itself offers now, as the tool names them. Left out when it does not say. */
+  models: z.strictObject({
+    names: z.array(z.string().min(1).max(200)).max(200),
+    at: unixSeconds,
   }).optional(),
   read: reportReadSchema,
   limits: z.array(reportLimitSchema).max(40).optional(),

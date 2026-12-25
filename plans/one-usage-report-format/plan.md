@@ -39,7 +39,7 @@ A machine's heartbeat gets one more part, `ai`:
         "ref": "420a87…",
         "provider": "anthropic",
         "tool": "claude",
-        "plan": { "label": "Max", "from": "detected" },
+        "plan": { "label": "Max", "from": "reported" },
         "read": { "at": 1798136427, "result": "ok" },
         "limits": [
           {
@@ -62,7 +62,7 @@ A machine's heartbeat gets one more part, `ai`:
         "ref": "bfb1f0…",
         "provider": "vercel",
         "tool": "codex",
-        "plan": { "label": "Token Pass", "from": "detected" },
+        "plan": { "label": "Token Pass", "from": "reported" },
         "read": { "at": 1798136430, "result": "ok" },
         "limits": [
           {

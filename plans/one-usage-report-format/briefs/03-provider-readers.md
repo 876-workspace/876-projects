@@ -45,8 +45,8 @@ export type AiReader = {
 | Provider | Source today, which stays | Limits |
 | --- | --- | --- |
 | Anthropic | `claude -p /usage`, `readClaudeUsage` | `five_hour`, `weekly`; per model `weekly` with `covers` models |
-| OpenAI | Codex app server rate limits, `readCodexRollout` as fallback | From `window_minutes`: 300 is `five_hour`, 10080 is `weekly`, others `<n>m`. A missing window is left out |
-| Google | `agy` usage, `readAgyUsage` | `weekly` and `five_hour` as reported, per model group |
+| OpenAI | Codex app server rate limits, `readCodexRollout` as fallback | From `window_minutes`: 300 is `five_hour`, 10080 is `weekly`, 28 to 31 days are `monthly`, others `<n>m`. A missing window is left out |
+| Google | `agy` usage, `readAgyUsage`, and `agy models` | `weekly` and `five_hour` as reported, per model group; the models of the account |
 | xAI | `readGrokBilling` | `weekly` as a percentage, the period from its start and end |
 | Vercel | `GET /v1/credits` | `five_hour` money when the pass has a window; `monthly` money with a billing period; balance `credits` |
 | OpenRouter | `/api/v1/key`, `/api/v1/credits` | `key_limit` money with the period of `limit_reset`, `unlimited` when it is null; balance `credits` |
@@ -55,6 +55,7 @@ export type AiReader = {
 - The minutes of a window come from the provider's own field, or from its start and end. When neither exists, take them from the plan or `buckets.json`, and do not add a reset time.
 - Vercel with an idle window answers `resets_at: null` and `used: "0"`: a `rolling` limit without a reset.
 - `limits: []` is a good read without limits. Claude's report without limit lines is this case, when the report itself is recognised. The branch `feature/low-friction-agent-launches` fixes the same defect in its Phase 12; if it is merged, keep its recognition.
+- The plan and the models of an account follow Phase 2 of `plans/leaner-agent-calls` (`feature/leaner-agent-calls`): what the account reports beats what was entered. If that phase is merged, move its observation into the report and keep its rules. If it is not, build only the fields of the contract, and leave the rules to that phase.
 - Reasons follow D05. Today's text checks for a missing sign-in and a rate limit stay.
 - A provider's error in the middle of work, and a finished turn that proves the account works, are signals and not readings. Keep them in the local state for launch advice, and do not send them.
 
