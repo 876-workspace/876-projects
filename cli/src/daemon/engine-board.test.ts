@@ -215,6 +215,8 @@ describe('the shared board in launch admission', () => {
     await vi.waitFor(async () => {
       await engine.admitQueued()
       expect(engine.state.entries['exec:exe_c']?.phase).toBe('running')
+      // The grant is acknowledged after the process has started.
+      expect(calls.acknowledged).not.toEqual([])
     }, { timeout: 3000 })
     expect(calls.acknowledged).toEqual([
       {
