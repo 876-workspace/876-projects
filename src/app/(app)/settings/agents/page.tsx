@@ -11,6 +11,10 @@ import {
   PageTitle,
 } from '@/design-system/layout/page'
 import { PreferenceForm } from '@/features/preferences/preference-form'
+import {
+  AGENT_TYPES_KEY,
+  AgentTypesSection,
+} from '@/features/preferences/agent-types-section'
 import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Agents & planning' }
@@ -89,13 +93,26 @@ async function AgentsSettingsData({
     )
   }
 
+  const scope = { type: 'organization' as const, id: orgId }
   return (
-    <PreferenceForm
-      definitions={defsResult.data.filter((definition) => definition.group !== 'module-setup')}
-      values={valsResult.data}
-      scope={{ type: 'organization', id: orgId }}
-      canEdit={canEdit}
-      returnTo="/settings/agents"
-    />
+    <div className="flex flex-col gap-6">
+      <PreferenceForm
+        definitions={defsResult.data.filter(
+          (definition) =>
+            definition.group !== 'module-setup' &&
+            definition.key !== AGENT_TYPES_KEY
+        )}
+        values={valsResult.data}
+        scope={scope}
+        canEdit={canEdit}
+        returnTo="/settings/agents"
+      />
+      <AgentTypesSection
+        resolved={valsResult.data.find((value) => value.key === AGENT_TYPES_KEY)}
+        scope={scope}
+        canEdit={canEdit}
+        returnTo="/settings/agents"
+      />
+    </div>
   )
 }

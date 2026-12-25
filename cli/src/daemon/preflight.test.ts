@@ -1177,11 +1177,13 @@ describe('runPreflight', () => {
           on: (event: string, cb: (code?: number) => void) => {
             if (event === 'exit') setImmediate(() => cb(0))
           },
+          stdout: { on: () => {} },
           stderr: { on: () => {} },
           kill: () => {},
         }
       }) as unknown as typeof import('node:child_process').spawn
 
+      await writeFile(join(tempDir, 'pnpm-lock.yaml'), '')
       const outcome = await runWorkspaceInstall(tempDir, {
         spawn: mockSpawn,
       })
@@ -1194,6 +1196,7 @@ describe('runPreflight', () => {
           on: (event: string, cb: (code?: number) => void) => {
             if (event === 'exit') setImmediate(() => cb(1))
           },
+          stdout: { on: () => {} },
           stderr: {
             on: (event: string, cb: (d: Buffer) => void) =>
               cb(Buffer.from('ERR_PNPM_LOCKFILE_MISSING')),
@@ -1202,6 +1205,7 @@ describe('runPreflight', () => {
         }
       }) as unknown as typeof import('node:child_process').spawn
 
+      await writeFile(join(tempDir, 'pnpm-lock.yaml'), '')
       const outcome = await runWorkspaceInstall(tempDir, {
         spawn: mockSpawn,
       })

@@ -83,6 +83,28 @@ beforeEach(() => {
 })
 
 describe('relaunchExecution', () => {
+  it('retries an independent orchestrator as one', async () => {
+    const base = source()
+    repo.findRelaunchSource.mockResolvedValue({
+      ...base,
+      execution: {
+        ...base.execution,
+        role: 'orchestrator',
+        parentExecutionId: null,
+        launchedByExecutionId: 'agex_lead',
+      },
+    })
+
+    const result = await relaunchExecution('org_1', 'agex_old', input)
+
+    expect(result.error).toBeNull()
+    expect(delegations.createDelegation.mock.calls[0]![1]).toMatchObject({
+      independent: true,
+      parentExecutionId: 'agex_lead',
+      role: 'orchestrator',
+    })
+  })
+
   it('starts a new attempt at the same Brief on the same machine and folder', async () => {
     const result = await relaunchExecution('org_1', 'agex_old', input)
 

@@ -534,6 +534,55 @@ export async function updateRun(
   })
 }
 
+/**
+ * Puts a completed Run with unfinished Briefs back into implementing, and its
+ * completed Plan back into active. `null` when the Run does not qualify.
+ */
+export async function reopenCompletedRun(
+  tenantId: string,
+  id: string,
+  params: { executionId: string | null; timestamp: bigint }
+): Promise<RunRow | null> {
+  return withRunTransaction(tenantId, id, async (tx, run) => {
+    // A failed or canceled Run stays closed, whatever its Briefs say.
+    if (!isTerminalRunStatus(run.status)) return null
+    if (run.status === 'failed' || run.status === 'canceled') return null
+    const unfinished = await tx.brief.findFirst({
+      where: { tenantId, runId: id, status: { not: 'completed' } },
+      select: { id: true },
+    })
+    if (!unfinished) return null
+    const updated = await tx.run.update({
+      where: { tenantId, id },
+      data: {
+        status: 'implementing',
+        result: null,
+        completionSummary: null,
+        completedAt: null,
+        updatedAt: params.timestamp,
+      },
+    })
+    if (run.planId)
+      await tx.plan.updateMany({
+        where: { tenantId, id: run.planId, status: 'completed' },
+        data: { status: 'active', updatedAt: params.timestamp },
+      })
+    await recordEntityEvent(tx, {
+      tenantId,
+      entityType: 'run',
+      entityId: id,
+      actor: params.executionId
+        ? { type: 'agent', id: params.executionId }
+        : { type: 'system', id: null },
+      createdAt: params.timestamp,
+      type: 'status_changed',
+      from: run.status,
+      to: updated.status,
+    })
+    return updated
+  })
+}
+
 // Large Runs with many Executions, tasks and verifications exceed Prisma's 5 s default interactive transaction timeout.
 const RUN_TRANSACTION_MAX_WAIT_MS = 2_000
 const RUN_TRANSACTION_TIMEOUT_MS = 20_000
@@ -592,14 +641,11 @@ export function listCompletionReportsByRun(tenantId: string, runId: string) {
   })
 }
 
+/** The latest one: a reopened Run can be finalized again. */
 export function retrieveRunFinalization(tenantId: string, runId: string) {
   return prisma.deliveryEvent.findFirst({
-    where: {
-      tenantId,
-      runId,
-      id: `devt_finalization_${runId}`,
-      eventType: 'delivery.finalized',
-    },
+    where: { tenantId, runId, eventType: 'delivery.finalized' },
+    orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
   })
 }
 
@@ -3961,7 +4007,7 @@ export async function retrieveDelegationGrant(
   >
   execution: Pick<
     ExecutionRow,
-    'status' | 'parentExecutionId' | 'briefId'
+    'status' | 'parentExecutionId' | 'briefId' | 'role'
   > | null
   createdByUserId: string | null
 } | null> {
@@ -3973,6 +4019,7 @@ export async function retrieveDelegationGrant(
       executionStatus: string | null
       parentExecutionId: string | null
       executionBriefId: string | null
+      executionRole: string | null
       createdByUserId: string | null
     }[]
   >(Prisma.sql`
@@ -3988,6 +4035,7 @@ export async function retrieveDelegationGrant(
       e.status AS "executionStatus",
       e.parent_execution_id AS "parentExecutionId",
       e.brief_id AS "executionBriefId",
+      e.role AS "executionRole",
       r.created_by_user_id AS "createdByUserId"
     FROM projects_delegation_tokens t
     LEFT JOIN projects_executions e
@@ -4010,6 +4058,7 @@ export async function retrieveDelegationGrant(
             status: row.executionStatus,
             parentExecutionId: row.parentExecutionId,
             briefId: row.executionBriefId,
+            role: row.executionRole ?? '',
           },
     createdByUserId: row.createdByUserId,
   }
@@ -4098,7 +4147,7 @@ export async function revokeDelegationToken(
 export async function refreshDelegationToken(
   tenantId: string,
   id: string,
-  parentExecutionId: string,
+  parentExecutionId: string | undefined,
   now: bigint,
   expiresAt: bigint
 ) {
@@ -4106,13 +4155,21 @@ export async function refreshDelegationToken(
     where: {
       id,
       tenantId,
-      createdByExecutionId: parentExecutionId,
+      createdByExecutionId: parentExecutionId ?? null,
       revokedAt: null,
       expiresAt: { gt: now },
       execution: {
         tenantId,
         status: { in: ['queued', 'running'] },
-        parentExecutionId,
+        // A worker moved to the top level keeps the token its launcher made.
+        ...(parentExecutionId
+          ? {
+              OR: [
+                { parentExecutionId },
+                { launchedByExecutionId: parentExecutionId },
+              ],
+            }
+          : { parentExecutionId: null }),
       },
     },
     data: { expiresAt },
@@ -4396,6 +4453,7 @@ export async function attachChildExecutionToBrief(params: {
   id: string
   briefId: string
   runId: string
+  assignedIssueId: string
   stepId: string | null
   continuationOfExecutionId: string | null
   continuationNote: string | null
@@ -5504,8 +5562,21 @@ export async function listDelegationSnapshotsByParent(
   const rows = await prisma.execution.findMany({
     where: {
       tenantId,
-      parentExecutionId,
-      ...(taskId ? { id: taskId } : {}),
+      // The unfiltered list is this session's workers only. Asked for one
+      // delegation, its launcher also reads an independent launch, and a
+      // top-level execution reads its own.
+      ...(taskId
+        ? {
+            id: taskId,
+            OR: [
+              { parentExecutionId },
+              { launchedByExecutionId: parentExecutionId },
+              ...(taskId === parentExecutionId
+                ? [{ parentExecutionId: null }]
+                : []),
+            ],
+          }
+        : { parentExecutionId }),
     },
     include: delegationSnapshotInclude,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -5526,7 +5597,7 @@ export async function createManagedDelegation(params: {
     scopePaths: string[]
     forbiddenPaths: string[]
     dataLevel?: string | null
-    authorExecutionId: string
+    authorExecutionId: string | null
     issuedAt: bigint
     createdAt: bigint
     updatedAt: bigint
@@ -5547,7 +5618,8 @@ export async function createManagedDelegation(params: {
     assignedIssueId: string | null
     stepId: string | null
     briefId: string
-    parentExecutionId: string
+    parentExecutionId: string | null
+    launchedByExecutionId: string | null
     delegationDepth: number
     sourceRef: string | null
     sessionTitle: string | null
@@ -5599,15 +5671,16 @@ export async function createManagedDelegation(params: {
   return withRunTransaction(params.tenantId, params.runId, async (tx, run) => {
     if (isTerminalRunStatus(run.status)) return null
 
-    const openChildren = await tx.execution.count({
-      where: {
-        tenantId: params.tenantId,
-        parentExecutionId: params.execution.parentExecutionId,
-        status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST] },
-      },
-    })
-    if (openChildren >= params.maxOpenChildren)
-      throw new OpenChildLimitReachedError()
+    const launcherId =
+      params.execution.parentExecutionId ??
+      params.execution.launchedByExecutionId
+    if (launcherId) {
+      const openChildren = await tx.execution.count({
+        where: openSlotWhere(params.tenantId, launcherId),
+      })
+      if (openChildren >= params.maxOpenChildren)
+        throw new OpenChildLimitReachedError()
+    }
 
     if (params.newBrief) {
       const position = await tx.brief.count({
@@ -5670,10 +5743,13 @@ export async function createManagedDelegation(params: {
               subjectType: 'brief',
               subjectId: params.newBrief.id,
               briefId: params.newBrief.id,
-              executionId: params.newBrief.authorExecutionId,
+              // A launch with no launcher is recorded as the launched one's own.
+              executionId:
+                params.newBrief.authorExecutionId ?? params.execution.id,
               eventType: 'brief.created',
               actorType: 'execution',
-              actorExecutionId: params.newBrief.authorExecutionId,
+              actorExecutionId:
+                params.newBrief.authorExecutionId ?? params.execution.id,
               metadata: {
                 key: params.newBrief.key,
                 status: 'ready',
@@ -6063,17 +6139,25 @@ export async function markExecutionNoticesSeen(params: {
   return { seen: matchingIds, count: matchingIds.length }
 }
 
+/**
+ * The open executions that take one of a launcher's worker slots: its workers
+ * and the independent orchestrators it launched.
+ */
+const openSlotWhere = (tenantId: string, launcherId: string) =>
+  ({
+    tenantId,
+    OR: [
+      { parentExecutionId: launcherId },
+      { launchedByExecutionId: launcherId },
+    ],
+    status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST] },
+  }) satisfies Prisma.ExecutionWhereInput
+
 export async function countOpenChildren(
   tenantId: string,
-  parentExecutionId: string
+  launcherId: string
 ): Promise<number> {
-  return prisma.execution.count({
-    where: {
-      tenantId,
-      parentExecutionId,
-      status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST] },
-    },
-  })
+  return prisma.execution.count({ where: openSlotWhere(tenantId, launcherId) })
 }
 
 export async function findOpenParentExecutionIds(params: {
@@ -6123,6 +6207,12 @@ export async function retrieveExecutionWithContext(
     include: {
       runtimeBinding: true,
       brief: { select: { key: true, title: true } },
+      assignedIssue: { select: { identifier: true, creatorActorId: true } },
+      run: {
+        select: {
+          issue: { select: { identifier: true, creatorActorId: true } },
+        },
+      },
     },
   })
 }

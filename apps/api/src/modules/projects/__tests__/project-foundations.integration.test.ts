@@ -202,6 +202,8 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
         state[`${tenantId}:backlog`] = byCategory('backlog')
         state[`${tenantId}:started`] = byCategory('started')
         state[`${tenantId}:completed`] = byCategory('completed')
+        state[`${tenantId}:done`] = byCategory('completed')
+        state[`${tenantId}:todo`] = byCategory('unstarted')
         state[`${tenantId}:canceled`] = byCategory('canceled')
       }
       projectA = await newProject(tenantA, 'PFA')

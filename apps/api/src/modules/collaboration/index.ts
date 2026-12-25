@@ -23,5 +23,6 @@ export {
 export {
   listActivityForScope,
   listProjectActivity,
+  listWorkspaceActivity,
   type ActivityFeed,
 } from './activity.service.js'

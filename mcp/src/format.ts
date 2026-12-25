@@ -219,6 +219,21 @@ export function formatIssue(issue: Issue): string {
     lines.push(`\nDescription:\n${desc}`)
   }
   lines.push(`Comments: ${issue.commentCount}`)
+  if (issue.runningSessions?.length)
+    lines.push(
+      `Still running, not ended by this change: ${issue.runningSessions
+        .map(
+          (session) =>
+            `${session.executionId}${session.role ? ` (${session.role})` : ''}`
+        )
+        .join(', ')}`
+    )
+  if (issue.closedRuns?.length)
+    lines.push(
+      `Closed Runs: ${issue.closedRuns
+        .map((run) => `${run.id} (${run.result})`)
+        .join(', ')}`
+    )
   if (issue.dependencyWarning)
     lines.push(`\n${formatDependencyWarning(issue.dependencyWarning)}`)
   return lines.join('\n')

@@ -58,6 +58,9 @@ const mocks = vi.hoisted(() => ({
   findAdoptionUpgradeNotes: vi.fn<(...args: unknown[]) => Promise<unknown[]>>(
     async () => []
   ),
+  phaseRow: vi.fn<() => Promise<unknown>>(async () => null),
+  issueRows: vi.fn<() => Promise<unknown[]>>(async () => []),
+  retrieveIssue: vi.fn(),
 }))
 vi.mock('../../../db/index.js', () => ({
   prisma: {
@@ -69,7 +72,20 @@ vi.mock('../../../db/index.js', () => ({
         mocks.prismaDecisionReferenceFindMany(...args),
     },
     planPhase: {
-      findFirst: vi.fn(async () => null),
+      findFirst: () => mocks.phaseRow(),
+    },
+    issue: {
+      findMany: () => mocks.issueRows(),
+    },
+    phaseNote: {
+      findMany: async () => [],
+      findFirst: async () => null,
+    },
+    execution: {
+      findMany: async () => [],
+    },
+    brief: {
+      findMany: async () => [],
     },
   },
 }))
@@ -85,15 +101,7 @@ vi.mock('../delivery.service.js', () => ({
   }),
 }))
 vi.mock('../../issues/index.js', () => ({
-  retrieve: async () => ({
-    data: {
-      id: 'issue',
-      identifier: 'P-1',
-      title: 'Issue',
-      description: 'Description',
-    },
-    error: null,
-  }),
+  retrieve: mocks.retrieveIssue,
 }))
 vi.mock('../../software/index.js', () => ({
   softwareModuleEnabled: mocks.softwareEnabled,
@@ -129,8 +137,7 @@ vi.mock('../delivery.repository.js', () => ({
   }),
   listStepsByRun: async () => [],
   listBriefsByRun: (...args: unknown[]) => mocks.listBriefsByRun(...args),
-  listDecisionsByRun: (...args: unknown[]) =>
-    mocks.listDecisionsByRun(...args),
+  listDecisionsByRun: (...args: unknown[]) => mocks.listDecisionsByRun(...args),
   listDependenciesByRun: (...args: unknown[]) =>
     mocks.listDependenciesByRun(...args),
   listCriteriaByIssue: async () => [],
@@ -188,13 +195,21 @@ vi.mock('../../releases/release-intelligence.repository.js', () => ({
   findAdoptionUpgradeNotes: (...args: unknown[]) =>
     mocks.findAdoptionUpgradeNotes(...args),
 }))
-const { getBriefContext, getRunContext } = await import(
-  '../delivery.context-service.js'
-)
+const { getBriefContext, getRunContext } =
+  await import('../delivery.context-service.js')
 
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.runRow.planId = null
+  mocks.retrieveIssue.mockImplementation(async () => ({
+    data: {
+      id: 'issue',
+      identifier: 'P-1',
+      title: 'Issue',
+      description: 'Description',
+    },
+    error: null,
+  }))
   mocks.retrieveBrief.mockImplementation(async () => mocks.brief)
   mocks.retrieveExecution.mockImplementation(async () => null)
   mocks.retrieveTask.mockImplementation(async () => ({
@@ -293,6 +308,50 @@ describe('delegate pull context', () => {
     expect(mocks.known).not.toHaveBeenCalled()
     expect(result.data).not.toHaveProperty('known')
     expect(result.data?.markdown).not.toContain('KNOWN-SECTION')
+  })
+  it("names the Issue of the Brief's phase, not the Run's", async () => {
+    mocks.comments.mockResolvedValue({ data: { items: [] }, error: null })
+    mocks.predecessor.mockResolvedValue(null)
+    const brief = mocks.brief as { phaseId?: string | null }
+    brief.phaseId = 'phase_14'
+    const phase = {
+      id: 'phase_14',
+      planId: 'plan_1',
+      number: 14,
+      title: 'Context',
+      objectiveMarkdown: '',
+      status: 'active',
+      issues: [{ issueId: 'iss_phase' }, { issueId: 'iss_other' }],
+    }
+    mocks.phaseRow.mockResolvedValue(phase)
+    mocks.issueRows.mockResolvedValue([
+      { id: 'iss_phase', identifier: 'P-9', title: 'Phase work' },
+      { id: 'iss_other', identifier: 'P-10', title: 'Other' },
+    ])
+    mocks.retrieveIssue.mockImplementation(
+      async (_org: string, id: string) => ({
+        data: {
+          id,
+          identifier: id === 'iss_other' ? 'P-10' : 'P-9',
+          title: id === 'iss_other' ? 'Other' : 'Phase work',
+          description: '',
+        },
+        error: null,
+      })
+    )
+    try {
+      const result = await getBriefContext('org', 'brief')
+      expect(result.data?.issue?.id).toBe('iss_phase')
+      expect(result.data?.markdown).toContain(
+        'Issues: P-9 Phase work (assigned); P-10 Other'
+      )
+    } finally {
+      delete brief.phaseId
+      mocks.phaseRow.mockReset()
+      mocks.phaseRow.mockImplementation(async () => null)
+      mocks.issueRows.mockReset()
+      mocks.issueRows.mockImplementation(async () => [])
+    }
   })
   it('allows a previously completed brief to be read', async () => {
     const previous = mocks.brief.status
@@ -1204,7 +1263,9 @@ describe('brief context corrections (17d)', () => {
     expect(result.data?.upgradeNotes).toHaveLength(1)
     expect(result.data?.markdown).toContain('## Producer upgrade notes')
     expect(result.data?.markdown).toContain('### sdk 0.3.0')
-    expect(result.data?.markdown).toContain('Migrate client calls to v2 helper.')
+    expect(result.data?.markdown).toContain(
+      'Migrate client calls to v2 helper.'
+    )
     expect(result.data?.markdown).toContain('Renamed createClient')
   })
 

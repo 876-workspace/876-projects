@@ -1,84 +1,46 @@
-import Link from 'next/link'
-import {
-  isProjectStatus,
-  PROJECT_STATUS_VIEWS,
-} from '@/features/projects/status-options'
-import { resolveListView } from '@/lib/personalization/list-view'
 import type { Metadata } from 'next'
-import { Suspense } from 'react'
 
-import {
-  ProjectsData,
-  type PortfolioQueryParams,
-} from '@/features/projects/components/projects-data'
-import { requireAppAccess } from '@/lib/auth/require-projects-context'
-import {
-  DataTableSkeleton,
-  type DataTableSkeletonColumn,
-} from '@/design-system/data/data-table-skeleton'
 import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
-import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
-import { Page, PageTitle } from '@/design-system/layout/page'
+import type { PageAction } from '@/design-system/adaptive/actions/types'
+import { Page } from '@/design-system/layout/page'
+import { serveListRows } from '@/features/lists/load-list'
+import { ProjectsList } from '@/features/lists/projects-list'
+import { canAccess } from '@/lib/auth/access-context'
+import { requireAppAccess } from '@/lib/auth/require-projects-context'
 
 export const metadata: Metadata = { title: 'Projects' }
 
-const PROJECT_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
-  { label: 'Project' },
-  { label: 'Health', cell: 'badge' },
-  { label: 'Status', cell: 'badge' },
-  { label: 'Lead' },
-  { label: 'Progress' },
-  { label: 'Target date' },
-]
+const UPDATES: PageAction = {
+  id: 'projects.updates',
+  kind: 'link',
+  href: '/project-updates',
+  label: 'Project updates',
+  placement: 'secondary',
+}
 
-type Props = { searchParams: Promise<PortfolioQueryParams> }
+type Props = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}
 
 export default async function ProjectsPage({ searchParams }: Props) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.view' })
-  const params = await searchParams
-  const selected = await resolveListView(
-    'projects.status',
-    params.status,
-    PROJECT_STATUS_VIEWS,
-    'active'
-  )
-  const status = isProjectStatus(selected.value)
-    ? selected.value
-    : selected.value === 'all'
-      ? 'all'
-      : 'active'
-
+  const access = await requireAppAccess({
+    module: 'projects',
+    permission: 'projects.view',
+  })
+  const served = await serveListRows('projects.projects', await searchParams)
+  const newHref = canAccess(access, 'projects.create')
+    ? '/projects/new'
+    : undefined
   return (
-    <Page>
-      <Link
-        href="/project-updates"
-        className="text-small mb-3 inline-flex underline"
-      >
-        Project updates
-      </Link>
-      <Suspense
-        fallback={
-          <>
-            <PageHeader.Root>
-              <PageHeader.Title>
-                <PageTitle>Projects</PageTitle>
-              </PageHeader.Title>
-              <PageHeader.Actions
-                actions={[
-                  newAction('projects', '/projects/new', 'New project'),
-                ]}
-              />
-            </PageHeader.Root>
-            <DataTableSkeleton columns={PROJECT_SKELETON_COLUMNS} />
-          </>
-        }
-      >
-        <ProjectsData
-          status={status}
-          queryParams={params}
-          preference={selected.preference}
-        />
-      </Suspense>
+    <Page className="min-h-full gap-3 md:gap-4">
+      <ProjectsList
+        served={served}
+        newHref={newHref}
+        actions={[
+          ...(newHref ? [newAction('projects', newHref, 'New project')] : []),
+          UPDATES,
+        ]}
+      />
     </Page>
   )
 }

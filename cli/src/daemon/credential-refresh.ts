@@ -8,7 +8,8 @@ function nowSeconds(): number {
 export function startDelegationRefresh(
   projects: Pick<LaunchProjectsClient, 'refreshDelegationToken'>,
   tokenId: string,
-  parentExecutionId: string,
+  /** Undefined for an independent launch, whose token no session created. */
+  parentExecutionId: string | undefined,
   ttlSeconds: number,
   expiresAt: number,
   warnings: string[]

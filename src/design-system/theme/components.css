@@ -166,8 +166,8 @@
   }
 
   /* ── Tables ───────────────────────────────────────────────────────────────
-     Quiet head, hairline rows, and a hovered row that lifts into a white tile
-     wider than the dividers. Numbers keep tabular figures. */
+     Small-capital head over a hairline, striped rows with rounded ends, and a
+     tinted hover. Numbers keep tabular figures. */
   .ds-table {
     width: 100%;
     border-collapse: separate;
@@ -179,13 +179,15 @@
     height: var(--console-table-head);
     padding-inline: var(--console-table-cell-x);
     color: var(--console-fg-muted);
-    font-size: var(--console-text-small);
-    font-weight: 400;
+    font-size: calc(11px * var(--projects-font-scale, 1));
+    font-weight: 500;
+    letter-spacing: 0.06em;
     text-align: left;
+    text-transform: uppercase;
     white-space: nowrap;
   }
   /* The divider is painted, not a border, so it can stop at the text edge
-     while the hovered row's tile runs a cell padding wider. */
+     while a row's fill runs a cell padding wider. */
   .ds-table thead th,
   .ds-table tbody td {
     background-image: linear-gradient(
@@ -213,28 +215,62 @@
   .ds-table[data-density='compact'] tbody td {
     height: var(--console-table-row-compact);
   }
-  .ds-table tbody tr:last-child td {
-    background-image: none;
+  /* Striped rows with rounded ends; a hovered row is tinted. Selection keeps
+     its own fill on both stripes. The row names its fill, so a pinned cell can
+     lay the same fill over an opaque base. */
+  .ds-table tbody tr {
+    --ds-row-fill: transparent;
   }
-  .ds-table tbody tr:hover td,
-  .ds-table tbody tr[data-state='selected'] td {
-    background-color: var(--console-raised);
-    background-image: none;
+  .ds-table
+    tbody
+    tr:where(:nth-child(even of :not([data-slot='data-table-group']))) {
+    --ds-row-fill: color-mix(in oklab, var(--console-frame) 70%, transparent);
   }
-  .ds-table tbody tr:hover td:first-child,
-  .ds-table tbody tr[data-state='selected'] td:first-child {
+  .ds-table tbody tr:hover {
+    --ds-row-fill: var(--console-hover);
+  }
+  .ds-table tbody tr[data-state='selected'] {
+    --ds-row-fill: var(--console-accent-soft);
+  }
+  .ds-table tbody tr[data-slot='data-table-group'] {
+    --ds-row-fill: transparent;
+  }
+  .ds-table tbody td {
+    background-image: none;
+    background-color: var(--ds-row-fill);
+  }
+  .ds-table tbody tr td:first-child {
     border-start-start-radius: var(--console-radius-row);
     border-end-start-radius: var(--console-radius-row);
   }
-  .ds-table tbody tr:hover td:last-child,
-  .ds-table tbody tr[data-state='selected'] td:last-child {
+  .ds-table tbody tr td:last-child {
     border-start-end-radius: var(--console-radius-row);
     border-end-end-radius: var(--console-radius-row);
   }
-  .ds-table tbody tr:hover,
-  .ds-table tbody tr[data-state='selected'] {
-    filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.05));
+  /* Pinned cells stay in place while the table scrolls sideways under them.
+     The base is square and opaque; the row's fill keeps its rounded end. */
+  .ds-table :is(th, td)[data-pinned] {
+    position: sticky;
+    z-index: 1;
+    border-radius: 0;
+    background-color: var(--console-card);
   }
+  .ds-table thead th[data-pinned] {
+    z-index: 2;
+  }
+  .ds-table tbody td[data-pinned]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-color: var(--ds-row-fill);
+    transition: background-color 120ms ease;
+  }
+  .ds-table tbody td[data-pinned]:first-child::before {
+    border-start-start-radius: var(--console-radius-row);
+    border-end-start-radius: var(--console-radius-row);
+  }
+
   /* ── Card surface for hand-built cards ───────────────────────────────────
      The look of `Card` (panel fill, hairline edge, card radius and shadow)
      for markup that sets its own layout and padding (`p-card`). It replaced
@@ -254,6 +290,34 @@
     overflow-x: auto;
     scrollbar-width: thin;
     scrollbar-color: var(--console-border-strong) transparent;
+  }
+  /* The sidebar navigation scrolls without a visible bar. Chrome on Windows
+     ignored the styled ::-webkit-scrollbar thumb and drew its native bar
+     with arrow buttons (user review, 2026-12-20), so the bar is hidden in
+     every engine; the wheel, touch and focus still scroll the nav. */
+  .ds-sidebar-scroll {
+    scrollbar-width: none;
+  }
+  .ds-sidebar-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  /* The drag handle on the expanded sidebar's right edge. */
+  .ds-sidebar-resize {
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    z-index: 10;
+    width: 6px;
+    cursor: col-resize;
+    touch-action: none;
+    background: transparent;
+    transition: background-color 150ms ease;
+  }
+  .ds-sidebar-resize:hover,
+  .ds-sidebar-resize:focus-visible,
+  .ds-sidebar-resize:active {
+    background-color: var(--console-border-strong);
+    outline: none;
   }
   .ds-table .ds-cell-meta {
     display: block;
@@ -344,7 +408,8 @@
   .ds-segment,
   .ds-chip,
   .ds-mrow,
-  .ds-table tbody td {
+  .ds-table tbody td,
+  .ds-table tbody td[data-pinned]::before {
     transition: none;
   }
 }
@@ -394,5 +459,14 @@
     border-radius: 0;
     background-color: transparent;
     box-shadow: none;
+  }
+}
+
+/* A page with a list footer: from md the footer floats 12px above the window
+   edge, so the page column's bottom padding shrinks to that gap. Unlayered:
+   it overrides the padding utility on AppShellMain. */
+@media (min-width: 48rem) {
+  [data-slot='app-shell-main']:has([data-slot='list-footer']) {
+    padding-bottom: 0.75rem;
   }
 }

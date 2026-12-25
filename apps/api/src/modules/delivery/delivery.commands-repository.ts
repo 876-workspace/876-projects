@@ -465,6 +465,7 @@ export async function findRelaunchSource(tenantId: string, executionId: string) 
       role: true,
       briefId: true,
       parentExecutionId: true,
+      launchedByExecutionId: true,
       status: true,
       finishedAt: true,
       sessionOutcome: true,

@@ -1,5 +1,13 @@
+import { agentTypeRoute } from '@876/projects/agent-types'
+import { fetchDelegationPreferences } from './delegations.js'
+import {
+  AGENT_TYPE_PREFERENCE_KEYS,
+  launchAgentType,
+  readOnlyLaunch,
+} from './launch/agent-type.js'
 import { rm, writeFile } from 'node:fs/promises'
 import { totalmem } from 'node:os'
+import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import {
@@ -15,16 +23,31 @@ import {
   forwardCodexMcpEnv,
   headlessAccessFor,
 } from '../harnesses/command.js'
+import {
+  discardWorkerPrompt,
+  workerPromptInput,
+} from '../harnesses/worker-prompt-input.js'
 import type { DelegationApi } from './delegations.js'
-import { buildWorkerPreamble } from './launch/worker-prompt.js'
+import { delegationReader } from './independent.js'
+import { buildLaunchPreamble } from './launch/worker-prompt.js'
+import { rightsLine } from './launch-confirmation.js'
 import { resolveLaunchWithSdk, type LaunchTarget } from './launch-target.js'
 import {
   readDelegationAccess,
   clampDelegatedRoute,
 } from './delegation-access.js'
-import { getHarnessAuthCheckCommand, runPreflight } from './preflight.js'
+import {
+  getHarnessAuthCheckCommand,
+  runPreflight,
+  runWorkspaceInstall,
+} from './preflight.js'
+import {
+  describeInstallCommand,
+  packageInstallCommand,
+  packageStep,
+} from './launch/packages.js'
 import { detectAccounts, resolveRouteAccount } from './accounts.js'
-import { launchHarnessId } from '../harness.js'
+import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { launchModel } from '../model-token.js'
 import { buildChildEnv } from './child-env.js'
 import { headlessInstallEnv } from './root-sandbox.js'
@@ -92,6 +115,8 @@ export async function buildLaunchRecipe(input: {
   runtime?: LaunchRecipe['runtime']
   grants?: string[]
   capabilities?: string[]
+  /** Install packages first (true) or never (false); else the setting decides. */
+  install?: boolean
 }): Promise<PreparedLaunchRecipe> {
   const { api, executionId } = input
   const { projects, organizationId } = api
@@ -115,7 +140,8 @@ export async function buildLaunchRecipe(input: {
       `Projects could not read execution: ${executionResult.error.message}`
     )
   const execution = executionResult.data
-  if (!execution.briefId || !execution.parentExecutionId)
+  const launcherId = delegationReader(execution, executionId)
+  if (!execution.briefId || !launcherId)
     throw new LaunchRecipeError(
       'invalid-request',
       'Recipe requires a delegated Brief and parent execution.',
@@ -123,11 +149,9 @@ export async function buildLaunchRecipe(input: {
     )
   const [briefResult, recorded, routing, run] = await Promise.all([
     projects.delivery.briefs.retrieve(organizationId, execution.briefId),
-    projects.delivery.delegations.list(
-      organizationId,
-      execution.parentExecutionId,
-      { taskId: executionId }
-    ),
+    projects.delivery.delegations.list(organizationId, launcherId, {
+      taskId: executionId,
+    }),
     projects.agentConfiguration.routing(organizationId),
     projects.delivery.runs.retrieve(organizationId, execution.runId),
   ])
@@ -186,9 +210,22 @@ export async function buildLaunchRecipe(input: {
     )
       target.harness = requested.harness
   }
+  const { typeSettings } = await fetchDelegationPreferences(
+    projects,
+    organizationId,
+    execution.runId,
+    AGENT_TYPE_PREFERENCE_KEYS
+  )
+  const agentType = launchAgentType(execution, typeSettings.types)
+  const packages = packageStep({
+    needsPackages: agentType.needsPackages,
+    setting: typeSettings.packageInstall,
+    ...(input.install !== undefined ? { flag: input.install } : {}),
+  })
   const selected = await resolveLaunchWithSdk(host, projects, organizationId, {
     target,
-    role: execution.role ?? undefined,
+    role: agentType.base,
+    ...(agentType.route ? { typeRoute: agentTypeRoute(agentType.route) } : {}),
     policy: routing.data.policy,
   })
   const route = clampDelegatedRoute(selected.route, access.mode)
@@ -259,15 +296,57 @@ export async function buildLaunchRecipe(input: {
       `Live memory is ${Math.round(memory)} MB, below ${DEFAULT_MIN_MEMORY_MB} MB.`
     )
   const machine = await machineConfig(host.homeDir)
-  const authCheck =
-    route.authCheck ?? getHarnessAuthCheckCommand(route.harness) ?? undefined
+  let authCheck = route.authCheck
+  if (!authCheck) {
+    if (route.apiKeyEnv) {
+      const envFile = route.envFile ?? '(no envFile configured)'
+      let installEnv: Record<string, string>
+      try {
+        installEnv = headlessInstallEnv(route)
+      } catch (error) {
+        const detail =
+          error instanceof Error
+            ? error.message
+            : 'the env file could not be read'
+        throw new LaunchRecipeError(
+          'auth-required',
+          `Cannot launch ${selected.routeName}: ${route.apiKeyEnv} could not be read for envFile ${envFile}. ${detail}`,
+          'invalid-credentials'
+        )
+      }
+      const workerEnv = buildChildEnv(
+        nonInteractiveGitEnv(process.env),
+        {},
+        installEnv
+      )
+      if (workerEnv.error)
+        throw new LaunchRecipeError('invalid-config', workerEnv.error)
+      if (!workerEnv.env[route.apiKeyEnv]?.trim()) {
+        const source = route.envFile
+          ? `the worker environment or envFile ${route.envFile}`
+          : 'the worker environment (no envFile configured)'
+        throw new LaunchRecipeError(
+          'auth-required',
+          `Cannot launch ${selected.routeName}: ${route.apiKeyEnv} is not set in ${source}. Set ${route.apiKeyEnv} and retry.`,
+          'invalid-credentials'
+        )
+      }
+    } else {
+      authCheck = getHarnessAuthCheckCommand(route.harness) ?? undefined
+    }
+  }
   const login =
     route.harness === 'claude'
       ? 'claude auth login'
       : route.harness === 'codex'
         ? 'codex login'
         : `${route.harness} login`
-  if (route.harness === 'agy' && route.runtime !== 't3' && !route.authCheck) {
+  if (
+    route.harness === 'agy' &&
+    route.runtime !== 't3' &&
+    !route.authCheck &&
+    !route.apiKeyEnv
+  ) {
     const detected = await detectAccounts({
       ...host,
       homeDir: route.env?.HOME ?? host.homeDir,
@@ -330,8 +409,38 @@ export async function buildLaunchRecipe(input: {
         executionId,
         homeDir: host.homeDir,
         daemonDir: daemonPaths(host.homeDir).dir,
+        installDeps: packages === 'install',
       })
     ).cwd
+  }
+  // The type's package step (Brief 05) for a folder without packages.
+  if (
+    packages !== 'none' &&
+    existsSync(join(cwd, 'package.json')) &&
+    !existsSync(join(cwd, 'node_modules'))
+  ) {
+    if (packages === 'ask') {
+      const command = packageInstallCommand(cwd)
+      throw new LaunchRecipeError(
+        'workspace-not-installed',
+        `The ${agentType.name} needs packages and ${cwd} has none. Launch again with install${command.ok ? `, or run ${describeInstallCommand(command.command)} there` : ''}.`,
+        'invalid-config'
+      )
+    }
+    if (packages === 'skip')
+      warnings.push(`Started without packages: ${cwd} has none installed.`)
+    else {
+      const installed = await runWorkspaceInstall(cwd, {
+        lockDir: daemonPaths(host.homeDir).dir,
+        executionId,
+      })
+      if (!installed.ok)
+        throw new LaunchRecipeError(
+          'workspace-not-installed',
+          `Packages could not be installed, so the ${agentType.name} was not started. ${installed.error ?? ''}`.trim(),
+          'invalid-config'
+        )
+    }
   }
   // The fleet read is advice (D18): when it fails the recipe carries a warning.
   const fleetResult = await projects.delivery.fleet
@@ -409,7 +518,7 @@ export async function buildLaunchRecipe(input: {
     : null
   const issued = await api.launch.issueDelegationToken(executionId, {
     ttlSeconds,
-    createdByExecutionId: execution.parentExecutionId,
+    createdByExecutionId: execution.parentExecutionId ?? undefined,
     additionalCapabilities: input.grants,
     capabilities: input.capabilities,
   })
@@ -419,7 +528,10 @@ export async function buildLaunchRecipe(input: {
       'Projects could not issue the worker credential.',
       'invalid-credentials'
     )
+  const rights = rightsLine(issued.data.extraCapabilities)
+  if (rights) warnings.push(rights)
   let envFile: string | undefined
+  let command: string[] | undefined
   try {
     const child = buildChildEnv(
       nonInteractiveGitEnv(process.env),
@@ -438,29 +550,37 @@ export async function buildLaunchRecipe(input: {
       headlessInstallEnv(route)
     )
     if (child.error) throw new Error(child.error)
-    const prompt = buildWorkerPreamble({
+    const readOnly = readOnlyLaunch(agentType, route.harness)
+    if (readOnly.warning) warnings.push(readOnly.warning)
+    const prompt = buildLaunchPreamble({
+      type: agentType,
       brief: briefResult.data,
       cwd,
       continuationNote: execution.continuationNote,
       harness: route.harness,
     })
-    const command = scopedWorkerCommand(
-      forwardCodexMcpEnv(
-        buildDelegatedHarnessCommand(
-          {
-            taskId: execution.taskId ?? executionId,
-            briefId: execution.briefId,
-            harness: route.harness,
-            model: model.omitModelFlag ? undefined : model.rawModelIdentifier,
-            omitModelFlag: model.omitModelFlag,
-            effort: route.effort,
-            access: 'trusted',
-            cwd,
-          },
-          prompt,
-          { claudeConfigDir: route.env?.CLAUDE_CONFIG_DIR }
+    command = scopedWorkerCommand(
+      await workerPromptInput(
+        forwardCodexMcpEnv(
+          buildDelegatedHarnessCommand(
+            {
+              taskId: execution.taskId ?? executionId,
+              briefId: execution.briefId,
+              harness: route.harness,
+              model: model.omitModelFlag ? undefined : model.rawModelIdentifier,
+              omitModelFlag: model.omitModelFlag,
+              effort: route.effort,
+              access: 'trusted',
+              ...(readOnly.readOnly ? { readOnly: true } : {}),
+              cwd,
+            },
+            prompt,
+            { claudeConfigDir: route.env?.CLAUDE_CONFIG_DIR }
+          ),
+          Object.keys(child.env).filter((key) => key.startsWith('PROJECTS_'))
         ),
-        Object.keys(child.env).filter((key) => key.startsWith('PROJECTS_'))
+        route.harness,
+        host.homeDir
       ),
       executionId,
       undefined,
@@ -519,7 +639,7 @@ export async function buildLaunchRecipe(input: {
     })
     const recipe = await projects.delivery.delegations.recipe(
       organizationId,
-      execution.parentExecutionId,
+      launcherId,
       draft
     )
     if (recipe.error)
@@ -529,6 +649,7 @@ export async function buildLaunchRecipe(input: {
     return { ...recipe.data, expiresAt: issued.data.expiresAt }
   } catch (error) {
     if (envFile) await rm(envFile, { force: true }).catch(() => undefined)
+    await discardWorkerPrompt(command)
     await api.launch
       .revokeDelegationToken(issued.data.id)
       .catch(() => undefined)

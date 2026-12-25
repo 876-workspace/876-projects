@@ -1,3 +1,4 @@
+import { resolveAgentType } from '@876/projects/agent-types'
 import { buildFleetContext, formatFleetContext } from '@876/agent-runtime'
 import {
   readProjectManifest,
@@ -29,15 +30,19 @@ import { resolveCallerExecutionId } from '../delegate-tools.js'
 import { filterFeatureInstructions } from '../feature-policy.js'
 import { getIdentityNote } from '../format.js'
 import {
+  BRIEF_MIN_CHARS,
   CONTEXT_SECTIONS,
+  DETAIL_MAX_CHARS,
   HEADINGS,
   SECTION_CAPS,
   TRIMMED_SUFFIX,
   findKey,
+  fitSegments,
   resultText,
   stringAt,
   trimToCap,
   type ContextSection,
+  type Segment,
 } from './context-sections.js'
 import { contextFirstLine, emptySection } from './messages.js'
 import { projectResult, withFirstLine, appendedContent } from './projection.js'
@@ -48,6 +53,7 @@ import {
   withNotAuthorizedText,
 } from './resolve.js'
 import { getReportedSessionRole } from './session.js'
+import { INVALID_OUTPUT_CODE } from '../tool-output.js'
 import { registerGatewayTool, type GatewayDeps } from './tool-definition.js'
 
 export const contextInputSchema = z.strictObject({
@@ -114,9 +120,13 @@ const projectUnknown = () => {
 /** Orchestrator by session or principal role, worker by delegation grant, else agent. */
 export function roleOf(deps: GatewayDeps): Role {
   const { config } = deps
+  const reported = getReportedSessionRole()
+  const reportedType = reported ? resolveAgentType(reported) : null
   if (
     config.principal?.role === 'orchestrator' ||
-    getReportedSessionRole() === 'orchestrator'
+    (reportedType &&
+      'type' in reportedType &&
+      reportedType.type.authority === 'orchestrator')
   )
     return 'orchestrator'
   return config.principal ? 'worker' : 'agent'
@@ -324,6 +334,98 @@ function capSectionTexts(
   )
 }
 
+type Json = Record<string, unknown>
+
+const moreCall = (tool: string, input: Json) =>
+  `… (${tool} ${JSON.stringify(input)} for more)`
+
+/** The Brief's own text as a segment, read further in parts by `projects_read`. */
+function briefSegment(briefContext: unknown): Segment | undefined {
+  const brief = findKey(briefContext, 'brief') as Json | undefined
+  const id = stringAt(brief, ['id'])
+  const body = stringAt(brief, ['bodyMarkdown'])
+  if (!brief || !id || !body) return undefined
+  const paths = (key: string) =>
+    Array.isArray(brief[key]) ? (brief[key] as string[]).join(', ') : ''
+  const head = [
+    `# Brief ${String(brief.key)} — ${String(brief.title)}`,
+    brief.objective ? `Objective: ${String(brief.objective)}` : '',
+    paths('scopePaths') ? `Scope: ${paths('scopePaths')}` : '',
+    paths('forbiddenPaths') ? `Forbidden: ${paths('forbiddenPaths')}` : '',
+    '',
+  ]
+    .filter((line, index) => line !== '' || index === 4)
+    .join('\n\n')
+  return {
+    text: head + body,
+    floor: BRIEF_MIN_CHARS,
+    more: (kept) =>
+      moreCall('projects_read', {
+        resource: 'brief',
+        refs: [id],
+        view: 'detail',
+        cursor: String(Math.max(0, kept.length - head.length)),
+      }),
+  }
+}
+
+/** Identities and states only, for data that does not fit the detail limit. */
+function leanData(data: unknown): unknown {
+  if (Array.isArray(data)) return data.map(leanData)
+  if (typeof data !== 'object' || data === null) return data
+  const lean = projectResult(
+    { content: [], structuredContent: data as Json },
+    { view: 'summary' }
+  ).structuredContent as Json | undefined
+  const { executionId } = data as Json
+  return { ...lean, ...(executionId ? { executionId } : {}) }
+}
+
+type Entry = { name: string; segments: Segment[]; data: unknown }
+
+/**
+ * Fit the sections of a detail answer: the text answer and the structured one
+ * each stay within DETAIL_MAX_CHARS. Data gives way before text does.
+ */
+function fitDetail(
+  entries: readonly Entry[],
+  textOverhead: number,
+  extra: Json
+): { name: string; text: string; data: unknown }[] {
+  const segments = entries.flatMap((entry) => entry.segments)
+  const datas = entries.map((entry) => entry.data)
+  const stage = entries.map(() => 0)
+  const size = (value: unknown) => JSON.stringify(value)?.length ?? 0
+  let budget = DETAIL_MAX_CHARS - textOverhead
+  for (;;) {
+    const texts = fitSegments(segments, budget)
+    let next = 0
+    const fitted = entries.map((entry, index) => ({
+      name: entry.name,
+      text: texts.slice(next, (next += entry.segments.length)).join('\n\n'),
+      data: datas[index],
+    }))
+    const over =
+      size({
+        ...Object.fromEntries(
+          fitted.map(({ name, text, data }) => [name, { text, data }])
+        ),
+        ...extra,
+      }) - DETAIL_MAX_CHARS
+    if (over <= 0) return fitted
+    // Shrink the largest data: first to its summary, then drop it.
+    const [largest] = datas
+      .map((data, index) => ({ index, size: data === null ? 0 : size(data) }))
+      .filter((item) => item.size > 0)
+      .sort((a, b) => stage[a.index]! - stage[b.index]! || b.size - a.size)
+    if (largest) {
+      const { index } = largest
+      datas[index] = stage[index]++ === 0 ? leanData(datas[index]) : null
+    } else if (budget > 0) budget -= over
+    else return fitted
+  }
+}
+
 /** The `projects_context` handler. */
 export async function handleContext(
   deps: GatewayDeps,
@@ -366,7 +468,14 @@ async function buildContext(
       briefId ? 'context.assignment' : 'context.execution',
       briefId ? { brief: briefId } : {}
     )
-  if (briefId && assignment?.isError)
+  // A refused Brief ends the call. An answer that only failed its schema costs
+  // the assignment section, not the rest of the context.
+  if (
+    briefId &&
+    assignment?.isError &&
+    stringAt(assignment.structuredContent, ['error', 'code']) !==
+      INVALID_OUTPUT_CODE
+  )
     return withFirstLine(assignment, contextFirstLine([]))
   const assignmentData = assignment?.isError
     ? undefined
@@ -433,7 +542,7 @@ async function buildContext(
         repoContract: manifestOrgMismatch
           ? 'stale'
           : repoContractFromManifest(manifestResult),
-        ...(issueProject ? { projectId: issueProject } : {}),
+        ...(issueProject ? { project: issueProject } : {}),
       })
       const defaults = ROLE_DEFAULTS[role]
       const live = await run(deps, extra, 'guidance.get', {
@@ -462,7 +571,7 @@ async function buildContext(
       for (const path of args.paths)
         results.push(
           (await run(deps, extra, 'context.docs', {
-            projectId: issueProject,
+            project: issueProject,
             path,
           }))!
         )
@@ -564,27 +673,66 @@ async function buildContext(
     (fleetText !== undefined
       ? (blocks.length > 0 ? 2 : 0) + '## Fleet\n'.length + fleetText.length
       : 0)
-  const sectionTexts = detail
-    ? blocks.map(({ built: b }) => b.text)
-    : capSectionTexts(blocks, firstLine, appended, quotaOverhead)
-  const textParts = blocks.map(
-    ({ name }, index) => `## ${HEADINGS[name]}\n${sectionTexts[index]}`
-  )
-  if (fleetText !== undefined) textParts.push(`## Fleet\n${fleetText}`)
-  if (quotaText !== undefined) textParts.push(`## Quota\n${quotaText}`)
   const fleetContext = role !== 'worker'
     ? await deps.readFleetContext?.().catch(() => buildFleetContext(null)) ?? buildFleetContext(null)
     : undefined
-  if (fleetContext) textParts.push(formatFleetContext(fleetContext))
+  const fleetContextText = fleetContext
+    ? formatFleetContext(fleetContext)
+    : undefined
+  let sections: { name: string; text: string; data: unknown }[]
+  if (detail) {
+    const entries = blocks.map(({ name, built: b }): Entry => {
+      const own =
+        name === 'assignment' && !assignment?.isError
+          ? briefSegment(assignmentData)
+          : undefined
+      const rest: Segment = {
+        text: b.text,
+        more: () =>
+          moreCall('projects_context', {
+            ...(briefId ? { brief: briefId } : {}),
+            view: 'detail',
+            include: [name],
+          }),
+      }
+      return { name, segments: own ? [own, rest] : [rest], data: b.data }
+    })
+    const textOverhead =
+      firstLine.length +
+      quotaOverhead +
+      (fleetContextText?.length ?? 0) +
+      appended.reduce(
+        (sum, block) => sum + (block.type === 'text' ? block.text.length : 0),
+        0
+      ) +
+      // Headings and the blank lines between parts.
+      blocks.length * 32
+    sections = fitDetail(entries, textOverhead, {
+      ...(fleet && fleetText !== undefined
+        ? { fleet: { text: fleetText, data: fleet.data } }
+        : {}),
+      ...(quota && quotaText !== undefined
+        ? { quota: { text: quotaText, data: quota.data } }
+        : {}),
+      ...(fleetContext ? { fleetContext } : {}),
+    })
+  } else {
+    const texts = capSectionTexts(blocks, firstLine, appended, quotaOverhead)
+    sections = blocks.map(({ name, built: b }, index) => ({
+      name,
+      text: texts[index]!,
+      data: b.data,
+    }))
+  }
+  const textParts = blocks.map(
+    ({ name }, index) => `## ${HEADINGS[name]}\n${sections[index]!.text}`
+  )
+  if (fleetText !== undefined) textParts.push(`## Fleet\n${fleetText}`)
+  if (quotaText !== undefined) textParts.push(`## Quota\n${quotaText}`)
+  if (fleetContextText !== undefined) textParts.push(fleetContextText)
   const text = textParts.join('\n\n')
   const structuredEntries: Array<[string, { text: string; data: unknown }]> =
-    blocks.map(({ name, built: b }, index) => [
-      name,
-      {
-        text: sectionTexts[index]!,
-        data: b.data,
-      },
-    ])
+    sections.map(({ name, text, data }) => [name, { text, data }])
   if (fleet && fleetText !== undefined)
     structuredEntries.push(['fleet', { text: fleetText, data: fleet.data }])
   if (quota && quotaText !== undefined) {

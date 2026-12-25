@@ -179,15 +179,19 @@ export async function projectIdForIssueRef(
   return issue?.projectId ?? null
 }
 
+type DelegationReferences = {
+  parentExecutionId?: unknown
+  briefId?: unknown
+  issue?: unknown
+}
+
 export async function projectIdsForDelegationBody(
   req: Request,
-  organizationId: string
+  organizationId: string,
+  body = req.body as DelegationReferences | undefined
 ): Promise<string[]> {
   const tenantId = await tenantIdFor(organizationId)
   if (!tenantId) return []
-  const body = req.body as
-    | { parentExecutionId?: unknown; briefId?: unknown; issue?: unknown }
-    | undefined
   const found = new Set<string>()
   if (typeof body?.briefId === 'string' && body.briefId.trim()) {
     const brief = await prisma.brief.findFirst({
@@ -328,6 +332,15 @@ export const guardDelegationBody: RequestHandler = async (
         access
       )
       if (checked.error) {
+        // A parent on another project than the launch's work, which the caller
+        // cannot write, gets the same answer as a parent that does not exist.
+        const own = await projectIdsForDelegationBody(req, organizationId, {
+          ...(req.body as DelegationReferences | undefined),
+          parentExecutionId: undefined,
+        })
+        if (own.length > 0 && !own.includes(projectId)) {
+          return sendProjectsError(res, 'projects/execution-parent-not-found')
+        }
         return res
           .status(checked.error.httpStatus)
           .json({ data: null, error: toClientError(checked.error) })

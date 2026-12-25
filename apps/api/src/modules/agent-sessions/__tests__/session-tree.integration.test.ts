@@ -83,13 +83,16 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(read.error).toBeNull()
       return read.data!.sessions
     }
+    /** A whole-Run read as a list shows it: without Run steps. */
+    const asListed = (session: AgentSession) =>
+      service.withoutRunSteps([session])[0]!
 
     it('lists each root as the whole-Run read shows it', async () => {
       const sessions = await listed(small, { state: 'all', limit: 200 })
       expect(sessions.length).toBeGreaterThan(8)
       for (const session of sessions)
-        expect(canonical(session)).toEqual(
-          await wholeRunRead(small, session.id)
+        expect(canonical(session)).toStrictEqual(
+          asListed(await wholeRunRead(small, session.id))
         )
       // The comparison means something only if the fixture shows this work.
       const all = flatten(sessions)
@@ -116,7 +119,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(workers).toHaveLength(parent.children!.length)
       expect(
         workers.map(canonical).toSorted((a, b) => a.id.localeCompare(b.id))
-      ).toEqual(parent.children)
+      ).toEqual(parent.children!.map(asListed))
     })
 
     const sessionIds = async ({ tenantId }: SessionTreeFixture) =>

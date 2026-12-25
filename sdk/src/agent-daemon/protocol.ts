@@ -395,6 +395,8 @@ export type DaemonMethods = {
     params: Record<string, never>
     result: {
       processes: DaemonProcessSummary[]
+      /** Launches whose packages are being installed before they start. */
+      installing?: { executionId: string; cwd: string; since: number }[]
       outboxDepth: number
       lastApiError: string | null
       machineHeartbeat?: {

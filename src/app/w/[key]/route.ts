@@ -2,6 +2,7 @@ import 'server-only'
 
 import { workspaceUrlKeySchema } from '@876/projects/contracts'
 import { getProjectsContextResult } from '@/lib/auth/context'
+import { signInPath } from '@/lib/auth/reauth'
 import { projects } from '@/lib/clients/projects'
 
 export const runtime = 'nodejs'
@@ -25,7 +26,7 @@ export async function GET(
   if (!requested.success) return new Response(null, { status: 404 })
   const result = await getProjectsContextResult()
   if (result.status === 'signed-out')
-    return go(`/login?returnTo=${encodeURIComponent(`/w/${requested.data}`)}`)
+    return go(signInPath(result.rejected, { returnTo: `/w/${requested.data}` }))
   if (result.status === 'unavailable') return go('/unavailable')
   if (result.status !== 'ok') return new Response(null, { status: 404 })
   if (

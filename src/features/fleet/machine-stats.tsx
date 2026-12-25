@@ -1,5 +1,14 @@
 import type { Machine } from '@876/projects/contracts'
 import { formatMb, formatMs } from './fleet-model'
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
 
 /** Per-machine heavy-work statistics: what each kind of job costs, what cannot fit, and the waiting it caused. */
 export function MachineStats({ machine }: { machine: Machine }) {
@@ -19,36 +28,38 @@ export function MachineStats({ machine }: { machine: Machine }) {
             Last {stats.sinceDays} days · {stats.totals.waitMinutes} min waiting
           </p>
           {stats.keys.length ? (
-            <div className="ds-table-wrap">
-              <table className="ds-table" data-density="compact">
-                <caption className="sr-only">Cost per kind of job</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Job</th>
-                    <th scope="col">p90 memory</th>
-                    <th scope="col">p90 time</th>
-                    <th scope="col">Runs</th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div>
+              <Table density="compact">
+                <TableCaption className="sr-only">
+                  Cost per kind of job
+                </TableCaption>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">Job</TableHead>
+                    <TableHead scope="col">p90 memory</TableHead>
+                    <TableHead scope="col">p90 time</TableHead>
+                    <TableHead scope="col">Runs</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {stats.keys.map((entry) => (
-                    <tr key={entry.key}>
-                      <td className="text-fg font-mono text-xs break-all">
+                    <TableRow key={entry.key}>
+                      <TableCell className="text-fg font-mono text-xs break-all whitespace-normal">
                         {entry.key}
-                      </td>
-                      <td className="text-fg-muted text-xs tabular-nums">
+                      </TableCell>
+                      <TableCell className="text-fg-muted text-xs whitespace-normal tabular-nums">
                         {formatMb(entry.p90PeakMb)}
-                      </td>
-                      <td className="text-fg-muted text-xs tabular-nums">
+                      </TableCell>
+                      <TableCell className="text-fg-muted text-xs whitespace-normal tabular-nums">
                         {formatMs(entry.p90DurationMs)}
-                      </td>
-                      <td className="text-fg-muted text-xs tabular-nums">
+                      </TableCell>
+                      <TableCell className="text-fg-muted text-xs whitespace-normal tabular-nums">
                         {entry.samples}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           ) : null}
           {stats.cannotFit.length ? (
@@ -64,28 +75,28 @@ export function MachineStats({ machine }: { machine: Machine }) {
             </div>
           ) : null}
           {stats.daily.length ? (
-            <div className="ds-table-wrap">
-              <table className="ds-table" data-density="compact">
-                <caption className="sr-only">Waiting per day</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Day</th>
-                    <th scope="col">Minutes waiting</th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div>
+              <Table density="compact">
+                <TableCaption className="sr-only">Waiting per day</TableCaption>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">Day</TableHead>
+                    <TableHead scope="col">Minutes waiting</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {stats.daily.map((day) => (
-                    <tr key={day.date}>
-                      <td className="text-fg text-xs tabular-nums">
+                    <TableRow key={day.date}>
+                      <TableCell className="text-fg text-xs whitespace-normal tabular-nums">
                         {day.date}
-                      </td>
-                      <td className="text-fg-muted text-xs tabular-nums">
+                      </TableCell>
+                      <TableCell className="text-fg-muted text-xs whitespace-normal tabular-nums">
                         {day.waitMinutes}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           ) : null}
         </div>

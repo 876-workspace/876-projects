@@ -66,7 +66,29 @@ function pick(value: unknown, depth: number): unknown {
       if (inner !== undefined) kept[key] = inner
     }
   }
-  return Object.keys(kept).length ? kept : undefined
+  if (!Object.keys(kept).length) return undefined
+  return isRecord(kept) ? capRecord(kept) : kept
+}
+
+/** One record in summary view stays within this many characters of JSON. */
+export const MAX_SUMMARY_RECORD = 1500
+
+/** Shortens the longest texts of a record until it fits the summary limit. */
+function capRecord(record: Json): Json {
+  let size = JSON.stringify(record).length
+  while (size > MAX_SUMMARY_RECORD) {
+    const longest = Object.entries(record)
+      .filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+      .sort((a, b) => b[1].length - a[1].length)[0]
+    if (!longest || longest[1].length <= TEXT_SUFFIX.length + 20) break
+    const keep = Math.max(
+      20,
+      longest[1].length - (size - MAX_SUMMARY_RECORD) - TEXT_SUFFIX.length
+    )
+    record[longest[0]] = `${longest[1].slice(0, keep)}${TEXT_SUFFIX}`
+    size = JSON.stringify(record).length
+  }
+  return record
 }
 
 const labelOf = (value: unknown): string | undefined => {

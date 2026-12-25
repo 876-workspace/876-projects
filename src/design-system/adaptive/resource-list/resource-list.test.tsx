@@ -6,13 +6,21 @@ import {
 
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PhoneRowDefinition } from '@/components/ui/phone-list'
 
 import { ResourceList } from './resource-list'
-import { usePublishListFooter, useResourceList } from './resource-list-context'
+import { usePublishListFooter } from './resource-list-context'
+import { PhoneActionsRegistry, usePhoneActions } from '../actions/phone-actions'
 import type {
   ResourceListCopy,
   ResourceListFooterInfo,
@@ -20,11 +28,19 @@ import type {
 } from './types'
 import { clearListRestore } from './use-list-restore'
 
-const nav = vi.hoisted(() => ({ pathname: '/users', search: '' }))
+const nav = vi.hoisted(() => ({
+  pathname: '/users',
+  search: '',
+  replace: vi.fn(),
+}))
 vi.mock('next/navigation', () => ({
   usePathname: () => nav.pathname,
   useSearchParams: () => new URLSearchParams(nav.search),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: nav.replace,
+    refresh: vi.fn(),
+  }),
 }))
 
 type Row = { id: string; name: string }
@@ -88,7 +104,9 @@ function List({
           {
             id: 'users.export',
             label: 'Export',
-            icon: createActionIcon(ConsoleActionArrowDownFromLine, { 'aria-hidden': true }),
+            icon: createActionIcon(ConsoleActionArrowDownFromLine, {
+              'aria-hidden': true,
+            }),
             placement: 'secondary',
             kind: 'command',
             command: 'users.export',
@@ -102,17 +120,16 @@ function List({
         resetKey="all"
       />
       <ResourceList.Footer />
-      <SecondaryProbe />
     </ResourceList.Root>
   )
 }
 
-/** Lists the actions the Display sheet would show. */
-function SecondaryProbe() {
-  const { secondary } = useResourceList()
+/** Lists the actions published to the compact top bar. */
+function PhoneActionsProbe() {
+  const entry = usePhoneActions()
   return (
-    <div data-testid="display-actions">
-      {secondary.map((action) => action.label).join(',')}
+    <div data-testid="phone-actions">
+      {entry?.actions.map((action) => action.label).join(',')}
     </div>
   )
 }
@@ -120,6 +137,7 @@ function SecondaryProbe() {
 beforeEach(() => {
   nav.pathname = '/users'
   nav.search = ''
+  nav.replace.mockClear()
   clearListRestore()
   vi.stubGlobal(
     'IntersectionObserver',
@@ -136,7 +154,6 @@ afterEach(() => {
 })
 
 describe('ResourceList', () => {
-
   it('mounts only the phone rows on compact, with no table', async () => {
     setWidth(390)
     const load = vi.fn(async () => ({
@@ -158,18 +175,29 @@ describe('ResourceList', () => {
     expect(screen.queryByText('Rows per page')).toBeNull()
   })
 
-  it('hands secondary actions to the Display sheet on compact only', () => {
+  it('publishes secondary actions to the phone top bar on compact', () => {
     setWidth(390)
     const load = vi.fn(async () => ({
       data: { data: [], has_more: false },
       error: null,
     }))
-    render(<List load={load} />)
-    expect(screen.getByTestId('display-actions')).toHaveTextContent('Export')
+    render(
+      <PhoneActionsRegistry>
+        <List load={load} />
+        <PhoneActionsProbe />
+      </PhoneActionsRegistry>
+    )
+    expect(screen.getByTestId('phone-actions')).toHaveTextContent('Add,Export')
     cleanup()
     setWidth(1280)
-    render(<List load={load} />)
-    expect(screen.getByTestId('display-actions')).toBeEmptyDOMElement()
+    render(
+      <PhoneActionsRegistry>
+        <List load={load} />
+        <PhoneActionsProbe />
+      </PhoneActionsRegistry>
+    )
+    expect(screen.getByTestId('phone-actions')).toBeEmptyDOMElement()
+    expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument()
   })
 
   it('shows the empty state when the phone list has no rows', async () => {
@@ -204,7 +232,9 @@ describe('ResourceList', () => {
         error: null,
       })
     render(<List load={load} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Core is down.')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Core is down.'
+    )
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('User 2')).toBeInTheDocument()
   })
@@ -261,5 +291,72 @@ describe('ResourceList', () => {
     load.mockClear()
     render(<List load={load} />)
     await waitFor(() => expect(load).toHaveBeenCalledTimes(1))
+  })
+})
+
+function SearchList() {
+  return (
+    <ResourceList.Root resource="console.users" copy={copy}>
+      <ResourceList.Header title={<h1>Users</h1>}>
+        <ResourceList.Controls>
+          <ResourceList.Search
+            basePath="/users"
+            placeholder="Search users by name, email or username…"
+          />
+          <button type="button">Subbar</button>
+        </ResourceList.Controls>
+      </ResourceList.Header>
+      <input aria-label="Other field" />
+    </ResourceList.Root>
+  )
+}
+
+describe('ResourceList.Search', () => {
+  it('writes ?q= after the debounce', () => {
+    setWidth(1280)
+    vi.useFakeTimers()
+    try {
+      render(<SearchList />)
+      const input = screen.getByPlaceholderText('Search users')
+      fireEvent.change(input, { target: { value: 'ada' } })
+      expect(nav.replace).not.toHaveBeenCalled()
+      act(() => {
+        vi.advanceTimersByTime(300)
+      })
+      expect(nav.replace).toHaveBeenCalledWith('/users?q=ada')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('focuses the field on /, unless focus is in another input', async () => {
+    setWidth(1280)
+    const user = userEvent.setup()
+    render(<SearchList />)
+    const input = screen.getByPlaceholderText('Search users')
+    await user.keyboard('/')
+    expect(input).toHaveFocus()
+    expect(input).toHaveValue('')
+
+    const other = screen.getByLabelText('Other field')
+    await user.click(other)
+    await user.keyboard('/')
+    expect(other).toHaveFocus()
+    expect(other).toHaveValue('/')
+    expect(input).toHaveValue('')
+  })
+
+  it('clears the field and blurs it on Escape', async () => {
+    setWidth(1280)
+    nav.search = 'q=ada'
+    const user = userEvent.setup()
+    render(<SearchList />)
+    const input = screen.getByPlaceholderText('Search users')
+    expect(input).toHaveValue('ada')
+    await user.click(input)
+    await user.keyboard('{Escape}')
+    expect(input).toHaveValue('')
+    expect(input).not.toHaveFocus()
+    expect(nav.replace).toHaveBeenCalledWith('/users')
   })
 })

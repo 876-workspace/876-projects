@@ -18,7 +18,7 @@ export function MemberRoleActions({
   onRoleChanged,
   onRemoved,
 }: {
-  member: OrgMember
+  member: Pick<OrgMember, 'id' | 'role' | 'first_name' | 'last_name' | 'email'>
   isSelf: boolean
   onRoleChanged?: (nextRole: AssignableOrgRole) => void
   onRemoved?: () => void

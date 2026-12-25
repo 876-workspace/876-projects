@@ -5,6 +5,7 @@ import { useContext, useSyncExternalStore } from 'react'
 import { COARSE_POINTER_QUERY, STANDALONE_QUERY } from './breakpoints'
 import { EnvironmentInitialContext } from './environment-context'
 import type { DisplayMode, InputModality, PerfTier } from './types'
+import { PERF_TIERS_ENABLED } from './types'
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 
@@ -64,6 +65,7 @@ export function usePerfTier(): PerfTier {
   return useSyncExternalStore(
     subscribePerf,
     () =>
+      PERF_TIERS_ENABLED &&
       document.documentElement.getAttribute('data-perf') === 'lite'
         ? 'lite'
         : 'full',

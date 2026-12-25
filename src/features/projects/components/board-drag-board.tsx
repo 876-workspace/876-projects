@@ -1,12 +1,13 @@
 'use client'
 
 import Link from 'next/link'
-import type { Issue, IssueDisplayProperty } from '@876/projects/contracts'
+import type { Issue } from '@876/projects/contracts'
 import { formatIssuePriority } from '@876/projects/issue-state'
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 
 import { Plus } from '@/components/ui/icons'
+import { useIssueHref } from '@/features/projects/issues/issue-href'
 import { useOptimisticIssues } from '@/features/projects/issue-optimistic'
 import {
   IssueBoardCard,
@@ -43,11 +44,10 @@ export type BoardStatusOption = { key: string; label: string }
 type Props = {
   issues: Issue[]
   states: readonly BoardStatusOption[]
-  issuesHref: string
   userLabels?: Readonly<Record<string, string>>
   currentUserId?: string
   projects?: readonly { id: string; name: string }[]
-  properties?: readonly IssueDisplayProperty[]
+  properties?: readonly string[]
   showEmptyGroups?: boolean
   sharedHorizontalScroll?: boolean
   columnStateKeys?: readonly string[]
@@ -69,7 +69,6 @@ function transitionMessage(code: string, message: string): string {
 export function BoardDragBoard({
   issues: serverIssues,
   states,
-  issuesHref,
   userLabels = {},
   currentUserId,
   projects = [],
@@ -79,10 +78,11 @@ export function BoardDragBoard({
   columnStateKeys,
 }: Props) {
   const router = useRouter()
+  const hrefFor = useIssueHref()
   const commentId = useId()
   const issues = useOptimisticIssues(serverIssues)
   const visible = properties ? new Set(properties) : null
-  const shows = (property: IssueDisplayProperty) =>
+  const shows = (property: string) =>
     visible
       ? visible.has(property)
       : property === 'identifier' || property === 'assignee'
@@ -242,7 +242,6 @@ export function BoardDragBoard({
             label: state.label,
             issues: columnIssues,
           }))}
-          issuesHref={issuesHref}
           assigneeLabels={userLabels}
           renderCard={(issue) => (
             <div
@@ -253,13 +252,11 @@ export function BoardDragBoard({
             >
               <IssueBoardCard
                 issue={issue}
-                issuesHref={issuesHref}
                 assigneeLabels={userLabels}
                 properties={properties}
                 actions={
                   <IssueActionsMenu
                     issue={issue}
-                    issuesHref={issuesHref}
                     statuses={states}
                     projects={projects}
                     currentUserId={currentUserId}
@@ -344,7 +341,6 @@ export function BoardDragBoard({
                     <div className="absolute top-1.5 right-1.5">
                       <IssueActionsMenu
                         issue={issue}
-                        issuesHref={issuesHref}
                         statuses={states}
                         projects={projects}
                         currentUserId={currentUserId}
@@ -360,7 +356,7 @@ export function BoardDragBoard({
                       />
                     </div>
                     <Link
-                      href={`${issuesHref}/${issue.identifier}`}
+                      href={hrefFor(issue.identifier)}
                       className="focus-visible:outline-info text-fg text-body line-clamp-2 rounded-sm pr-7 leading-snug font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                       draggable={false}
                     >

@@ -15,7 +15,7 @@ export default function IssueActivityPage({
   searchParams,
 }: {
   params: Promise<{ issueRef: string }>
-  searchParams: Promise<{ cursor?: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   return (
     <IssueRoutePage

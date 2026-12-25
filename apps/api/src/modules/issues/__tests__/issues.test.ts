@@ -591,6 +591,53 @@ describe('issues module', () => {
     expect(txMock.updateIssue).not.toHaveBeenCalled()
   })
 
+  it('names every writing problem of an Issue in one answer', async () => {
+    const create = await request(issuesApp())
+      .post('/v1/organizations/org_test_1/issues')
+      .set('x-876-service-token', 'scoped-test-token')
+      .send({
+        title: 'P10: Apply storage migrations',
+        description: 'Run with Codex Sol high.',
+      })
+    expect(create.status).toBe(400)
+    expect(create.body.error.message).toContain('TITLE_LABEL_CODE')
+    expect(create.body.error.message).toContain('; RECORD_RUN_DETAIL')
+  })
+
+  it('refuses an Issue without a description from an agent and lets a person save one', async () => {
+    const url = '/v1/organizations/org_test_1/issues'
+    const agent = await request(issuesApp())
+      .post(url)
+      .set('x-876-service-token', 'scoped-test-token')
+      .set('x-issue-actor-type', 'agent')
+      .set('x-issue-actor-id', 'agex_1')
+      .send({ projectId: mockProjectRow.id, title: 'Customers keep list filters', typeKey: 'bug' })
+    expect(agent.status).toBe(400)
+    expect(agent.body.error).toMatchObject({
+      param: 'description',
+      message: expect.stringContaining(
+        'description: an Issue needs a description. Headings for bug: Summary, Steps to reproduce'
+      ),
+    })
+    expect(txMock.createIssue).not.toHaveBeenCalled()
+
+    repository.retrieve.mockResolvedValue(mockIssueRow)
+    const cleared = await request(issuesApp())
+      .patch(`${url}/${mockIssueRow.id}`)
+      .set('x-876-service-token', 'scoped-test-token')
+      .set('x-issue-actor-type', 'agent')
+      .set('x-issue-actor-id', 'agex_1')
+      .send({ description: '  ' })
+    expect(cleared.status).toBe(400)
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+
+    const person = await request(issuesApp())
+      .post(url)
+      .set('x-876-service-token', 'scoped-test-token')
+      .send({ projectId: mockProjectRow.id, title: 'Customers keep list filters' })
+    expect(person.status).not.toBe(400)
+  })
+
   it('returns an advisory with a created Issue that claims an outcome', async () => {
     const response = await request(issuesApp())
       .post('/v1/organizations/org_test_1/issues')
@@ -882,6 +929,7 @@ describe('issues module', () => {
       {
         projectId: mockProjectRow.id,
         title: 'Created by the Codex session',
+        description: 'Customers lose their filters after a reload.',
         creatorUserId: 'usr_spoof',
       },
       {
@@ -962,7 +1010,11 @@ describe('issues module', () => {
     const response = await requestJson(
       'POST',
       '/v1/organizations/org_test_1/issues',
-      { teamId: 'team_platform', title: 'Agent request' },
+      {
+        teamId: 'team_platform',
+        title: 'Agent request',
+        description: 'Customers lose their filters after a reload.',
+      },
       { 'x-issue-actor-type': 'agent', 'x-issue-actor-id': 'agent1' }
     )
     expect(response.status).toBe(201)
@@ -2515,7 +2567,7 @@ describe('issues module', () => {
     })
   })
 
-  it('GET /v1/organizations/:organizationId/issues rejects an invalid filter with 422', async () => {
+  it('GET /v1/organizations/:organizationId/issues rejects a filter that does not decode', async () => {
     repository.list.mockResolvedValue([])
     repository.count.mockResolvedValue(0)
 
@@ -2524,50 +2576,11 @@ describe('issues module', () => {
       '/v1/organizations/org_test_1/issues?filter=%7Bnot-json'
     )
 
-    expect(response.status).toBe(422)
+    expect(response.status).toBe(400)
     expect(response.body).toMatchObject({
-      error: { code: 'projects/invalid-issue-filter' },
+      error: { code: 'views/invalid-filter' },
     })
     expect(repository.list).not.toHaveBeenCalled()
-  })
-
-  it('maps an untranslatable filter to invalid-issue-filter instead of throwing', () => {
-    const untranslatable = {
-      v: 1 as const,
-      root: {
-        kind: 'group' as const,
-        op: 'and' as const,
-        children: [
-          {
-            kind: 'condition' as const,
-            field: 'priority' as const,
-            operator: 'before' as const,
-            value: 1700000000,
-          },
-        ],
-      },
-    }
-
-    expect(
-      service.issueFilterTranslationError('tnt_1', untranslatable)
-    ).toMatchObject({ code: 'projects/invalid-issue-filter' })
-    expect(
-      service.issueFilterTranslationError('tnt_1', {
-        v: 1 as const,
-        root: {
-          kind: 'group' as const,
-          op: 'and' as const,
-          children: [
-            {
-              kind: 'condition' as const,
-              field: 'priority',
-              operator: 'is',
-              value: 'urgent',
-            },
-          ],
-        },
-      })
-    ).toBeNull()
   })
 
   it('DELETE /v1/organizations/:organizationId/issues/:issueRef soft deletes and returns tombstone via HTTP', async () => {

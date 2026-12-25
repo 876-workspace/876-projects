@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
 import type { Project, StatusUpdate } from '@876/projects/contracts'
+import { decodeViewState, issueViews } from '@876/projects/views'
 import {
   cleanup,
   fireEvent,
@@ -40,6 +41,7 @@ vi.mock('./project-client.js', () => ({
 }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: mocks.refresh }),
+  useParams: () => ({ projectId: 'prj_1' }),
 }))
 vi.mock('@/components/ui/components/sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
@@ -273,25 +275,35 @@ describe('headline grid', () => {
   it('shows each count and links it to the Issues list for the Project', () => {
     renderOverview({ metrics: metricsOf(ALL_METRICS) })
     const grid = screen.getByLabelText('Headline numbers')
-    const open = within(grid).getByRole('link', { name: /^Open: 12/ })
-    expect(open).toHaveAttribute('href', expect.stringContaining('/issues?'))
-    expect(open.getAttribute('href')).toContain('project=prj_1')
-    const progress = within(grid).getByRole('link', { name: /^In progress: 4/ })
-    expect(progress.getAttribute('href')).toContain('status=started')
-    expect(
-      within(grid)
-        .getByRole('link', { name: /^Blocked: 3/ })
-        .getAttribute('href')
-    ).toContain('f=')
-    expect(
-      within(grid)
-        .getByRole('link', { name: /^Overdue: 2/ })
-        .getAttribute('href')
-    ).toContain('f=')
-    const done = within(grid).getByRole('link', {
-      name: /^Completed in 30 days: 10/,
+    const target = (name: RegExp) => {
+      const href = within(grid)
+        .getByRole('link', { name })
+        .getAttribute('href')!
+      const url = new URL(href, 'https://p.test')
+      expect(url.pathname).toBe('/projects/prj_1/issues')
+      return decodeViewState(url.searchParams, issueViews).state
+    }
+    const only = (condition: object) => ({
+      logic: 'and',
+      conditions: [condition],
     })
-    expect(done.getAttribute('href')).toContain('status=completed')
+    expect(target(/^Open: 12/)).toEqual({ view: 'system:active' })
+    expect(target(/^In progress: 4/)).toEqual({ view: 'system:started' })
+    expect(target(/^Completed in 30 days: 10/)).toEqual({
+      view: 'system:completed',
+    })
+    expect(target(/^Blocked: 3/)).toEqual({
+      view: 'system:active',
+      filter: only({ field: 'blocked', operator: 'is', value: true }),
+    })
+    expect(target(/^Overdue: 2/)).toEqual({
+      view: 'system:active',
+      filter: only({
+        field: 'dueDate',
+        operator: 'before',
+        value: expect.any(String),
+      }),
+    })
     expect(within(grid).getByText(/\+100% vs/)).toBeInTheDocument()
   })
 
@@ -497,6 +509,21 @@ describe('progress', () => {
       await screen.findByRole('link', { name: 'ALP-1 Fix it' })
     ).toHaveAttribute('href', '/issues/ALP-1')
     expect(mocks.drilldown).toHaveBeenCalledWith('prj_1', 'work', 'completed')
+  })
+})
+
+describe('tiles', () => {
+  it('keeps the other tiles when one fails', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderOverview({ activeIssues: null as never })
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Active work could not be loaded'
+    )
+    expect(
+      screen.getByRole('region', { name: 'Needs attention' })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('meter', { name: 'Completed' })).toBeInTheDocument()
+    vi.restoreAllMocks()
   })
 })
 

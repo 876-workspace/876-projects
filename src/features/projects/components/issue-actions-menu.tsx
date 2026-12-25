@@ -7,6 +7,7 @@ import { toast } from '@/components/ui/components/sonner'
 import { MoreHorizontalIcon } from '@/components/ui/icons'
 import { buttonVariants } from '@/design-system/primitives/button'
 import { issuesClient } from '@/lib/client'
+import { cn } from '@/lib/utils'
 
 import {
   dependencyOrderErrorMessage,
@@ -14,6 +15,8 @@ import {
   updateStatusInDependencyOrder,
   useDependencyOrderConfirm,
 } from './dependency-order-confirm.js'
+import { issueHref } from '../issues/issue-collection.js'
+import { useIssueHref } from '../issues/issue-href.js'
 import { IssueDuplicateAction } from './issue-duplicate-action.js'
 import {
   announceIssueAction,
@@ -54,12 +57,15 @@ const PRIORITIES: ReadonlyArray<{ value: IssuePriority; label: string }> = [
 
 type Props = {
   issue: Issue
-  issuesHref: string
   statuses: readonly IssueActionStatus[]
   projects?: readonly IssueActionProject[]
   currentUserId?: string
+  /** What else the list lets people do with the Issue. */
+  actions?: readonly { label: string; onSelect: () => void }[]
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  /** Open from the start and without a button: something else asked for it. */
+  opensItself?: boolean
 }
 
 /**
@@ -68,19 +74,20 @@ type Props = {
  */
 export function IssueActionsMenu({
   issue,
-  issuesHref,
   statuses,
   projects,
   currentUserId,
+  actions = [],
   open,
   onOpenChange,
+  opensItself = false,
 }: Props) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [duplicateOpen, setDuplicateOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const dependencyOrder = useDependencyOrderConfirm()
-  const href = `${issuesHref}/${issue.identifier}`
+  const href = useIssueHref()(issue.identifier)
 
   async function mutate(patch: {
     status?: string
@@ -195,11 +202,19 @@ export function IssueActionsMenu({
 
   return (
     <>
-      <DropdownMenu open={open} onOpenChange={onOpenChange}>
+      <DropdownMenu
+        open={open}
+        onOpenChange={onOpenChange}
+        defaultOpen={opensItself}
+      >
         <DropdownMenuTrigger
           ref={triggerRef}
           aria-label={`More actions for ${issue.identifier}`}
-          className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
+          className={cn(
+            buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
+            opensItself && 'pointer-events-none opacity-0'
+          )}
+          tabIndex={opensItself ? -1 : undefined}
         >
           <MoreHorizontalIcon aria-hidden="true" />
         </DropdownMenuTrigger>
@@ -211,7 +226,10 @@ export function IssueActionsMenu({
           <DropdownMenuItem
             onClick={() =>
               void copy(
-                new URL(href, window.location.origin).toString(),
+                new URL(
+                  issueHref(issue.identifier),
+                  window.location.origin
+                ).toString(),
                 'Link copied'
               )
             }
@@ -313,6 +331,11 @@ export function IssueActionsMenu({
           <DropdownMenuItem onClick={() => setDuplicateOpen(true)}>
             Mark as duplicate…
           </DropdownMenuItem>
+          {actions.map((action) => (
+            <DropdownMenuItem key={action.label} onClick={action.onSelect}>
+              {action.label}
+            </DropdownMenuItem>
+          ))}
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"

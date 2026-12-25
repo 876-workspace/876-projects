@@ -1,3 +1,9 @@
+import type { ActivityFilter } from '@876/projects/activity-kinds'
+import {
+  beforeActivity,
+  newestFirst,
+  type ActivityBound,
+} from '../../platform/activity-filter.js'
 import { prisma } from '../../db/index.js'
 
 type GoalIssueCounts = {
@@ -128,11 +134,36 @@ export async function deleteGoalComment(id: string, deletedAt: bigint) {
 
 export async function listGoalEvents(
   tenantId: string,
-  goalId: string
+  goalId: string,
+  query: {
+    kind?: ActivityFilter
+    actor?: string
+    limit?: number
+    startingAfter?: string
+  } = {}
 ) {
+  // Goal events carry no agent attribution, so none of them is an agent's.
+  if (query.kind === 'agents') return []
+  let bound: ActivityBound | null = null
+  if (query.startingAfter) {
+    bound = await prisma.goalEvent.findFirst({
+      where: { id: query.startingAfter, tenantId, goalId },
+      select: { id: true, createdAt: true },
+    })
+    if (!bound) return []
+  }
+  const comment = { type: { startsWith: 'comment-' } }
   return prisma.goalEvent.findMany({
-    where: { tenantId, goalId },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    where: {
+      tenantId,
+      goalId,
+      ...(query.actor ? { actorUserId: query.actor } : {}),
+      ...(query.kind === 'comments' ? comment : {}),
+      ...(query.kind === 'changes' ? { NOT: comment } : {}),
+      ...beforeActivity(bound),
+    },
+    orderBy: newestFirst,
+    ...(query.limit ? { take: query.limit + 1 } : {}),
   })
 }
 

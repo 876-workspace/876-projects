@@ -5,10 +5,8 @@ import type {
   GoalCustomField,
   GoalCustomFieldValue,
   GoalDetail,
-  GoalEvent,
   GoalSummary,
   GoalPlanning,
-  GoalIssueSummary,
 } from '@876/projects/contracts'
 import { formatDate } from '@/features/projects/format-date'
 import type { HeadlineMetrics } from '@/features/projects/headline-metrics'
@@ -56,6 +54,7 @@ function valueText(value: GoalCustomFieldValue['value']): string {
 export function GoalDetailView({
   goal,
   previewIssue,
+  previewCloseHref = `/goals/${encodeURIComponent(goal.id)}`,
   projectName,
   projectKey,
   summary,
@@ -65,7 +64,7 @@ export function GoalDetailView({
   nextIssues,
   childGoalRecords,
   now,
-  events,
+  activity,
   fields,
   fieldValues,
   ownerLabels,
@@ -77,16 +76,20 @@ export function GoalDetailView({
 }: {
   goal: GoalDetail
   previewIssue?: Issue | null
+  /** The goal as it was before the preview opened. */
+  previewCloseHref?: string
   projectName: string
   projectKey: string
   summary: GoalSummary | null
-  issues: readonly GoalIssueSummary[]
+  /** The section with the goal's Issues. */
+  issues?: ReactNode
   planning: GoalPlanning | null
   metrics: HeadlineMetrics
   nextIssues?: NextIssuesState
   childGoalRecords: readonly Goal[] | null
   now: number
-  events: readonly GoalEvent[]
+  /** The goal's history, already loaded and filtered. */
+  activity?: ReactNode
   fields: readonly GoalCustomField[]
   fieldValues: readonly GoalCustomFieldValue[]
   ownerLabels: Readonly<Record<string, string>>
@@ -99,13 +102,6 @@ export function GoalDetailView({
   const goalNoun = GOAL_SINGULAR
   const fieldLabels = new Map(fields.map((field) => [field.id, field.label]))
   const owner = personLabel(ownerLabels, goal.ownerUserId, 'Unassigned')
-  const directIssueCount = summary
-    ? summary.issueCount -
-      summary.childGoals.reduce(
-        (total, child) => total + child.progress.issueCount,
-        0
-      )
-    : issues.length
 
   return (
     <RecordDetail.Root className="flex min-w-0 flex-col gap-4">
@@ -169,58 +165,7 @@ export function GoalDetailView({
             <GoalChildGoalsTile childGoals={summary.childGoals} />
           ) : null}
 
-          <Section aria-labelledby="goal-issues">
-            <SectionHeader
-              id="goal-issues"
-              title={`Issues (${directIssueCount})`}
-            />
-            <Card>
-              <CardContent>
-                {issues.length === 0 ? (
-                  <p className="text-fg-muted text-small">
-                    No issues are assigned to this {goalNoun.toLowerCase()} yet.
-                  </p>
-                ) : (
-                  <ul className="divide-line divide-y">
-                    {issues.map((issue) => (
-                      <li key={issue.id} className="py-2.5">
-                        <Link
-                          href={`/goals/${encodeURIComponent(goal.id)}?issue=${encodeURIComponent(issue.identifier)}`}
-                          className="text-fg text-small font-medium hover:underline"
-                        >
-                          <span className="text-fg-muted text-caption mr-2 font-mono">
-                            {issue.identifier}
-                          </span>
-                          {issue.title}
-                        </Link>
-                        <Link
-                          href={`/issues/${encodeURIComponent(issue.identifier)}`}
-                          className="text-fg-muted text-caption ml-2 hover:underline"
-                        >
-                          Open full issue
-                        </Link>
-                        {issue.summary ? (
-                          <p className="text-fg-muted text-caption mt-1">
-                            {issue.summary}
-                          </p>
-                        ) : null}
-                        <p className="text-fg-muted text-caption mt-1">
-                          {issue.typeName ? `${issue.typeName} · ` : ''}
-                          {issue.stateName ?? issue.status}
-                          {issue.assigneeUserId
-                            ? ` · ${personLabel(ownerLabels, issue.assigneeUserId, 'Unassigned')}`
-                            : ''}
-                          {issue.subIssueCount > 0
-                            ? ` · ${issue.subIssueCount} child issues`
-                            : ''}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
-          </Section>
+          {issues}
 
           {planning &&
           (planning.sections.length > 0 || planning.exitCriteria.length > 0) ? (
@@ -306,54 +251,12 @@ export function GoalDetailView({
             </Section>
           ) : null}
 
-          <Section aria-label="Activity">
-            <SectionHeader title="Activity" />
-            <Card>
-              <CardContent>
-                {events.length === 0 ? (
-                  <p className="text-fg-muted text-small">No activity yet.</p>
-                ) : (
-                  <ol
-                    aria-label={`${goalNoun} activity`}
-                    className="border-line border-l"
-                  >
-                    {events.map((event) => (
-                      <li
-                        key={event.id}
-                        className="text-small relative pb-5 pl-5 last:pb-0"
-                      >
-                        <span className="bg-fg-muted absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span className="text-fg font-medium">
-                            {event.actorUserId
-                              ? (ownerLabels[event.actorUserId] ??
-                                event.actorUserId)
-                              : 'System'}
-                          </span>
-                          <span className="text-fg-muted">
-                            {event.type.replaceAll('-', ' ')}
-                          </span>
-                          {event.fromValue || event.toValue ? (
-                            <span className="text-fg-muted">
-                              {event.fromValue ?? '—'} → {event.toValue ?? '—'}
-                            </span>
-                          ) : null}
-                        </div>
-                        <time
-                          className="text-fg-muted text-caption mt-1 block"
-                          dateTime={new Date(
-                            event.createdAt * 1000
-                          ).toISOString()}
-                        >
-                          {formatDate(event.createdAt)}
-                        </time>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </CardContent>
-            </Card>
-          </Section>
+          {activity ? (
+            <Section aria-label="Activity">
+              <SectionHeader title="Activity" />
+              {activity}
+            </Section>
+          ) : null}
         </div>
 
         <Section aria-label={`${goalNoun} details`}>
@@ -388,14 +291,14 @@ export function GoalDetailView({
               Issue preview
             </h2>
             <Link
-              href={`/goals/${encodeURIComponent(goal.id)}`}
+              href={previewCloseHref}
               className="text-fg-muted hover:text-fg rounded px-2 py-1 text-sm"
               aria-label="Close issue preview"
             >
               Close
             </Link>
           </div>
-          {!issues.some((issue) => issue.id === previewIssue.id) ? (
+          {previewIssue.goal?.id !== goal.id ? (
             <p className="text-fg-muted mb-4 text-sm">
               This issue is not in this goal.
             </p>

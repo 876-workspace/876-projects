@@ -299,6 +299,14 @@ export function LiveScopeCard({
       >
         {titleNode}
       </h3>
+      {model.launchedBy ? (
+        <p
+          data-testid="launched-by"
+          className="text-fg-muted mt-1 min-w-0 text-xs [overflow-wrap:anywhere]"
+        >
+          Launched by {model.launchedBy}
+        </p>
+      ) : null}
 
       <div className="mt-3.5 space-y-3.5">
         {lead ? (

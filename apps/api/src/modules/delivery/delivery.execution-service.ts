@@ -1,3 +1,4 @@
+import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 import {
   canonicalExternalPullRequest,
   EXTERNAL_WORK_SOURCE_PREFIX,
@@ -49,6 +50,7 @@ import {
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import * as repository from './delivery.repository.js'
+import { closeRunsOfEndedSessionsSafely } from './delivery.run-auto-close.js'
 import { recordClientUsage } from './delivery.usage.js'
 import {
   deliveredGuidance,
@@ -57,6 +59,7 @@ import {
   snapshotJson,
 } from './delivery.brief-snapshot.js'
 import { resolveIssue } from '../issues/index.js'
+import { resolveBriefIssueId } from './delivery.brief-issue.js'
 import { resolveWorkerTask } from '../run-tasks/run-task.worker.repository.js'
 import { bindExecutionToCorrection } from '../reviews/reviews.service.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
@@ -1167,7 +1170,11 @@ export async function updateExecution(
             modelFamily: reattribution.modelFamily,
             modelDeveloperOrgKey: reattribution.modelDeveloperOrgKey,
             harnessOrgKey: reattribution.harnessOrgKey,
-            runtimeConfiguration: reattribution.runtimeConfiguration,
+            // The agent type is kept as it was at launch.
+            runtimeConfiguration: keepAgentType(
+              reattribution.runtimeConfiguration,
+              existing.runtimeConfiguration
+            ),
           }
         : {}),
       ...executionLifecycleTimestamps(
@@ -1230,8 +1237,10 @@ export async function updateExecution(
       ),
     }
   await applyUsage(tenantId, row.id, body.usage)
-  if (existing.status !== row.status && isTerminalExecutionStatus(row.status))
+  if (existing.status !== row.status && isTerminalExecutionStatus(row.status)) {
     await plans.recordEndCheckpointSafely(tenantId, [row.id])
+    await closeRunsOfEndedSessionsSafely(tenantId, [row.id])
+  }
   return { data: serializeExecution(row), error: null }
 }
 
@@ -1316,6 +1325,8 @@ export async function submitExecutionReport(
   if (row.briefId && body.reportResult) {
     await cascadeExecutionReportFinalSafely(tenantId, row.id, body.reportResult)
   }
+  if (isTerminalExecutionStatus(row.status))
+    await closeRunsOfEndedSessionsSafely(tenantId, [row.id])
   return { data: serializeExecution(row), error: null }
 }
 
@@ -1918,6 +1929,10 @@ export async function joinBriefAttempt(
       storedBrief.issuedAt !== null ? BigInt(storedBrief.issuedAt) : timestamp,
   }
 
+  const issueId =
+    (await resolveBriefIssueId(tenantId, storedBrief, run.data)) ??
+    run.data.issueId
+
   // The Issue claim shares the transaction that attaches or creates the
   // attempt, so a refused claim leaves no half-placed Brief or worker.
   const claimForBrief = (
@@ -1932,7 +1947,7 @@ export async function joinBriefAttempt(
       organizationId,
       tenantId,
       projectId: run.data.projectId,
-      issueId: run.data.issueId,
+      issueId,
       runId: run.data.id,
       executionId,
       parentExecutionId,
@@ -1966,6 +1981,7 @@ export async function joinBriefAttempt(
         id: caller.id,
         briefId: storedBrief.id,
         runId: run.data.id,
+        assignedIssueId: issueId,
         stepId: targetStepId ?? caller.stepId,
         continuationOfExecutionId,
         continuationNote:
@@ -2063,9 +2079,9 @@ export async function joinBriefAttempt(
       if (openParent) {
         parentExecutionId = openParent.id
       } else {
-        const refHarness = body.parent.nativeRef
-          .slice(0, body.parent.nativeRef.indexOf(':'))
-          .toLowerCase()
+        const refHarness = harnessCatalogKey(
+          body.parent.nativeRef.slice(0, body.parent.nativeRef.indexOf(':'))
+        )
         const { start: startAgentSession } =
           await import('../agent-sessions/agent-session.service.js')
         const parentSessionResult = await startAgentSession(organizationId, {
@@ -2127,7 +2143,7 @@ export async function joinBriefAttempt(
       id: executionId,
       tenantId,
       runId: run.data.id,
-      assignedIssueId: run.data.issueId,
+      assignedIssueId: issueId,
       stepId: targetStepId,
       briefId: storedBrief.id,
       briefSnapshot: briefSnapshot ? snapshotJson(briefSnapshot) : null,
@@ -2258,4 +2274,11 @@ export async function joinBriefAttempt(
     },
     error: null,
   }
+}
+
+/** A new runtime configuration that keeps the agent type stored at launch. */
+function keepAgentType<T>(next: T, previous: unknown): T {
+  const agentType = (previous as { agentType?: unknown } | null)?.agentType
+  if (!agentType || !next || typeof next !== 'object') return next
+  return { ...next, agentType } as T
 }

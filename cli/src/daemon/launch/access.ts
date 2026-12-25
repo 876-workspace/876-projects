@@ -35,16 +35,30 @@ export async function resolveLaunchCapabilities(
     parent.capabilities ?? ROLE_CAPABILITIES[parentRole]
   )
   const defaults = ROLE_CAPABILITIES[orchestrator ? 'orchestrator' : 'worker']
-  if (
-    !ceiling.has('execution.delegate') ||
-    (orchestrator &&
-      (parentRole !== 'orchestrator' ||
-        defaults.some((capability) => !ceiling.has(capability)))) ||
-    grants.some((capability) => !ceiling.has(capability))
-  )
-    return {
-      error: 'The launcher credential does not authorize this delegation.',
-    }
+  const refused = (reason: string) => ({
+    error: `The launcher credential does not authorize this delegation: ${reason}`,
+  })
+  if (orchestrator && parentRole !== 'orchestrator')
+    return refused(
+      'only an orchestrator may launch an orchestrator. Pass --role implementer, or launch from an orchestrator session.'
+    )
+  const missing = [
+    ...new Set(
+      [
+        'execution.delegate',
+        ...(orchestrator ? defaults : []),
+        ...grants,
+      ].filter((capability) => !ceiling.has(capability))
+    ),
+  ]
+  if (missing.length)
+    return refused(
+      `it does not hold ${missing.join(', ')}. ${
+        missing.some((capability) => grants.includes(capability))
+          ? 'Remove them from --grant, or launch'
+          : 'Launch'
+      } from a session that holds them.`
+    )
   return {
     capabilities: [
       ...new Set([

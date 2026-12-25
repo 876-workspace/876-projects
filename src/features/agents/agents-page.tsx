@@ -44,12 +44,12 @@ import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import {
-  ActiveFilterChips,
+  AppliedFilters,
   FilterField,
-  ListFilterMenu,
-  ListMenuButton,
-  type ActiveFilterChip,
-} from '@/components/patterns/list-filter-menu'
+  FilterMenu,
+  MenuButton,
+  type AppliedFilter,
+} from '@/design-system/overlays/filter-menu'
 
 export type AgentFilters = {
   state: 'live' | 'ended' | 'all'
@@ -298,14 +298,13 @@ export function AgentsPage({
     setDetail(null)
     setFilters({ state: 'live', harness: '', projectId: '' })
   }
-  const activeChips: ActiveFilterChip[] = []
+  const activeChips: AppliedFilter[] = []
   if (filters.state !== 'live') {
     activeChips.push({
       id: 'state',
       field: 'State',
       value: filters.state === 'ended' ? 'Ended' : 'All',
       onRemove: () => update('state', 'live'),
-      removeLabel: 'Remove state filter',
     })
   }
   if (filters.harness.trim()) {
@@ -314,7 +313,6 @@ export function AgentsPage({
       field: 'Harness',
       value: filters.harness.trim(),
       onRemove: () => update('harness', ''),
-      removeLabel: 'Remove harness filter',
     })
   }
   if (filters.projectId.trim()) {
@@ -323,14 +321,12 @@ export function AgentsPage({
       field: 'Project',
       value: filters.projectId.trim(),
       onRemove: () => update('projectId', ''),
-      removeLabel: 'Remove project filter',
     })
   }
 
   const controls = (
     <>
-      <ListFilterMenu
-        label="Filter"
+      <FilterMenu
         activeCount={activeChips.length}
         onClear={activeChips.length > 0 ? clearFilters : undefined}
       >
@@ -362,9 +358,9 @@ export function AgentsPage({
             />
           </FilterField>
         ))}
-      </ListFilterMenu>
+      </FilterMenu>
 
-      <ListMenuButton label="Display" contentClassName="w-64">
+      <MenuButton label="Display" contentClassName="w-64">
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
             <span className="text-fg-muted text-caption font-medium">
@@ -400,13 +396,13 @@ export function AgentsPage({
             Group by machine
           </button>
         </div>
-      </ListMenuButton>
+      </MenuButton>
     </>
   )
 
   const chipRow =
     activeChips.length > 0 ? (
-      <ActiveFilterChips chips={activeChips} onClearAll={clearFilters} />
+      <AppliedFilters filters={activeChips} onClearAll={clearFilters} />
     ) : undefined
 
   const handoffGroup = (

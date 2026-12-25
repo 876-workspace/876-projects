@@ -21,6 +21,7 @@ import type { ExecutionNotice, ListNoticesQuery } from '@876/projects/notices'
 import { resolveCatalogModel } from '../ai-catalog/index.js'
 import { resolveForProject } from '../preferences/index.js'
 import type { DelegationCallerPrincipal } from './delivery.managed-delegation-service.js'
+import { UNPLANNED_ACTOR_ID } from './delivery.lifecycle.js'
 import * as repository from './delivery.repository.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
 
@@ -51,6 +52,19 @@ export function buildChildSubject(params: {
     return `${harness}/${model} worker on Brief ${briefKey} (${taskId})`
   }
   return `${harness}/${model} worker (${taskId})`
+}
+
+type NoticeIssue = { identifier: string; creatorActorId: string | null }
+
+/** The Issue a worker was on; the no-Issue bucket is not one. */
+function noticeIssueKey(execution: {
+  assignedIssue?: NoticeIssue | null
+  run?: { issue?: NoticeIssue | null } | null
+}): string | null {
+  const issue = [execution.assignedIssue, execution.run?.issue].find(
+    (entry) => entry && entry.creatorActorId !== UNPLANNED_ACTOR_ID
+  )
+  return issue?.identifier ?? null
 }
 
 export function buildRouteSubject(scopeKey: string): string {
@@ -215,6 +229,8 @@ export async function produceChildExitedNotice(params: {
     canonicalModelKey?: string | null
     runtimeBinding?: { harness?: string | null; model?: string | null } | null
     brief?: { key: string } | null
+    assignedIssue?: NoticeIssue | null
+    run?: { issue?: NoticeIssue | null } | null
   }
   status: 'exited' | 'startup_failed' | 'cancelled' | 'lost'
   endClass?: EndClass
@@ -286,7 +302,16 @@ export async function produceChildExitedNotice(params: {
     }
   }
 
-  const summary = params.endNotice
+  const issueKey = noticeIssueKey(params.execution)
+  const briefKey = params.execution.brief?.key ?? params.execution.briefId
+  const work = [
+    issueKey ? `issue: ${issueKey}` : '',
+    briefKey ? `brief: ${briefKey}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  // The Issue and Brief go under the daemon's parseable first line.
+  const [head = '', ...rest] = params.endNotice
     ? params.endNotice
         .split('\n')
         .map((line) =>
@@ -295,9 +320,15 @@ export async function produceChildExitedNotice(params: {
             ? `evidence: ${sanitizeHarnessRefusal(line.slice('evidence: '.length))}`
             : sanitizeActivityText(line, 600)
         )
+    : []
+  const summary = params.endNotice
+    ? [head, ...(work && head?.startsWith('876-ended:') ? [work] : []), ...rest]
         .join('\n')
         .slice(0, 2000)
-    : `${subject}: ${text}`.slice(0, 300)
+    : `${subject}${issueKey ? `, Issue ${issueKey}` : ''}: ${text}`.slice(
+        0,
+        300
+      )
   const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
 
   return repository.createExecutionNotice({
@@ -384,6 +415,8 @@ export async function produceChildLostNotice(params: {
     canonicalModelKey?: string | null
     runtimeBinding?: { harness?: string | null; model?: string | null } | null
     brief?: { key: string } | null
+    assignedIssue?: NoticeIssue | null
+    run?: { issue?: NoticeIssue | null } | null
   }
   recoveryReportId: string
   minutes?: number
@@ -407,7 +440,9 @@ export async function produceChildLostNotice(params: {
 
   const minutes = params.minutes ?? 10
   const text = `stopped responding ${minutes} min ago and is marked lost. Recovery report ${params.recoveryReportId}. Inspect the working tree, then restart with eight76 restart --execution ${params.execution.id}.`
-  const summary = `${subject}: ${text}`.slice(0, 300)
+  const issueKey = noticeIssueKey(params.execution)
+  const summary =
+    `${subject}${issueKey ? `, Issue ${issueKey}` : ''}: ${text}`.slice(0, 300)
   const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
 
   return repository.createExecutionNotice(
@@ -449,6 +484,8 @@ export async function produceChildReportNotice(params: {
     summary?: string | null
     title?: string | null
   }
+  /** The report replaces an earlier final one. */
+  updated?: boolean
   timestamp?: bigint
   txClient?: Prisma.TransactionClient
 }): Promise<repository.ExecutionNoticeRow | null> {
@@ -468,7 +505,10 @@ export async function produceChildReportNotice(params: {
   })
 
   const reportSummary = params.report.summary || params.report.title || ''
-  const text = `filed a ${params.report.status} report ${params.report.id}: ${reportSummary}`
+  const filed = params.updated
+    ? 'updated its final report'
+    : `filed a ${params.report.status} report`
+  const text = `${filed} ${params.report.id}: ${reportSummary}`
   const summary = `${subject}: ${text}`.slice(0, 300)
   const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
 

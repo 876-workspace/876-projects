@@ -4,11 +4,11 @@ import type { AiDeliveryReportQuery } from '@/types/reporting'
 import { aiDeliveryExportHref } from '../report-query.js'
 import { CsvExportLink } from './csv-export-link.js'
 import {
-  ActiveFilterChips,
+  AppliedFilters,
   FilterField,
-  ListFilterMenu,
-  type ActiveFilterChip,
-} from '@/components/patterns/list-filter-menu'
+  FilterMenu,
+  type AppliedFilter,
+} from '@/design-system/overlays/filter-menu'
 import { Callout } from '@/design-system/data/callout'
 import { PageTitle } from '@/design-system/layout/page'
 import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
@@ -67,14 +67,13 @@ export async function AiDeliveryFilters({
     ? result.data.data.find((project) => project.id === period.projectId)
     : undefined
 
-  const chips: ActiveFilterChip[] = period.projectId
+  const chips: AppliedFilter[] = period.projectId
     ? [
         {
           id: 'projectId',
           field: 'Project',
           value: selectedProject?.name ?? 'Selected project',
           removeHref: clearHref,
-          removeLabel: 'Remove project filter',
         },
       ]
     : []
@@ -88,8 +87,7 @@ export async function AiDeliveryFilters({
       <PageHeader.Controls>
         {
         <>
-          <ListFilterMenu
-            label="Filter"
+          <FilterMenu
             activeCount={chips.length}
             clearHref={chips.length > 0 ? clearHref : undefined}
           >
@@ -124,14 +122,14 @@ export async function AiDeliveryFilters({
                 </Button>
               </div>
             </form>
-          </ListFilterMenu>
+          </FilterMenu>
           {periodNav}
           {overviewExport}
         </>
       }
         {
         chips.length > 0 ? (
-          <ActiveFilterChips chips={chips} clearHref={clearHref} />
+          <AppliedFilters filters={chips} clearHref={clearHref} />
         ) : undefined
       }
       </PageHeader.Controls>

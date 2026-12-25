@@ -9,11 +9,13 @@ import {
   requireProjectAccessByMethod,
   requireProjectAccessVia,
 } from '../software/project-access.js'
+import { viewOr } from '../list-views/resource-list.js'
 import * as tenants from '../tenants/index.js'
 import * as baselinesController from './baselines.controller.js'
 import * as baselinesRepository from './baselines.repository.js'
 import * as dependenciesController from './project-dependencies.controller.js'
 import * as ganttController from './gantt.controller.js'
+import { projectList } from './project-view.js'
 import * as controller from './projects.controller.js'
 import { createProjectTeamsRouter } from '../teams/project-teams.routes.js'
 import { createProjectCollaboratorsRouter } from '../teams/project-collaborators.routes.js'
@@ -40,8 +42,22 @@ export function createProjectsRouter(): Router {
       permission: 'projects.view',
     }),
     attachOrganizationProjectScope(),
-    controller.list
+    viewOr(projectList.list, controller.list)
   )
+  for (const [path, handler] of [
+    ['/counts', projectList.counts],
+    ['/view-fields', projectList.viewFields],
+  ] as const)
+    router.get(
+      path,
+      requireInternalKeyOrSession({
+        operatorRead: true,
+        module: 'projects',
+        permission: 'projects.view',
+      }),
+      attachOrganizationProjectScope(),
+      handler
+    )
   router.use('/:projectId/teams', createProjectTeamsRouter())
   router.use('/:projectId/collaborators', createProjectCollaboratorsRouter())
   router.post(
@@ -102,24 +118,6 @@ export function createProjectsRouter(): Router {
     }),
     requireProjectAccess('read'),
     controller.retrieveLogo
-  )
-  router.get(
-    '/:projectId/runs',
-    requireInternalKeyOrSession({
-      module: 'delivery',
-      permission: 'projects.view',
-    }),
-    requireProjectAccess('read'),
-    controller.runsRollup
-  )
-  router.get(
-    '/:projectId/verification',
-    requireInternalKeyOrSession({
-      module: 'delivery',
-      permission: 'projects.view',
-    }),
-    requireProjectAccess('read'),
-    controller.verificationRollup
   )
   router.get(
     '/:projectId/progress',

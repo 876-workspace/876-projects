@@ -11,6 +11,7 @@ const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   'projects/issue-intake-form-not-found': 404,
   'projects/issue-intake-request-conflict': 409,
   'projects/label-group-conflict': 409,
+  'projects/list-view-conflict': 409,
   'projects/label-archived': 409,
   'projects/label-group-invalid': 422,
   'projects/label-name-taken': 409,

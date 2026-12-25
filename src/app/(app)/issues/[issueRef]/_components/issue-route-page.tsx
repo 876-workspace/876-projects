@@ -1,3 +1,5 @@
+import { parseActivityParams } from '@/features/activity/activity-params'
+import { readIssueCollection } from '@/features/projects/issues/issue-collection'
 import { canAccess, canAccessModule } from '@/lib/auth/access-context'
 import {
   requireAppAccess,
@@ -16,7 +18,7 @@ export async function IssueRoutePage({
 }: {
   params: Promise<{ issueRef: string }>
   section: IssuePageSection
-  searchParams?: Promise<{ cursor?: string; collection?: string | string[] }>
+  searchParams?: Promise<Record<string, string | string[] | undefined>>
 }) {
   const access = await requireAppAccess({
     module: 'issues',
@@ -48,8 +50,8 @@ export async function IssueRoutePage({
       }
       issueRef={issueRef}
       section={section}
-      activityCursor={query?.cursor}
-      collection={typeof query?.collection === 'string' ? query.collection : undefined}
+      activity={parseActivityParams(query ?? {})}
+      collection={readIssueCollection(query ?? {})}
     />
   )
 }

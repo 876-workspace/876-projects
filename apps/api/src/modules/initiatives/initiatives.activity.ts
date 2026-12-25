@@ -1,22 +1,7 @@
+import type { InitiativeEventType } from '@876/projects/activity-kinds'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { generateId } from '../../platform/ids.js'
 import type { ProjectActor } from '../projects/project-activity.js'
-
-export const INITIATIVE_EVENT_TYPES = [
-  'created',
-  'status_changed',
-  'health_changed',
-  'owner_changed',
-  'lead_team_changed',
-  'dates_changed',
-  'project_attached',
-  'project_detached',
-  'parent_changed',
-  'update_published',
-  'archived',
-  'restored',
-] as const
-export type InitiativeEventType = (typeof INITIATIVE_EVENT_TYPES)[number]
 
 export type InitiativeEvent = {
   type: InitiativeEventType

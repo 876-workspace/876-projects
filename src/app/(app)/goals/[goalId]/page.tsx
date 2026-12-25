@@ -15,7 +15,7 @@ import { Skeleton } from '@/design-system/data/skeleton'
 
 type Props = {
   params: Promise<{ goalId: string }>
-  searchParams: Promise<{ issue?: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
 export async function generateMetadata({
@@ -32,7 +32,7 @@ export default async function GoalDetailPage({ params, searchParams }: Props) {
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()
-  const [{ goalId }, { issue }] = await Promise.all([params, searchParams])
+  const [{ goalId }, search] = await Promise.all([params, searchParams])
 
   return (
     <Page>
@@ -48,7 +48,7 @@ export default async function GoalDetailPage({ params, searchParams }: Props) {
           <GoalDetailData
             orgId={orgId}
             goalId={goalId}
-            issueRef={issue}
+            searchParams={search}
             currentUserId={access.subject.userId}
             canEdit={canAccess(access, 'projects.edit')}
             canCreate={canAccess(access, 'projects.create')}

@@ -1,4 +1,7 @@
-export { createTeamsRouter } from './teams.routes.js'
+export {
+  createTeamsRouter,
+  createWorkspaceUsersRouter,
+} from './teams.routes.js'
 export { createProjectTeamsRouter } from './project-teams.routes.js'
 export {
   canReadTeamIssue,
@@ -12,9 +15,15 @@ export {
   listMyWorkTeamScope,
   isActiveTemplateTeamMember,
   canShareProjectSourceWithTemplateScope,
+  listTriageEnabledTeams,
   TeamOperationError,
 } from './teams.service.js'
-export { resolveTeamContext, teamContext, teamEndpoint } from './teams.controller.js'
+export {
+  loadTeamContext,
+  resolveTeamContext,
+  teamContext,
+  teamEndpoint,
+} from './teams.controller.js'
 export {
   importProjectTeamMembership,
   listTeamAccessModes,

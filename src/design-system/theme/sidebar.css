@@ -50,4 +50,49 @@
       0 1px 2px rgb(0 0 0 / 0.22),
       0 2px 6px rgb(0 0 0 / 0.1);
   }
+
+  /* The rail is a glass card inset from the window edge. */
+  [data-slot='sidebar'] {
+    height: calc(100svh - 16px);
+    margin: 8px 0 8px 8px;
+    border-radius: 18px;
+    background: var(--console-raised);
+    box-shadow:
+      0 0 0 0.5px var(--console-border),
+      0 1px 2px rgb(16 24 40 / 0.04),
+      0 8px 24px rgb(16 24 40 / 0.06);
+  }
+
+  :root:not(.dark) [data-slot='sidebar'] {
+    background: color-mix(in oklab, white 55%, transparent);
+    backdrop-filter: blur(20px) saturate(1.4);
+  }
+
+  /* The collapse button has no ring on the card. */
+  [data-slot='sidebar-header'] button[aria-label$=' sidebar'] {
+    border-color: transparent;
+  }
+
+  /* Each row's icon takes a colour in turn. */
+  [data-slot='sidebar'] .ds-nav-item svg {
+    color: var(--tile, var(--console-slate));
+  }
+  [data-slot='sidebar'] .ds-nav-item:nth-child(6n + 1) {
+    --tile: var(--console-blue);
+  }
+  [data-slot='sidebar'] .ds-nav-item:nth-child(6n + 2) {
+    --tile: var(--console-violet);
+  }
+  [data-slot='sidebar'] .ds-nav-item:nth-child(6n + 3) {
+    --tile: var(--console-green);
+  }
+  [data-slot='sidebar'] .ds-nav-item:nth-child(6n + 4) {
+    --tile: var(--console-amber);
+  }
+  [data-slot='sidebar'] .ds-nav-item:nth-child(6n + 5) {
+    --tile: var(--console-pink);
+  }
+  [data-slot='sidebar'] .ds-nav-item:nth-child(6n) {
+    --tile: var(--console-teal);
+  }
 }

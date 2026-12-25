@@ -12,6 +12,7 @@ import {
   ArrowUpTrayIcon,
   ArrowsPointingInIcon,
   AtSymbolIcon,
+  Bars2Icon,
   Bars3BottomLeftIcon,
   Bars3BottomRightIcon,
   Bars3Icon,
@@ -109,7 +110,22 @@ import {
   PhotoIcon,
   PlayCircleIcon,
   FunnelIcon,
+  ArrowDownCircleIcon,
+  ArrowLeftStartOnRectangleIcon,
+  ArrowRightEndOnRectangleIcon,
+  ArrowsRightLeftIcon,
+  ArrowUpCircleIcon,
+  ArrowUturnLeftIcon,
+  BanknotesIcon,
+  CubeIcon,
+  MinusCircleIcon,
+  NoSymbolIcon,
+  PaperAirplaneIcon,
+  ReceiptRefundIcon,
+  Square3Stack3DIcon,
+  UserMinusIcon,
 } from '@heroicons/react/24/outline'
+import { StarIcon as StarOutlineIcon } from '@heroicons/react/24/outline'
 import { StarIcon } from '@heroicons/react/24/solid'
 
 export type IconComponent = React.ForwardRefExoticComponent<
@@ -120,6 +136,22 @@ export type IconComponent = React.ForwardRefExoticComponent<
 >
 
 export {
+  BoltIcon,
+  PencilSquareIcon,
+  ArrowDownCircleIcon,
+  ArrowLeftStartOnRectangleIcon,
+  ArrowRightEndOnRectangleIcon,
+  ArrowsRightLeftIcon,
+  ArrowUpCircleIcon,
+  ArrowUturnLeftIcon,
+  BanknotesIcon,
+  CubeIcon,
+  MinusCircleIcon,
+  NoSymbolIcon,
+  PaperAirplaneIcon,
+  ReceiptRefundIcon,
+  Square3Stack3DIcon,
+  UserMinusIcon,
   ArchiveBoxIcon,
   ArrowLeftIcon,
   ArrowPathIcon,
@@ -254,6 +286,7 @@ export const Fingerprint = FingerPrintIcon
 export const Flag = FlagIcon
 export const Folder = FolderIcon
 export const FolderPlus = FolderPlusIcon
+export const GripVertical = Bars2Icon
 export const Footprints = MapIcon
 export const GitCommitVertical = CodeBracketIcon
 export const Globe = GlobeAltIcon
@@ -303,6 +336,7 @@ export const StickyNote = ClipboardDocumentIcon
 export const Strikethrough = StrikethroughIcon
 export const Underline = UnderlineIcon
 export const Star = StarIcon
+export const StarOutline = StarOutlineIcon
 export const Sun = SunIcon
 export const SunMoon = SunIcon
 export const Terminal = CommandLineIcon

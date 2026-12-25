@@ -5,6 +5,10 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import type { PersonalTheme } from '@876/projects/preferences'
 import { useTheme, type Theme } from '@/components/ui/components/theme'
+import {
+  forgetPageBackground,
+  savePageBackground,
+} from '@/components/ui/lib/page-background'
 import { request } from '@/lib/client/request'
 import { personalThemeColors } from '@/lib/personalization/theme-colors'
 
@@ -70,6 +74,14 @@ export function PersonalThemeBridge({
     setPersonalThemeScope({ theme: mode, select })
     return () => setPersonalThemeScope(null)
   }, [mode, select, setPersonalThemeScope])
+
+  // Left for the next load's first paint. From here the theme class decides the
+  // background, so the one painted before the stylesheet is taken off.
+  useEffect(() => {
+    if (mode) savePageBackground(mode)
+    else forgetPageBackground()
+    document.documentElement.style.background = ''
+  }, [mode])
 
   const accent = choice.value.mode === 'custom' ? choice.value.accent : null
   useEffect(() => {

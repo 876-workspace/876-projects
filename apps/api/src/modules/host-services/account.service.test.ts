@@ -29,7 +29,10 @@ beforeEach(() => {
     identity: {
       ...providers.identity,
       appSlug: '876-projects',
-      createHostAccountClient: () => ({ appMemberships: { me: { retrieve } } }),
+      createHostAccountClient: () => ({
+        appMemberships: { me: { retrieve } },
+        appAccess: { start: vi.fn() },
+      }),
     },
     entitlements: { ...providers.entitlements, resolveModules },
   })

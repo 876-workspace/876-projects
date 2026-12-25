@@ -571,7 +571,7 @@ function UnreadPageKindsLine({
 export function DailyReviewView({
   review,
   canMaintain,
-  basePath = '/review',
+  basePath = '/review/daily',
   projectFilter = null,
 }: {
   review: DailyReview

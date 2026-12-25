@@ -1,4 +1,5 @@
 import { scopesOverlap } from '@876/projects/path-claims'
+import { agentSessionState, type RuntimeStatus } from '@876/projects/contracts'
 import type {
   AcknowledgeExecutionRequest,
   ClaimExecutionRequest,
@@ -315,12 +316,19 @@ export async function postExecutionRequest(
       id: true,
       runId: true,
       assignedIssueId: true,
+      parentExecutionId: true,
+      launchedByExecutionId: true,
       run: { select: { issueId: true } },
     },
   })
   const runId = execution?.runId ?? run.id
   const issueId =
     execution?.assignedIssueId ?? execution?.run.issueId ?? run.issueId
+  // The Execution's parent wins over the caller's, which a move can leave
+  // behind. A session at the top level queues under itself.
+  const parentExecutionId =
+    execution?.parentExecutionId ??
+    (execution?.launchedByExecutionId ? execution.id : input.parentExecutionId)
   const spec: RequestSpec = {
     after: input.after,
     join: input.join ?? false,
@@ -336,7 +344,7 @@ export async function postExecutionRequest(
         id: generateId('dispatchItem'),
         tenantId,
         runId,
-        parentExecutionId: input.parentExecutionId,
+        parentExecutionId,
         issueId,
         taskId: input.key,
         briefId: input.briefId,
@@ -361,7 +369,7 @@ export async function postExecutionRequest(
     },
     data: {
       state: 'requested',
-      parentExecutionId: input.parentExecutionId,
+      parentExecutionId,
       issueId,
       spec: spec as unknown as Prisma.InputJsonObject,
       machineId: input.machineId,
@@ -1446,6 +1454,7 @@ export async function executionBoard(
       select: {
         id: true,
         parentExecutionId: true,
+        launchedByExecutionId: true,
         runId: true,
         assignedIssueId: true,
         harnessKey: true,
@@ -1572,6 +1581,8 @@ export async function executionBoard(
         for (const request of requests) {
           if (!(HOLDING_STATES as readonly string[]).includes(request.state))
             continue
+          // An independent orchestrator's own request is not one of its workers.
+          if (request.orchestratorId === request.key) continue
           const set =
             runningWorkerIdsByOrch.get(request.orchestratorId) ??
             new Set<string>()
@@ -1712,7 +1723,9 @@ export async function executionBoard(
             executionId: exec.id,
             ...(exec.parentExecutionId
               ? { parentExecutionId: exec.parentExecutionId }
-              : {}),
+              : exec.launchedByExecutionId
+                ? { launchedByExecutionId: exec.launchedByExecutionId }
+                : {}),
             runId: exec.runId,
             issueId,
             issueIdentifier,
@@ -1741,21 +1754,71 @@ export async function executionBoard(
       startedAt: true,
       lastHeartbeatAt: true,
       issue: { select: { identifier: true, creatorActorId: true } },
+      execution: {
+        select: {
+          launchedByExecutionId: true,
+          startedAt: true,
+          createdAt: true,
+          lastServerActivityAt: true,
+          run: { select: { status: true } },
+          runtimeBinding: {
+            select: {
+              runtimeStatus: true,
+              heartbeatAt: true,
+              runtimeUpdatedAt: true,
+              authority: true,
+            },
+          },
+        },
+      },
     },
     orderBy: [{ startedAt: 'asc' }, { id: 'asc' }],
   })
-  const claims: ExecutionBoardClaim[] = liveClaims.map((claim) => ({
-    issueIdentifier:
-      (claim.issue as { creatorActorId?: string | null }).creatorActorId ===
-      UNPLANNED_ACTOR_ID
-        ? null
-        : claim.issue.identifier,
-    executionId: claim.executionId,
-    ownerUserId: claim.ownerUserId,
-    ownerName: claim.ownerName,
-    claimedAt: Number(claim.startedAt),
-    expiresAt: null,
-  }))
+  const iso = (value: bigint | null) =>
+    value === null ? null : new Date(Number(value) * 1000).toISOString()
+  const claims: ExecutionBoardClaim[] = liveClaims.map((claim) => {
+    const execution = claim.execution
+    const binding = execution.runtimeBinding
+    const heartbeat = binding?.heartbeatAt ?? binding?.runtimeUpdatedAt ?? null
+    const effectiveHeartbeat =
+      binding &&
+      binding.authority !== 'projects' &&
+      ['starting', 'connected', 'running'].includes(binding.runtimeStatus)
+        ? latestOf(heartbeat, execution.lastServerActivityAt)
+        : heartbeat
+    const state = TERMINAL_RUN_STATUSES.includes(execution.run.status)
+      ? 'ended'
+      : agentSessionState(
+          {
+            endedAt: null,
+            startedAt: iso(execution.startedAt ?? execution.createdAt)!,
+            lastActivityAt: iso(execution.lastServerActivityAt),
+            process: binding
+              ? {
+                  status: binding.runtimeStatus as RuntimeStatus,
+                  heartbeatAt: iso(effectiveHeartbeat),
+                }
+              : null,
+          },
+          now * 1000
+        )
+    return {
+      issueIdentifier:
+        claim.issue.creatorActorId === UNPLANNED_ACTOR_ID
+          ? null
+          : claim.issue.identifier,
+      executionId: claim.executionId,
+      ...(execution.launchedByExecutionId
+        ? { launchedByExecutionId: execution.launchedByExecutionId }
+        : {}),
+      ownerUserId: claim.ownerUserId,
+      ownerName: claim.ownerName,
+      state: state === 'active' ? 'running' : state,
+      ageSeconds: Math.max(0, now - Number(claim.startedAt)),
+      claimedAt: Number(claim.startedAt),
+      expiresAt: null,
+    }
+  })
   const nameByUser = new Map<string, string>()
   const ownerByExecution = new Map<
     string,

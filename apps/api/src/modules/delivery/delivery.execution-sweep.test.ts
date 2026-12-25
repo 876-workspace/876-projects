@@ -3,6 +3,7 @@ import type { Prisma } from '../../db/generated/prisma/client.js'
 import {
   ORPHAN_SILENCE_SECONDS,
   endClosedRunExecutions,
+  endNeverStartedExecutions,
   endOrphanExecutions,
   endSessionDescendants,
 } from './delivery.execution-sweep.js'
@@ -118,6 +119,30 @@ describe('execution sweep', () => {
     const { client, update } = tx([])
     expect(await endSessionDescendants(client, 'tenant', 5_000n, 'orch')).toEqual([])
     expect(update).not.toHaveBeenCalled()
+  })
+
+  it('cancels a day-old queued execution unless a machine still holds it (PROJ-351)', async () => {
+    const { client, findMany, update } = tx(['abandoned', 'requested', 'commanded'])
+    const requests = vi.fn().mockResolvedValue([{ taskId: 'requested' }])
+    const commands = vi.fn().mockResolvedValue([{ executionId: 'commanded' }])
+    Object.assign(client, {
+      runDispatchItem: { findMany: requests },
+      daemonCommand: { findMany: commands },
+    })
+
+    const ended = await endNeverStartedExecutions(client, 'tenant', 100_000n)
+
+    expect(ended).toEqual(['abandoned'])
+    expect(findMany.mock.calls[0]![0].where).toMatchObject({
+      status: 'queued',
+      createdAt: { lte: 100_000n - 86_400n },
+    })
+    expect(update.mock.calls[0]![0].data).toMatchObject({
+      status: 'cancelled',
+      sessionOutcome: 'cancelled',
+      reportSummary: 'Never started.',
+      terminationReason: 'canceled: never started',
+    })
   })
 
   it('ends an execution nothing owns after 15 minutes as lost, with no report', async () => {

@@ -1,16 +1,14 @@
+'use client'
+
 import { formatDay } from '@/features/finance/format-money'
 import type { ImportJob } from '@/features/platform/types'
-
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/design-system/data/card'
+import { CompleteList } from '@/features/lists/complete-list'
+import { RecordName } from '@/features/lists/list-cells'
+import type { ListLoadError } from '@/design-system/adaptive/resource-list/types'
+import { completeColumns } from '@/design-system/data/complete-table'
 import { Badge } from '@/design-system/primitives/badge'
 
-export const IMPORT_JOB_SOURCE_LABELS: Record<ImportJob['source'], string> = {
+const SOURCE_LABELS: Record<ImportJob['source'], string> = {
   csv: 'CSV',
   'jira-csv': 'Jira CSV',
   'jira-json': 'Jira JSON',
@@ -19,7 +17,7 @@ export const IMPORT_JOB_SOURCE_LABELS: Record<ImportJob['source'], string> = {
   'zoho-csv': 'Zoho CSV',
 }
 
-export const IMPORT_JOB_STATUS_LABELS: Record<ImportJob['status'], string> = {
+const STATUS_LABELS: Record<ImportJob['status'], string> = {
   previewing: 'Previewing',
   ready: 'Ready',
   committing: 'Committing',
@@ -33,58 +31,107 @@ function statusTone(status: ImportJob['status']) {
   return 'neutral' as const
 }
 
-/** Projects-owned import job list. */
+const jobHref = ({ id }: ImportJob) =>
+  `/settings/imports/${encodeURIComponent(id)}`
+
+const Status = ({ job }: { job: ImportJob }) => (
+  <Badge variant="dot" tone={statusTone(job.status)}>
+    {STATUS_LABELS[job.status]}
+  </Badge>
+)
+
+const COLUMNS = completeColumns<ImportJob>([
+  {
+    id: 'source',
+    label: 'Import',
+    value: (row) => SOURCE_LABELS[row.source],
+    cell: (row) => (
+      <RecordName
+        name={SOURCE_LABELS[row.source]}
+        href={jobHref(row)}
+        detail={row.id}
+      />
+    ),
+  },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (row) => STATUS_LABELS[row.status],
+    cell: (row) => <Status job={row} />,
+  },
+  {
+    id: 'rows',
+    label: 'Rows',
+    align: 'right',
+    value: (row) => row.rowCount,
+    cell: (row) => row.rowCount,
+  },
+  {
+    id: 'errors',
+    label: 'Errors',
+    align: 'right',
+    value: (row) => row.errorCount,
+    cell: (row) => row.errorCount,
+  },
+  {
+    id: 'imported',
+    label: 'Imported',
+    align: 'right',
+    value: (row) => row.importedCount,
+    cell: (row) => row.importedCount,
+  },
+  {
+    id: 'created',
+    label: 'Created',
+    value: (row) => row.createdAt,
+    cell: (row) => formatDay(row.createdAt),
+  },
+])
+
+const PHONE_ROW = {
+  label: (row: ImportJob) => `Open ${SOURCE_LABELS[row.source]} import`,
+  primary: (row: ImportJob) => SOURCE_LABELS[row.source],
+  secondary: (row: ImportJob) => [
+    `${row.rowCount} rows`,
+    `${row.errorCount} errors`,
+    `${row.importedCount} imported`,
+    formatDay(row.createdAt),
+  ],
+  meta: (row: ImportJob) => <Status job={row} />,
+}
+
+const COPY = {
+  section: 'Import jobs',
+  noun: 'jobs',
+  empty: { title: 'No import jobs yet' },
+  noResults: { title: 'No jobs match' },
+  error: { title: 'Import jobs could not be loaded' },
+}
+
+const SEARCH = {
+  placeholder: 'Search jobs…',
+  text: (row: ImportJob) =>
+    `${SOURCE_LABELS[row.source]} ${STATUS_LABELS[row.status]} ${row.id}`,
+}
+
+/** The imports that have run or are waiting. */
 export function ProjectsImportJobList({
   jobs,
+  error,
 }: {
   jobs: readonly ImportJob[]
+  error?: ListLoadError | null
 }) {
-  if (jobs.length === 0) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Jobs</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-fg-muted text-small py-12 text-center">
-            No import jobs yet
-          </p>
-        </CardContent>
-      </Card>
-    )
-  }
-
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Jobs</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ul data-slot="import-job-list" className="flex flex-col">
-          {jobs.map((job) => (
-            <li key={job.id} className="border-line border-b py-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-fg text-small font-medium">
-                  {IMPORT_JOB_SOURCE_LABELS[job.source]}
-                </span>
-                <Badge variant="dot" tone={statusTone(job.status)}>
-                  {IMPORT_JOB_STATUS_LABELS[job.status]}
-                </Badge>
-              </div>
-              <p className="text-fg-muted text-caption mt-2 tabular-nums">
-                {job.rowCount} rows · {job.errorCount} errors ·{' '}
-                {job.importedCount} imported
-              </p>
-              <p className="text-fg-muted text-caption mt-1">
-                Created {formatDay(job.createdAt)}
-              </p>
-            </li>
-          ))}
-        </ul>
-      </CardContent>
-      <CardFooter className="text-fg-muted text-caption border-t">
-        {`${jobs.length} jobs in this view`}
-      </CardFooter>
-    </Card>
+    <CompleteList
+      resource="projects.imports"
+      copy={COPY}
+      rows={jobs}
+      columns={COLUMNS}
+      phoneRow={PHONE_ROW}
+      href={jobHref}
+      search={SEARCH}
+      error={error}
+    />
   )
 }

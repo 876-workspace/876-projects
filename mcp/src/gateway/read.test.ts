@@ -742,3 +742,34 @@ describe('projects_read', () => {
     ).toEqual(['ms_3'])
   })
 })
+
+it('returns a long Brief body in parts that add up to the whole', async () => {
+  const g = await gateway()
+  const body = Array.from({ length: 1200 }, (_, i) => `line ${i} `.padEnd(60, '.')).join('\n')
+  vi.spyOn(g.operator.delivery.briefs, 'retrieve').mockResolvedValue({
+    data: {
+      kind: 'implementation', object: 'projects.brief', id: 'impbrf_1', tenantId: 'tnt_1',
+      runId: 'imprun_1', stepId: null, key: 'long', title: 'Long', bodyMarkdown: body,
+      objective: null, status: 'ready', scopePaths: [], forbiddenPaths: [],
+      recommendedCapability: null, position: 0, size: null, dataLevel: null,
+      parentBriefId: null, parentSections: [], createdAt: 1, updatedAt: 1,
+    },
+    error: null,
+  })
+  let joined = ''
+  let cursor: string | undefined
+  let calls = 0
+  do {
+    const result = await g.client.callTool({
+      name: 'projects_read',
+      arguments: { resource: 'brief', refs: ['impbrf_1'], view: 'detail', ...(cursor ? { cursor } : {}) },
+    })
+    const data = result.structuredContent as { brief: { bodyMarkdown: string }; nextCursor?: string }
+    expect(data.brief.bodyMarkdown.length).toBeLessThanOrEqual(30_000)
+    joined += data.brief.bodyMarkdown
+    cursor = data.nextCursor
+    calls++
+  } while (cursor && calls < 5)
+  expect(calls).toBe(3)
+  expect(joined).toBe(body)
+})

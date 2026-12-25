@@ -342,16 +342,15 @@ describe('PhoneShell', () => {
     expect(screen.queryByTestId('usage')).toBeNull()
   })
 
-  it('opens the account sheet from More', async () => {
+  it('shows the account rows and sign out in More', async () => {
     renderShell('/', { chrome: CHROME })
-    const { user, more } = await openMore()
+    const { more } = await openMore()
 
-    await user.click(within(more).getByRole('button', { name: 'Open account' }))
-
+    expect(within(more).getByText('Alex Example')).toBeVisible()
     expect(
-      await screen.findByRole('dialog', { name: 'Alex Example' })
-    ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible()
+      within(more).getByRole('link', { name: 'Install app' })
+    ).toHaveAttribute('href', '/install')
+    expect(within(more).getByRole('button', { name: 'Sign out' })).toBeVisible()
   })
 
   it('searches destinations and navigates on select', async () => {

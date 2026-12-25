@@ -134,7 +134,7 @@ describe('resolveLaunchCapabilities', () => {
     expect(
       await resolveLaunchCapabilities(api as never, 'exec', false)
     ).toEqual({
-      error: 'The launcher credential does not authorize this delegation.',
+      error: expect.stringContaining('it does not hold execution.delegate'),
     })
   })
 })

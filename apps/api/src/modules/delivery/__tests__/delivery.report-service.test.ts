@@ -26,6 +26,10 @@ const mocks = vi.hoisted(() => ({
     deriveExecutionAdmission: vi.fn(),
   },
 }))
+const notice = vi.hoisted(() => vi.fn())
+vi.mock('../delivery.notice-service.js', () => ({
+  produceChildReportNotice: notice,
+}))
 vi.mock('../delivery.report-repository.js', () => mocks.reports)
 vi.mock('../delivery.repository.js', () => mocks.delivery)
 vi.mock('../delivery.admission.service.js', () => mocks.admission)
@@ -120,6 +124,9 @@ beforeEach(() => {
     ),
     source: vi.fn(
       async (ref) => rows.find((row) => row.sourceRef === ref) ?? null
+    ),
+    currentFinal: vi.fn(
+      async () => rows.findLast((row) => row.status === 'final') ?? null
     ),
     hasReports: vi.fn(async () => rows.length > 0),
     create: vi.fn(async (data) => {
@@ -431,6 +438,37 @@ describe('execution report domain', () => {
       expect(store.run.status).toBe(status)
     }
   )
+
+  it('files one report and one notice for the same final report sent again', async () => {
+    store.execution.parentExecutionId = 'agex_parent'
+    const final = { status: 'final', result: 'completed', summary: 'Done' }
+    const first = await create({ ...final, sourceRef: 'report:1' })
+    await create(final)
+    // How a worker refiled: a new source ref that replaces the first report.
+    const again = await create({
+      ...final,
+      sourceRef: 'report:2',
+      supersedesReportId: first.data!.id,
+    })
+    expect(again.data?.id).toBe(first.data!.id)
+    expect(rows).toHaveLength(1)
+    expect(notice).toHaveBeenCalledTimes(1)
+    expect(notice.mock.calls[0]![0]).toMatchObject({ updated: false })
+  })
+
+  it('replaces the earlier final report when the content changed', async () => {
+    store.execution.parentExecutionId = 'agex_parent'
+    await create({ status: 'final', result: 'completed' })
+    await create({
+      status: 'final',
+      result: 'completed',
+      bodyMarkdown: 'Corrected',
+    })
+    expect(rows.map((row) => row.status)).toEqual(['superseded', 'final'])
+    expect(rows[1]!.supersedesReportId).toBe(rows[0]!.id)
+    expect(notice).toHaveBeenCalledTimes(2)
+    expect(notice.mock.calls[1]![0]).toMatchObject({ updated: true })
+  })
 
   it('supersedes earlier reports without deleting or overwriting their content', async () => {
     rows.push(report({ status: 'final', result: 'failed' }))

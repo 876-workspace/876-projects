@@ -1,5 +1,6 @@
 import { assignIssueStructure } from '../issues/index.js'
 import { prisma } from '../../db/index.js'
+import { deriveCycleProgress } from './cycles.serializers.js'
 
 export async function listCycles(
   tenantId: string,
@@ -108,19 +109,7 @@ export async function cycleProgress(tenantId: string, cycleId: string, startsAt:
       select: { fromValue: true, toValue: true },
     }),
   ])
-  const startedRows = rows.filter((row) => row.workflowState.category === 'started')
-  const completedRows = rows.filter((row) => row.workflowState.category === 'completed')
-  const sum = (items: typeof rows) => items.reduce((total, row) => total + (row.estimate ?? 0), 0)
-  return {
-    total: rows.length,
-    started: startedRows.length,
-    completed: completedRows.length,
-    estimatePoints: sum(rows),
-    startedEstimatePoints: sum(startedRows),
-    completedEstimatePoints: sum(completedRows),
-    scopeAdded: changes.filter((event) => event.toValue === cycleId && event.fromValue !== cycleId).length,
-    scopeRemoved: changes.filter((event) => event.fromValue === cycleId && event.toValue !== cycleId).length,
-  }
+  return deriveCycleProgress(cycleId, rows, changes)
 }
 
 export async function cycleThroughput(

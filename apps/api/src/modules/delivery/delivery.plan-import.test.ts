@@ -2492,6 +2492,56 @@ describe('delivery.plan-import', () => {
     expect(mocks.repositoryReleasePlan).not.toHaveBeenCalled()
   })
 
+  it('17d. unpins the planning Run before writing, when the next Run adopted the Plan (PROJ-870)', async () => {
+    const planningRun = {
+      id: 'imprun_done',
+      status: 'completed',
+      issueId: 'iss_1',
+      planId: 'plan_done',
+    }
+    const nextRun = {
+      id: 'imprun_next',
+      status: 'implementing',
+      issueId: 'iss_1',
+      planId: 'plan_done',
+      planRevisionId: 'rev_1',
+    }
+    mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
+      id: 'plan_done',
+      status: 'draft',
+      updatedAt: 1000n,
+    })
+    mocks.repositoryRetrieveProjectRunBySourceRef.mockResolvedValue(planningRun)
+    mocks.repositoryFindRunByPlan.mockResolvedValue(nextRun)
+    mocks.repositoryFindCompletedRunForPlan.mockResolvedValue(planningRun)
+    mocks.repositoryRetrieveRun.mockResolvedValue(planningRun)
+    mocks.repositoryRunDeliveredWork.mockResolvedValue(false)
+    mocks.repositoryListRunsByIssue.mockResolvedValue([nextRun])
+    mocks.planPhasesListPhases.mockResolvedValue(ok([]))
+    mocks.plansRetrieve.mockResolvedValue(
+      ok({ page: { body: 'Old body', currentRevisionId: 'rev_1' } })
+    )
+    // The Plan repository refuses every write while a completed Run pins it.
+    mocks.plansUpdate.mockImplementation(async () =>
+      mocks.repositoryReleasePlan.mock.calls.length
+        ? ok({ page: { currentRevisionId: 'rev_2' } })
+        : { data: null, error: { code: 'plan/completed' } }
+    )
+    mocks.deliveryUpdateRun.mockResolvedValue(ok(nextRun))
+
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'planned-then-adopted',
+      files: [{ path: 'plan.md', content: '# Adopted plan\n\nNew body.' }],
+    })
+
+    expect(result.error).toBeNull()
+    expect(mocks.deliveryUpdateRun).toHaveBeenCalledWith(
+      orgId,
+      'imprun_next',
+      expect.objectContaining({ planRevisionId: 'rev_2' })
+    )
+  })
+
   it('18. returns plan/completed BEFORE plan or document writes when only the runSourceRef match is completed', async () => {
     mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
       id: 'plan_active_row',
@@ -2952,6 +3002,116 @@ describe('delivery.plan-import', () => {
     }
   })
 
+  const projectGoals = [
+    { id: 'ms_alpha', key: 'agent-repairs', name: 'Agent and fleet repairs' },
+    { id: 'ms_beta', key: 'console-standard', name: 'Console standard' },
+    { id: 'ms_gamma', key: 'billing-exports', name: 'Billing exports' },
+    { id: 'ms_delta', key: 'phone-layout', name: 'Phone layout' },
+  ]
+
+  const importWithGoal = (goal: string | object, dryRun = false) =>
+    importPlanningFolder(orgId, projectId, {
+      folder: 'goal-lookup',
+      dryRun,
+      files: [
+        { path: 'plan.md', content: '# Goal lookup\n\nBody.' },
+        { path: 'manifest.json', content: JSON.stringify({ goal }) },
+      ],
+    })
+
+  it.each([
+    ['ID', 'ms_beta'],
+    ['key', 'console-standard'],
+    ['name', 'Console standard'],
+  ])('uses the Goal matched by %s', async (_by, goal) => {
+    mockFresh()
+    mocks.workStructureListGoals.mockResolvedValue(ok(projectGoals))
+
+    const result = await importWithGoal(goal)
+
+    expect(result.error).toBeNull()
+    expect(result.data?.goalId).toBe('ms_beta')
+    expect(mocks.workStructureCreateGoal).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a key', 'console-standards', 'console-standards', false],
+    ['a key in a dry run', 'console-standards', 'console-standards', true],
+    [
+      'a name in the form of a key',
+      { name: 'console-standards' },
+      'console-standards',
+      false,
+    ],
+    ['a key without a name', { key: 'Console_V2' }, 'Console_V2', false],
+    ['a Goal ID', 'ms_missing', 'ms_missing', false],
+  ])(
+    'refuses %s that no Goal matches and writes nothing',
+    async (_case, goal, value, dryRun) => {
+      mockFresh()
+      mocks.workStructureListGoals.mockResolvedValue(ok(projectGoals))
+
+      const result = await importWithGoal(goal, dryRun)
+
+      expect(result.data).toBeNull()
+      expect(result.error?.code).toBe('projects/goal-not-found')
+      expect(result.error?.message).toContain(`Goal "${value}" was not found`)
+      expect(result.error?.message).toContain('plain-language name')
+      expect(mocks.workStructureListGoals).toHaveBeenCalledWith(
+        orgId,
+        projectId
+      )
+      for (const write of [
+        mocks.workStructureCreateGoal,
+        mocks.issuesCreate,
+        mocks.issuesUpdate,
+        mocks.plansCreate,
+        mocks.documentCreate,
+        mocks.deliveryCreateRun,
+      ])
+        expect(write).not.toHaveBeenCalled()
+    }
+  )
+
+  it('names the three closest Goals when a Goal key is not found', async () => {
+    mockFresh()
+    mocks.workStructureListGoals.mockResolvedValue(
+      ok([...projectGoals].reverse())
+    )
+
+    const result = await importWithGoal('console-standards')
+
+    expect(result.error?.message).toContain(
+      'console-standard (Console standard)'
+    )
+    const closest = result.error?.details?.closestGoals as { key: string }[]
+    expect(closest).toHaveLength(3)
+    expect(closest[0]).toEqual({
+      key: 'console-standard',
+      name: 'Console standard',
+    })
+  })
+
+  it.each([
+    ['without a key', 'Storage access', 'storage-access'],
+    ['with a key', { key: 'storage', name: 'Storage access' }, 'storage'],
+  ])(
+    'creates a Goal from a plain-language name %s',
+    async (_case, goal, key) => {
+      mockFresh()
+      mocks.workStructureListGoals.mockResolvedValue(ok(projectGoals))
+
+      const result = await importWithGoal(goal)
+
+      expect(result.error).toBeNull()
+      expect(mocks.workStructureCreateGoal).toHaveBeenCalledWith(orgId, {
+        projectId,
+        key,
+        name: 'Storage access',
+      })
+    }
+  )
+
   it('22. D04: never moves an Issue off a different Goal and reports a warning instead; input goal overrides parsed Goal', async () => {
     mockFresh()
     mocks.workStructureListGoals.mockResolvedValue(
@@ -3202,7 +3362,7 @@ describe('delivery.plan-import', () => {
         {
           path: 'plan.md',
           content:
-            '# Active Header Plan\n\n**Goal:** ship-it · **Status:** active\n\n## Summary\nBody.',
+            '# Active Header Plan\n\n**Goal:** Ship it · **Status:** active\n\n## Summary\nBody.',
         },
       ],
     })

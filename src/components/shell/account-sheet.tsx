@@ -11,6 +11,7 @@ import {
 import type { OrgSwitcherOrg } from '@/components/ui/components/org-switcher'
 import type { SidebarUserMenuUser } from '@/components/ui/components/sidebar-user-menu'
 import { clearLastUsageSummaries } from '@/features/usage/last-usage-summary'
+import { forgetPageBackground } from '@/components/ui/lib/page-background'
 import { request } from '@/lib/client/request'
 
 import { Overlay } from '@/design-system/adaptive/overlay/overlay'
@@ -40,9 +41,200 @@ export function accountCenterUrl(): string | null {
   return origin ? `${origin.replace(/\/$/, '')}${ACCOUNT_CENTER_PATH}` : null
 }
 
+/** Signing out and switching workspace, shared by the sheet and More. */
+function useAccountActions(currentOrgId: string | undefined) {
+  const [pending, setPending] = useState(false)
+  const [switchingOrgId, setSwitchingOrgId] = useState<string | null>(null)
+
+  async function signOut() {
+    if (pending) return
+    setPending(true)
+    try {
+      await request<unknown>('/api/auth/logout', { method: 'POST' })
+      clearLastUsageSummaries()
+      forgetPageBackground()
+      window.location.assign('/login')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function selectOrg(orgId: string) {
+    if (orgId === currentOrgId || switchingOrgId) return
+    setSwitchingOrgId(orgId)
+    try {
+      const result = await request<{ ok: boolean }>('/api/auth/switch-org', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ organizationId: orgId }),
+      })
+      if (result.error) {
+        console.error('[projects.switch_org.failed]', result.error)
+        return
+      }
+      window.location.assign('/')
+    } finally {
+      setSwitchingOrgId(null)
+    }
+  }
+
+  return { pending, switchingOrgId, signOut, selectOrg }
+}
+
+/** The workspace row, the workspaces to switch to, and Create workspace. */
+function WorkspaceRows({
+  currentOrg,
+  orgs,
+  showOrgSwitcher,
+  switchingOrgId,
+  onSelect,
+  onNavigate,
+}: {
+  currentOrg?: OrgSwitcherOrg
+  orgs: OrgSwitcherOrg[]
+  showOrgSwitcher: boolean
+  switchingOrgId: string | null
+  onSelect: (orgId: string) => void
+  onNavigate: () => void
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const canSwitch = showOrgSwitcher && orgs.length > 1
+  return (
+    <>
+      {currentOrg ? (
+        <GroupedListRow
+          icon={<DestinationTile destination="organization" />}
+          title="Organization"
+          value={currentOrg.name ?? 'Organization'}
+          chevron={canSwitch}
+          onClick={canSwitch ? () => setExpanded((open) => !open) : undefined}
+        />
+      ) : null}
+      {canSwitch && expanded
+        ? orgs.map((org) => {
+            const isCurrent = org.id === currentOrg?.id
+            return (
+              <GroupedListRow
+                key={org.id}
+                title={org.name ?? 'Organization'}
+                value={
+                  switchingOrgId === org.id
+                    ? 'Switching…'
+                    : isCurrent
+                      ? 'Current'
+                      : undefined
+                }
+                current={isCurrent}
+                disabled={Boolean(switchingOrgId)}
+                chevron={false}
+                onClick={() => onSelect(org.id)}
+              />
+            )
+          })
+        : null}
+      {showOrgSwitcher ? (
+        <GroupedListRow
+          title="Create workspace"
+          href="/workspaces/new"
+          onClick={onNavigate}
+        />
+      ) : null}
+    </>
+  )
+}
+
+function InstallRow({ onNavigate }: { onNavigate: () => void }) {
+  return (
+    <GroupedListRow
+      icon={<DestinationTile destination="install" />}
+      title="Install app"
+      href="/install"
+      onClick={onNavigate}
+    />
+  )
+}
+
+function AppRows({
+  apps,
+  onNavigate,
+}: {
+  apps: AppSwitcherApp[]
+  onNavigate: () => void
+}) {
+  return apps.map((app) => (
+    <GroupedListRow
+      key={app.url}
+      icon={<DestinationTile destination="apps" />}
+      title={app.name}
+      value={app.current ? 'Current' : undefined}
+      href={app.url}
+      current={app.current}
+      onClick={onNavigate}
+    />
+  ))
+}
+
+function SignOutRow({
+  pending,
+  onSignOut,
+}: {
+  pending: boolean
+  onSignOut: () => void
+}) {
+  return (
+    <GroupedListRow
+      title={pending ? 'Signing out…' : 'Sign out'}
+      destructive
+      disabled={pending}
+      onClick={onSignOut}
+    />
+  )
+}
+
 /**
- * The phone's account sheet, opened from the More sheet's account row or the
- * Settings index account card (Console D05): full height, an accent-tinted
+ * The account rows of the More sheet: the workspace, Install app and the other
+ * apps the caller can open. Notifications is already one of More's places.
+ */
+export function MoreAccountRows({
+  currentOrg,
+  orgs = [],
+  apps = [],
+  showOrgSwitcher = false,
+  showAppSwitcher = false,
+  onNavigate,
+}: {
+  currentOrg?: OrgSwitcherOrg
+  orgs?: OrgSwitcherOrg[]
+  apps?: AppSwitcherApp[]
+  showOrgSwitcher?: boolean
+  showAppSwitcher?: boolean
+  onNavigate: () => void
+}) {
+  const { switchingOrgId, selectOrg } = useAccountActions(currentOrg?.id)
+  return (
+    <>
+      <WorkspaceRows
+        currentOrg={currentOrg}
+        orgs={orgs}
+        showOrgSwitcher={showOrgSwitcher}
+        switchingOrgId={switchingOrgId}
+        onSelect={(orgId) => void selectOrg(orgId)}
+        onNavigate={onNavigate}
+      />
+      <InstallRow onNavigate={onNavigate} />
+      {showAppSwitcher ? <AppRows apps={apps} onNavigate={onNavigate} /> : null}
+    </>
+  )
+}
+
+export function MoreSignOutRow() {
+  const { pending, signOut } = useAccountActions(undefined)
+  return <SignOutRow pending={pending} onSignOut={() => void signOut()} />
+}
+
+/**
+ * The phone's account sheet, opened from the Settings index account card
+ * (Console D05): full height, an accent-tinted
  * header with a large avatar, name, email, and Edit profile pill; then
  * Appearance (Light / Dark / System), Organization, Notifications, Install
  * app, and optional Switch app; then Sign out centred alone in pink.
@@ -75,49 +267,17 @@ export function AccountSheet({
   /** Called when a row navigates away, so the host can close itself too. */
   onNavigate?: () => void
 }) {
-  const [pending, setPending] = useState(false)
-  const [switchingOrgId, setSwitchingOrgId] = useState<string | null>(null)
-  const [orgsExpanded, setOrgsExpanded] = useState(false)
+  const { pending, switchingOrgId, signOut, selectOrg } = useAccountActions(
+    currentOrg?.id
+  )
   const profileUrl = accountCenterUrl()
   const initials = getInitials(user.name, user.email)
-
-  async function signOut() {
-    if (pending) return
-    setPending(true)
-    try {
-      await request<unknown>('/api/auth/logout', { method: 'POST' })
-      clearLastUsageSummaries()
-      window.location.assign('/login')
-    } finally {
-      setPending(false)
-    }
-  }
-
-  async function selectOrg(orgId: string) {
-    if (orgId === currentOrg?.id || switchingOrgId) return
-    setSwitchingOrgId(orgId)
-    try {
-      const result = await request<{ ok: boolean }>('/api/auth/switch-org', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ organizationId: orgId }),
-      })
-      if (result.error) {
-        console.error('[projects.switch_org.failed]', result.error)
-        return
-      }
-      window.location.assign('/')
-    } finally {
-      setSwitchingOrgId(null)
-    }
-  }
 
   const follow = () => {
     onOpenChange(false)
     onNavigate?.()
   }
 
-  const canSwitchOrgs = showOrgSwitcher && orgs.length > 1
   const canSwitchApps = showAppSwitcher && apps.length > 0
 
   return (
@@ -129,10 +289,7 @@ export function AccountSheet({
       presentationOverride={{ medium: 'sheet', expanded: 'sheet' }}
       detents={[1]}
       open={open}
-      onOpenChange={(next) => {
-        onOpenChange(next)
-        if (!next) setOrgsExpanded(false)
-      }}
+      onOpenChange={onOpenChange}
       title={user.name || user.email}
     >
       <header
@@ -171,48 +328,14 @@ export function AccountSheet({
         ) : null}
 
         <GroupedListSection>
-          {currentOrg ? (
-            <GroupedListRow
-              icon={<DestinationTile destination="organization" />}
-              title="Organization"
-              value={currentOrg.name ?? 'Organization'}
-              chevron={canSwitchOrgs}
-              onClick={
-                canSwitchOrgs
-                  ? () => setOrgsExpanded((expanded) => !expanded)
-                  : undefined
-              }
-            />
-          ) : null}
-          {canSwitchOrgs && orgsExpanded
-            ? orgs.map((org) => {
-                const isCurrent = org.id === currentOrg?.id
-                return (
-                  <GroupedListRow
-                    key={org.id}
-                    title={org.name ?? 'Organization'}
-                    value={
-                      switchingOrgId === org.id
-                        ? 'Switching…'
-                        : isCurrent
-                          ? 'Current'
-                          : undefined
-                    }
-                    current={isCurrent}
-                    disabled={Boolean(switchingOrgId)}
-                    chevron={false}
-                    onClick={() => void selectOrg(org.id)}
-                  />
-                )
-              })
-            : null}
-          {showOrgSwitcher ? (
-            <GroupedListRow
-              title="Create workspace"
-              href="/workspaces/new"
-              onClick={follow}
-            />
-          ) : null}
+          <WorkspaceRows
+            currentOrg={currentOrg}
+            orgs={orgs}
+            showOrgSwitcher={showOrgSwitcher}
+            switchingOrgId={switchingOrgId}
+            onSelect={(orgId) => void selectOrg(orgId)}
+            onNavigate={follow}
+          />
           <GroupedListRow
             icon={<DestinationTile destination="notifications" />}
             title="Notifications"
@@ -223,37 +346,17 @@ export function AccountSheet({
             }
             onClick={follow}
           />
-          <GroupedListRow
-            icon={<DestinationTile destination="install" />}
-            title="Install app"
-            href="/install"
-            onClick={follow}
-          />
+          <InstallRow onNavigate={follow} />
         </GroupedListSection>
 
         {canSwitchApps ? (
           <GroupedListSection label="Apps">
-            {apps.map((app) => (
-              <GroupedListRow
-                key={app.url}
-                icon={<DestinationTile destination="apps" />}
-                title={app.name}
-                value={app.current ? 'Current' : undefined}
-                href={app.url}
-                current={app.current}
-                onClick={follow}
-              />
-            ))}
+            <AppRows apps={apps} onNavigate={follow} />
           </GroupedListSection>
         ) : null}
 
         <GroupedListSection>
-          <GroupedListRow
-            title={pending ? 'Signing out…' : 'Sign out'}
-            destructive
-            disabled={pending}
-            onClick={() => void signOut()}
-          />
+          <SignOutRow pending={pending} onSignOut={() => void signOut()} />
         </GroupedListSection>
       </GroupedList>
     </Overlay>

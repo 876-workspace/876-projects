@@ -13,3 +13,4 @@ export {
   isNotificationEnabled,
   type SerializedNotificationPreferences,
 } from './notification-preferences.service.js'
+export { countUnreadNotifications } from './automation.controller.js'

@@ -61,6 +61,7 @@ function makeSession(overrides: Partial<AgentSession> = {}): AgentSession {
       model: { value: 'gpt-6.2-sol', source: 'observed' },
       reasoningEffort: { value: null, source: null },
       role: 'worker',
+      typeName: null,
     },
     runtime: {
       provider: 'local',

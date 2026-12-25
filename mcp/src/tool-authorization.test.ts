@@ -40,7 +40,7 @@ describe('registered tool authority', () => {
       })
     try {
       const result = await callOperation(registry, 'access_request.create', {
-        issueId: 'PROJ-1',
+        issue: 'PROJ-1',
         capability: 'issue.read',
         reason: 'Need context',
       })
@@ -66,7 +66,7 @@ describe('registered tool authority', () => {
       })
     try {
       const result = await callOperation(registry, 'access_request.create', {
-        issueId: 'PROJ-1',
+        issue: 'PROJ-1',
         capability: 'run.read',
         reason: 'Need Run context',
       })
@@ -91,7 +91,7 @@ describe('registered tool authority', () => {
     vi.spyOn(Date, 'now').mockReturnValue(principal.expiresAt * 1000)
     try {
       const result = await callOperation(registry, 'access_request.create', {
-        issueId: 'PROJ-1',
+        issue: 'PROJ-1',
         capability: 'issue.read',
         reason: 'Need context',
       })

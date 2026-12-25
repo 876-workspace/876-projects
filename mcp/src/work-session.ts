@@ -9,10 +9,8 @@ import {
 } from '@876/projects/agent-lineage'
 import { nativeSessionIdFromEnv } from '@876/projects/agent-session-state'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
-import {
-  defaultProcessIO,
-  harnessKey,
-} from './client-identity.js'
+import { harnessRefKey } from '@876/projects/agent-lineage'
+import { defaultProcessIO } from './client-identity.js'
 import type { Config } from './config.js'
 
 export type ClientInfo = {
@@ -175,7 +173,9 @@ function followsPidEntry(config: Config, env: NodeJS.ProcessEnv): boolean {
   )
     return false
   const client = requestClientInfo()?.name ?? initializedClientName
-  return (client ? harnessKey(client) : harnessFromEnv(env)) === 'claude-code'
+  return (
+    (client ? harnessRefKey(client) : harnessFromEnv(env)) === 'claude-code'
+  )
 }
 
 async function readClaudePidEntry(homeDir: string): Promise<PidEntry | null> {

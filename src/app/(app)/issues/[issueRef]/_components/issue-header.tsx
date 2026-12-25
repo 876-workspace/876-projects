@@ -1,3 +1,4 @@
+import { issueHref } from '@/features/projects/issues/issue-collection'
 import Link from 'next/link'
 import type { Issue } from '@876/projects/contracts'
 import { formatIssuePriority } from '@876/projects/issue-state'
@@ -61,7 +62,7 @@ export function IssueHeader({
         subtitle={issue.identifier}
         back={{
           href: issuesHref,
-          label: issuesHref === '/issues' ? 'Issues' : 'Back',
+          label: issuesHref.startsWith('/issues') ? 'Issues' : 'Back',
         }}
         status={
           issue.state?.name
@@ -99,7 +100,7 @@ export function IssueHeader({
           parentIssue ? (
             <Link
               key="parent"
-              href={`${issuesHref}/${encodeURIComponent(parentIssue.identifier)}`}
+              href={issueHref(parentIssue.identifier)}
               className="text-fg-muted max-w-[28ch] truncate hover:underline"
             >
               Parent <span className="font-mono">{parentIssue.identifier}</span>

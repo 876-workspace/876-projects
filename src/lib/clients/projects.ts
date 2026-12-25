@@ -152,6 +152,9 @@ export const projects = {
   get resourcePins() {
     return getServiceClient().resourcePins
   },
+  get listViews() {
+    return getServiceClient().listViews
+  },
   get savedViews() {
     return getServiceClient().savedViews
   },
@@ -163,6 +166,9 @@ export const projects = {
   },
   get knowledge() {
     return getServiceClient().knowledge
+  },
+  get dashboardLayouts() {
+    return getServiceClient().dashboardLayouts
   },
   get homeDashboard() {
     return getServiceClient().homeDashboard
@@ -184,6 +190,9 @@ export const projects = {
   },
   get preferences() {
     return getServiceClient().preferences
+  },
+  get appFrame() {
+    return getServiceClient().appFrame
   },
   get reviews() {
     return getServiceClient().reviews

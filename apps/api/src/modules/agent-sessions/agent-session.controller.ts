@@ -8,6 +8,7 @@ import {
 } from '../../http/session-auth.js'
 import {
   getRequestProjectAccessScope,
+  isEffectiveAdmin,
   isPlainService,
   resolveProjectActor,
   resolveProjectScope,
@@ -21,11 +22,13 @@ import {
   pathIndex,
 } from '../issue-claims/issue-claim.api.js'
 import * as service from './agent-session.service.js'
+import { live as liveView } from './agent-session.live.js'
 import {
   startSchema,
   updateSchema,
   endSchema,
   listSchema,
+  liveSchema,
   paramsSchema,
   retrieveSchema,
 } from './agent-session.schemas.js'
@@ -78,6 +81,27 @@ export async function list(req: Request, res: Response) {
     )
   )
 }
+export async function live(req: Request, res: Response) {
+  const params = parseRequestInput(organizationSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const query = parseRequestInput(liveSchema, req.query, { rootParam: 'query' })
+  if (query.error !== null) return sendProjectsResult(res, query)
+  const scope = getRequestProjectAccessScope(res)
+  return sendProjectsResult(
+    res,
+    await liveView(
+      params.data.organizationId,
+      {
+        userId: getActorUserId(req, res),
+        admin: isEffectiveAdmin(await resolveProjectActor(req, res)),
+      },
+      { scope: query.data.scope, machineId: query.data.machine },
+      scope && !scope.unrestricted ? scope.readableIds : undefined
+    )
+  )
+}
 export async function retrieve(req: Request, res: Response) {
   const params = parseRequestInput(paramsSchema, req.params, {
     rootParam: 'params',
@@ -110,9 +134,9 @@ export async function retrieve(req: Request, res: Response) {
  */
 function knownRevisions(req: Request): ReadonlySet<string> {
   return new Set(
-    [
-      ...(req.get('if-none-match') ?? '').matchAll(/(?:W\/)?"([^"]*)"/g),
-    ].map((match) => match[1]!)
+    [...(req.get('if-none-match') ?? '').matchAll(/(?:W\/)?"([^"]*)"/g)].map(
+      (match) => match[1]!
+    )
   )
 }
 
@@ -171,7 +195,8 @@ export async function update(req: Request, res: Response) {
       }),
     })
   const hasTaskIssue = Boolean(body.data.tasks?.some((task) => task.issueId))
-  if (!hasPlacement && !hasTaskIssue)
+  // A new parent may be on another project, whose write access is checked too.
+  if (!hasPlacement && !hasTaskIssue && !body.data.parentId)
     return sendProjectsResult(
       res,
       await service.update(
@@ -191,20 +216,20 @@ export async function update(req: Request, res: Response) {
       isDelegated
         ? { createdByUserId }
         : {
-          actorUserId: getActorUserId(req, res),
-          createdByUserId,
-          canWriteProject: async (projectId) => {
-            const actor = await resolveProjectActor(req, res)
-            if (isPlainService(actor)) return !actor.operatorRead
-            const access = await resolveProjectScope(
-              params.data.organizationId,
-              projectId,
-              actor,
-              'write'
-            )
-            return access.error === null
-          },
-        }
+            actorUserId: getActorUserId(req, res),
+            createdByUserId,
+            canWriteProject: async (projectId) => {
+              const actor = await resolveProjectActor(req, res)
+              if (isPlainService(actor)) return !actor.operatorRead
+              const access = await resolveProjectScope(
+                params.data.organizationId,
+                projectId,
+                actor,
+                'write'
+              )
+              return access.error === null
+            },
+          }
     )
   )
 }

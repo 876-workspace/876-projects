@@ -23,7 +23,6 @@ import {
   rebindSource,
   syncKnowledgeSources,
 } from '../glossary/glossary.sync.js'
-import * as portfolio from '../projects/project-portfolio.service.js'
 import * as projectsService from '../projects/projects.service.js'
 import type { KnowledgeActor } from './knowledge.actor.js'
 import * as parts from './knowledge.parts.js'
@@ -703,7 +702,7 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         ).data?.reviewedByUserId
       ).toBe('user-1')
 
-      // Glossary terms and private-project exclusion across projects.list, portfolio, and glossary.listTerms.
+      // Glossary terms and private-project exclusion across projects.list and glossary.listTerms.
       const pubTerm = await glossary.createTerm(person, a.org, {
         project: a.project,
         term: 'Invoice',
@@ -739,14 +738,6 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       expect(outsiderProjects.data?.items.map((p) => p.id)).not.toContain(
         privateProject
       )
-      const outsiderPortfolio = await portfolio.listPortfolioProjects(
-        a.org,
-        undefined,
-        { actor: outsider }
-      )
-      expect(
-        outsiderPortfolio.data?.items.map((p) => p.project.id)
-      ).not.toContain(privateProject)
 
       // KnowledgeSource visibility and viewer write denial.
       const pubSource = await glossary.upsertSource(person, a.org, {

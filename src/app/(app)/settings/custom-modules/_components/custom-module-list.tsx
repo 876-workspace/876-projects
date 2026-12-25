@@ -1,118 +1,121 @@
-import Link from 'next/link'
+'use client'
+
+import { useMemo } from 'react'
 
 import { formatDay } from '@/features/finance/format-money'
 import type { CustomModule } from '@/features/custom-modules/types'
+import { CompleteList } from '@/features/lists/complete-list'
+import { RecordName } from '@/features/lists/list-cells'
+import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
+import type { ListLoadError } from '@/design-system/adaptive/resource-list/types'
+import { completeColumns } from '@/design-system/data/complete-table'
+import { PageTitle } from '@/design-system/layout/page'
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/design-system/data/card'
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/design-system/data/table'
+const scopeOf = ({ scope }: CustomModule) =>
+  scope === 'org' ? 'Organization' : 'Project'
 
-const EMPTY_TITLE = 'No custom modules yet'
+const count = (value: number, noun: string) =>
+  `${value} ${value === 1 ? noun : `${noun}s`}`
 
-function moduleHref(hrefBase: string, moduleId: string): string {
-  return `${hrefBase.replace(/\/$/, '')}/${encodeURIComponent(moduleId)}`
+const HEADER = {
+  title: <PageTitle>Custom modules</PageTitle>,
+  actions: [
+    newAction(
+      'settings.custom-modules',
+      '/settings/custom-modules/new',
+      'New module'
+    ),
+  ],
 }
 
-function formatScope(scope: CustomModule['scope']): string {
-  return scope === 'org' ? 'Organization' : 'Project'
+const COPY = {
+  section: 'Custom modules',
+  noun: 'modules',
+  empty: {
+    title: 'No custom modules yet',
+    description:
+      'Define your own record types with fields, statuses, and layouts.',
+  },
+  noResults: { title: 'No modules match' },
+  error: { title: 'Custom modules could not be loaded' },
 }
 
-/** Projects-owned custom module list: one quiet responsive table. */
+const SEARCH = {
+  placeholder: 'Search modules…',
+  text: (row: CustomModule) => `${row.pluralName} ${row.key}`,
+}
+
+/** The custom modules of the workspace. */
 export function ProjectsCustomModuleList({
   modules,
   hrefBase,
+  error,
 }: {
   modules: readonly CustomModule[]
   hrefBase: string
+  error?: ListLoadError | null
 }) {
-  const uniqueScopes = new Set(modules.map((m) => m.scope))
-  const foldScope = modules.length >= 2 && uniqueScopes.size === 1
-  const colCount = foldScope ? 4 : 5
+  const { columns, href, phoneRow } = useMemo(() => {
+    const href = ({ id }: CustomModule) =>
+      `${hrefBase.replace(/\/$/, '')}/${encodeURIComponent(id)}`
+    return {
+      href,
+      columns: completeColumns<CustomModule>([
+        {
+          id: 'name',
+          label: 'Name',
+          value: (row) => row.pluralName,
+          cell: (row) => (
+            <RecordName
+              name={row.pluralName}
+              href={href(row)}
+              detail={row.key}
+            />
+          ),
+        },
+        { id: 'scope', label: 'Scope', value: scopeOf, cell: scopeOf },
+        {
+          id: 'fields',
+          label: 'Fields',
+          value: (row) => row.fieldCount,
+          cell: (row) => count(row.fieldCount, 'field'),
+        },
+        {
+          id: 'records',
+          label: 'Records',
+          value: (row) => row.recordCount,
+          cell: (row) => count(row.recordCount, 'record'),
+        },
+        {
+          id: 'updated',
+          label: 'Updated',
+          value: (row) => row.updatedAt,
+          cell: (row) => formatDay(row.updatedAt),
+        },
+      ]),
+      phoneRow: {
+        label: (row: CustomModule) => `Open ${row.pluralName}`,
+        primary: (row: CustomModule) => row.pluralName,
+        secondary: (row: CustomModule) => [
+          scopeOf(row),
+          count(row.fieldCount, 'field'),
+          count(row.recordCount, 'record'),
+        ],
+      },
+    }
+  }, [hrefBase])
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Custom modules</CardTitle>
-        {foldScope && modules[0] ? (
-          <CardDescription>
-            {`All ${formatScope(modules[0].scope).toLowerCase()} scope`}
-          </CardDescription>
-        ) : null}
-      </CardHeader>
-      <CardContent className="px-0">
-        <Table>
-          <TableCaption className="sr-only">Custom modules</TableCaption>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              {!foldScope ? <TableHead>Scope</TableHead> : null}
-              <TableHead>Fields</TableHead>
-              <TableHead>Records</TableHead>
-              <TableHead>Updated</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {modules.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={colCount}
-                  className="text-fg-muted py-12 text-center"
-                >
-                  {EMPTY_TITLE}
-                </TableCell>
-              </TableRow>
-            ) : (
-              modules.map((module) => (
-                <TableRow key={module.id}>
-                  <TableCell>
-                    <Link
-                      className="text-fg focus-visible:outline-info text-body rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                      href={moduleHref(hrefBase, module.id)}
-                    >
-                      {module.pluralName}
-                    </Link>
-                    <p className="text-fg-muted text-caption mt-0.5 font-mono">
-                      {module.key}
-                    </p>
-                  </TableCell>
-                  {!foldScope ? (
-                    <TableCell className="text-fg-muted text-small">
-                      {formatScope(module.scope)}
-                    </TableCell>
-                  ) : null}
-                  <TableCell className="text-fg-body text-small tabular-nums">
-                    {module.fieldCount}{' '}
-                    {module.fieldCount === 1 ? 'field' : 'fields'}
-                  </TableCell>
-                  <TableCell className="text-fg-body text-small tabular-nums">
-                    {module.recordCount}{' '}
-                    {module.recordCount === 1 ? 'record' : 'records'}
-                  </TableCell>
-                  <TableCell className="text-fg-muted text-caption whitespace-nowrap">
-                    {formatDay(module.updatedAt)}
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </CardContent>
-      <CardFooter className="text-fg-muted text-caption border-t">
-        {`${modules.length} ${modules.length === 1 ? 'module' : 'modules'} in this view`}
-      </CardFooter>
-    </Card>
+    <CompleteList
+      resource="projects.custom-modules"
+      copy={COPY}
+      rows={modules}
+      columns={columns}
+      phoneRow={phoneRow}
+      href={href}
+      search={SEARCH}
+      header={HEADER}
+      error={error}
+    />
   )
 }

@@ -4,6 +4,7 @@ import type {
   ExecutionReportKind,
   BriefKind,
 } from '@876/projects/contracts'
+import { isDeepStrictEqual } from 'node:util'
 import { evaluateReport, type ReportFinding } from '@876/projects/guidance'
 import { briefKindSchema, researchSourcesSchema } from '@876/projects/contracts'
 import type { Prisma } from '../../db/generated/prisma/client.js'
@@ -293,9 +294,10 @@ function sameSubmission(
       (row.status === 'superseded' && body.status === 'final')) &&
     row.result === (body.result ?? null) &&
     row.artifactType === (body.artifactType ?? null) &&
-    JSON.stringify(row.artifactMetadata) ===
-      JSON.stringify(body.artifactMetadata ?? null) &&
-    row.supersedesReportId === (body.supersedesReportId ?? null)
+    // The database reorders JSON keys, so compare the values.
+    isDeepStrictEqual(row.artifactMetadata, body.artifactMetadata ?? null) &&
+    (body.supersedesReportId === undefined ||
+      row.supersedesReportId === body.supersedesReportId)
   )
 }
 
@@ -398,6 +400,32 @@ export async function writeExecutionReport(
                 error: getError('projects/execution-report-source-conflict'),
               }
       }
+      // One final report per Execution: the same content again is that report,
+      // and changed content replaces it. A recovery report is a separate one.
+      const current =
+        body.status === 'final' ? await store.currentFinal() : null
+      const comparable =
+        current && (current.kind === 'recovery') === (kind === 'recovery')
+          ? current
+          : null
+      if (
+        comparable &&
+        sameSubmission(
+          comparable,
+          { ...body, supersedesReportId: undefined },
+          kind
+        )
+      )
+        return {
+          data: {
+            ...serializeExecutionReport(comparable),
+            findings: evaluateReportFindings(
+              comparable.bodyMarkdown,
+              comparable.kind
+            ),
+          },
+          error: null,
+        }
       let superseded: repository.ExecutionReportRow | null = null
       if (body.supersedesReportId) {
         superseded = await store.report(body.supersedesReportId)
@@ -451,7 +479,8 @@ export async function writeExecutionReport(
         sourceRef: body.sourceRef ?? null,
         artifactType: body.artifactType ?? null,
         artifactMetadata: body.artifactMetadata ?? null,
-        supersedesReportId: body.supersedesReportId ?? null,
+        supersedesReportId:
+          body.supersedesReportId ?? comparable?.id ?? null,
         submittedAt: timestamp,
         finalizedAt: body.status === 'final' ? timestamp : null,
         createdAt: timestamp,
@@ -461,8 +490,11 @@ export async function writeExecutionReport(
         createdFinal = true
         executionBriefId = store.execution.briefId
       }
-      if (superseded)
-        await store.update(superseded.id, {
+      const retired = [superseded, comparable].flatMap((old, index) =>
+        old && (index === 0 || old.id !== superseded?.id) ? [old] : []
+      )
+      for (const old of retired)
+        await store.update(old.id, {
           status: 'superseded',
           updatedAt: timestamp,
         })
@@ -495,15 +527,15 @@ export async function writeExecutionReport(
           metadata: { sequence: row.sequence, kind, result: row.result },
           occurredAt: timestamp,
         })
-      if (superseded)
+      for (const old of retired)
         await store.recordEvent({
           id: generateId('deliveryEvent'),
           subjectType: 'report',
-          subjectId: superseded.id,
+          subjectId: old.id,
           stepId: store.execution.stepId,
           briefId: store.execution.briefId,
           executionId: store.execution.id,
-          reportId: superseded.id,
+          reportId: old.id,
           eventType: 'report.superseded',
           actorType: 'system',
           metadata: { supersededBySequence: row.sequence },
@@ -514,6 +546,7 @@ export async function writeExecutionReport(
           tenantId: tenant.data.id,
           execution: store.execution,
           report: row,
+          updated: comparable !== null,
           timestamp,
           txClient: store.txClient,
         })

@@ -14,8 +14,6 @@ const mocks = vi.hoisted(() => ({
   projectMemberFindFirst: vi.fn(),
   projectsRepoRetrieve: vi.fn(),
   getProjectOverview: vi.fn(),
-  getProjectRunsRollup: vi.fn(),
-  getProjectVerificationRollup: vi.fn(),
   getProjectProgress: vi.fn(),
   getProjectProgressHistory: vi.fn(),
   getProjectProgressDrilldown: vi.fn(),
@@ -60,12 +58,6 @@ vi.mock('../projects.repository.js', () => ({
 }))
 vi.mock('../project-overview.service.js', () => ({
   getProjectOverview: mocks.getProjectOverview,
-}))
-vi.mock('../project-runs.service.js', () => ({
-  getProjectRunsRollup: mocks.getProjectRunsRollup,
-}))
-vi.mock('../project-verification.service.js', () => ({
-  getProjectVerificationRollup: mocks.getProjectVerificationRollup,
 }))
 vi.mock('../project-progress.service.js', () => ({
   getProjectProgress: mocks.getProjectProgress,
@@ -177,11 +169,6 @@ beforeEach(() => {
           : null
   )
   mocks.getProjectOverview.mockResolvedValue({ data: { ok: true }, error: null })
-  mocks.getProjectRunsRollup.mockResolvedValue({ data: { runs: [] }, error: null })
-  mocks.getProjectVerificationRollup.mockResolvedValue({
-    data: { checks: [] },
-    error: null,
-  })
   mocks.getProjectProgress.mockResolvedValue({ work: {} })
   mocks.getProjectProgressHistory.mockResolvedValue({
     data: { points: [] },
@@ -223,8 +210,6 @@ afterEach(() => {
 describe('sibling project routes enforce Project.visibility = private (Should fix 2)', () => {
   const readPaths = [
     `${BASE}/overview`,
-    `${BASE}/runs`,
-    `${BASE}/verification`,
     `${BASE}/progress`,
     `${BASE}/progress/history`,
     `${BASE}/progress/work?bucket=completed`,

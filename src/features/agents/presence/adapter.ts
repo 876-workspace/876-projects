@@ -245,6 +245,7 @@ export function toPresenceExecution(
     // "No progress reported" still has fresh server activity, so it is live.
     live,
     queued,
+    ...(session.launchFailed ? { launchFailed: true } : {}),
     harnessName: identity.harnessName,
     harnessIconKey: identity.harnessIconKey,
     harnessKey: session.identity.harness.value?.trim() || null,
@@ -260,6 +261,7 @@ export function toPresenceExecution(
     // Orchestrator notes are free text; they are kept on the session but not shown.
     summary: summarizeWork(session.report?.summary, session.summary),
     role: session.identity.role,
+    typeName: session.identity.typeName,
     outcome: session.outcome,
     endReason: session.endReason ?? null,
     changedPathCount: session.changedPaths?.length ?? 0,
@@ -313,6 +315,27 @@ const STAGE_PHASE: Record<
   waiting: { label: 'Waiting on you', tone: 'neutral' },
 }
 
+/**
+ * The open Issue of the live session heard from last, else the card's own
+ * Issue while that one is still open.
+ */
+function currentIssueKey(
+  sessions: readonly AgentSession[],
+  now: number
+): string | null {
+  const open = sessions.filter((entry) => entry.issueKey && !entry.issueDone)
+  const newest = open
+    .filter((entry) => isActiveAgentSession(entry, now * 1000))
+    .sort((a, b) =>
+      (b.lastActivityAt ?? b.startedAt).localeCompare(
+        a.lastActivityAt ?? a.startedAt
+      )
+    )[0]
+  return (
+    (newest ?? open.find((entry) => entry === sessions[0]))?.issueKey ?? null
+  )
+}
+
 /** Maps an agent-session tree to the props the restored Live card expects. */
 export function toPresenceCard(
   session: AgentSession,
@@ -362,8 +385,10 @@ export function toPresenceCard(
     : STAGE_PHASE[session.stage]
   const todos = toTodos(session)
   const inProgress = todos.filter((todo) => todo.status === 'in-progress')
+  // A live card names the work in progress, never a finished Issue.
+  const issueKey = terminal ? session.issueKey : currentIssueKey(all, now)
   const sessionTitle = isUntitled(own.title)
-    ? (session.issueKey ?? projectName?.trim() ?? 'Agent run')
+    ? (issueKey ?? projectName?.trim() ?? 'Agent run')
     : own.title
   // An orchestrator's card reads as the Goal it serves (D3).
   const goalName =
@@ -380,17 +405,19 @@ export function toPresenceCard(
     id: session.id,
     title: cardTitle,
     sessionTitle: goalName ? sessionTitle : null,
-    issueKey: session.issueKey,
+    ...(session.launchedBy
+      ? {
+          launchedBy: session.launchedBy.title ?? session.launchedBy.sessionId,
+        }
+      : {}),
+    issueKey,
     ...(session.unplanned ? { unplanned: true } : {}),
     projectName: projectName?.trim() || null,
-    destination: session.issueKey
-      ? `/issues/${encodeURIComponent(session.issueKey)}`
-      : null,
+    destination: issueKey ? `/issues/${encodeURIComponent(issueKey)}` : null,
     status,
     terminal,
     phase,
     stage: terminal ? null : session.stage,
-    runSteps: session.runSteps,
     stageHistory: session.stageHistory,
     milestones: session.milestones,
     attempts: session.runAttempts,

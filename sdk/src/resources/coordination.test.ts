@@ -64,7 +64,7 @@ describe('coordination resources', () => {
 
   it('lists saved views with the scope query', async () => {
     await createSavedViewsResource(runtime).list('org_1', {
-      subjectType: 'issue',
+      subjectType: 'report',
       scopeType: 'project',
       scopeId: 'prj_1',
     })
@@ -72,7 +72,7 @@ describe('coordination resources', () => {
       expect.anything(),
       {
         method: 'GET',
-        path: `${base}/views?subjectType=issue&scopeType=project&scopeId=prj_1`,
+        path: `${base}/views?subjectType=report&scopeType=project&scopeId=prj_1`,
         signal: undefined,
       },
       savedViewListSchema

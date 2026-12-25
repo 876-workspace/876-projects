@@ -2753,7 +2753,7 @@ export const runsUpdateSchema = z
     title: deliveryTitleField('Updated title.'),
     status: deliveryStatusField(
       deliveryRunStatuses,
-      'Updated status: proposed→planning→ready→implementing→verifying, then the run.complete workflow. See projects_read resource run action get allowedTransitions. Completed runs are immutable.'
+      'Updated status: proposed→planning→ready→implementing→verifying, then the run.complete workflow. See projects_read resource run action get allowedTransitions. Completed runs are immutable, except that one with unfinished Briefs reopens with implementing.'
     ),
     strategy: deliveryStatusField(deliveryRunStrategies, 'Execution strategy.'),
     baseBranch: deliveryNullableString(200, 'Base branch (null to clear).'),
@@ -2847,6 +2847,15 @@ export const runsCompleteSchema = z
       .describe(
         'Explicit reasoned verification or acceptance-criterion waivers where policy permits them.'
       ),
+    openBriefsReason: z
+      .string()
+      .trim()
+      .min(1)
+      .max(1000)
+      .optional()
+      .describe(
+        'Why the Run completes although Briefs are ready, dispatched or running. Without it, such a completion is refused and lists them.'
+      ),
     completionSummary: z
       .string()
       .trim()
@@ -2860,7 +2869,7 @@ export const runsCompleteSchema = z
       .trim()
       .min(1)
       .describe(
-        'The admitted root Execution requesting atomic Run finalization. The server terminalizes it with the Run.'
+        'Your own Execution. As the Run’s admitted root it is terminalized with the Run. An orchestrator off the Run, of the same person or of an organization admin, may complete a Run whose sessions have all ended and is left running.'
       ),
   })
   .strict()
@@ -4467,7 +4476,10 @@ export const executionContextOutputSchema = z.object({
   context: z.object({
     execution: executionPayloadSchema,
     run: runPayloadSchema,
-    issue: issueSchema,
+    // Null for a session on the project's standing no-Issue record.
+    issue: issueSchema.nullable(),
+    projectId: z.string(),
+    unplanned: z.boolean(),
     brief: briefPayloadSchema.nullable(),
     step: runStepPayloadSchema.nullable(),
     parentExecution: executionPayloadSchema.nullable(),

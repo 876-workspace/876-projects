@@ -3,11 +3,13 @@ import type { cookies } from 'next/headers'
 
 type OrganizationCookieStore = Awaited<ReturnType<typeof cookies>>
 
+export const ACTIVE_ORGANIZATION_COOKIE = 'crm_active_org'
+
 export function setActiveOrganization(
   store: OrganizationCookieStore,
   organizationId: string
 ) {
-  store.set('crm_active_org', organizationId, {
+  store.set(ACTIVE_ORGANIZATION_COOKIE, organizationId, {
     httpOnly: true,
     sameSite: 'lax',
     path: '/',

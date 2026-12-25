@@ -4,6 +4,12 @@ import { join } from 'node:path'
 /** Fallback age for a leftover environment file when no credential lifetime is known. */
 export const DEFAULT_ENV_FILE_MAX_AGE_MS = 6 * 60 * 60_000
 
+/** Name start of the files that carry worker prompts to their process. */
+export const PROMPT_FILE_PREFIX = 'prompt-'
+
+/** A queued launch can wait for days, and its prompt has to wait with it. */
+const PROMPT_FILE_MAX_AGE_MS = 7 * 24 * 60 * 60_000
+
 /** Directory for the short-lived files that carry worker credentials. */
 export function envFileDir(homeDir: string) {
   return join(homeDir, '.876', 'run', 'env')
@@ -37,7 +43,10 @@ export async function sweepEnvFiles(
       try {
         const path = join(dir, name)
         const info = await stat(path)
-        if (info.isFile() && now - info.mtimeMs > maxAgeMs)
+        const limit = name.startsWith(PROMPT_FILE_PREFIX)
+          ? Math.max(maxAgeMs, PROMPT_FILE_MAX_AGE_MS)
+          : maxAgeMs
+        if (info.isFile() && now - info.mtimeMs > limit)
           await rm(path, { force: true })
       } catch {
         /* Another process may have removed it; leave the rest. */

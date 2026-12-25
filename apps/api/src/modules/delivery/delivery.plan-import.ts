@@ -3,6 +3,7 @@ import {
   checkPlanningFolderWriting,
   parsePlanningFolder,
   planImportGoal,
+  planImportNewGoalName,
   stripFileHeaderMetadata,
   type ParsedFinding,
   type ParsedReport,
@@ -122,6 +123,48 @@ function extractImportedPlanStatus(
     }
   }
   return 'draft'
+}
+
+function letterPairs(text: string): Set<string> {
+  const plain = text.toLowerCase().replace(/[^a-z0-9]+/g, ' ')
+  return new Set(
+    Array.from({ length: Math.max(plain.length - 1, 0) }, (_, index) =>
+      plain.slice(index, index + 2)
+    )
+  )
+}
+
+/** Dice coefficient of two-letter runs, ignoring case and punctuation. */
+function textCloseness(left: string, right: string): number {
+  const a = letterPairs(left)
+  const b = letterPairs(right)
+  const shared = [...a].filter((pair) => b.has(pair)).length
+  return a.size + b.size === 0 ? 0 : (2 * shared) / (a.size + b.size)
+}
+
+function goalNotFound(
+  value: string,
+  goals: readonly { key: string; name: string }[]
+) {
+  const closestGoals = goals
+    .map(({ key, name }) => ({
+      key,
+      name,
+      closeness: Math.max(
+        textCloseness(value, key),
+        textCloseness(value, name)
+      ),
+    }))
+    .sort((a, b) => b.closeness - a.closeness)
+    .slice(0, 3)
+    .map(({ key, name }) => ({ key, name }))
+  const listed = closestGoals.length
+    ? `Closest Goals: ${closestGoals.map(({ key, name }) => `${key} (${name})`).join(', ')}.`
+    : 'This Project has no Goals.'
+  return getError('projects/goal-not-found', {
+    message: `Goal "${value}" was not found in this Project. ${listed} To create a Goal, pass a plain-language name.`,
+    details: { value, closestGoals },
+  })
 }
 
 function goalKeyFromName(name: string): string {
@@ -610,12 +653,15 @@ export async function importPlanningFolder(
 
   let handedOverFrom: Awaited<ReturnType<typeof repository.retrieveRun>> = null
   let planLocked = false
+  // A Run that still pins the Plan outranks the one the folder first created:
+  // an earlier handover unpinned that one.
   const lockedRun =
-    [existingRunBySourceRef, existingRunByPlan].find(
-      (run) => run?.status === 'completed'
-    ) ??
+    (existingRunByPlan?.status === 'completed' ? existingRunByPlan : null) ??
     (existingPlan
       ? await repository.findCompletedRunForPlan(tenantId, existingPlan.id)
+      : null) ??
+    (existingRunBySourceRef?.status === 'completed'
+      ? existingRunBySourceRef
       : null)
   if (existingPlan?.status === 'completed' || lockedRun) {
     // A Run that only planned hands its Plan on to the next Run on the same
@@ -800,8 +846,14 @@ export async function importPlanningFolder(
       null
 
     goalId = matchedGoal?.id ?? null
-    if (!matchedGoal)
-      newGoalName = (goalSpec.name ?? goalSpec.key)!.trim().slice(0, 100)
+    if (!matchedGoal) {
+      newGoalName = planImportNewGoalName(goalSpec)
+      if (newGoalName === null)
+        return {
+          data: null,
+          error: goalNotFound((goalSpec.key ?? goalSpec.name)!, projectGoals),
+        }
+    }
   }
 
   const writingFindings = checkPlanningFolderWriting(parsed, {
@@ -845,6 +897,11 @@ export async function importPlanningFolder(
     title: planFile.title,
     body: stripFileHeaderMetadata(planFile.body),
   }
+
+  // The planning Run delivered nothing: unpin the Plan so the next Run adopts
+  // it. This comes before every write, which a pinning completed Run refuses.
+  if (handedOverFrom && !input.dryRun && existingPlan)
+    await repository.releasePlanFromCompletedRuns(tenantId, existingPlan.id)
 
   let planId: string | null = null
   let planRevisionId: string | null = null
@@ -1168,10 +1225,6 @@ export async function importPlanningFolder(
   })
 
   let runId: string | null = null
-  if (handedOverFrom && !input.dryRun && planId) {
-    // The planning Run delivered nothing: unpin the Plan so the next Run adopts it.
-    await repository.releasePlanFromCompletedRuns(tenantId, planId)
-  }
   if (existingRun) {
     runId = existingRun.id
     // Active Runs follow the latest imported revision of their pinned Plan via

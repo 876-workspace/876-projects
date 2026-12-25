@@ -149,6 +149,39 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'write',
     legacy: 'authorization_record',
   },
+  'automation_rule.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'automation_rule.delete': {
+    route: 'write',
+    effect: 'destructive',
+    refParam: 'rule',
+  },
+  'automation_rule.disable': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'rule',
+  },
+  'automation_rule.enable': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'rule',
+  },
+  'automation_rule.get': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'rule',
+  },
+  'automation_rule.list': {
+    route: 'read',
+    effect: 'read',
+  },
+  'automation_rule.update': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'rule',
+  },
   'behaviour_change.create': {
     route: 'write',
     effect: 'write',
@@ -898,6 +931,11 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'write',
     legacy: 'issue_create',
   },
+  'issue.delete': {
+    route: 'write',
+    effect: 'destructive',
+    refParam: 'issue',
+  },
   'issue.get': {
     route: 'read',
     effect: 'read',
@@ -1003,6 +1041,29 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     route: 'write',
     effect: 'destructive',
     legacy: 'issue_relation_delete',
+  },
+  'issue_template.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'issue_template.delete': {
+    route: 'write',
+    effect: 'destructive',
+    refParam: 'template',
+  },
+  'issue_template.get': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'template',
+  },
+  'issue_template.list': {
+    route: 'read',
+    effect: 'read',
+  },
+  'issue_template.update': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'template',
   },
   'knowledge_source.get': {
     route: 'read',
@@ -1226,6 +1287,26 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     route: 'write',
     effect: 'destructive',
     legacy: 'project_update',
+  },
+  'project_budget.get': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'project',
+  },
+  'project_budget.set': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'project',
+  },
+  'project_rate.get': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'project',
+  },
+  'project_rate.set': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'project',
   },
   'project_resource.create': {
     route: 'write',
@@ -1479,6 +1560,10 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'read',
     legacy: 'sessions_list',
   },
+  'session.live': {
+    route: 'read',
+    effect: 'read',
+  },
   'session.start': {
     route: 'session',
     effect: 'write',
@@ -1553,6 +1638,49 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'read',
     legacy: 'task_lists_list',
   },
+  'team.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'team.get': {
+    route: 'read',
+    effect: 'read',
+  },
+  'team.list': {
+    route: 'read',
+    effect: 'read',
+  },
+  'team.retire': {
+    route: 'write',
+    effect: 'destructive',
+  },
+  'team.update': {
+    route: 'write',
+    effect: 'write',
+  },
+  'team_member.add': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'team',
+  },
+  'team_member.list': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'team',
+  },
+  'team_member.remove': {
+    route: 'write',
+    effect: 'destructive',
+    refParam: 'team',
+  },
+  'template.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'template.delete': {
+    route: 'write',
+    effect: 'destructive',
+  },
   'template.get': {
     route: 'read',
     effect: 'read',
@@ -1563,15 +1691,27 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'read',
     legacy: 'templates_list',
   },
+  'template.update': {
+    route: 'write',
+    effect: 'write',
+  },
   'time_entry.create': {
     route: 'write',
     effect: 'write',
     legacy: 'time_entry_create',
   },
+  'time_entry.delete': {
+    route: 'write',
+    effect: 'destructive',
+  },
   'time_entry.list': {
     route: 'read',
     effect: 'read',
     legacy: 'time_entries_list',
+  },
+  'time_entry.update': {
+    route: 'write',
+    effect: 'write',
   },
   'time_summary.get': {
     route: 'read',
@@ -1594,6 +1734,33 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'destructive',
     refParam: 'check',
     legacy: 'verification_update',
+  },
+  'webhook_delivery.list': {
+    route: 'read',
+    effect: 'read',
+  },
+  'webhook_endpoint.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'webhook_endpoint.delete': {
+    route: 'write',
+    effect: 'destructive',
+    refParam: 'endpoint',
+  },
+  'webhook_endpoint.get': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'endpoint',
+  },
+  'webhook_endpoint.list': {
+    route: 'read',
+    effect: 'read',
+  },
+  'webhook_endpoint.update': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'endpoint',
   },
   'work_handoff.create': {
     route: 'write',

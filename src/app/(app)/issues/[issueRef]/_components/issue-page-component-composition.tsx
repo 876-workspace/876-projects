@@ -1,6 +1,8 @@
 import { Suspense } from 'react'
 
 import { Page } from '@/design-system/layout/page'
+import type { ActivityParams } from '@/features/activity/activity-params'
+import type { IssueCollection } from '@/features/projects/issues/issue-collection'
 import { IssueDetailData } from './issue-detail-data.js'
 import { IssueDetailSkeleton } from './issue-detail-skeleton.js'
 import type { IssuePageSection } from './issue-route-page.js'
@@ -29,7 +31,7 @@ export function IssuePageComponentComposition({
   canViewDocs = false,
   issueRef,
   section,
-  activityCursor,
+  activity,
   collection,
 }: {
   orgId: string
@@ -42,8 +44,8 @@ export function IssuePageComponentComposition({
   canViewDocs?: boolean
   issueRef: string
   section: IssuePageSection
-  activityCursor?: string
-  collection?: string
+  activity?: ActivityParams
+  collection: IssueCollection | null
 }) {
   return (
     <IssueSheetRoot>
@@ -60,7 +62,7 @@ export function IssuePageComponentComposition({
             canViewDocs={canViewDocs}
             issueRef={issueRef}
             section={section}
-            activityCursor={activityCursor}
+            activity={activity}
             collection={collection}
           />
         </Suspense>

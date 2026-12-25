@@ -14,16 +14,19 @@ import {
 } from '@876/projects/ai-catalog/seed'
 import { resolveMcpLaunch, type McpLaunch } from '../canonical.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
-import {
-  harnessDisplayName,
-  launchHarnessId,
-  type HarnessId,
-} from '../harness.js'
+import { harnessDisplayName, type HarnessId } from '../harness.js'
+import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { harnessConfigPaths } from '../harnesses/adapters.js'
 import { findBinary } from '../harnesses/shared.js'
 import { isValidModelToken, launchModel } from '../model-token.js'
 import { registrationStatus } from '../registration.js'
 import { nonInteractiveGitEnv } from './git-env.js'
+import {
+  describeInstallCommand,
+  packageInstallCommand,
+  withFolderInstallLock,
+  type InstallCommand,
+} from './launch/packages.js'
 import { parseHarnessEnd } from './quota-parsers.js'
 import { spawnHarnessProcess } from './processes.js'
 import { checkSecretLookingEnv, readAccountsForLaunch } from './accounts.js'
@@ -2164,58 +2167,80 @@ export async function checkLocalInstallBeforeLaunch(options: {
 }
 
 /**
- * Run pnpm install --frozen-lockfile in cwd when only workspace-not-installed failed.
- * Time-boxed to 10 minutes (600,000 ms).
+ * Installs the folder's packages with its own package manager (the
+ * `packageManager` field, else its lockfile). With a lock directory, at most
+ * one install runs per folder: a second launch waits and finds it done.
+ * A failure carries the last lines of the install's output.
  */
 export async function runWorkspaceInstall(
   cwd: string,
   options: {
     timeoutMs?: number
     spawn?: typeof nodeSpawn
+    /** The daemon's directory for its locks. */
+    lockDir?: string
+    /** The launch the install is for, shown as "installing packages". */
+    executionId?: string
   } = {}
+): Promise<{ ok: boolean; error?: string }> {
+  const chosen = packageInstallCommand(cwd)
+  if (!chosen.ok) return { ok: false, error: chosen.error }
+  const run = () => spawnInstall(chosen.command, cwd, options)
+  if (!options.lockDir) return run()
+  return withFolderInstallLock(cwd, options.lockDir, options.executionId, run)
+}
+
+const INSTALL_OUTPUT_LINES = 20
+
+function spawnInstall(
+  command: InstallCommand,
+  cwd: string,
+  options: { timeoutMs?: number; spawn?: typeof nodeSpawn }
 ): Promise<{ ok: boolean; error?: string }> {
   const timeoutMs = options.timeoutMs ?? 600_000
   const spawnFn = options.spawn ?? nodeSpawn
-
+  const named = describeInstallCommand(command)
   return new Promise((resolve) => {
     let child: ReturnType<typeof nodeSpawn>
     let settled = false
-    let stderr = ''
+    let output = ''
     const done = (ok: boolean, error?: string) => {
       if (settled) return
       settled = true
       clearTimeout(timer)
       resolve({ ok, ...(error ? { error } : {}) })
     }
+    const tail = () =>
+      output.trimEnd().split('\n').slice(-INSTALL_OUTPUT_LINES).join('\n')
     const timer = setTimeout(() => {
       try {
         child?.kill('SIGKILL')
       } catch {}
-      done(false, `pnpm install timed out after ${timeoutMs}ms`)
+      done(false, `${named} timed out after ${timeoutMs}ms`)
     }, timeoutMs)
     timer.unref?.()
 
     try {
-      child = spawnFn('pnpm', ['install', '--frozen-lockfile'], {
+      child = spawnFn(command.command, command.args, {
         cwd,
         stdio: ['ignore', 'pipe', 'pipe'],
         env: nonInteractiveGitEnv(process.env),
       })
-      child.stderr?.on('data', (d) => {
-        stderr = (stderr + String(d)).slice(-2000)
-      })
+      const keep = (d: unknown) => {
+        output = (output + String(d)).slice(-8000)
+      }
+      child.stdout?.on('data', keep)
+      child.stderr?.on('data', keep)
       child.on('error', (err) => {
         done(false, err.message)
       })
       child.on('exit', (code) => {
-        if (code === 0) {
-          done(true)
-        } else {
+        if (code === 0) done(true)
+        else
           done(
             false,
-            `pnpm install failed with code ${code}${stderr ? `: ${stderr.trim()}` : ''}`
+            `${named} failed with code ${code}${output.trim() ? `:\n${tail()}` : ''}`
           )
-        }
       })
     } catch (err) {
       done(false, err instanceof Error ? err.message : String(err))

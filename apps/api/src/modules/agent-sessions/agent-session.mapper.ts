@@ -1,4 +1,9 @@
 import {
+  AGENT_TYPE_KEYS,
+  AGENT_TYPES,
+  type AgentTypeKey,
+} from '@876/projects/agent-types'
+import {
   agentSessionState,
   isFailedLaunch,
   type AgentActivityKind,
@@ -49,7 +54,7 @@ export const sessionInclude = {
   },
   assignedIssue: { include: { goal: { select: { name: true } } } },
   task: { select: { id: true, title: true } },
-  brief: { select: { id: true, key: true, title: true } },
+  brief: { select: { id: true, key: true, title: true, stepId: true } },
   runtimeBinding: {
     select: {
       provider: true,
@@ -149,7 +154,12 @@ const EVENT_SOURCE_MAP: Record<string, AgentSessionRuntime['source']> = {
   rex: 'rex',
 }
 
-export const TOOL_ITEM_KINDS = new Set(['tool_call', 'command', 'mcp_call', 'edit'])
+export const TOOL_ITEM_KINDS = new Set([
+  'tool_call',
+  'command',
+  'mcp_call',
+  'edit',
+])
 const MAX_RECENT_FILES = 10
 
 const END_REASON_TO_END_CLASS: Partial<Record<StoredEndReason, EndClass>> = {
@@ -266,8 +276,10 @@ function resolveCurrentTool(
 
 function resolveFilesTouched(
   items: readonly RuntimeItemInput[],
-  events: readonly RuntimeEventInput[]
+  events: readonly RuntimeEventInput[],
+  observed: boolean
 ): AgentSessionRuntime['filesTouched'] {
+  if (!observed) return { count: null, recent: [] }
   const batches: { at: number; paths: string[] }[] = []
   for (const item of items) {
     const paths = readFilePathsAttr(item.safeAttributesJson)
@@ -538,7 +550,11 @@ function buildRuntimeSummary(
     observerHealth: resolveObserverHealth(inputs.projection),
     openTurnStartedAt: iso(inputs.projection?.openTurnStartedAt ?? null),
     currentTool: resolveCurrentTool(sortedItems),
-    filesTouched: resolveFilesTouched(sortedItems, sortedEvents),
+    filesTouched: resolveFilesTouched(
+      sortedItems,
+      sortedEvents,
+      isObserved(inputs)
+    ),
     tokens: resolveTokens(sortedItems, sortedEvents),
     lastActivityAt: resolveRuntimeLastActivityAt(row, inputs.projection),
     waiting: resolveWaiting(
@@ -638,6 +654,7 @@ export function sessionIdentity(
     | 'reasoningEffort'
     | 'role'
   > & {
+    runtimeConfiguration?: unknown
     runtimeBinding: Pick<
       NonNullable<SessionRow['runtimeBinding']>,
       'harness' | 'model' | 'reasoningEffort'
@@ -674,7 +691,17 @@ export function sessionIdentity(
       row.rawReasoningEffort ?? row.reasoningEffort
     ),
     role: row.role || null,
+    typeName: agentTypeName(row.role, row.runtimeConfiguration),
   }
+}
+
+/** The type name stored at launch, else the built-in name of the role. */
+function agentTypeName(role: string, configuration: unknown): string | null {
+  const stored = (configuration as { agentType?: { name?: unknown } } | null)
+    ?.agentType?.name
+  if (typeof stored === 'string' && stored.trim()) return stored
+  const known = (AGENT_TYPE_KEYS as readonly string[]).includes(role)
+  return known ? AGENT_TYPES[role as AgentTypeKey].name : null
 }
 
 /** The runtime binding a session shows: which process or thread runs it. */
@@ -748,7 +775,11 @@ export type StatusRow = PresenceRow &
     quotaStateJson: unknown
     workedSinceQuota: boolean
     /** The first task in progress. */
-    openTask: { title: string; status: string; activeForm: string | null } | null
+    openTask: {
+      title: string
+      status: string
+      activeForm: string | null
+    } | null
   }
 
 /** The status answer: the values the whole session shows, and nothing else. */
@@ -787,22 +818,42 @@ export function mapSessionStatus(
 }
 
 /**
- * Five minutes without a RunTask change or a projects_session update is "No progress
- * reported". Server activity (the execution state) is a separate signal: the
- * two together tell a stuck worker apart from a quiet one.
+ * Five minutes without a RunTask change, a projects_session update, a runtime
+ * event, a tool call or hook activity is "No progress reported". A session
+ * whose tool has no observer has no such signals, so it reads `unknown`.
+ * Server activity (the execution state) is a separate signal: the two
+ * together tell a stuck worker apart from a quiet one.
  */
 export const NO_PROGRESS_MS = 5 * 60_000
 export function progressStatus(
   row: SessionRow,
-  now: number
+  now: number,
+  runtime: RuntimeInputs = EMPTY_RUNTIME_INPUTS
 ): NonNullable<AgentSession['progressStatus']> {
   const started = Number(row.startedAt ?? row.createdAt) * 1000
   const latest = Math.max(
     started,
     Number(row.lastSessionUpdateAt ?? 0) * 1000,
-    ...row.assignedTasks.map((task) => Number(task.updatedAt ?? 0) * 1000)
+    ...row.assignedTasks.map((task) => Number(task.updatedAt ?? 0) * 1000),
+    Number(runtime.projection?.lastRuntimeEventAt ?? 0) * 1000,
+    Number(runtime.projection?.lastMcpActivityAt ?? 0) * 1000,
+    ...runtime.items.map(
+      (item) => Number(item.endedAt ?? item.startedAt) * 1000
+    ),
+    ...runtime.events.map((event) => Number(event.occurredAt) * 1000)
   )
-  return now - latest >= NO_PROGRESS_MS ? 'no_progress' : 'reported'
+  if (now - latest < NO_PROGRESS_MS) return 'reported'
+  return isObserved(runtime) ? 'no_progress' : 'unknown'
+}
+
+/** Whether an observer reports runtime activity for this session's tool. */
+function isObserved(runtime: RuntimeInputs): boolean {
+  return (
+    runtime.projection?.observerHealth != null ||
+    runtime.projection?.lastRuntimeEventAt != null ||
+    runtime.items.length > 0 ||
+    runtime.events.length > 0
+  )
 }
 /**
  * Ordered candidate names for what the agent is doing (see
@@ -846,7 +897,11 @@ export function titleCandidates(
 const WAITING_CONTRADICTED_AFTER_MS = 60_000
 
 const TOOL_ACTIVITY: [RegExp, AgentActivityKind, string][] = [
-  [/^(edit|write|multiedit|notebookedit|apply_patch|patch)/i, 'editing', 'Editing files'],
+  [
+    /^(edit|write|multiedit|notebookedit|apply_patch|patch)/i,
+    'editing',
+    'Editing files',
+  ],
   [/^(read|view|cat)/i, 'reading', 'Reading files'],
   [/^(grep|glob|search|find|ls|websearch|webfetch)/i, 'searching', 'Searching'],
   [/^(task|agent|delegate)/i, 'delegating', 'Delegating to a sub-agent'],
@@ -890,6 +945,38 @@ export function liveActivity(
   return stored
 }
 
+/**
+ * The Run steps a session carries: the whole plan on a root, and on a worker
+ * only its own step, else its Brief's, with that step's status following the
+ * worker (running while it is live, completed once it ended completed).
+ */
+export function sessionRunSteps(
+  row: Pick<
+    SessionRow,
+    'parentExecutionId' | 'stepId' | 'finishedAt' | 'sessionOutcome' | 'run'
+  > & { brief?: { stepId: string | null } | null },
+  briefId: string | null
+): SessionRow['run']['steps'] {
+  if (row.parentExecutionId === null) return row.run.steps
+  const stepId = row.stepId ?? row.brief?.stepId ?? null
+  if (briefId === null || stepId === null) return []
+  // A closed Run ends its open executions, as in `sessionPresence`.
+  const live =
+    row.finishedAt === null &&
+    row.sessionOutcome === null &&
+    !isTerminalRunStatus(row.run.status ?? '')
+  return row.run.steps
+    .filter((step) => step.id === stepId)
+    .map((step) => {
+      if (step.status === 'completed' || step.status === 'canceled') return step
+      if (row.sessionOutcome === 'completed')
+        return { ...step, status: 'completed' }
+      if (live && (step.status === 'planned' || step.status === 'ready'))
+        return { ...step, status: 'running' }
+      return step
+    })
+}
+
 export function mapSession(
   row: SessionRow,
   rootId: string,
@@ -900,12 +987,7 @@ export function mapSession(
   runtimeInputs: RuntimeInputs | null = null
 ): AgentSession {
   const briefId = row.briefId ?? row.brief?.id ?? null
-  const runSteps =
-    row.parentExecutionId === null
-      ? row.run.steps
-      : row.run.steps.filter(
-          (step) => briefId !== null && step.id === row.stepId
-        )
+  const runSteps = sessionRunSteps(row, briefId)
   const tasks = row.assignedTasks.map((task) => ({
     id: task.id,
     title: task.title,
@@ -964,9 +1046,17 @@ export function mapSession(
     rootId,
     parentId: row.parentExecutionId,
     depth: row.delegationDepth,
+    ...(row.launchedByExecutionId && !row.parentExecutionId
+      ? {
+          launchedBy: { sessionId: row.launchedByExecutionId, title: null },
+        }
+      : {}),
     projectId: row.run.projectId,
     issueId: issue.id,
     issueKey: unplanned ? null : issue.identifier,
+    ...(issue.completedAt != null || issue.canceledAt != null
+      ? { issueDone: true }
+      : {}),
     ...(unplanned ? { unplanned: true } : {}),
     runId: row.runId,
     runSteps: runSteps.map((step) =>
@@ -985,7 +1075,11 @@ export function mapSession(
     stage: (row.sessionStage ?? 'implementing') as AgentSessionStage,
     executionStatus: row.status,
     state,
-    progressStatus: progressStatus(row, now),
+    progressStatus: progressStatus(
+      row,
+      now,
+      runtimeInputs ?? EMPTY_RUNTIME_INPUTS
+    ),
     outcome: row.sessionOutcome as AgentSessionOutcome | null,
     endReason,
     launchFailed: isFailedLaunch({
@@ -993,7 +1087,11 @@ export function mapSession(
       outcome: row.sessionOutcome as AgentSessionOutcome | null,
       reason: endReason?.reason ?? null,
       hasServerActivity: row.lastServerActivityAt !== null,
-      hasWork: Boolean(row.sessionActivityText || tasks.length > 0 || report),
+      hasWork: Boolean(
+        row.sessionActivityText ||
+        tasks.length > 0 ||
+        (report && !report.synthetic)
+      ),
     }),
     summary: row.reportSummary,
     note: row.sessionNote,

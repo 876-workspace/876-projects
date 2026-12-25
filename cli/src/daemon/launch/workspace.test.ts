@@ -40,6 +40,7 @@ describe('prepareWorkspace', () => {
     executionId: 'exec_1',
     cwd: repo,
     isolated: false,
+    installDeps: true,
     otherCwds: [] as string[],
     homeDir: root,
     env: { HOME: root, PATH: process.env.PATH },

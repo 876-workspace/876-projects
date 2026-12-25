@@ -1,3 +1,4 @@
+import { resolveAgentType } from '@876/projects/agent-types'
 import { randomUUID } from 'node:crypto'
 import {
   mkdir,
@@ -54,7 +55,16 @@ export type OfflineExecution = {
   exit?: { code: number | null; signal: string | null; exitedAt?: number }
   executionId?: string
   resolvedParentId?: string
+  /** When the daemon last warned that it is still pending (ms). */
+  warnedAt?: number
+  /** Closed in the local store after a week unsynced (ms); its files stay. */
+  lostAt?: number
 }
+
+/** A pending offline execution is warned about once, then once a day. */
+export const OFFLINE_WARN_INTERVAL_MS = 24 * 60 * 60_000
+/** After a week unsynced, it is closed as lost. */
+export const OFFLINE_LOST_AFTER_MS = 7 * 24 * 60 * 60_000
 
 export async function readExitFile(
   path: string
@@ -290,7 +300,9 @@ async function syncExecution(
       {
         sourceRef: record.id,
         sessionTitle: (title ?? task)?.slice(0, 200),
-        role: role ?? 'implementer',
+        role: ((resolved) => ('type' in resolved ? resolved.type.base : 'implementer'))(
+          resolveAgentType(role ?? 'implementer')
+        ),
         briefId,
         allowOpenDecisions,
         harnessKey: record.harness,
@@ -389,9 +401,16 @@ export async function syncOfflineExecutions(
     env?: NodeJS.ProcessEnv
     api?: DelegationApi
     parentOverride?: { id: string; executionId: string }
+    /**
+     * The daemon's tick: warn once and then daily, and close a week-old
+     * execution as lost. A sync someone runs always says what failed.
+     */
+    background?: boolean
+    now?: () => number
   } = {}
 ): Promise<boolean> {
   const env = options.env ?? process.env
+  const now = options.now ?? Date.now
   const names = await readdir(stateDir(homeDir, env)).catch(
     (error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return []
@@ -430,11 +449,17 @@ export async function syncOfflineExecutions(
             }
           return
         }
+        // The daemon leaves a lost execution alone; a sync someone runs retries it.
+        if (record.lostAt !== undefined && options.background) return
         if (options.parentOverride && !record.executionId) {
           record.parent = { executionId: options.parentOverride.executionId }
+          delete record.lostAt
           await saveOfflineExecution(homeDir, record, env)
         }
-        return syncExecution(homeDir, env, api, record)
+        const failure = await syncExecution(homeDir, env, api, record)
+        if (!failure || isProjectsApiUnavailable(failure) || !options.background)
+          return failure
+        return { ...failure, notice: await noticeOf(record) }
       },
       250
     ).catch((error: NodeJS.ErrnoException) => {
@@ -452,14 +477,42 @@ export async function syncOfflineExecutions(
       if (options.parentOverride) log(result.message)
       break
     }
-    const hint =
-      result.code === 'offline/parent-unresolved' ||
-      result.code === 'projects/execution-parent-not-found'
-        ? ` Use eight76 offline sync ${id} --parent <executionId> to supply its parent.`
-        : ''
-    log(
-      `Warning: offline execution ${id} is still pending. ${result.message}${hint}`
-    )
+    const recover = `eight76 offline sync ${id} --parent <executionId>`
+    const notice = 'notice' in result ? result.notice : 'warn'
+    if (notice === 'lost')
+      log(
+        `Warning: offline execution ${id} was not synced for 7 days and is closed as lost. Its files are kept. To recover it, run ${recover}.`
+      )
+    else if (notice === 'warn') {
+      const hint =
+        result.code === 'offline/parent-unresolved' ||
+        result.code === 'projects/execution-parent-not-found'
+          ? ` Use ${recover} to supply its parent.`
+          : ''
+      log(
+        `Warning: offline execution ${id} is still pending. ${result.message}${hint}`
+      )
+    }
   }
   return synced
+
+  /** Whether this failed sync is worth a line: the first, a daily one, or the last. */
+  async function noticeOf(
+    record: OfflineExecution
+  ): Promise<'warn' | 'lost' | 'quiet'> {
+    const at = now()
+    if (at - record.startedAt >= OFFLINE_LOST_AFTER_MS) {
+      record.lostAt = at
+      await saveOfflineExecution(homeDir, record, env)
+      return 'lost'
+    }
+    if (
+      record.warnedAt !== undefined &&
+      at - record.warnedAt < OFFLINE_WARN_INTERVAL_MS
+    )
+      return 'quiet'
+    record.warnedAt = at
+    await saveOfflineExecution(homeDir, record, env)
+    return 'warn'
+  }
 }

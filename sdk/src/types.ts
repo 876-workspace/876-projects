@@ -28,6 +28,7 @@ import { initiativeSummarySchema } from './initiatives.js'
 import { reactionsFieldSchema } from './reactions.js'
 import type { AgentSessionOutcome } from './types/agent-sessions.js'
 import { runMilestoneSchema } from './run-milestones.js'
+import { closedRunSchema } from './run-closure.js'
 import {
   briefKindSchema,
   reportContractSchema,
@@ -48,7 +49,6 @@ export {
   type ReportFinding,
 } from './guidance/contracts.js'
 import { externalTrackingReferenceSchema } from './types/external-work-item.js'
-import type { IssueFilter } from './issue-filters.js'
 import {
   projectIdentitySchema,
   type ManualProjectIdentity,
@@ -59,10 +59,13 @@ import { runDocumentationEvidenceSchema } from './documentation-evidence.js'
 import { TAP_LEVELS } from './runtime/tap.js'
 export { runDocumentationEvidenceSchema } from './documentation-evidence.js'
 export type { RunDocumentationEvidence } from './documentation-evidence.js'
+import type { ResourceViewListParams } from './list-views.js'
 import { SOFTWARE_ENTITY_KINDS } from './types/software.js'
 import { DOCS_UNIT_KINDS } from './docs-templates.js'
 import type { ServiceCredential } from './shared/core/service-auth/client.js'
 import { z } from 'zod'
+
+import type { ActivityFilterQuery } from './activity-kinds.js'
 import {
   ISSUE_DEPENDENCY_SATISFIED_WHEN,
   ISSUE_DEPENDENCY_TYPES,
@@ -1318,6 +1321,19 @@ import { issueClaimSchema } from './types/issue-claims.js'
 import { shippedStateSchema } from './types/shipped.js'
 
 export const issueSchema = z.object({
+  /** Closing writes: the sessions that keep running on the Issue's Runs. */
+  runningSessions: z
+    .array(
+      z.object({
+        executionId: z.string(),
+        runId: z.string(),
+        role: z.string().nullable(),
+        title: z.string().nullable(),
+      })
+    )
+    .optional(),
+  /** Closing writes: the Runs that had nothing left to do and closed with it. */
+  closedRuns: z.array(closedRunSchema).optional(),
   scheduleWarning: z.literal('dependency-date-conflict').optional(),
   /** Status writes: the change went against dependency order; the open predecessors by type. */
   dependencyWarning: dependencyOrderWarningSchema.optional(),
@@ -1456,6 +1472,9 @@ export const issueEventSchema = z.object({
   type: z.string(),
   fromValue: z.string().nullable(),
   toValue: z.string().nullable(),
+  /** Names of the records `fromValue` and `toValue` point at, on filtered reads. */
+  fromName: z.string().nullable().optional(),
+  toName: z.string().nullable().optional(),
   metadata: z.record(z.string(), z.unknown()).nullable().optional(),
   createdAt: z.number(),
 })
@@ -2170,8 +2189,7 @@ export interface AddProjectMemberInput {
   role?: ProjectMemberRole
 }
 
-export interface ListIssuesQuery {
-  filter?: IssueFilter
+export interface ListIssuesQuery extends ResourceViewListParams {
   statusIds?: string[]
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
@@ -4225,6 +4243,7 @@ export const activityItemSchema = z.object({
       kind: z.enum(['human', 'agent']),
       label: z.string().optional(),
       ownerUserId: z.string().nullable().optional(),
+      executionId: z.string().optional(),
     })
     .optional(),
   object: z.literal('projects.activity-item'),
@@ -4236,6 +4255,9 @@ export const activityItemSchema = z.object({
   type: z.string(),
   fromValue: z.string().nullable(),
   toValue: z.string().nullable(),
+  /** Names of the records `fromValue` and `toValue` point at, on filtered reads. */
+  fromName: z.string().nullable().optional(),
+  toName: z.string().nullable().optional(),
   createdAt: z.number(),
 })
 export type ActivityItem = z.infer<typeof activityItemSchema>
@@ -4667,7 +4689,7 @@ export interface UpdateNotificationPreferencesInput {
   kinds: Partial<Record<NotificationKind, boolean>>
 }
 
-export interface ListActivityQuery {
+export interface ListActivityQuery extends ActivityFilterQuery {
   limit?: number
   cursor?: string
 }
@@ -5673,6 +5695,8 @@ export type CompleteRunInput = {
   finalizingExecutionId?: string
   taskResolutions?: z.infer<typeof finalTaskResolutionSchema>[]
   waivers?: z.infer<typeof finalizationWaiverSchema>[]
+  /** Complete although Briefs are unfinished, and record why. */
+  openBriefsReason?: string
 }
 export type HumanRunFinalizationInput = Omit<
   CompleteRunInput,
@@ -6336,6 +6360,8 @@ export const executionSchema = z.object({
   briefRevisionId: z.string().nullable().optional(),
   briefRevision: z.number().int().positive().nullable().optional(),
   parentExecutionId: z.string().nullable(),
+  /** On an independent orchestrator: the session that launched it. Not lineage. */
+  launchedByExecutionId: z.string().nullable().optional(),
   delegationDepth: z.number().int().nonnegative().default(0),
   harnessSessionId: z.string().nullable().default(null),
   nativeRef: z.string().nullable().optional(),
@@ -6406,6 +6432,8 @@ export const delegationTokenSchema = z.object({
   token: z.string(),
   expiresAt: z.number(),
   createdAt: z.number(),
+  /** Rights the token holds beyond a plain worker's, for the launch output. */
+  extraCapabilities: z.array(z.string()).optional(),
 })
 export type DelegationToken = z.infer<typeof delegationTokenSchema>
 export const delegationTokenClaimsSchema = z.object({
@@ -6421,6 +6449,8 @@ export const delegationTokenClaimsSchema = z.object({
   extraIssueGrants: z
     .array(z.object({ issueId: z.string(), capability: z.string() }))
     .optional(),
+  /** The worker's function, such as `documenter`; it sets its default rights. */
+  executionRole: z.string().optional(),
   tokenId: z.string().optional(),
   capabilities: z.array(z.string()).nullable(),
   scopeRole: z.enum(['worker', 'orchestrator']).optional(),

@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 
 import type { PageAction } from '../actions/types'
 import { PageHeader } from '../page-header/page-header'
+import { SectionRowSlot } from '../page-header/section-row-slot'
 import { PageChrome, type PageChromeDeclaration } from '../shell/page-chrome'
 import { QuickActions } from './quick-actions'
 import { RecordHero, type RecordStatus } from './record-hero'
@@ -81,6 +82,7 @@ function Header({
           <PageHeader.Actions actions={actions} />
         ) : null}
       </header>
+      <SectionRowSlot />
     </>
   )
 }

@@ -23,7 +23,7 @@ export function registerReconciliationCandidateTools(
         'Bounded metadata-only related run candidates. Read-only: suggested actions never complete or reset work from silence. Specify a known Issue or Goal; no project-wide scans.',
       annotations: read,
       inputSchema: z
-        .object({
+        .strictObject({
           project: z
             .string()
             .min(1)

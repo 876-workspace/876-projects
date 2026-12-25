@@ -68,6 +68,7 @@ function child(
       model: { value: 'claude-sonnet-5-5', source: 'reported' },
       reasoningEffort: { value: null, source: null },
       role: 'reviewer',
+      typeName: null,
     },
     taskCounts: { total: 0, done: 0 },
     currentTask: null,
