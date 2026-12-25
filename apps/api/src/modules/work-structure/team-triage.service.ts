@@ -189,6 +189,20 @@ export async function countTriage(
   }
 }
 
+/**
+ * Items waiting in each of the Teams. The caller has already established that
+ * the Teams are readable and have triage on.
+ */
+export async function countTriageByTeam(
+  tenantId: string,
+  teamIds: string[],
+  now = toDbUnixSeconds(nowUnixSeconds())
+): Promise<Map<string, number>> {
+  if (teamIds.length === 0) return new Map()
+  const rows = await repository.countEntriesByTeam(tenantId, teamIds, now)
+  return new Map(rows.map((row) => [row.teamId, row._count._all]))
+}
+
 async function openIssue(ctx: TriageContext, issueRef: string) {
   const disabled = await requireEnabled(ctx)
   if (disabled) return { issue: null, error: disabled }

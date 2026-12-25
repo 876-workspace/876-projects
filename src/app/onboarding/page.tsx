@@ -1,13 +1,15 @@
 import { redirect } from 'next/navigation'
 
 import { getProjectsContextResult } from '@/lib/auth/context'
+import { signInPath } from '@/lib/auth/reauth'
 
 import { OnboardingForm } from './_components/onboarding-form.js'
 
 export default async function OnboardingPage() {
   const result = await getProjectsContextResult()
 
-  if (result.status === 'signed-out') redirect('/login?returnTo=%2Fonboarding')
+  if (result.status === 'signed-out')
+    redirect(signInPath(result.rejected, { returnTo: '/onboarding' }))
   if (result.status === 'unavailable') redirect('/unavailable')
 
   if (result.status === 'ok') {

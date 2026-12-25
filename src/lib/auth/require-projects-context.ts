@@ -9,10 +9,11 @@ import {
   resolveAccessContext,
 } from './access-context.js'
 import { getProjectsContextResult } from './context.js'
+import { signInPath } from './reauth.js'
 
 export async function requireProjectsContext() {
   const result = await getProjectsContextResult()
-  if (result.status === 'signed-out') redirect('/login')
+  if (result.status === 'signed-out') redirect(signInPath(result.rejected))
   if (result.status === 'no-organization') redirect('/onboarding')
   if (result.status !== 'ok') redirect('/unavailable')
 

@@ -30,6 +30,7 @@ import {
 import { createIssueIntakeRouter } from '../modules/issue-intake/index.js'
 import { createWorkspaceAnnouncementsRouter } from '../modules/workspace-announcements/index.js'
 import { createModuleStateRouter } from '../modules/module-state/index.js'
+import { createAppFrameRouter } from '../modules/app-frame/index.js'
 import { createGuidanceRouter } from '../modules/guidance/index.js'
 import { createPreferencesRouter } from '../modules/preferences/index.js'
 import { createReviewsRouter } from '../modules/reviews/index.js'
@@ -196,6 +197,7 @@ export function buildRoutes(
     createDocsTeamspacesRouter(options.teamEntitlements)
   )
   router.use('/v1/organizations/:organizationId', createModuleStateRouter())
+  router.use('/v1/organizations/:organizationId', createAppFrameRouter())
   router.use('/v1/organizations/:organizationId/issue-intake', createIssueIntakeRouter())
   router.use('/v1/organizations/:organizationId/announcements', createWorkspaceAnnouncementsRouter())
   router.use(createReconciliationRouter())

@@ -1031,6 +1031,7 @@ export {
   type IssueTemplateSchedule,
 } from './types.js'
 export * from './types/workspace-identity.js'
+export * from './types/app-frame.js'
 export * from './types/public-sharing.js'
 export * from './types/export-policy.js'
 export * from './types/dependency-order.js'

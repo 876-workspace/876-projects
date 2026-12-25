@@ -34,6 +34,7 @@ import {
   testRuleBodySchema,
   updateRuleBodySchema,
 } from './automation.schemas.js'
+import * as repository from './automation.repository.js'
 import * as service from './automation.service.js'
 
 const testRuleWithScopeSchema = testRuleBodySchema.extend({
@@ -513,6 +514,31 @@ async function notificationVisibleInScope(
     }
   })
   return allowed
+}
+
+/**
+ * How many of the person's notifications are unread, counting only those the
+ * list would show them in this scope.
+ */
+export async function countUnreadNotifications(
+  organizationId: string,
+  userId: string,
+  scope: AccessibleProjectScope | null
+): Promise<number> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant) return 0
+  if (!scope || scope.unrestricted)
+    return repository.countUnreadNotifications(tenant.id, userId)
+  const unread = await repository.listUnreadNotificationSubjects(
+    tenant.id,
+    userId
+  )
+  const visible = await notificationVisibleInScope(
+    organizationId,
+    scope,
+    unread
+  )
+  return visible.size
 }
 
 export async function listNotifications(req: Request, res: Response) {

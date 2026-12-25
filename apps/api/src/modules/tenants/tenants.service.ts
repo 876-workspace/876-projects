@@ -11,6 +11,7 @@ import {
 import { getLogger } from '../../platform/logger.js'
 import { getWorkStructurePreset } from '../work-structure/presets.js'
 import * as repository from './tenants.repository.js'
+import { readIdentity } from './workspace-identity.repository.js'
 import type { TenantRow } from './tenants.serializers.js'
 import { serializeTenant } from './tenants.serializers.js'
 import type { TenantSerialized } from './tenants.schemas.js'
@@ -32,6 +33,11 @@ export async function resolveTenant(
   return memoizeRequest(`tenant:${organizationId}`, () =>
     repository.retrieveByOrganization(organizationId)
   )
+}
+
+/** The organization's saved Projects name and icon; the caller checks who may read it. */
+export function readWorkspaceIdentity(organizationId: string) {
+  return readIdentity(organizationId)
 }
 
 export async function resolveTenantBySlug(
