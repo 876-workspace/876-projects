@@ -90,6 +90,7 @@ import {
   type SerializedIssueEvent,
   type SerializedIssueTombstone,
 } from './issues.serializers.js'
+import { trackIssueCreated } from '../product-telemetry/index.js'
 
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
@@ -1241,6 +1242,15 @@ export async function create(
       },
       error: null,
     }
+
+  await trackIssueCreated({
+    organizationId,
+    issueId: createdRow.id,
+    projectId: createdRow.projectId ?? null,
+    actorType: actor.type,
+    source: context?.createSource ?? null,
+    hasParent: createdRow.parentIssueId != null,
+  })
 
   if (createdRow.goalId) {
     await cascadeGoalsSafely(tenant.id, organizationId, [createdRow.goalId])

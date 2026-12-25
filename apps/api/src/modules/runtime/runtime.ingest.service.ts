@@ -11,6 +11,7 @@ import type { ServiceResult } from '../../http/result.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { resolveEnabledTenant } from '../delivery/index.js'
+import { trackModelCalls } from '../product-telemetry/index.js'
 import { resolveIngestBinding } from './runtime.binding.service.js'
 import {
   refreshObserverHealth,
@@ -614,6 +615,22 @@ export async function ingestRuntimeEvents(
   })
   if (ingested === null)
     return { data: null, error: getError('projects/runtime-binding-invalid') }
+  // Model-call telemetry goes out only after the batch commits (D14: metadata only).
+  const modelCallItemIds = results.flatMap((result) =>
+    !result.duplicate &&
+    result.itemId !== null &&
+    (result.event.kind === 'model.completed' ||
+      result.event.kind === 'model.failed')
+      ? [result.itemId]
+      : []
+  )
+  if (modelCallItemIds.length > 0)
+    await trackModelCalls({
+      tenantId,
+      executionId: binding.executionId,
+      harnessKey: observer.harnessKey,
+      itemIds: modelCallItemIds,
+    })
   // Proof of life: an observer delivering accepted events is observably
   // alive, so OTLP-first observers reach healthy without a separate
   // heartbeat caller. Per-event stats are already stored above; the empty

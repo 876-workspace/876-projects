@@ -62,6 +62,7 @@ import {
   findOpenDecisionBlockersForBrief,
   formatOpenDecisionBlockerList,
 } from './delivery.status-cascade.js'
+import { trackDelegationStarted } from '../product-telemetry/index.js'
 
 function now(): bigint {
   return BigInt(Math.floor(Date.now() / 1000))
@@ -329,6 +330,33 @@ export async function createDelegation(
   callerPrincipal?: DelegationCallerPrincipal | null,
   actorUserId?: string | null,
   createdByUserId = actorUserId
+): Promise<ServiceResult<DelegationStatus>> {
+  const result = await createDelegationRecords(
+    organizationId,
+    body,
+    callerPrincipal,
+    actorUserId,
+    createdByUserId
+  )
+  if (result.error === null)
+    await trackDelegationStarted({
+      organizationId,
+      executionId: result.data.executionId,
+      runId: result.data.runId,
+      harness: result.data.harness ?? null,
+      model: result.data.model ?? null,
+      // The role is resolved inside; an unset role is left out of the event.
+      role: body.role ?? null,
+    })
+  return result
+}
+
+async function createDelegationRecords(
+  organizationId: string,
+  body: CreateDelegationBody & { allowOpenDecisions?: boolean },
+  callerPrincipal: DelegationCallerPrincipal | null | undefined,
+  actorUserId: string | null | undefined,
+  createdByUserId: string | null | undefined
 ): Promise<ServiceResult<DelegationStatus>> {
   if (
     callerPrincipal &&
