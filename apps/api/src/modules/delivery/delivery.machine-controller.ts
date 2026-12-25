@@ -6,6 +6,7 @@ import {
   enrollMachineSchema,
   machineCommandRequestSchema,
   machineHeartbeatSchema,
+  machineSessionsQuerySchema,
 } from '@876/projects/contracts'
 import { sendProjectsResult } from '../../http/result.js'
 import { getActorUserId } from '../../http/session-auth.js'
@@ -47,7 +48,14 @@ export async function openSessions(req: Request, res: Response) {
   const { organizationId, machineId } = machineParams.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.machineOpenSessions(organizationId, machineId, token(req))
+    await service.machineOpenSessions(
+      organizationId,
+      machineId,
+      token(req),
+      req.query.ended === undefined
+        ? null
+        : machineSessionsQuerySchema.parse(req.query)
+    )
   )
 }
 

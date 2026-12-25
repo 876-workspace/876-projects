@@ -497,7 +497,7 @@ export const machineHeartbeatSchema = z
     checkouts: z.array(checkoutReportSchema).max(100).optional(),
   })
   .strict()
-/** One open session execution bound to a machine, as the daemon's orphan check needs it. */
+/** One session execution bound to a machine, for the daemon's orphan check and the usage rescan. */
 export const machineOpenSessionSchema = z.object({
   id: z.string(),
   parentId: z.string().nullable(),
@@ -512,7 +512,29 @@ export const machineOpenSessionSchema = z.object({
   startedAt: z.string().nullable(),
   heartbeatAt: z.string().nullable(),
   updatedAt: z.string().nullable(),
+  endedAt: z.string().nullable().optional(),
+  projectId: z.string().nullable().optional(),
+  /** Input and output of the usage stored for this execution. */
+  usageTokens: z.number().int().nullable().optional(),
 })
+/** Turns the list of open sessions into one of all sessions that left usage files. */
+export const machineSessionsQuerySchema = z.object({
+  ended: z.literal('true'),
+  /** Unix seconds; sessions that started earlier and ended are left out. */
+  since: z.coerce.number().int().nonnegative().optional(),
+  /** Every execution of this one's native session. */
+  executionId: z.string().min(1).max(200).optional(),
+  /** The last ID of the page before. */
+  after: z.string().min(1).max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(500).default(200),
+})
+export type MachineSessionsQuery = {
+  ended: 'true'
+  since?: number
+  executionId?: string
+  after?: string
+  limit?: number
+}
 export const machineOpenSessionsResponseSchema = z.array(
   machineOpenSessionSchema
 )

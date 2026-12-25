@@ -12,8 +12,10 @@ import {
 } from '../daemon/report-fallback.js'
 import {
   captureUsage,
+  createUsageCaptureState,
   type UsageCaptureState,
 } from '../daemon/usage-capture.js'
+import { configFolderEnv } from '../daemon/session-artifacts.js'
 import type { LaunchTapParams } from '@876/projects/agent-daemon'
 import type { ObserverTokens } from '../daemon/taps/observer-tokens.js'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
@@ -72,6 +74,8 @@ const trackedSchema = z.object({
   accountRef: z.string().nullable().optional(),
   usageAccount: z.string().nullable().optional(),
   nativeRef: z.string().nullable().optional(),
+  /** The launch's own tool folders, never its credentials. */
+  installEnv: z.record(z.string(), z.string()).optional(),
   tap: z
     .object({
       harness: z.string(),
@@ -393,8 +397,17 @@ export class RexForwarder {
             entry.tap = metadata.tap
             changed = true
           }
-          if (metadata.tapRuntime)
+          if (metadata.tapRuntime) {
             this.launchTaps.set(blockRef, metadata.tapRuntime)
+            const installEnv = configFolderEnv(metadata.tapRuntime.installEnv)
+            if (
+              Object.keys(installEnv).length > 0 &&
+              JSON.stringify(entry.installEnv) !== JSON.stringify(installEnv)
+            ) {
+              entry.installEnv = installEnv
+              changed = true
+            }
+          }
         }
         if (changed && !entry.terminal)
           await this.sendStarted(blockRef, entry, true)
@@ -450,7 +463,10 @@ export class RexForwarder {
       ...(metadata?.nativeRef ? { nativeRef: metadata.nativeRef } : {}),
       ...(metadata?.tap ? { tap: metadata.tap } : {}),
     }
-    if (metadata?.tapRuntime) this.launchTaps.set(ref, metadata.tapRuntime)
+    if (metadata?.tapRuntime) {
+      this.launchTaps.set(ref, metadata.tapRuntime)
+      entry.installEnv = configFolderEnv(metadata.tapRuntime.installEnv)
+    }
     this.tracked.set(ref, entry)
     await this.save()
     if (hasAdmission(metadata)) await this.claimAdmission(metadata, ref, pid)
@@ -594,6 +610,9 @@ export class RexForwarder {
           tapRuntime?.setObserver?.(observerId)
         },
         onActivity: (atMs) => void atMs,
+        onHarnessTotal: (tokens) => {
+          this.usageCaptureState(entry.executionId).harnessTotalTokens = tokens
+        },
         onModelTurnSucceeded: async (observedAt) => {
           await this.options.onModelTurnSucceeded?.(entry, observedAt)
         },
@@ -725,14 +744,19 @@ export class RexForwarder {
     })
   }
 
+  private usageCaptureState(executionId: string): UsageCaptureState {
+    let state = this.usageCaptures.get(executionId)
+    if (!state) {
+      state = createUsageCaptureState()
+      this.usageCaptures.set(executionId, state)
+    }
+    return state
+  }
+
   private async captureUsage(entry: Tracked) {
     const api = this.resolveApi()
     if (!api) return
-    let state = this.usageCaptures.get(entry.executionId)
-    if (!state) {
-      state = { running: null, transcriptPath: null, posted: 0 }
-      this.usageCaptures.set(entry.executionId, state)
-    }
+    const state = this.usageCaptureState(entry.executionId)
     if (state.running) return state.running
     state.running = captureUsage({
       deps: {
@@ -749,11 +773,13 @@ export class RexForwarder {
               command: [],
               accountRef: entry.accountRef,
               usageAccount: entry.usageAccount,
+              installEnv: entry.installEnv,
             }
           : null,
       },
       executionId: entry.executionId,
       state,
+      final: true,
       label: entry.executionId,
     }).finally(() => {
       state.running = null

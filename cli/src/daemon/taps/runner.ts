@@ -47,6 +47,8 @@ export interface TapSink {
   onModelTurnSucceeded?(observedAt: number): Promise<void>
   /** Called when a parsed stream line gives evidence of live worker activity (tool/turn/model/session). */
   onActivity?(atMs: number): void
+  /** Called when the harness reports its own token total. */
+  onHarnessTotal?(tokens: number): void
   /** Called when a parsed stream line reports that the harness hit its quota limit. */
   onQuotaExhausted?(info: { at: number; resetsAt?: number }): Promise<void>
 }
@@ -288,6 +290,8 @@ export class TapRunner {
     if (parsed.terminal !== undefined) {
       this.lastTerminal = parsed.terminal
     }
+    if (parsed.harnessTotalTokens !== undefined)
+      this.options.sink.onHarnessTotal?.(parsed.harnessTotalTokens)
     if (parsed.unknown) {
       this.consecutiveUnknown += 1
       if (

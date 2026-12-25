@@ -118,7 +118,12 @@ import {
   workerFileSourceRef,
 } from './worker-file-report.js'
 import { workerReport } from './report-fallback.js'
-import { captureUsage as captureUsageFor } from './usage-capture.js'
+import {
+  captureUsage as captureUsageFor,
+  createUsageCaptureState,
+  type UsageCaptureState,
+} from './usage-capture.js'
+import { configFolderEnv } from './session-artifacts.js'
 import { recordLaunchedHarnessModel } from './preflight.js'
 import {
   dropPartialFirstLine,
@@ -225,26 +230,6 @@ export function serverCancellationReason(
 }
 
 export type { LaunchTapRuntime } from './launch-tap.js'
-
-const MODEL_CACHE_ENV_KEYS = [
-  'HOME',
-  'CODEX_HOME',
-  'CLAUDE_CONFIG_DIR',
-] as const
-
-function extractModelCacheEnv(
-  env: Record<string, string> | undefined
-): Record<string, string> {
-  if (!env) return {}
-  const picked: Record<string, string> = {}
-  for (const key of MODEL_CACHE_ENV_KEYS) {
-    const value = env[key]
-    if (typeof value === 'string' && value.trim()) {
-      picked[key] = value
-    }
-  }
-  return picked
-}
 
 export type EngineTapOptions = LaunchTapRuntime & {
   handleHook?: (harness: HookHarness, event: HookEvent) => Promise<void>
@@ -522,15 +507,8 @@ export class Engine {
   /** Workers seen changing files or writing their report, whether or not they reached 876. */
   private readonly worked = new Set<string>()
   private heartbeatTicks = 0
-  /** Per entry: the running usage capture, the transcript path and how many readings were posted. */
-  private readonly usageCaptures = new Map<
-    string,
-    {
-      running: Promise<void> | null
-      transcriptPath: string | null
-      posted: number
-    }
-  >()
+  /** Per entry: how far its session files are read and what was sent. */
+  private readonly usageCaptures = new Map<string, UsageCaptureState>()
   private readonly queuedReason = new Map<string, string>()
   private readonly queuedAdmission = new Map<string, LaunchAdmission>()
   /** Per entry with a report path: the file's last change and when it stopped changing. */
@@ -1753,7 +1731,7 @@ export class Engine {
       }
     }
     const id = `exec:${params.executionId}`
-    const installEnv = extractModelCacheEnv(
+    const installEnv = configFolderEnv(
       tapRuntime?.installEnv ?? params.env
     )
     const harnessVersion =
@@ -3038,6 +3016,9 @@ export class Engine {
           await this.markObserverRegistered(entry)
         },
         onActivity: (atMs) => this.recordActivity(entry.id, atMs),
+        onHarnessTotal: (tokens) => {
+          this.usageCaptureState(entry.id).harnessTotalTokens = tokens
+        },
         onQuotaExhausted: async ({ resetsAt }) => {
           if (
             !this.isCurrentRunning(entry) ||
@@ -4438,7 +4419,7 @@ export class Engine {
         null
       // After the report and end of session, so a slow transcript never delays them.
       await this.usageCaptureState(entry.id).running
-      await this.captureUsage(entry, session)
+      await this.captureUsage(entry, { final: true, session })
       this.usageCaptures.delete(entry.id)
     }
     await this.revokeObserver(entry.id)
@@ -4924,7 +4905,7 @@ export class Engine {
   private scheduleUsageCapture(entry: Entry): void {
     const state = this.usageCaptureState(entry.id)
     if (state.running) return
-    state.running = this.captureUsage(entry).finally(() => {
+    state.running = this.captureUsage(entry, { final: false }).finally(() => {
       state.running = null
     })
   }
@@ -4932,7 +4913,7 @@ export class Engine {
   private usageCaptureState(entryId: string) {
     let state = this.usageCaptures.get(entryId)
     if (!state) {
-      state = { running: null, transcriptPath: null, posted: 0 }
+      state = createUsageCaptureState()
       this.usageCaptures.set(entryId, state)
     }
     return state
@@ -4940,7 +4921,7 @@ export class Engine {
 
   private async captureUsage(
     entry: Entry,
-    existingSession?: AgentSession | null
+    read: { final: boolean; session?: AgentSession | null }
   ): Promise<void> {
     const state = this.usageCaptureState(entry.id)
     await captureUsageFor({
@@ -4954,7 +4935,8 @@ export class Engine {
       entry,
       executionId: entry.executionId,
       state,
-      ...(existingSession ? { session: existingSession } : {}),
+      final: read.final,
+      ...(read.session ? { session: read.session } : {}),
       label: entry.id,
     })
   }

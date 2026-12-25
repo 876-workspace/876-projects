@@ -16,7 +16,7 @@ import {
   identifySession,
   resumeCommandFor,
 } from './resume.js'
-import { createSessionArtifacts, findTranscript } from './session-artifacts.js'
+import { createSessionArtifacts, findSessionFiles } from './session-artifacts.js'
 
 let home: string
 beforeEach(async () => {
@@ -175,9 +175,6 @@ describe('session artifacts', () => {
         type: 'response_item',
         payload: { type: 'custom_tool_call', name: 'create_goal' },
       })}\n`
-    )
-    expect(await findTranscript(home, 'codex', 'cx9')).toBe(
-      join(dir, 'rollout-2026-11-09T00-00-00-cx9.jsonl')
     )
     const run = createSessionArtifacts({ homeDir: home, api: () => null })
     const asked = { ...entry, launch: { command: [], goalRequested: true } }

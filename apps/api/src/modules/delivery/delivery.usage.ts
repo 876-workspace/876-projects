@@ -328,6 +328,41 @@ export type UsageReadUpdate = {
   harnessTotalTokens?: number
 }
 
+/**
+ * Everything stored for the native sessions of an execution. The tool's own
+ * total of a resumed session holds what earlier executions spent in it.
+ */
+async function sessionTotalTokens(
+  db: UsageDb,
+  tenantId: string,
+  executionId: string,
+  observations: Observation[]
+): Promise<bigint> {
+  const own = totalTokens(
+    observations.reduce((totals, row) => {
+      addTokenCounts(totals, row)
+      return totals
+    }, emptyTokenCounts())
+  )
+  const sessions = new Set(
+    observations.flatMap((row) => row.nativeSessionId ?? [])
+  )
+  if (sessions.size === 0) return BigInt(own ?? 0)
+  const others = await db.usageObservation.aggregate({
+    where: {
+      tenantId,
+      nativeSessionId: { in: [...sessions] },
+      executionId: { not: executionId },
+    },
+    _sum: { inputTokens: true, outputTokens: true },
+  })
+  return (
+    BigInt(own ?? 0) +
+    BigInt(others._sum.inputTokens ?? 0) +
+    BigInt(others._sum.outputTokens ?? 0)
+  )
+}
+
 export async function computeExecutionUsage(
   tenantId: string,
   executionId: string,
@@ -422,7 +457,10 @@ export async function computeExecutionUsage(
       existingUsage?.incompleteReasons.includes('file-missing') ??
       false,
     harnessTotalTokens,
-    capturedTotalTokens: BigInt(totalTokens(totals) ?? 0),
+    capturedTotalTokens:
+      harnessTotalTokens === null
+        ? 0n
+        : await sessionTotalTokens(db, tenantId, executionId, observations),
   })
 
   const rollup: Rollup = {

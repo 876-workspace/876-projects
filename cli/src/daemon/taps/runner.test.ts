@@ -694,4 +694,42 @@ describe('TapRunner', () => {
       expect.objectContaining({ resetsAt: 1800003600 })
     )
   })
+
+  it('hands on the token total of the last result line', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tap-total-'))
+    dirs.push(dir)
+    const file = join(dir, 'claude-total.jsonl')
+    const result = (outputTokens: number) =>
+      JSON.stringify({
+        type: 'result',
+        subtype: 'success',
+        session_id: 'native_t',
+        modelUsage: {
+          'claude-opus-5-5': { inputTokens: 1, outputTokens },
+        },
+      })
+    await writeFile(file, `${result(10)}\n${result(25)}\n`)
+    const onHarnessTotal = vi.fn()
+    const runner = new TapRunner({
+      executionId: 'exec_total',
+      harness: 'claude-code',
+      harnessVersion: null,
+      organizationId: 'org_1',
+      projectId: 'prj_1',
+      file,
+      cwd: dir,
+      level: 'lifecycle',
+      provenance: 'stream',
+      parser: createClaudeStreamParser({ cwd: dir }),
+      sink: {
+        ensureObserver: async () => null,
+        enqueue: async () => {},
+        handleHook: async () => {},
+        onHarnessTotal,
+      },
+      homeDir: dir,
+    })
+    await runner.stop({ endClass: 'ok', at: Date.now() })
+    expect(onHarnessTotal).toHaveBeenLastCalledWith(26)
+  })
 })
