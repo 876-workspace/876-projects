@@ -33,6 +33,8 @@ import {
 const MAX_REFS = 25
 /** Longest piece of a Brief body one detail read returns. */
 export const BODY_PART_CHARS = 30_000
+/** Longest piece of a Docs page one detail read returns. */
+export const DOCS_PAGE_PART_CHARS = 12_000
 const REF_CONCURRENCY = 5
 const DEFAULT_LIMIT = 10
 
@@ -103,7 +105,11 @@ const BATCH_REF_PARAMS: Readonly<Record<string, string>> = {
 }
 
 /** Operations whose own text is already compact; summary view keeps it. */
-const OWN_TEXT_OPERATIONS = new Set(['metric.get', 'metric.list'])
+const OWN_TEXT_OPERATIONS = new Set([
+  'metric.get',
+  'metric.list',
+  'docs_page.search',
+])
 
 /** The cursor to continue a list: an explicit nextCursor, or the last record's id when more remain. */
 function nextCursorOf(structured: unknown): string | undefined {
@@ -149,36 +155,177 @@ const bodyOf = (result: CallToolResult): string => {
   return first && first.type === 'text' ? first.text : ''
 }
 
-/** One part of a long Brief body, from the offset the cursor names. */
-function briefBodyPart(
+type PartedOperation = 'brief.get' | 'docs_page.get'
+
+const PARTED_BODY: Record<
+  PartedOperation,
+  { maxChars: number; cutAtHeading: boolean }
+> = {
+  'brief.get': { maxChars: BODY_PART_CHARS, cutAtHeading: false },
+  'docs_page.get': { maxChars: DOCS_PAGE_PART_CHARS, cutAtHeading: true },
+}
+
+/** The end of one detail part; a Docs page cut prefers a Markdown heading. */
+function partEnd(
+  body: string,
+  offset: number,
+  maxChars: number,
+  cutAtHeading: boolean
+): number {
+  const hardEnd = Math.min(offset + maxChars, body.length)
+  if (!cutAtHeading || hardEnd >= body.length) return hardEnd
+  const heading = /\n#{1,6} /g
+  const minCut = offset + Math.floor(maxChars / 2)
+  let cut = hardEnd
+  heading.lastIndex = offset
+  let match: RegExpExecArray | null
+  while ((match = heading.exec(body)) !== null) {
+    const lineStart = match.index + 1
+    if (lineStart > hardEnd) break
+    if (lineStart > offset && lineStart >= minCut) cut = lineStart
+  }
+  return cut
+}
+
+/** One part of a long body, from the offset the cursor names. */
+function bodyPart(
+  opId: PartedOperation,
   result: CallToolResult,
   offset: number
 ): CallToolResult {
+  if (result.isError) return result
   const structured = result.structuredContent as Json | undefined
-  const brief = structured?.brief as Json | undefined
-  const body = brief?.bodyMarkdown
-  if (result.isError || typeof body !== 'string') return result
-  if (offset === 0 && body.length <= BODY_PART_CHARS) return result
-  const end = offset + BODY_PART_CHARS
+  if (!structured) return result
+  const brief = structured.brief as Json | undefined
+  const body = opId === 'brief.get' ? brief?.bodyMarkdown : structured.markdown
+  if (typeof body !== 'string') return result
+  const { maxChars, cutAtHeading } = PARTED_BODY[opId]
+  if (offset === 0 && body.length <= maxChars) return result
+  const end = partEnd(body, offset, maxChars, cutAtHeading)
+  const part = body.slice(offset, end)
   const cursor = end < body.length ? String(end) : undefined
   const [first, ...rest] = result.content ?? []
+  if (opId === 'brief.get')
+    return {
+      ...result,
+      content:
+        cursor && first?.type === 'text'
+          ? [
+              {
+                type: 'text',
+                text: `${first.text}\nMore: call again with cursor "${cursor}".`,
+              },
+              ...rest,
+            ]
+          : result.content,
+      structuredContent: {
+        ...structured,
+        brief: { ...brief, bodyMarkdown: part },
+        ...(cursor ? { nextCursor: cursor } : {}),
+      },
+    }
+  const section = structured.section as Json | undefined
+  const sectionKey = typeof section?.key === 'string' ? section.key : undefined
+  const sections = structured.sections as Json | undefined
+  const currentSection =
+    sectionKey && sections ? sections[sectionKey] : undefined
+  const nextSections =
+    sectionKey &&
+    sections &&
+    currentSection &&
+    typeof currentSection === 'object'
+      ? {
+          ...sections,
+          [sectionKey]: { ...(currentSection as Json), markdown: part },
+        }
+      : sections
   return {
     ...result,
-    content:
-      cursor && first?.type === 'text'
-        ? [
-            {
-              type: 'text',
-              text: `${first.text}\nMore: call again with cursor "${cursor}".`,
-            },
-            ...rest,
-          ]
-        : result.content,
+    content: [
+      {
+        type: 'text',
+        text: cursor
+          ? `${part}\nMore: call again with cursor "${cursor}".`
+          : part,
+      },
+      ...rest,
+    ],
     structuredContent: {
       ...structured,
-      brief: { ...brief, bodyMarkdown: body.slice(offset, end) },
+      markdown: part,
+      ...(nextSections ? { sections: nextSections } : {}),
       ...(cursor ? { nextCursor: cursor } : {}),
     },
+  }
+}
+
+/** Field selection rebuilds the text and data, so add a part's cursor again. */
+function keepCursor(
+  projected: CallToolResult,
+  whole: CallToolResult
+): CallToolResult {
+  const cursor = (whole.structuredContent as Json | undefined)?.nextCursor
+  const [first, ...rest] = projected.content ?? []
+  if (typeof cursor !== 'string' || first?.type !== 'text') return projected
+  return {
+    ...projected,
+    content: [
+      {
+        type: 'text',
+        text: `${first.text}\nMore: call again with cursor "${cursor}".`,
+      },
+      ...rest,
+    ],
+    structuredContent: {
+      ...(projected.structuredContent as Json),
+      nextCursor: cursor,
+    },
+  }
+}
+
+/** Summary of a Docs page: its headings and text length, without the text. */
+function docsPageSummary(result: CallToolResult): CallToolResult {
+  if (result.isError) return result
+  const structured = result.structuredContent as Json | undefined
+  if (!structured || typeof structured.markdown !== 'string') return result
+  const headings = Array.isArray(structured.headings)
+    ? (structured.headings as Json[])
+        .filter(
+          (entry) => entry && typeof entry === 'object' && !Array.isArray(entry)
+        )
+        .map((entry) => ({ key: entry.key, title: entry.title }))
+    : []
+  const textLength =
+    typeof structured.textLength === 'number'
+      ? structured.textLength
+      : structured.markdown.length
+  const summary = {
+    key: structured.key,
+    title: structured.title,
+    kind: structured.kind,
+    path: structured.path,
+    status: structured.status,
+    updatedAt: structured.updatedAt,
+    draft: structured.draft === true,
+    headings,
+    textLength,
+  }
+  const lines = [
+    `${summary.key} — ${summary.title} (${summary.kind}, ${summary.status})`,
+    `path: ${summary.path}`,
+    `updatedAt: ${summary.updatedAt}`,
+    `textLength: ${summary.textLength}`,
+    `draft: ${summary.draft}`,
+    'headings:',
+    ...(headings.length
+      ? headings.map((entry) => `- ${entry.key} — ${entry.title}`)
+      : ['(none)']),
+  ]
+  const [, ...rest] = result.content ?? []
+  return {
+    ...result,
+    content: [{ type: 'text', text: lines.join('\n') }, ...rest],
+    structuredContent: summary,
   }
 }
 
@@ -207,8 +354,10 @@ export async function handleRead(
   const isList = action !== 'get'
   const limit = args.limit ?? (isList ? DEFAULT_LIMIT : undefined)
   const input: Json = { ...filter }
-  // A Brief is one record, so its cursor is an offset into the body.
-  const inParts = op.id === 'brief.get'
+  // A Brief and a Docs page are one record, so their cursor is an offset into the body.
+  const parted =
+    op.id === 'brief.get' || op.id === 'docs_page.get' ? op.id : undefined
+  const inParts = parted !== undefined
   let offset = 0
   if (limit !== undefined && paging.limit) input[paging.limit] = limit
   if (args.cursor !== undefined) {
@@ -233,12 +382,37 @@ export async function handleRead(
     else input[paging.cursor] = trimmedCursor
   }
   const view = offset > 0 ? 'detail' : (args.view ?? 'summary')
-  const part = (result: CallToolResult) =>
-    inParts && view === 'detail' ? briefBodyPart(result, offset) : result
   const projection: Projection = {
     view,
     ...(args.fields ? { fields: args.fields } : {}),
     ...(limit !== undefined ? { limit } : {}),
+  }
+  const sectionField =
+    op.id === 'docs_page.get' && args.fields
+      ? args.fields.find((field) => field.startsWith('sections.'))
+      : undefined
+  if (sectionField && input.section === undefined) {
+    const key = sectionField.slice('sections.'.length)
+    if (key) input.section = key
+  }
+  const docsSection =
+    op.id === 'docs_page.get' &&
+    typeof input.section === 'string' &&
+    input.section.trim().length > 0
+  // A Docs section is text in any view, so a long one is always read in parts.
+  const part = (result: CallToolResult) =>
+    parted && (view === 'detail' || docsSection)
+      ? bodyPart(parted, result, offset)
+      : result
+  const project = (result: CallToolResult): CallToolResult => {
+    if (op.id === 'docs_page.get' && !args.fields?.length) {
+      if (view === 'detail' || docsSection) return part(result)
+      return docsPageSummary(result)
+    }
+    if (OWN_TEXT_OPERATIONS.has(op.id) && !args.fields?.length) return result
+    const whole = part(result)
+    const projected = projectResult(whole, projection)
+    return docsSection ? keepCursor(projected, whole) : projected
   }
   const batchParam = BATCH_REF_PARAMS[op.id]
   if (batchParam && args.refs?.length) input[batchParam] = args.refs
@@ -274,7 +448,7 @@ export async function handleRead(
       return {
         ref,
         ok: true as const,
-        result: projectResult(part(result), projection),
+        result: project(result),
       }
     })
     if (outcomes.length === 1) {
@@ -329,10 +503,7 @@ export async function handleRead(
       withNotAuthorizedText(raw, action, args.resource),
       readFirstLine(args.resource, action, { count: 0 })
     )
-  const projected =
-    OWN_TEXT_OPERATIONS.has(op.id) && !args.fields?.length
-      ? raw
-      : projectResult(part(raw), projection)
+  const projected = project(raw)
   const cursor = paging.cursor ? nextCursorOf(raw.structuredContent) : undefined
   let result: CallToolResult = projected
   if (cursor) {
@@ -363,10 +534,14 @@ export async function handleRead(
       structuredContent: nextStructured,
     }
   }
+  const matches = (raw.structuredContent as Json | undefined)?.matches
   return withFirstLine(
     result,
     readFirstLine(args.resource, action, {
-      count: recordCount(raw.structuredContent, projected),
+      count:
+        op.id === 'docs_page.search' && Array.isArray(matches)
+          ? matches.length
+          : recordCount(raw.structuredContent, projected),
     })
   )
 }
