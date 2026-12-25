@@ -50,7 +50,24 @@ The Status column is off where a view fixes one status, and on in views that mix
 
 ## Verification
 
-VERIFY
+| Check                                                     | Command                                                                                                                                          | Result                                                                 |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| Whole web test suite                                      | `npx vitest run`                                                                                                                                 | 4,794 pass, 10 failed; the 10 were corrected and pass in the next line |
+| Lists, navigation, Issues and routes after the last edit  | `npx vitest run src/features/lists src/components/shell "src/app/(app)/settings/_lib" src/features/projects/issues src/app/api/list-views`       | Pass: 139                                                              |
+| API modules changed here                                  | `npx vitest run src/modules/{projects,initiatives,labels,teams,work-structure,list-views,issues,coordination,templates,automation} src/platform` | Pass: 1,226, 141 skipped                                               |
+| API on a local PostgreSQL 16: issues, coordination, views | `npx vitest run --config vitest.{issues,coordination,projects}-db.config.ts`                                                                     | Pass: 124; 1 fails on the base branch too                              |
+| Project access matrix                                     | `npx vitest run --config vitest.knowledge-db.config.ts src/http`                                                                                 | 3 pass, including every new list; 2 fail on the base branch too        |
+| SDK tests                                                 | `cd sdk && npx vitest run`                                                                                                                       | Pass: 2,038                                                            |
+| Typecheck: web app, API, SDK, MCP, CLI                    | `tsc --noEmit` in each                                                                                                                           | Pass                                                                   |
+| ESLint on changed files                                   | `npx eslint`                                                                                                                                     | Pass                                                                   |
+| Production build                                          | `pnpm build:next`                                                                                                                                | Pass                                                                   |
+| Browser specs and screenshots                             |                                                                                                                                                  | Not run: no browser in this environment                                |
+
+These fail without this change too:
+
+- `project-foundations.integration.test.ts`: "removes archived and moved Issues and stops crediting reopened work in progress history"
+- `project-access-matrix.integration.test.ts`: "accounts for every mounted GET route" (72 routes of other features are not listed) and "enforces the one access function across every project-scoped GET route" (`milestone-promotions/origin` answers 200)
+- `vitest.knowledge-db.config.ts`: 11 tests of the one-brief, knowledge data model and account merge suites, none in code changed here
 
 ## Deviations
 
