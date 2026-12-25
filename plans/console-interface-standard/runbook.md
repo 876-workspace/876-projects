@@ -2,11 +2,15 @@
 
 Integration branch: `feature/console-interface-standard`, from 876-projects `0cefd9fd2`. Each phase has its own branch, `feature/console-interface-standard-NN-<slug>`, and one pull request into the integration branch. One pull request goes to `main` after Phase 16.
 
+## Holder
+
+Since 2026-12-25 00:50 UTC the orchestrator of PROJ-1271 (low-friction agent launches) runs this plan too, at the owner's request. The session that wrote the plan launches nothing more. Phases 6 to 11 and 15 touch screens that the other plan's Phases 5, 8 and 19 also change: merge that plan's branch, or main after its release, before they start.
+
 ## Status
 
 | Phase | Issue | Worker | Starts after | Status |
 | --- | --- | --- | --- | --- |
-| 1 Colours, sidebar and table look | PROJ-1295 | Gemini Neon high | None | Not started |
+| 1 Colours, sidebar and table look | PROJ-1295 | Gemini Neon high | None | Running since 2026-12-25 |
 | 2 Adaptive layer sync | PROJ-1296 | Gemini Neon high | 1 | Not started |
 | 3 List view contract and API | PROJ-750 | Codex Sol medium; Sonnet high if Codex is still out | None | Not started |
 | 4 View heading and filters | PROJ-861 | Gemini Neon high | 2, 3 | Not started |
