@@ -52,7 +52,15 @@ Two shapes exist: counts in `usage` and `limits[]` with `limit`, `remaining`, `r
 - 403 and 404 are `no-plan` with the note: "A Copilot seat that your organization pays for cannot be read here."
 - The internal address `copilot_internal/user` is not used.
 
-### 4. Mark
+### 4. Command Code, unofficial
+
+The host is `https://api.commandcode.ai`, with the person's `user_…` key as `Authorization: Bearer <key>`. Its own tool `cmd` uses the routes below `/alpha/billing/`. [CodexBar's description](https://github.com/steipete/CodexBar/blob/main/docs/command-code.md) and its source name the routes and the fields.
+
+- Limits: `five_hour` and `weekly` as reported, and `monthly` as money in USD from the plan's allowance and what was used.
+- Remaining purchased credits are a balance.
+- Do not open `~/.commandcode/auth.json`. The person enters the key with `accounts connect command-code`.
+
+### 5. Mark
 
 An account whose reader is not official shows "Unofficial source" with the explanation: "This provider does not document how to read usage. The figure can stop working." The mark is data in the registry and travels with the account, not with each report.
 

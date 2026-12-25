@@ -25,6 +25,7 @@ It builds on the plan "One usage report format": each new subscription is one re
 | GitHub Copilot, bought by a person | Added | [Documented billing report](https://docs.github.com/en/rest/billing/usage) |
 | GLM Coding Plan | Added, marked unofficial | An address that Z.ai does not document |
 | Kimi Code | Added, marked unofficial | An address that Moonshot does not document |
+| Command Code | Added, marked unofficial | The address that its own command line tool uses |
 | OpenRouter key limits | Works today | [Documented address](https://openrouter.ai/docs/api/reference/limits) |
 
 Not added, because the figures can only be read with browser cookies or another program's saved session: Cursor, Alibaba Coding Plan, Windsurf, Kiro and Amp. Copilot seats that an organization pays for need an administrator's key and are left out too.
@@ -40,9 +41,9 @@ Not added, because the figures can only be read with browser cookies or another 
 
 | Phase | Name | Issues | Brief |
 | --- | --- | --- | --- |
-| 1 | Connect an account, and missing plans | PROJ-1339, PROJ-1340 | briefs/01-connect-an-account-and-missing-plans.md |
+| 1 | Connect an account, and missing plans | PROJ-1339, PROJ-1340, PROJ-1374 | briefs/01-connect-an-account-and-missing-plans.md |
 | 2 | OpenCode Go and MiniMax | PROJ-1341, PROJ-1343 | briefs/02-opencode-go-and-minimax.md |
-| 3 | GLM, Kimi and GitHub Copilot | PROJ-1342, PROJ-1343, PROJ-1344 | briefs/03-glm-kimi-and-github-copilot.md |
+| 3 | GLM, Kimi and GitHub Copilot | PROJ-1342, PROJ-1343, PROJ-1344, PROJ-1373 | briefs/03-glm-kimi-and-github-copilot.md |
 | 4 | Accounts that the ring counts | PROJ-1345 | briefs/04-accounts-that-the-ring-counts.md |
 | 5 | Guide for connecting subscriptions | PROJ-1346 | briefs/05-guide-for-connecting-subscriptions.md |
 

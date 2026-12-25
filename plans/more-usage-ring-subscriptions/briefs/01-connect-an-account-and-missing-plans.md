@@ -56,7 +56,16 @@ Add these to the catalog, each with price, limits, `sourceUrl` and `checkedAt`, 
 - Check the limits of the existing ChatGPT, Claude, Google and Copilot plans against their pages, because the ring now explains missing limits from them. Correct what is wrong. A plan without a five-hour limit has no such entry.
 - Extend `PLAN_KEY_BY_PROVIDER_LABEL` for the new plans.
 
-### 4. In the app
+### 4. Plans that end or change
+
+Many subscriptions last weeks: a trial, a promotion, a plan that was cancelled.
+
+- `accounts connect` and `accounts add` take `--ends <date>`. It is stored as the end of the plan (`renewsAt` with `renew` off today; check both fields and use what exists).
+- Three days before the end, the owner gets one notice. After it, the plan is shown as "ended, checking" until the provider reports a plan. Nothing is assumed from the date alone.
+- When the provider reports another plan, the account follows it, and the end date is removed. The rules are in Phase 2 of `plans/leaner-agent-calls`; use them if they are merged, and do not write them twice.
+- An account that has been signed out or without a plan for 30 days is offered for removal in Fleet usage, and by `eight76 accounts connect` in its list. Its history stays. Nothing is removed by itself.
+
+### 5. In the app
 
 The usage sheet and Fleet usage, when a person has no account: "Connect an AI subscription to see what is left of it", with the command to copy. There is no form for keys in the browser.
 
