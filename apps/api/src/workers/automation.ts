@@ -37,6 +37,7 @@ import {
 } from '../modules/automation/automation.service.js'
 import { DATE_OFFSET_TRIGGER, dateOffsetPayloadSchema, dateOffsetRuleIsCurrent, isDateOffsetActionSupported } from '../modules/automation/date-offset.js'
 import { scheduledAnchorIsCurrent } from '../modules/automation/date-offset.repository.js'
+import { sweepAllAgentNotifications } from '../modules/delivery/delivery.agent-notifications.js'
 import { postWebhook } from '../modules/automation/webhook.js'
 import {
   drainWebhookDeliveries,
@@ -791,6 +792,8 @@ export async function drainAutomation(
   nowSeconds: number = nowUnixSeconds()
 ): Promise<DrainResult> {
   const swept = await sweepAutomationEvents(nowSeconds)
+  // Presence expiring writes nothing, so the stale agent notices come from here.
+  await sweepAllAgentNotifications(nowSeconds)
   const claimed = await claimEvents(limit, toDbUnixSeconds(nowSeconds))
   const totals: DrainResult = {
     claimed: claimed.length,

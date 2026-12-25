@@ -9,6 +9,7 @@ import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as behaviour from '../behaviour/index.js'
 import * as issues from '../issues/index.js'
+import { reconcileAgentNotifications } from './delivery.agent-notifications.js'
 import * as repository from './delivery.repository.js'
 import {
   docsAssessmentWarning,
@@ -563,6 +564,7 @@ export async function completeRun(
         skipIssueTransition: true,
         cascadeGoal: result.data.finalization?.issueLifecycle === 'completed',
       })
+      await reconcileAgentNotifications(resolved.data.id, result.data.id)
     }
     // This completion closed the Issue, which other Runs may also name.
     if (
