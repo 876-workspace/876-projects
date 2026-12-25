@@ -552,6 +552,7 @@ export async function sessionDetails(
         ORDER BY e.id`,
       executions: Prisma.sql`
         SELECT e.id, e.run_id AS "runId", e.parent_execution_id AS "parentExecutionId",
+          e.launched_by_execution_id AS "launchedByExecutionId",
           e.delegation_depth AS "delegationDepth", e.role, e.status,
           e.assigned_issue_id AS "assignedIssueId", e.task_id AS "taskId",
           e.step_id AS "stepId", e.brief_id AS "briefId",

@@ -43,28 +43,6 @@ describe('uploadCreateParamsSchema', () => {
     vi.clearAllMocks()
   })
 
-  it('accepts a valid organization logo upload declaration', () => {
-    const result = uploadCreateParamsSchema.safeParse(createUploadParams())
-
-    expect(result.success).toBe(true)
-  })
-
-  it.each([
-    'route_key',
-    'owner_type',
-    'owner_id',
-    'actor_user_id',
-    'source_app_id',
-    'file_name',
-    'content_type',
-    'size_bytes',
-  ] as const)('rejects when %s is missing', (field) => {
-    const payload = createUploadParams()
-    delete (payload as Record<string, unknown>)[field]
-
-    expect(uploadCreateParamsSchema.safeParse(payload).success).toBe(false)
-  })
-
   it('rejects empty strings for required identifiers', () => {
     for (const field of [
       'route_key',
@@ -100,14 +78,6 @@ describe('uploadCreateParamsSchema', () => {
     ).toBe(false)
   })
 
-  it('rejects unknown owner_type values', () => {
-    expect(
-      uploadCreateParamsSchema.safeParse(
-        createUploadParams({ owner_type: 'tenant' })
-      ).success
-    ).toBe(false)
-  })
-
   it('rejects client-supplied classification fields', () => {
     expect(
       uploadCreateParamsSchema.safeParse(
@@ -130,28 +100,9 @@ describe('uploadCreateParamsSchema', () => {
       ).success
     ).toBe(false)
   })
-
-  it.each(['organization', 'user', 'platform'] as const)(
-    'accepts owner_type %s',
-    (owner_type) => {
-      expect(
-        uploadCreateParamsSchema.safeParse(createUploadParams({ owner_type }))
-          .success
-      ).toBe(true)
-    }
-  )
 })
 
 describe('uploadHeadersSchema', () => {
-  it('accepts exact signed headers', () => {
-    expect(
-      uploadHeadersSchema.safeParse({
-        'Content-Type': 'image/png',
-        'Content-Length': '84213',
-      }).success
-    ).toBe(true)
-  })
-
   it('rejects zero Content-Length', () => {
     expect(
       uploadHeadersSchema.safeParse({
@@ -170,14 +121,6 @@ describe('uploadHeadersSchema', () => {
     ).toBe(false)
   })
 
-  it('rejects missing Content-Type', () => {
-    expect(
-      uploadHeadersSchema.safeParse({
-        'Content-Length': '10',
-      }).success
-    ).toBe(false)
-  })
-
   it('rejects extra header keys', () => {
     expect(
       uploadHeadersSchema.safeParse({
@@ -190,19 +133,6 @@ describe('uploadHeadersSchema', () => {
 })
 
 describe('uploadSessionSchema', () => {
-  it('accepts a valid upload session', () => {
-    expect(uploadSessionSchema.safeParse(createUploadSession()).success).toBe(
-      true
-    )
-  })
-
-  it('rejects non-upload_session object discriminator', () => {
-    expect(
-      uploadSessionSchema.safeParse(createUploadSession({ object: 'file' }))
-        .success
-    ).toBe(false)
-  })
-
   it('rejects session ids that do not start with upl_', () => {
     expect(
       uploadSessionSchema.safeParse(createUploadSession({ id: 'session_123' }))

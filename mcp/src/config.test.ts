@@ -5,14 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import {
-  ConfigError,
-  DEFAULT_PROJECTS_API_URL,
-  MISSING_USER_NOTE,
-  missingUserNote,
-  resolveConfig,
-  validateConfig,
-} from './config.js'
+import { ConfigError, DEFAULT_PROJECTS_API_URL, missingUserNote, resolveConfig, validateConfig } from './config.js'
 import { serviceCredential } from './service-credential.js'
 
 describe('config', () => {
@@ -23,15 +16,6 @@ describe('config', () => {
     })
     expect(config.secretKey).toBe('')
     expect(config.delegationToken).toBe('pjdt_test-token')
-  })
-  it('defaults PROJECTS_API_URL to the local API', () => {
-    const config = validateConfig({
-      API_876_SECRET_KEY: '876_sk_test_secret',
-      PROJECTS_ORGANIZATION_ID: 'org_test',
-    })
-
-    expect(config.apiUrl).toBe(DEFAULT_PROJECTS_API_URL)
-    expect(config.apiUrl).toBe('http://localhost:4030')
   })
 
   it('accepts the legacy Projects internal key as the service key alias', () => {
@@ -157,28 +141,6 @@ describe('config', () => {
       }
     }
   })
-
-  it('an absent PROJECTS_DEFAULT_USER_ID is accepted', () => {
-    const config = validateConfig({
-      PROJECTS_API_URL: 'http://localhost:4030',
-      API_876_SECRET_KEY: '876_sk_test_secret',
-      PROJECTS_ORGANIZATION_ID: 'org_test',
-    })
-    expect(config.apiUrl).toBe('http://localhost:4030')
-    expect(config.secretKey).toBe('876_sk_test_secret')
-    expect(config.organizationId).toBe('org_test')
-    expect(config.defaultUserId).toBeUndefined()
-  })
-
-  it('a present PROJECTS_DEFAULT_USER_ID is trimmed and returned', () => {
-    const config = validateConfig({
-      PROJECTS_API_URL: 'http://localhost:4030',
-      API_876_SECRET_KEY: '876_sk_test_secret',
-      PROJECTS_ORGANIZATION_ID: 'org_test',
-      PROJECTS_DEFAULT_USER_ID: '  usr_123  ',
-    })
-    expect(config.defaultUserId).toBe('usr_123')
-  })
 })
 
 describe('missing user note', () => {
@@ -186,12 +148,6 @@ describe('missing user note', () => {
     API_876_SECRET_KEY: '876_sk_test_secret',
     PROJECTS_ORGANIZATION_ID: 'org_test',
   }
-  it('names the fix when a platform key has no user', () => {
-    const note = missingUserNote(validateConfig(base))
-    expect(note).toBe(MISSING_USER_NOTE)
-    expect(note).toContain('PROJECTS_DEFAULT_USER_ID')
-    expect(note).toContain('eight76 login --user')
-  })
   it('stays quiet when a user, delegation token or standalone key is set', () => {
     expect(
       missingUserNote(

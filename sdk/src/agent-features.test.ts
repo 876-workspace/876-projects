@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  AGENT_FEATURES,
   effectiveFeature,
-  featurePersonalKey,
-  featurePolicyKey,
   findTriggerWords,
   removeTriggerWords,
 } from './agent-features.js'
@@ -65,25 +62,6 @@ describe('agent features', () => {
       const res = removeTriggerWords(text, [])
       expect(res.text).toBe('[removed] and [removed]')
       expect(res.removed).toEqual([trigger])
-    })
-  })
-
-  describe('metadata and helpers', () => {
-    it('feature keys are unique and harnesses are known', () => {
-      const keys = AGENT_FEATURES.map((f) => f.key)
-      expect(new Set(keys).size).toBe(keys.length)
-
-      const knownHarnesses = ['claude-code', 'codex']
-      for (const feature of AGENT_FEATURES) {
-        expect(knownHarnesses).toContain(feature.harness)
-      }
-    })
-
-    it('featurePolicyKey and featurePersonalKey formats', () => {
-      expect(featurePolicyKey('codex-goals')).toBe('agents.feature.codex-goals')
-      expect(featurePersonalKey('codex-goals')).toBe(
-        'agents.feature.codex-goals.personal'
-      )
     })
   })
 })

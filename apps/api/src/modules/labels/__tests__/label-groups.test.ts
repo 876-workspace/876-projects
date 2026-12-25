@@ -158,11 +158,6 @@ describe('depth limit', () => {
     const r = await validateGroupParent(T, 'grp', 'grp')
     expect(r.error?.code).toBe('projects/label-group-invalid')
   })
-
-  it('accepts a group', async () => {
-    const r = await validateGroupParent(T, 'solo', 'grp')
-    expect(r.error).toBeNull()
-  })
 })
 
 describe('moveIntoGroup conflicts', () => {

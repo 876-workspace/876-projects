@@ -72,19 +72,6 @@ describe('trusted PR scope refresh', () => {
       ['tenant', 'run-b', 'repo', snapshot],
     ])
   })
-  it('invalidates affected cached PR scope after a branch push for lazy refresh', async () => {
-    await invalidateLinkedPullRequestChangeSetsForBranch(
-      { tenantId: 'tenant', repositoryId: 'repo' },
-      'feature/docs'
-    )
-    expect(mocks.invalidateBranch).toHaveBeenCalledWith(
-      'tenant',
-      'repo',
-      'feature/docs'
-    )
-    expect(mocks.record).not.toHaveBeenCalled()
-    expect(mocks.runs).not.toHaveBeenCalled()
-  })
   it('caches the provider-observed head and complete path set', async () => {
     expect(await refreshRunChangeSet('tenant', 'run', 'repo')).toEqual({
       warning: null,

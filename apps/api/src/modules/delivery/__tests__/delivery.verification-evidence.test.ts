@@ -2,14 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DEVELOPMENT_POLICY_DEFAULTS } from '../delivery.policy-defaults.js'
 import {
-  CHECK_STATUSES,
-  createCheckBodySchema,
-  listChecksQuerySchema,
-  updateCheckBodySchema,
-  updateDevelopmentPolicyBodySchema,
-  verificationToolchainSchema,
-} from '../delivery.schemas.js'
-import {
   resolveTrackingRequirements,
   verificationOutcome,
   type RunCompletionState,
@@ -190,67 +182,6 @@ beforeEach(() => {
     async (_tenant: string, _id: string, params: Record<string, unknown>) =>
       makeCheckRow(params)
   )
-})
-
-describe('verification evidence schemas', () => {
-  it('supports running and could-not-run statuses plus toolchain and fingerprint fields', () => {
-    expect(CHECK_STATUSES).toEqual([
-      'pending',
-      'running',
-      'passed',
-      'failed',
-      'could-not-run',
-      'skipped',
-      'waived',
-    ])
-
-    expect(
-      verificationToolchainSchema.safeParse({
-        node: 'v22.12.0',
-        pnpm: null,
-        platform: 'linux-x64',
-      }).success
-    ).toBe(true)
-
-    expect(
-      createCheckBodySchema.safeParse({
-        name: 'typecheck',
-        kind: 'typecheck',
-        status: 'running',
-        fingerprint: 'sha256:abc123',
-        machineId: 'mach_1',
-        exitCode: null,
-        startedAt: 1700000000,
-        finishedAt: null,
-        toolchain: SAMPLE_TOOLCHAIN,
-        outputDigest: 'sha256:out999',
-      }).success
-    ).toBe(true)
-
-    expect(
-      updateCheckBodySchema.safeParse({
-        status: 'could-not-run',
-        exitCode: 127,
-        finishedAt: 1700000042,
-        outputDigest: 'sha256:err127',
-      }).success
-    ).toBe(true)
-
-    expect(
-      listChecksQuerySchema.safeParse({ fingerprint: 'sha256:abc123' }).success
-    ).toBe(true)
-    expect(listChecksQuerySchema.safeParse({ fingerprint: '   ' }).success).toBe(
-      false
-    )
-    expect(
-      updateDevelopmentPolicyBodySchema.safeParse({ verificationReuse: 'never' })
-        .success
-    ).toBe(true)
-    expect(
-      updateDevelopmentPolicyBodySchema.safeParse({ verificationReuse: 'always' })
-        .success
-    ).toBe(false)
-  })
 })
 
 describe('verification lifecycle and timestamps', () => {

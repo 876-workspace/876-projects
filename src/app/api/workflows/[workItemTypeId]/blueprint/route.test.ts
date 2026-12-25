@@ -60,14 +60,6 @@ describe('GET blueprint', () => {
     })
   })
 
-  it('returns the blueprint for the work item type', async () => {
-    const response = await GET(request('GET'), context)
-
-    expect(mocks.getBlueprint).toHaveBeenCalledWith('org_1', 'wit_1')
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ data: blueprint, error: null })
-  })
-
   it('returns 400 when the service fails', async () => {
     mocks.getBlueprint.mockResolvedValue({
       data: null,

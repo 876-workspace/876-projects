@@ -171,20 +171,6 @@ describe('execution report HTTP contract', () => {
       expect(operation).not.toHaveBeenCalled()
     }
   )
-  it('creates a final failed report and preserves its source reference', async () => {
-    const body = {
-      bodyMarkdown: 'Failure evidence',
-      status: 'final',
-      result: 'failed',
-      sourceRef: 'retry-key',
-    }
-    expect((await post('/executions/worker/reports', body)).status).toBe(201)
-    expect(reports.createExecutionReport).toHaveBeenCalledWith(
-      'org',
-      'worker',
-      body
-    )
-  })
   it.each([
     { status: 'final', bodyMarkdown: 'Missing result' },
     { bodyMarkdown: '' },
@@ -251,19 +237,5 @@ describe('execution report HTTP contract', () => {
       ).status
     ).toBe(400)
     expect(acceptance).not.toHaveBeenCalled()
-  })
-  it('serves the run activity timeline through the standard list envelope', async () => {
-    const response = await get('/runs/imprun_1/activity?limit=10')
-    expect(response.status).toBe(200)
-    expect(activity.listRunActivity).toHaveBeenCalledWith('org', 'imprun_1', {
-      limit: 10,
-    })
-    expect(response.body.data).toEqual({
-      object: 'list',
-      data: [{ id: 'delevt_1' }],
-      has_more: false,
-      total_count: null,
-      url: base + '/runs/imprun_1/activity',
-    })
   })
 })

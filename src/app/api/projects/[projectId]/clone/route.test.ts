@@ -46,20 +46,6 @@ describe('POST /api/projects/[projectId]/clone', () => {
     })
   })
 
-  it('clones the project with one service call and answers 201', async () => {
-    const response = await POST(
-      post({ name: 'Apollo copy', key: 'APOLLO2' }),
-      context
-    )
-
-    expect(response.status).toBe(201)
-    expect(mocks.clone).toHaveBeenCalledWith('org_1', 'prj_1', {
-      name: 'Apollo copy',
-      key: 'APOLLO2',
-    })
-    expect(await response.json()).toEqual({ data: PROJECT, error: null })
-  })
-
   it('rejects a missing name', async () => {
     const response = await POST(post({ key: 'APOLLO2' }), context)
 

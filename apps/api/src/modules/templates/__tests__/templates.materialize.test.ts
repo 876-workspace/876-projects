@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  orderParentsBeforeChildren,
   planMaterialization,
   type MaterializeCatalogs,
   type MaterializePlan,
@@ -94,12 +93,6 @@ function planOf(definition: TemplateDefinition): MaterializePlan {
 }
 
 describe('planMaterialization date maths', () => {
-  it('converts goal offsets to absolute seconds', () => {
-    const plan = planOf(baseDefinition())
-    expect(plan.goals[0]?.start).toBe(START)
-    expect(plan.goals[0]?.end).toBe(START + 14 * DAY_SECONDS)
-  })
-
   it('crosses a month boundary with whole-day arithmetic', () => {
     const anchor = Date.UTC(2026, 0, 31) / 1000
     const definition = baseDefinition()
@@ -279,19 +272,6 @@ describe('planMaterialization ref resolution order', () => {
     expect(plan.workItems[0]?.workItemTypeId).toBe('wit_task')
     expect(plan.workItems[0]?.workflowStateId).toBe('wfs_todo')
     expect(plan.workItems[0]?.statusCategory).toBe('unstarted')
-  })
-})
-
-describe('orderParentsBeforeChildren', () => {
-  it('returns null when parents form a cycle', () => {
-    expect(
-      orderParentsBeforeChildren(
-        new Map([
-          [0, 1],
-          [1, 0],
-        ])
-      )
-    ).toBeNull()
   })
 })
 

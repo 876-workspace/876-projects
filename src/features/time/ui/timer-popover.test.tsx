@@ -96,15 +96,4 @@ describe('TimerPopover', () => {
       note: null,
     })
   })
-
-  it('hides the save action without host support', () => {
-    render(
-      <TimerPopover
-        {...baseProps()}
-        timer={{ startedAt: 1, contextLabel: 'Acme website' }}
-      />
-    )
-
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  })
 })

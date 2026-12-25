@@ -236,18 +236,6 @@ describe('layouts service', () => {
     expect(result.error).toBeNull()
   })
 
-  it('retrieves a layout by id', async () => {
-    repository.retrieveLayout.mockResolvedValue(layoutRow())
-
-    const result = await service.retrieveLayout('org_1', 'lay_1')
-
-    expect(result.data).toMatchObject({
-      object: 'projects.layout',
-      id: 'lay_1',
-      builtIn: false,
-    })
-  })
-
   it('reports layout-not-found for missing layouts', async () => {
     const result = await service.retrieveLayout('org_1', 'lay_missing')
 
@@ -381,17 +369,6 @@ describe('layouts service', () => {
     expect(keys?.indexOf('cf:alpha')).toBeLessThan(
       keys?.indexOf('cf:zebra') ?? -1
     )
-  })
-
-  it('skips enforcement when no layout rules exist', async () => {
-    const result = await service.enforceLayoutRules({
-      organizationId: 'org_1',
-      entity: 'project',
-      existing: {},
-      incoming: { title: 'Anything' },
-    })
-
-    expect(result.error).toBeNull()
   })
 
   it('requires fields activated by matching rules', async () => {

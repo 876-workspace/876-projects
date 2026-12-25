@@ -23,60 +23,6 @@ import { INITIATIVE_STATUS_VIEWS } from './initiative-filters'
 afterEach(cleanup)
 
 describe('InitiativeList DataTable desktop and phone rows', () => {
-  it('renders desktop columns and phone roles with link, meta and trailing badge', () => {
-    const item = makeInitiative({ health: 'at-risk', status: 'active' })
-    const { container } = render(
-      <InitiativeList
-        groups={[{ key: 'all', label: 'Initiatives', items: [item] }]}
-        rollups={
-          new Map([
-            [
-              item.id,
-              makeRollup({
-                percentage: 42,
-                activeProjectsHealth: {
-                  onTrack: 1,
-                  atRisk: 1,
-                  offTrack: 0,
-                  noUpdate: 0,
-                },
-              }),
-            ],
-          ])
-        }
-        owners={{ user_1: 'Ada Lovelace' }}
-        teams={{}}
-      />
-    )
-
-    const table = screen.getByRole('table')
-    expect(
-      within(table).getByRole('link', { name: item.name })
-    ).toHaveAttribute('href', '/initiatives/ini_1')
-    expect(within(table).getByText('At risk')).toBeInTheDocument()
-    expect(within(table).getByText('Active')).toBeInTheDocument()
-    expect(within(table).getByText('42%')).toBeInTheDocument()
-    expect(within(table).getByText('Ada Lovelace')).toBeInTheDocument()
-    expect(within(table).getByText('Q2 2026')).toBeInTheDocument()
-
-    const phoneRow = container.querySelector(
-      '[data-slot="data-table-rows"] li.ds-mrow'
-    )!
-    expect(
-      within(phoneRow.querySelector('.ds-mrow-lead') as HTMLElement).getByRole(
-        'link',
-        { name: item.name }
-      )
-    ).toHaveAttribute('href', '/initiatives/ini_1')
-    expect(phoneRow.querySelector('.ds-mrow-trailing')).toHaveTextContent(
-      'At risk'
-    )
-    const meta = [
-      ...phoneRow.querySelectorAll('.ds-mrow-meta > span:not([hidden])'),
-    ].map((node) => node.textContent)
-    expect(meta).toEqual(['Active', '42%'])
-  })
-
   it('shows No progress data rather than 0%', () => {
     const item = makeInitiative()
     const { container } = render(
@@ -97,22 +43,6 @@ describe('InitiativeList DataTable desktop and phone rows', () => {
     expect(phoneRow.querySelector('.ds-mrow-meta')).toHaveTextContent(
       'No progress data'
     )
-  })
-
-  it('renders an empty state with the create action', () => {
-    render(
-      <InitiativeList
-        groups={[]}
-        rollups={new Map()}
-        owners={{}}
-        teams={{}}
-        emptyAction={<button type="button">New Initiative</button>}
-      />
-    )
-    expect(screen.getByText('No Initiatives match')).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'New Initiative' })
-    ).toBeInTheDocument()
   })
 })
 

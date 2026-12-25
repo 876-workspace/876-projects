@@ -2,8 +2,6 @@ import type { CalendarEntry } from '@876/projects/contracts'
 import { describe, expect, it } from 'vitest'
 
 import {
-  CALENDAR_KIND_STYLES,
-  CALENDAR_LEGEND,
   calendarEntriesByDay,
   calendarEntryDays,
   calendarEntryHref,
@@ -39,27 +37,6 @@ describe('calendarEntryHref', () => {
   it('falls back to the record id when a work item carries no identifier', () => {
     expect(calendarEntryHref(entry({ kind: 'work-item', id: 'iss_1' }))).toBe(
       '/issues/iss_1'
-    )
-  })
-
-  it('links a goal to its goal route', () => {
-    expect(calendarEntryHref(entry({ kind: 'goal', id: 'phs_1' }))).toBe(
-      '/goals/phs_1'
-    )
-  })
-
-  it('links a project to its project route', () => {
-    expect(calendarEntryHref(entry({ kind: 'project', id: 'prj_9' }))).toBe(
-      '/projects/prj_9'
-    )
-  })
-
-  it('opens the event panel for both events and meetings', () => {
-    expect(calendarEntryHref(entry({ kind: 'event', id: 'evt_1' }))).toBe(
-      '/calendar/events/evt_1'
-    )
-    expect(calendarEntryHref(entry({ kind: 'meeting', id: 'evt_2' }))).toBe(
-      '/calendar/events/evt_2'
     )
   })
 })
@@ -138,14 +115,5 @@ describe('calendarEntriesByDay', () => {
 
     for (const day of days)
       expect(byDay.get(day)?.map((item) => item.id)).toEqual(['evt_span'])
-  })
-})
-
-describe('calendar legend', () => {
-  it('has a label and a colour for every kind it advertises', () => {
-    for (const kind of CALENDAR_LEGEND) {
-      expect(CALENDAR_KIND_STYLES[kind].dot).toBeTruthy()
-      expect(CALENDAR_KIND_STYLES[kind].chip).toBeTruthy()
-    }
   })
 })

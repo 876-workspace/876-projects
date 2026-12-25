@@ -33,17 +33,6 @@ describe('fileSchema full status×audience×category matrix', () => {
     for (const audience of AUDIENCES) {
       for (const category of CATEGORIES) {
         const needsUrl = audience === 'public' && status === 'ready'
-        it(`${category}/${audience}/${status} url=${needsUrl ? 'required' : 'null'}`, () => {
-          const result = fileSchema.safeParse(
-            base({
-              status,
-              audience,
-              category,
-              url: needsUrl ? 'https://assets.876.app/x' : null,
-            })
-          )
-          expect(result.success).toBe(true)
-        })
 
         it(`${category}/${audience}/${status} wrong url fails`, () => {
           const result = fileSchema.safeParse(

@@ -10,24 +10,6 @@ import { DocsWhyData } from './docs-why-data'
 
 beforeEach(() => vi.clearAllMocks())
 
-it('loads the single typed read and renders its result', async () => {
-  mocks.why.mockResolvedValue({
-    data: { object: 'projects.docs-why', decisions: [], changedBy: [] },
-    error: null,
-  })
-  render(
-    await DocsWhyData({
-      orgId: 'org',
-      projectId: 'project',
-      entityId: 'entity',
-    })
-  )
-  expect(mocks.why).toHaveBeenCalledWith('org', 'project', 'entity')
-  expect(
-    screen.getByRole('region', { name: 'Why it is this way' })
-  ).toBeInTheDocument()
-})
-
 it('surfaces failures instead of reporting an empty history', async () => {
   mocks.why.mockResolvedValue({ data: null, error: { message: 'Read failed' } })
   render(

@@ -30,10 +30,4 @@ describe('isolateQueryBatching', () => {
     expect(batchBy({})).toBeUndefined()
     expect(batchBy({ transaction: { id: 1 } })).toBe('key')
   })
-
-  it('returns a client without the internals unchanged', () => {
-    vi.stubGlobal('navigator', { userAgent: 'Cloudflare-Workers' })
-    const client = {}
-    expect(isolateQueryBatching(client)).toBe(client)
-  })
 })

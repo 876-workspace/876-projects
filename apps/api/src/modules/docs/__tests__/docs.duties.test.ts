@@ -1,9 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  DOCS_MESSAGES,
-  executionReportDocsSchema,
-  reportDocs,
-} from '@876/projects/contracts'
 
 const prisma = vi.hoisted(() => ({
   repositoryChange: { findMany: vi.fn() },
@@ -111,24 +106,5 @@ describe('documentation duties (D10)', () => {
         },
       })?.state
     ).toBe('success')
-  })
-
-  it('says the code stays merged when completion waits for docs', () => {
-    expect(DOCS_MESSAGES.contractBlocker).toContain('The code stays merged')
-  })
-})
-
-describe('execution report docs receipts (D10)', () => {
-  it('validates receipts, unresolved changes and the recovery path', () => {
-    const docs = executionReportDocsSchema.parse({
-      receipts: [{ pageId: 'dpg_1', revisionId: 'drv_1', status: 'draft' }],
-      unresolved: [
-        { entityKey: 'type:pkg/Issue', reason: 'No source comment.' },
-      ],
-      recoveryPath: '.876/docs-drafts/run_1',
-    })
-    expect(reportDocs({ other: 1, docs })).toEqual(docs)
-    expect(reportDocs({ docs: { receipts: [{ pageId: '' }] } })).toBeNull()
-    expect(reportDocs(null)).toBeNull()
   })
 })

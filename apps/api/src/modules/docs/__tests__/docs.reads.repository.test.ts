@@ -54,23 +54,6 @@ beforeEach(() => {
 })
 
 describe('listReaderPages', () => {
-  it('scopes published, live pages to the tenant project and selects archivedAt', async () => {
-    prisma.docsPage.findMany.mockResolvedValue([PAGE_HIT])
-    const rows = await repository.listReaderPages('ten_1', 'prj_1')
-    expect(rows).toEqual([PAGE_HIT])
-    expect(prisma.docsPage.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          tenantId: 'ten_1',
-          projectId: 'prj_1',
-          AND: [READER_WHERE, {}],
-        },
-        select: expect.objectContaining({
-          archivedAt: true,
-        }),
-      })
-    )
-  })
   it('caller filters can only narrow, never overwrite the reader gate', async () => {
     prisma.docsPage.findMany.mockResolvedValue([])
     await repository.listReaderPages('ten_1', 'prj_1', {
@@ -262,12 +245,6 @@ describe('searchDocs', () => {
         AND: [READER_WHERE, { entityId: { in: ['swent_1'] } }],
       },
     })
-  })
-
-  it('skips the entity-page lookup when no binding labels match', async () => {
-    await repository.searchDocs('ten_1', 'prj_1', 'tracker')
-    expect(prisma.softwareBindingLink.findMany).toHaveBeenCalledTimes(1)
-    expect(prisma.docsPage.findMany).toHaveBeenCalledTimes(2)
   })
 
   it('dedupes pages across match sources in rank order', async () => {

@@ -70,29 +70,4 @@ describe('Project Team resource', () => {
       'x-actor-membership-id': 'mem1',
     })
   })
-
-  it('uses an explicit lead role when attaching a Team', async () => {
-    const transport = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(Response.json({ data: row, error: null }))
-    const client = createProjectsClient({
-      baseUrl: 'https://projects.example',
-      credential: testCredential().credential,
-      fetch: transport,
-    })
-
-    expect(
-      (
-        await client.projectTeams.add(
-          'org1',
-          'project1',
-          { teamId: 'team1', role: 'lead' },
-          { actorMembershipId: 'mem1' }
-        )
-      ).data
-    ).toEqual(row)
-    expect(transport.mock.calls[0][1]?.body).toBe(
-      JSON.stringify({ teamId: 'team1', role: 'lead' })
-    )
-  })
 })

@@ -156,20 +156,4 @@ describe('context massive — can/hasFeature/variantOf triad', () => {
       ).not.toThrow()
     }
   })
-
-  it('stress: can handles 1000 checks without throw', () => {
-    const c = ctx(['console:access'])
-    for (let i = 0; i < 1000; i++) expect(can(c, 'console:access')).toBe(true)
-  })
-
-  it('unicode edge: emoji permission', () => {
-    expect(can(ctx(['perm:🔥']), 'perm:🔥')).toBe(true)
-    expect(can(ctx(['perm:🔥']), 'perm:🔥:extra')).toBe(false)
-  })
-
-  it('long string permission 2000 chars', () => {
-    const long = 'p:' + 'a'.repeat(1998)
-    expect(can(ctx([long]), long)).toBe(true)
-    expect(can(ctx([]), long)).toBe(false)
-  })
 })

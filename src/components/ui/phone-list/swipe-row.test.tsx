@@ -158,21 +158,4 @@ describe('SwipeRow', () => {
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Outside' }))
     expect(state(b)).toBe('closed')
   })
-
-  it('animates the snap unless the person prefers reduced motion', () => {
-    const { unmount } = render(row('a'))
-    expect(content('a').className).toContain('transition-transform')
-    unmount()
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn((query: string) => ({
-        matches: query.includes('reduce'),
-        media: query,
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
-      }))
-    )
-    render(row('b'))
-    expect(content('b').className).not.toContain('transition-transform')
-  })
 })

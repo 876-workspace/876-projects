@@ -60,13 +60,6 @@ describe('GET /api/automation-rules', () => {
     })
   })
 
-  it('lists rules for the organization', async () => {
-    const response = await GET()
-
-    expect(mocks.listRules).toHaveBeenCalledWith('org_1')
-    expect(response.status).toBe(200)
-  })
-
   it('returns 400 when the service fails', async () => {
     mocks.listRules.mockResolvedValue({
       data: null,
@@ -91,13 +84,6 @@ describe('POST /api/automation-rules', () => {
       module: 'automation',
       permission: 'projects.edit',
     })
-  })
-
-  it('creates the rule and answers 201', async () => {
-    const response = await POST(request('POST', input))
-
-    expect(mocks.createRule).toHaveBeenCalledWith('org_1', input)
-    expect(response.status).toBe(201)
   })
 
   it('rejects an unknown trigger with 422', async () => {

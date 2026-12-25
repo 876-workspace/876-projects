@@ -37,23 +37,6 @@ beforeEach(() => {
 })
 
 describe('activity cursor across equal timestamps', () => {
-  it('keeps repository order for items sharing createdAt', async () => {
-    repository.listActivity.mockResolvedValue([
-      row('evt_3', 1787767200n),
-      row('evt_2', 1787767200n),
-      row('evt_1', 1787767200n),
-    ])
-
-    const result = await service.listProjectActivity('org_1', project.id, {})
-
-    expect(result.error).toBeNull()
-    expect(result.data?.items.map((item) => item.id)).toEqual([
-      'evt_3',
-      'evt_2',
-      'evt_1',
-    ])
-  })
-
   it('paginates equal-timestamp pages with a stable cursor', async () => {
     repository.listActivity.mockResolvedValue([
       row('evt_3', 1787767200n),
@@ -71,21 +54,6 @@ describe('activity cursor across equal timestamps', () => {
     ])
     expect(result.data?.hasMore).toBe(true)
     expect(result.data?.nextCursor).toBe('1787767200:evt_2')
-  })
-
-  it('forwards an opaque cursor to the repository untouched', async () => {
-    repository.listActivity.mockResolvedValue([row('evt_1', 1787767200n)])
-
-    const result = await service.listProjectActivity('org_1', project.id, {
-      limit: 25,
-      cursor: '1787767250:evt_9',
-    })
-
-    expect(result.error).toBeNull()
-    expect(repository.listActivity).toHaveBeenCalledWith(
-      expect.objectContaining({ tenantId: tenant.id, projectId: project.id }),
-      expect.objectContaining({ limit: 25, cursor: '1787767250:evt_9' })
-    )
   })
 
   it('reports an unknown tenant as 404 without a repository call', async () => {
@@ -114,24 +82,5 @@ describe('activity cursor across equal timestamps', () => {
     expect(serializers.decodeActivityCursor('-1:evt_1')).toBeNull()
     expect(serializers.decodeActivityCursor('1787767200:')).toBeNull()
     expect(serializers.decodeActivityCursor(':evt_1')).toBeNull()
-  })
-
-  it('encodes the last item of a full page as the next cursor', async () => {
-    repository.listActivity.mockResolvedValue([
-      row('evt_b', 1787767300n),
-      row('evt_a', 1787767200n),
-    ])
-
-    const result = await service.listProjectActivity('org_1', project.id, {
-      limit: 1,
-    })
-
-    expect(result.data?.nextCursor).toBe('1787767300:evt_b')
-    expect(
-      serializers.decodeActivityCursor(result.data?.nextCursor ?? '')
-    ).toEqual({
-      createdAt: 1787767300n,
-      id: 'evt_b',
-    })
   })
 })

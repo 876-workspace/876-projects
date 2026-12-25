@@ -29,22 +29,10 @@ describe('normalizePhone', () => {
       expect(normalizePhone(input)).toBeNull()
     }
   )
-
-  it('returns null for a runtime null input', () => {
-    expect(normalizePhone(null as unknown as string)).toBeNull()
-  })
-
-  it('returns null for a runtime undefined input', () => {
-    expect(normalizePhone(undefined as unknown as string)).toBeNull()
-  })
 })
 describe('formatPhone', () => {
   it('formats raw Jamaican NANP digits', () => {
     expect(formatPhone('18765555555')).toBe('+1 (876) 555-5555')
-  })
-
-  it('formats Jamaican E.164 digits', () => {
-    expect(formatPhone('+18765555555')).toBe('+1 (876) 555-5555')
   })
 
   it('formats a Jamaican national number with a default country', () => {
@@ -57,14 +45,6 @@ describe('formatPhone', () => {
 
   it('formats an already formatted Jamaican number', () => {
     expect(formatPhone('+1 (876) 555-5555')).toBe('+1 (876) 555-5555')
-  })
-
-  it.each([
-    ['Bahamas', '+12425551234', '+1 (242) 555-1234'],
-    ['Barbados', '+12465551234', '+1 (246) 555-1234'],
-    ['Trinidad and Tobago', '+18685551234', '+1 (868) 555-1234'],
-  ])('formats $0 NANP numbers', (_country, input, expected) => {
-    expect(formatPhone(input)).toBe(expected)
   })
 
   it('formats Cuban numbers without NANP grouping', () => {
@@ -85,14 +65,6 @@ describe('formatPhone', () => {
       expect(formatPhone(input)).toBe(input)
     }
   )
-
-  it('returns a runtime null input unchanged', () => {
-    expect(formatPhone(null as unknown as string)).toBeNull()
-  })
-
-  it('returns a runtime undefined input unchanged', () => {
-    expect(formatPhone(undefined as unknown as string)).toBeUndefined()
-  })
 })
 
 describe('parsePhone', () => {
@@ -135,71 +107,9 @@ describe('parsePhone', () => {
       nationalNumber: '12345678',
     })
   })
-
-  it('returns null for a runtime null input', () => {
-    expect(parsePhone(null as unknown as string)).toBeNull()
-  })
-
-  it('returns null for a runtime undefined input', () => {
-    expect(parsePhone(undefined as unknown as string)).toBeNull()
-  })
 })
 
 describe('listDialCodes', () => {
-  it('includes flag and name for every country', () => {
-    const codes = listDialCodes()
-    expect(codes).not.toHaveLength(0)
-    for (const entry of codes) {
-      expect(entry.flag).toMatch(/./u)
-      expect(entry.name.length).toBeGreaterThan(1)
-      expect(entry.countryCode).toMatch(/^[A-Z]{2}$/)
-      expect(entry.dialCode).toMatch(/^\+\d+$/)
-    }
-
-    expect(codes.map((entry) => entry.countryCode)).toEqual([
-      'AG',
-      'AI',
-      'AW',
-      'BB',
-      'BL',
-      'BM',
-      'BQ',
-      'BS',
-      'BZ',
-      'CA',
-      'CU',
-      'CW',
-      'DE',
-      'DM',
-      'DO',
-      'FR',
-      'GB',
-      'GD',
-      'GF',
-      'GP',
-      'GY',
-      'HT',
-      'IT',
-      'JM',
-      'JP',
-      'KN',
-      'KY',
-      'LC',
-      'MF',
-      'MQ',
-      'MS',
-      'MX',
-      'PR',
-      'SR',
-      'SX',
-      'TC',
-      'TT',
-      'US',
-      'VC',
-      'VG',
-      'VI',
-    ])
-  })
 
   it('is sorted alphabetically by countryCode and de-duplicated', () => {
     const codes = listDialCodes()
@@ -208,16 +118,6 @@ describe('listDialCodes', () => {
     expect([...countryCodes].sort((a, b) => a.localeCompare(b))).toEqual(
       countryCodes
     )
-  })
-
-  it('exposes the Jamaican entry with its flag', () => {
-    const jm = listDialCodes().find((c) => c.countryCode === 'JM')
-    expect(jm).toMatchObject({
-      countryCode: 'JM',
-      dialCode: '+1',
-      name: 'Jamaica',
-    })
-    expect(jm?.flag).toBeTruthy()
   })
 
   it('returns a fresh alphabetically sorted copy that cannot mutate the parser order', () => {

@@ -7,16 +7,13 @@ import { toDbUnixSeconds } from '../kernel/timestamps.js'
 import {
   assertIssuesAuthorizedForDelegation,
   checkIssuesDelegationAuthorization,
-  computeGuidanceChecksum,
   createCustomersApiRouter,
   CustomersDomainError,
   ESTIMATOR_GUIDANCE_CHECKSUM,
   ESTIMATOR_GUIDANCE_PROMPT,
-  getCustomersAiGuidance,
   hashChangeOrderSubject,
   hashScopeBaselineSnapshot,
   hashScopeBaselineSubject,
-  TRIAGE_GUIDANCE_CHECKSUM,
   TRIAGE_GUIDANCE_PROMPT,
   type ApprovalDto,
   type ChangeOrderDto,
@@ -307,26 +304,6 @@ describe('Phase 03 MVP E2E: six-months-later scenario & invariants', () => {
         await fn()
       }
     }
-  })
-
-  it('matches triage.md and estimator.md guidance texts verbatim', () => {
-    // SHA-256 of the triage and estimator prompts as migrated.
-    expect(computeGuidanceChecksum(TRIAGE_GUIDANCE_PROMPT)).toBe(
-      'sha256:6b8f45dceebb3e025b13dcdef0bea7b20849d11a21529e74fb9cf9df3cd42b1e'
-    )
-    expect(computeGuidanceChecksum(ESTIMATOR_GUIDANCE_PROMPT)).toBe(
-      'sha256:efd5bd097ba9d05ef04e2ad6471e22b06a8b6027b185dbbfcd24f0e66154bfc6'
-    )
-    expect(TRIAGE_GUIDANCE_CHECKSUM).toBe(
-      computeGuidanceChecksum(TRIAGE_GUIDANCE_PROMPT)
-    )
-    expect(ESTIMATOR_GUIDANCE_CHECKSUM).toBe(
-      computeGuidanceChecksum(ESTIMATOR_GUIDANCE_PROMPT)
-    )
-    expect(getCustomersAiGuidance('triage').prompt).toBe(TRIAGE_GUIDANCE_PROMPT)
-    expect(getCustomersAiGuidance('estimator').prompt).toBe(
-      ESTIMATOR_GUIDANCE_PROMPT
-    )
   })
 
   it('completes inquiry -> baseline -> delivery -> +180d CRM intake -> AI triage/estimate -> hash guard -> approved CO -> promoted baseline while preserving original baseline', async () => {

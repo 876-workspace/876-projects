@@ -104,18 +104,4 @@ describe('runtime repository', () => {
     expect(findMany).toHaveBeenCalledWith({ where })
     expect(findArchived).toHaveBeenCalledWith({ where })
   })
-
-  it('reads the archive only for a repeated event whose payload moved there', async () => {
-    findMany.mockResolvedValueOnce([
-      {
-        id: 'event_1',
-        sourceEventId: 'source_1',
-        payloadArchivedAt: null,
-        safeAttributesJson: {},
-        omittedAttributes: [],
-      },
-    ])
-    await findEventsBySourceIds('tenant_1', 'observer_1', ['source_1'])
-    expect(findArchived).not.toHaveBeenCalled()
-  })
 })

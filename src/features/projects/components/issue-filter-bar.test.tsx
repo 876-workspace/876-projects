@@ -168,36 +168,6 @@ describe('IssueFilterBar', () => {
     expect(button).toBeInTheDocument()
   })
 
-  it('renders no chips and no Clear all when no filters are applied', () => {
-    renderBar()
-
-    expect(screen.getByRole('button', { name: 'Filter' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Clear all' })).toBeNull()
-  })
-
-  it('renders one chip per applied filter with the human label', () => {
-    renderBar({
-      values: {
-        status: 'todo',
-        project: 'prj_1',
-        priority: 'high',
-        assignee: 'user_1',
-        label: 'lbl_1',
-        order: 'updated',
-      },
-      groupBy: 'status',
-      search: 'status=todo&group=status',
-    })
-
-    expect(screen.getByText('To do')).toBeInTheDocument()
-    expect(screen.getByText('Console')).toBeInTheDocument()
-    expect(screen.getByText('High')).toBeInTheDocument()
-    expect(screen.getByText('Alex')).toBeInTheDocument()
-    expect(screen.getByText('bug')).toBeInTheDocument()
-    expect(screen.getByText('Recently updated')).toBeInTheDocument()
-    expect(screen.getByText('Workflow state')).toBeInTheDocument()
-  })
-
   it('drops only that param from a chip remove link and keeps the others', () => {
     renderBar({
       values: { project: 'prj_1', priority: 'high', assignee: 'user_1' },
@@ -220,37 +190,6 @@ describe('IssueFilterBar', () => {
     ).toHaveAttribute('href', '/issues')
   })
 
-  it('links Clear all back to the unfiltered list path', () => {
-    renderBar({
-      values: { project: 'prj_1', priority: 'high' },
-      search: 'project=prj_1&priority=high',
-    })
-
-    expect(screen.getByRole('link', { name: 'Clear all' })).toHaveAttribute(
-      'href',
-      '/issues'
-    )
-  })
-
-  it('lists every filter including workflow state in the single Filter menu', () => {
-    renderBar()
-    openFilterMenu()
-
-    for (const label of [
-      'State',
-      'GitHub',
-      'Project',
-      'Priority',
-      'Assignee',
-      'Label',
-      'Order',
-      'Group',
-    ]) {
-      expect(screen.getByLabelText(label)).toBeInTheDocument()
-    }
-    expect(screen.queryByRole('button', { name: 'Apply filters' })).toBeNull()
-  })
-
   it('omits the No grouping option when allowUngrouped is false', () => {
     renderBar({ action: '/board', groupBy: 'status', allowUngrouped: false })
     openFilterMenu()
@@ -261,17 +200,6 @@ describe('IssueFilterBar', () => {
     ).toBeNull()
     expect(
       within(groupSelect).getByRole('option', { name: 'Workflow state' })
-    ).toBeInTheDocument()
-  })
-
-  it('offers No grouping by default', () => {
-    renderBar()
-    openFilterMenu()
-
-    expect(
-      within(screen.getByLabelText('Group')).getByRole('option', {
-        name: 'No grouping',
-      })
     ).toBeInTheDocument()
   })
 

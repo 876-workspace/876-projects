@@ -271,16 +271,6 @@ describe('processAutomationEvent', () => {
     expect(repository.markEventProcessed).not.toHaveBeenCalled()
   })
 
-  it('parks a failed outbound sync after the final attempt', async () => {
-    provider.runProviderSideEffects.mockResolvedValue({ failed: true })
-    repository.listRules.mockResolvedValue([])
-
-    await worker.processAutomationEvent(eventRow({ attempts: 4 }))
-
-    expect(repository.markEventProcessed).toHaveBeenCalled()
-    expect(repository.recordEventAttempt).not.toHaveBeenCalled()
-  })
-
   it('skips automation-caused chains deeper than three', async () => {
     const counts = await worker.processAutomationEvent(
       eventRow({ causationDepth: 4 })

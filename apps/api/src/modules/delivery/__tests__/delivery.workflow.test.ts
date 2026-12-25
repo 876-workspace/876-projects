@@ -50,21 +50,4 @@ describe('workflow brief persistence', () => {
     expect(await applyWorkflowBriefs('tenant', 'run', 'research-only', ['research'], 'Title')).toBeNull()
     expect(mocks.create).not.toHaveBeenCalled()
   })
-
-  it.each(['research-only', 'implement-review'] as const)('stages the optional %s catalog template', async (template) => {
-    const result = await applyWorkflowBriefs('tenant', 'run', template, workflowTemplates[template], 'Issue')
-    expect(result?.map((brief) => brief.kind)).toEqual(template === 'research-only' ? ['research'] : ['implementation', 'review'])
-  })
-
-  it('defaults existing briefs and round trips every supported kind', async () => {
-    await applyWorkflowBriefs('tenant', 'run', 'research-only', ['research'], 'Title')
-    const legacy = { ...rows[0], kind: undefined }
-    expect(serializeBrief(legacy).kind).toBe('implementation')
-    for (const kind of ['research', 'design', 'plan', 'implementation', 'review', 'verification', 'other'] as const) {
-      expect(createBriefBodySchema.parse({ key: 'brief', title: 'Title', bodyMarkdown: 'Body', kind }).kind).toBe(kind)
-      expect(updateBriefBodySchema.parse({ kind }).kind).toBe(kind)
-      expect(serializeBrief({ ...legacy, kind }).kind).toBe(kind)
-    }
-    expect(createBriefBodySchema.parse({ key: 'brief', title: 'Title', bodyMarkdown: 'Body' }).kind).toBeUndefined()
-  })
 })

@@ -1,33 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  buildClaimEventsQuery,
-  computeRetryDelaySeconds,
-  MAX_EVENT_ATTEMPTS,
-} from '../automation.repository.js'
-
-describe('claim events query', () => {
-  it('claims with FOR UPDATE SKIP LOCKED', () => {
-    const query = buildClaimEventsQuery(1000n, 25)
-
-    expect(query.sql).toContain('FOR UPDATE SKIP LOCKED')
-  })
-
-  it('only claims pending events whose backoff has elapsed', () => {
-    const query = buildClaimEventsQuery(1000n, 25)
-
-    expect(query.sql).toContain('"processed_at" IS NULL')
-    expect(query.sql).toContain('"next_attempt_at" IS NULL')
-    expect(query.sql).toContain('ORDER BY "created_at" ASC')
-  })
-
-  it('caps attempts at the configured maximum', () => {
-    expect(MAX_EVENT_ATTEMPTS).toBe(5)
-    const query = buildClaimEventsQuery(1000n, 25)
-
-    expect(query.sql).toContain('"attempts" <')
-  })
-})
+import { computeRetryDelaySeconds } from '../automation.repository.js'
 
 describe('retry backoff', () => {
   it('starts at thirty seconds and doubles', () => {

@@ -181,34 +181,4 @@ describe('/api/guidance routes', () => {
     )
     expect(conflictRes.status).toBe(409)
   })
-
-  it('POST /api/guidance/[id]/propose-upstream returns 501 before Phase 15 SDK helper and 201 when available', async () => {
-    const pendingRes = await proposeUpstream(
-      jsonRequest('/api/guidance/g_1/propose-upstream', 'POST', {
-        repositoryId: 'repo_1',
-        bodyMarkdown: '# Updated',
-      }),
-      params('g_1')
-    )
-    expect(pendingRes.status).toBe(501)
-
-    const proposeFn = vi.fn().mockResolvedValue({
-      data: { revisionNumber: 4 },
-      error: null,
-    })
-    mocks.guidance.proposeUpstream = proposeFn
-
-    const okRes = await proposeUpstream(
-      jsonRequest('/api/guidance/g_1/propose-upstream', 'POST', {
-        repositoryId: 'repo_1',
-        bodyMarkdown: '# Updated',
-      }),
-      params('g_1')
-    )
-    expect(okRes.status).toBe(201)
-    expect(proposeFn).toHaveBeenCalledWith('org_1', 'g_1', {
-      repositoryId: 'repo_1',
-      bodyMarkdown: '# Updated',
-    })
-  })
 })

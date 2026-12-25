@@ -6,6 +6,10 @@ import { daemonPaths } from '@876/projects/agent-daemon'
 import { processStartTime } from '@876/projects/agent-lineage'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
+import {
+  discardWorkerPrompt,
+  workerPromptInput,
+} from '../harnesses/worker-prompt-input.js'
 import type { HostEnvironment } from '../env.js'
 import {
   buildDelegatedHarnessCommand,
@@ -22,7 +26,8 @@ import { headlessInstallEnv, ROOT_SANDBOX_ENV } from './root-sandbox.js'
 import { findBinary } from '../harnesses/shared.js'
 import { launchHarnessId } from '../harness.js'
 import { resolveCheckedLaunchModel } from '../model-catalog.js'
-import { ACCOUNT_CONFIG_VARIABLES, readAccountsForLaunch } from './accounts.js'
+import { installConfigEnv, readAccountsForLaunch } from './accounts.js'
+import { launchModel } from '../model-token.js'
 import {
   mapResolvedLaunch,
   resolveLaunchTarget,
@@ -110,10 +115,7 @@ export async function launchOffline(
     for (const instance of Object.values(accounts.instances)) {
       const harness = launchHarnessId(instance.harness)
       if (!harness) continue
-      const variable = ACCOUNT_CONFIG_VARIABLES[harness]
-      const installEnv = { ...instance.env }
-      if (variable && instance.configDir && !installEnv[variable])
-        installEnv[variable] = instance.configDir
+      const installEnv = installConfigEnv(harness, instance, env.homeDir)
       const models = await resolveHarnessModels(
         harness,
         instance.accountKey,
@@ -195,6 +197,7 @@ export async function launchOffline(
         accounts,
         localModels,
         availableHarnesses,
+        homeDir: env.homeDir,
       })
     )
     for (const warning of resolved.warnings) warn(`Warning: ${warning}`)
@@ -358,7 +361,11 @@ export async function launchOffline(
         )
     if (!options.attach) {
       command[0] = binary
-      command = forwardCodexMcpEnv(command, Object.keys(injection))
+      command = await workerPromptInput(
+        forwardCodexMcpEnv(command, Object.keys(injection)),
+        route.harness,
+        env.homeDir
+      )
     }
     await mkdir(paths.runs, { recursive: true, mode: 0o700 })
     const startedAt = Date.now()
@@ -383,8 +390,12 @@ export async function launchOffline(
           exitFile: runExitPath(paths.runs, id),
           unref: true,
           inheritEnv: false,
+        }).catch(async (error: unknown) => {
+          await discardWorkerPrompt(command)
+          throw error
         })
     const launched = attached ?? spawned!
+    const recorded = launchModel(route).record
     const pidStartTime =
       launched.startTime === undefined
         ? await processStartTime(launched.pid)
@@ -402,14 +413,14 @@ export async function launchOffline(
             : {}),
           target: {
             harness: route.harness,
-            model: route.model,
+            ...(recorded ? { model: recorded } : {}),
             ...(route.account ? { account: route.account } : {}),
             ...(route.effort ? { effort: route.effort } : {}),
           },
         },
         parent,
         harness: route.harness,
-        model: route.model,
+        model: recorded ?? '',
         effort: route.effort ?? null,
         ...(route.account ? { account: route.account } : {}),
         cwd,

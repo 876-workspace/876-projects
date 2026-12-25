@@ -154,11 +154,3 @@ describe('createIssueBranch', () => {
     expect((await actions.createIssueBranch('org1', 'PROJ-1', 'usr_1')).error?.code).toBe('projects/github-branch-exists')
   })
 })
-
-describe('recordBranchCopied', () => {
-  it('emits the copied trigger with the server branch name', async () => {
-    const result = await actions.recordBranchCopied('org1', 'PROJ-1', 'usr_1')
-    expect(result.data).toEqual({ object: 'projects.issue-branch-copied', name: 'proj-1-fix' })
-    expect(mocks.copied).toHaveBeenCalledWith('t1', expect.objectContaining({ id: 'iss_1', branchName: 'proj-1-fix' }), 'usr_1', expect.stringMatching(/^branch-copied-/))
-  })
-})

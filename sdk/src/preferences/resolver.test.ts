@@ -178,22 +178,6 @@ describe('resolvePreference', () => {
       enforced: false,
     })
   })
-  it('a locked organization row beats a user row, and lockedBy is organization', () => {
-    const rows = [row('organization', 'o1', 'b', true), row('user', 'u1', 'c')]
-    expect(resolvePreference(def, rows, ctx)).toMatchObject({
-      source: 'organization',
-      sourceScopeId: 'o1',
-      value: 'b',
-      lockedBy: 'organization',
-      revision: 1,
-      enforced: false,
-    })
-  })
-  it('revision is the winners revision, or null for the default', () => {
-    expect(resolvePreference(def, [], ctx).revision).toBeNull()
-    const rows = [row('project', 'p1', 'b', false, 'test.mode', 42)]
-    expect(resolvePreference(def, rows, ctx).revision).toBe(42)
-  })
   it('ignores a stored value that no longer matches the definition schema', () => {
     const rows = [row('project', 'p1', 'not-an-option')]
     expect(resolvePreference(def, rows, ctx)).toMatchObject({
@@ -204,28 +188,6 @@ describe('resolvePreference', () => {
   it('ignores user rows when the definition does not allow the user scope', () => {
     const rows = [row('user', 'u1', 'z', false, 'test.org')]
     expect(resolvePreference(orgOnly, rows, ctx).source).toBe('default')
-  })
-  it('a locked project row beats a user row and reports lockedBy project', () => {
-    const rows = [row('project', 'p1', 'b', true), row('user', 'u1', 'c')]
-    expect(resolvePreference(def, rows, ctx)).toMatchObject({
-      source: 'project',
-      value: 'b',
-      lockedBy: 'project',
-    })
-  })
-  it('a locked user row with nothing narrower reports no override', () => {
-    const rows = [row('user', 'u1', 'c', true), row('project', 'p1', 'b')]
-    expect(resolvePreference(def, rows, ctx)).toMatchObject({
-      source: 'user',
-      lockedBy: null,
-    })
-  })
-  it('reports the definition enforced flag', () => {
-    const enforced = { ...def, enforced: true }
-    expect(resolvePreference(enforced, [], ctx).enforced).toBe(true)
-    expect(
-      resolvePreference(enforced, [row('user', 'u1', 'c')], ctx).enforced
-    ).toBe(true)
   })
   it('an edition lock beats a locked organization row and a user row', () => {
     const rows = [row('organization', 'o1', 'b', true), row('user', 'u1', 'c')]

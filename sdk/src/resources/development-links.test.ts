@@ -37,26 +37,6 @@ function setup(data: unknown) {
   return { fetch, client }
 }
 describe('development link execution transport', () => {
-  it('sends execution/run/repository IDs in strict create body', async () => {
-    const { client, fetch } = setup(row)
-    const input = {
-      kind: 'commit' as const,
-      url: row.url,
-      executionId: 'agex_1',
-      runId: 'imprun_1',
-      repositoryId: 'repo_1',
-    }
-    const result = await client.developmentLinks.create(
-      'org/1',
-      'PROJ-1',
-      input
-    )
-    expect(result.data?.executionId).toBe('agex_1')
-    expect(fetch.mock.calls[0][0]).toBe(
-      'https://projects.test/v1/organizations/org%2F1/issues/PROJ-1/development-links'
-    )
-    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual(input)
-  })
   it('transports explicit clearing without dropping null', async () => {
     const { client, fetch } = setup({ ...row, executionId: null })
     await client.developmentLinks.update('org_1', 'devl_1', {

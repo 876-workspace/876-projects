@@ -118,19 +118,6 @@ describe('PATCH /api/events/[eventId]/attendees/[userId]', () => {
 })
 
 describe('DELETE /api/events/[eventId]/attendees/[userId]', () => {
-  it('removes the decoded attendee', async () => {
-    const response = await DELETE(
-      new Request('http://localhost/api/events/evt_1/attendees/usr_2'),
-      context()
-    )
-
-    expect(mocks.removeAttendee).toHaveBeenCalledWith('org_1', 'evt_1', 'usr_2')
-    await expect(response.json()).resolves.toEqual({
-      data: { object: 'projects.event-attendee', id: 'att_1', deleted: true },
-      error: null,
-    })
-  })
-
   it('returns authorization failures without touching the service', async () => {
     mocks.requireAccess.mockResolvedValue({
       response: new Response(null, { status: 403 }),

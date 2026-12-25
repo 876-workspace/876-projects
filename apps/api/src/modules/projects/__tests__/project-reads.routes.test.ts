@@ -9,6 +9,7 @@ import {
 } from '../../../test/fake-service-auth.js'
 import { providers, setProvidersForTest } from '../../../providers/index.js'
 import { setServiceAuthenticatorForTests } from '../../../http/scoped-auth.js'
+import { completeProjectAccessPrisma } from '../../../test/project-access-prisma.js'
 
 const mocks = vi.hoisted(() => ({
   verifySessionToken: vi.fn(),
@@ -22,25 +23,31 @@ const mocks = vi.hoisted(() => ({
   getDocsPageProvenanceResult: vi.fn(),
   getIssueTracesForOrganization: vi.fn(),
   projectMemberFindFirst: vi.fn(),
-}))
-
-vi.mock('../../../db/index.js', () => ({
   prisma: {
     project: {
       findMany: vi.fn().mockResolvedValue([]),
       findFirst: vi.fn().mockResolvedValue(null),
     },
     projectMember: {
-      findFirst: mocks.projectMemberFindFirst,
-      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn(),
     },
     projectTeam: { findMany: vi.fn().mockResolvedValue([]) },
-  },
+  } as Record<string, Record<string, unknown>>,
 }))
 
-vi.mock('../../module-state/index.js', () => ({
-  effectiveModules: mocks.effectiveModules,
+vi.mock('../../../db/index.js', () => ({
+  prisma: mocks.prisma,
 }))
+
+vi.mock(
+  '../../module-state/module-state.service.js',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('../../module-state/module-state.service.js')
+    >()),
+    effectiveModules: mocks.effectiveModules,
+  })
+)
 vi.mock('../../tenants/index.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../tenants/index.js')>()),
   resolveTenant: mocks.resolveTenant,
@@ -225,6 +232,22 @@ beforeEach(() => {
     },
   })
   vi.clearAllMocks()
+  mocks.prisma.projectMember.findFirst = mocks.projectMemberFindFirst
+  delete mocks.prisma.projectMember.findMany
+  delete mocks.prisma.tenant?.findUnique
+  delete mocks.prisma.execution?.findFirst
+  completeProjectAccessPrisma(mocks.prisma)
+  const tenant = mocks.prisma.tenant as {
+    findUnique: ReturnType<typeof vi.fn>
+  }
+  tenant.findUnique.mockImplementation(
+    async (args?: { where?: { id?: string; organizationId?: string } }) => {
+      if (args?.where?.organizationId)
+        return mocks.resolveTenant(args.where.organizationId)
+      if (args?.where?.id) return { id: args.where.id, organizationId: ORG }
+      return null
+    }
+  )
   mocks.effectiveModules.mockImplementation(
     async (_org: string, entitled: readonly string[]) => ({
       data: [...entitled],
@@ -410,7 +433,10 @@ describe('scope enforcement', () => {
     expect(mocks.getDocsPageProvenanceResult).not.toHaveBeenCalled()
 
     // Member receives 200 on all three routes.
-    mocks.projectMemberFindFirst.mockResolvedValue({ id: 'pm_1', role: 'viewer' })
+    mocks.projectMemberFindFirst.mockResolvedValue({
+      id: 'pm_1',
+      role: 'viewer',
+    })
     for (const path of [
       `${BASE}/projects/prj_private/activity-union`,
       `${BASE}/projects/prj_private/docs-readiness`,

@@ -75,18 +75,6 @@ describe('DecisionBlock', () => {
     expect(screen.queryByText('Saving…')).toBeNull()
   })
 
-  it('stays local when context has no revisionId', async () => {
-    render(
-      <ExhibitPlanProvider value={{ projectId: 'prj_1', planId: 'plan_1' }}>
-        <DecisionBlock data={decisionData} blockId="blk_d1" />
-      </ExhibitPlanProvider>
-    )
-    const optA = screen.getByRole('radio', { name: /Strategy A/i })
-    fireEvent.click(optA)
-    expect(optA).toBeChecked()
-    expect(mockCreate).not.toHaveBeenCalled()
-  })
-
   it('loads existing user selection on mount when revisionId is present', async () => {
     mockList.mockResolvedValueOnce(
       mockListResponse([

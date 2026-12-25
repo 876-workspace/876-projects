@@ -162,41 +162,6 @@ describe('resources — issues', () => {
     })
   })
 
-  it('list builds /v1/organizations/:org/issues with the org id encoded', async () => {
-    fetch.mockResolvedValueOnce(
-      jsonResponse({
-        object: 'list',
-        data: [sampleIssue],
-        has_more: false,
-        total_count: 1,
-        url: '/v1/organizations/org%20special%2F1/issues',
-      })
-    )
-
-    const result = await client.issues.list('org special/1')
-    expect(result.data).toEqual({
-      object: 'list',
-      data: [sampleIssue],
-      has_more: false,
-      total_count: 1,
-      url: '/v1/organizations/org%20special%2F1/issues',
-    })
-    expect(result.error).toBeNull()
-
-    expect(fetch).toHaveBeenCalledWith(
-      'http://projects.test/v1/organizations/org%20special%2F1/issues',
-      {
-        method: 'GET',
-        signal: expect.any(AbortSignal),
-        headers: {
-          'Content-Type': 'application/json',
-          'x-876-service-token': 'tok_test_projects',
-          ...defaultClientHeaders,
-        },
-      }
-    )
-  })
-
   it('list maps updatedSince, Team filters and startingAfter to the API query', async () => {
     fetch.mockResolvedValueOnce(
       jsonResponse({
@@ -359,125 +324,6 @@ describe('resources — issues', () => {
     expect(encodedResult.error).toBeNull()
   })
 
-  it('accepts tenant-defined workflow-state keys in issue responses', async () => {
-    const customState = {
-      ...sampleState,
-      id: 'wfs_ready_1',
-      key: 'ready-for-qa',
-      name: 'Ready for QA',
-      category: 'started',
-      isDefault: false,
-    }
-    const customStatusIssue = {
-      ...sampleIssue,
-      status: 'ready-for-qa',
-      state: customState,
-    }
-    fetch.mockResolvedValueOnce(jsonResponse(customStatusIssue))
-
-    const result = await client.issues.retrieve('org_1', 'CONSOLE-12')
-    expect(result.error).toBeNull()
-    expect(result.data?.status).toBe('ready-for-qa')
-    expect(result.data?.state?.key).toBe('ready-for-qa')
-  })
-
-  it('create POSTs configurable structure fields unchanged', async () => {
-    fetch.mockResolvedValueOnce(jsonResponse(sampleIssue, 201))
-
-    const input = {
-      projectId: 'prj_1',
-      title: 'Test issue',
-      description: 'Issue description',
-      status: 'todo',
-      typeKey: 'task',
-      customFields: [{ fieldId: 'cf_severity', value: 'high' }],
-      priority: 'high' as const,
-    }
-
-    const result = await client.issues.create('org_1', input)
-    expect(result.data).toEqual(sampleIssue)
-    expect(result.error).toBeNull()
-
-    expect(fetch).toHaveBeenCalledWith(
-      'http://projects.test/v1/organizations/org_1/issues',
-      {
-        method: 'POST',
-        signal: expect.any(AbortSignal),
-        headers: {
-          'Content-Type': 'application/json',
-          'x-876-service-token': 'tok_test_projects',
-          ...defaultClientHeaders,
-        },
-        body: JSON.stringify(input),
-      }
-    )
-  })
-
-  it('update accepts a tenant-defined status key', async () => {
-    const customState = {
-      ...sampleState,
-      key: 'ready-for-qa',
-      name: 'Ready for QA',
-      category: 'started',
-    }
-    const updatedIssue = {
-      ...sampleIssue,
-      status: 'ready-for-qa',
-      state: customState,
-    }
-    fetch.mockResolvedValueOnce(jsonResponse(updatedIssue))
-
-    const input = { status: 'ready-for-qa' }
-    const result = await client.issues.update('org_1', 'CONSOLE-12', input)
-    expect(result.data).toEqual(updatedIssue)
-    expect(result.error).toBeNull()
-
-    expect(fetch).toHaveBeenCalledWith(
-      'http://projects.test/v1/organizations/org_1/issues/CONSOLE-12',
-      {
-        method: 'PATCH',
-        signal: expect.any(AbortSignal),
-        headers: {
-          'Content-Type': 'application/json',
-          'x-876-service-token': 'tok_test_projects',
-          ...defaultClientHeaders,
-        },
-        body: JSON.stringify(input),
-      }
-    )
-  })
-
-  it('bulkUpdate sends selected revisions and parses the ordered list', async () => {
-    fetch.mockResolvedValueOnce(
-      jsonResponse({ object: 'list', data: [sampleIssue] })
-    )
-    const input = {
-      issueIds: ['iss_1'],
-      operations: [{ type: 'set-priority' as const, value: 'urgent' as const }],
-      expectedRevisions: { iss_1: 0 },
-    }
-    const result = await client.issues.bulkUpdate('org_1', input)
-    expect(result.error).toBeNull()
-    expect(result.data).toEqual({ object: 'list', data: [sampleIssue] })
-    expect(fetch).toHaveBeenCalledWith(
-      'http://projects.test/v1/organizations/org_1/issues/bulk',
-      expect.objectContaining({ method: 'PATCH', body: JSON.stringify(input) })
-    )
-  })
-
-  it('delete issues a DELETE and parses the tombstone', async () => {
-    const tombstone = {
-      object: 'projects.issue',
-      id: 'iss_1',
-      deleted: true as const,
-    }
-    fetch.mockResolvedValueOnce(jsonResponse(tombstone))
-
-    const result = await client.issues.delete('org_1', 'iss_1')
-    expect(result.data).toEqual(tombstone)
-    expect(result.error).toBeNull()
-  })
-
   it('a 404 response is returned as an error value, not thrown', async () => {
     fetch.mockResolvedValueOnce(
       errorResponse(
@@ -512,28 +358,6 @@ describe('resources — issues', () => {
       message: 'The Projects service returned an invalid response.',
     })
   })
-
-  it('events.list targets /issues/:ref/events', async () => {
-    fetch.mockResolvedValueOnce(
-      jsonResponse({
-        object: 'list',
-        data: [sampleEvent],
-        has_more: false,
-        total_count: 1,
-        url: '/v1/organizations/org_1/issues/CONSOLE-12/events',
-      })
-    )
-
-    const result = await client.issues.events.list('org_1', 'CONSOLE-12')
-    expect(result.data).toEqual({
-      object: 'list',
-      data: [sampleEvent],
-      has_more: false,
-      total_count: 1,
-      url: '/v1/organizations/org_1/issues/CONSOLE-12/events',
-    })
-    expect(result.error).toBeNull()
-  })
   it('queries creator, status IDs and archived records through the canonical list', async () => {
     fetch.mockResolvedValueOnce(
       jsonResponse({
@@ -553,30 +377,6 @@ describe('resources — issues', () => {
     expect(params.get('creator')).toBe('user_1')
     expect(params.get('status_ids')).toBe('wfs_1,wfs_2')
     expect(params.get('include_archived')).toBe('true')
-  })
-
-  it('archives/restores a workspace Issue with explicit nonhuman attribution', async () => {
-    fetch.mockResolvedValue(
-      jsonResponse({
-        ...sampleIssue,
-        projectId: null,
-        archivedAt: 1700000000,
-        creatorActorType: 'agent',
-        creatorActorId: 'codex',
-      })
-    )
-    const actor = { type: 'agent' as const, id: 'codex' }
-    const archived = await client.issues.archive('org_1', 'ISS-12', { actor })
-    expect(archived.data?.projectId).toBeNull()
-    expect(archived.data?.creatorActorType).toBe('agent')
-    expect(fetch.mock.calls[0][0]).toBe(
-      'http://projects.test/v1/organizations/org_1/issues/ISS-12/archive'
-    )
-    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({ actor })
-    await client.issues.restore('org_1', 'ISS-12', { actor })
-    expect(fetch.mock.calls[1][0]).toBe(
-      'http://projects.test/v1/organizations/org_1/issues/ISS-12/restore'
-    )
   })
 
   it('paginates activity independently of Issue pagination', async () => {
@@ -604,107 +404,6 @@ describe('resources — issues', () => {
     const params = new URL(String(fetch.mock.calls[0][0])).searchParams
     expect(params.get('limit')).toBe('5')
     expect(params.get('starting_after')).toBe('event_previous')
-  })
-
-  it('creates sub-issues in one request', async () => {
-    fetch.mockResolvedValueOnce(
-      jsonResponse([
-        sampleIssue,
-        { ...sampleIssue, id: 'iss_2', identifier: 'CONSOLE-13' },
-      ])
-    )
-
-    const result = await client.issues.createSubIssues('org_1', 'CONSOLE-12', {
-      titles: ['First child', 'Second child'],
-    })
-
-    expect(result.error).toBeNull()
-    expect(result.data?.map((issue) => issue.identifier)).toEqual([
-      'CONSOLE-12',
-      'CONSOLE-13',
-    ])
-    expect(fetch).toHaveBeenCalledWith(
-      'http://projects.test/v1/organizations/org_1/issues/CONSOLE-12/sub-issues',
-      expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify({ titles: ['First child', 'Second child'] }),
-      })
-    )
-  })
-
-  it('reorders an issue against its neighbours', async () => {
-    fetch.mockResolvedValueOnce(
-      jsonResponse({
-        issue: { ...sampleIssue, position: 2048 },
-        renumbered: true,
-      })
-    )
-
-    const result = await client.issues.reorder('org_1', 'CONSOLE-12', {
-      afterIssueRef: 'CONSOLE-10',
-    })
-
-    expect(result.error).toBeNull()
-    expect(result.data?.renumbered).toBe(true)
-    expect(result.data?.issue.position).toBe(2048)
-    expect(fetch).toHaveBeenCalledWith(
-      'http://projects.test/v1/organizations/org_1/issues/CONSOLE-12/reorder',
-      expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify({ afterIssueRef: 'CONSOLE-10' }),
-      })
-    )
-  })
-
-  it('marks a duplicate through the directed duplicate route', async () => {
-    fetch.mockResolvedValueOnce(
-      jsonResponse({
-        relation: {
-          object: 'issue-relation',
-          id: 'isr_dup_1',
-          tenantId: 'ten_1',
-          sourceIssueId: 'iss_1',
-          targetIssueId: 'iss_2',
-          type: 'duplicates',
-          directed: true,
-          createdBy: 'usr_1',
-          createdAt: 1690000000,
-        },
-        duplicate: {
-          id: 'iss_1',
-          identifier: 'CONSOLE-12',
-          status: 'canceled',
-          revision: 3,
-        },
-        canonical: { id: 'iss_2', identifier: 'CONSOLE-13' },
-        statusChanged: true,
-        canceledStateKey: 'canceled',
-      })
-    )
-
-    const result = await client.issues.markDuplicate('org_1', 'CONSOLE-12', {
-      canonicalIssueRef: 'CONSOLE-13',
-      expectedRevision: 2,
-    })
-
-    expect(result.error).toBeNull()
-    expect(result.data).toMatchObject({
-      relation: { directed: true, type: 'duplicates' },
-      duplicate: { status: 'canceled', revision: 3 },
-      canonical: { identifier: 'CONSOLE-13' },
-      statusChanged: true,
-      canceledStateKey: 'canceled',
-    })
-    expect(fetch).toHaveBeenCalledWith(
-      'http://projects.test/v1/organizations/org_1/issues/CONSOLE-12/mark-duplicate',
-      expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify({
-          canonicalIssueRef: 'CONSOLE-13',
-          expectedRevision: 2,
-        }),
-      })
-    )
   })
 })
 

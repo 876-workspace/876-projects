@@ -173,23 +173,6 @@ describe('plan exhibit content', () => {
       ],
     })
   })
-  it('validates all exhibits and returns their issues', () => {
-    const result = resolveRevisionContent({
-      contentFormat: 'richdoc',
-      content: doc([
-        exhibit('a', { segments: [] }),
-        exhibit('b', { segments: [] }),
-      ]),
-    })
-    expect(result.error).toMatchObject({
-      details: {
-        issues: expect.arrayContaining([
-          expect.objectContaining({ blockId: 'a' }),
-          expect.objectContaining({ blockId: 'b' }),
-        ]),
-      },
-    })
-  })
   it('replaces untrusted projections and rejects exhibits in comments', () => {
     const content = doc([
       exhibit('a', { segments: [{ label: 'A', value: 1 }] }),

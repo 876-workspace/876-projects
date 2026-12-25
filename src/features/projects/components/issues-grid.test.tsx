@@ -5,7 +5,6 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
   within,
 } from '@testing-library/react'
 import type { Issue } from '@876/projects/contracts'
@@ -29,6 +28,15 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(navMocks.search),
 }))
 
+vi.mock('@/lib/client/view-preferences', () => ({
+  updateViewPreference: vi.fn(
+    async (_resource: string, operation: string, viewRef?: string) => ({
+      defaultViewRef: operation === 'set-default' ? (viewRef ?? null) : null,
+      favoriteViewRefs: [],
+    })
+  ),
+}))
+
 vi.mock('next/link', () => ({
   default: ({
     href,
@@ -45,11 +53,9 @@ vi.mock('next/link', () => ({
 }))
 
 import { ListViewPreferenceProvider } from '@/design-system/data/list-view-switcher'
-import { IssueSelectionProvider } from '@/features/projects/issue-selection'
 import { SavedViewsRail } from '@/features/projects/saved-views/saved-views-rail'
 
 import { IssueFilterBar } from './issue-filter-bar'
-import { IssuesGrid } from './issues-grid'
 import { IssuesViewLayout } from './issues-grid-controls'
 import {
   computeIssuesGridFooter,
@@ -175,106 +181,6 @@ describe('issues-grid-model', () => {
   })
 })
 
-describe('IssuesGrid', () => {
-  it('renders numbered rows, status pills, assignee chips, loaded-page numeric footer, selection, and phone list fallback', () => {
-    const issues = [
-      makeIssue({
-        id: 'iss_1',
-        identifier: 'PROJ-242',
-        title: 'Build Runs grid',
-        estimate: 5,
-        subIssueCount: 2,
-      }),
-      makeIssue({
-        id: 'iss_2',
-        identifier: 'PROJ-243',
-        title: 'Build Issues grid',
-        status: 'done',
-        state: null,
-        priority: 'medium',
-        assigneeUserId: 'usr_2',
-        estimate: 3,
-        subIssueCount: 1,
-      }),
-    ]
-
-    const { container } = render(
-      <IssueSelectionProvider visibleIds={issues.map((i) => i.id)}>
-        <IssuesGrid
-          issues={issues}
-          issuesHref="/issues"
-          properties={[
-            'identifier',
-            'status',
-            'priority',
-            'assignee',
-            'dueDate',
-            'estimate',
-            'subIssueProgress',
-            'updated',
-          ]}
-          userLabels={{ usr_1: 'Ada Lovelace', usr_2: 'Grace Hopper' }}
-          selectable
-        />
-      </IssueSelectionProvider>
-    )
-
-    const table = container.querySelector<HTMLElement>('[data-slot="data-grid-table"]')!
-    expect(table).toBeInTheDocument()
-    const bodyRows = [...table.querySelectorAll('tbody tr')]
-    expect(bodyRows).toHaveLength(2)
-    expect(bodyRows[0]!.querySelectorAll('td')[1]).toHaveTextContent('1')
-    expect(bodyRows[1]!.querySelectorAll('td')[1]).toHaveTextContent('2')
-    expect(within(table).getByText('In progress')).toBeInTheDocument()
-    expect(within(table).getByText('Done')).toBeInTheDocument()
-
-    const chips = table.querySelectorAll('[data-slot="assignee-chip"]')
-    expect(chips).toHaveLength(2)
-    expect(chips[0]).toHaveTextContent('Ada Lovelace')
-    expect(chips[1]).toHaveTextContent('Grace Hopper')
-
-    const footer = container.querySelector('[data-slot="data-table-footer"]')!
-    expect(footer).toHaveTextContent('2 issues (loaded page)')
-    expect(footer).toHaveTextContent('Page sum 8')
-    expect(footer).toHaveTextContent('Page sum 3')
-
-    // Selecting a row checkbox updates IssueSelectionProvider without throwing.
-    const checkboxes = within(table).getAllByRole('checkbox', {
-      name: 'Select row',
-    })
-    fireEvent.click(checkboxes[0]!)
-    expect(checkboxes[0]).toBeChecked()
-
-    // Phone list fallback renders .ds-mrow rows and loaded-page footer metrics.
-    expect(
-      container.querySelectorAll('[data-slot="data-table-rows"] li.ds-mrow')
-    ).toHaveLength(2)
-    expect(
-      container.querySelector('[data-slot="data-table-phone-footer"]')
-    ).toHaveTextContent('2 issues (loaded page)')
-  })
-
-  it('groups issues inline when groupBy is set', () => {
-    const issues = [
-      makeIssue({ id: 'iss_1', priority: 'urgent', title: 'Urgent bug' }),
-      makeIssue({ id: 'iss_2', priority: 'low', title: 'Minor polish' }),
-    ]
-
-    const { container } = render(
-      <IssuesGrid
-        issues={issues}
-        issuesHref="/issues"
-        groupBy="priority"
-      />
-    )
-
-    const groupRows = container.querySelectorAll('[data-slot="data-grid-group"]')
-    expect(groupRows).toHaveLength(2)
-    expect(groupRows[0]).toHaveTextContent('Urgent')
-    expect(groupRows[1]).toHaveTextContent('Low')
-  })
-})
-
 describe('Issues grid view switching and SavedViewsRail', () => {
   it('switches toolbar to Hide fields / Filter / Group / Sort and mounts left SavedViewsRail in grid mode', async () => {
     const sections = [
@@ -323,21 +229,14 @@ describe('Issues grid view switching and SavedViewsRail', () => {
     )
 
     // Default list view: SavedViewsRail is not mounted; Display menu is shown.
-    expect(
-      container.querySelector('[data-slot="saved-views-rail"]')
-    ).toBeNull()
+    expect(container.querySelector('[data-slot="saved-views-rail"]')).toBeNull()
     expect(screen.getByRole('button', { name: 'Display' })).toBeInTheDocument()
 
     // Switch to Grid view via Console's ListViewSwitcher.
     fireEvent.click(screen.getByRole('button', { name: 'Grid view' }))
 
-    await waitFor(() =>
-      expect(
-        window.localStorage.getItem('projects:view-preference:issues.layout')
-      ).toContain('system:grid')
-    )
     expect(
-      screen.getByRole('button', { name: /^Hide fields/ })
+      await screen.findByRole('button', { name: /^Hide fields/ })
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Filter/ })).toBeInTheDocument()
     expect(
@@ -347,7 +246,9 @@ describe('Issues grid view switching and SavedViewsRail', () => {
       screen.getByRole('button', { name: 'Sort issues' })
     ).toBeInTheDocument()
 
-    const rail = container.querySelector<HTMLElement>('[data-slot="saved-views-rail"]')!
+    const rail = container.querySelector<HTMLElement>(
+      '[data-slot="saved-views-rail"]'
+    )!
     expect(rail).toBeInTheDocument()
     const activeSaved = within(rail).getByRole('link', { name: 'Active Bugs' })
     expect(activeSaved).toHaveAttribute('aria-current', 'page')

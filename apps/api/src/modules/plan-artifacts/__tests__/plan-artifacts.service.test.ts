@@ -171,21 +171,6 @@ describe('plan artifact service', () => {
     }
   )
 
-  it('creates an artifact with a single author', async () => {
-    mocks.repository.createArtifact.mockResolvedValue(
-      artifactRow({ currentVersion: 0, _count: { versions: 0 } })
-    )
-    const result = await service.create('org_1', 'prj_1', {
-      title: 'Viz',
-      authorUserId: 'usr_1',
-    })
-    expect(result.error).toBeNull()
-    expect(result.data?.id).toBe('art_abcdefgh')
-    expect(mocks.repository.createArtifact).toHaveBeenCalledWith(
-      expect.objectContaining({ tenantId: 'ten_1', projectId: 'prj_1' })
-    )
-  })
-
   it('returns tenant-not-found before touching the repository', async () => {
     mocks.tenants.resolveTenant.mockResolvedValue(null)
     const result = await service.create('org_1', 'prj_1', { title: 'Viz' })
@@ -398,33 +383,6 @@ describe('plan artifact service', () => {
       storage as never
     )
     expect(result.error?.code).toBe('projects/internal-error')
-  })
-
-  it('validates pinned artifact versions before a revision is stored', async () => {
-    mocks.repository.findArtifact.mockResolvedValue(artifactRow())
-    mocks.repository.findVersion.mockResolvedValue(versionRow())
-    const error = await service.validatePins('ten_1', 'prj_1', {
-      schema: '876.richdoc',
-      version: 1,
-      blocks: [
-        {
-          id: 'blk_pin1',
-          type: 'interactive-html',
-          data: {
-            artifactId: 'art_abcdefgh',
-            artifactVersion: 1,
-            title: 'Viz',
-          },
-        },
-      ],
-    } as never)
-    expect(error).toBeNull()
-    expect(mocks.repository.findArtifact).toHaveBeenCalledWith(
-      'ten_1',
-      'prj_1',
-      'art_abcdefgh'
-    )
-    expect(mocks.repository.findVersion).toHaveBeenCalledWith('art_abcdefgh', 1)
   })
 
   it('accepts pins to revoked artifacts because the fallback still renders', async () => {

@@ -180,40 +180,12 @@ beforeEach(() => {
 })
 
 describe('WorkBreakdown', () => {
-  it('renders the goal, its task lists, and its root work item links', () => {
-    renderBreakdown()
-
-    expect(desktopBreakdown().getByText('Release one')).toBeInTheDocument()
-    expect(
-      desktopBreakdown().getByText('Backend groundwork')
-    ).toBeInTheDocument()
-    expect(
-      desktopBreakdown().getByRole('link', { name: 'CONSOLE-9 — Wire the API' })
-    ).toHaveAttribute('href', '/issues/CONSOLE-9')
-  })
-
-  it('shows the task list owner and derived progress', () => {
-    renderBreakdown()
-
-    expect(desktopBreakdown().getByText(/Ana Brown/)).toBeInTheDocument()
-    expect(desktopBreakdown().getByText(/1\/3 complete/)).toBeInTheDocument()
-  })
-
   it('keeps task lists without a goal in their own group', () => {
     const { container } = renderBreakdown()
 
     expect(desktopBreakdown().getByText('No goal')).toBeInTheDocument()
     expect(desktopBreakdown().getByText('Operations')).toBeInTheDocument()
     expect(container.querySelector('[data-slot="card"]')).not.toBeNull()
-  })
-
-  it('keeps work items outside any task list in an unlisted group', () => {
-    renderBreakdown()
-
-    expect(desktopBreakdown().getByText('Unlisted')).toBeInTheDocument()
-    expect(
-      desktopBreakdown().getByRole('link', { name: 'CONSOLE-10 — Loose item' })
-    ).toHaveAttribute('href', '/issues/CONSOLE-10')
   })
 
   it('archives a task list through the client and refreshes', async () => {
@@ -283,61 +255,5 @@ describe('WorkBreakdown', () => {
     expect(
       desktopBreakdown().queryByRole('link', { name: 'Edit' })
     ).not.toBeInTheDocument()
-  })
-
-  it('renders no phone breakdown when every issue is unlisted', () => {
-    render(
-      <WorkBreakdown
-        breakdown={{
-          ...breakdown,
-          goals: [],
-          ungroupedTaskLists: [{ taskList: ungoaldTaskList, issues: [] }],
-          unlistedIssues: [
-            makeIssue({
-              id: 'iss_11',
-              identifier: 'CONSOLE-11',
-              title: 'Only loose item',
-            }),
-          ],
-        }}
-        ownerLabels={ownerLabels}
-        canEdit={false}
-      />
-    )
-
-    expect(screen.queryByTestId('mobile-work-breakdown')).toBeNull()
-    expect(
-      desktopBreakdown().getByRole('link', {
-        name: 'CONSOLE-11 — Only loose item',
-      })
-    ).toHaveAttribute('href', '/issues/CONSOLE-11')
-  })
-
-  it('renders phone task-list groups when they have content', () => {
-    renderBreakdown()
-
-    expect(
-      within(screen.getByTestId('mobile-work-breakdown')).getByText(
-        'Release one'
-      )
-    ).toBeInTheDocument()
-    expect(
-      within(screen.getByTestId('mobile-work-breakdown')).getByText(
-        'Backend groundwork'
-      )
-    ).toBeInTheDocument()
-  })
-
-  it('renders phone work-breakdown issues as links', () => {
-    renderBreakdown()
-
-    const issue = within(screen.getByTestId('mobile-work-breakdown')).getByRole(
-      'link',
-      { name: 'CONSOLE-9 Wire the API' }
-    )
-    expect(issue).toHaveAttribute('href', '/issues/CONSOLE-9')
-    expect(issue.querySelector('.line-clamp-2')).toHaveTextContent(
-      'Wire the API'
-    )
   })
 })

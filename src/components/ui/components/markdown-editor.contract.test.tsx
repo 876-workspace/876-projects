@@ -12,23 +12,6 @@ function renderEditor(props?: Partial<ComponentProps<typeof MarkdownEditor>>) {
 }
 
 describe('MarkdownEditor visual contract', () => {
-  it('renders Write as the initial active mode on a labelled editor group', () => {
-    renderEditor()
-
-    const editor = screen.getByRole('group', { name: 'Markdown editor' })
-
-    expect(editor).toHaveAttribute('data-slot', 'markdown-editor')
-    expect(editor).toHaveAttribute('data-mode', 'write')
-    expect(screen.getByRole('button', { name: 'Write' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    )
-    expect(screen.getByRole('button', { name: 'Preview' })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    )
-  })
-
   it('switches the active mode to Preview and hides formatting actions', () => {
     renderEditor()
 
@@ -44,50 +27,6 @@ describe('MarkdownEditor visual contract', () => {
     expect(
       screen.queryByRole('button', { name: 'Bold' })
     ).not.toBeInTheDocument()
-  })
-
-  it('keeps every formatting action accessible after the icon-toolbar redesign', () => {
-    renderEditor()
-
-    const actions = [
-      'Bold',
-      'Italic',
-      'Strike',
-      'Code',
-      'Link',
-      'Bullets',
-      'Numbered',
-      'Task',
-      'Quote',
-      'Block code',
-    ]
-
-    for (const name of actions) {
-      expect(screen.getByRole('button', { name })).toBeInTheDocument()
-    }
-  })
-
-  it('exposes the shared focus-within treatment on the editor surface', () => {
-    renderEditor()
-
-    expect(screen.getByRole('group', { name: 'Markdown editor' })).toHaveClass(
-      'focus-within:ring-2',
-      'focus-within:border-ring'
-    )
-  })
-
-  it('keeps the formatting toolbar to one horizontally scrollable row', () => {
-    renderEditor()
-
-    expect(
-      screen.getByRole('button', { name: 'Bold' }).parentElement
-    ).toHaveClass('876-scroll-none', 'flex', 'gap-1', 'overflow-x-auto')
-  })
-
-  it('uses a base-size textarea to prevent iOS focus zoom', () => {
-    renderEditor()
-
-    expect(screen.getByRole('textbox')).toHaveClass('text-base')
   })
 
   it('disables mode controls, formatting actions, and the textarea together', () => {

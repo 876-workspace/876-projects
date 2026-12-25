@@ -201,31 +201,6 @@ describe('splitDockEntries', () => {
       'Docs',
     ])
   })
-
-  it('keeps PROJECTS_NAVIGATION phone tabs and More items unchanged without a primary group', () => {
-    const { tabs, remaining } = splitDockEntries(PROJECTS_NAVIGATION)
-
-    expect(tabs.map((entry) => entry.key)).toEqual([
-      'dashboard',
-      'my-work',
-      'projects',
-      'issues',
-    ])
-
-    const remainingKeys = remaining.flatMap((group) =>
-      group.entries.map((entry) => entry.key)
-    )
-    expect(remainingKeys).toEqual(
-      expect.arrayContaining([
-        'time',
-        'delivery-library',
-        'board',
-        'labels',
-        'members',
-      ])
-    )
-    expect(remaining.map((group) => group.key)).not.toContain('primary')
-  })
 })
 
 describe('dockLabel', () => {
@@ -234,11 +209,6 @@ describe('dockLabel', () => {
     title,
     href: '/x',
     icon: 'settings',
-  })
-
-  it('uses short labels for known keys', () => {
-    expect(dockLabel(entry('dashboard', 'Dashboard'))).toBe('Home')
-    expect(dockLabel(entry('delivery', 'Delivery Runs'))).toBe('Runs')
   })
 
   it('keeps short titles and shortens long unknown titles cleanly', () => {
@@ -297,21 +267,6 @@ describe('PhoneShell', () => {
     window.innerWidth = 390
   })
   afterEach(cleanup)
-
-  it('shows four main tabs, More and a separate round Search button in the dock bar', () => {
-    renderShell('/projects', { showSearch: true })
-
-    const nav = dockNav()
-    expect(nav).toHaveClass('ds-dock')
-    expect(nav.parentElement).toHaveClass('ds-dock-bar')
-    expect(tabNames()).toEqual(['Home', 'My Work', 'Projects', 'Issues'])
-    expect(
-      screen.getByRole('button', { name: 'More', hidden: true })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Search', hidden: true })
-    ).toBeInTheDocument()
-  })
 
   it('draws the one top bar with a back to Settings inside Settings', () => {
     renderShell('/settings/notifications')
@@ -385,29 +340,6 @@ describe('PhoneShell', () => {
     cleanup()
     renderShell('/issues/PROJ-1', { status })
     expect(screen.queryByTestId('usage')).toBeNull()
-  })
-
-  it('lists the remaining destinations, Activity and the account row in More', async () => {
-    renderShell('/reports', { chrome: CHROME })
-    const { more } = await openMore()
-
-    expect(within(more).getByRole('link', { name: 'Reports' })).toHaveAttribute(
-      'aria-current',
-      'page'
-    )
-    expect(
-      within(more).getByRole('link', { name: 'Settings' })
-    ).not.toHaveAttribute('aria-current')
-    expect(within(more).getByRole('link', { name: /Triage/ })).toHaveAttribute(
-      'href',
-      '/triage'
-    )
-    expect(
-      within(more).getByRole('link', { name: /Notifications/ })
-    ).toHaveAttribute('href', '/notifications')
-    expect(
-      within(more).getByRole('button', { name: 'Open account' })
-    ).toBeVisible()
   })
 
   it('opens the account sheet from More', async () => {

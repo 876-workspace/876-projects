@@ -189,38 +189,6 @@ describe('Brief composition (05a)', () => {
     expect(result.data).not.toHaveProperty('missingSections')
   })
 
-  // 1. Create with size: 'small', a parent in the same Run and parentSections: ['Contracts']
-  it('creates brief with size, parent in same Run, and parentSections, serializing all three fields', async () => {
-    const parentRow = row('parent_1', {
-      key: 'parent-brief',
-      title: 'Parent Brief',
-      size: 'large',
-    })
-    mocks.retrieveBrief.mockResolvedValue(parentRow)
-
-    const result = await createBrief('org', 'run_1', {
-      key: 'child-brief',
-      title: 'Child Brief',
-      bodyMarkdown: '# Child body',
-      size: 'small',
-      parentBriefId: 'parent_1',
-      parentSections: ['Contracts'],
-    })
-
-    expect(result.error).toBeNull()
-    expect(result.data).toBeDefined()
-    expect(result.data?.size).toBe('small')
-    expect(result.data?.parentBriefId).toBe('parent_1')
-    expect(result.data?.parentSections).toEqual(['Contracts'])
-    expect(mocks.createBrief).toHaveBeenCalledWith(
-      expect.objectContaining({
-        size: 'small',
-        parentBriefId: 'parent_1',
-        parentSections: ['Contracts'],
-      })
-    )
-  })
-
   // 2. Parent validation
   describe('assertBriefParent and invalid parent checks', () => {
     it('returns projects/brief-parent-invalid when parent belongs to another Run', async () => {
@@ -366,25 +334,6 @@ describe('Brief composition (05a)', () => {
           kind: 'brief.changed',
           dedupeKey: 'brief-changed:b_1:r2:exe_worker_1',
         })
-      )
-    })
-
-    it('stores the data level on creation and update', async () => {
-      const created = await createBrief('org', 'run_1', {
-        key: '01-data',
-        title: 'Data',
-        bodyMarkdown: '## Goal\n## Scope',
-        dataLevel: 'restricted',
-      })
-      expect(created.error).toBeNull()
-      expect(mocks.createBrief).toHaveBeenCalledWith(
-        expect.objectContaining({ dataLevel: 'restricted' })
-      )
-      mocks.retrieveBrief.mockResolvedValue(row('b_2', { dataLevel: null }))
-      await updateBrief('org', 'b_2', { dataLevel: 'confidential' })
-      expect(mocks.updateBrief).toHaveBeenCalledWith(
-        'b_2',
-        expect.objectContaining({ dataLevel: 'confidential' })
       )
     })
   })

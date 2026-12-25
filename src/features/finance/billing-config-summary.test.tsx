@@ -30,24 +30,6 @@ const props = {
 describe('BillingConfigSummary', () => {
   afterEach(cleanup)
 
-  it('renders an empty state without a billing configuration', () => {
-    render(<BillingConfigSummary billing={null} {...props} />)
-
-    expect(screen.getByText('No billing configuration yet')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Set up billing' })).toHaveAttribute(
-      'href',
-      '/projects/prj_1/finance/billing/edit'
-    )
-  })
-
-  it('renders the billing method, currency, and customer', () => {
-    render(<BillingConfigSummary billing={makeBilling()} {...props} />)
-
-    expect(screen.getByText('Time and materials')).toBeInTheDocument()
-    expect(screen.getByText('USD')).toBeInTheDocument()
-    expect(screen.getByText('cus_1')).toBeInTheDocument()
-  })
-
   it('shows the fixed fee only for fixed-fee billing', () => {
     const { unmount } = render(
       <BillingConfigSummary

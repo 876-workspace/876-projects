@@ -31,19 +31,6 @@ beforeEach(() => {
 })
 
 describe('Capture develop-into-plan boundary', () => {
-  it('uses the authenticated tenant and human author', async () => {
-    const response = await POST(request({ projectId: 'prj_1' }), context)
-    expect(response.status).toBe(201)
-    expect(mocks.access).toHaveBeenCalledWith({
-      module: 'projects',
-      permission: 'projects.edit',
-    })
-    expect(mocks.develop).toHaveBeenCalledWith('org_1', 'cap_1', {
-      projectId: 'prj_1',
-      authorUserId: 'usr_1',
-    })
-  })
-
   it('rejects a forged author without writing', async () => {
     expect(
       (

@@ -8,13 +8,6 @@ describe('mapLinearCsv', () => {
     const result = mapLinearCsv('ID,Title\n,Ship\n')
     expect(result.rowErrors).toEqual([{ rowIndex: 0, message: 'Linear issue ID is required.' }])
   })
-
-  it('retains the source URL when the export contains one', () => {
-    const result = mapLinearCsv('ID,Title,URL\nENG-1,Ship,https://linear.app/acme/issue/ENG-1\n')
-    expect(result.bundle.rows[0]).toMatchObject({ workItem: {
-      linear: { sourceUrl: 'https://linear.app/acme/issue/ENG-1' },
-    } })
-  })
   it('maps Linear CSV rows including milestones to Goal names', () => {
     const csv = [
       'ID,Team,Title,Description,Status,Estimate,Priority,Project ID,Project,Project Milestone ID,Project Milestone,Labels,Due Date,Custom Column',

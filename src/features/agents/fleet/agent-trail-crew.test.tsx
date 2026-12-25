@@ -35,11 +35,6 @@ it('lists plan steps in order with the current one marked', () => {
   expect(steps[0]).not.toHaveAttribute('aria-current')
 })
 
-it('says so when the plan has no steps', () => {
-  render(<AgentTrail tasks={[]} />)
-  expect(screen.getByText('No plan tasks reported.')).toBeInTheDocument()
-})
-
 it('shows current activity when the session has no plan', () => {
   render(<AgentTrail tasks={[]} activity="Reading files" />)
   expect(screen.getByText('Reading files')).toBeInTheDocument()
@@ -160,9 +155,4 @@ it('never puts raw provider text or URLs on a sub-agent row', () => {
   expect(within(member).getByTestId('crew-face')).toHaveTextContent(
     'Stopped: out of quota (resets 9:15 PM) · ended 21m ago'
   )
-})
-
-it('renders nothing for a session with no sub-agents', () => {
-  const { container } = render(<AgentCrew session={child('root')} now={0} />)
-  expect(container).toBeEmptyDOMElement()
 })

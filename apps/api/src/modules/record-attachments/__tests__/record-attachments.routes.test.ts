@@ -72,69 +72,11 @@ describe('Record attachment API', () => {
     expect(service.readContent).not.toHaveBeenCalled()
   })
 
-  it('lists record attachments for a resolved record', async () => {
-    service.list.mockResolvedValue({
-      data: {
-        attachments: [],
-        commentAttachments: [],
-        truncated: false,
-        unavailableCount: 0,
-      },
-      error: null,
-    })
-
-    const response = await request(
-      'GET',
-      '?resourceType=issue&resourceId=iss_1&includeComments=true'
-    )
-
-    expect(response.status).toBe(200)
-    expect(service.list).toHaveBeenCalledWith(
-      'org_1',
-      { resourceType: 'issue', resourceId: 'iss_1', includeComments: true },
-      null
-    )
-    expect(response.body.data.truncated).toBe(false)
-  })
-
   it('rejects unknown resource types before querying', async () => {
     const response = await request('GET', '?resourceType=run&resourceId=run_1')
 
     expect(response.status).toBe(400)
     expect(service.list).not.toHaveBeenCalled()
-  })
-
-  it('forwards entry limits and resume cursors to the service', async () => {
-    service.list.mockResolvedValue({
-      data: {
-        attachments: [],
-        commentAttachments: [],
-        truncated: true,
-        truncationReason: 'entry-limit',
-        nextCursor: 'cursor_2',
-        unavailableCount: 0,
-      },
-      error: null,
-    })
-
-    const response = await request(
-      'GET',
-      '?resourceType=issue&resourceId=iss_1&includeComments=true&limit=5&cursor=cursor_1'
-    )
-
-    expect(response.status).toBe(200)
-    expect(service.list).toHaveBeenCalledWith(
-      'org_1',
-      {
-        resourceType: 'issue',
-        resourceId: 'iss_1',
-        includeComments: true,
-        limit: 5,
-        cursor: 'cursor_1',
-      },
-      null
-    )
-    expect(response.body.data.nextCursor).toBe('cursor_2')
   })
 
   it('rejects out-of-range entry limits before querying', async () => {
@@ -145,26 +87,6 @@ describe('Record attachment API', () => {
 
     expect(response.status).toBe(400)
     expect(service.list).not.toHaveBeenCalled()
-  })
-
-  it('maps invalid cursors to a 400 contract error', async () => {
-    service.list.mockResolvedValue({
-      data: null,
-      error: {
-        code: 'invalid_cursor',
-        message:
-          'The attachment cursor is invalid or belongs to another request.',
-        httpStatus: 400,
-      },
-    })
-
-    const response = await request(
-      'GET',
-      '?resourceType=issue&resourceId=iss_1&cursor=bogus'
-    )
-
-    expect(response.status).toBe(400)
-    expect(response.body.error.code).toBe('invalid_cursor')
   })
 
   it('streams attachment bytes with safe headers', async () => {

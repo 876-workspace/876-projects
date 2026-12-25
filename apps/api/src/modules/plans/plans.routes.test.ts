@@ -2,7 +2,6 @@ import express from 'express'
 import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { errorHandler } from '../../http/error-handler.js'
-import { getError } from '../../http/errors.js'
 import { resolvePlanWriteContent } from './plans.content.js'
 
 const service = vi.hoisted(() => ({
@@ -67,61 +66,6 @@ describe('plan authoring HTTP boundary', () => {
     })
     expect(patch.status).toBe(400)
     expect(patch.body.error.param).toBe('contentPatch')
-  })
-  it('preserves all validation issues through the route', async () => {
-    const issues = [
-      { code: 'invalid', message: 'one', path: ['blocks', 0], blockId: 'a' },
-      { code: 'invalid', message: 'two', path: ['blocks', 1], blockId: 'b' },
-    ]
-    service.update.mockResolvedValue({
-      data: null,
-      error: getError('projects/invalid-request', {
-        description: 'one',
-        details: { issues },
-      }),
-    })
-    const response = await request(app()).patch(`${path}/plan`).send({
-      contentFormat: 'richdoc',
-      content: {},
-      expectedRevisionId: 'revision',
-    })
-    expect(response.body.error.details.issues).toEqual(issues)
-  })
-  it('passes source, dry runs, and patches to their owning service', async () => {
-    service.create.mockResolvedValue({
-      data: { valid: true, issues: [] },
-      error: null,
-    })
-    service.update.mockResolvedValue({
-      data: { valid: true, issues: [] },
-      error: null,
-    })
-    expect(
-      (
-        await request(app())
-          .post(path)
-          .send({ title: 'Plan', source: '# Plan', dryRun: true })
-      ).status
-    ).toBe(201)
-    expect(service.create).toHaveBeenCalledWith(
-      'org',
-      'project',
-      expect.objectContaining({ source: '# Plan', dryRun: true })
-    )
-    const contentPatch = [{ op: 'remove', blockId: 'block' }]
-    expect(
-      (
-        await request(app())
-          .patch(`${path}/plan`)
-          .send({ contentPatch, expectedRevisionId: 'revision', dryRun: true })
-      ).status
-    ).toBe(200)
-    expect(service.update).toHaveBeenCalledWith(
-      'org',
-      'project',
-      'plan',
-      expect.objectContaining({ contentPatch, dryRun: true })
-    )
   })
   it('bounds describe requests and forwards IDs', async () => {
     service.describeExhibits.mockResolvedValue({

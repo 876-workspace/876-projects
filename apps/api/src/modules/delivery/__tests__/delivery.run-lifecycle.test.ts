@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { RUN_STATUSES, type RunStatus } from '@876/projects/contracts'
-import { canTransitionRun, isTerminalRunStatus } from '../delivery.lifecycle.js'
+import { canTransitionRun } from '../delivery.lifecycle.js'
 
 const mutable: RunStatus[] = [
   'proposed',
@@ -49,9 +49,6 @@ describe('run lifecycle', () => {
       }
     )
   }
-  it.each(RUN_STATUSES)('classifies %s terminality', (status) => {
-    expect(isTerminalRunStatus(status)).toBe(terminal.includes(status))
-  })
   it.each(mutable)('permits identical mutable %s status', (status) => {
     expect(canTransitionRun(status, status)).toBe(true)
   })

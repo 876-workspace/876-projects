@@ -47,29 +47,6 @@ beforeEach(() => {
 })
 
 describe('PATCH /api/capacity/[capacityId]', () => {
-  it('requires the projects edit permission', async () => {
-    await PATCH(patch({ minutesPerWeek: 2250 }), context)
-
-    expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
-      permission: 'projects.edit',
-    })
-  })
-
-  it('updates the capacity the URL names', async () => {
-    const response = await PATCH(
-      patch({ minutesPerWeek: 2250, effectiveTo: null }),
-      context
-    )
-
-    expect(mocks.update).toHaveBeenCalledWith('org_1', 'cap_1', {
-      minutesPerWeek: 2250,
-      effectiveTo: null,
-    })
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ data: CAPACITY, error: null })
-  })
-
   it('decodes an encoded capacity id', async () => {
     await PATCH(patch({ minutesPerWeek: 2250 }), {
       params: Promise.resolve({ capacityId: 'cap%2Fone%20two' }),

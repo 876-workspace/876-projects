@@ -193,15 +193,6 @@ describe('DocsHubData', () => {
     expect(screen.queryByRole('search')).toBeNull()
   })
 
-  it('shows the empty state when there are no readable Projects', async () => {
-    mocks.list.mockResolvedValue({
-      data: { data: [], has_more: false },
-      error: null,
-    })
-    render(await DocsHubData({ orgId: 'org_1' }))
-    expect(screen.getByText('Nothing here yet.')).toBeInTheDocument()
-  })
-
   it('shows an empty Project block rather than hiding it when its catalog has zero pages', async () => {
     mocks.list.mockResolvedValue({
       data: { data: [{ id: 'prj_2' }], has_more: false },

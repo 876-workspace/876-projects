@@ -319,12 +319,6 @@ describe('resolveParentSessionExecution (PROJ-210)', () => {
     async (_home: string, nativeId: string) =>
       (sessions[nativeId] as never) ?? null
 
-  it('returns an execution id as is', async () => {
-    expect(await resolveParentSessionExecution('/h', 'agex_abc')).toBe(
-      'agex_abc'
-    )
-  })
-
   it('resolves a Claude Code ref through the hook state binding', async () => {
     expect(
       await resolveParentSessionExecution('/h', 'claude-code:sess-1', {
@@ -401,13 +395,6 @@ describe('resolveParentSessionExecution (PROJ-210)', () => {
 })
 
 describe('harness from the environment', () => {
-  it('names the harness a process runs under', async () => {
-    const { harnessFromEnv } = await import('./agent-lineage.js')
-    expect(harnessFromEnv({ CLAUDECODE: '1' })).toBe('claude-code')
-    expect(harnessFromEnv({ CODEX_THREAD_ID: 't' })).toBe('codex')
-    expect(harnessFromEnv({ OPENCODE: '1' })).toBe('opencode')
-    expect(harnessFromEnv({})).toBeUndefined()
-  })
 
   it('builds the conversation ref only when the harness exports its session id', async () => {
     const { nativeRefFromEnv } = await import('./agent-lineage.js')

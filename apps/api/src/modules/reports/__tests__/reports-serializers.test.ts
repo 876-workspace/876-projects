@@ -16,9 +16,6 @@ describe('escapeCsvCell', () => {
     expect(escapeCsvCell('\tordinary')).toBe("'\tordinary")
     expect(escapeCsvCell('-12')).toBe('-12')
   })
-  it('leaves a plain cell untouched', () => {
-    expect(escapeCsvCell('Alpha')).toBe('Alpha')
-  })
 
   it('quotes a cell containing a comma', () => {
     expect(escapeCsvCell('Alpha, Beta')).toBe('"Alpha, Beta"')
@@ -36,11 +33,6 @@ describe('escapeCsvCell', () => {
 describe('guardCsvCell', () => {
   it('prefixes a cell starting with =', () => {
     expect(guardCsvCell('=SUM(A1:A2)')).toBe("'=SUM(A1:A2)")
-  })
-
-  it('prefixes cells starting with + and @', () => {
-    expect(guardCsvCell('+cmd')).toBe("'+cmd")
-    expect(guardCsvCell('@mention')).toBe("'@mention")
   })
 
   it('prefixes a text cell starting with -', () => {

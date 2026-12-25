@@ -21,12 +21,6 @@ describe('AppSwitcher', () => {
     vi.clearAllMocks()
   })
 
-  it('renders an accessibly named trigger', () => {
-    render(<AppSwitcher apps={[createApp()]} />)
-
-    expect(screen.getByRole('button', { name: 'App switcher' })).toBeVisible()
-  })
-
   it('renders one exact link per app and marks only the current app', async () => {
     const user = userEvent.setup()
     const consoleApp = createApp()

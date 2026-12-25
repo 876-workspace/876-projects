@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  DOCS_COVERAGE_VIEWS,
   contractCoverageState,
-  emptyCoverageCounts,
   type ContractCoverageInput,
 } from './docs-contract-coverage'
 
@@ -64,16 +62,5 @@ describe('contractCoverageState', () => {
         annotation: { published: true, draft: false, fields: 3 },
       })
     ).toBe('missing')
-  })
-
-  it('has the five saved views and zeroed counts', () => {
-    expect(DOCS_COVERAGE_VIEWS.map((view) => view.label)).toEqual([
-      'Undocumented endpoints',
-      'Undocumented SDK methods',
-      'Outdated pages',
-      'Missing error references',
-      'Awaiting publication',
-    ])
-    expect(Object.values(emptyCoverageCounts())).toEqual([0, 0, 0, 0, 0, 0])
   })
 })

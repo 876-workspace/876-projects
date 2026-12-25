@@ -6207,6 +6207,8 @@ export const executionSchema = z.object({
   briefRevisionId: z.string().nullable().optional(),
   briefRevision: z.number().int().positive().nullable().optional(),
   parentExecutionId: z.string().nullable(),
+  /** On an independent orchestrator: the session that launched it. Not lineage. */
+  launchedByExecutionId: z.string().nullable().optional(),
   delegationDepth: z.number().int().nonnegative().default(0),
   harnessSessionId: z.string().nullable().default(null),
   nativeRef: z.string().nullable().optional(),

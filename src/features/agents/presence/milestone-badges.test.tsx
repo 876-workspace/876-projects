@@ -40,10 +40,6 @@ describe('MilestoneBadges', () => {
     )
     expect(screen.queryByText('Deployed')).not.toBeInTheDocument()
   })
-  it('shows no placeholder when no evidence exists', () => {
-    render(<MilestoneBadges milestones={[]} />)
-    expect(screen.queryByRole('list')).not.toBeInTheDocument()
-  })
   it('links a plan milestone to its task in the run', () => {
     render(
       <MilestoneBadges

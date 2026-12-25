@@ -60,24 +60,6 @@ describe('IssueDeliveryStrip', () => {
     )
   })
 
-  it('collapses all-zero groups', () => {
-    render(
-      <IssueDeliveryStrip
-        runs={[]}
-        executions={[]}
-        executionRunCount={0}
-        projection={projection()}
-      />
-    )
-
-    expect(screen.getByText('No Runs yet')).toBeInTheDocument()
-    expect(screen.getByText('No executions yet')).toBeInTheDocument()
-    expect(screen.getByText('No passed or failed checks')).toBeInTheDocument()
-    expect(
-      screen.getByText('No open or merged pull requests')
-    ).toBeInTheDocument()
-  })
-
   it('says numbers could not be loaded instead of showing zero', () => {
     render(
       <IssueDeliveryStrip

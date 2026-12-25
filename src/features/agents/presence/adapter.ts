@@ -403,6 +403,11 @@ export function toPresenceCard(
     id: session.id,
     title: cardTitle,
     sessionTitle: goalName ? sessionTitle : null,
+    ...(session.launchedBy
+      ? {
+          launchedBy: session.launchedBy.title ?? session.launchedBy.sessionId,
+        }
+      : {}),
     issueKey,
     ...(session.unplanned ? { unplanned: true } : {}),
     projectName: projectName?.trim() || null,

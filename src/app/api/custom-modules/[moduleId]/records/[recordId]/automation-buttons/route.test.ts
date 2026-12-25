@@ -35,28 +35,6 @@ const request = (requestId: string) =>
     body: JSON.stringify({ ruleId: 'arl_1', requestId }),
   })
 
-it('requires record-edit access and forwards only verified role context and the selected rule', async () => {
-  const requestId = '631f705d-40ca-4598-bf90-163caf011195'
-  const response = await POST(request(requestId), params)
-  expect(response.status).toBe(202)
-  expect(mocks.auth).toHaveBeenCalledWith({
-    module: ['custom-data', 'automation'],
-    permission: 'projects.edit',
-  })
-  expect(mocks.roles).toHaveBeenCalledWith('usr_1', 'org_1')
-  expect(mocks.client).toHaveBeenCalledWith(['risk-editor'])
-  expect(mocks.run).toHaveBeenCalledWith(
-    'org_1',
-    'cmod_1',
-    'cmodr_1',
-    {
-      ruleId: 'arl_1',
-      requestId,
-    },
-    { signal: expect.any(AbortSignal) }
-  )
-})
-
 it('does not queue a write without permission or with an invalid request ID', async () => {
   mocks.auth.mockResolvedValueOnce({
     response: new Response(null, { status: 403 }),

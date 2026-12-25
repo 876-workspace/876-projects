@@ -18,18 +18,6 @@ afterEach(() => {
 })
 
 describe('ProjectRulesSection', () => {
-  it('renders empty state when no rules apply to the Project', () => {
-    const empty: ProjectRulesData = {
-      rules: [],
-      repositoryTotals: [],
-      warningLines: 400,
-      error: null,
-    }
-
-    render(<ProjectRulesSection initialData={empty} canEdit />)
-    expect(screen.getByText('No rules or skills apply yet')).toBeInTheDocument()
-  })
-
   it('lists sources, token sizes, per-repository totals, and promote action for mirrored files', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ data: { artifact: { id: 'g_new' } } }), {

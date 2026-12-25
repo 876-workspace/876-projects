@@ -477,7 +477,6 @@ export const SEED_HARNESS_MODELS: SeedHarnessModel[] = [
 
   // Grok Build — `grok models` (https://docs.x.ai/build/cli/reference)
   grokBuildBinding('grok-4.7', FOUR_EFFORTS_NO_MAX),
-  grokBuildBinding('grok-4.7-build-fast', FOUR_EFFORTS_NO_MAX),
   grokBuildBinding('grok-4.6', FOUR_EFFORTS_NO_MAX),
   grokBuildBinding('grok-4.5', THREE_EFFORTS),
 

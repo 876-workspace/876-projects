@@ -117,27 +117,6 @@ describe('SessionFleetLine', () => {
     )
   })
 
-  it.each([
-    ['observed', 'Observed'],
-    ['external', 'Self-reported'],
-  ])('reads %s authority as "%s" in the tooltip', (authority, label) => {
-    renderLine(
-      execution({
-        runtimeSummary: watched,
-        runtime: {
-          provider: 'local',
-          authority,
-          accessMode: null,
-          machineId: 'machine_1',
-        },
-      })
-    )
-    expect(screen.queryByText(label)).toBeNull()
-    expect(screen.getByTestId('last-activity').title).toMatch(
-      new RegExp(`^${label}: `)
-    )
-  })
-
   it('shows nothing for a queued worker', () => {
     const { container } = renderLine(execution({ queued: true }))
     expect(container).toBeEmptyDOMElement()

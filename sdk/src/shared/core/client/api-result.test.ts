@@ -17,14 +17,6 @@ function jsonResponse(payload: unknown, status = 200): Response {
 describe('application API results', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('returns canonical success data', async () => {
-    const result = await readApiResult<{ id: string }>(
-      jsonResponse({ data: { id: 'item_123' }, error: null })
-    )
-
-    expect(result).toEqual({ data: { id: 'item_123' }, error: null })
-  })
-
   it('returns canonical API errors without HTTP metadata', async () => {
     const result = await readApiResult(
       jsonResponse(

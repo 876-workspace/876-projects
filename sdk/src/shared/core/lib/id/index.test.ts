@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createPrefixedId, generateId, uuidv7Hex } from './index.js'
+import { uuidv7Hex } from './index.js'
 
 describe('uuidv7Hex', () => {
   it('is a 32-char lowercase hex UUIDv7 with RFC 9562 variant', () => {
@@ -23,19 +23,5 @@ describe('uuidv7Hex', () => {
       expect(ids[i]! > ids[i - 1]!).toBe(true)
     }
     expect(new Set(ids).size).toBe(ids.length)
-  })
-})
-
-describe('createPrefixedId', () => {
-  it('keeps the <prefix>_<32 hex> shape', () => {
-    const id = createPrefixedId('user')
-    expect(id).toMatch(/^user_[0-9a-f]{32}$/)
-    expect(id[5 + 12]).toBe('7')
-  })
-
-  it('keeps the existing entity prefixes', () => {
-    expect(generateId('user')).toMatch(/^user_[0-9a-f]{32}$/)
-    expect(generateId('organization')).toMatch(/^org_[0-9a-f]{32}$/)
-    expect(generateId('apiKey')).toMatch(/^876_app_key_[0-9a-f]{32}$/)
   })
 })

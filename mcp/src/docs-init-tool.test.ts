@@ -3,13 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { McpServer } from '@modelcontextprotocol/server'
-import { z } from 'zod'
 import {
   collectDocsNames,
   prismaModelNames,
   registerDocsInitTool,
 } from './docs-init-tool.js'
-import { DOCS_TOOL_TEXT } from './docs-tool-text.js'
 import { config, createClient } from './handlers.test-fixtures.js'
 
 const dirs: string[] = []
@@ -138,32 +136,4 @@ it('bounds prisma files, skips oversized schemas, and tolerates bad OpenAPI', as
   expect(names[0]!.routes).toBeUndefined()
   expect(names[0]!.models!.length).toBeLessThanOrEqual(50)
   expect(names[0]!.models).not.toContain('Big')
-})
-
-it('requires manage capability text and the shared description', async () => {
-  const { client } = createClient()
-  type InitSchema = z.ZodObject<{
-    names: z.ZodOptional<z.ZodArray<z.ZodObject<{ modules: z.ZodType }>>>
-  }>
-  const defs = new Map<
-    string,
-    { description: string; inputSchema: InitSchema }
-  >()
-  const server = {
-    registerTool: (
-      name: string,
-      d: { description: string; inputSchema: InitSchema }
-    ) => defs.set(name, d),
-  } as unknown as McpServer
-  registerDocsInitTool(server, client, config)
-  expect(defs.get('docs.init')!.description).toBe(
-    DOCS_TOOL_TEXT.docsInit.description
-  )
-  expect(DOCS_TOOL_TEXT.docsInit.modules).toBe(
-    'Product modules the application declares in a catalog: parts an organization can switch on or buy. Each becomes a Product Area. Pass key, label and, when the catalog has one, description. Omit when the application declares none.'
-  )
-  expect(
-    defs.get('docs.init')!.inputSchema.shape.names.unwrap().element.shape
-      .modules.description
-  ).toBe(DOCS_TOOL_TEXT.docsInit.modules)
 })

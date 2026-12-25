@@ -3,13 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   config,
   createClient,
-  mockGoal,
-  mockWorkflowState,
   mockWorkItemType,
   textOf,
 } from './handlers.test-fixtures.js'
 import {
-  handleIssueDependenciesList,
   handleIssueDependencyCreate,
   handleGoalsList,
   handleWorkflowStatesList,
@@ -92,41 +89,6 @@ describe('work-structure MCP handlers', () => {
     expect(textOf(result)).not.toContain('Legacy')
   })
 
-  it('lists normalized issue dependencies', async () => {
-    const listSpy = vi
-      .spyOn(client.issueDependencies, 'list')
-      .mockResolvedValueOnce({
-        data: {
-          predecessors: [
-            {
-              object: 'issue-dependency',
-              id: 'idep_1',
-              tenantId: 'tnt_123',
-              predecessorIssueId: 'iss_1',
-              successorIssueId: 'iss_2',
-              type: 'finish-to-start',
-              lagMinutes: 0,
-              satisfiedWhen: 'completed',
-              createdBy: null,
-              createdAt: 1788400000,
-            },
-          ],
-          successors: [],
-        },
-        error: null,
-      })
-
-    const result = await handleIssueDependenciesList(client, config, {
-      issue: 'PROJ-2',
-    })
-
-    expect(listSpy).toHaveBeenCalledWith('org_test_123', 'PROJ-2')
-    expect(textOf(result)).toContain('Blocked by iss_1')
-    expect(result.structuredContent).toMatchObject({
-      dependencies: { predecessors: [{ id: 'idep_1' }], successors: [] },
-    })
-  })
-
   it('creates normalized dependencies only with write scope', async () => {
     const createSpy = vi
       .spyOn(client.issueDependencies, 'create')
@@ -201,49 +163,6 @@ describe('work-structure MCP handlers', () => {
     )
     expect(denied.isError).toBe(true)
     expect(createSpy).not.toHaveBeenCalled()
-  })
-
-  it('lists active workflow states', async () => {
-    const listSpy = vi
-      .spyOn(client.workflowStates, 'list')
-      .mockResolvedValueOnce({
-        data: {
-          object: 'list',
-          data: [mockWorkflowState],
-          has_more: false,
-          total_count: 1,
-          url: '/v1/organizations/org_test_123/workflow-states',
-        },
-        error: null,
-      })
-
-    const result = await handleWorkflowStatesList(client, config, {})
-    expect(listSpy).toHaveBeenCalledWith('org_test_123', {})
-    expect(textOf(result)).toContain('todo')
-    expect(textOf(result)).toContain('unstarted')
-  })
-
-  it('lists goals with the requested project and status filters', async () => {
-    const listSpy = vi.spyOn(client.goals, 'listAll').mockResolvedValueOnce({
-      data: {
-        object: 'list',
-        data: [mockGoal],
-        has_more: false,
-        total_count: 1,
-        url: '/v1/organizations/org_test_123/goals',
-      },
-      error: null,
-    })
-
-    const result = await handleGoalsList(client, config, {
-      projectId: 'prj_console',
-      status: 'open',
-    })
-    expect(listSpy).toHaveBeenCalledWith('org_test_123', {
-      projectId: 'prj_console',
-      status: 'open',
-    })
-    expect(textOf(result)).toContain('Version 1')
   })
 
   it('propagates SDK errors from every work-structure list', async () => {

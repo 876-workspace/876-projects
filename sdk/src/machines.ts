@@ -921,11 +921,15 @@ export function quotaCheckIn(
         ? 'Quota readings unavailable.'
         : `Latest quota reading ${formatUsageReadingAge(latestObservedAt, now)}.`,
       ...readings.map((account) => {
-        const detail = account.windowLines.length
-          ? account.windowLines.join('; ')
-          : account.refusal
-            ? `refused: ${account.refusal}`
-            : 'no reading'
+        const detail = account.refusal?.startsWith(
+          'Codex refresh token revoked on '
+        )
+          ? `refused: ${account.refusal}`
+          : account.windowLines.length
+            ? account.windowLines.join('; ')
+            : account.refusal
+              ? `refused: ${account.refusal}`
+              : 'no reading'
         return `${account.label}${underTenPercent.includes(account.accountRef) ? ' (under 10%)' : ''}${unlinkedInstallsNote(account.unlinkedInstalls)}${account.paused ? ' (paused)' : ''} · ${detail}`
       }),
     ].join('\n'),

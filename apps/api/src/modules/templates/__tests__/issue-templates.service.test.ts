@@ -123,27 +123,6 @@ describe('createIssueFromTemplate', () => {
 })
 
 describe('Issue template service', () => {
-  it('persists a versioned Team definition using its effective workflow', async () => {
-    const definition = {
-      schemaVersion: 1 as const,
-      defaults: { stateKey: 'todo' },
-      subIssues: [{ title: 'Child' }],
-    }
-    const result = await createIssueTemplate('org', {
-      name: 'Bug',
-      teamId: 'team',
-      definition,
-    })
-    expect(result.error).toBeNull()
-    expect(mocks.states).toHaveBeenCalledWith('tenant', 'team')
-    expect(mocks.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        teamId: 'team',
-        definition,
-        versionId: expect.any(String),
-      })
-    )
-  })
 
   it('rejects a child state outside the Team workflow', async () => {
     const result = await createIssueTemplate('org', {

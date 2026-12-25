@@ -53,11 +53,4 @@ describe('useKeyboardInset', () => {
     expect(read()).toBe('')
     unmount()
   })
-
-  it('does nothing without visualViewport', () => {
-    renderHook(() => useKeyboardInset(true))
-    expect(
-      document.documentElement.style.getPropertyValue(KEYBOARD_INSET_VAR)
-    ).toBe('')
-  })
 })

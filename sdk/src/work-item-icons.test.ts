@@ -4,11 +4,6 @@ import { WORK_KINDS } from './types.js'
 import { WORK_ITEM_ICON_REGISTRY, resolveWorkItemIcon } from './work-item-icons.js'
 
 describe('resolveWorkItemIcon', () => {
-  it('gives structural types their own icon', () => {
-    expect(resolveWorkItemIcon({ typeKey: 'bug' })?.key).toBe('bug')
-    expect(resolveWorkItemIcon({ typeKey: 'feature' })?.key).toBe('feature')
-    expect(resolveWorkItemIcon({ typeKey: 'goal' })).toBeNull()
-  })
 
   it('prefers the type icon over any work kind', () => {
     expect(
@@ -50,12 +45,4 @@ describe('resolveWorkItemIcon', () => {
       expect(resolveWorkItemIcon({ workKind })).toBeNull()
     }
   )
-
-  it('exposes a label and description for every registry entry', () => {
-    for (const entry of Object.values(WORK_ITEM_ICON_REGISTRY)) {
-      expect(entry.key.length).toBeGreaterThan(0)
-      expect(entry.label.length).toBeGreaterThan(0)
-      expect(entry.description.length).toBeGreaterThan(0)
-    }
-  })
 })

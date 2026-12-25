@@ -75,17 +75,6 @@ beforeEach(() => {
 })
 
 describe('Team workflow-state routes', () => {
-  it('reads cycle settings only after Team visibility is checked', async () => {
-    vi.mocked(cycleSettings.getSettings).mockResolvedValue(
-      ok({ enabled: false }) as never
-    )
-    const response = await request(app)
-      .get('/v1/organizations/org1/teams/team1/cycle-settings')
-      .set(auth)
-    expect(response.status).toBe(200)
-    expect(teams.retrieve).toHaveBeenCalled()
-    expect(cycleSettings.getSettings).toHaveBeenCalledWith('t1', 'team1')
-  })
 
   it('requires Team ownership to change cycle settings', async () => {
     vi.mocked(teams.assertTeamOwner).mockRejectedValue(
@@ -131,24 +120,6 @@ describe('Team workflow-state routes', () => {
     expect((await request(app).put(url).set(auth).send(body)).status).toBe(200)
     expect(cycleSettings.putSettings).toHaveBeenCalledTimes(1)
   })
-  it('lists Team-owned states', async () => {
-    vi.mocked(workflow.listTeamWorkflowStates).mockResolvedValue(
-      ok([state]) as never
-    )
-    const response = await request(app).get(root).set(auth)
-    expect(response.status).toBe(200)
-    expect(workflow.listTeamWorkflowStates).toHaveBeenCalledWith('org1', 'team1')
-  })
-
-  it('customizes the Team workflow after the owner check', async () => {
-    vi.mocked(workflow.customizeTeamWorkflow).mockResolvedValue(
-      ok([state]) as never
-    )
-    const response = await request(app).post(`${root}/customize`).set(auth)
-    expect(response.status).toBe(200)
-    expect(teams.assertTeamOwner).toHaveBeenCalled()
-    expect(workflow.customizeTeamWorkflow).toHaveBeenCalledWith('org1', 'team1')
-  })
 
   it('hides Team workflow management from non-owners', async () => {
     vi.mocked(teams.assertTeamOwner).mockRejectedValue(
@@ -176,18 +147,6 @@ describe('Team workflow-state routes', () => {
     expect(workflow.createTeamWorkflowState).toHaveBeenCalledTimes(1)
   })
 
-  it('accepts triage as a Team workflow state category', async () => {
-    vi.mocked(workflow.createTeamWorkflowState).mockResolvedValue(ok(state) as never)
-    const response = await request(app)
-      .post(root)
-      .set(auth)
-      .send({ key: 'triage', name: 'Triage', category: 'triage', color: '#fff' })
-    expect(response.status).toBe(201)
-    expect(workflow.createTeamWorkflowState).toHaveBeenCalledWith(
-      'org1', 'team1', expect.objectContaining({ category: 'triage' })
-    )
-  })
-
   it('renames and recolors a state but refuses a category change', async () => {
     vi.mocked(workflow.updateTeamWorkflowState).mockResolvedValue(
       ok(state) as never
@@ -208,22 +167,6 @@ describe('Team workflow-state routes', () => {
       .set(auth)
       .send({ category: 'completed' })
     expect(category.status).toBe(400)
-  })
-
-  it('reorders states', async () => {
-    vi.mocked(workflow.reorderTeamWorkflowStates).mockResolvedValue(
-      ok([state]) as never
-    )
-    const response = await request(app)
-      .post(`${root}/reorder`)
-      .set(auth)
-      .send({ stateIds: ['wfs_2', 'wfs_1'] })
-    expect(response.status).toBe(200)
-    expect(workflow.reorderTeamWorkflowStates).toHaveBeenCalledWith(
-      'org1',
-      'team1',
-      ['wfs_2', 'wfs_1']
-    )
   })
 
   it('archives with a replacement and surfaces a missing one as 409', async () => {

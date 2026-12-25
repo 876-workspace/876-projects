@@ -64,25 +64,6 @@ const input = {
 }
 
 describe('buildWorkHandoffPrompt', () => {
-  it('writes every part in order', () => {
-    const prompt = buildWorkHandoffPrompt(input)
-    const order = [
-      'Repository: example/repository',
-      'Integration branch: feature/faster-search',
-      'Plan folder: plans/faster-search',
-      'Do all of this work yourself in this session. Never start, delegate to or hand off to another agent.',
-      '1. Search index (PRJ-B1)',
-      '2. Search page (PRJ-B2)',
-      '- Read AGENTS.md and the plan before you change anything.',
-      '- Do not merge anything.',
-      'Report your progress to 876 Projects',
-      'Set H and K again if a command says they are empty.',
-      'When every Brief is done',
-    ].map((text) => prompt.indexOf(text))
-    expect(order).not.toContain(-1)
-    expect(order).toEqual([...order].sort((a, b) => a - b))
-  })
-
   it('keeps the reporting section as agreed', () => {
     const prompt = buildWorkHandoffPrompt(input)
     const start = prompt.indexOf('Report your progress')

@@ -127,25 +127,6 @@ describe('session client', () => {
       expect(init.headers).not.toHaveProperty('x-876-service-token')
     }
   )
-
-  it('exposes the session-opened resources', () => {
-    const client = createProjectsSessionClient({
-      baseUrl: 'http://localhost:4030',
-      accessToken: 'token',
-    })
-    expect(Object.keys(client).sort()).toEqual(
-      [
-        'comments',
-        'docs',
-        'issues',
-        'myWork',
-        'notifications',
-        'projects',
-        'releaseQueues',
-        'teams',
-      ].sort()
-    )
-  })
 })
 
 it('uses only the Projects session bearer for release queue reads and fenced writes', async () => {

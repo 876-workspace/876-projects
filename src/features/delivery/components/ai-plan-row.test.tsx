@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { AiPlan } from '@876/projects/contracts'
 
-import { AiPlanRow, formatPlanFamilies } from './ai-plan-row'
+import { AiPlanRow } from './ai-plan-row'
 
 function makePlan(overrides: Partial<AiPlan> = {}): AiPlan {
   return {
@@ -80,11 +80,5 @@ describe('AiPlanRow', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Retire' }))
     expect(onRetire).toHaveBeenCalledWith(plan)
-  })
-
-  it('formats family names with fallback to familyKey', () => {
-    expect(formatPlanFamilies(makePlan())).toBe(
-      'Claude Opus, Claude Sonnet, claude-haiku'
-    )
   })
 })

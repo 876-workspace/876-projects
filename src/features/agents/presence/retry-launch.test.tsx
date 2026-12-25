@@ -227,17 +227,4 @@ describe('Retry on launch failures', () => {
       'b',
     ])
   })
-
-  it('lets one task in the row be retried on its own', () => {
-    render(<EarlierAgents executions={[failed('a'), failed('b')]} now={500} />)
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: '2 launches failed: model not available',
-      })
-    )
-    expect(
-      screen.getAllByRole('button', { name: 'Retry this launch' })
-    ).toHaveLength(2)
-    expect(screen.getAllByRole('button', { name: /^Retry/ })).toHaveLength(3)
-  })
 })

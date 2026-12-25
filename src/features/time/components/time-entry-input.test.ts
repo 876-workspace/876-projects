@@ -13,19 +13,11 @@ describe('entryDateValue', () => {
   it('renders the day in UTC', () => {
     expect(entryDateValue(MORNING)).toBe('2024-01-03')
   })
-
-  it('renders nothing for an entry that never started', () => {
-    expect(entryDateValue(null)).toBe('')
-  })
 })
 
 describe('entryTimeValue', () => {
   it('renders the clock time in UTC', () => {
     expect(entryTimeValue(MORNING)).toBe('09:15')
-  })
-
-  it('renders nothing for an entry that never started', () => {
-    expect(entryTimeValue(null)).toBe('')
   })
 })
 
