@@ -234,6 +234,7 @@ export const VIEW_OPTION_RECORDS = [
   'cycle',
   'release',
   'task-list',
+  'team',
 ] as const
 export const viewOptionRecordSchema = z.enum(VIEW_OPTION_RECORDS)
 export type ViewOptionRecord = z.infer<typeof viewOptionRecordSchema>
@@ -246,6 +247,8 @@ export interface ViewOptionsParams {
   cursor?: string
   /** Names these records instead of searching. */
   ids?: readonly string[]
+  /** Keeps the search inside one project. */
+  projectId?: string
 }
 
 export const viewOptionsSchema = z.object({

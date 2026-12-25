@@ -1,6 +1,7 @@
 'use client'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import { ActionButton } from '@/design-system/primitives/action-button'
 
 type PageLink = { pageId: string }
 export function TeamspacePageLinksManager({
@@ -73,12 +74,16 @@ export function TeamspacePageLinksManager({
             className="rounded-control border-line min-w-0 border px-3 py-2"
           />
         </label>
-        <button
-          disabled={busy || !pageId}
+        <ActionButton
+          variant={null}
+          size={null}
+          busy={busy}
+          type="submit"
+          disabled={!pageId}
           className="rounded-control bg-accent text-on-accent text-caption self-end px-3 py-2"
         >
           Link page
-        </button>
+        </ActionButton>
       </form>
       <ul className="divide-line mt-3 divide-y">
         {pages.map((page) => (
@@ -87,8 +92,11 @@ export function TeamspacePageLinksManager({
             className="flex items-center justify-between gap-3 py-2"
           >
             <code className="text-caption">{page.pageId}</code>
-            <button
-              disabled={busy}
+            <ActionButton
+              variant={null}
+              size={null}
+              busy={busy}
+
               onClick={() =>
                 void mutate(
                   `${base}/${encodeURIComponent(page.pageId)}`,
@@ -98,7 +106,7 @@ export function TeamspacePageLinksManager({
               className="text-danger text-caption underline"
             >
               Unlink
-            </button>
+            </ActionButton>
           </li>
         ))}
       </ul>

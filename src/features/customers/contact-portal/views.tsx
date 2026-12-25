@@ -26,6 +26,7 @@ import {
   portalEngagementHref,
 } from './constants.js'
 import { PortalEmpty } from './portal-states.js'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 type FormAction = (formData: FormData) => Promise<void>
 
@@ -315,7 +316,7 @@ export function RequestsView({
 }): ReactNode {
   return (
     <div className="space-y-6" data-testid="portal-requests">
-      <form
+      <GuardedForm
         action={onSubmit}
         className="space-y-3 rounded border p-4"
         data-testid="portal-request-form"
@@ -361,7 +362,7 @@ export function RequestsView({
         >
           Send request
         </button>
-      </form>
+      </GuardedForm>
       <section className="space-y-3" aria-labelledby="portal-requests-heading">
         <h2 id="portal-requests-heading" className="text-base font-semibold">
           Your requests

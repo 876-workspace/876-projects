@@ -244,6 +244,7 @@ export function createListViewsResource(runtime: Runtime) {
             q: params.q || undefined,
             cursor: params.cursor,
             ids: params.ids?.length ? params.ids.join(',') : undefined,
+            projectId: params.projectId,
           }),
           signal: options.signal,
           ...actorHeaders(options),

@@ -80,8 +80,8 @@ export function DependencyOrderPolicyForm({
       </p>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      <Button type="submit" disabled={busy || selected === saved}>
-        {busy ? 'Saving…' : 'Save dependency order setting'}
+      <Button type="submit" loading={busy} disabled={selected === saved}>
+        Save dependency order setting
       </Button>
     </form>
   )

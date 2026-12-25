@@ -17,6 +17,8 @@ import {
   enforcementOptions,
   scopeOptions,
 } from './docs-policy-options'
+import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 const INHERIT = ''
 
@@ -99,6 +101,7 @@ export function DocsPolicyForm({
   canEdit,
   scopeLabel,
 }: Props) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
@@ -146,6 +149,7 @@ export function DocsPolicyForm({
       return
     }
     setSaved(true)
+    unsaved.markClean()
     router.refresh()
   }
 
@@ -159,9 +163,11 @@ export function DocsPolicyForm({
 
   return (
     <form
+      {...unsaved.formProps}
       onSubmit={submit}
       className="rounded-control border-line bg-raised grid gap-4 border p-4"
     >
+      {unsaved.prompt}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field
           label="Enforcement"
@@ -319,12 +325,16 @@ export function DocsPolicyForm({
         </p>
       ) : null}
       {canEdit ? (
-        <button
-          disabled={busy}
+        <Button
+          variant={null}
+          size={null}
+          loading={busy}
+          type="submit"
+
           className="rounded-control bg-accent text-on-accent text-caption w-fit px-3 py-2"
         >
-          {busy ? 'Saving…' : 'Save documentation settings'}
-        </button>
+          Save documentation settings
+        </Button>
       ) : (
         <p className="text-fg-muted text-caption">
           You can view these settings; editing needs{' '}

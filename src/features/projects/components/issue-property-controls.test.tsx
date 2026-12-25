@@ -10,6 +10,8 @@ import {
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { pickRecord } from '@/test/pick-record'
+
 const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   listLabels: vi.fn(),
@@ -247,26 +249,31 @@ describe('IssueAssigneeControl', () => {
     )
   }
 
-  it('lists canonical user IDs only, without collapsing people who share a name', () => {
-    renderAssignee('usr_me')
+  function assignee() {
+    return screen.getByRole('combobox', { name: 'Assignee' })
+  }
 
-    const options = screen.getAllByRole<HTMLOptionElement>('option', {
-      name: 'Alex S',
-    })
-    expect(options.map((option) => option.value)).toEqual(['usr_me', 'usr_peer'])
-    expect(screen.getByLabelText('Assignee')).toHaveValue('usr_me')
+  it('lists canonical user IDs only, without collapsing people who share a name', async () => {
+    renderAssignee('usr_me')
+    expect(assignee()).toHaveTextContent('Alex S')
+
+    fireEvent.click(assignee())
+
+    const options = await screen.findAllByRole('option', { name: 'Alex S' })
+    expect(options.map((option) => option.getAttribute('data-value'))).toEqual([
+      'usr_me',
+      'usr_peer',
+    ])
   })
 
   it('sends the chosen assignee with the current revision', async () => {
-    renderAssignee('usr_ada')
+    renderAssignee('usr_me')
 
-    fireEvent.change(screen.getByLabelText('Assignee'), {
-      target: { value: 'usr_me' },
-    })
+    await pickRecord('Assignee', 'Ada L')
 
     await waitFor(() =>
       expect(mocks.update).toHaveBeenCalledWith('PROJ-34', {
-        assigneeUserId: 'usr_me',
+        assigneeUserId: 'usr_ada',
         expectedRevision: 3,
       })
     )
@@ -296,9 +303,7 @@ describe('IssueAssigneeControl', () => {
   it('unassigns through the empty option', async () => {
     renderAssignee('usr_ada')
 
-    fireEvent.change(screen.getByLabelText('Assignee'), {
-      target: { value: '' },
-    })
+    await pickRecord('Assignee', 'Not assigned')
 
     await waitFor(() =>
       expect(mocks.update).toHaveBeenCalledWith('PROJ-34', {
@@ -338,13 +343,10 @@ describe('IssueAssigneeControl', () => {
     })
     renderAssignee('usr_ada')
 
-    fireEvent.change(screen.getByLabelText('Assignee'), {
-      target: { value: 'usr_me' },
-    })
+    fireEvent.click(screen.getByRole('button', { name: 'Assign to me' }))
 
-    await waitFor(() =>
-      expect(screen.getByLabelText('Assignee')).toHaveValue('usr_ada')
-    )
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled())
+    await waitFor(() => expect(assignee()).toHaveTextContent('Ada L'))
   })
 })
 

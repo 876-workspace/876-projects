@@ -3,13 +3,13 @@
 import type { CSSProperties } from 'react'
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
 
+import { Spinner } from '@/components/ui/components/spinner'
 import { useTheme } from '@/components/ui/components/theme'
 import {
   CircleCheckIcon,
   InfoIcon,
   TriangleAlertIcon,
   OctagonXIcon,
-  Loader2Icon,
 } from '@/components/ui/icons'
 
 /**
@@ -29,11 +29,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         info: <InfoIcon className="text-data size-4" />,
         warning: <TriangleAlertIcon className="text-warn size-4" />,
         error: <OctagonXIcon className="text-bad size-4" />,
-        loading: (
-          <span className="inline-flex size-4 animate-spin">
-            <Loader2Icon aria-hidden="true" className="size-4" />
-          </span>
-        ),
+        loading: <Spinner decorative />,
       }}
       style={
         {

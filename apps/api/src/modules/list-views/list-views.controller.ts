@@ -39,6 +39,7 @@ const optionsQuery = z.strictObject({
     .transform((value) => value.split(',').filter(Boolean))
     .pipe(z.array(id).min(1).max(100))
     .optional(),
+  projectId: id.optional(),
 })
 
 export async function options(req: Request, res: Response) {
@@ -48,10 +49,20 @@ export async function options(req: Request, res: Response) {
   })
   if (query.error !== null) return sendProjectsResult(res, query)
   const { readableProjectIds } = listViewerFrom(req, res)
+  const { projectId, ...search } = query.data
+  // A project narrows what the caller may read; it never adds to it.
+  const projectIds =
+    projectId === undefined
+      ? readableProjectIds
+      : new Set(
+          readableProjectIds === null || readableProjectIds.has(projectId)
+            ? [projectId]
+            : []
+        )
   return sendProjectsResult(
     res,
-    await viewOptions(organizationId, query.data, {
-      projectIds: readableProjectIds,
+    await viewOptions(organizationId, search, {
+      projectIds,
       teamIds: await readableTeamIdsFor(actorFromRequest(req, res)),
     })
   )

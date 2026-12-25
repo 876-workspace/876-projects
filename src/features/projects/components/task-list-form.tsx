@@ -8,10 +8,11 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { taskListsClient } from '@/lib/client'
 import { Callout } from '@/design-system/data/callout'
 import { FormRow } from '@/design-system/forms/form-row'
-import { NativeSelect } from '@/design-system/forms/native-select'
 import { Input } from '@/design-system/forms/input'
 import { Textarea } from '@/design-system/forms/textarea'
 import { Button } from '@/design-system/primitives/button'
+import { RecordSelect } from '@/features/pickers/record-select'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export type TaskListMemberOption = { userId: string; label: string }
 
@@ -44,6 +45,7 @@ function dateTimestamp(value: string) {
 }
 
 export function TaskListForm(props: Props) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const editing = props.mode === 'edit'
   const taskList = editing ? props.taskList : null
@@ -95,12 +97,18 @@ export function TaskListForm(props: Props) {
       return
     }
 
+    unsaved.markClean()
     router.push(`/projects/${encodeURIComponent(result.data.projectId)}`)
     router.refresh()
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex max-w-3xl flex-col gap-5">
+    <form
+      {...unsaved.formProps}
+      onSubmit={onSubmit}
+      className="flex max-w-3xl flex-col gap-5"
+    >
+      {unsaved.prompt}
       {error ? (
         <Callout tone="negative" role="alert" label="Task list not saved">
           {error.message}
@@ -109,42 +117,42 @@ export function TaskListForm(props: Props) {
 
       {!editing ? (
         <FormRow label="Project" htmlFor="task-list-project" required>
-          <NativeSelect
+          <RecordSelect
+            kind="project"
             id="task-list-project"
             value={projectId}
-            onChange={(event) => {
-              setProjectId(event.target.value)
+            onValueChange={(next) => {
+              setProjectId(next)
               setGoalId('')
             }}
-            className="w-full"
-          >
-            {props.projects.length === 0 ? (
-              <option value="">No projects available</option>
-            ) : null}
-            {props.projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </NativeSelect>
+            options={props.projects.map((item) => ({
+              value: item.id,
+              name: item.name,
+            }))}
+            placeholder={
+              props.projects.length === 0
+                ? 'No projects available'
+                : 'Select a project'
+            }
+          />
         </FormRow>
       ) : null}
 
       <FormRow label="Goal" htmlFor="task-list-goal">
-        <NativeSelect
+        <RecordSelect
+          kind="goal"
           id="task-list-goal"
-          value={goalId}
-          onChange={(event) => setGoalId(event.target.value)}
-          className="w-full"
           disabled={!projectId}
-        >
-          <option value="">No goal</option>
-          {availableGoals.map((goal) => (
-            <option key={goal.id} value={goal.id}>
-              {goal.name}
-            </option>
-          ))}
-        </NativeSelect>
+          value={goalId}
+          onValueChange={(next) => setGoalId(next)}
+          options={availableGoals.map((item) => ({
+            value: item.id,
+            name: item.name,
+          }))}
+          placeholder="No goal"
+          clearLabel="No goal"
+          projectId={projectId}
+        />
       </FormRow>
 
       <FormRow label="Name" htmlFor="task-list-name" required>
@@ -168,19 +176,18 @@ export function TaskListForm(props: Props) {
       </FormRow>
 
       <FormRow label="Owner" htmlFor="task-list-owner">
-        <NativeSelect
+        <RecordSelect
+          kind="person"
           id="task-list-owner"
           value={ownerUserId}
-          onChange={(event) => setOwnerUserId(event.target.value)}
-          className="w-full"
-        >
-          <option value="">Unassigned</option>
-          {props.members.map((member) => (
-            <option key={member.userId} value={member.userId}>
-              {member.label}
-            </option>
-          ))}
-        </NativeSelect>
+          onValueChange={(next) => setOwnerUserId(next)}
+          options={props.members.map((item) => ({
+            value: item.userId,
+            name: item.label,
+          }))}
+          placeholder="Unassigned"
+          clearLabel="Unassigned"
+        />
       </FormRow>
 
       <div className="grid gap-5 sm:grid-cols-2">
@@ -206,7 +213,7 @@ export function TaskListForm(props: Props) {
         <Button
           type="button"
           variant="secondary"
-          onClick={() => router.back()}
+          onClick={() => unsaved.requestLeave(() => router.back())}
           disabled={pending}
         >
           Cancel
@@ -214,9 +221,10 @@ export function TaskListForm(props: Props) {
         <Button
           type="submit"
 
-          disabled={!name.trim() || (!editing && !projectId) || pending}
+          loading={pending}
+          disabled={!name.trim() || (!editing && !projectId)}
         >
-          {pending ? 'Saving…' : editing ? 'Save changes' : 'Add'}
+          {editing ? 'Save changes' : 'Add'}
         </Button>
       </div>
     </form>

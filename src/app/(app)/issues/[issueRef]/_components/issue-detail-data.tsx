@@ -29,9 +29,7 @@ import { IssueStatusSelect } from '@/features/projects/components/issue-status-s
 import { RemindersData } from '@/features/projects/components/reminders-data'
 import { IssueRemindMeData } from '@/features/projects/components/issue-remind-me-data'
 import { IssueTracesToData } from '@/features/projects/traces/issue-traces-to-data'
-import {
-  issueEventExecutionId,
-} from '@/features/projects/activity-agent'
+import { issueEventExecutionId } from '@/features/projects/activity-agent'
 import { loadActivityAgentMap } from '@/features/projects/load-activity-agents'
 import type { IssueCollection } from '@/features/projects/issues/issue-collection'
 import { loadMemberLabels } from '@/features/projects/member-labels'
@@ -61,6 +59,7 @@ import {
   DropdownMenuTrigger,
 } from '@/design-system/overlays/dropdown-menu'
 import { Skeleton } from '@/design-system/data/skeleton'
+import { Spinner } from '@/components/ui/components/spinner'
 
 export async function IssueDetailData({
   orgId,
@@ -165,14 +164,17 @@ export async function IssueDetailData({
     releasesPromise,
     typesPromise,
   ])
-  const creatorExecutionId = canUseDelivery && issue.creatorActorType === 'agent'
-    ? issue.creatorActorId
-    : null
+  const creatorExecutionId =
+    canUseDelivery && issue.creatorActorType === 'agent'
+      ? issue.creatorActorId
+      : null
   const agentActors = await loadActivityAgentMap(orgId, [
     ...(recentEventsResult?.data?.data ?? []).map(issueEventExecutionId),
     creatorExecutionId,
   ])
-  const creatorAgentLabel = creatorExecutionId ? agentActors[creatorExecutionId]?.label : null
+  const creatorAgentLabel = creatorExecutionId
+    ? agentActors[creatorExecutionId]?.label
+    : null
   const enrichmentError =
     fieldsResult.error ??
     membersResult.error ??
@@ -247,14 +249,21 @@ export async function IssueDetailData({
                 </Suspense>
               ) : null}
               {canTrackTime && issue.projectId && issue.archivedAt == null ? (
-                <IssueTimerTrigger target={{
-                  projectId: issue.projectId,
-                  issueId: issue.id,
-                  issueIdentifier: issue.identifier,
-                }} />
+                <IssueTimerTrigger
+                  target={{
+                    projectId: issue.projectId,
+                    issueId: issue.id,
+                    issueIdentifier: issue.identifier,
+                  }}
+                />
               ) : null}
               <Suspense fallback={null}>
-                <IssueFavoriteAction orgId={orgId} userId={userId} issueId={issue.id} archived={issue.archivedAt != null} />
+                <IssueFavoriteAction
+                  orgId={orgId}
+                  userId={userId}
+                  issueId={issue.id}
+                  archived={issue.archivedAt != null}
+                />
               </Suspense>
               <IssueVisibilityData
                 issueRef={issue.identifier}
@@ -351,7 +360,11 @@ export async function IssueDetailData({
                 {...detailProps}
 
                 editHref={editHref}
-                selectionActor={canCreateFromSelection && issue.archivedAt == null ? { organizationId: orgId, viewerId: userId } : undefined}
+                selectionActor={
+                  canCreateFromSelection && issue.archivedAt == null
+                    ? { organizationId: orgId, viewerId: userId }
+                    : undefined
+                }
                 canEdit={canEdit}
                 acceptanceCriteria={
                   <Suspense
@@ -408,8 +421,8 @@ export async function IssueDetailData({
               {canViewDocs && issue.projectId ? (
                 <Suspense
                   fallback={
-                    <p role="status" className="text-fg-muted text-small mt-4">
-                      Loading documents…
+                    <p className="text-fg-muted text-small mt-4">
+                      <Spinner aria-label="Loading documents" />
                     </p>
                   }
                 >
@@ -488,7 +501,11 @@ export async function IssueDetailData({
                 </div>
               }
             >
-              <ConsolidatedIssueEvidence orgId={orgId} userId={userId} issueId={issue.id} />
+              <ConsolidatedIssueEvidence
+                orgId={orgId}
+                userId={userId}
+                issueId={issue.id}
+              />
               <AttachmentsData
                 orgId={orgId}
                 userId={userId}
@@ -516,7 +533,9 @@ export async function IssueDetailData({
               externalTracking={
                 <Suspense
                   fallback={
-                    <span className="text-fg-muted text-caption">Loading…</span>
+                    <span className="text-fg-muted text-caption">
+                      <Spinner />
+                    </span>
                   }
                 >
                   {issue.projectId ? (
@@ -586,7 +605,7 @@ export async function IssueDetailData({
           <Suspense
             fallback={
               <div className="text-fg-muted text-small px-3.5 py-3">
-                Loading reminders…
+                <Spinner aria-label="Loading reminders" />
               </div>
             }
           >
@@ -661,9 +680,7 @@ async function IssueActivityData({
         eventList.map((event) => fromIssueEvent(event, issueRef)),
         { people: members.labels, agents }
       )}
-      nextCursor={
-        events.data?.has_more ? (eventList.at(-1)?.id ?? null) : null
-      }
+      nextCursor={events.data?.has_more ? (eventList.at(-1)?.id ?? null) : null}
       people={members.memberOptions}
       error={events.error?.message}
     />

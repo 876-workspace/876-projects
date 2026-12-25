@@ -9,6 +9,7 @@ import {
 
 import { InsightGrid } from '@/design-system/insights'
 import { Callout } from '@/design-system/data/callout'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { reportRequest } from '@/features/reports/saved/request'
 import { CatalogSheet, insightEntries } from './catalog-sheet'
@@ -95,9 +96,9 @@ export function DashboardView({
               >
                 Cancel
               </Button>
-              <Button disabled={busy} onClick={done}>
+              <ActionButton busy={busy} onClick={done}>
                 Done
-              </Button>
+              </ActionButton>
             </>
           ) : (
             <Button variant="outline" onClick={() => setDraft(tiles)}>

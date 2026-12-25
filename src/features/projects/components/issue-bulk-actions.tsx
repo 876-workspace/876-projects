@@ -28,6 +28,8 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/design-system/overlays/dropdown-menu'
+import { Spinner } from '@/components/ui/components/spinner'
+import { RecordSelect } from '@/features/pickers/record-select'
 
 type Props = {
   issues: readonly Issue[]
@@ -368,33 +370,41 @@ export function IssueBulkActions({
           ) : null}
           {dialog === 'goal' ? (
             <>
-              {goalOptions.loading ? <p role="status">Loading goals…</p> : null}
+              {goalOptions.loading ? (
+                <p>
+                  <Spinner aria-label="Loading goals" />
+                </p>
+              ) : null}
               {goalOptions.error ? (
                 <p role="status">{goalOptions.error}</p>
               ) : null}
               {!goalProjectId ? (
                 <p>To set a Goal, select issues from one Project.</p>
               ) : null}
-              <select
+              <RecordSelect
+                kind="goal"
                 aria-label="Goal"
+                projectId={goalProjectId ?? undefined}
+                // Issues from several projects can only have their goal cleared.
+                offers={() => Boolean(goalProjectId)}
                 value={fieldValue}
-                onChange={(event) => setFieldValue(event.target.value)}
-                className="border-line rounded-control border px-3 py-2"
-              >
-                <option value="">Choose an action</option>
-                <option value="none">Clear goal</option>
-                {goalOptions.goals.map((goal) => (
-                  <option key={goal.id} value={goal.id}>
-                    {goal.name}
-                  </option>
-                ))}
-              </select>
+                onValueChange={(next) => setFieldValue(next)}
+                options={[
+                  { value: 'none', name: 'Clear goal' },
+                  ...goalOptions.goals.map((goal) => ({
+                    value: goal.id,
+                    name: goal.name,
+                  })),
+                ]}
+                placeholder="Choose an action"
+              />
             </>
           ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              disabled={pending || (dialog === 'goal' && !fieldValue)}
+              loading={pending}
+              disabled={dialog === 'goal' && !fieldValue}
               onClick={commitDialog}
             >
               {dialog === 'archive' ? 'Archive issues' : 'Apply'}

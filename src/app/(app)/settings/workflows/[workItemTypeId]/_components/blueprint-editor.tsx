@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
+import { useAnnounceEdit } from '@/design-system/adaptive/form/use-announce-edit'
 import { Button } from '@/design-system/primitives/button'
 import { Label } from '@/design-system/forms/label'
 import { NativeSelect } from '@/design-system/forms/native-select'
@@ -63,6 +64,7 @@ export function ProjectsBlueprintEditor({
   )
 
   const serialized = JSON.stringify(transitions)
+  const serializedRef = useAnnounceEdit(serialized)
 
   function updateTransition(index: number, patch: Partial<Transition>): void {
     setTransitions((current) =>
@@ -112,7 +114,13 @@ export function ProjectsBlueprintEditor({
 
   return (
     <div data-slot="blueprint-editor" className="flex flex-col gap-6">
-      <input type="hidden" name="transitions" value={serialized} readOnly />
+      <input
+        ref={serializedRef}
+        type="hidden"
+        name="transitions"
+        value={serialized}
+        readOnly
+      />
 
       {transitions.length === 0 ? (
         <p className="text-fg-muted text-small">
@@ -330,7 +338,9 @@ export function ProjectsBlueprintEditor({
               <TransitionFieldCriteria
                 fields={availableFieldKeys}
                 criteria={transition.fieldCriteria ?? []}
-                onChange={(fieldCriteria) => updateTransition(index, { fieldCriteria })}
+                onChange={(fieldCriteria) =>
+                  updateTransition(index, { fieldCriteria })
+                }
               />
 
               <label

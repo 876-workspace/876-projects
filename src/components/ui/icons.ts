@@ -305,7 +305,6 @@ export const Link2 = LinkIcon
 export const LinkSlash = LinkSlashIcon
 export const ListBullet = ListBulletIcon
 export const ListOrdered = NumberedListIcon
-export const Loader2Icon = ArrowPathIcon
 export const Lock = LockClosedIcon
 export const LogOut = ArrowRightOnRectangleIcon
 export const Mail = EnvelopeIcon

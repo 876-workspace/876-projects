@@ -12,6 +12,7 @@ import { Button } from '@/design-system/primitives/button'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Textarea } from '@/design-system/forms/textarea'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export function RecordExternalWork({
   runId,
@@ -20,6 +21,7 @@ export function RecordExternalWork({
   runId: string
   issueId: string | null
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(false)
@@ -65,6 +67,7 @@ export function RecordExternalWork({
         return
       }
       setOpen(false)
+      unsaved.markClean()
       router.push(`/runs/executions/${encodeURIComponent(result.data.id)}`)
       router.refresh()
     } catch {
@@ -86,10 +89,12 @@ export function RecordExternalWork({
     )
   return (
     <form
+      {...unsaved.formProps}
       aria-label="Record outside work"
       onSubmit={record}
       className="flex flex-col gap-3"
     >
+      {unsaved.prompt}
       <p className="text-fg-muted text-caption">
         Attach the agent’s report and pull request for review. This does not
         launch an agent or verify its work.
@@ -140,8 +145,8 @@ export function RecordExternalWork({
         <Textarea name="reportMarkdown" rows={6} required maxLength={40000} />
       </label>
       <div className="flex gap-2">
-        <Button type="submit" disabled={pending}>
-          {pending ? 'Recording…' : 'Record work'}
+        <Button type="submit" loading={pending}>
+          Record work
         </Button>
         <Button
           type="button"

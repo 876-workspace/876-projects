@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
 import { Input } from '@/design-system/forms/input'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 function slugFor(value: string) {
   return value
@@ -24,6 +25,7 @@ function keyFor(value: string) {
 }
 
 export function TeamCreateForm() {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [name, setName] = useState('')
   const [key, setKey] = useState('')
@@ -53,6 +55,7 @@ export function TeamCreateForm() {
       setKey('')
       setSlug('')
       setCreated(true)
+      unsaved.markClean()
       router.refresh()
     } catch {
       setPending(false)
@@ -66,7 +69,12 @@ export function TeamCreateForm() {
   return (
     <Card>
       <CardContent>
-        <form onSubmit={onSubmit} className="flex flex-col gap-4">
+        <form
+          {...unsaved.formProps}
+          onSubmit={onSubmit}
+          className="flex flex-col gap-4"
+        >
+          {unsaved.prompt}
           <div>
             <h2 className="text-fg text-small font-semibold">
               Create an Open Team
@@ -145,8 +153,8 @@ export function TeamCreateForm() {
             </div>
           </div>
           <div>
-            <Button type="submit" disabled={pending || !name.trim()}>
-              {pending ? 'Creating…' : 'Create Team'}
+            <Button type="submit" loading={pending} disabled={!name.trim()}>
+              Create Team
             </Button>
           </div>
         </form>

@@ -211,7 +211,8 @@ export function BoardDragBoard({
                 <Button
                   type="button"
                   size="sm"
-                  disabled={pendingId !== null || comment.trim() === ''}
+                  loading={pendingId !== null}
+                  disabled={comment.trim() === ''}
                   onClick={() => {
                     const issue = issues.find(
                       (entry) => entry.id === failedMove.issueId

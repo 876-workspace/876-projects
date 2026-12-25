@@ -9,6 +9,7 @@ import { Button } from '@/design-system/primitives/button'
 import { FormRow } from '@/design-system/forms/form-row'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { request } from '@/lib/client/request'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export function PublicSharingForm({
   initial,
@@ -17,6 +18,7 @@ export function PublicSharingForm({
   initial: PublicSharingPolicy
   teams: { id: string; name: string }[] | null
 }) {
+  const unsaved = useUnsavedChanges()
   const [mode, setMode] = useState<PublicSharingPolicy['mode']>(initial.mode)
   const [teamIds, setTeamIds] = useState<string[]>(initial.teamIds)
   const [saved, setSaved] = useState<{
@@ -65,6 +67,7 @@ export function PublicSharingForm({
         )
         return
       }
+      unsaved.markClean()
       setSaved(result.data)
       setNotice('Public sharing policy saved.')
     } catch {
@@ -75,10 +78,12 @@ export function PublicSharingForm({
   }
   return (
     <form
+      {...unsaved.formProps}
       onSubmit={submit}
       aria-label="Public sharing policy"
       className="max-w-lg space-y-5"
     >
+      {unsaved.prompt}
       <FormRow label="Public release changelogs" htmlFor="public-sharing-mode">
         <NativeSelect
           id="public-sharing-mode"
@@ -141,8 +146,8 @@ export function PublicSharingForm({
       )}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      <Button type="submit" disabled={busy || !dirty}>
-        {busy ? 'Saving…' : 'Save public sharing policy'}
+      <Button type="submit" loading={busy} disabled={!dirty}>
+        Save public sharing policy
       </Button>
     </form>
   )

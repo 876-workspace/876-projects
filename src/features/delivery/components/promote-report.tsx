@@ -29,8 +29,8 @@ export function PromoteReport({
   }
   return (
     <div>
-      <Button size="sm" variant="secondary" disabled={busy} onClick={promote}>
-        {busy ? 'Promoting…' : 'Promote to Docs'}
+      <Button size="sm" variant="secondary" loading={busy} onClick={promote}>
+        Promote to Docs
       </Button>
       {pageId ? (
         <p className="text-small">

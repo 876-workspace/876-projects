@@ -19,6 +19,7 @@ import {
 } from '../_lib/coverage-actions'
 import { Callout } from '@/design-system/data/callout'
 import { Skeleton } from '@/design-system/data/skeleton'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import {
   Table,
@@ -251,9 +252,9 @@ function DocumentArea({
           {issue.identifier}
         </Link>
       ) : (
-        <Button
+        <ActionButton
           variant="secondary"
-          disabled={pending}
+          busy={pending}
           onClick={() =>
             startTransition(async () => {
               setError(null)
@@ -271,7 +272,7 @@ function DocumentArea({
           }
         >
           Document this area
-        </Button>
+        </ActionButton>
       )}
       {error ? (
         <Callout tone="negative" role="alert">

@@ -6,10 +6,11 @@ import { useState, type FormEvent } from 'react'
 import { cyclesClient } from '@/lib/client/cycles'
 import { Callout } from '@/design-system/data/callout'
 import { FormRow } from '@/design-system/forms/form-row'
-import { NativeSelect } from '@/design-system/forms/native-select'
 import { Input } from '@/design-system/forms/input'
 import { Textarea } from '@/design-system/forms/textarea'
 import { Button } from '@/design-system/primitives/button'
+import { RecordSelect } from '@/features/pickers/record-select'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type Props =
   | {
@@ -34,6 +35,7 @@ function dateTimestamp(value: string) {
 }
 
 export function CycleForm(props: Props) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const editing = props.mode === 'edit'
   const cycle = editing ? props.cycle : null
@@ -95,15 +97,18 @@ export function CycleForm(props: Props) {
       return
     }
 
+    unsaved.markClean()
     router.push(`/cycles/${encodeURIComponent(result.data.id)}`)
   }
 
   return (
     <form
+      {...unsaved.formProps}
       onSubmit={onSubmit}
       className="max-w-3xl space-y-5"
       aria-label={editing ? 'Edit cycle' : 'New cycle'}
     >
+      {unsaved.prompt}
       {error ? (
         <Callout
           tone="negative"
@@ -115,19 +120,18 @@ export function CycleForm(props: Props) {
       ) : null}
 
       <FormRow label="Project" htmlFor="cycle-project">
-        <NativeSelect
+        <RecordSelect
+          kind="project"
           id="cycle-project"
           value={projectId}
-          onChange={(event) => setProjectId(event.target.value)}
-          className="w-full"
-        >
-          <option value="">No project</option>
-          {props.projects.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.name}
-            </option>
-          ))}
-        </NativeSelect>
+          onValueChange={(next) => setProjectId(next)}
+          options={props.projects.map((item) => ({
+            value: item.id,
+            name: item.name,
+          }))}
+          placeholder="No project"
+          clearLabel="No project"
+        />
       </FormRow>
 
       <FormRow label="Name" htmlFor="cycle-name" required>
@@ -181,16 +185,17 @@ export function CycleForm(props: Props) {
         <Button
           type="button"
           variant="secondary"
-          onClick={() => router.back()}
+          onClick={() => unsaved.requestLeave(() => router.back())}
           disabled={pending}
         >
           Cancel
         </Button>
         <Button
           type="submit"
-          disabled={!name.trim() || !startsAt || !endsAt || pending}
+          loading={pending}
+          disabled={!name.trim() || !startsAt || !endsAt}
         >
-          {pending ? 'Saving…' : editing ? 'Edit' : 'Add'}
+          {editing ? 'Edit' : 'Add'}
         </Button>
       </div>
     </form>

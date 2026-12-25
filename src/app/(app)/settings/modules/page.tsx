@@ -22,7 +22,7 @@ import {
 } from './_lib/module-row-status.js'
 import { resolveModuleSetupStatus } from './_lib/module-setup-status.js'
 import { Callout } from '@/design-system/data/callout'
-import { Button } from '@/design-system/primitives/button'
+import { PostSubmitButton } from '@/design-system/primitives/post-submit-button'
 
 export const metadata = { title: 'Modules' }
 
@@ -96,15 +96,14 @@ async function ModuleList({ access }: { access: AccessContext }) {
                   <span className="text-caption text-fg-muted">{status}</span>
                   {row.action && can(access, 'settings.edit') ? (
                     <form action={`/api/modules/${module.key}`} method="post">
-                      <Button
-                        type="submit"
+                      <PostSubmitButton
                         variant="secondary"
                         size="sm"
                         name="isEnabled"
                         value={row.action === 'enable' ? 'true' : 'false'}
                       >
                         {row.action === 'enable' ? 'Enable' : 'Disable'}
-                      </Button>
+                      </PostSubmitButton>
                     </form>
                   ) : null}
                 </div>
@@ -176,8 +175,7 @@ async function ModuleList({ access }: { access: AccessContext }) {
                           name="returnTo"
                           value="/settings/modules"
                         />
-                        <Button
-                          type="submit"
+                        <PostSubmitButton
                           variant="secondary"
                           size="sm"
                           name="value"
@@ -186,7 +184,7 @@ async function ModuleList({ access }: { access: AccessContext }) {
                           {setup.value === true
                             ? 'Mark as needing review'
                             : 'Mark setup reviewed'}
-                        </Button>
+                        </PostSubmitButton>
                       </form>
                     ) : null}
                   </div>

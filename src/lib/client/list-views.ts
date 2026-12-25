@@ -85,10 +85,11 @@ export type ListViewApi = {
   ) => Promise<ClientResult<ResourceCounts>>
   fields: () => Promise<ClientResult<ResourceViewFields>>
   options: (params: {
-    record: ViewRecordKind
+    record: ViewRecordKind | 'team'
     q?: string
     cursor?: string
     ids?: readonly string[]
+    projectId?: string
   }) => Promise<ClientResult<ViewOptionsPage>>
 }
 
@@ -138,6 +139,7 @@ export function createListViewApi(
           q: params.q || undefined,
           cursor: params.cursor,
           ids: params.ids?.length ? params.ids.join(',') : undefined,
+          projectId: params.projectId,
         })
       ),
   }

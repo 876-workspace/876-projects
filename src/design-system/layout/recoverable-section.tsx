@@ -34,7 +34,7 @@ export function SectionUnavailable({
         type="button"
         size="sm"
         variant="outline"
-        disabled={pending}
+        loading={pending}
         onClick={() =>
           run(() => {
             router.refresh()
@@ -42,7 +42,7 @@ export function SectionUnavailable({
           })
         }
       >
-        {pending ? 'Retrying…' : 'Try again'}
+        Try again
       </Button>
     </Callout>
   )

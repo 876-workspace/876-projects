@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { deliveryClient } from '@/lib/client/delivery'
 import { ModelPicker } from '@/ai/catalog/model-picker'
 import { Callout } from '@/design-system/data/callout'
+import { ActionButton } from '@/design-system/primitives/action-button'
 
 export function CatalogObservationReview({
   observationId,
@@ -51,20 +52,26 @@ export function CatalogObservationReview({
             className="border-line h-control rounded-control border px-2"
           />
         </label>
-        <button
+        <ActionButton
+          variant={null}
+          size={null}
+          busy={pending}
           type="button"
-          disabled={pending || !modelKey.trim()}
+          disabled={!modelKey.trim()}
           onClick={() => void submit('resolve')}
         >
           Resolve
-        </button>
-        <button
+        </ActionButton>
+        <ActionButton
+          variant={null}
+          size={null}
+          busy={pending}
           type="button"
-          disabled={pending}
+
           onClick={() => void submit('reject')}
         >
           Reject
-        </button>
+        </ActionButton>
       </div>
       {error ? (
         <Callout tone="negative" role="alert" label="Review could not be saved">

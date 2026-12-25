@@ -25,6 +25,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 import { NewProjectForm } from './new-project-form.js'
+import { pickRecord } from '@/test/pick-record'
 
 const layout: Layout = {
   object: 'projects.layout',
@@ -51,12 +52,14 @@ const layout: Layout = {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.createProject.mockResolvedValue({ data: { id: 'project_1' }, error: null })
+  mocks.createProject.mockResolvedValue({
+    data: { id: 'project_1' },
+    error: null,
+  })
   mocks.setProjectValues.mockResolvedValue({ data: [], error: null })
 })
 
 describe('NewProjectForm with a resolved layout', () => {
-
   it('maps named layout inputs to the create body', async () => {
     render(<NewProjectForm layout={layout} customFields={[]} />)
     fireEvent.change(screen.getByLabelText('Name'), {
@@ -84,9 +87,7 @@ describe('NewProjectForm with a resolved layout', () => {
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Console Revamp' },
     })
-    fireEvent.change(screen.getByLabelText('Lead Team'), {
-      target: { value: 'team_platform' },
-    })
+    await pickRecord('Lead Team', /Platform/)
     fireEvent.click(screen.getByRole('button', { name: 'Create' }))
 
     await waitFor(() =>

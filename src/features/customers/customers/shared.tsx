@@ -22,6 +22,8 @@ import {
   formatEngagementType,
   requestDispositionBadgeClass,
 } from './constants.js'
+import { RecordFormSelect } from '@/features/pickers/record-select'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export type FormAction = (formData: FormData) => Promise<void>
 
@@ -139,12 +141,15 @@ export function ProjectSelectField({
   required,
   emptyOptionLabel = 'None',
   defaultValue = '',
+  excluded,
 }: {
   projects: readonly CustomerProjectSummary[]
   name: string
   required?: boolean
   emptyOptionLabel?: string
   defaultValue?: string
+  /** Records already linked, which a search must not offer. */
+  excluded?: readonly string[]
 }): ReactNode {
   if (projects.length === 0) {
     return (
@@ -160,21 +165,20 @@ export function ProjectSelectField({
   }
 
   return (
-    <select
+    <RecordFormSelect
+      kind="project"
       name={name}
       required={required}
       defaultValue={defaultValue}
-      className={INPUT_CLASS}
-    >
-      <option value="">
-        {required ? 'Select project…' : emptyOptionLabel}
-      </option>
-      {projects.map((project) => (
-        <option key={project.id} value={project.id}>
-          {project.key} — {project.name}
-        </option>
-      ))}
-    </select>
+      excluded={excluded}
+      aria-label="Project"
+      placeholder={required ? 'Select project…' : emptyOptionLabel}
+      clearLabel={required ? undefined : emptyOptionLabel}
+      options={projects.map((project) => ({
+        value: project.id,
+        name: `${project.key} — ${project.name}`,
+      }))}
+    />
   )
 }
 
@@ -184,12 +188,15 @@ export function CustomerSelectField({
   required,
   emptyOptionLabel = 'All customers',
   defaultValue = '',
+  excluded,
 }: {
   customers: readonly CustomerSummaryDto[]
   name: string
   required?: boolean
   emptyOptionLabel?: string
   defaultValue?: string
+  /** Records already linked, which a search must not offer. */
+  excluded?: readonly string[]
 }): ReactNode {
   if (customers.length === 0) {
     return (
@@ -205,22 +212,22 @@ export function CustomerSelectField({
   }
 
   return (
-    <select
+    <RecordFormSelect
+      kind="customer"
       name={name}
       required={required}
       defaultValue={defaultValue}
-      className={INPUT_CLASS}
-    >
-      <option value="">
-        {required ? 'Select customer…' : emptyOptionLabel}
-      </option>
-      {customers.map((customer) => (
-        <option key={customer.id} value={customer.id}>
-          {customer.name}
-          {customer.organizationName ? ` (${customer.organizationName})` : ''}
-        </option>
-      ))}
-    </select>
+      excluded={excluded}
+      aria-label="Customer"
+      placeholder={required ? 'Select customer…' : emptyOptionLabel}
+      clearLabel={required ? undefined : emptyOptionLabel}
+      options={customers.map((customer) => ({
+        value: customer.id,
+        name: customer.organizationName
+          ? `${customer.name} (${customer.organizationName})`
+          : customer.name,
+      }))}
+    />
   )
 }
 
@@ -287,7 +294,7 @@ export function CreateEngagementForm({
   testId?: string
 }): ReactNode {
   return (
-    <form
+    <GuardedForm
       action={action}
       data-testid={testId}
       className="space-y-3 rounded border p-4"
@@ -444,6 +451,6 @@ export function CreateEngagementForm({
       <button type="submit" className={PRIMARY_BUTTON_CLASS}>
         Create engagement
       </button>
-    </form>
+    </GuardedForm>
   )
 }

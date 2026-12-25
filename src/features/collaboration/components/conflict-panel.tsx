@@ -3,6 +3,7 @@
 import { useState } from 'react'
 
 import { RevisionDiff, type DiffableBody } from './revision-diff.js'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 
 export interface ConflictServerState {
@@ -108,19 +109,21 @@ export function ConflictPanel({
           type="button"
           size="sm"
           variant="secondary"
-          disabled={loading || !server || pending}
+          loading={loading}
+          disabled={!server || pending}
           onClick={onReload}
         >
-          {loading ? 'Loading latest…' : 'Reload latest into the form'}
+          Reload latest into the form
         </Button>
-        <Button
+        <ActionButton
           type="button"
           size="sm"
-          disabled={loading || !server || pending}
+          busy={pending}
+          disabled={loading || !server}
           onClick={onMerge}
         >
           Keep mine and retry with the latest token
-        </Button>
+        </ActionButton>
       </div>
       <p className="text-fg-muted text-caption">
         Retrying saves your content over the latest revision. Reloading shows

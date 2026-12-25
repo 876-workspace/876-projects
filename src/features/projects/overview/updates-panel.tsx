@@ -3,15 +3,19 @@
 import { ReactionBar } from '@/features/collaboration/components/reaction-bar'
 import type { StatusUpdate, StatusUpdateComment } from '@876/projects/contracts'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { Markdown } from '@/components/ui/components/markdown'
 import { formatAge, describeAuthor, presentHealth } from './overview-model.js'
 import { Badge } from '@/design-system/primitives/badge'
 import { projectHealthTone } from '@/features/projects/status-tones'
-import { UpdateChangeFactsPanel, UpdateChangePreview } from './update-change-facts.js'
+import {
+  UpdateChangeFactsPanel,
+  UpdateChangePreview,
+} from './update-change-facts.js'
 import { projectOverviewClient } from './project-client.js'
 import { Textarea } from '@/design-system/forms/textarea'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import {
   Dialog,
@@ -21,6 +25,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/design-system/overlays/dialog'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
+import { useDraftGuard } from '@/design-system/adaptive/form/use-draft-guard'
 
 type Health = 'on-track' | 'at-risk' | 'off-track'
 const HEALTHS: ReadonlyArray<{ value: Health; label: string }> = [
@@ -47,6 +53,7 @@ export function UpdateComposer({
   onDone: () => void
   onCancel: () => void
 }) {
+  const unsaved = useUnsavedChanges()
   const [health, setHealth] = useState<Health | null>(
     edit?.health ?? initialHealth
   )
@@ -73,11 +80,13 @@ export function UpdateComposer({
     setPending(false)
     // On failure the draft stays in the field so nothing is lost.
     if (result.error) return setError(result.error.message)
+    unsaved.markClean()
     onDone()
   }
 
   return (
     <form
+      {...unsaved.formProps}
       aria-label={edit ? 'Edit update' : 'Post an update'}
       className="border-line rounded-card flex flex-col gap-3 border p-3"
       onSubmit={(event) => {
@@ -85,6 +94,7 @@ export function UpdateComposer({
         void submit()
       }}
     >
+      {unsaved.prompt}
       <fieldset className="flex flex-wrap gap-2">
         <legend className="text-fg text-small mb-1 font-medium">Health</legend>
         {HEALTHS.map((item) => (
@@ -112,18 +122,22 @@ export function UpdateComposer({
           onChange={(event) => setBody(event.target.value)}
         />
       </label>
-      {edit && edit.publishedAt !== null
-        ? <UpdateChangeFactsPanel facts={edit.changeFacts} />
-        : <UpdateChangePreview endpoint={`/api/projects/${encodeURIComponent(projectId)}/updates/change-preview`} />}
+      {edit && edit.publishedAt !== null ? (
+        <UpdateChangeFactsPanel facts={edit.changeFacts} />
+      ) : (
+        <UpdateChangePreview
+          endpoint={`/api/projects/${encodeURIComponent(projectId)}/updates/change-preview`}
+        />
+      )}
       {error ? (
         <p role="alert" className="text-bad text-caption">
           {error}
         </p>
       ) : null}
       <div className="flex gap-2">
-        <Button type="submit" className="max-sm:min-h-11" disabled={pending}>
+        <ActionButton type="submit" className="max-sm:min-h-11" busy={pending}>
           {edit ? 'Save update' : 'Post update'}
-        </Button>
+        </ActionButton>
         <Button
           type="button"
           variant="secondary"
@@ -151,6 +165,9 @@ function Comments({
   const [comments, setComments] = useState<StatusUpdateComment[] | null>(null)
   const [draft, setDraft] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [posting, setPosting] = useState(false)
+  const postingRef = useRef(false)
+  const unsaved = useDraftGuard(draft.trim() !== '')
 
   async function load() {
     const result = await projectOverviewClient.listComments(projectId, updateId)
@@ -206,25 +223,35 @@ function Comments({
           className="flex flex-col gap-2"
           onSubmit={async (event) => {
             event.preventDefault()
-            if (draft.trim() === '') return
+            if (draft.trim() === '' || postingRef.current) return
+            postingRef.current = true
+            setPosting(true)
             const result = await projectOverviewClient.postComment(
               projectId,
               updateId,
               draft.trim()
             )
+            postingRef.current = false
+            setPosting(false)
             if (result.error) return setError(result.error.message)
             setDraft('')
             setError(null)
             await load()
           }}
         >
+          {unsaved.prompt}
           <Textarea
             aria-label="Comment on this update"
             rows={2}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
           />
-          <Button type="submit" size="sm" className="w-fit max-sm:min-h-11">
+          <Button
+            type="submit"
+            size="sm"
+            className="w-fit max-sm:min-h-11"
+            loading={posting}
+          >
             Comment
           </Button>
           {error ? (
@@ -306,9 +333,15 @@ export function UpdateCard({
         {describeAuthor(update, memberLabels)}
       </p>
       <Markdown content={update.body} />
-      {draft
-        ? canEdit && <UpdateChangePreview endpoint={`/api/projects/${encodeURIComponent(projectId)}/updates/change-preview`} />
-        : <UpdateChangeFactsPanel facts={update.changeFacts} />}
+      {draft ? (
+        canEdit && (
+          <UpdateChangePreview
+            endpoint={`/api/projects/${encodeURIComponent(projectId)}/updates/change-preview`}
+          />
+        )
+      ) : (
+        <UpdateChangeFactsPanel facts={update.changeFacts} />
+      )}
       {draft ? null : (
         <ReactionBar
           subjectType="status_update"
@@ -325,10 +358,10 @@ export function UpdateCard({
       {canEdit ? (
         <div className="flex flex-wrap gap-2">
           {draft ? (
-            <Button
+            <ActionButton
               size="sm"
               className="max-sm:min-h-11"
-              disabled={pending}
+              busy={pending}
               onClick={() =>
                 void run(() =>
                   projectOverviewClient.publishUpdate(projectId, update.id)
@@ -336,7 +369,7 @@ export function UpdateCard({
               }
             >
               Publish
-            </Button>
+            </ActionButton>
           ) : null}
           <Button
             size="sm"
@@ -381,9 +414,9 @@ export function UpdateCard({
             >
               Keep update
             </Button>
-            <Button
+            <ActionButton
               className="max-sm:min-h-11"
-              disabled={pending}
+              busy={pending}
               onClick={async () => {
                 if (
                   await run(() =>
@@ -394,7 +427,7 @@ export function UpdateCard({
               }}
             >
               Delete update
-            </Button>
+            </ActionButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

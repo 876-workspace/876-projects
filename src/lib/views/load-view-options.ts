@@ -10,10 +10,12 @@ import type { ListViewActor } from './view-api'
 const PAGE_SIZE = 50
 
 type Query = {
-  record: ViewRecordKind
+  /** Teams are picked in forms only; no view field names one. */
+  record: ViewRecordKind | 'team'
   q?: string
   cursor?: string
   ids?: readonly string[]
+  projectId?: string
 }
 type Option = { value: string; label: string }
 type Page = { options: Option[]; nextCursor: string | null }

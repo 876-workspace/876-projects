@@ -12,8 +12,10 @@ import {
 import { formatDateTime } from '@/features/projects/format-date'
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
 import { goalsClient } from '@/lib/client'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { Callout } from '@/design-system/data/callout'
+import { useDraftGuard } from '@/design-system/adaptive/form/use-draft-guard'
 
 export function GoalComments({
   goalId,
@@ -49,6 +51,10 @@ export function GoalComments({
     setPrevComments(comments)
     setItems([...comments])
   }
+
+  const composer = useDraftGuard(body.trim() !== '')
+  const edited = items.find((comment) => comment.id === editingId)
+  const editor = useDraftGuard(edited !== undefined && draft !== edited.body)
 
   async function create() {
     const trimmed = body.trim()
@@ -120,6 +126,8 @@ export function GoalComments({
       data-comment-links={preferences.commentLinks}
       data-comment-caret={preferences.commentCaret}
     >
+      {composer.prompt}
+      {editor.prompt}
       <h2 className="text-fg text-small mb-3 font-medium">
         Comments ({items.length})
       </h2>
@@ -164,21 +172,24 @@ export function GoalComments({
                         variant="secondary"
                         size="sm"
                         disabled={pending}
-                        onClick={() => {
-                          setEditingId(null)
-                          setDraft('')
-                        }}
+                        onClick={() =>
+                          editor.requestLeave(() => {
+                            setEditingId(null)
+                            setDraft('')
+                          })
+                        }
                       >
                         Cancel
                       </Button>
-                      <Button
+                      <ActionButton
                         type="button"
                         size="sm"
-                        disabled={pending || !draft.trim()}
+                        busy={pending}
+                        disabled={!draft.trim()}
                         onClick={() => save(comment.id)}
                       >
                         Save
-                      </Button>
+                      </ActionButton>
                     </div>
                   </div>
                 ) : (
@@ -213,15 +224,15 @@ export function GoalComments({
                         >
                           Edit
                         </Button>
-                        <Button
+                        <ActionButton
                           type="button"
                           variant="secondary"
                           size="sm"
-                          disabled={pending}
+                          busy={pending}
                           onClick={() => remove(comment.id)}
                         >
                           Delete
-                        </Button>
+                        </ActionButton>
                       </div>
                     ) : null}
                   </>
@@ -271,10 +282,11 @@ export function GoalComments({
           <div className="mt-3 flex justify-end">
             <Button
               type="button"
-              disabled={pending || !body.trim()}
+              loading={pending}
+              disabled={!body.trim()}
               onClick={create}
             >
-              {pending ? 'Commenting…' : 'Comment'}
+              Comment
             </Button>
           </div>
         </div>

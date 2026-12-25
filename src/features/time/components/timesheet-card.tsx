@@ -7,7 +7,7 @@ import { useState } from 'react'
 
 import { Callout } from '@/design-system/data/callout'
 import { Badge } from '@/design-system/primitives/badge'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { timeStatus } from '@/features/lists/time-status'
 import { timeClient } from '@/lib/client/time'
 
@@ -79,15 +79,15 @@ export function TimesheetCard({
         </span>
         <Badge tone={tone}>{label}</Badge>
         {action ? (
-          <Button
+          <ActionButton
             size="sm"
             variant={status === 'submitted' ? 'outline' : 'default'}
             className="ml-auto"
-            disabled={pending}
+            busy={pending}
             onClick={() => void act(action.run)}
           >
             {action.label}
-          </Button>
+          </ActionButton>
         ) : null}
       </div>
     </div>

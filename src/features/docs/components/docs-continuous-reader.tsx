@@ -30,6 +30,7 @@ import { DocsDetail } from './docs-detail.js'
 import type { DocsFeatureLinkField } from './docs-feature-links.js'
 import { docsGeneratedCodeExamples } from './docs-reference.js'
 import { DocsScrollSection, useDocsScroll } from './docs-scroll-context.js'
+import { Button } from '@/design-system/primitives/button'
 
 type FragmentItem = {
   pageKey: string
@@ -69,8 +70,8 @@ const ContinuousPage = memo(function ContinuousPage({
   placeholderHeight,
   registerNode,
 }: ContinuousPageProps) {
-  const { unit, continuous, pageExamples, sectionId, canonicalHref } = useMemo(
-    () => {
+  const { unit, continuous, pageExamples, sectionId, canonicalHref } =
+    useMemo(() => {
       const unit = unitMetaFromPage(detail.page)
       const idPrefix = continuousIdPrefix(pageKey, isPrimary)
       const authoredExamples = buildDocsPageView(detail, unit).examples
@@ -91,9 +92,7 @@ const ContinuousPage = memo(function ContinuousPage({
         sectionId: continuousPageSectionId(pageKey),
         canonicalHref: docsPageHref(base, pageKey),
       }
-    },
-    [detail, base, pageKey, isPrimary]
-  )
+    }, [detail, base, pageKey, isPrimary])
 
   const setNodeRef = useCallback(
     (node: HTMLDivElement | null) => {
@@ -270,7 +269,8 @@ export function DocsContinuousReader({
           if (items.length === 0) return previous
           const next = new Map(previous)
           for (const item of items)
-            if (item?.detail?.page?.key) next.set(item.detail.page.key, item.detail)
+            if (item?.detail?.page?.key)
+              next.set(item.detail.page.key, item.detail)
           return next
         })
         if (direction === 'before') setStartIndex(nextStartIndex)
@@ -426,17 +426,18 @@ export function DocsContinuousReader({
               Could not load previous section. Retry
             </button>
           ) : (
-            <button
+            <Button
+              variant={null}
+              size={null}
+              loading={loadingBefore}
               type="button"
-              disabled={loadingBefore}
+
               onClick={() => void fetchBatch('before')}
-              aria-live="polite"
+
               className="focus-visible:outline-info text-fg-muted hover:text-fg text-small rounded-md px-2 py-1 focus-visible:outline-2 disabled:opacity-60"
             >
-              {loadingBefore
-                ? 'Loading previous section…'
-                : 'Load previous section'}
-            </button>
+              Load previous section
+            </Button>
           )}
         </div>
       ) : null}
@@ -451,7 +452,8 @@ export function DocsContinuousReader({
             activeIndex
           )
           const placeholderHeight = collapsed
-            ? (measuredHeights[pageKey] ?? CONTINUOUS_DEFAULT_PLACEHOLDER_HEIGHT)
+            ? (measuredHeights[pageKey] ??
+              CONTINUOUS_DEFAULT_PLACEHOLDER_HEIGHT)
             : CONTINUOUS_DEFAULT_PLACEHOLDER_HEIGHT
 
           return (
@@ -486,15 +488,18 @@ export function DocsContinuousReader({
               Could not load next section. Retry
             </button>
           ) : (
-            <button
+            <Button
+              variant={null}
+              size={null}
+              loading={loadingAfter}
               type="button"
-              disabled={loadingAfter}
+
               onClick={() => void fetchBatch('after')}
-              aria-live="polite"
+
               className="focus-visible:outline-info text-fg-muted hover:text-fg text-small rounded-md px-2 py-1 focus-visible:outline-2 disabled:opacity-60"
             >
-              {loadingAfter ? 'Loading next section…' : 'Load next section'}
-            </button>
+              Load next section
+            </Button>
           )}
         </div>
       ) : null}

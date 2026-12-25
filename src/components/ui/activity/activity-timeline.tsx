@@ -97,10 +97,7 @@ function MoreActivity({
         >
           Show older activity
           {pending ? (
-            <Spinner
-              aria-hidden="true"
-              className="text-muted-foreground size-3.5"
-            />
+            <Spinner decorative className="text-muted-foreground size-3.5" />
           ) : null}
         </button>
       )}

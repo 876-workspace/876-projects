@@ -20,6 +20,7 @@ import { Label } from '@/design-system/forms/label'
 import { Input } from '@/design-system/forms/input'
 import { Button, buttonVariants } from '@/design-system/primitives/button'
 import Link from 'next/link'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type Props = {
   mode: 'create' | 'edit'
@@ -40,6 +41,7 @@ function readRule(form: HTMLFormElement): AutomationRule | null {
 }
 
 export function AutomationRuleForm({ mode, ruleId, initial }: Props) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [projectId, setProjectId] = useState(initial.projectId ?? '')
   const [webhookSecret, setWebhookSecret] = useState('')
@@ -69,7 +71,10 @@ export function AutomationRuleForm({ mode, ruleId, initial }: Props) {
     } catch (error) {
       setError({
         code: 'projects/invalid-automation-action',
-        message: error instanceof Error ? error.message : 'Check the rule action values.',
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Check the rule action values.',
       })
       return
     }
@@ -88,17 +93,24 @@ export function AutomationRuleForm({ mode, ruleId, initial }: Props) {
       return
     }
     if (mode === 'create') {
+      unsaved.markClean()
       router.push('/settings/automation')
       router.refresh()
       return
     }
     setSaved(true)
     setWebhookSecret('')
+    unsaved.markClean()
     router.refresh()
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+    <form
+      {...unsaved.formProps}
+      onSubmit={onSubmit}
+      className="flex flex-col gap-4"
+    >
+      {unsaved.prompt}
       {error ? (
         <Callout
           tone="negative"
@@ -153,12 +165,8 @@ export function AutomationRuleForm({ mode, ruleId, initial }: Props) {
       </Card>
       <ProjectsAutomationRuleEditor initial={initial} />
       <div className="flex items-center gap-2">
-        <Button type="submit" disabled={pending}>
-          {pending
-            ? 'Saving…'
-            : mode === 'create'
-              ? 'Create rule'
-              : 'Save rule'}
+        <Button type="submit" loading={pending}>
+          {mode === 'create' ? 'Create rule' : 'Save rule'}
         </Button>
         <Link
           href={'/settings/automation'}

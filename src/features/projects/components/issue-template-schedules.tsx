@@ -2,11 +2,14 @@
 
 import { useEffect, useId, useState } from 'react'
 import type { IssueTemplateSchedule } from '@876/projects/contracts'
+import { useDraftGuard } from '@/design-system/adaptive/form/use-draft-guard'
 import { FormRow } from '@/design-system/forms/form-row'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { request } from '@/lib/client/request'
+import { Spinner } from '@/components/ui/components/spinner'
 
 type Props = { projectId: string; templateId: string; title: string }
 const reasons: Record<
@@ -38,6 +41,8 @@ export function IssueTemplateSchedules({
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  const [scheduled, setScheduled] = useState('|weekly')
+  const unsaved = useDraftGuard(`${date}|${interval}` !== scheduled)
   const url = `/api/projects/${encodeURIComponent(projectId)}/issue-template-schedules/${encodeURIComponent(templateId)}`
 
   useEffect(() => {
@@ -85,6 +90,7 @@ export function IssueTemplateSchedules({
       }
       const created = result.data
       setSchedules((items) => [...items, created])
+      setScheduled(`${date}|${interval}`)
       setNotice('Schedule created. No Issue was created now.')
     } catch {
       setError('The schedule could not be created.')
@@ -124,6 +130,7 @@ export function IssueTemplateSchedules({
 
   return (
     <section className="space-y-3" aria-label="Recurring Issue">
+      {unsaved.prompt}
       <Button
         type="button"
         variant="outline"
@@ -158,10 +165,19 @@ export function IssueTemplateSchedules({
               <option value="weekly">Week</option>
             </NativeSelect>
           </FormRow>
-          <Button type="button" disabled={busy || loading} onClick={create}>
+          <ActionButton
+            type="button"
+            busy={busy}
+            disabled={loading}
+            onClick={create}
+          >
             Create schedule
-          </Button>
-          {loading && <p role="status">Loading schedules…</p>}
+          </ActionButton>
+          {loading && (
+            <p>
+              <Spinner aria-label="Loading schedules" />
+            </p>
+          )}
           {notice && <p role="status">{notice}</p>}
           {error && <p role="alert">{error}</p>}
           {schedules.length > 0 && (
@@ -176,15 +192,15 @@ export function IssueTemplateSchedules({
                   {item.status === 'active' ? (
                     <>
                       <span>Next: {utc.format(item.nextRunAt * 1000)} UTC</span>
-                      <Button
+                      <ActionButton
                         type="button"
                         variant="outline"
-                        disabled={busy}
+                        busy={busy}
                         aria-label={`Pause ${item.title}`}
                         onClick={() => pause(item.id)}
                       >
                         Pause
-                      </Button>
+                      </ActionButton>
                     </>
                   ) : (
                     <span>

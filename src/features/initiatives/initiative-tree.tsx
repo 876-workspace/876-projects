@@ -16,7 +16,8 @@ import {
   type InitiativeStatus,
 } from './initiative-display'
 import { NativeSelect } from '@/design-system/forms/native-select'
-import { Button, buttonVariants } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
+import { buttonVariants } from '@/design-system/primitives/button'
 import { cn } from '@/lib/utils'
 import { Callout } from '@/design-system/data/callout'
 
@@ -89,15 +90,16 @@ export function InitiativeTree({
               </option>
             ))}
         </NativeSelect>
-        <Button
+        <ActionButton
           type="button"
           variant="secondary"
           className="min-h-11"
-          disabled={pending || target?.id !== id}
+          busy={pending}
+          disabled={target?.id !== id}
           onClick={() => target && void reparent(id, target.parent)}
         >
           Move {name}
-        </Button>
+        </ActionButton>
       </span>
     ) : null
 

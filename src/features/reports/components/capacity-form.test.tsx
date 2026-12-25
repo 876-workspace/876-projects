@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { pickRecord } from '@/test/pick-record'
 
 const mocks = vi.hoisted(() => ({
   createCapacity: vi.fn(),
@@ -46,9 +47,7 @@ describe('CapacityForm', () => {
   it('sends the hours it holds as integer minutes', async () => {
     render(<CapacityForm mode="create" members={MEMBERS} />)
 
-    fireEvent.change(screen.getByLabelText('Member'), {
-      target: { value: 'usr_1' },
-    })
+    await pickRecord('Member', 'Ada')
     fireEvent.change(screen.getByLabelText('Hours per week'), {
       target: { value: '37.5' },
     })
@@ -71,9 +70,7 @@ describe('CapacityForm', () => {
   it('refuses a fraction that is not a whole number of minutes', async () => {
     render(<CapacityForm mode="create" members={MEMBERS} />)
 
-    fireEvent.change(screen.getByLabelText('Member'), {
-      target: { value: 'usr_1' },
-    })
+    await pickRecord('Member', 'Ada')
     fireEvent.change(screen.getByLabelText('Hours per week'), {
       target: { value: '37.33' },
     })
@@ -127,9 +124,7 @@ describe('CapacityForm', () => {
 
     render(<CapacityForm mode="create" members={MEMBERS} />)
 
-    fireEvent.change(screen.getByLabelText('Member'), {
-      target: { value: 'usr_1' },
-    })
+    await pickRecord('Member', 'Ada')
     fireEvent.change(screen.getByLabelText('Hours per week'), {
       target: { value: '40' },
     })

@@ -26,6 +26,7 @@ vi.mock('@/lib/client', () => ({
 }))
 
 import { PlanWorkForm } from './plan-work-form.js'
+import { pickRecord } from '@/test/pick-record'
 
 function makePlan(overrides?: Partial<Plan>): Plan {
   return {
@@ -330,7 +331,7 @@ describe('PlanWorkForm explicit submit', () => {
       })
     )
     createIssuesWithType('First')
-    expect(screen.getByLabelText('Goal')).toHaveValue('ph_1')
+    expect(screen.getByLabelText('Goal')).toHaveTextContent('Goal one')
     fireEvent.click(screen.getByRole('button', { name: 'Save work' }))
     await waitFor(() =>
       expect(mocks.createWork).toHaveBeenCalledWith('prj_1', 'plan_1', {
@@ -422,9 +423,7 @@ describe('PlanWorkForm explicit submit', () => {
     fireEvent.change(screen.getByLabelText('Work item type'), {
       target: { value: 'feature' },
     })
-    fireEvent.change(screen.getByLabelText('Goal'), {
-      target: { value: 'ph_1' },
-    })
+    await pickRecord('Goal', 'Goal one')
     fireEvent.change(screen.getByLabelText('Parent Issue (optional)'), {
       target: { value: 'one' },
     })

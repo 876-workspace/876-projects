@@ -5,7 +5,11 @@ import { AppError } from '@/components/ui/components/app-error'
 import { Badge } from '@/components/ui/components/badge'
 import { Button } from '@/components/ui/components/button'
 import { Checkbox } from '@/components/ui/components/checkbox'
-import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/components/empty'
+import {
+  Empty,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/components/ui/components/empty'
 import { FormRow } from '@/components/ui/components/form-row'
 import { Label } from '@/components/ui/components/label'
 import {
@@ -219,6 +223,7 @@ function AppAccessEntryPanel({
             <Button
               type="button"
               size="sm"
+              loading={roleSaving}
               disabled={!roleId || controlsDisabled || !onRoleChange}
               onClick={() => void changeRole(roleId)}
             >
@@ -308,9 +313,7 @@ function AppAccessEntryPanel({
                       >
                         {permission.label}
                       </Label>
-                      <Badge
-                        tone={state === 'denied' ? 'negative' : 'neutral'}
-                      >
+                      <Badge tone={state === 'denied' ? 'negative' : 'neutral'}>
                         {state}
                       </Badge>
                       {permission.isDangerous ? (

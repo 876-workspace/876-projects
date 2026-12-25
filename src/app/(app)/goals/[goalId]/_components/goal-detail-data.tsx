@@ -26,6 +26,7 @@ import { projects } from '@/lib/clients/projects'
 import { GOAL_LOWER } from '@/lib/goal-term'
 import { getGoalVisibility, listGoalCommentVisibility } from '@/lib/visibility'
 import { Callout } from '@/design-system/data/callout'
+import { Spinner } from '@/components/ui/components/spinner'
 
 export async function GoalDetailData({
   orgId,
@@ -116,7 +117,9 @@ export async function GoalDetailData({
       ? projects.goals.list(orgId, goal.projectId)
       : Promise.resolve(null),
     loadNextIssues(orgId, { scope: 'goal', id: goal.id }),
-    Promise.resolve().then(() => projects.projectTeams.list(orgId, goal.projectId)).catch(() => null),
+    Promise.resolve()
+      .then(() => projects.projectTeams.list(orgId, goal.projectId))
+      .catch(() => null),
     loadRecordIssues({ goalId: goal.id }, searchParams),
   ])
   const childIds = new Set(summary?.childGoals.map((child) => child.id))
@@ -153,7 +156,11 @@ export async function GoalDetailData({
         goal={goal}
         previewIssue={previewResult?.data ?? null}
         previewCloseHref={closed.size ? `${goalPath}?${closed}` : goalPath}
-        projectName={recordDisplayName(project?.name, 'Project unavailable', goal.projectId)}
+        projectName={recordDisplayName(
+          project?.name,
+          'Project unavailable',
+          goal.projectId
+        )}
         projectKey={project?.key ?? 'PROJECT'}
         summary={summary}
         issues={
@@ -226,14 +233,22 @@ export async function GoalDetailData({
           goalId={goal.id}
           teamId={goal.teamId ?? null}
           ownerId={goal.ownerUserId}
-          teams={(linkedTeams?.data?.data ?? []).filter(({ team }) =>
-            team.status === 'active' && team.accessMode === 'open'
-          ).map(({ team }) => ({ id: team.id, name: team.name }))}
-          people={Object.entries(members.labels).map(([id, name]) => ({ id, name }))}
+          teams={(linkedTeams?.data?.data ?? [])
+            .filter(
+              ({ team }) =>
+                team.status === 'active' && team.accessMode === 'open'
+            )
+            .map(({ team }) => ({ id: team.id, name: team.name }))}
+          people={Object.entries(members.labels).map(([id, name]) => ({
+            id,
+            name,
+          }))}
         />
       ) : goal.teamId ? (
         <p className="text-fg-muted text-small">
-          Team owner: {linkedTeams?.data?.data.find(({ team }) => team.id === goal.teamId)?.team.name ?? 'Team assigned'}
+          Team owner:{' '}
+          {linkedTeams?.data?.data.find(({ team }) => team.id === goal.teamId)
+            ?.team.name ?? 'Team assigned'}
         </p>
       ) : null}
 
@@ -249,7 +264,11 @@ export async function GoalDetailData({
           Linked plans
         </h2>
         <Suspense
-          fallback={<p className="text-fg-muted text-small">Loading plans…</p>}
+          fallback={
+            <p className="text-fg-muted text-small">
+              <Spinner aria-label="Loading plans" />
+            </p>
+          }
         >
           <PlansData
             orgId={orgId}
@@ -274,7 +293,9 @@ export async function GoalDetailData({
 
       <Suspense
         fallback={
-          <p className="text-fg-muted text-small">Loading attachments…</p>
+          <p className="text-fg-muted text-small">
+            <Spinner aria-label="Loading attachments" />
+          </p>
         }
       >
         <AttachmentsData

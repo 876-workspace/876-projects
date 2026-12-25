@@ -17,7 +17,8 @@ import {
   AvatarGroupCount,
 } from '@/design-system/primitives/avatar'
 import { Badge } from '@/design-system/primitives/badge'
-import { Button, buttonVariants } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
+import { buttonVariants } from '@/design-system/primitives/button'
 import { describeRecurrence } from '@/features/projects/event-input'
 import { eventsClient } from '@/lib/client/events'
 import { personLabel } from '@/lib/people/display'
@@ -155,7 +156,7 @@ export function EventDetailWorkspace({
         className="gap-0 overflow-hidden border-t-2 border-t-[var(--tone)] py-0"
       >
         {/* Header section */}
-        <div className="space-y-3 p-card">
+        <div className="p-card space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="pill" tone={tone}>
@@ -358,7 +359,7 @@ export function EventDetailWorkspace({
         {viewerAttendee ? (
           <div
             data-testid="event-rsvp-bar"
-            className="border-divider bg-raised flex flex-col gap-2 border-t px-card py-3"
+            className="border-divider bg-raised px-card flex flex-col gap-2 border-t py-3"
           >
             {rsvpError ? (
               <Callout
@@ -377,16 +378,17 @@ export function EventDetailWorkspace({
                 {RSVP_ACTIONS.map((action) => {
                   const active = viewerAttendee.response === action.response
                   return (
-                    <Button
+                    <ActionButton
                       key={action.response}
                       type="button"
                       size="sm"
                       variant={active ? 'default' : 'outline'}
-                      disabled={rsvpPending || active}
+                      busy={rsvpPending}
+                      disabled={active}
                       onClick={() => void respondFooter(action.response)}
                     >
                       {action.label}
-                    </Button>
+                    </ActionButton>
                   )
                 })}
               </div>

@@ -126,7 +126,11 @@ export function useUnsavedChanges(): UnsavedChanges {
   const markDirty = React.useCallback(() => {
     if (dirtyRef.current) return
     dirtyRef.current = true
-    setDirty(true)
+    // A native control fires `input` before `change`; a re-render between
+    // them would reset a controlled value before its own handler reads it.
+    queueMicrotask(() => {
+      if (dirtyRef.current) setDirty(true)
+    })
   }, [])
   const markClean = React.useCallback(() => {
     dirtyRef.current = false

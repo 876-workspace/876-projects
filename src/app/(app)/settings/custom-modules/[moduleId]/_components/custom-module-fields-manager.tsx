@@ -20,6 +20,7 @@ import { FormRow } from '@/design-system/forms/form-row'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Textarea } from '@/design-system/forms/textarea'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 const FIELD_TYPES = [
   'text',
@@ -49,6 +50,7 @@ export function CustomModuleFieldsManager({
   moduleId: string
   initial: readonly CustomModuleField[]
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [label, setLabel] = useState('')
   const [key, setKey] = useState('')
@@ -91,6 +93,7 @@ export function CustomModuleFieldsManager({
     setKey('')
     setOptionsText('')
     setRequired(false)
+    unsaved.markClean()
     router.refresh()
   }
 
@@ -163,7 +166,12 @@ export function CustomModuleFieldsManager({
           </CardFooter>
         </Card>
       )}
-      <form onSubmit={onCreate} className="flex max-w-2xl flex-col gap-5">
+      <form
+        {...unsaved.formProps}
+        onSubmit={onCreate}
+        className="flex max-w-2xl flex-col gap-5"
+      >
+        {unsaved.prompt}
         <Card>
           <CardHeader>
             <CardTitle role="heading" aria-level={2}>
@@ -229,8 +237,8 @@ export function CustomModuleFieldsManager({
               </FormRow>
             ) : null}
             <div>
-              <Button type="submit" disabled={pending}>
-                {pending ? 'Adding…' : 'Add field'}
+              <Button type="submit" loading={pending}>
+                Add field
               </Button>
             </div>
           </CardContent>

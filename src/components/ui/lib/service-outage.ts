@@ -12,7 +12,8 @@ export const SERVICE_UNAVAILABLE_MESSAGE =
 const OUTAGE_CODES = new Set(['projects/api-unavailable', 'network/offline'])
 
 /** Infrastructure detail that never belongs on screen: a URL, the CLI, a status. */
-const INFRASTRUCTURE_TEXT = /https?:\/\/|eight76|`|\(\d{3}\b[^)]*\)/i
+const INFRASTRUCTURE_TEXT =
+  /https?:\/\/|eight76|`|\(\d{3}\b[^)]*\)|\bprisma|\b(?:ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND)\b|\b(?:TypeError|ReferenceError|SyntaxError):/i
 
 type FailureLike = { code?: string; message?: string | null }
 

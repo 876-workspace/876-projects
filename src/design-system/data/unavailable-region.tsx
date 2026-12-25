@@ -28,10 +28,10 @@ export function UnavailableRegion({ message }: { message: string }) {
         type="button"
         size="sm"
         variant="outline"
-        disabled={pending}
+        loading={pending}
         onClick={() => run(() => router.refresh())}
       >
-        {pending ? 'Trying again…' : 'Try again'}
+        Try again
       </Button>
     </div>
   )

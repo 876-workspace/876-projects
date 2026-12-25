@@ -18,6 +18,7 @@ vi.mock('next/navigation', () => ({
 
 import { GlobalTimer } from './global-timer.js'
 import { IssueTimerTrigger } from './issue-timer-trigger.js'
+import { pickRecord } from '@/test/pick-record'
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -40,9 +41,8 @@ describe('global timer', () => {
     render(<GlobalTimer />)
     expect(mocks.projects).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Time tracker' }))
-    fireEvent.change(await screen.findByRole('combobox', { name: 'Project' }), {
-      target: { value: 'prj_2' },
-    })
+    await screen.findByRole('combobox', { name: 'Project' })
+    await pickRecord('Project', 'Studio')
     fireEvent.click(screen.getByRole('button', { name: 'Start timer' }))
     await screen.findByRole('button', { name: 'Timer running' })
     expect(mocks.startTimer).toHaveBeenCalledWith({ projectId: 'prj_2' })

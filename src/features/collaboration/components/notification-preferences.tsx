@@ -6,6 +6,7 @@ import { notificationPreferencesClient } from '@/lib/client/collaboration'
 import { Callout } from '@/design-system/data/callout'
 import { Button } from '@/design-system/primitives/button'
 import { Switch } from '@/design-system/forms/switch'
+import { Spinner } from '@/components/ui/components/spinner'
 
 export const NOTIFICATION_KIND_LABELS: Record<
   NotificationKind,
@@ -129,8 +130,8 @@ export function NotificationPreferences() {
 
   if (state.status === 'loading')
     return (
-      <p role="status" className="text-fg-muted text-small">
-        Loading notification preferences…
+      <p className="text-fg-muted text-small">
+        <Spinner aria-label="Loading notification preferences" />
       </p>
     )
 
@@ -200,7 +201,7 @@ export function NotificationPreferences() {
         </p>
       ) : null}
       <p role="status" className="text-fg-muted text-caption">
-        {saving ? 'Saving…' : (saved ?? '')}
+        {saving ? <Spinner aria-label="Saving" /> : (saved ?? '')}
       </p>
     </section>
   )

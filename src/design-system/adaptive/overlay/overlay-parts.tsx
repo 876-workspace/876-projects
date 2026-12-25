@@ -4,7 +4,8 @@ import * as React from 'react'
 import { Menu as MenuPrimitive } from '@base-ui/react/menu'
 
 import { cn } from '@/lib/utils'
-import { Loader2Icon, XIcon } from '@/components/ui/icons'
+import { XIcon } from '@/components/ui/icons'
+import { Spinner } from '@/components/ui/components/spinner'
 import { Button } from '@/design-system/primitives/button'
 
 import type { OverlayHeaderAction, OverlaySubmit } from './types'
@@ -51,13 +52,9 @@ export function OverlayHeaderCapsule({
               aria-disabled={action.busy || undefined}
               aria-expanded={action.pressed}
               onClick={action.busy ? undefined : action.onSelect}
-              className={cn(
-                'ds-overlay-capsule-button',
-                action.busy &&
-                  '[&_svg]:animate-spin motion-reduce:[&_svg]:animate-none'
-              )}
+              className="ds-overlay-capsule-button"
             >
-              {action.icon}
+              {action.busy ? <Spinner decorative /> : action.icon}
             </button>
           </React.Fragment>
         )
@@ -141,15 +138,12 @@ export function OverlaySubmitButton({
       type={submit.form ? 'submit' : 'button'}
       form={submit.form}
       variant={submit.destructive ? 'destructive' : 'default'}
-      disabled={submit.disabled || submit.pending}
-      aria-busy={submit.pending || undefined}
+      disabled={submit.disabled}
+      loading={submit.pending ?? false}
       onClick={submit.onSelect}
       data-slot="overlay-submit"
       className={className}
     >
-      {submit.pending ? (
-        <Loader2Icon aria-hidden="true" className="size-4 animate-spin" />
-      ) : null}
       {submit.label}
     </Button>
   )
