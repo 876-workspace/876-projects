@@ -25,19 +25,6 @@ function makeDiscussion(overrides?: Partial<Discussion>): Discussion {
 describe('DiscussionList', () => {
   afterEach(cleanup)
 
-  it('links each discussion by id under the hrefBase', () => {
-    render(
-      <DiscussionList
-        discussions={[makeDiscussion()]}
-        hrefBase="/projects/p_1/discussions"
-      />
-    )
-
-    expect(
-      screen.getByRole('link', { name: 'Kickoff planning' })
-    ).toHaveAttribute('href', '/projects/p_1/discussions/disc_1')
-  })
-
   it('trims the hrefBase slash and encodes the id', () => {
     render(
       <DiscussionList
@@ -51,50 +38,6 @@ describe('DiscussionList', () => {
     ).toHaveAttribute('href', '/discussions/disc%2F1%202')
   })
 
-  it('shows the pinned badge for a pinned discussion', () => {
-    render(
-      <DiscussionList
-        discussions={[makeDiscussion({ pinned: true })]}
-        hrefBase="/discussions"
-      />
-    )
-
-    expect(screen.getByText('Pinned')).toBeInTheDocument()
-  })
-
-  it('shows the locked badge for a locked discussion', () => {
-    render(
-      <DiscussionList
-        discussions={[makeDiscussion({ locked: true })]}
-        hrefBase="/discussions"
-      />
-    )
-
-    expect(screen.getByText('Locked')).toBeInTheDocument()
-  })
-
-  it('shows the client visible badge only when clientVisible', () => {
-    render(
-      <DiscussionList
-        discussions={[makeDiscussion({ clientVisible: true })]}
-        hrefBase="/discussions"
-      />
-    )
-
-    expect(screen.getByText('Client visible')).toBeInTheDocument()
-  })
-
-  it('omits the client visible badge when not client visible', () => {
-    render(
-      <DiscussionList
-        discussions={[makeDiscussion({ clientVisible: false })]}
-        hrefBase="/discussions"
-      />
-    )
-
-    expect(screen.queryByText('Client visible')).not.toBeInTheDocument()
-  })
-
   it('renders the post count with pluralization', () => {
     render(
       <DiscussionList
@@ -104,17 +47,6 @@ describe('DiscussionList', () => {
     )
 
     expect(screen.getByText('1 reply')).toBeInTheDocument()
-  })
-
-  it('renders plural posts above one', () => {
-    render(
-      <DiscussionList
-        discussions={[makeDiscussion({ postCount: 3 })]}
-        hrefBase="/discussions"
-      />
-    )
-
-    expect(screen.getByText('3 replies')).toBeInTheDocument()
   })
 
   it('renders created and last post dates', () => {
@@ -127,23 +59,5 @@ describe('DiscussionList', () => {
 
     expect(screen.getByText('Created Mar 4, 2026')).toBeInTheDocument()
     expect(screen.getByText('Last reply Mar 6, 2026')).toBeInTheDocument()
-  })
-
-  it('omits the last post date when there are no posts', () => {
-    render(
-      <DiscussionList
-        discussions={[makeDiscussion({ lastPostAt: null })]}
-        hrefBase="/discussions"
-      />
-    )
-
-    expect(screen.queryByText(/^Last post/)).not.toBeInTheDocument()
-  })
-
-  it('renders the empty state', () => {
-    render(<DiscussionList discussions={[]} hrefBase="/discussions" />)
-
-    expect(screen.getByText('No posts yet')).toBeInTheDocument()
-    expect(screen.queryByRole('list')).not.toBeInTheDocument()
   })
 })

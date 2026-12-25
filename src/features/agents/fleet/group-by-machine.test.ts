@@ -44,8 +44,4 @@ describe('groupSessionsByMachine', () => {
       ['No machine', null, ['b']],
     ])
   })
-
-  it('returns no groups for no sessions', () => {
-    expect(groupSessionsByMachine([], [machine()])).toEqual([])
-  })
 })

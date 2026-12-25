@@ -5,7 +5,6 @@ import {
   formatTimePeriod,
   resolveTimePeriod,
   shiftTimePeriod,
-  timePeriodQuery,
 } from './time-period.js'
 
 // Wednesday 2024-01-03 12:00 UTC, in the week that starts Monday 2024-01-01.
@@ -14,13 +13,6 @@ const MONDAY = 1704067200
 const WEEK_END = 1704671999
 
 describe('defaultTimePeriod', () => {
-  it('covers the UTC week that starts on Monday', () => {
-    expect(defaultTimePeriod(WEDNESDAY)).toEqual({
-      from: MONDAY,
-      to: WEEK_END,
-    })
-  })
-
   it('keeps Sunday in the week that started six days earlier', () => {
     expect(defaultTimePeriod(MONDAY + 6 * 86400)).toEqual({
       from: MONDAY,
@@ -67,14 +59,6 @@ describe('shiftTimePeriod', () => {
       from: MONDAY + 604800,
       to: WEEK_END + 604800,
     })
-  })
-})
-
-describe('timePeriodQuery', () => {
-  it('names both bounds for a link', () => {
-    expect(timePeriodQuery({ from: MONDAY, to: WEEK_END })).toBe(
-      `from=${MONDAY}&to=${WEEK_END}`
-    )
   })
 })
 

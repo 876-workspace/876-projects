@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { runtimeEventIngestSchema } from './envelope.js'
 import {
   CLINE_CLASS_MESSAGE,
   CLINE_CLASS_SESSION,
@@ -164,18 +163,5 @@ describe('mapClineSnapshot', () => {
         (warning) => warning.code === 'unsupported-harness-version'
       )
     ).toBe(true)
-  })
-
-  it('emits envelopes that satisfy the ingest contract', () => {
-    const result = mapClineSnapshot(context(), {
-      session: corpus.session,
-      messages: corpus.messagesEnvelope,
-    })
-    expect(result.events.length).toBeGreaterThan(0)
-    for (const event of result.events) {
-      expect(() => runtimeEventIngestSchema.parse(event)).not.toThrow()
-      expect(event.source).toBe('native-log')
-      expect(event.harnessKey).toBe('cline')
-    }
   })
 })

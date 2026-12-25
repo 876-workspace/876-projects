@@ -9,6 +9,7 @@ import {
   createFakeServiceAuthenticator,
   fakePrincipal,
 } from '../../test/fake-service-auth.js'
+import { completeProjectAccessPrisma } from '../../test/project-access-prisma.js'
 
 const mocks = vi.hoisted(() => ({
   verifySessionToken: vi.fn(),
@@ -160,6 +161,10 @@ const validPayload = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  completeProjectAccessPrisma(mocks.prisma, {
+    organizationForTenant: (tenantId) =>
+      tenantId === TEN_1 ? ORG_1 : tenantId === TEN_2 ? ORG_2 : null,
+  })
   setServiceAuthenticatorForTests(
     createFakeServiceAuthenticator({
       [SERVICE_TOKEN]: fakePrincipal({ scopes: ['projects.platform.manage'] }),
@@ -220,13 +225,33 @@ beforeEach(() => {
   mocks.resolveProject.mockImplementation(
     async (tenantId: string, ref: string) => {
       if (tenantId === TEN_1 && ref === PRJ_1)
-        return { id: PRJ_1, tenantId: TEN_1, key: 'PROJ', visibility: 'organization' }
+        return {
+          id: PRJ_1,
+          tenantId: TEN_1,
+          key: 'PROJ',
+          visibility: 'organization',
+        }
       if (tenantId === TEN_1 && ref === PRJ_2)
-        return { id: PRJ_2, tenantId: TEN_1, key: 'OTHER', visibility: 'organization' }
+        return {
+          id: PRJ_2,
+          tenantId: TEN_1,
+          key: 'OTHER',
+          visibility: 'organization',
+        }
       if (tenantId === TEN_1 && ref === PRJ_PRIV)
-        return { id: PRJ_PRIV, tenantId: TEN_1, key: 'PRIV', visibility: 'private' }
+        return {
+          id: PRJ_PRIV,
+          tenantId: TEN_1,
+          key: 'PRIV',
+          visibility: 'private',
+        }
       if (tenantId === TEN_2 && ref === PRJ_1)
-        return { id: PRJ_1, tenantId: TEN_2, key: 'ORG2', visibility: 'organization' }
+        return {
+          id: PRJ_1,
+          tenantId: TEN_2,
+          key: 'ORG2',
+          visibility: 'organization',
+        }
       return null
     }
   )
@@ -236,7 +261,14 @@ beforeEach(() => {
         return { data: { id: PRJ_1, key: 'PROJ' }, error: null }
       if (orgId === ORG_1 && (ref === PRJ_2 || ref === 'OTHER'))
         return { data: { id: PRJ_2, key: 'OTHER' }, error: null }
-      return { data: null, error: { code: 'projects/project-not-found', message: 'Not found', httpStatus: 404 } }
+      return {
+        data: null,
+        error: {
+          code: 'projects/project-not-found',
+          message: 'Not found',
+          httpStatus: 404,
+        },
+      }
     }
   )
   mocks.prisma.project.findFirst.mockImplementation(
@@ -263,7 +295,11 @@ beforeEach(() => {
   mocks.prisma.attachmentLink.findMany.mockResolvedValue([{ id: 'att_1' }])
   mocks.prisma.walkthrough.findMany.mockResolvedValue([sampleWalkthroughRow])
   mocks.prisma.walkthrough.findFirst.mockImplementation(
-    async ({ where }: { where: { id?: string; tenantId?: string; projectId?: string } }) =>
+    async ({
+      where,
+    }: {
+      where: { id?: string; tenantId?: string; projectId?: string }
+    }) =>
       where.id === WLK_1 &&
       where.tenantId === TEN_1 &&
       where.projectId === PRJ_1
@@ -275,8 +311,8 @@ beforeEach(() => {
   mocks.prisma.walkthrough.delete.mockResolvedValue(sampleWalkthroughRow)
   mocks.prisma.walkthroughStep.deleteMany.mockResolvedValue({ count: 2 })
   mocks.prisma.activityEvent.create.mockResolvedValue({})
-  mocks.prisma.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) =>
-    fn(mocks.prisma)
+  mocks.prisma.$transaction.mockImplementation(
+    async (fn: (tx: unknown) => unknown) => fn(mocks.prisma)
   )
   mocks.verifyDelegationToken.mockImplementation(
     async (organizationId: string, token: string) =>
@@ -344,11 +380,23 @@ describe('Walkthrough API routes', () => {
     stubPerson('usr_outsider', ['projects.view', 'docs.maintain'])
     mocks.prisma.projectMember.findFirst.mockResolvedValue(null)
     for (const req of [
-      request(app).get(`/v1/organizations/${ORG_1}/projects/${PRJ_PRIV}/walkthroughs`),
-      request(app).get(`/v1/organizations/${ORG_1}/projects/${PRJ_PRIV}/walkthroughs/${WLK_1}`),
-      request(app).post(`/v1/organizations/${ORG_1}/projects/${PRJ_PRIV}/walkthroughs`).send(validPayload),
-      request(app).patch(`/v1/organizations/${ORG_1}/projects/${PRJ_PRIV}/walkthroughs/${WLK_1}`).send({ title: 'Edited' }),
-      request(app).delete(`/v1/organizations/${ORG_1}/projects/${PRJ_PRIV}/walkthroughs/${WLK_1}`),
+      request(app).get(
+        `/v1/organizations/${ORG_1}/projects/${PRJ_PRIV}/walkthroughs`
+      ),
+      request(app).get(
+        `/v1/organizations/${ORG_1}/projects/${PRJ_PRIV}/walkthroughs/${WLK_1}`
+      ),
+      request(app)
+        .post(`/v1/organizations/${ORG_1}/projects/${PRJ_PRIV}/walkthroughs`)
+        .send(validPayload),
+      request(app)
+        .patch(
+          `/v1/organizations/${ORG_1}/projects/${PRJ_PRIV}/walkthroughs/${WLK_1}`
+        )
+        .send({ title: 'Edited' }),
+      request(app).delete(
+        `/v1/organizations/${ORG_1}/projects/${PRJ_PRIV}/walkthroughs/${WLK_1}`
+      ),
     ]) {
       const res = await req.set('authorization', `Bearer ${PERSON_TOKEN}`)
       expect(res.status).toBe(404)
@@ -365,7 +413,11 @@ describe('Walkthrough API routes', () => {
       .get(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs`)
       .set('authorization', `Bearer ${PERSON_TOKEN}`)
     expect(viewerList.status).toBe(200)
-    expect(viewerList.body.data.data[0].steps.map((s: { position: number }) => s.position)).toEqual([0, 1])
+    expect(
+      viewerList.body.data.data[0].steps.map(
+        (s: { position: number }) => s.position
+      )
+    ).toEqual([0, 1])
 
     const viewerGet = await request(app)
       .get(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs/${WLK_1}`)
@@ -373,9 +425,17 @@ describe('Walkthrough API routes', () => {
     expect(viewerGet.status).toBe(200)
 
     for (const req of [
-      request(app).post(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs`).send(validPayload),
-      request(app).patch(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs/${WLK_1}`).send({ title: 'Edited' }),
-      request(app).delete(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs/${WLK_1}`),
+      request(app)
+        .post(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs`)
+        .send(validPayload),
+      request(app)
+        .patch(
+          `/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs/${WLK_1}`
+        )
+        .send({ title: 'Edited' }),
+      request(app).delete(
+        `/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs/${WLK_1}`
+      ),
     ]) {
       const res = await req.set('authorization', `Bearer ${PERSON_TOKEN}`)
       expect(res.status).toBe(403)
@@ -396,14 +456,21 @@ describe('Walkthrough API routes', () => {
     expect(created.body.data.id).toBe(WLK_1)
 
     const updated = await request(app)
-      .patch(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs/${WLK_1}`)
+      .patch(
+        `/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs/${WLK_1}`
+      )
       .set('authorization', `Bearer ${PERSON_TOKEN}`)
-      .send({ title: 'Updated title', steps: [{ instruction: 'Step 1', expected: 'Done' }] })
+      .send({
+        title: 'Updated title',
+        steps: [{ instruction: 'Step 1', expected: 'Done' }],
+      })
     expect(updated.status).toBe(200)
     expect(mocks.prisma.walkthroughStep.deleteMany).toHaveBeenCalledOnce()
 
     const deleted = await request(app)
-      .delete(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs/${WLK_1}`)
+      .delete(
+        `/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs/${WLK_1}`
+      )
       .set('authorization', `Bearer ${PERSON_TOKEN}`)
     expect(deleted.status).toBe(200)
     expect(deleted.body.data).toEqual({
@@ -420,11 +487,23 @@ describe('Walkthrough API routes', () => {
 
     // Worker granted PRJ_1 cannot touch PRJ_2 (worker-other-project -> 403)
     for (const req of [
-      request(app).get(`/v1/organizations/${ORG_1}/projects/${PRJ_2}/walkthroughs`),
-      request(app).get(`/v1/organizations/${ORG_1}/projects/${PRJ_2}/walkthroughs/${WLK_1}`),
-      request(app).post(`/v1/organizations/${ORG_1}/projects/${PRJ_2}/walkthroughs`).send(validPayload),
-      request(app).patch(`/v1/organizations/${ORG_1}/projects/${PRJ_2}/walkthroughs/${WLK_1}`).send({ title: 'No' }),
-      request(app).delete(`/v1/organizations/${ORG_1}/projects/${PRJ_2}/walkthroughs/${WLK_1}`),
+      request(app).get(
+        `/v1/organizations/${ORG_1}/projects/${PRJ_2}/walkthroughs`
+      ),
+      request(app).get(
+        `/v1/organizations/${ORG_1}/projects/${PRJ_2}/walkthroughs/${WLK_1}`
+      ),
+      request(app)
+        .post(`/v1/organizations/${ORG_1}/projects/${PRJ_2}/walkthroughs`)
+        .send(validPayload),
+      request(app)
+        .patch(
+          `/v1/organizations/${ORG_1}/projects/${PRJ_2}/walkthroughs/${WLK_1}`
+        )
+        .send({ title: 'No' }),
+      request(app).delete(
+        `/v1/organizations/${ORG_1}/projects/${PRJ_2}/walkthroughs/${WLK_1}`
+      ),
     ]) {
       const res = await req.set('authorization', `Bearer ${WORKER_TOKEN}`)
       expect(res.status).toBe(403)
@@ -449,7 +528,9 @@ describe('Walkthrough API routes', () => {
     expect(
       (
         await request(app)
-          .patch(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs/${WLK_1}`)
+          .patch(
+            `/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs/${WLK_1}`
+          )
           .set('authorization', `Bearer ${WORKER_TOKEN}`)
           .send({ title: 'Worker edit' })
       ).status
@@ -457,7 +538,9 @@ describe('Walkthrough API routes', () => {
     expect(
       (
         await request(app)
-          .delete(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs/${WLK_1}`)
+          .delete(
+            `/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs/${WLK_1}`
+          )
           .set('authorization', `Bearer ${WORKER_TOKEN}`)
       ).status
     ).toBe(403)
@@ -473,7 +556,9 @@ describe('Walkthrough API routes', () => {
     expect(
       (
         await request(app)
-          .delete(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs/${WLK_1}`)
+          .delete(
+            `/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs/${WLK_1}`
+          )
           .set('x-876-service-token', SERVICE_TOKEN)
       ).status
     ).toBe(200)
@@ -485,12 +570,16 @@ describe('Walkthrough API routes', () => {
       .set('x-876-service-token', SERVICE_TOKEN)
       .send(validPayload)
     expect(badAttachment.status).toBe(404)
-    expect(badAttachment.body.error.code).toBe('projects/attachment-link-not-found')
+    expect(badAttachment.body.error.code).toBe(
+      'projects/attachment-link-not-found'
+    )
 
     // Foreign/hidden cursor returns empty list without passing cursor to findMany
     mocks.prisma.walkthrough.findMany.mockClear()
     const badCursor = await request(app)
-      .get(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs?starting_after=wlk_other_tenant`)
+      .get(
+        `/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs?starting_after=wlk_other_tenant`
+      )
       .set('x-876-service-token', SERVICE_TOKEN)
     expect(badCursor.status).toBe(200)
     expect(badCursor.body.data.data).toEqual([])

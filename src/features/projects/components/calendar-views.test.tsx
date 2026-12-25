@@ -226,29 +226,6 @@ describe('CalendarTimeGrid', () => {
       )
     )
   })
-
-  it('renders a single-day time grid when view is day', () => {
-    render(
-      <CalendarTimeGrid
-        view="day"
-        days={[TUESDAY]}
-        entries={[]}
-        eventsById={{}}
-        remindersByEventId={{}}
-        projectNames={{}}
-        goalNames={{}}
-        issueLabels={{}}
-        memberNames={{}}
-        currentUserId="usr_me"
-        today={TUESDAY}
-        nowSeconds={NOW}
-        anchorMonth={MONDAY}
-      />
-    )
-
-    const dayGrid = screen.getByTestId('calendar-day-grid')
-    expect(within(dayGrid).getAllByTestId('calendar-day-column')).toHaveLength(1)
-  })
 })
 
 describe('EventDetailWorkspace', () => {

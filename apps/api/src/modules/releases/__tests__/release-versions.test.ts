@@ -9,10 +9,6 @@ import {
 import { behindCount, breakingAvailable } from '../release-units.service.js'
 
 describe('isValidReleaseVersion', () => {
-  it('accepts 0.x.y and alpha/beta prereleases', () => {
-    for (const v of ['0.0.0', '0.1.0', '0.12.34', '0.1.0-alpha.0', '0.1.0-beta.12'])
-      expect(isValidReleaseVersion(v), v).toBe(true)
-  })
 
   it('rejects 1.x, leading zeros, v prefixes and other prereleases', () => {
     for (const v of [

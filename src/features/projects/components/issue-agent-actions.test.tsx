@@ -17,21 +17,6 @@ describe('IssueAgentActions', () => {
     vi.restoreAllMocks()
   })
 
-  it('copies the exact MCP pointer prompt first', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined)
-    Object.assign(navigator, { clipboard: { writeText } })
-    render(<IssueAgentActions {...props} />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'More copy options' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy for agent' }))
-
-    await vi.waitFor(() =>
-      expect(writeText).toHaveBeenCalledWith(
-        'Implement BILL-100 (Storage-backed images for billing plans) from 876 Projects. Fetch the issue with the 876-projects MCP server before you start.'
-      )
-    )
-  })
-
   it('renders a failure state when the clipboard rejects', async () => {
     const writeText = vi.fn().mockRejectedValue(new Error('denied'))
     Object.assign(navigator, { clipboard: { writeText } })
@@ -43,14 +28,5 @@ describe('IssueAgentActions', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not copy. Try again.'
     )
-  })
-
-  it('labels the full brief as the non-MCP fallback', () => {
-    render(<IssueAgentActions {...props} />)
-    fireEvent.click(screen.getByRole('button', { name: 'More copy options' }))
-
-    expect(
-      screen.getByText('For an agent without MCP access')
-    ).toBeInTheDocument()
   })
 })

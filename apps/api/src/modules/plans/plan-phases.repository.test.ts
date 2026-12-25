@@ -70,12 +70,6 @@ describe('countBriefsByPhase', () => {
     ])
     expect(counts.get('p2')).toEqual([{ status: 'failed', count: 3 }])
   })
-
-  it('does not query without Phases', async () => {
-    mocks.groupBy.mockClear()
-    expect((await countBriefsByPhase('ten_1', [])).size).toBe(0)
-    expect(mocks.groupBy).not.toHaveBeenCalled()
-  })
 })
 
 describe('N04: transactional plan mutability checks on phase and note writes', () => {

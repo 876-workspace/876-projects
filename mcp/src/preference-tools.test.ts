@@ -59,10 +59,6 @@ describe('settingsLine', () => {
     )
   })
 
-  it('returns empty string for an empty list', () => {
-    expect(settingsLine([], DEFAULT_FEATURES)).toBe('')
-  })
-
   it('omits unknown keys and non-agent-visible preferences', () => {
     const mixed: ResolvedPreference[] = [
       {

@@ -205,6 +205,8 @@ export type MoveExecutionRequest = z.infer<typeof moveExecutionRequestSchema>
 export const executionBoardOrchestratorSchema = z.object({
   executionId: z.string(),
   parentExecutionId: z.string().optional(),
+  /** On an independent orchestrator: the session that launched it. */
+  launchedByExecutionId: z.string().optional(),
   runId: z.string(),
   issueId: z.string(),
   issueIdentifier: z.string().nullable(),
@@ -253,6 +255,8 @@ export type ExecutionBoardRequest = z.infer<typeof executionBoardRequestSchema>
 export const executionBoardClaimSchema = z.object({
   issueIdentifier: z.string().nullable(),
   executionId: z.string(),
+  /** On an independent orchestrator's claim: the session that launched it. */
+  launchedByExecutionId: z.string().optional(),
   ownerUserId: z.string().nullable(),
   ownerName: z.string().nullable(),
   state: z.enum(['running', 'idle', 'stalled', 'ended']),

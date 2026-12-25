@@ -3230,3 +3230,33 @@ describe('PROJ-244: stalled worker and mid-run quota detection', () => {
     engine.stop()
   })
 })
+
+describe('a session moved to the top level', () => {
+  it('stops being listed as a child of the session it left', async () => {
+    const session = vi.fn(async (id: string) =>
+      id === 'agex_old'
+        ? ({ id, children: [] } as never)
+        : ({ id, parentId: null } as never)
+    )
+    const { engine } = await createEngine({
+      api: () => ({ ...api(), session }),
+    })
+    try {
+      await engine.register({
+        pid: process.pid,
+        startTime: (await processStartTime(process.pid))!,
+        nativeRef: 'claude-code:moved',
+        cwd: home,
+        executionId: 'agex_moved',
+        parentExecutionId: 'agex_old',
+      })
+
+      expect(
+        await engine.childrenOf({ parentExecutionId: 'agex_old' })
+      ).toEqual([])
+      expect(engine.processes()[0]!.parentExecutionId).toBeNull()
+    } finally {
+      engine.stop()
+    }
+  })
+})

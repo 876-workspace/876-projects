@@ -66,3 +66,72 @@ describe('eight76 executions show', () => {
     expect(await commandExecutions(env, out, ['show'], apiWith(retrieve))).toBe(2)
   })
 })
+
+describe('eight76 executions report', () => {
+  const report = {
+    title: 'Heartbeat fixed',
+    result: 'passed',
+    status: 'final',
+    bodyMarkdown: '## Changes\n\nThe heartbeat is accepted again.',
+  }
+  const apiFor = (reports: unknown[]) => async () =>
+    ({
+      organizationId: 'org_1',
+      projects: {
+        agentSessions: {
+          retrieve: async () => ({
+            data: { ...session, runId: 'run_1', changedPaths: ['cli/src/a.ts'] },
+            error: null,
+          }),
+        },
+        delivery: {
+          executions: {
+            reports: {
+              list: async () => ({ data: { data: reports }, error: null }),
+            },
+          },
+          verifications: {
+            list: async () => ({
+              data: {
+                data: [
+                  { executionId: 'agex_1', status: 'passed', name: 'unit', command: 'vitest run' },
+                  { executionId: 'agex_2', status: 'failed', name: 'other', command: '' },
+                ],
+              },
+              error: null,
+            }),
+          },
+        },
+      },
+    }) as never
+
+  const run = async (reports: unknown[], args: string[]) => {
+    const lines: string[] = []
+    const code = await commandExecutions(env, { log: (line) => lines.push(line) }, args, apiFor(reports))
+    return { code, lines }
+  }
+
+  it("prints the body, this execution's checks and the changed files", async () => {
+    const { code, lines } = await run([report], ['report', 'agex_1'])
+    expect(code).toBe(0)
+    expect(lines).toContain('Result: passed (final)')
+    expect(lines).toContain(report.bodyMarkdown)
+    expect(lines).toContain('  passed unit: vitest run')
+    expect(lines.join('\n')).not.toContain('other')
+    expect(lines).toContain('  cli/src/a.ts')
+
+    const json = await run([report], ['report', 'agex_1', '--json'])
+    expect(JSON.parse(json.lines[0]!)).toMatchObject({
+      report: { title: 'Heartbeat fixed' },
+      checks: [{ name: 'unit' }],
+      changedPaths: ['cli/src/a.ts'],
+    })
+  })
+
+  it('exits with 1 when there is no report', async () => {
+    expect(await run([], ['report', 'agex_1'])).toEqual({
+      code: 1,
+      lines: ['Execution agex_1 has no report.'],
+    })
+  })
+})

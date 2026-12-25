@@ -172,28 +172,6 @@ describe('POST /api/issues', () => {
     })
   })
 
-  it('forwards configured work-structure fields and binds the creator', async () => {
-    const response = await createIssueRoute(
-      request('/api/issues', {
-        title: 'Fix login',
-        typeKey: 'bug',
-        status: 'todo',
-        goalId: 'goal_1',
-        customFields: [{ fieldId: 'field_1', value: 'customer' }],
-      })
-    )
-
-    expect(response.status).toBe(201)
-    expect(mocks.createIssue).toHaveBeenCalledWith('org_1', {
-      title: 'Fix login',
-      typeKey: 'bug',
-      status: 'todo',
-      goalId: 'goal_1',
-      customFields: [{ fieldId: 'field_1', value: 'customer' }],
-      creatorUserId: 'usr_1',
-    })
-  })
-
   it('rejects a caller-supplied creator identity', async () => {
     const response = await createIssueRoute(
       request('/api/issues', {

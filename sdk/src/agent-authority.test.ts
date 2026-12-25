@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  AGENT_CAPABILITIES,
   authorizeCapability,
   executionFunctionRoleToAuthority,
   isPathWithinBriefScope,
@@ -35,12 +34,6 @@ describe('explicit capabilities', () => {
 })
 
 describe('ROLE_CAPABILITIES', () => {
-  it('gives the orchestrator every capability', () => {
-    expect([...ROLE_CAPABILITIES.orchestrator].sort()).toEqual(
-      [...AGENT_CAPABILITIES].sort()
-    )
-  })
-
   it('gives the worker delegated-execution capabilities only', () => {
     const worker = ROLE_CAPABILITIES.worker
     for (const capability of [

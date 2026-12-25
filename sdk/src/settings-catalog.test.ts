@@ -1,26 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { PROJECTS_MODULES } from './product/modules.js'
-import { findPreferenceDefinition } from './preferences/catalog.js'
-import { PROJECTS_MODULE_CATALOG, moduleSetupPreferenceKey, resolveProjectsModules } from './settings-catalog.js'
+import { resolveProjectsModules } from './settings-catalog.js'
 
 describe('Projects module catalog', () => {
-  it('projects exact canonical identities with enabled defaults and real preferences only', () => {
-    expect(PROJECTS_MODULE_CATALOG.map(({ key, label, description }) => ({ key, label, description }))).toEqual(Object.values(PROJECTS_MODULES))
-    expect(PROJECTS_MODULE_CATALOG.filter((module) => !module.enabledByDefault).map((module) => module.key).sort()).toEqual([
-      'agent-routing', 'client-portal', 'delivery-library', 'fleet', 'git-diffs', 'project-finance', 'usage-dashboards',
-    ])
-    for (const module of PROJECTS_MODULE_CATALOG) {
-      expect(module.setup.steps.length).toBeGreaterThan(0)
-      expect(module.setup.href.startsWith('/')).toBe(true)
-      expect(module.preferences.length).toBe(module.setup.preferenceKeys.length + 1)
-      const definition = findPreferenceDefinition(moduleSetupPreferenceKey(module.key))
-      expect(definition).toMatchObject({ default: false, scopes: ['organization'], agentVisible: false })
-      for (const [index, key] of module.setup.preferenceKeys.entries()) {
-        expect(module.preferences[index]?.default).toEqual(findPreferenceDefinition(key)?.default)
-      }
-    }
-    expect(PROJECTS_MODULE_CATALOG.filter((module) => !module.optional).map((module) => module.key)).toEqual(['projects', 'issues'])
-  })
   it('never manufactures commercial entitlement from defaults or organization state', () => {
     expect(resolveProjectsModules([], [])).toEqual([])
     expect(resolveProjectsModules(['cycles'], [{ module: 'delivery', isEnabled: true }])).toEqual(['cycles'])

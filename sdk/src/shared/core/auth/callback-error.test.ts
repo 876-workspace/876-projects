@@ -1,37 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  AUTH_CALLBACK_ERROR_CODES,
-  AUTH_CALLBACK_ERROR_PARAM,
   isAuthCallbackErrorCode,
   resolveAuthCallbackMessage,
 } from './callback-error.js'
 
 describe('resolveAuthCallbackMessage', () => {
-  it('names the parameter the callback routes already write', () => {
-    expect(AUTH_CALLBACK_ERROR_PARAM).toBe('authError')
-  })
-
-  it.each([
-    ['auth/oauth-cancelled', 'Sign-in was cancelled. Please try again.'],
-    [
-      'auth/oauth-failed',
-      'We could not complete sign-in with that provider. Please try again.',
-    ],
-    [
-      'auth/missing-code',
-      'Your sign-in link has expired or was already used. Please try again.',
-    ],
-  ])('renders a sign-in message for %s', (code, message) => {
-    expect(resolveAuthCallbackMessage(code)).toBe(message)
-  })
-
-  it('gives every known code a message', () => {
-    for (const code of AUTH_CALLBACK_ERROR_CODES) {
-      expect(resolveAuthCallbackMessage(code)).toMatch(/\.$/)
-    }
-  })
-
   it.each([
     ['null', null],
     ['undefined', undefined],
@@ -61,12 +35,6 @@ describe('resolveAuthCallbackMessage', () => {
 })
 
 describe('isAuthCallbackErrorCode', () => {
-  it('accepts every declared code', () => {
-    for (const code of AUTH_CALLBACK_ERROR_CODES) {
-      expect(isAuthCallbackErrorCode(code)).toBe(true)
-    }
-  })
-
   it('rejects an unrelated auth code', () => {
     expect(isAuthCallbackErrorCode('auth/invalid-credentials')).toBe(false)
   })

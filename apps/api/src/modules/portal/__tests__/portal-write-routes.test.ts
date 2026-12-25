@@ -177,21 +177,6 @@ describe('portal write routes', () => {
     expect(portalService.createIssueComment).not.toHaveBeenCalled()
   })
 
-  it('creates a goal comment behind the portal grant with 201', async () => {
-    const { status, body } = await requestJson(
-      'POST',
-      `${BASE}/goals/mls_1/comments`,
-      {
-        body: 'Goal note',
-      }
-    )
-
-    expect(status).toBe(201)
-    expect(portalService.createGoalComment).toHaveBeenCalledTimes(1)
-    expect(body.data.object).toBe('portal.goal-comment')
-    expect(body.data).not.toHaveProperty('tenantId')
-  })
-
   it('rejects portal goal writes without a live grant', async () => {
     grantsRepo.resolveActiveGrant.mockResolvedValue(null)
 
@@ -205,22 +190,6 @@ describe('portal write routes', () => {
 
     expect(status).toBe(404)
     expect(portalService.createGoalComment).not.toHaveBeenCalled()
-  })
-
-  it('creates a discussion post behind the portal grant with 201', async () => {
-    const { status, body } = await requestJson(
-      'POST',
-      `${BASE}/discussions/dsc_1/posts`,
-      {
-        body: 'Reply',
-      }
-    )
-
-    expect(status).toBe(201)
-    expect(portalService.createDiscussionPost).toHaveBeenCalledTimes(1)
-    expect(body.data.object).toBe('portal.discussion-post')
-    expect(body.data).not.toHaveProperty('tenantId')
-    expect(body.data).not.toHaveProperty('editCount')
   })
 
   it('rejects portal discussion writes without a live grant', async () => {

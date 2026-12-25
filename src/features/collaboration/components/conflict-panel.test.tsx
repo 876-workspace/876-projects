@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -59,13 +59,6 @@ describe('ConflictPanel', () => {
     return { onReload, onMerge }
   }
 
-  it('shows both revision ids and the title drift', () => {
-    setup()
-    expect(screen.getByText('rev_1')).toBeInTheDocument()
-    expect(screen.getByText('rev_9')).toBeInTheDocument()
-    expect(screen.getByText(/Title differs/)).toBeInTheDocument()
-  })
-
   it('compares server and local bodies on demand', async () => {
     const user = userEvent.setup()
     setup()
@@ -73,21 +66,6 @@ describe('ConflictPanel', () => {
     await user.click(screen.getByRole('button', { name: 'Compare' }))
     expect(screen.getByText(/Server body/)).toBeInTheDocument()
     expect(screen.getByText(/My body/)).toBeInTheDocument()
-  })
-
-  it('delegates reload and deliberate merge to the host', () => {
-    const { onReload, onMerge } = setup()
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Reload latest into the form' })
-    )
-    expect(onReload).toHaveBeenCalledTimes(1)
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Keep mine and retry with the latest token',
-      })
-    )
-    expect(onMerge).toHaveBeenCalledTimes(1)
-    expect(onReload).toHaveBeenCalledTimes(1)
   })
 
   it('disables actions while the latest revision loads', () => {

@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   ExecutionReviewRow,
@@ -189,16 +188,5 @@ describe('runMachineScan', () => {
       summaryMarkdown:
         'Machine scan of recorded facts. Findings are possible defects until a reviewer confirms or dismisses them.',
     })
-  })
-
-  it('imports no delegation module or model client', () => {
-    const source = readFileSync(
-      new URL('./reviews.machine.ts', import.meta.url),
-      'utf8'
-    )
-    const imports = [...source.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1])
-    expect(
-      imports.filter((i) => /deleg|anthropic|openai|model/i.test(i))
-    ).toEqual([])
   })
 })

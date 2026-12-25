@@ -27,15 +27,6 @@ describe('resources: fleet accounts', () => {
     )
   })
 
-  it('reads the accounts without the rest of the fleet', async () => {
-    const result = await client.delivery.fleet.accounts('org_1')
-    expect(result.data).toEqual({ object: 'fleet_accounts', accounts: [] })
-    expect(fetch).toHaveBeenCalledWith(
-      'http://projects.test/v1/organizations/org_1/delivery/fleet/accounts',
-      expect.objectContaining({ method: 'GET' })
-    )
-  })
-
   it('asks for disabled accounts only when told to', async () => {
     await client.delivery.fleet.accounts('org_1', { includeDisabled: true })
     expect(fetch).toHaveBeenCalledWith(

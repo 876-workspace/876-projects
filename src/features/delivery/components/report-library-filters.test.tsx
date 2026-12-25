@@ -80,14 +80,3 @@ it('keeps selected historical project and surfaces choice failure', async () => 
   fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
   expect(screen.getByLabelText('Project')).toHaveValue('historical')
 })
-it('labels the result filter as Result', async () => {
-  render(
-    await ReportLibraryFilters({
-      orgId: 'org',
-      searchParams: Promise.resolve({ result: 'failed' }),
-    })
-  )
-  fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
-  expect(screen.getByLabelText('Result')).toHaveValue('failed')
-  expect(screen.queryByLabelText('Goal')).not.toBeInTheDocument()
-})

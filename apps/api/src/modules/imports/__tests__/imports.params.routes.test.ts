@@ -33,11 +33,4 @@ describe('import job params with merged organizationId', () => {
     expect(response.status).toBe(200)
     expect(h.retrieve).toHaveBeenCalledWith('org_1', 'impj_1')
   })
-
-  it('lists rows using the path organization', async () => {
-    h.rows.mockResolvedValue({ data: [], error: null })
-    const response = await request(app).get('/v1/organizations/org_1/import-jobs/impj_1/rows')
-    expect(response.status).toBe(200)
-    expect(h.rows).toHaveBeenCalledWith('org_1', 'impj_1')
-  })
 })

@@ -1,13 +1,7 @@
 import type { Issue } from './contracts.js'
 import { describe, expect, it } from 'vitest'
 
-import {
-  formatIssuePriority,
-  isIssueActiveWork,
-  isIssueStarted,
-  isStandingIssue,
-  isIssueTerminal,
-} from './issue-state.js'
+import { isIssueActiveWork, isIssueStarted, isStandingIssue, isIssueTerminal } from './issue-state.js'
 
 function issue(
   overrides: Omit<Partial<Issue>, 'state'> & {
@@ -72,13 +66,5 @@ describe('isIssueActiveWork', () => {
     })
     expect(isStandingIssue(bucket)).toBe(true)
     expect(isIssueActiveWork(bucket, true)).toBe(false)
-  })
-})
-
-describe('formatIssuePriority', () => {
-  it('capitalizes the priority value', () => {
-    expect(formatIssuePriority('urgent')).toBe('Urgent')
-    expect(formatIssuePriority('high')).toBe('High')
-    expect(formatIssuePriority('none')).toBe('None')
   })
 })

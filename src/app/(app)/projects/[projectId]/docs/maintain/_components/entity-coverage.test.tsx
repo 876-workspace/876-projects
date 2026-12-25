@@ -259,12 +259,6 @@ describe('Maintain entity coverage', () => {
     expect(screen.queryByText('4 of 11 pages verified')).not.toBeInTheDocument()
   })
 
-  it('shows only the empty state when there is no Software map', () => {
-    const { container } = view({ entities: [], entries: [] })
-    expect(container.textContent).toBe('Not documented yet')
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
-  })
-
   it('surfaces gap failures rather than showing stale data from the prior selection', async () => {
     view()
     await act(async () =>

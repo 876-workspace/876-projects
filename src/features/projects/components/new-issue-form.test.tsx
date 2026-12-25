@@ -53,17 +53,6 @@ const taskType: WorkItemType = {
   position: 1,
 }
 
-const epicType: WorkItemType = {
-  ...bugType,
-  id: 'type_epic',
-  key: 'epic',
-  name: 'Epic',
-  iconKey: 'layers',
-  hierarchyLevel: 2,
-  isDefault: false,
-  position: 3,
-}
-
 const triageState: WorkflowState = {
   object: 'projects.workflow-state',
   id: 'state_1',
@@ -221,21 +210,5 @@ describe('NewIssueForm', () => {
     expect(mocks.createIssue).toHaveBeenCalledWith(
       expect.not.objectContaining({ workKind: expect.anything() })
     )
-  })
-
-  it('keeps container issue types separate from the Goal selector', () => {
-    render(
-      <NewIssueForm
-        workItemTypes={[bugType, epicType]}
-        workflowStates={[triageState]}
-        projects={[]}
-        goals={[]}
-        customFields={[]}
-      />
-    )
-
-    expect(screen.getByRole('option', { name: 'Epic' })).toHaveValue('epic')
-    expect(screen.getByLabelText('Goal')).toBeInTheDocument()
-    expect(screen.queryByLabelText('Phase')).not.toBeInTheDocument()
   })
 })

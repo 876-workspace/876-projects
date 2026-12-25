@@ -2,7 +2,7 @@ import { BRIEF_ENV, PARENT_SESSION_ENV } from '@876/projects/agent-lineage'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
 import {
-  buildWorkerPreamble,
+  buildLaunchPreamble,
   type WorkerPreambleParams,
 } from './daemon/launch/worker-prompt.js'
 import {
@@ -48,6 +48,8 @@ export type NativeWorkerCommandInput = {
   brief: WorkerPreambleParams['brief']
   cwd: string
   continuationNote?: string | null
+  /** The launch's role; decides the instructions. */
+  role?: string | null
   parentExecutionId: string
   taskId: string
   /** What the caller asked for. */
@@ -90,6 +92,7 @@ export async function buildNativeWorkerCommand(
       target: { ...requested, ...(harness ? { harness } : {}) },
       accounts: await readAccountsConfig(input.env.homeDir),
       availableHarnesses,
+      homeDir: input.env.homeDir,
     })
     for (const warning of resolved.warnings) input.onWarning?.(warning)
     route = resolved.route
@@ -120,7 +123,8 @@ export async function buildNativeWorkerCommand(
       access:
         access === 'standard' ? 'standard' : headlessAccessFor(route.harness),
     },
-    buildWorkerPreamble({
+    buildLaunchPreamble({
+      role: input.role,
       brief: input.brief,
       cwd: input.cwd,
       continuationNote: input.continuationNote,

@@ -47,7 +47,10 @@ export type DelegationTarget = z.infer<typeof delegationTargetSchema>
 
 export const createDelegationInputSchema = z
   .strictObject({
-    parentExecutionId: z.string().trim().min(1),
+    /** The launcher. With `independent` it is recorded, never made the parent. */
+    parentExecutionId: z.string().trim().min(1).optional(),
+    /** Launch a top-level orchestrator on a Brief, Issue or Run of its own. */
+    independent: z.boolean().optional(),
     task: z.string().trim().min(1).max(100000).optional(),
     briefId: z.string().trim().min(1).optional(),
     title: z.string().trim().min(1).max(300).optional(),

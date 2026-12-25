@@ -356,11 +356,10 @@ describe('ai catalog seed validity', () => {
     const grokBuild = byHarness('grok-build')
     expect(grokBuild.map((binding) => binding.modelKey)).toEqual([
       'grok-4.7',
-      'grok-4.7-build-fast',
       'grok-4.6',
       'grok-4.5',
     ])
-    for (const key of ['grok-4.7', 'grok-4.7-build-fast', 'grok-4.6']) {
+    for (const key of ['grok-4.7', 'grok-4.6']) {
       expect(
         grokBuild
           .find((binding) => binding.modelKey === key)

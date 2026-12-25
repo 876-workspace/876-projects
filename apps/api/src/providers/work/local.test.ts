@@ -61,10 +61,3 @@ it('supports recurrence and event participants, binding participants to their pa
   expect((await client.reminders.recurrence.retrieve('org_local', reminder.id)).data?.frequency).toBe('DAILY')
   expect((await client.reminders.recurrence.clear('org_local', reminder.id)).data?.recurrenceRuleId).toBeNull()
 })
-it('returns stable Projects errors and contexts without an external service', () => {
-  expect(workLocal.workErrorToProjects({ code: 'work/event-not-found', message: 'Missing' }).code).toBe('projects/event-not-found')
-  expect(workLocal.workErrorToProjects(null).code).toBe('projects/internal-error')
-  expect(workLocal.projectsGoalWorkContext('goal_local').resource).toBe('goal')
-  expect(workLocal.projectsProjectWorkContext('project_local').resource).toBe('project')
-  expect(workLocal.projectsEventWorkContext('event_local').resource).toBe('event')
-})

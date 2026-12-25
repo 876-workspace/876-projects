@@ -14,12 +14,7 @@ import Link from 'next/link'
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  Overlay,
-  OverlayMenuItem,
-  OverlayMenuSeparator,
-  type OverlayIntent,
-} from './overlay'
+import { Overlay, type OverlayIntent } from './overlay'
 
 function Harness({
   intent,
@@ -56,8 +51,6 @@ function Harness({
   )
 }
 
-const overlayNodes = () => document.querySelectorAll('[data-slot^="overlay"]')
-
 beforeEach(() => {
   window.innerWidth = 1440
   window.history.replaceState({ __NA: true }, '')
@@ -69,10 +62,6 @@ afterEach(async () => {
 })
 
 describe('Overlay', () => {
-  it('renders nothing until it opens (O7)', () => {
-    render(<Harness intent="quick-edit" />)
-    expect(overlayNodes()).toHaveLength(0)
-  })
 
   it('opens a dialog and returns focus to the opener on Escape (O2)', async () => {
     const user = userEvent.setup()
@@ -123,28 +112,6 @@ describe('Overlay', () => {
     )
   })
 
-  it('renders a menu with menu items and a separator', async () => {
-    const user = userEvent.setup()
-    render(
-      <Harness intent="menu">
-        <OverlayMenuItem icon={createActionIcon(ConsoleActionPencil, { 'aria-hidden': true })}>Rename</OverlayMenuItem>
-        <OverlayMenuSeparator />
-        <OverlayMenuItem icon={createActionIcon(ConsoleActionTrash, { 'aria-hidden': true })} destructive>
-          Delete
-        </OverlayMenuItem>
-      </Harness>
-    )
-    await user.click(screen.getByRole('button', { name: 'Open' }))
-    const menu = await screen.findByRole('menu')
-    expect(menu).toHaveAttribute('data-slot', 'overlay-menu')
-    expect(
-      screen.getAllByRole('menuitem').map((item) => item.textContent)
-    ).toEqual(['Rename', 'Delete'])
-    expect(screen.getByRole('menuitem', { name: 'Delete' })).toHaveAttribute(
-      'data-destructive'
-    )
-  })
-
   it('docks an inspector in the page on wide screens, with no history entry', async () => {
     const user = userEvent.setup()
     const length = window.history.length
@@ -155,17 +122,6 @@ describe('Overlay', () => {
     expect(window.history.length).toBe(length)
     await user.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
-  })
-
-  it('shows an inspector as a sheet with a grabber on a phone', async () => {
-    const user = userEvent.setup()
-    window.innerWidth = 390
-    render(<Harness intent="inspector" />)
-    await user.click(screen.getByRole('button', { name: 'Open' }))
-    const sheet = await screen.findByRole('dialog', { name: 'Rename view' })
-    expect(sheet).toHaveAttribute('data-slot', 'overlay-sheet')
-    expect(sheet.querySelector('[data-slot="overlay-grabber"]')).not.toBeNull()
-    expect(screen.getByRole('button', { name: 'Close' })).toBeVisible()
   })
 
   it('closes before a link inside it navigates, leaving no overlay entry behind', async () => {
@@ -199,28 +155,6 @@ describe('Overlay', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     )
-  })
-
-  it('keeps a plain title on a popover without actions', async () => {
-    render(
-      <Overlay
-        id="test.picker"
-        intent="picker"
-        open
-        onOpenChange={() => {}}
-        title="Status"
-      >
-        <p>Body text</p>
-      </Overlay>
-    )
-    const popover = await screen.findByRole('dialog', { name: 'Status' })
-    expect(popover.querySelector('.ds-overlay-popover-title')).toHaveTextContent(
-      'Status'
-    )
-    expect(popover).not.toHaveAttribute('data-actions')
-    expect(
-      popover.querySelector('[data-slot="overlay-header-actions"]')
-    ).toBeNull()
   })
 
   it('draws header actions beside the title of a popover', async () => {

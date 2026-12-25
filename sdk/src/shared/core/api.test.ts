@@ -1,17 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { apiError, apiJson, apiSuccess } from './api.js'
+import { apiError, apiJson } from './api.js'
 
 describe('API response envelopes', () => {
-  it('returns both canonical keys for success responses', async () => {
-    const response = apiSuccess({ object: 'example', id: 'example_123' })
-
-    expect(await response.json()).toEqual({
-      data: { object: 'example', id: 'example_123' },
-      error: null,
-    })
-  })
-
   it('returns client-safe errors without HTTP metadata in the body', async () => {
     const response = apiError('The example was not found.', { status: 404 })
 

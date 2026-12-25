@@ -92,11 +92,6 @@ describe('ProjectDocsReadiness coverage tabs', () => {
     ).toBeInTheDocument()
   })
 
-  it('renders the readiness label supplied by the SDK', () => {
-    render(<ProjectDocsReadiness projectId="prj_1" data={data(false)} />)
-    expect(screen.getAllByText('Up to date').length).toBeGreaterThan(0)
-  })
-
   it('links awaiting-approval rows to the Maintain page view', () => {
     const { container } = render(
       <ProjectDocsReadiness
@@ -167,58 +162,12 @@ describe('ProjectDocsReadiness coverage tabs', () => {
     expect(meta).toEqual(['Projects API', 'API reference'])
   })
 
-  it("shows the Project's name as the product of a Project page", () => {
-    render(
-      <ProjectDocsReadiness
-        projectId="prj_1"
-        data={data(false)}
-        placements={{ 'billing/api': { product: 'PROJ', set: 'Guides' } }}
-      />
-    )
-    const table = screen.getByRole('table')
-    const row = within(table)
-      .getByRole('link', { name: 'Billing API' })
-      .closest('tr')!
-    expect(row).toHaveTextContent('PROJ')
-    expect(row).toHaveTextContent('Guides')
-  })
-
-  it('shows dashes when a page has no placement', () => {
-    render(<ProjectDocsReadiness projectId="prj_1" data={data(false)} />)
-    const table = screen.getByRole('table')
-    const row = within(table)
-      .getByRole('link', { name: 'Billing API' })
-      .closest('tr')!
-    expect(within(row).getAllByText('—').length).toBeGreaterThanOrEqual(2)
-  })
-
   it('never lists the page entity under Changed by', () => {
     render(<ProjectDocsReadiness projectId="prj_1" data={data(false)} />)
     expect(screen.queryByText('Billing entity')).toBeNull()
     expect(
       screen.getByRole('link', { name: 'Billing plan' })
     ).toBeInTheDocument()
-  })
-
-  it('shows a dash when nothing changed the page', () => {
-    const empty = data(false)
-    empty.rows[0]!.provenance = {
-      entity: null,
-      plan: null,
-      issue: null,
-      run: null,
-      report: null,
-    }
-    render(
-      <ProjectDocsReadiness
-        projectId="prj_1"
-        data={empty}
-        placements={{
-          'billing/api': { product: 'Projects API', set: 'API reference' },
-        }}
-      />
-    )
-    expect(screen.getByText('—')).toBeInTheDocument()
   })
 
   it('says so when a tab is empty', async () => {

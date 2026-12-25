@@ -1447,6 +1447,7 @@ export async function executionBoard(
       select: {
         id: true,
         parentExecutionId: true,
+        launchedByExecutionId: true,
         runId: true,
         assignedIssueId: true,
         harnessKey: true,
@@ -1573,6 +1574,8 @@ export async function executionBoard(
         for (const request of requests) {
           if (!(HOLDING_STATES as readonly string[]).includes(request.state))
             continue
+          // An independent orchestrator's own request is not one of its workers.
+          if (request.orchestratorId === request.key) continue
           const set =
             runningWorkerIdsByOrch.get(request.orchestratorId) ??
             new Set<string>()
@@ -1713,7 +1716,9 @@ export async function executionBoard(
             executionId: exec.id,
             ...(exec.parentExecutionId
               ? { parentExecutionId: exec.parentExecutionId }
-              : {}),
+              : exec.launchedByExecutionId
+                ? { launchedByExecutionId: exec.launchedByExecutionId }
+                : {}),
             runId: exec.runId,
             issueId,
             issueIdentifier,
@@ -1744,6 +1749,7 @@ export async function executionBoard(
       issue: { select: { identifier: true, creatorActorId: true } },
       execution: {
         select: {
+          launchedByExecutionId: true,
           startedAt: true,
           createdAt: true,
           lastServerActivityAt: true,
@@ -1795,6 +1801,9 @@ export async function executionBoard(
           ? null
           : claim.issue.identifier,
       executionId: claim.executionId,
+      ...(execution.launchedByExecutionId
+        ? { launchedByExecutionId: execution.launchedByExecutionId }
+        : {}),
       ownerUserId: claim.ownerUserId,
       ownerName: claim.ownerName,
       state: state === 'active' ? 'running' : state,

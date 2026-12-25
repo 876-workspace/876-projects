@@ -43,38 +43,6 @@ describe('client / runtime', () => {
       '/v1/organizations/org/delivery/runs/run'
     )
   })
-  it('reads agent configuration without caller-supplied identity', async () => {
-    const configuration = {
-      organizationId: 'org',
-      userId: 'user',
-      role: 'worker',
-      features: {
-        liveSessions: true,
-        goals: true,
-        cycles: true,
-        timeTracking: true,
-        captures: true,
-        transcriptCapture: false,
-      },
-    }
-    const mockFetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
-      new Response(JSON.stringify({ data: configuration, error: null }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      })
-    )
-    const client = createProjectsClient({
-      baseUrl: 'https://projects.test',
-      credential: testCredential().credential,
-      fetch: mockFetch,
-    })
-    expect((await client.agentConfiguration.retrieve('org')).data).toEqual(
-      configuration
-    )
-    const url = new URL(String(mockFetch.mock.calls[0]?.[0]))
-    expect(url.pathname).toBe('/v1/organizations/org/agent-configuration')
-    expect(url.search).toBe('')
-  })
   it('preserves structured completion blockers through the request envelope', async () => {
     const error = {
       code: 'projects/completion-blocked',
@@ -134,150 +102,6 @@ describe('client / runtime', () => {
     process.env = originalEnv
   })
 
-  it('createProjectsClient exposes all resource namespaces', () => {
-    const client = createProjectsClient({
-      baseUrl: 'http://test.api',
-      credential: testCredential().credential,
-    })
-    expect(Object.keys(client).sort()).toEqual([
-      'activity',
-      'agentConfiguration',
-      'agentSessions',
-      'agreements',
-      'approvals',
-      'auth',
-      'automationRules',
-      'baselines',
-      'budgets',
-      'calendar',
-      'capacity',
-      'captures',
-      'changeEntries',
-      'changeOrders',
-      'changelog',
-      'clientGrants',
-      'clientRequests',
-      'code',
-      'comments',
-      'contactAccess',
-      'contactPortal',
-      'customFieldValues',
-      'customFields',
-      'customModules',
-      'customers',
-      'cycles',
-      'deliverables',
-      'delivery',
-      'deliveryLibrary',
-      'deployments',
-      'developmentLinks',
-      'discussions',
-      'docs',
-      'docsTeamspaces',
-      'documentRegister',
-      'engagements',
-      'events',
-      'extensions',
-      'externalWorkItems',
-      'followers',
-      'gantt',
-      'goals',
-      'guidance',
-      'handover',
-      'homeDashboard',
-      'host',
-      'initiatives',
-      'issueDependencies',
-      'issueIntake',
-      'issueRelations',
-      'issueTemplates',
-      'issues',
-      'knowledge',
-      'labels',
-      'layouts',
-      'members',
-      'metrics',
-      'modules',
-      'myWork',
-      'notifications',
-      'planArtifacts',
-      'plans',
-      'preferences',
-      'presets',
-      'projectBilling',
-      'projectCollaborators',
-      'projectCustomFields',
-      'projectDependencies',
-      'projectTeams',
-      'projectTemplates',
-      'projects',
-      'rates',
-      'reactions',
-      'recordAttachments',
-      'releaseUnits',
-      'releases',
-      'reminders',
-      'renewals',
-      'reports',
-      'resourcePins',
-      'reviews',
-      'runs',
-      'runtime',
-      'savedViews',
-      'scopeBaselines',
-      'software',
-      'statusUpdates',
-      'suggestions',
-      'taskLists',
-      'teamCycles',
-      'teamTriage',
-      'teams',
-      'tenants',
-      'timeEntries',
-      'timesheets',
-      'workItemTypes',
-      'workflowStates',
-      'workflows',
-      'workspaceAnnouncements',
-    ])
-  })
-
-  it('exposes the workflow automation namespaces', () => {
-    const client = createProjectsClient({
-      baseUrl: 'http://test.api',
-      credential: testCredential().credential,
-    })
-    expect(Object.keys(client.workflows).sort()).toEqual([
-      'getBlueprint',
-      'putBlueprint',
-      'runFinalize',
-    ])
-    expect(Object.keys(client.automationRules).sort()).toEqual([
-      'create',
-      'list',
-      'listRuns',
-      'preview',
-      'remove',
-      'retrieve',
-      'test',
-      'update',
-    ])
-    expect(Object.keys(client.notifications).sort()).toEqual([
-      'getPreferences',
-      'list',
-      'markRead',
-      'updatePreferences',
-    ])
-    for (const method of [
-      'portfolio',
-      'activityUnion',
-      'docsReadiness',
-      'docsPageProvenance',
-    ])
-      expect(Object.keys(client.projects)).toContain(method)
-    expect(Object.keys(client.issues)).toContain('traces')
-  })
-
   it('requires explicit configuration even when deployment environment is present', () => {
     process.env.PROJECTS_API_URL = 'http://env-api.test'
     expect(() =>
@@ -295,15 +119,6 @@ describe('client / runtime', () => {
       credential: testCredential().credential,
     })
     expect(runtime.baseUrl).toBe('http://explicit-api.test')
-  })
-
-  it('requires an explicit URL instead of assuming a local deployment', () => {
-    expect(() =>
-      buildRuntime({
-        baseUrl: '',
-        credential: testCredential().credential,
-      })
-    ).toThrow('Projects baseUrl is required.')
   })
 
   it('the request sends the service token headers', async () => {

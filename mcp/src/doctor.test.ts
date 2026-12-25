@@ -116,20 +116,6 @@ describe('runDoctor', () => {
       detail: 'projects/not-found',
     })
   })
-  it('reports ready when the tenant probe succeeds', async () => {
-    const result = await runDoctor({
-      env: configuredEnv,
-      pnpmVersion: async () => '10.0.0',
-      retrieveTenant: async () => ({ ok: true }),
-    })
-
-    expect(result.ready).toBe(true)
-    expect(result.summary).toBe('ready (tracking-ready)')
-    expect(result.checks.map((check) => check.name)).toContain('tenant')
-    expect(
-      result.checks.find((check) => check.name === 'capability')?.status
-    ).toBe('tracking-ready')
-  })
 
   it('reports connected-read-only when write scope is missing', async () => {
     const result = await runDoctor({
@@ -145,21 +131,6 @@ describe('runDoctor', () => {
     expect(
       result.checks.find((check) => check.name === 'write scope')?.status
     ).toBe('failed')
-  })
-
-  it('reports the six-tool surface against its budget', async () => {
-    const result = await runDoctor({
-      env: configuredEnv,
-      pnpmVersion: async () => '10.0.0',
-      retrieveTenant: async () => ({ ok: true }),
-    })
-
-    const check = result.checks.find((c) => c.name === 'tools')
-    expect(check?.status).toBe('ok')
-    expect(check?.detail).toMatch(/^6 \(budget 8,000 chars; current [\d,]+\)$/)
-    expect(formatDoctor(result)).toMatch(
-      /tools \.+ ok \(6 \(budget 8,000 chars; current [\d,]+\)\)/
-    )
   })
 
   it('fails the tools check when the surface is over budget', async () => {

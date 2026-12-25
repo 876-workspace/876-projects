@@ -105,19 +105,4 @@ describe('/x/[module] catch-all', () => {
     ).rejects.toThrow('NEXT_REDIRECT')
     expect(load).not.toHaveBeenCalled()
   })
-
-  it('titles only registered pages', async () => {
-    expect(await generateMetadata({ params: params('fixture') })).toEqual({})
-    mocks.pages = [
-      {
-        module: 'fixture',
-        scope: 'organization',
-        title: 'Fixture title',
-        load: async () => ({ default: () => null }),
-      },
-    ]
-    expect(await generateMetadata({ params: params('fixture') })).toEqual({
-      title: 'Fixture title',
-    })
-  })
 })

@@ -10,7 +10,7 @@ import {
   requireInternalKeyOrSession,
 } from '../../http/session-auth.js'
 import { resolveTenant } from '../tenants/index.js'
-import { retrieveIssueTemplate } from '../templates/templates.repository.js'
+import { retrieveIssueTemplate } from '../templates/issue-template.reads.js'
 import {
   canBulkEditIssue,
   resolveIssueTeamIdentity,

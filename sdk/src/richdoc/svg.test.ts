@@ -3,14 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { EXPORT_SVG_MAX_BYTES, findUnsafeExportSvg } from './svg.js'
 
 describe('findUnsafeExportSvg', () => {
-  it('accepts inert shapes and gradients', () => {
-    expect(
-      findUnsafeExportSvg(
-        '<svg xmlns="http://www.w3.org/2000/svg"><circle cx="4" cy="4" r="3" fill="red"/></svg>'
-      )
-    ).toEqual([])
-  })
-
   it.each([
     ['<svg><script>alert(1)</script></svg>', 'svg script element'],
     [

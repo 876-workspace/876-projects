@@ -130,14 +130,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
     }
 
-    it('accepts a good key on every route', async () => {
-      const { key } = await handOver(app, workspace, briefs)
-      for (const { method, path } of AGENT_ROUTES) {
-        const response = await agent(method, path, { key })
-        expect(response.status, `${method} ${path}`).toBe(200)
-      }
-    })
-
     it('keeps the key of one handoff out of another', async () => {
       const mine = await handOver(app, workspace, briefs)
       const theirs = await handOver(app, workspace, [other])

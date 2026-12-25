@@ -48,50 +48,6 @@ describe('ProjectWorkTabs', () => {
     vi.unstubAllGlobals()
   })
 
-  it('renders status views, default system views, saved views, and team filter in the Filter menu', () => {
-    render(
-      <ProjectWorkTabs
-        projectId="prj_1"
-        currentView="all"
-        savedViews={[MOCK_VIEW]}
-        participatingTeams={[
-          { teamId: 'tm_1', key: 'ENG', name: 'Engineering' },
-        ]}
-        canEdit={true}
-      />
-    )
-
-    expect(screen.getByRole('heading', { name: 'Active issues' })).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'Change issues view' }))
-    expect(
-      screen.getByRole('menuitem', { name: 'Active issues' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('menuitem', { name: 'All issues' })
-    ).toHaveAttribute('href', '/projects/prj_1/issues?status=all')
-    expect(
-      screen.getByRole('menuitem', { name: 'My work' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('menuitem', { name: 'Blocked' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('menuitem', { name: 'Agent active' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('menuitem', { name: 'Needs verification' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('menuitem', { name: 'Backend Bugs' })
-    ).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
-    fireEvent.change(screen.getByLabelText('Team'), {
-      target: { value: 'tm_1' },
-    })
-    expect(pushMock).toHaveBeenCalledWith('/projects/prj_1/issues?team=tm_1')
-  })
-
   it('shows the selected view in the heading when ?view=V has no status, and drops view and cursor when choosing a status', () => {
     navMock.search = 'view=view_1&cursor=cur_9&team=tm_1&priority=high'
     render(

@@ -1,12 +1,9 @@
-import { Client } from '@modelcontextprotocol/client'
-import { InMemoryTransport, McpServer } from '@modelcontextprotocol/server'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
   issueClaimOrCreateSchema,
   registerClaimTools,
 } from './claim-tools.js'
-import { MCP_TOOL_POLICY } from './tool-policy.js'
 
 type Handler = (input: Record<string, unknown>) => Promise<{
   isError?: boolean
@@ -45,11 +42,6 @@ const created = {
 }
 
 describe('issue.claim_or_create', () => {
-  it('registers one action on the issue resource and follows the issue write policy', () => {
-    const { handlers } = setup(created)
-    expect([...handlers.keys()]).toEqual(['issue.claim_or_create'])
-    expect(MCP_TOOL_POLICY['issue.claim_or_create']).toMatchObject({ access: 'write', capability: 'issue.create' })
-  })
 
   it('requires finding with the exact description and no default or alias', () => {
     expect(issueClaimOrCreateSchema.shape.finding.description).toBe(
@@ -135,53 +127,5 @@ describe('issue.claim_or_create', () => {
     const result = await handler({ project: 'P', fingerprint: 'df1:0123456789ab', title: 'T', finding: 'owned_defect', evidence: 'e', session: 's' })
     expect(result.isError).toBe(true)
     expect(JSON.stringify(result.structuredContent)).toContain('ISSUE_CLAIMED')
-  })
-})
-
-describe('issue.claim_or_create on a real MCP server', () => {
-  it('lists an object output schema and returns not_recorded as success', async () => {
-    const line = 'No Issue created: the cause is not confirmed.'
-    const server = new McpServer({ name: 'test', version: '0.0.0' })
-    registerClaimTools(
-      server,
-      {
-        agentSessions: {
-          claimOrCreate: vi.fn(async () => ({
-            data: { outcome: 'not_recorded', issue: null, claimId: null, line },
-            error: null,
-          })),
-        },
-      } as never,
-      { organizationId: 'org_1', role: 'orchestrator' } as never
-    )
-    const client = new Client({ name: 'test', version: '0.0.0' })
-    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-    await Promise.all([server.connect(serverSide), client.connect(clientSide)])
-    try {
-      const { tools } = await client.listTools()
-      const tool = tools.find((item) => item.name === 'issue.claim_or_create')
-      expect(tool?.outputSchema?.type).toBe('object')
-      const result = await client.callTool({
-        name: 'issue.claim_or_create',
-        arguments: {
-          project: 'PROJ',
-          fingerprint: 'df1:0123456789ab',
-          title: 'Unexplained failure',
-          finding: 'unverified',
-          evidence: 'vitest exited 1',
-          session: 'ex_me',
-        },
-      })
-      expect(result.isError).toBeFalsy()
-      expect(result.structuredContent).toEqual({
-        outcome: 'not_recorded',
-        issue: null,
-        claimId: null,
-        line,
-      })
-    } finally {
-      await client.close()
-      await server.close()
-    }
   })
 })

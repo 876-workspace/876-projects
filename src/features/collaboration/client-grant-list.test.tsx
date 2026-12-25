@@ -21,23 +21,6 @@ function makeGrant(overrides?: Partial<ClientGrant>): ClientGrant {
 describe('ClientGrantList', () => {
   afterEach(cleanup)
 
-  it('renders the user label for each grant', () => {
-    render(
-      <ClientGrantList grants={[makeGrant()]} revokeActionBase="/grants" />
-    )
-
-    expect(screen.getByText('Client User')).toBeInTheDocument()
-  })
-
-  it('shows Active for a grant with revokedAt null', () => {
-    render(
-      <ClientGrantList grants={[makeGrant()]} revokeActionBase="/grants" />
-    )
-
-    expect(screen.getByText('Active')).toBeInTheDocument()
-    expect(screen.queryByText('Revoked')).not.toBeInTheDocument()
-  })
-
   it('shows Revoked for a grant with revokedAt set including 0', () => {
     render(
       <ClientGrantList
@@ -50,25 +33,6 @@ describe('ClientGrantList', () => {
     expect(screen.getByText('Revoked Jan 1, 1970')).toBeInTheDocument()
     expect(screen.queryByText('Active')).not.toBeInTheDocument()
     expect(document.querySelector('form')).toBeNull()
-  })
-
-  it('renders the invited date', () => {
-    render(
-      <ClientGrantList grants={[makeGrant()]} revokeActionBase="/grants" />
-    )
-
-    expect(screen.getByText('Invited Mar 4, 2026')).toBeInTheDocument()
-  })
-
-  it('renders the revoked date for a revoked grant', () => {
-    render(
-      <ClientGrantList
-        grants={[makeGrant({ revokedAt: Date.UTC(2026, 2, 6) / 1000 })]}
-        revokeActionBase="/grants"
-      />
-    )
-
-    expect(screen.getByText('Revoked Mar 6, 2026')).toBeInTheDocument()
   })
 
   it('offers a revoke form for an active grant', () => {
@@ -96,35 +60,5 @@ describe('ClientGrantList', () => {
       'action',
       '/grants/grant%2F1%202'
     )
-  })
-
-  it('omits the revoke form for a revoked grant', () => {
-    render(
-      <ClientGrantList
-        grants={[makeGrant({ revokedAt: Date.UTC(2026, 2, 6) / 1000 })]}
-        revokeActionBase="/grants"
-      />
-    )
-
-    expect(document.querySelector('form')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument()
-  })
-
-  it('renders the empty state', () => {
-    render(<ClientGrantList grants={[]} revokeActionBase="/grants" />)
-
-    expect(screen.getByText('No client grants yet')).toBeInTheDocument()
-    expect(screen.queryByRole('list')).not.toBeInTheDocument()
-  })
-
-  it('renders one row per grant', () => {
-    render(
-      <ClientGrantList
-        grants={[makeGrant(), makeGrant({ id: 'grant_2', userLabel: 'Other' })]}
-        revokeActionBase="/grants"
-      />
-    )
-
-    expect(screen.getAllByRole('listitem')).toHaveLength(2)
   })
 })

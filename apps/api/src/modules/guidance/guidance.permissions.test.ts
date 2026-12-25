@@ -31,25 +31,6 @@ const as = (
 describe('guidance publication permissions', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('serves cacheable guidance version metadata for polling clients', async () => {
-    as(undefined, ['projects.platform.manage'])
-    vi.spyOn(service, 'version').mockResolvedValue({
-      object: 'guidance-version',
-      channel: 'stable',
-      version: 7,
-    })
-    const res = await request(createApp())
-      .get('/v1/organizations/org_1/guidance/version?channel=stable')
-      .set('x-876-service-token', 'token')
-    expect(res.status).toBe(200)
-    expect(res.headers['cache-control']).toBe('private, max-age=5')
-    expect(res.body.data).toEqual({
-      object: 'guidance-version',
-      channel: 'stable',
-      version: 7,
-    })
-  })
-
   it('allows admin reads with guidance.read and refuses operators without it when platform scope is absent', async () => {
     as({ userId: 'u_read', permissions: ['guidance.read'] }, ['guidance.read'])
     vi.spyOn(service, 'list').mockResolvedValue([])

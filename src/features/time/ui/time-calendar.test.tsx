@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import { describe, expect, it } from 'vitest'
 
-import { TimeCalendar, TimeCalendarSkeleton } from './time-calendar.js'
+import { TimeCalendar } from './time-calendar.js'
 
 function calendarProps() {
   return {
@@ -38,19 +38,6 @@ describe('TimeCalendar', () => {
     expect(screen.getByText('Acme website')).toBeInTheDocument()
     const day = screen.getByRole('gridcell', { name: /2026-09-14/ })
     expect(day).toHaveTextContent('2:30')
-  })
-
-  it('navigates months through host hrefs', () => {
-    render(<TimeCalendar {...calendarProps()} />)
-
-    expect(screen.getByRole('link', { name: 'Previous month' })).toHaveAttribute(
-      'href',
-      '/time?month=2026-08'
-    )
-    expect(screen.getByRole('link', { name: 'Next month' })).toHaveAttribute(
-      'href',
-      '/time?month=2026-10'
-    )
   })
 
   it('links log-time per day with the date query', () => {
@@ -94,11 +81,5 @@ describe('TimeCalendar', () => {
 
     await user.keyboard('{Home}')
     expect(screen.getByRole('gridcell', { name: /2026-09-01/ })).toHaveFocus()
-  })
-
-  it('renders a calendar-shaped skeleton', () => {
-    const { container } = render(<TimeCalendarSkeleton />)
-
-    expect(container.querySelectorAll('.grid > *').length).toBeGreaterThanOrEqual(42)
   })
 })

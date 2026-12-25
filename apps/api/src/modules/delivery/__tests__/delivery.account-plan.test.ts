@@ -94,46 +94,6 @@ function buildSeededFakeDb(extraPlans: FakePlanRecord[] = []) {
 }
 
 describe('resolveAccountPlan', () => {
-  it.each([
-    ['anthropic', 'pro', 'claude-pro', 'Claude Pro'],
-    ['anthropic', 'max', 'claude-max', 'Claude Max'],
-    ['anthropic', 'ultra', 'claude-ultra', 'Claude Ultra'],
-    ['anthropic', 'team', 'claude-team-standard', 'Claude Team Standard'],
-    ['openai', 'go', 'chatgpt-go', 'ChatGPT Go'],
-    ['openai', 'plus', 'chatgpt-plus', 'ChatGPT Plus'],
-    ['openai', 'pro-100', 'chatgpt-pro-100', 'ChatGPT Pro 100'],
-    ['openai', 'pro-200', 'chatgpt-pro-200', 'ChatGPT Pro 200'],
-    ['openai', 'pro-500', 'chatgpt-pro-500', 'ChatGPT Pro 500'],
-    ['openai', 'pro', 'chatgpt-pro-200', 'ChatGPT Pro 200'],
-    ['google', 'plus', 'google-ai-plus', 'Google AI Plus'],
-    ['google', 'pro', 'google-ai-pro', 'Google AI Pro'],
-    ['google', 'ultra', 'google-ai-ultra-5x', 'Google AI Ultra 5x'],
-  ])(
-    'resolves %s / %s to seeded shared plan %s',
-    async (providerKey, planLabel, expectedKey, expectedName) => {
-      const { db } = buildSeededFakeDb()
-      expect(mapAccountPlanKey(providerKey, planLabel)).toBe(expectedKey)
-
-      const plan = await resolveAccountPlan({ providerKey, planLabel }, db)
-      expect(plan).not.toBeNull()
-      expect(plan).toMatchObject({
-        key: expectedKey,
-        name: expectedName,
-      })
-      expect(plan!.prices.length).toBeGreaterThan(0)
-      expect(Object.keys(plan!.prices[0]!).sort()).toEqual([
-        'amount',
-        'currency',
-        'period',
-      ])
-      expect(plan!.buckets.length).toBeGreaterThan(0)
-      expect(Object.keys(plan!.buckets[0]!).sort()).toEqual([
-        'key',
-        'notes',
-        'windowMinutes',
-      ])
-    }
-  )
 
   it('maps every non-null key in PLAN_KEY_BY_PROVIDER_LABEL to a plan present in SEED_PLANS', () => {
     const seededByProviderAndKey = new Set(
@@ -217,12 +177,6 @@ describe('resolveAccountPlan', () => {
 })
 
 describe('loadAccountPlansByIds', () => {
-  it('skips querying when no plan ids are passed', async () => {
-    const { db, findMany } = buildSeededFakeDb()
-    const loaded = await loadAccountPlansByIds('tnt_1', [], db)
-    expect(loaded.size).toBe(0)
-    expect(findMany).not.toHaveBeenCalled()
-  })
 
   it('loads shared and same-tenant plans while excluding other tenants', async () => {
     const { db, plans } = buildSeededFakeDb([

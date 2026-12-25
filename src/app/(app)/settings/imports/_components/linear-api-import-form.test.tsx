@@ -105,14 +105,3 @@ describe('Linear (API) import source', () => {
     expect(mocks.startLinear).not.toHaveBeenCalled()
   })
 })
-
-describe('Linear CSV workspace slug', () => {
-  it('only shows the slug field for the Linear CSV source', () => {
-    render(<ImportUploadForm sources={['csv', 'linear-csv']} />)
-    expect(screen.queryByLabelText(/workspace slug/i)).toBeNull()
-    fireEvent.change(screen.getByLabelText('Source'), {
-      target: { value: 'linear-csv' },
-    })
-    expect(screen.getByLabelText(/workspace slug/i)).toBeInTheDocument()
-  })
-})

@@ -79,7 +79,7 @@ vi.mock('./usage-preflight.js', () => ({
   }),
 }))
 vi.mock('./launch/worker-prompt.js', () => ({
-  buildWorkerPreamble: () => 'Read the Brief.',
+  buildLaunchPreamble: () => 'Read the Brief.',
 }))
 vi.mock('./processes.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./processes.js')>()

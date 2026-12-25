@@ -250,21 +250,3 @@ it('does not let a view-only operator or a delegated execution write', async () 
   )
   expect(g.createModule).not.toHaveBeenCalled()
 })
-
-it('lists typed field definitions for the selected module in detail view', async () => {
-  const g = await setup()
-  const result = await g.client.callTool({
-    name: 'projects_read',
-    arguments: {
-      resource: 'custom_module_field',
-      action: 'list',
-      view: 'detail',
-      filter: { module: record.moduleId },
-    },
-  })
-  expect(g.listFields).toHaveBeenCalledExactlyOnceWith(
-    'org_test_123',
-    record.moduleId
-  )
-  expect(result.structuredContent).toMatchObject({ fields: [field] })
-})

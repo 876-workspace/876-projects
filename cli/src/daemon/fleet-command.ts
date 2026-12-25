@@ -306,7 +306,9 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
     const machine = machineLabel ? `  on ${machineLabel}` : ''
     const parent = orch.parentExecutionId
       ? `  parent ${orch.parentExecutionId}`
-      : ''
+      : orch.launchedByExecutionId
+        ? `  Launched by ${orch.launchedByExecutionId}`
+        : ''
     lines.push(
       `${indent}orchestrator ${issueLabel} ${orch.executionId} ${formatAge(orch.ageSeconds)}  ${workers}${harness}${mem}${owner}${machine}${parent}`
     )
@@ -401,7 +403,7 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
   for (const claim of board.claims ?? []) {
     const holder = claim.ownerName ?? claim.ownerUserId
     lines.push(
-      `claim ${(claim.issueIdentifier ?? 'no Issue yet').padEnd(10)} ${claim.executionId}  ${claim.state} ${formatAge(claim.ageSeconds)}${holder ? `  ${holder}` : ''}`
+      `claim ${(claim.issueIdentifier ?? 'no Issue yet').padEnd(10)} ${claim.executionId}  ${claim.state} ${formatAge(claim.ageSeconds)}${holder ? `  ${holder}` : ''}${claim.launchedByExecutionId ? `  Launched by ${claim.launchedByExecutionId}` : ''}`
     )
   }
   const display = (value: string) => value.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')

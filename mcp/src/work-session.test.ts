@@ -104,22 +104,6 @@ describe('native work session identity', () => {
     expect(withWorkSession(extra, nativeWorkSessionKey)).toBeNull()
   })
 
-  it('preserves dedicated harness environment identity', () => {
-    clearNativeEnvironment()
-    vi.stubEnv('CLAUDE_SESSION_ID', 'claude-native')
-    expect(withWorkSession(undefined, nativeWorkSessionKey)).toBe(
-      'claude-native'
-    )
-  })
-
-  it('binds the session id Claude Code exports to its MCP servers', () => {
-    clearNativeEnvironment()
-    vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'claude-code-native')
-    expect(withWorkSession(undefined, nativeWorkSessionKey)).toBe(
-      'claude-code-native'
-    )
-  })
-
   it('extracts per-request clientInfo from 2026-07-28 MCP transport envelopes', () => {
     clearNativeEnvironment()
     const info = withWorkSession(

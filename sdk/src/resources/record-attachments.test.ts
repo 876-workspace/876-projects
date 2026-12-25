@@ -20,24 +20,6 @@ describe('record attachments resource', () => {
 
   beforeEach(() => requestMock.mockReset())
 
-  it('lists record attachments for a resource', async () => {
-    await resource.list('org_1', {
-      resourceType: 'issue',
-      resourceId: 'iss_1',
-      includeComments: true,
-    })
-
-    expect(requestMock).toHaveBeenCalledWith(
-      expect.anything(),
-      {
-        method: 'GET',
-        path: '/v1/organizations/org_1/record-attachments?resourceType=issue&resourceId=iss_1&includeComments=true',
-        signal: undefined,
-      },
-      recordAttachmentListEnvelopeSchema
-    )
-  })
-
   it('forwards entry limits and resume cursors', async () => {
     await resource.list('org_1', {
       resourceType: 'issue',

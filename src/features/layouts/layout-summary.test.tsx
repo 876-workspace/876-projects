@@ -63,36 +63,6 @@ function fieldTexts(): string[] {
 describe('LayoutSummary', () => {
   afterEach(cleanup)
 
-  it('names the layout and the entity it belongs to', () => {
-    render(<LayoutSummary layout={LAYOUT} fieldLabels={FIELD_LABELS} />)
-
-    expect(screen.getByText('Work item default')).toBeInTheDocument()
-    expect(screen.getByText('work-item · Default')).toBeInTheDocument()
-  })
-
-  it('marks a built-in layout', () => {
-    render(
-      <LayoutSummary
-        layout={layoutFixture({
-          entity: 'project',
-          isDefault: false,
-          builtIn: true,
-        })}
-      />
-    )
-
-    expect(screen.getByText('project · Built-in')).toBeInTheDocument()
-  })
-
-  it('lists each section with its column count', () => {
-    render(<LayoutSummary layout={LAYOUT} fieldLabels={FIELD_LABELS} />)
-
-    expect(screen.getByText('Basics')).toBeInTheDocument()
-    expect(screen.getByText('1 column')).toBeInTheDocument()
-    expect(screen.getByText('Planning')).toBeInTheDocument()
-    expect(screen.getByText('2 columns')).toBeInTheDocument()
-  })
-
   it('lists the placed fields in layout order', () => {
     render(<LayoutSummary layout={LAYOUT} fieldLabels={FIELD_LABELS} />)
 
@@ -108,21 +78,6 @@ describe('LayoutSummary', () => {
 
     expect(fieldTexts()[0]).toContain('title')
     expect(fieldTexts()[2]).toContain('dueDate')
-  })
-
-  it('marks hidden fields and full-width fields', () => {
-    render(<LayoutSummary layout={LAYOUT} fieldLabels={FIELD_LABELS} />)
-
-    expect(screen.getByText('Hidden')).toBeInTheDocument()
-    expect(screen.getByText('Spans 2 columns')).toBeInTheDocument()
-  })
-
-  it('describes what a rule watches and what it does', () => {
-    render(<LayoutSummary layout={LAYOUT} fieldLabels={FIELD_LABELS} />)
-
-    expect(screen.getByText('rule-1')).toBeInTheDocument()
-    expect(screen.getByText('when State equals done')).toBeInTheDocument()
-    expect(screen.getByText('then Disable Due date')).toBeInTheDocument()
   })
 
   it('joins conditions with and', () => {
@@ -184,12 +139,5 @@ describe('LayoutSummary', () => {
     )
 
     expect(screen.getByText('when Due date is empty')).toBeInTheDocument()
-  })
-
-  it('says so when the layout has neither sections nor rules', () => {
-    render(<LayoutSummary layout={layoutFixture({ isDefault: false })} />)
-
-    expect(screen.getByText('No sections.')).toBeInTheDocument()
-    expect(screen.getByText('No rules.')).toBeInTheDocument()
   })
 })

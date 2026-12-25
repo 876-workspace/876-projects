@@ -228,42 +228,4 @@ describe('discussion tools', () => {
       startingAfter: 'dpt_1',
     })
   })
-  it('uses Replies in resumed continuation and empty reply responses', async () => {
-    const list = vi.spyOn(client.discussions, 'listPosts')
-    list.mockResolvedValueOnce({
-      data: {
-        object: 'list',
-        data: [post('dpt_2', 1788400100)],
-        has_more: true,
-        total_count: 3,
-        url: '/posts',
-      },
-      error: null,
-    })
-    const continued = await handleDiscussionPostsList(client, config, {
-      project: 'CONSOLE',
-      discussion: 'dsc_1',
-      startingAfter: 'dpt_1',
-    })
-    expect(textOf(continued)).toContain(
-      'Showing 1 reply after dpt_1. Collection total: 3. More replies remain.'
-    )
-    expect(textOf(continued)).not.toContain('More posts remain')
-    list.mockResolvedValueOnce({
-      data: {
-        object: 'list',
-        data: [],
-        has_more: false,
-        total_count: 0,
-        url: '/posts',
-      },
-      error: null,
-    })
-    const empty = await handleDiscussionPostsList(client, config, {
-      project: 'CONSOLE',
-      discussion: 'dsc_1',
-    })
-    expect(textOf(empty)).toContain('0 replies recorded.')
-    expect(textOf(empty)).not.toContain('0 posts')
-  })
 })

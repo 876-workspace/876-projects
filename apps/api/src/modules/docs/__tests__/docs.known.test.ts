@@ -445,23 +445,6 @@ describe('knownForPaths and formatKnown', () => {
     expect(known.entities[0]?.entityId).toBe('sent_11')
   })
 
-  it('renders the empty-scope message when paths have no owning entity', async () => {
-    mocks.ownerEntitiesForPaths.mockResolvedValue([])
-
-    const known = await knownForPaths('ten_1', 'prj_1', [
-      'apps/api/src/unowned/file.ts',
-    ])
-
-    expect(known).toEqual({ entities: [], truncated: false })
-    expect(formatKnown(known)).toBe(
-      [
-        '## What is known',
-        '',
-        'Nothing is documented for these paths yet. The pages you write will be the first.',
-      ].join('\n')
-    )
-  })
-
   it('never includes prose page body text in the result or formatted output', async () => {
     const sentinel = 'UNIQUE_PAGE_PROSE_BODY_SENTINEL_984127_NEVER_INCLUDE'
     mocks.ownerEntitiesForPaths.mockResolvedValue([

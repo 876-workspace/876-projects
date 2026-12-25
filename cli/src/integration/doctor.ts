@@ -288,7 +288,7 @@ export async function runDoctor(
     }
     if (instance.runtime === 't3') continue
     const problem = rootSandboxFailure(
-      installRouteOf(instance),
+      installRouteOf(instance, env.homeDir),
       id,
       options?.isRoot
     )

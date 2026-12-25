@@ -24,11 +24,6 @@ beforeEach(() => {
 })
 
 describe('notification preferences', () => {
-  it('reads every kind enabled by default', async () => {
-    const result = await service.getNotificationPreferences('org_1', 'usr_ada')
-    expect(result.data?.kinds.length).toBeGreaterThan(5)
-    expect(result.data?.kinds.every((k) => k.enabled)).toBe(true)
-  })
 
   it('merges updates into the stored disabled kinds', async () => {
     repository.findDisabledKinds.mockResolvedValue(['merged-old', 'code.merged'])

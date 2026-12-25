@@ -586,7 +586,7 @@ export async function revokeDelegationToken(
 export async function refreshDelegationToken(
   organizationId: string,
   tokenId: string,
-  input: { parentExecutionId: string; ttlSeconds: number }
+  input: { parentExecutionId?: string; ttlSeconds: number }
 ): Promise<ServiceResult<{ expiresAt: number }>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant

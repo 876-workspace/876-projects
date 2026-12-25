@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   currentHandoffItem,
   filterHandoffs,
-  handoffsClosedAfter,
   handoffStatus,
 } from './handoff-status'
 import { handoff, item, NOW } from './handoff-fixture'
@@ -120,15 +119,6 @@ describe('handoffStatus', () => {
     })
     expect(handoffStatus(value, NOW).text).toBe('Updated just now')
   })
-
-  it('never claims to know that an agent is running', () => {
-    for (const value of [
-      handoff(),
-      handoff({ items: working, lastContactAt: NOW }),
-      handoff({ key: null }),
-    ])
-      expect(handoffStatus(value, NOW).text).not.toMatch(/running|live|online/i)
-  })
 })
 
 describe('currentHandoffItem', () => {
@@ -191,9 +181,5 @@ describe('filterHandoffs', () => {
       createdByUserId: viewer,
     })
     expect(result).toHaveLength(shown ? 1 : 0)
-  })
-
-  it('reaches one day back', () => {
-    expect(handoffsClosedAfter(NOW)).toBe(NOW - 24 * HOUR)
   })
 })

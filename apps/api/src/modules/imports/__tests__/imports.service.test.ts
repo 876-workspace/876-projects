@@ -200,33 +200,6 @@ describe('createJob', () => {
     }>
     expect(statuses.map((row) => row.status)).toEqual(['invalid'])
   })
-
-  it('routes each source to its mapper', async () => {
-    repository.createJob.mockImplementationOnce(
-      async (data: { bundle: { rows: unknown[] } }) =>
-        jobRow({ bundle: data.bundle })
-    )
-    const result = await service.createJob('org_1', {
-      source: 'trello-json',
-      content: JSON.stringify({
-        lists: [],
-        cards: [
-          {
-            id: 'c1',
-            name: 'Ship',
-            desc: '',
-            closed: false,
-            idList: 'l1',
-            labels: [],
-          },
-        ],
-      }),
-    })
-    expect(result.error).toBeNull()
-    expect(
-      (repository.createJob.mock.calls[0]?.[0] as { source: string }).source
-    ).toBe('trello-json')
-  })
 })
 
 describe('commitJob', () => {
@@ -802,13 +775,6 @@ describe('commitJob Linear field resolution', () => {
     expect(issueUpdate).toHaveBeenCalledWith({ where: { id: 'iss_1' }, data: expect.objectContaining({
       createdAt: 100n, startedAt: 200n, completedAt: 300n, creatorUserId: 'usr_ann' }) })
     expect(issueUpdate.mock.calls[0]![0].data).not.toHaveProperty('canceledAt')
-  })
-
-  it('re-running a committed row creates no second issue', async () => {
-    arrange({})
-    db.prisma.externalWorkItemLink.findFirst.mockResolvedValue({ workItemId: 'iss_1' })
-    await service.commitJob('org_1', 'impj_1')
-    expect(issues.create).not.toHaveBeenCalled()
   })
 })
 

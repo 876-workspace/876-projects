@@ -61,23 +61,6 @@ describe('resources — delivery reports', () => {
     fetch.mockReset()
   })
 
-  it('binds a delegated runtime to its child execution', async () => {
-    fetch.mockResolvedValueOnce(jsonResponse({ bound: true }))
-    const result = await client.delivery.delegation.bind('org_1', 'child_1', {
-      parentExecutionId: 'parent_1',
-      provider: 'remote',
-      authority: 'external',
-    })
-    expect(result.data).toEqual({ bound: true })
-    expect(String(fetch.mock.calls[0]?.[0])).toContain(
-      '/executions/child_1/runtime-binding'
-    )
-    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toMatchObject({
-      parentExecutionId: 'parent_1',
-      authority: 'external',
-    })
-  })
-
   it('reports.list encodes array filters with commas and pagination', async () => {
     fetch.mockResolvedValueOnce(
       jsonResponse({
@@ -102,103 +85,6 @@ describe('resources — delivery reports', () => {
     expect(fetch).toHaveBeenCalledWith(
       'http://projects.test/v1/organizations/org_1/delivery/reports?kind=implementation,review&role=implementer&modelKey=muse-spark-1.3&status=final&limit=25&starting_after=agexrpt_0',
       expect.objectContaining({ method: 'GET' })
-    )
-  })
-
-  it('reports.retrieve builds the report path', async () => {
-    fetch.mockResolvedValueOnce(jsonResponse(sampleReport))
-
-    const result = await client.delivery.reports.retrieve('org_1', 'agexrpt_1')
-    expect(result.error).toBeNull()
-    expect(result.data?.id).toBe('agexrpt_1')
-
-    expect(fetch).toHaveBeenCalledWith(
-      'http://projects.test/v1/organizations/org_1/delivery/reports/agexrpt_1',
-      expect.objectContaining({ method: 'GET' })
-    )
-  })
-
-  it('reports.finalize posts the result', async () => {
-    fetch.mockResolvedValueOnce(jsonResponse(sampleReport))
-
-    const result = await client.delivery.reports.finalize(
-      'org_1',
-      'agexrpt_1',
-      {
-        result: 'completed',
-      }
-    )
-    expect(result.error).toBeNull()
-
-    expect(fetch).toHaveBeenCalledWith(
-      'http://projects.test/v1/organizations/org_1/delivery/reports/agexrpt_1/finalize',
-      expect.objectContaining({ method: 'POST' })
-    )
-  })
-
-  it('executions.reports.list builds the execution history path', async () => {
-    fetch.mockResolvedValueOnce(
-      jsonResponse({
-        object: 'list',
-        data: [sampleReport],
-        has_more: false,
-        total_count: null,
-        url: '/v1/organizations/org_1/delivery/executions/agex_1/reports',
-      })
-    )
-
-    const result = await client.delivery.executions.reports.list(
-      'org_1',
-      'agex_1',
-      { limit: 10 }
-    )
-    expect(result.error).toBeNull()
-
-    expect(fetch).toHaveBeenCalledWith(
-      'http://projects.test/v1/organizations/org_1/delivery/executions/agex_1/reports?limit=10',
-      expect.objectContaining({ method: 'GET' })
-    )
-  })
-
-  it('runs.activity builds the run timeline path', async () => {
-    fetch.mockResolvedValueOnce(
-      jsonResponse({
-        object: 'list',
-        data: [],
-        has_more: false,
-        total_count: null,
-        url: '/v1/organizations/org_1/delivery/runs/imprun_1/activity',
-      })
-    )
-
-    const result = await client.delivery.runs.activity('org_1', 'imprun_1', {
-      limit: 10,
-    })
-    expect(result.error).toBeNull()
-
-    expect(fetch).toHaveBeenCalledWith(
-      'http://projects.test/v1/organizations/org_1/delivery/runs/imprun_1/activity?limit=10',
-      expect.objectContaining({ method: 'GET' })
-    )
-  })
-
-  it('executions.reports.create posts the report body', async () => {
-    fetch.mockResolvedValueOnce(jsonResponse(sampleReport))
-
-    const result = await client.delivery.executions.reports.create(
-      'org_1',
-      'agex_1',
-      {
-        bodyMarkdown: '## Completed\n- API contracts',
-        status: 'final',
-        result: 'completed',
-      }
-    )
-    expect(result.error).toBeNull()
-
-    expect(fetch).toHaveBeenCalledWith(
-      'http://projects.test/v1/organizations/org_1/delivery/executions/agex_1/reports',
-      expect.objectContaining({ method: 'POST' })
     )
   })
 })

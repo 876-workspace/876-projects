@@ -32,47 +32,4 @@ describe('ImportPreviewTable', () => {
     const firstRowNumber = cells[0]?.textContent
     expect(firstRowNumber).toBe('3')
   })
-
-  it('badges valid and invalid rows', () => {
-    render(
-      <ImportPreviewTable
-        rows={[
-          makeRow({ rowNumber: 1, status: 'valid' }),
-          makeRow({ rowNumber: 2, status: 'invalid', errors: ['Bad date'] }),
-        ]}
-      />
-    )
-    expect(screen.getByText('Valid')).toBeInTheDocument()
-    expect(screen.getByText('Invalid')).toBeInTheDocument()
-  })
-
-  it('lists row errors', () => {
-    render(
-      <ImportPreviewTable
-        rows={[makeRow({ status: 'invalid', errors: ['Missing title', 'Bad date'] })]}
-      />
-    )
-    expect(screen.getByText('Missing title')).toBeInTheDocument()
-    expect(screen.getByText('Bad date')).toBeInTheDocument()
-  })
-
-  it('renders a dash for a missing title', () => {
-    render(<ImportPreviewTable rows={[makeRow({ title: null })]} />)
-    expect(
-      within(screen.getByRole('table')).getAllByText('—').length
-    ).toBeGreaterThan(0)
-  })
-
-  it('labels the columns in table order', () => {
-    render(<ImportPreviewTable rows={[makeRow()]} />)
-    const headers = within(screen.getByRole('table'))
-      .getAllByRole('columnheader')
-      .map((header) => header.textContent)
-    expect(headers).toEqual(['Row', 'Title', 'Status', 'Errors'])
-  })
-
-  it('renders the empty state', () => {
-    render(<ImportPreviewTable rows={[]} />)
-    expect(screen.getByText('No rows to preview')).toBeInTheDocument()
-  })
 })

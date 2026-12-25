@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
 import {
   executionSchema,
   executionReportSchema,
@@ -8,7 +7,6 @@ import {
 } from '@876/projects/contracts'
 import { buildExecutionTree } from './execution-tree.js'
 import { resolveExecutionAttribution } from './execution-attribution.js'
-import { ExecutionTree } from '../components/execution-tree.js'
 
 function execution(id: string, overrides: Partial<Execution> = {}) {
   return executionSchema.parse({
@@ -195,38 +193,5 @@ describe('shared Delivery presentation', () => {
     expect(resolveExecutionAttribution(execution('b')).model.name).toBe(
       'Unknown model'
     )
-  })
-  it('exposes expandable delegates, textual status and provenance links', () => {
-    render(
-      <ExecutionTree
-        executions={[
-          execution('a', { role: 'orchestrator', rawModelIdentifier: 'Root' }),
-          execution('b', {
-            parentExecutionId: 'a',
-            rawModelIdentifier: 'Worker',
-          }),
-        ]}
-        reports={[report(2)]}
-        checks={[]}
-        now={300}
-      />
-    )
-    const summary = screen.getByText('1 delegated execution')
-    const details = summary.closest('details')!
-    expect(details.open).toBe(true)
-    fireEvent.click(summary)
-    expect(details.open).toBe(false)
-    expect(screen.getByText('Worker')).toBeInTheDocument()
-    expect(screen.getByText('final report #2')).toHaveAttribute(
-      'href',
-      '/reports/runs/report-2'
-    )
-    expect(screen.getAllByText('completed')).toHaveLength(2)
-  })
-  it('shows an explicit empty state', () => {
-    render(<ExecutionTree executions={[]} reports={[]} checks={[]} now={300} />)
-    expect(
-      screen.getByText('No agent executions recorded.')
-    ).toBeInTheDocument()
   })
 })

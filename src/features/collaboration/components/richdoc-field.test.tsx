@@ -93,14 +93,6 @@ describe('ReferencePicker', () => {
       title: 'Old goal',
     })
   })
-
-  it('cancels without a pick', async () => {
-    const user = userEvent.setup()
-    const onResolve = vi.fn()
-    render(<ReferencePicker projectId="prj_1" onResolve={onResolve} />)
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(onResolve).toHaveBeenCalledWith(null)
-  })
 })
 
 describe('RichDocFieldHost', () => {

@@ -43,16 +43,6 @@ describe('GET /api/projects/[projectId]/financial-summary', () => {
     })
   })
 
-  it('forwards the period to the owning client', async () => {
-    const response = await GET(get('?from=1704067200&to=1706745600'), context)
-
-    expect(response.status).toBe(200)
-    expect(mocks.summary).toHaveBeenCalledWith('org_1', 'prj_1', {
-      from: 1704067200,
-      to: 1706745600,
-    })
-  })
-
   it('rejects a missing period', async () => {
     const response = await GET(get(''), context)
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildWorkerPreamble } from './worker-prompt.js'
+import { buildLaunchPreamble } from './worker-prompt.js'
 
-describe('buildWorkerPreamble', () => {
+describe('buildLaunchPreamble', () => {
   const brief = {
     key: 'PRJ-42',
     title: 'Refactor parser',
@@ -13,7 +13,13 @@ describe('buildWorkerPreamble', () => {
   }
 
   it('matches guidance/runtime-text.md §2 without a continuation note', () => {
-    expect(buildWorkerPreamble({ brief, cwd: '/path/to/project' })).toBe(
+    expect(
+      buildLaunchPreamble({
+        role: 'implementer',
+        brief,
+        cwd: '/path/to/project',
+      })
+    ).toBe(
       'You are a delegated worker for 876 Projects on Brief PRJ-42 ("Refactor parser"), id brf_123.\n' +
         'First call the 876-projects tool projects_context with brief "brf_123". It is your full assignment and records you on the Brief.\n' +
         'Objective: Improve parser performance by 20%\n' +
@@ -26,23 +32,59 @@ describe('buildWorkerPreamble', () => {
     )
   })
 
-  it('adds the continuation line and fills empty fields', () => {
-    const text = buildWorkerPreamble({
+  it('gives an orchestrator its rights and no worker limits', () => {
+    expect(
+      buildLaunchPreamble({
+        role: 'orchestrator',
+        brief,
+        cwd: '/path/to/project',
+      })
+    ).toBe(
+      'You are the orchestrator of this delivery for 876 Projects, on Brief PRJ-42 ("Refactor parser"), id brf_123.\n' +
+        'Objective: Improve parser performance by 20%\n' +
+        'First call the 876-projects tool projects_context with brief "brf_123". It is your full assignment and records you on the Brief.\n' +
+        'Work in /path/to/project.\n' +
+        'You may commit and push the branches of this delivery. Merge or deploy only when an approval in projects_context or the person who launched you says so.\n' +
+        'Launch workers with eight76 delegate, review their changes, and commit them yourself.\n' +
+        "Keep your plan in your harness's native todo tool (TodoWrite, update_plan, update_steps, write_todos or todowrite) as you go; hooks sync it to 876.\n" +
+        'Before you stop for any reason, call the execution.report workflow (status final, or partial naming the blocker), then projects_session end.\n' +
+        'If 876 refuses a call or its tools are unavailable, do the work anyway, note the 876 problem in your report, and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.'
+    )
+  })
+
+  it('shows the launch instructions after the Brief', () => {
+    const text = buildLaunchPreamble({
+      role: 'orchestrator',
+      brief: { ...brief, bodyMarkdown: '# Brief body' },
+      cwd: '/w',
+      includeBriefBody: true,
+      continuationNote: '  Merge main first.  ',
+    })
+    expect(text.split('\n').slice(-6)).toEqual([
+      '',
+      'Full Brief (included because 876 MCP tools are not configured for this route):',
+      '# Brief body',
+      '',
+      'Instructions for this launch:',
+      'Merge main first.',
+    ])
+  })
+
+  it('fills empty fields', () => {
+    const text = buildLaunchPreamble({
+      role: 'implementer',
       brief: { ...brief, objective: null, scopePaths: [], forbiddenPaths: [] },
       cwd: '/w',
-      continuationNote: 'fallback after quota on fast',
     })
     expect(text).toContain('Objective: as the Brief says')
     expect(text).toContain(
       'Scope: as the Brief says. Do not edit: nothing listed.'
     )
-    expect(text).toContain(
-      'This continues earlier work on the same Brief: fallback after quota on fast Continue from the existing changes; do not start over.'
-    )
   })
 
   it('inserts the Codex goal line only for codex with goal allow and a non-empty objective', () => {
-    const withGoal = buildWorkerPreamble({
+    const withGoal = buildLaunchPreamble({
+      role: 'implementer',
       brief: { ...brief, objective: '  Improve \n  parser   performance  ' },
       cwd: '/w',
       harness: 'codex',
@@ -56,7 +98,8 @@ describe('buildWorkerPreamble', () => {
     )
 
     expect(
-      buildWorkerPreamble({
+      buildLaunchPreamble({
+        role: 'implementer',
         brief,
         cwd: '/w',
         harness: 'codex',
@@ -65,7 +108,8 @@ describe('buildWorkerPreamble', () => {
     ).not.toContain('call create_goal')
 
     expect(
-      buildWorkerPreamble({
+      buildLaunchPreamble({
+        role: 'implementer',
         brief,
         cwd: '/w',
         harness: 'claude',
@@ -74,7 +118,8 @@ describe('buildWorkerPreamble', () => {
     ).not.toContain('call create_goal')
 
     expect(
-      buildWorkerPreamble({
+      buildLaunchPreamble({
+        role: 'implementer',
         brief: { ...brief, objective: '   ' },
         cwd: '/w',
         harness: 'codex',
@@ -84,7 +129,8 @@ describe('buildWorkerPreamble', () => {
   })
 
   it('tells delegated workers in preamble to keep working and note the problem when 876 refuses a call', () => {
-    const preamble = buildWorkerPreamble({
+    const preamble = buildLaunchPreamble({
+      role: 'implementer',
       brief: {
         key: 'PRJ-181',
         title: 'Do work',

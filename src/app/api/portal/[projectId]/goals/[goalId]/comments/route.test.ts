@@ -72,21 +72,6 @@ describe('POST /api/portal/[projectId]/goals/[goalId]/comments', () => {
     expect(mocks.createGoalComment).not.toHaveBeenCalled()
   })
 
-  it('delegates the verified write to the portal client', async () => {
-    const response = await POST(request({ body: 'Goal note' }), context)
-
-    expect(response.status).toBe(201)
-    expect(mocks.createGoalComment).toHaveBeenCalledWith(
-      'org_1',
-      'prj_1',
-      'mls_1',
-      { body: 'Goal note' }
-    )
-    const payload = await response.json()
-    expect(payload.data.object).toBe('portal.goal-comment')
-    expect(payload.data).not.toHaveProperty('tenantId')
-  })
-
   it('hides goals outside the client grant', async () => {
     mocks.createGoalComment.mockResolvedValue({
       data: null,

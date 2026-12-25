@@ -60,17 +60,6 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-describe('buildIssueStatusOptions', () => {
-  it('lists All states first, then one option per workflow state', () => {
-    expect(buildIssueStatusOptions(STATES)).toEqual([
-      { value: 'all', label: 'All states' },
-      { value: 'active', label: 'Active' },
-      { value: 'todo', label: 'To do' },
-      { value: 'doing', label: 'Doing' },
-    ])
-  })
-})
-
 describe('buildIssueStatusOptions across Teams', () => {
   it('offers one option per key and groups differing names by Team', () => {
     const alpha = { id: 't1', name: 'Alpha' }

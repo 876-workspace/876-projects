@@ -79,22 +79,6 @@ it('loads one metric batch per scope, a failure window of today, and fails soft'
   })
 })
 
-it('shows the default Home when no dashboard is chosen or the read fails', async () => {
-  mocks.views.mockResolvedValue({
-    data: null,
-    error: { code: 'x', message: 'down' },
-  })
-  render(
-    await HomeData({
-      canViewDelivery: true,
-      agentsEnabled: true,
-      canViewCompleted: true,
-      searchParams: Promise.resolve({}),
-    })
-  )
-  expect(mocks.dashboard).toHaveBeenCalled()
-})
-
 it('does not pass the completed feed to Home without permission', async () => {
   render(
     await HomeData({

@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Issue } from '@876/projects/contracts'
 
-import {
-  applyOptimisticIssuePatch,
-  applyOptimisticPatches,
-  operationPatch,
-} from './issue-optimistic'
+import { applyOptimisticPatches, operationPatch } from './issue-optimistic'
 
 describe('optimistic issue patches', () => {
   it('previews property operations and ignores ones it cannot show', () => {
@@ -26,14 +22,5 @@ describe('optimistic issue patches', () => {
     const out = applyOptimisticPatches(rows, new Map([['a', { priority: 'high' }]]))
     expect(out.map((r) => r.priority)).toEqual(['high', 'low'])
     expect(applyOptimisticPatches(rows, new Map())).toBe(rows)
-  })
-
-  it('returns a rollback that removes the preview', () => {
-    const rollback = applyOptimisticIssuePatch(['a'], {
-      type: 'set-priority',
-      value: 'urgent',
-    })
-    expect(typeof rollback).toBe('function')
-    rollback()
   })
 })

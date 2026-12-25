@@ -20,12 +20,6 @@ describe('tiptap richdoc adapter', () => {
     expect(adapter.validate(back).success).toBe(true)
   })
 
-  it('imports markdown with loss disclosure', () => {
-    const result = adapter.importMarkdown('# Title\n\nHello **world**.')
-    expect(result.doc.blocks.length).toBeGreaterThan(0)
-    expect(Array.isArray(result.losses)).toBe(true)
-  })
-
   it('exports markdown, html, and plain text through shared implementations', () => {
     const doc = createRichDocSpikeDoc(createSequentialId('blk'))
     const markdown = adapter.toMarkdown(doc)

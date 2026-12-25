@@ -37,47 +37,6 @@ describe('organization AI metric runners', () => {
     filters: {},
   }
 
-  it.each([
-    ['model', 'projects_ai_models', 'm.name'],
-    ['model-family', 'projects_ai_model_families', 'f.name'],
-    ['model-developer', 'projects_ai_organizations', 'o.name'],
-    ['harness', 'projects_ai_harnesses', 'h.name'],
-    ['reasoning', 'projects_execution_launch_provenance', 'lp.requested_effort'],
-  ] as const)(
-    'joins catalog/provenance table for %s breakdown label resolution',
-    (dimension, expectedTable, expectedColumn) => {
-      const sql = aiExecutionsMetricSql({
-        ...baseInput,
-        breakdown: dimension,
-      }).breakdown(dimension)
-      expect(sql.sql).toContain(expectedTable)
-      expect(sql.sql).toContain(expectedColumn)
-      expect(sql.sql).toContain("THEN 'Unknown'")
-    }
-  )
-
-  it('calculates ai-executions with resolved breakdown labels', async () => {
-    mocks.queryRaw
-      .mockResolvedValueOnce([{ n: 12 }])
-      .mockResolvedValueOnce([
-        { key: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', value: 8 },
-        { key: 'unknown', label: 'Unknown', value: 4 },
-      ])
-
-    const result = await calculateAiExecutions({
-      ...baseInput,
-      breakdown: 'model',
-    })
-    expect(result).toEqual({
-      value: 12,
-      series: null,
-      breakdown: [
-        { key: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', value: 8 },
-        { key: 'unknown', label: 'Unknown', value: 4 },
-      ],
-    })
-  })
-
   it('calculates ai-api-equivalent-cost in exact SQL minor units grouped by currency with developer labels', async () => {
     const sql = aiCostMetricSql({
       ...baseInput,

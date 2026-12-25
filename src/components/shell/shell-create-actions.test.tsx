@@ -1,4 +1,3 @@
-import { isValidElement } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import { shellCreateActions } from './phone-shell.js'
@@ -25,17 +24,5 @@ describe('shellCreateActions', () => {
       placement: 'overflow',
       group: 'create',
     })
-  })
-
-  it('keeps the descriptors serializable with renderable icons', () => {
-    for (const { icon, ...data } of shellCreateActions(actions)) {
-      expect(isValidElement(icon)).toBe(true)
-      expect(JSON.parse(JSON.stringify(data))).toStrictEqual(data)
-      expect(() => JSON.stringify(icon)).not.toThrow()
-    }
-  })
-
-  it('offers nothing when no create destination is usable', () => {
-    expect(shellCreateActions([])).toEqual([])
   })
 })

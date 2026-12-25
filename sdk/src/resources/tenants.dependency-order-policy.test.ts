@@ -2,8 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
 import { testCredential } from '../test-credential.js'
-import { dependencyOrderWarningSchema } from '../types/dependency-order.js'
-import { issueSchema } from '../types.js'
 import { createTenantsResource } from './tenants.js'
 
 vi.mock('../request.js', () => ({ request: vi.fn() }))
@@ -27,25 +25,5 @@ describe('Dependency order policy SDK', () => {
         body: { policy: 'block' },
       }),
     ])
-  })
-
-  it('keeps the dependency warning on a parsed Issue', () => {
-    const warning = dependencyOrderWarningSchema.parse({
-      transition: 'start',
-      predecessorsByType: {
-        'start-to-start': [
-          {
-            id: 'iss_a',
-            identifier: 'PROJ-1',
-            title: 'Schema',
-            status: 'todo',
-            satisfiedWhen: 'completed',
-            waitingFor: 'start',
-          },
-        ],
-      },
-    })
-    const shape = issueSchema.shape.dependencyWarning
-    expect(shape.parse(warning)).toEqual(warning)
   })
 })

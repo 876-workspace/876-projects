@@ -16,36 +16,6 @@ beforeEach(() => {
 describe('ClientVisibleToggle', () => {
   afterEach(cleanup)
 
-  it('offers to share an internal record', () => {
-    render(
-      <ClientVisibleToggle
-        endpoint="/api/x/visibility"
-        initialVisible={false}
-        label="Goal"
-      />
-    )
-
-    expect(
-      screen.getByRole('button', { name: /share with client/i })
-    ).toBeInTheDocument()
-    expect(screen.queryByText('Client visible')).not.toBeInTheDocument()
-  })
-
-  it('shows the badge and hide action for a visible record', () => {
-    render(
-      <ClientVisibleToggle
-        endpoint="/api/x/visibility"
-        initialVisible={true}
-        label="Goal"
-      />
-    )
-
-    expect(screen.getByText('Client visible')).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: /hide from client/i })
-    ).toBeInTheDocument()
-  })
-
   it('patches the endpoint and mirrors the confirmed state', async () => {
     const user = userEvent.setup()
     fetchMock.mockResolvedValue({

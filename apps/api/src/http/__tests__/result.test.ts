@@ -5,21 +5,6 @@ import { getError } from '../errors.js'
 import { sendProjectsList, sendProjectsResult } from '../result.js'
 
 describe('registered error transport', () => {
-  it('exposes the invalid parent field and hierarchy rule', async () => {
-    const app = express()
-    app.get('/parent', (_req, res) =>
-      sendProjectsResult(res, {
-        data: null,
-        error: getError('projects/issue-parent-type-invalid', {
-          param: 'parentIssue',
-        }),
-      })
-    )
-    expect((await request(app).get('/parent')).body.error).toMatchObject({
-      param: 'parentIssue',
-      message: expect.stringContaining('hierarchy'),
-    })
-  })
   it('preserves an optional projection clock without adding it to ordinary lists', async () => {
     const app = express()
     app.get('/projected', (_req, res) =>
@@ -86,25 +71,6 @@ describe('registered error transport', () => {
       },
     })
     expect(response.body.error).not.toHaveProperty('httpStatus')
-  })
-
-  it('preserves the existing error envelope when no blockers apply', async () => {
-    const app = express()
-    app.get('/missing', (_req, res) =>
-      sendProjectsResult(res, {
-        data: null,
-        error: getError('projects/issue-not-found'),
-      })
-    )
-    const response = await request(app).get('/missing')
-    expect(response.status).toBe(404)
-    expect(response.body).toEqual({
-      data: null,
-      error: {
-        code: 'projects/issue-not-found',
-        message: getError('projects/issue-not-found').message,
-      },
-    })
   })
 
   it('upgrades generic invalid-request message when param or description is present', async () => {

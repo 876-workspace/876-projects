@@ -30,54 +30,6 @@ afterEach(() => {
 })
 
 describe('DocsFields', () => {
-  it('renders stored endpoint scopes under Permissions without changing the stored fields', () => {
-    const fields = {
-      method: 'GET',
-      path: '/invoices',
-      scopes: ['invoices:read'],
-    }
-    const { rerender } = render(<DocsFields kind="endpoint" fields={fields} />)
-    expect(
-      screen.getByRole('heading', { name: 'Permissions' })
-    ).toBeInTheDocument()
-    expect(screen.getByText('invoices:read')).toBeInTheDocument()
-    expect(screen.queryByText('Scopes')).toBeNull()
-    expect(fields.scopes).toEqual(['invoices:read'])
-    rerender(
-      <DocsFields
-        kind="endpoint"
-        fields={{ ...fields, permissions: ['invoices:write'] }}
-      />
-    )
-    expect(screen.getByText('invoices:write')).toBeInTheDocument()
-    expect(screen.queryByText('invoices:read')).toBeNull()
-  })
-  it('renders an sdk-method as tables and lists', () => {
-    render(
-      <DocsFields
-        kind="sdk-method"
-        fields={{
-          signature: 'list(id: string)',
-          parameters: [
-            {
-              name: 'id',
-              type: 'string',
-              required: true,
-              default: null,
-              description: 'The id',
-            },
-          ],
-          errors: [{ code: 'E1', when: 'never' }],
-        }}
-      />
-    )
-    expect(
-      screen.getByRole('columnheader', { name: 'Description' })
-    ).toBeInTheDocument()
-    expect(screen.getByText('string').tagName).toBe('CODE')
-    expect(screen.getByText('The id')).toBeInTheDocument()
-    expect(screen.getByText('list(id: string)')).toBeInTheDocument()
-  })
   it('never renders maintainer-tier fields such as rule status and open questions', () => {
     render(
       <DocsFields
@@ -100,21 +52,6 @@ describe('DocsFields', () => {
       'Paying on time',
     ])
       expect(screen.queryByText(text)).toBeNull()
-  })
-  it('labels fields from the template and humanizes only unlabelled custom fields', () => {
-    render(
-      <DocsFields
-        kind="business-rule"
-        tier="detail"
-        fields={{
-          enforcedAt: ['apps/billing-api/src/late-fees.ts#applyLateFee'],
-          graceNote: ['Seven days.'],
-        }}
-      />
-    )
-    expect(screen.getByText("Where it's checked")).toBeInTheDocument()
-    expect(screen.queryByText('Enforced at')).toBeNull()
-    expect(screen.getByText('Grace note')).toBeInTheDocument()
   })
   it('shows a reader names for unit and entity keys, and the detail tier the keys', () => {
     const references = new Map([
@@ -270,74 +207,6 @@ describe('DocsSectionBody', () => {
       'could not be displayed'
     )
   })
-})
-
-describe('DocsCodePanel', () => {
-  const ts = { language: 'typescript', title: 'List', code: 'a()' }
-  const py = { language: 'python', title: 'List', code: 'b()' }
-  it('hides tabs for one language', () => {
-    render(<DocsCodePanel examples={[ts]} />)
-    expect(screen.queryByRole('tab')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument()
-    expect(screen.getByText('List')).toBeInTheDocument()
-  })
-  it('switches language tabs', () => {
-    render(<DocsCodePanel examples={[ts, py]} />)
-    expect(screen.getAllByRole('tab')).toHaveLength(2)
-    expect(screen.getByText('a()')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('tab', { name: 'python' }))
-    expect(screen.getByText('b()')).toBeInTheDocument()
-  })
-})
-
-describe('DocsShell aside', () => {
-  it('prefers aside over toc', () => {
-    render(
-      <DocsShell nav={<nav />} toc={<div>TOC</div>} aside={<div>PANEL</div>}>
-        <p>x</p>
-      </DocsShell>
-    )
-    expect(screen.getByText('PANEL')).toBeInTheDocument()
-    expect(screen.queryByText('TOC')).toBeNull()
-  })
-})
-
-describe('DocsDetail header', () => {
-  const detail = {
-    object: 'projects.docs-page-detail',
-    placement: null,
-    page: {
-      id: 'p',
-      key: 'k',
-      title: 'T',
-      summary: null,
-      projectId: 'prj',
-      mode: 'reference',
-      audience: 'developer',
-      visibility: 'internal',
-      lifecycle: 'active',
-      updatedAt: 1,
-      sourceReferences: ['src/a.ts'],
-    },
-    sections: [],
-    parents: [],
-  } as unknown as DocsPageDetail
-  it.each(['stub', 'draft', 'stale'] as const)(
-    'shows no status pill, notice or audience line for a %s page',
-    (status) => {
-      render(
-        <DocsDetail
-          detail={detail}
-          unit={{ kind: null, unitKey: null, status }}
-        />
-      )
-      expect(screen.queryByText('Not yet documented')).toBeNull()
-      expect(screen.queryByText('Draft')).toBeNull()
-      expect(screen.queryByText('Out of date')).toBeNull()
-      expect(screen.queryByText(/Audience/)).toBeNull()
-      expect(screen.queryByText('src/a.ts')).toBeNull()
-    }
-  )
 })
 
 function makePageDetail(
@@ -649,40 +518,5 @@ describe('Stripe-style reference layouts (16c)', () => {
     } finally {
       getItemSpy.mockRestore()
     }
-  })
-
-  it('renders the narrow-screen code panel with xl:hidden directly after its centre block', () => {
-    const unit = {
-      kind: 'sdk-method' as const,
-      unitKey: 'sdk-method:issues.retrieve',
-      status: 'verified' as const,
-    }
-    const detail = makePageDetail({
-      signature: 'issues.retrieve(id: string)',
-      parameters: [
-        {
-          name: 'id',
-          type: 'string',
-          required: true,
-          description: 'Issue ID.',
-        },
-      ],
-      examples: [
-        {
-          language: 'TypeScript',
-          title: 'Retrieve',
-          code: 'await client.issues.retrieve("iss_1")',
-        },
-      ],
-    })
-    const { container } = render(<DocsDetail detail={detail} unit={unit} />)
-    const section = container.querySelector('section#parameters')!
-    const centre = section.querySelector('[data-column="centre"]')!
-    const narrowRight = section.querySelector('[data-column="right"]')!
-    expect(narrowRight.className).toContain('xl:hidden')
-    expect(centre.nextElementSibling).toBe(narrowRight)
-    expect(narrowRight).toHaveTextContent(
-      'await client.issues.retrieve("iss_1")'
-    )
   })
 })

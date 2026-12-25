@@ -9,6 +9,7 @@ import {
   createFakeServiceAuthenticator,
   fakePrincipal,
 } from '../../../test/fake-service-auth.js'
+import { completeProjectAccessPrisma } from '../../../test/project-access-prisma.js'
 
 const mocks = vi.hoisted(() => ({
   verifySessionToken: vi.fn(),
@@ -114,6 +115,10 @@ function stubPerson(userId: string, orgId: string, permissions: string[]) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  completeProjectAccessPrisma(mocks.prisma, {
+    organizationForTenant: (tenantId) =>
+      tenantId === TEN_1 ? ORG_1 : tenantId === TEN_2 ? ORG_2 : null,
+  })
   setServiceAuthenticatorForTests(
     createFakeServiceAuthenticator({
       [SERVICE_TOKEN]: fakePrincipal({ scopes: ['projects.platform.manage'] }),
@@ -206,7 +211,8 @@ beforeEach(() => {
     })
   )
   mocks.prisma.$transaction.mockImplementation(
-    async (fn: (tx: typeof mocks.prisma) => Promise<unknown>) => fn(mocks.prisma)
+    async (fn: (tx: typeof mocks.prisma) => Promise<unknown>) =>
+      fn(mocks.prisma)
   )
 })
 
@@ -251,7 +257,9 @@ describe('Item 5: Stop generating unread page kinds without deleting pages', () 
       value: ['component'],
     })
     const summaryRes = await request(app)
-      .get(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/docs/page-reads?days=30`)
+      .get(
+        `/v1/organizations/${ORG_1}/projects/${PRJ_1}/docs/page-reads?days=30`
+      )
       .set({ authorization: `Bearer ${PERSON_TOKEN}` })
     expect(summaryRes.status).toBe(200)
     expect(summaryRes.body.data.unreadKinds).toEqual(['component'])

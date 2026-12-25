@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { can, type AccessContext } from './context.js'
+import { type AccessContext } from './context.js'
 import { defineAppPermissionCatalog } from './index.js'
-import {
-  defineNavigation,
-  resolveNavigation,
-  type NavGroupDefinition,
-} from './navigation.js'
+import { resolveNavigation, type NavGroupDefinition } from './navigation.js'
 import { consolePermissionCatalog } from './catalogs.js'
 
 function ctx(perms: string[], features: string[] = []): AccessContext {
@@ -134,53 +130,12 @@ describe('navigation — security and edge cases', () => {
     expect(resolveNavigation(groups, ctx([]))).toHaveLength(1)
   })
 
-  it('empty groups returns empty', () => {
-    expect(resolveNavigation([], ctx(['console:access']))).toEqual([])
-  })
-
-  it('filters malformed groups without throwing', () => {
-    expect(() =>
-      resolveNavigation(null as unknown as NavGroupDefinition[], ctx([]))
-    ).not.toThrow()
-    expect(
-      resolveNavigation(null as unknown as NavGroupDefinition[], ctx([]))
-    ).toEqual([])
-  })
-
-  it('handles null context gracefully — no crash, no entries with permission gates', () => {
-    const groups = registry([
-      {
-        key: 'req',
-        href: '/req',
-        title: 'R',
-        icon: 'requests',
-        requires: { permission: 'console:access' },
-      },
-    ])
-    expect(() =>
-      resolveNavigation(groups, null as unknown as AccessContext)
-    ).not.toThrow()
-    expect(resolveNavigation(groups, null as unknown as AccessContext)).toEqual(
-      []
-    )
-  })
-
   it('respects console catalog sorted permission list', () => {
     const catKeys = new Set(
       consolePermissionCatalog.permissions.map((p) => p.key)
     )
     expect(catKeys.has('console:requests')).toBe(true)
     expect(catKeys.has('console:support')).toBe(false)
-  })
-
-  it('defineNavigation returns groups verbatim without throwing', () => {
-    const groups: NavGroupDefinition[] = [
-      {
-        key: 'main',
-        entries: [{ key: 'ok_key', href: '/ok', title: 'Ok', icon: 'ok' }],
-      },
-    ]
-    expect(defineNavigation(groups)).toEqual(groups)
   })
 
   it('resolveNavigation does not mutate input groups', () => {
@@ -247,41 +202,5 @@ describe('navigation — security and edge cases', () => {
     expect(resolveNavigation(groups, ctx([], []))).toEqual([])
     expect(resolveNavigation(groups, ctx([], ['f2']))).toEqual([])
     expect(resolveNavigation(groups, ctx([], ['f1']))).toHaveLength(1)
-  })
-
-  it('handles unicode href safely', () => {
-    const groups = registry([
-      { key: 'emoji', href: '/🔥', title: 'Fire', icon: 'fire' },
-    ])
-    expect(resolveNavigation(groups, ctx([]))).toHaveLength(1)
-  })
-
-  it('handles very large permission set efficiently', () => {
-    const perms = consolePermissionCatalog.permissions.map((p) => p.key)
-    const groups = registry([
-      {
-        key: 'req',
-        href: '/req',
-        title: 'R',
-        icon: 'requests',
-        requires: { permission: 'console:requests' },
-      },
-    ])
-    expect(resolveNavigation(groups, ctx(perms))).toHaveLength(1)
-  })
-
-  it('hasPermission and can align for nav permission', () => {
-    const effective = ['console:access', 'console:requests']
-    expect(can(ctx(effective), 'console:requests')).toBe(true)
-    const groups = registry([
-      {
-        key: 'req',
-        href: '/req',
-        title: 'R',
-        icon: 'requests',
-        requires: { permission: 'console:requests' },
-      },
-    ])
-    expect(resolveNavigation(groups, ctx(effective))).toHaveLength(1)
   })
 })

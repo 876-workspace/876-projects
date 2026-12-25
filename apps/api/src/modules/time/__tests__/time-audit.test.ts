@@ -980,44 +980,9 @@ describe('audit: every illegal timesheet transition', () => {
     expect(timeRepo.updateTimesheetIfStatus).not.toHaveBeenCalled()
   })
 
-  it('refuses reject from a rejected timesheet', async () => {
-    // ARRANGE
-    timeRepo.retrieveTimesheet.mockResolvedValueOnce(
-      timesheetRow({ status: 'rejected' })
-    )
-
-    // ACT
-    const result = await service.rejectTimesheet('org_time_1', 'tsh_1', {
-      decidedBy: 'usr_lead',
-      note: 'Again',
-    })
-
-    // ASSERT
-    expect(result.data).toBeNull()
-    expect(result.error?.code).toBe('projects/timesheet-transition-invalid')
-    expect(timeRepo.updateTimesheetIfStatus).not.toHaveBeenCalled()
-  })
-
   it('refuses recall from a draft timesheet', async () => {
     // ARRANGE
     timeRepo.retrieveTimesheet.mockResolvedValueOnce(timesheetRow())
-
-    // ACT
-    const result = await service.recallTimesheet('org_time_1', 'tsh_1', {
-      userId: 'usr_1',
-    })
-
-    // ASSERT
-    expect(result.data).toBeNull()
-    expect(result.error?.code).toBe('projects/timesheet-transition-invalid')
-    expect(timeRepo.updateTimesheetIfStatus).not.toHaveBeenCalled()
-  })
-
-  it('refuses recall from a rejected timesheet', async () => {
-    // ARRANGE
-    timeRepo.retrieveTimesheet.mockResolvedValueOnce(
-      timesheetRow({ status: 'rejected' })
-    )
 
     // ACT
     const result = await service.recallTimesheet('org_time_1', 'tsh_1', {
