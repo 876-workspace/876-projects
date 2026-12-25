@@ -12,6 +12,7 @@ const { repository } = vi.hoisted(() => ({
     findObservationRecord: vi.fn(),
     findResolvedObservation: vi.fn(),
     upsertObservationRecord: vi.fn(),
+    listModelIdentities: vi.fn(),
   },
 }))
 
@@ -30,6 +31,7 @@ beforeEach(() => {
   repository.findHarness.mockResolvedValue(null)
   repository.findRoute.mockResolvedValue(null)
   repository.findResolvedObservation.mockResolvedValue(null)
+  repository.listModelIdentities.mockResolvedValue([])
   repository.upsertObservationRecord.mockImplementation(
     async (data: { id: string }) => ({
       ...data,
@@ -71,6 +73,30 @@ describe('resolveCatalogModel', () => {
       routeKey: null,
     })
     expect(result.canonicalModelKey).toBe('gpt-6.1-sol')
+  })
+
+  it('resolves a gateway id on another serving provider, except for usage', async () => {
+    const glm = {
+      key: 'glm-5.4',
+      aliases: [],
+      developerOrgKey: 'zhipuai',
+      providerKey: 'zhipuai',
+    }
+    repository.listModelIdentities.mockResolvedValue([glm])
+    repository.findModelRow.mockImplementation(async (key: string) =>
+      key === glm.key ? glm : null
+    )
+    const input = {
+      rawModelIdentifier: 'zai/glm-5.4',
+      reportedProviderKey: 'deepseek',
+    }
+
+    await expect(resolveCatalogModel(input)).resolves.toMatchObject({
+      canonicalModelKey: 'glm-5.4',
+    })
+    await expect(
+      resolveCatalogModel({ ...input, matchPrefixedId: false })
+    ).resolves.toMatchObject({ canonicalModelKey: null })
   })
 
   it('observes unknown models instead of failing', async () => {

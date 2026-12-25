@@ -570,6 +570,7 @@ export async function sessionDetails(
           e.identity_sources AS "identitySources", e.harness_key AS "harnessKey",
           e.harness_version AS "harnessVersion", e.model_key AS "modelKey",
           e.raw_model_identifier AS "rawModelIdentifier",
+          e.canonical_model_key AS "canonicalModelKey",
           e.reasoning_effort AS "reasoningEffort",
           e.raw_reasoning_effort AS "rawReasoningEffort",
           e.runtime_configuration AS "runtimeConfiguration",

@@ -77,6 +77,11 @@ const identitySchema: z.ZodType<AgentSessionIdentity> = z
     harness: field.default(emptyIdentityField),
     harnessVersion: field.default(emptyIdentityField),
     model: field.default(emptyIdentityField),
+    catalogModel: z
+      .object({ key: z.string(), name: z.string() })
+      .loose()
+      .nullable()
+      .optional(),
     reasoningEffort: field.default(emptyIdentityField),
     role: z.string().nullable().default(null),
     typeName: z.string().nullable().default(null),

@@ -60,6 +60,11 @@ export interface AgentSessionIdentity {
   harness: AgentIdentityField
   harnessVersion: AgentIdentityField
   model: AgentIdentityField
+  /**
+   * The catalog model `model` names: null when the catalog has none, absent
+   * when the answer did not look it up.
+   */
+  catalogModel?: { key: string; name: string } | null
   reasoningEffort: AgentIdentityField
   role: string | null
   /** The agent type's name as stored at launch, such as "Writer"; null for an unknown role. */
