@@ -650,6 +650,11 @@ export async function retryIssueLifecycle(
     await cascadeGoalStatusForIssueSafely(tenant.data.id, run.issueId, {
       organizationId,
     })
+    const { settleHandoffsSafely } = await import('../work-handoffs/index.js')
+    await settleHandoffsSafely({
+      tenantId: tenant.data.id,
+      issueIds: [run.issueId],
+    })
     const { closeRunsForIssuesSafely } =
       await import('./delivery.run-auto-close.js')
     await closeRunsForIssuesSafely(organizationId, [run.issueId])

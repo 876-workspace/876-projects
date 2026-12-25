@@ -58,6 +58,20 @@ const itemSelect = {
   issueId: true,
   briefId: true,
   pullRequestUrl: true,
+  brief: {
+    select: {
+      phase: {
+        select: {
+          issues: {
+            where: { issue: { deletedAt: null } },
+            orderBy: [{ createdAt: 'asc' }, { issue: { number: 'asc' } }],
+            take: 1,
+            select: { issueId: true },
+          },
+        },
+      },
+    },
+  },
   handoff: {
     select: { harnessKey: true, model: true, createdByUserId: true },
   },
@@ -67,16 +81,23 @@ export type HandoffItemRow = Prisma.WorkHandoffItemGetPayload<{
   select: typeof itemSelect
 }>
 
-export function findItem(
+/** One item, with the Issue its Brief's phase names now as `issueId`. */
+export async function findItem(
   tenantId: string,
   handoffId: string,
   position: number,
   tx: Prisma.TransactionClient = prisma
 ): Promise<HandoffItemRow | null> {
-  return tx.workHandoffItem.findFirst({
+  const row = await tx.workHandoffItem.findFirst({
     where: { tenantId, handoffId, position },
     select: itemSelect,
   })
+  return (
+    row && {
+      ...row,
+      issueId: row.brief.phase?.issues[0]?.issueId ?? row.issueId,
+    }
+  )
 }
 
 export async function updateItem(
@@ -99,7 +120,7 @@ export async function createHandoffBinding(
     executionId: string
     provider: string
     harness: string
-    model: string
+    model: string | null
     timestamp: bigint
   }
 ): Promise<void> {
