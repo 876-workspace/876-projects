@@ -1,8 +1,5 @@
 import { memberDisplayName, UNKNOWN_PERSON } from '@/lib/people/display'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
-import { Users } from '@/components/ui/icons'
 import {
   requireAppPermission,
   requireProjectsContext,
@@ -10,8 +7,8 @@ import {
 import { canAccess } from '@/lib/auth/access-context'
 import { getWorkspace } from '@/lib/clients/workspace'
 import { projects } from '@/lib/clients/projects'
+import { loadTeam } from '@/lib/records/loaders'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
-import { IconTile } from '@/design-system/primitives/icon-tile'
 import { TeamSettingsManager } from '../_components/team-settings-manager.js'
 import { TeamMembersManager } from '../_components/team-members-manager.js'
 import { TeamGroupBindingsManager } from '../_components/team-group-bindings-manager.js'
@@ -38,7 +35,7 @@ export default async function TeamMembersPage({
   const workspace = await getWorkspace()
   const [actorId, teamResult, membersResult] = await Promise.all([
     resolveTeamActorMembershipId(orgId, userId),
-    projects.teams.retrieve(orgId, teamId),
+    loadTeam(orgId, teamId),
     workspace.members.list(orgId),
   ])
   if (teamResult.error || !teamResult.data) notFound()
@@ -103,22 +100,7 @@ export default async function TeamMembersPage({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <>
-        <RecordDetail.Header
-          media={
-            <IconTile tone="blue" variant="solid" size="xl">
-              <Users aria-hidden="true" />
-            </IconTile>
-          }
-          title={team.name}
-          meta={[
-            <Link key="parent" href="/settings/teams" className="hover:text-fg">
-              Teams
-            </Link>,
-          ]}
-        />
-        <div className="text-body text-fg-body">{`Manage settings, membership and ownership for ${team.name}.`}</div>
-      </>
+      <div className="text-body text-fg-body">{`Manage settings, membership and ownership for ${team.name}.`}</div>
       {membersResult.error ? (
         <Callout
           tone="negative"

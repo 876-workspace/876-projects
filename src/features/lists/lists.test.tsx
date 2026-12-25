@@ -131,7 +131,11 @@ describe('lists on views', () => {
   it('draws Projects as cards and on a timeline', async () => {
     show('projects.projects', { query: '?layout=gallery' })
     const link = await screen.findByRole('link', { name: 'Harbour site' })
-    expect(link).toHaveAttribute('href', '/projects/prj_1')
+    // The list travels with the link, so the record can step through it.
+    expect(link).toHaveAttribute(
+      'href',
+      '/projects/prj_1?c_view=system%3Aactive&c_layout=gallery'
+    )
     expect(screen.getByText('At risk')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     cleanup()

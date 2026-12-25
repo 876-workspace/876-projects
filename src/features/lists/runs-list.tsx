@@ -103,6 +103,7 @@ const definition: ListDefinition<RunListRow> = {
     error: { title: 'Runs could not be loaded' },
   },
   searchPlaceholder: 'Search runs by title or issue…',
+  recordPath: '/runs',
   href: runHref,
   isLive: isOpen,
   footer: runTotals,

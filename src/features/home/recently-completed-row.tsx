@@ -1,5 +1,6 @@
 'use client'
 
+import { UserAvatar } from '@/components/ui/components/user-avatar'
 import Link from 'next/link'
 import { useId, useState, type SVGProps } from 'react'
 import type { RecentlyCompleted } from '@876/projects/contracts'
@@ -7,11 +8,8 @@ import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/identity'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { CheckCircleIcon, TagIcon } from '@/components/ui/icons'
 import {
-  Avatar,
-  AvatarFallback,
   AvatarGroup,
   AvatarGroupCount,
-  AvatarImage,
 } from '@/design-system/primitives/avatar'
 import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
 import {
@@ -89,12 +87,12 @@ function ContributorStack({ people, peopleCount }: Attribution) {
       {/* A small overlap and thin ring keep every initial readable. */}
       <AvatarGroup className="-space-x-1 *:data-[slot=avatar]:ring-1">
         {people.map((person) => (
-          <Avatar key={person.userId} className="size-[18px] shrink-0">
-            {person.avatar ? <AvatarImage alt="" src={person.avatar} /> : null}
-            <AvatarFallback className="text-[0.5rem]">
-              {initials(person.name)}
-            </AvatarFallback>
-          </Avatar>
+          <UserAvatar
+            key={person.userId}
+            name={person.name}
+            imageUrl={person.avatar}
+            className="size-[18px] text-[0.5rem]"
+          />
         ))}
         {hidden > 0 ? (
           <AvatarGroupCount className="size-[18px] shrink-0 text-[0.5rem] ring-1">

@@ -44,6 +44,7 @@ function Header({
   media,
   title,
   name,
+  titleMark,
   subtitle,
   back,
   status,
@@ -55,6 +56,8 @@ function Header({
   title: React.ReactNode
   /** The name for the top bar's title capsule; defaults to a string title. */
   name?: string
+  /** The mark the title capsule draws before the name. */
+  titleMark?: PageChromeDeclaration['titleMark']
   /** The small line under the name in the title capsule. */
   subtitle?: string
   /** Overrides the resolver's back (the parent route). */
@@ -70,6 +73,7 @@ function Header({
       <PageChrome
         config="record"
         title={name ?? (typeof title === 'string' ? title : undefined)}
+        titleMark={titleMark}
         subtitle={subtitle}
         back={back}
       />

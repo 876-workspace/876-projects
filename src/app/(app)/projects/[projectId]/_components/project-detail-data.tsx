@@ -1,9 +1,7 @@
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { isIssueActiveWork } from '@876/projects/issue-state'
 
-import { SubscribeButton } from '@/features/collaboration/components/subscribe-button'
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
 import { ProjectCustomFieldsPanel } from '@/features/projects/components/project-custom-fields-panel'
 import { loadActivityAgentMap } from '@/features/projects/load-activity-agents'
@@ -17,13 +15,11 @@ import { insightDefinition } from '@/features/insights/catalog'
 import { FailureNotice } from '@/design-system/data/failure-notice'
 import { ProjectOverview } from '@/features/projects/overview/project-overview'
 import { projects } from '@/lib/clients/projects'
+import { loadProjectOverview } from '@/lib/records/loaders'
 import type { MetricRequest } from '@876/projects/metrics'
 import type { ProjectMetrics } from '@/features/projects/overview/headline-grid'
 
 import { ProjectInitiativeChips } from '@/features/initiatives/project-initiative-chips'
-import { ProjectTabsData } from './project-tabs.js'
-import { ProjectAppearance } from '@/features/projects/components/project-appearance'
-import { projectRecordActions } from '../_lib/project-actions'
 import { Callout } from '@/design-system/data/callout'
 import { Card, CardContent } from '@/design-system/data/card'
 
@@ -104,7 +100,7 @@ export async function ProjectDetailData({
     nextIssues,
     { layout, error: layoutError },
   ] = await Promise.all([
-    projects.projects.overview(orgId, projectId),
+    loadProjectOverview(orgId, projectId),
     projects.projects.progress.history(orgId, projectId, { days: 30 }),
     projects.statusUpdates.list(orgId, projectId, { limit: 10 }),
     // Drafts need projects.edit; skip the call for readers.
@@ -182,7 +178,6 @@ export async function ProjectDetailData({
     }))
 
   const editing = customizing && !layoutError
-  const projectHref = `/projects/${encodeURIComponent(project.id)}`
   const insightSlots = Object.fromEntries(
     layout.tiles.flatMap((tile) => {
       const definition = insightDefinition(tile.insightKey)
@@ -223,15 +218,6 @@ export async function ProjectDetailData({
         </Callout>
       ) : null}
 
-      <nav
-        aria-label="Breadcrumb"
-        className="text-fg-muted text-small hidden items-center gap-1.5 md:flex"
-      >
-        <Link href="/projects" className="hover:text-fg">
-          Projects
-        </Link>
-      </nav>
-
       <ProjectOverview
         project={project}
         canEdit={canEdit}
@@ -250,13 +236,6 @@ export async function ProjectDetailData({
         now={now}
         metrics={metricsResult}
         nextIssues={nextIssues}
-        tabs={
-          <ProjectTabsData
-            projectId={projectId}
-            orgId={orgId}
-            roleKeys={roleKeys}
-          />
-        }
         initiatives={
           <ProjectInitiativeChips orgId={orgId} projectId={projectId} />
         }
@@ -273,26 +252,6 @@ export async function ProjectDetailData({
             : undefined,
         }}
         insightSlots={insightSlots}
-        actions={[
-          ...projectRecordActions({ id: project.id, canEdit }),
-          ...(layoutError || editing
-            ? []
-            : [
-                {
-                  id: 'project.customize',
-                  kind: 'link' as const,
-                  href: `${projectHref}?customize=1`,
-                  label: 'Customize',
-                  placement: 'overflow' as const,
-                },
-              ]),
-        ]}
-        controls={
-          <>
-            <SubscribeButton subjectType="project" subjectId={project.id} />
-            {canEdit ? <ProjectAppearance project={project} /> : null}
-          </>
-        }
       />
 
       <ProjectCustomFieldsPanel

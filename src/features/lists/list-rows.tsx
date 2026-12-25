@@ -28,6 +28,7 @@ import type { ServedRows } from '@/lib/views/view-list-request'
 
 import { useListContext } from './list-context'
 import { ListRowMenu, phoneRowActions } from './list-row-menu'
+import { RecordLinks, useRecordLink } from './record-link'
 import { LiveRows } from './live-rows'
 import type {
   ListDefinition,
@@ -51,11 +52,18 @@ export function ListRowsData<Row extends { id: string }>(
   const view = useResourceViewContext()
   const compact = useIsCompact()
   if (view.needsRepair) return <ViewNeedsRepair />
-  if (compact) return <PhoneRows {...props} />
-  return (
+  const rows = compact ? (
+    <PhoneRows {...props} />
+  ) : (
     <ViewRowsBoundary fallback={<RowsLoading />}>
       <Rows {...props} />
     </ViewRowsBoundary>
+  )
+  const { recordPath } = props.definition
+  return recordPath ? (
+    <RecordLinks basePath={recordPath}>{rows}</RecordLinks>
+  ) : (
+    rows
   )
 }
 
@@ -141,8 +149,10 @@ function usePhoneRow<Row extends { id: string }>(
   definition: ListDefinition<Row>
 ) {
   const { people, avatars } = useListContext()
+  const linkTo = useRecordLink()
   return useMemo<PhoneRowDefinition<Row>>(() => {
-    const { rowActions, href } = definition
+    const { rowActions, href: own } = definition
+    const href = own && rowHref(own, linkTo)
     return {
       key: ({ id }) => id,
       href,
@@ -152,8 +162,18 @@ function usePhoneRow<Row extends { id: string }>(
         : {}),
       ...definition.phoneRow({ people, avatars }),
     }
-  }, [definition, people, avatars])
+  }, [definition, people, avatars, linkTo])
 }
+
+const rowHref =
+  <Row,>(
+    href: (row: Row) => string | undefined,
+    linkTo: (href: string) => string
+  ) =>
+  (row: Row) => {
+    const own = href(row)
+    return own === undefined ? own : linkTo(own)
+  }
 
 const actionsColumn = <Row extends { id: string }>(
   rowActions: (row: Row) => ListRowAction[]
@@ -194,6 +214,7 @@ function TableLayout<Row extends { id: string }>({
   const { people, avatars } = useListContext()
   const view = useResourceViewContext()
   const { groupValue, groupLabel, href, rowActions } = definition
+  const linkTo = useRecordLink()
   const context = useMemo(() => ({ people, avatars }), [people, avatars])
   const cells = useMemo(
     () => definition.columns(context),
@@ -217,7 +238,7 @@ function TableLayout<Row extends { id: string }>({
         data={rows}
         caption={view.resource.label}
         phoneRow={phoneRow}
-        getRowHref={href}
+        getRowHref={href && rowHref(href, linkTo)}
         bulkActions={definition.bulkActions}
         showFooter={footer !== undefined}
         footerSummary={footer?.summary}

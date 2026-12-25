@@ -55,17 +55,26 @@ export interface RouteTabsProps extends React.HTMLAttributes<HTMLElement> {
    * track with a raised active segment.
    */
   variant?: 'line' | 'pill'
+  /** The current tab's href, for tabs a pathname can't tell apart. */
+  activeHref?: string
+  /** The address a tab links to, when it carries more than its href. */
+  linkHref?: (href: string) => string
 }
 
 export const RouteTabs = React.forwardRef<HTMLElement, RouteTabsProps>(
-  ({ tabs, variant = 'line', className, ...props }, ref) => {
+  (
+    { tabs, variant = 'line', className, activeHref, linkHref, ...props },
+    ref
+  ) => {
     const pathname = usePathname()
+    const isActiveTab = (tab: RouteTabItem) =>
+      activeHref === undefined
+        ? isRouteTabActive(tab, pathname)
+        : tab.href === activeHref
     const activeRef = React.useRef<HTMLAnchorElement | null>(null)
     const mainTabs = tabs.filter((tab) => !tab.overflow)
     const overflowTabs = tabs.filter((tab) => tab.overflow)
-    const overflowActive = overflowTabs.some((tab) =>
-      isRouteTabActive(tab, pathname)
-    )
+    const overflowActive = overflowTabs.some(isActiveTab)
 
     // A scrolled rail opens at its left edge, so on a phone the tab you are
     // actually on can sit off-screen. Nudge it into view on navigation —
@@ -75,7 +84,7 @@ export const RouteTabs = React.forwardRef<HTMLElement, RouteTabsProps>(
         block: 'nearest',
         inline: 'nearest',
       })
-    }, [pathname])
+    }, [pathname, activeHref])
 
     return (
       <nav
@@ -104,14 +113,14 @@ export const RouteTabs = React.forwardRef<HTMLElement, RouteTabsProps>(
           )}
         >
           {mainTabs.map((tab) => {
-            const isActive = isRouteTabActive(tab, pathname)
+            const isActive = isActiveTab(tab)
 
             if (tab.hideUnlessActive && !isActive) return null
 
             return (
               <Link
                 key={tab.href}
-                href={tab.href}
+                href={linkHref ? linkHref(tab.href) : tab.href}
                 ref={isActive ? activeRef : undefined}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
@@ -153,13 +162,13 @@ export const RouteTabs = React.forwardRef<HTMLElement, RouteTabsProps>(
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-44">
                 {overflowTabs.map((tab) => {
-                  const active = isRouteTabActive(tab, pathname)
+                  const active = isActiveTab(tab)
                   return (
                     <DropdownMenuItem
                       key={tab.href}
                       render={
                         <Link
-                          href={tab.href}
+                          href={linkHref ? linkHref(tab.href) : tab.href}
                           aria-current={active ? 'page' : undefined}
                         />
                       }

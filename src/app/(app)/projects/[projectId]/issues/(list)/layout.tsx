@@ -11,8 +11,6 @@ import { issueListPath } from '@/features/projects/issues/issue-links'
 import { IssuesViewScope } from '@/features/projects/issues/issues-context'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 
-import { ProjectTabs } from '../../_components/project-tabs.js'
-
 /** A project's Issues: the workspace's views and the project's own. */
 export default async function ProjectIssuesLayout({
   params,
@@ -37,7 +35,6 @@ export default async function ProjectIssuesLayout({
   const scope = { project: project.data.id }
   return (
     <Page className="gap-3 md:gap-4">
-      <ProjectTabs projectId={project.data.id} />
       <IssuesViewScope
         basePath={issueListPath(scope)}
         scope={scope}

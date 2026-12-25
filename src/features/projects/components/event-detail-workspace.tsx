@@ -1,5 +1,6 @@
 'use client'
 
+import { UserAvatar } from '@/components/ui/components/user-avatar'
 import type { AttendeeResponse, ProjectEvent } from '@876/projects/contracts'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -11,8 +12,6 @@ import { Card } from '@/design-system/data/card'
 import { FactList, FactRow } from '@/design-system/data/fact-row'
 import { PageBack, PageTitle } from '@/design-system/layout/page'
 import {
-  Avatar,
-  AvatarFallback,
   AvatarGroup,
   AvatarGroupCount,
 } from '@/design-system/primitives/avatar'
@@ -29,7 +28,6 @@ import {
   eventKindLabel,
   eventKindTone,
   formatEventSchedule,
-  initialsOf,
   relativeStartLabel,
   summarizeAttendees,
   type EventLinkedRecord,
@@ -155,7 +153,7 @@ export function EventDetailWorkspace({
         className="gap-0 overflow-hidden border-t-2 border-t-[var(--tone)] py-0"
       >
         {/* Header section */}
-        <div className="space-y-3 p-card">
+        <div className="p-card space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="pill" tone={tone}>
@@ -209,11 +207,7 @@ export function EventDetailWorkspace({
                     attendee.userId,
                     'Unknown'
                   )
-                  return (
-                    <Avatar key={attendee.id} size="sm">
-                      <AvatarFallback>{initialsOf(name)}</AvatarFallback>
-                    </Avatar>
-                  )
+                  return <UserAvatar key={attendee.id} name={name} />
                 })}
                 {resolvedAttendees.length > 5 ? (
                   <AvatarGroupCount>
@@ -358,7 +352,7 @@ export function EventDetailWorkspace({
         {viewerAttendee ? (
           <div
             data-testid="event-rsvp-bar"
-            className="border-divider bg-raised flex flex-col gap-2 border-t px-card py-3"
+            className="border-divider bg-raised px-card flex flex-col gap-2 border-t py-3"
           >
             {rsvpError ? (
               <Callout

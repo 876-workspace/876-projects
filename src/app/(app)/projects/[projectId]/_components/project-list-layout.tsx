@@ -7,8 +7,6 @@ import { Page } from '@/design-system/layout/page'
 import { PlanningListLayout } from '@/features/lists/planning-list-layout'
 import { loadProjectOfIssues } from '@/features/projects/issues/issue-list-data'
 
-import { ProjectTabs } from './project-tabs.js'
-
 export type ProjectListLayoutProps = {
   params: Promise<{ projectId: string }>
   children: ReactNode
@@ -33,12 +31,7 @@ export async function ProjectListPage({
       </Page>
     )
   const { id } = project.data
-  return (
-    <Page className="gap-3 md:gap-4">
-      <ProjectTabs projectId={id} />
-      {children(id)}
-    </Page>
-  )
+  return <Page className="gap-3 md:gap-4">{children(id)}</Page>
 }
 
 /** A list that is a tab of a project, with its rows page and Manage views. */

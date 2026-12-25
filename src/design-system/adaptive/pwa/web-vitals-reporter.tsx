@@ -10,6 +10,7 @@ import {
   MAX_VITALS_PER_BATCH,
   VITAL_NAMES,
   routePattern,
+  reportedRoute,
   type Vital,
   type VitalsBatch,
 } from './vitals'
@@ -36,7 +37,7 @@ function perfTier(): VitalsBatch['perfTier'] {
 export function sendVitals(route: string, metrics: Vital[]) {
   if (metrics.length === 0 || typeof navigator.sendBeacon !== 'function') return
   const batch: VitalsBatch = {
-    route,
+    route: reportedRoute(route),
     sizeClass: sizeClassForWidth(window.innerWidth),
     perfTier: perfTier(),
     connection: connectionType(),

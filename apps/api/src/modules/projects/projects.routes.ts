@@ -47,6 +47,7 @@ export function createProjectsRouter(): Router {
   for (const [path, handler] of [
     ['/counts', projectList.counts],
     ['/view-fields', projectList.viewFields],
+    ['/neighbours', projectList.neighbours],
   ] as const)
     router.get(
       path,

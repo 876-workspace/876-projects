@@ -8,7 +8,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { CycleDetailData } from './_components/cycle-detail-data.js'
-import { Page, PageBack } from '@/design-system/layout/page'
+import { Page } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 type Props = {
@@ -34,7 +34,6 @@ export default async function CycleDetailPage({ params, searchParams }: Props) {
 
   return (
     <Page>
-      <PageBack href="/cycles" label="Cycles" />
       <Suspense fallback={<Skeleton className="h-[32rem]" />}>
         <CycleDetailData
           orgId={orgId}

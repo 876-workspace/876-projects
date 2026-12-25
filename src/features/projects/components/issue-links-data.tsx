@@ -1,5 +1,6 @@
 import { IssueLinksPanel } from '@/features/projects/components/issue-links-panel'
 import { projects } from '@/lib/clients/projects'
+import { loadIssue } from '@/lib/records/loaders'
 import type {
   DependencyLink,
   RelationLink,
@@ -56,7 +57,7 @@ export async function IssueLinksData({
   canEdit?: boolean
 }) {
   const [issueResult, relationsResult, dependenciesResult] = await Promise.all([
-    projects.issues.retrieve(orgId, issueRef),
+    loadIssue(orgId, issueRef),
     projects.issueRelations.list(orgId, issueRef),
     projects.issueDependencies.list(orgId, issueRef),
   ])

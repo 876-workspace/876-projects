@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
+import { createElement, Suspense } from 'react'
 import { completedScopeSchema } from '@876/projects/contracts'
 
 import { DashboardData } from '@/features/insights/dashboard-data'
@@ -16,6 +16,11 @@ import { loadLayout } from '@/features/layouts/load-layout'
 import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { FailureNotice } from '@/design-system/data/failure-notice'
 import { Card, CardContent } from '@/design-system/data/card'
+import { AdjustmentsHorizontalIcon } from '@/components/ui/icons'
+
+const CUSTOMIZE_ICON = createElement(AdjustmentsHorizontalIcon, {
+  'aria-hidden': true,
+})
 
 export async function HomeData({
   canViewDelivery,
@@ -100,6 +105,7 @@ export async function HomeData({
               {
                 id: 'home.customize',
                 label: 'Customize',
+                icon: CUSTOMIZE_ICON,
                 kind: 'link',
                 href: '/?customize=1',
                 placement: 'overflow',

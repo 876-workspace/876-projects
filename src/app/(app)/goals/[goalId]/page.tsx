@@ -10,7 +10,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { GoalDetailData } from './_components/goal-detail-data.js'
-import { Page, PageBack } from '@/design-system/layout/page'
+import { Page } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 type Props = {
@@ -36,11 +36,16 @@ export default async function GoalDetailPage({ params, searchParams }: Props) {
 
   return (
     <Page>
-      <PageBack href="/goals" label="Goals" />
       <RecoverableSection title="Milestone history could not be loaded">
         <Suspense fallback={<Skeleton className="h-4 w-40" />}>
-          <MilestoneProvenance orgId={orgId} goalId={goalId}
-            canPromote={canAccess(access, 'projects.edit') && canAccess(access, 'projects.create')} />
+          <MilestoneProvenance
+            orgId={orgId}
+            goalId={goalId}
+            canPromote={
+              canAccess(access, 'projects.edit') &&
+              canAccess(access, 'projects.create')
+            }
+          />
         </Suspense>
       </RecoverableSection>
       <RecoverableSection title="Goal overview could not be loaded">
@@ -51,7 +56,6 @@ export default async function GoalDetailPage({ params, searchParams }: Props) {
             searchParams={search}
             currentUserId={access.subject.userId}
             canEdit={canAccess(access, 'projects.edit')}
-            canCreate={canAccess(access, 'projects.create')}
           />
         </Suspense>
       </RecoverableSection>
