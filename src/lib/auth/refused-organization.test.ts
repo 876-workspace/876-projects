@@ -46,7 +46,7 @@ vi.mock('@/lib/teams/actor', () => ({
 import { resolveActionClient as resolveCustomersClient } from '@/features/customers/data/action-client'
 import { resolveActionClient as resolveDeliveryLibraryClient } from '@/features/delivery-library/data/action-client'
 import { projectMetadata } from '@/lib/metadata/record-titles'
-import { resolveListView } from '@/lib/personalization/list-view'
+import { loadResourceViews } from '@/lib/views/load-resource-views'
 
 beforeEach(() => {
   mocks.access.mockResolvedValue({
@@ -72,9 +72,9 @@ describe('a refused organization', () => {
   })
 
   it('has no saved list view read', async () => {
-    await expect(
-      resolveListView('issues', undefined, [{ value: 'all' }], 'all')
-    ).rejects.toThrow('NEXT_REDIRECT:/no-access')
+    await expect(loadResourceViews('projects.issues')).rejects.toThrow(
+      'NEXT_REDIRECT:/no-access'
+    )
     expect(mocks.views).not.toHaveBeenCalled()
   })
 
