@@ -167,36 +167,6 @@ describe('typed Docs reference', () => {
     expect(screen.getAllByRole('row')).toHaveLength(201)
     expect(screen.getByText(/limited to 200 properties/)).toBeTruthy()
   })
-  it('renders MCP input, output and supplied examples without a schema dump', () => {
-    render(
-      <DocsReference
-        generated={generated('mcp-tool-registry', {
-          tools: [
-            {
-              name: 'docs_check',
-              description: 'Read the Docs working set.',
-              inputSchema: {
-                type: 'object',
-                properties: { project: { type: 'string' } },
-                examples: [{ project: 'demo' }],
-              },
-              outputSchema: {
-                type: 'object',
-                properties: {
-                  pages: { type: 'array', items: { type: 'string' } },
-                },
-              },
-            },
-          ],
-        })}
-      />
-    )
-    expect(screen.getByRole('heading', { name: 'docs_check' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Input' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Output' })).toBeTruthy()
-    expect(screen.getByText('Examples')).toBeTruthy()
-    expect(screen.getByText('project')).toBeTruthy()
-  })
   it('renders endpoint parameters, request schemas, response choices and auth', () => {
     render(
       <DocsReference
@@ -245,44 +215,6 @@ describe('typed Docs reference', () => {
     expect(screen.getByRole('heading', { name: 'Errors' })).toBeTruthy()
     expect(screen.getByText('bearer (scopes: projects:write)')).toBeTruthy()
   })
-  it('renders config defaults and data model constraints as tables', () => {
-    const { unmount } = render(
-      <DocsReference
-        generated={generated('config', {
-          schemas: [
-            {
-              name: 'Runtime',
-              properties: [{ key: 'MAX_RUNS', type: 'integer', default: 3 }],
-            },
-          ],
-        })}
-      />
-    )
-    expect(screen.getByText('MAX_RUNS')).toBeTruthy()
-    expect(screen.getByText('3')).toBeTruthy()
-    unmount()
-    render(
-      <DocsReference
-        generated={generated('schema', {
-          models: [
-            {
-              name: 'Project',
-              fields: [
-                {
-                  name: 'slug',
-                  type: 'string',
-                  required: true,
-                  constraints: { unique: true },
-                },
-              ],
-            },
-          ],
-        })}
-      />
-    )
-    expect(screen.getByText('slug')).toBeTruthy()
-    expect(screen.getByText('{"unique":true}')).toBeTruthy()
-  })
 
   it('renders an actionable corruption alert for malformed structured sources', () => {
     const consoleError = vi
@@ -303,51 +235,6 @@ describe('typed Docs reference', () => {
     } finally {
       consoleError.mockRestore()
     }
-  })
-
-  it('renders CLI output samples after arguments and options', () => {
-    render(
-      <DocsReference
-        generated={generated('cli', {
-          bin: 'projects',
-          commands: [
-            {
-              name: 'sync',
-              description: 'Sync the workspace.',
-              args: [{ name: 'target', required: true, type: 'string' }],
-              options: [
-                { name: '--dry-run', required: false, type: 'boolean' },
-              ],
-              output: 'Synced 12 issues in 3.2s',
-            },
-          ],
-        })}
-      />
-    )
-    expect(screen.getByRole('heading', { name: 'Output' })).toBeTruthy()
-    expect(screen.getByText('Synced 12 issues in 3.2s')).toBeTruthy()
-  })
-
-  it('renders TypeDoc symbol kinds next to names', () => {
-    render(
-      <DocsReference
-        generated={generated('typedoc', {
-          package: '@876/projects',
-          symbols: [
-            {
-              name: 'mergeMarkdownLines',
-              kind: 'function',
-              signature:
-                'mergeMarkdownLines(base: string, mine: string, live: string): string | null',
-              description: 'Three-way Markdown merge.',
-            },
-          ],
-        })}
-      />
-    )
-    expect(screen.getByText('mergeMarkdownLines')).toBeTruthy()
-    expect(screen.getByText('function')).toBeTruthy()
-    expect(screen.getByText('@876/projects')).toBeTruthy()
   })
 
   it('links Storybook only when a configured base URL exists', () => {

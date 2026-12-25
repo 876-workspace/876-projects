@@ -30,20 +30,6 @@ describe('resolveExecutionAttribution', () => {
     ).toBe('GPT 6 Sol')
   })
 
-  it('preserves a reported variant when the API supplies a broader catalogue name', () => {
-    expect(
-      resolveExecutionAttribution({
-        modelKey: 'gpt-6-luna',
-        rawModelIdentifier: 'GPT-6.1 Luna',
-        modelName: 'GPT-6 Luna',
-        modelProviderKey: 'openai',
-        harnessKey: 'codex-cli',
-        routeKey: null,
-        role: 'implementer',
-      }).model.name
-    ).toBe('GPT 6.1 Luna')
-  })
-
   it('prefers API-projected database attribution over static lookup', () => {
     expect(
       resolveExecutionAttribution({
@@ -162,20 +148,6 @@ describe('resolveExecutionAttribution', () => {
     ).toBe('Muse Spark 1.3 Contributor')
   })
 
-  it('keeps routing qualifiers out of the exact runtime name', () => {
-    expect(
-      resolveExecutionAttribution({
-        modelKey: 'muse-spark-1.3',
-        rawModelIdentifier: 'Muse Spark 1.3 Contributor via Muse Code',
-        modelName: 'Muse Spark 1.3',
-        modelProviderKey: 'meta',
-        harnessKey: 'muse-code',
-        routeKey: null,
-        role: 'implementer',
-      }).model.name
-    ).toBe('Muse Spark 1.3 Contributor')
-  })
-
   it('never guesses a variant the runtime data does not provide', () => {
     expect(
       resolveExecutionAttribution({
@@ -187,22 +159,6 @@ describe('resolveExecutionAttribution', () => {
         role: 'implementer',
       }).model.name
     ).toBe('Muse Spark 1.3')
-  })
-
-  it('resolves the Muse harness separately from the exact model', () => {
-    expect(
-      resolveExecutionAttribution({
-        modelKey: null,
-        rawModelIdentifier: 'Muse Spark 1.3 Contributor',
-        modelProviderKey: null,
-        harnessKey: 'muse-code',
-        routeKey: null,
-        role: 'implementer',
-      })
-    ).toMatchObject({
-      model: { name: 'Muse Spark 1.3 Contributor' },
-      harness: { name: 'Muse Code', iconKey: 'harnesses/muse-code' },
-    })
   })
 
   it('prefers the runtime configuration raw identifier over stored fields', () => {

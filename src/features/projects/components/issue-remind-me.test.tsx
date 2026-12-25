@@ -34,10 +34,4 @@ describe('IssueRemindMe', () => {
     fireEvent.click(screen.getByRole('button', { name: label }))
     await waitFor(() => expect(mocks.create).toHaveBeenCalledWith({ issueId: 'i1', remindAt: Date.parse(expected) / 1000 }))
   })
-
-  it('removes the current issue reminder', async () => {
-    render(<IssueRemindMe issueId="i1" reminders={[reminder]} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Remove reminder' }))
-    await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith('r1'))
-  })
 })

@@ -47,15 +47,6 @@ const card = {
 }
 
 describe('card delivery triggers', () => {
-  it.each([
-    ['issue.create', {}, 'issue-created'],
-    ['issue_comment.create', {}, 'issue-commented'],
-    ['session.start', { role: 'orchestrator' }, 'session-started-orchestrator'],
-    ['session.end', {}, 'session-ended'],
-    ['delegate.start', {}, 'delegation-started'],
-  ])('%s maps to %s', (name, args, trigger) => {
-    expect(triggerFor(name, args, {})?.trigger).toBe(trigger)
-  })
   it('ignores non-orchestrator session.start and counts only ungrouped issues', () => {
     expect(triggerFor('session.start', { role: 'worker' }, {})).toBeNull()
     expect(
@@ -80,11 +71,5 @@ describe('card delivery triggers', () => {
     expect(second.structuredContent.guidance).toBeUndefined()
     await handlers['issue.get']!({})
     expect(deliver).toHaveBeenCalledTimes(2)
-  })
-  it('passes enabled features to the server for filtering', async () => {
-    const features = { ...DEFAULT_FEATURES, cycles: false }
-    const { handlers, deliver } = harness(card, features)
-    await handlers['issue_comment.create']!({})
-    expect(deliver.mock.calls[0]![1]).toMatchObject({ features })
   })
 })

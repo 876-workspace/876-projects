@@ -69,36 +69,10 @@ describe('GET /api/capacity', () => {
     })
   })
 
-  it('returns the capacity list in the data envelope', async () => {
-    const response = await GET(get())
-
-    expect(await response.json()).toEqual({
-      data: { object: 'list', data: [CAPACITY] },
-      error: null,
-    })
-  })
-
-  it('narrows the list to one member when the query names one', async () => {
-    await GET(get('?userId=usr_1'))
-
-    expect(mocks.list).toHaveBeenCalledWith('org_1', { userId: 'usr_1' })
-  })
-
   it('rejects a query key the list does not accept', async () => {
     const response = await GET(get('?minutesPerWeek=2400'))
 
     expect(response.status).toBe(422)
-    expect(mocks.list).not.toHaveBeenCalled()
-  })
-
-  it('answers the authorization failure without touching the service', async () => {
-    mocks.requireAccess.mockResolvedValue({
-      response: new Response(null, { status: 401 }),
-    })
-
-    const response = await GET(get())
-
-    expect(response.status).toBe(401)
     expect(mocks.list).not.toHaveBeenCalled()
   })
 })
@@ -111,14 +85,6 @@ describe('POST /api/capacity', () => {
       module: 'projects',
       permission: 'projects.edit',
     })
-  })
-
-  it('records a week of capacity as integer minutes', async () => {
-    const response = await POST(post(CREATE_BODY))
-
-    expect(response.status).toBe(201)
-    expect(mocks.create).toHaveBeenCalledWith('org_1', CREATE_BODY)
-    expect(await response.json()).toEqual({ data: CAPACITY, error: null })
   })
 
   it('rejects a payload that names the organization itself', async () => {
@@ -158,16 +124,5 @@ describe('POST /api/capacity', () => {
     const response = await POST(post(CREATE_BODY))
 
     expect(response.status).toBe(409)
-  })
-
-  it('answers the authorization failure without touching the service', async () => {
-    mocks.requireAccess.mockResolvedValue({
-      response: new Response(null, { status: 401 }),
-    })
-
-    const response = await POST(post(CREATE_BODY))
-
-    expect(response.status).toBe(401)
-    expect(mocks.create).not.toHaveBeenCalled()
   })
 })

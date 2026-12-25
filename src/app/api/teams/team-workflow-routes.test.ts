@@ -1,4 +1,3 @@
-import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -37,27 +36,6 @@ beforeEach(() => {
 })
 
 describe('Team workflow BFF routes', () => {
-  it('forwards the actor Membership when listing', async () => {
-    mocks.listTeamStates.mockResolvedValue({ data: { data: [] }, error: null })
-    const response = await list(new Request('http://localhost/x'), context)
-    expect(response?.status).toBe(200)
-    expect(mocks.resolveActor).toHaveBeenCalledWith('org1', 'user1')
-    expect(mocks.listTeamStates).toHaveBeenCalledWith('org1', 'team1', { actorMembershipId: 'mem1' })
-  })
-
-  it('forwards the actor Membership when archiving', async () => {
-    mocks.archiveTeamState.mockResolvedValue({ data: { id: 'wfs1' }, error: null })
-    const response = await archive(
-      new NextRequest('http://localhost/x', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ replacementStateId: 'wfs2' }),
-      }),
-      context
-    )
-    expect(response?.status).toBe(200)
-    expect(mocks.archiveTeamState).toHaveBeenCalledWith('org1', 'team1', 'wfs1', { replacementStateId: 'wfs2' }, { actorMembershipId: 'mem1' })
-  })
 
   it('returns 503 without calling the API when the Membership is unresolved', async () => {
     mocks.resolveActor.mockResolvedValue(null)

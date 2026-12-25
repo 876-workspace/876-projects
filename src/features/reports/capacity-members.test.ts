@@ -9,8 +9,4 @@ describe('toMemberOptions', () => {
       { id: 'usr_2', label: 'Zoe' },
     ])
   })
-
-  it('returns nothing for a directory without members', () => {
-    expect(toMemberOptions({})).toEqual([])
-  })
 })

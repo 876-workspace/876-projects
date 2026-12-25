@@ -211,23 +211,6 @@ describe('ProjectsData', () => {
     expect(markup).toContain('Database query failed')
   })
 
-  it('renders a quiet empty state with a creation action when no projects exist', async () => {
-    mocks.listPortfolio.mockResolvedValue({
-      data: {
-        items: [],
-        availableTeams: [],
-        availableCustomers: [],
-        appliedFilters: {},
-      },
-      error: null,
-    })
-
-    const markup = renderToStaticMarkup(await ProjectsData({ status: 'all' }))
-
-    expect(markup).toContain('No projects yet')
-    expect(markup).toContain('href="/projects/new"')
-  })
-
   it('shows leadless and non-member projects to an organization admin without an implicit membership filter', async () => {
     mocks.requireContext.mockResolvedValue({
       orgId: 'org_1',

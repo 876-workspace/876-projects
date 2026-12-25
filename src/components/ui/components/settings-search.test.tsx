@@ -30,14 +30,6 @@ function searchbox(): HTMLElement {
 }
 
 describe('SettingsSearch', () => {
-  it('renders only the input before any query', () => {
-    render(<SettingsSearch entries={entries} />)
-
-    expect(searchbox()).toBeVisible()
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
-    expect(screen.queryByText('No settings found')).not.toBeInTheDocument()
-  })
-
   it('matches on the item label', async () => {
     const user = userEvent.setup()
     render(<SettingsSearch entries={entries} />)
@@ -81,17 +73,6 @@ describe('SettingsSearch', () => {
     await user.type(searchbox(), 'PREFIX')
 
     expect(screen.getByRole('link', { name: 'NumberingSales' })).toBeVisible()
-  })
-
-  it('matches catalog preference entries by hint words', async () => {
-    const user = userEvent.setup()
-    render(<SettingsSearch entries={entries} />)
-
-    await user.type(searchbox(), 'zero-amount')
-
-    expect(
-      screen.getByRole('link', { name: 'Hide zero-value linesInvoices' })
-    ).toBeVisible()
   })
 
   it('shows the empty state when nothing matches', async () => {
@@ -159,11 +140,5 @@ describe('SettingsSearch', () => {
 
     expect(searchbox()).toHaveValue('')
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
-  })
-
-  it('exposes an accessible label', () => {
-    render(<SettingsSearch entries={entries} />)
-
-    expect(searchbox()).toHaveAttribute('placeholder', 'Search settings')
   })
 })

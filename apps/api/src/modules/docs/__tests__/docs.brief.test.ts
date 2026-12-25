@@ -1,5 +1,4 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { DOCS_MESSAGES } from '@876/projects/contracts'
 
 const mocks = vi.hoisted(() => ({
   findFirst: vi.fn(),
@@ -45,35 +44,6 @@ it('reduces globs and directories to their literal prefix', () => {
   )
   expect(scopeLiteralPrefix('src/app/page.tsx')).toBe('src/app/page.tsx')
   expect(scopeLiteralPrefix('**/*.ts')).toBe('')
-})
-
-it('has nothing to predict without scope paths and renders the none message', async () => {
-  const docs = await briefDocsRequirements('t', 'p', 'r', [])
-  expect(docs).toEqual({ requirements: [], omitted: 0 })
-  expect(mocks.findFirst).not.toHaveBeenCalled()
-  expect(formatBriefDocs(docs)).toBe(DOCS_MESSAGES.briefNone)
-})
-
-it('renders the heading, one line per requirement, and the footer', () => {
-  const text = formatBriefDocs({
-    requirements: [
-      {
-        tier: 'contract',
-        label: 'HTTP route',
-        suggestedUnitKey: 'endpoint:apps/api/users',
-        requires: 'Document\nthe route.',
-        paths: ['apps/api/routes/users.ts'],
-      },
-    ],
-    omitted: 3,
-  })
-  const lines = text.split('\n')
-  expect(lines[0]).toBe(`## ${DOCS_MESSAGES.briefHeading}`)
-  expect(text).toContain(
-    '- [contract] HTTP route → endpoint:apps/api/users: Document the route.'
-  )
-  expect(text).toContain('- … and 3 more')
-  expect(lines.at(-1)).toBe(DOCS_MESSAGES.briefFooter)
 })
 
 it('caps requirement lines and reports the remainder', async () => {

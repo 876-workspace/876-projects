@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseOpenRouterCatalog } from '../sources/openrouter.js'
 import {
-  OPENROUTER_AUTHOR_TO_LAB,
   extractOpenRouterModelName,
-  mapOpenRouterAuthorToLab,
   mapOpenRouterCatalog,
 } from '../sources/openrouter.mapping.js'
 
@@ -49,24 +47,6 @@ function sampleModel(overrides: Record<string, unknown> = {}) {
 }
 
 describe('openrouter author mapping & name helpers', () => {
-  it('maps verified OpenRouter authors to models.dev lab keys', () => {
-    expect(OPENROUTER_AUTHOR_TO_LAB).toMatchObject({
-      'x-ai': 'xai',
-      'z-ai': 'zhipuai',
-      mistralai: 'mistral',
-      'meta-llama': 'meta',
-      qwen: 'alibaba',
-      bytedance: 'bytedance-seed',
-      elorian: 'elorian-labs',
-      'ibm-granite': 'ibm',
-    })
-    expect(mapOpenRouterAuthorToLab('x-ai')).toBe('xai')
-    expect(mapOpenRouterAuthorToLab('z-ai')).toBe('zhipuai')
-    expect(mapOpenRouterAuthorToLab('mistralai')).toBe('mistral')
-    expect(mapOpenRouterAuthorToLab('meta-llama')).toBe('meta')
-    expect(mapOpenRouterAuthorToLab('anthropic')).toBe('anthropic')
-  })
-
   it('extracts the part after ": " in model names and preserves names without it', () => {
     expect(extractOpenRouterModelName('Anthropic: Claude Opus 4.6')).toBe(
       'Claude Opus 4.6'

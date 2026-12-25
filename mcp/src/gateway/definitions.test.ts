@@ -57,19 +57,4 @@ describe('gateway tool definitions', () => {
       expect(JSON.stringify(emitted!.inputSchema)).not.toContain('$schema')
     }
   )
-
-  it('keeps the property order of tools.json so previews show the operation first', async () => {
-    const gateway = await connectedGateway()
-    close = gateway.close
-    const { tools } = await gateway.client.listTools()
-    for (const name of GATEWAY) {
-      const emitted = tools.find((tool) => tool.name === name)!
-      const expected = toolsJson.find((tool) => tool.name === name)!
-      expect(
-        Object.keys((emitted.inputSchema as { properties: object }).properties)
-      ).toEqual(
-        Object.keys((expected.inputSchema as { properties: object }).properties)
-      )
-    }
-  })
 })

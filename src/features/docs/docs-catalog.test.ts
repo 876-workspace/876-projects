@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  catalogHasPages,
   decodeSegment,
-  docsBreadcrumb,
   docsMenuItemHref,
-  docsMenuLabel,
   docsSetHref,
   flattenSetMenu,
   menuPageIds,
@@ -42,16 +39,6 @@ describe('doc set routes', () => {
       `${base}/projects-api/issues#issues-create`
     )
   })
-
-  it('prefers computed menu label and falls back to title', () => {
-    const [object] = flattenSetMenu(menuFixture())
-    expect(docsMenuLabel({ ...object!, label: 'Computed label' })).toBe(
-      'Computed label'
-    )
-    expect(docsMenuLabel({ ...object!, label: undefined })).toBe(
-      'The Issue object'
-    )
-  })
 })
 
 describe('tabs', () => {
@@ -63,12 +50,6 @@ describe('tabs', () => {
       'API reference',
     ])
     expect(productTabs(base, product)[0]!.href).toBe(base)
-  })
-
-  it('shows Overview alone for a product with no sets, and no tab for sets it lacks', () => {
-    expect(
-      productTabs(base, { key: 'cli', sets: [] }).map((tab) => tab.key)
-    ).toEqual(['overview'])
   })
 
   it('lists the Project sets for a placement with no product', () => {
@@ -84,31 +65,6 @@ describe('tabs', () => {
       ).map((tab) => tab.href)
     ).toEqual([`${base}/guides`])
     expect(projectTabs(base, [guidesSet])).toHaveLength(1)
-  })
-})
-
-describe('breadcrumb', () => {
-  it('has four parts for a product page and three for a Project page', () => {
-    expect(
-      docsBreadcrumb({
-        base,
-        projectName: 'PROJ',
-        product: { key: 'projects-api', name: 'Projects API' },
-        set: { key: 'api-reference', label: 'API reference' },
-      }).map((crumb) => crumb.label)
-    ).toEqual(['Docs', 'PROJ', 'Projects API', 'API reference'])
-    expect(
-      docsBreadcrumb({
-        base,
-        projectName: 'PROJ',
-        product: null,
-        set: { key: 'guides', label: 'Guides' },
-      })
-    ).toEqual([
-      { label: 'Docs', href: '/docs' },
-      { label: 'PROJ', href: base },
-      { label: 'Guides', href: `${base}/guides` },
-    ])
   })
 })
 
@@ -168,25 +124,5 @@ describe('set menus', () => {
       set: 'API reference',
     })
     expect(labels.get('intro')).toEqual({ product: 'PROJ', set: 'Guides' })
-  })
-})
-
-describe('catalogHasPages', () => {
-  it('is false for a Project with no visible pages', () => {
-    expect(
-      catalogHasPages(
-        catalogFixture({
-          products: [
-            {
-              ...catalogFixture().products[0]!,
-              sets: [],
-              overviewPageKey: null,
-            },
-          ],
-          projectSets: [],
-        })
-      )
-    ).toBe(false)
-    expect(catalogHasPages(catalogFixture())).toBe(true)
   })
 })

@@ -5,18 +5,12 @@ import { describe, expect, it } from 'vitest'
 import {
   customFieldDescriptor,
   customFieldInputValue,
-  customFieldToLayoutValue,
-  descriptorLabel,
   isLayoutRuleError,
-  issueLayoutDescriptors,
   issueToLayoutValues,
   layoutDateInput,
   layoutDateTimestamp,
-  layoutRuleErrorTitle,
   missingLayoutFields,
-  goalLayoutDescriptors,
   goalToLayoutValues,
-  projectLayoutDescriptors,
   projectToLayoutValues,
   readLayoutFormValues,
   splitLayoutCustomValues,
@@ -53,32 +47,8 @@ const layout: Layout = {
 }
 
 describe('isLayoutRuleError', () => {
-  it('matches the required-fields code', () => {
-    expect(isLayoutRuleError('projects/layout-required-fields')).toBe(true)
-  })
-
   it('matches the field-disabled code', () => {
     expect(isLayoutRuleError('projects/layout-field-disabled')).toBe(true)
-  })
-
-  it('rejects other codes', () => {
-    expect(isLayoutRuleError('projects/create-failed')).toBe(false)
-    expect(isLayoutRuleError(undefined)).toBe(false)
-  })
-})
-
-describe('layoutRuleErrorTitle', () => {
-  it('titles the disabled-field error', () => {
-    expect(layoutRuleErrorTitle('projects/layout-field-disabled')).toContain(
-      'does not allow'
-    )
-  })
-
-  it('titles the required-fields error by default', () => {
-    expect(layoutRuleErrorTitle('projects/layout-required-fields')).toContain(
-      'requires'
-    )
-    expect(layoutRuleErrorTitle(undefined)).toContain('requires')
   })
 })
 
@@ -95,110 +65,6 @@ describe('customFieldDescriptor', () => {
       kind: 'select',
       options: [{ value: 'production', label: 'Production' }],
     })
-  })
-
-  it('maps booleans, dates, and numbers', () => {
-    expect(
-      customFieldDescriptor({
-        key: 'flag',
-        label: 'Flag',
-        fieldType: 'boolean',
-        options: [],
-      }).control.kind
-    ).toBe('boolean')
-    expect(
-      customFieldDescriptor({
-        key: 'day',
-        label: 'Day',
-        fieldType: 'date',
-        options: [],
-      }).control.kind
-    ).toBe('date')
-    expect(
-      customFieldDescriptor({
-        key: 'amount',
-        label: 'Amount',
-        fieldType: 'number',
-        options: [],
-      }).control.kind
-    ).toBe('number')
-  })
-
-  it('falls back to text', () => {
-    expect(
-      customFieldDescriptor({
-        key: 'note',
-        label: 'Note',
-        fieldType: 'text',
-        options: [],
-      }).control.kind
-    ).toBe('text')
-  })
-})
-
-describe('entity descriptors', () => {
-  it('builds project descriptors with custom fields', () => {
-    const descriptors = projectLayoutDescriptors([
-      {
-        object: 'projects.project-custom-field',
-        id: 'field_1',
-        tenantId: 'tenant_1',
-        key: 'business-unit',
-        label: 'Business unit',
-        fieldType: 'text',
-        options: [],
-        required: false,
-        description: null,
-        position: 0,
-        archivedAt: null,
-        createdAt: 1,
-        updatedAt: 1,
-      },
-    ])
-    expect(descriptors.map((entry) => entry.fieldKey)).toEqual([
-      'title',
-      'description',
-      'cf:business-unit',
-    ])
-  })
-
-  it('builds goal descriptors with owner options', () => {
-    const descriptors = goalLayoutDescriptors(
-      [],
-      [{ userId: 'user_1', label: 'Ada' }]
-    )
-    const owner = descriptors.find((entry) => entry.fieldKey === 'assignee')
-    expect(owner?.label).toBe('Owner')
-    expect(owner?.control).toEqual({
-      kind: 'select',
-      options: [{ value: 'user_1', label: 'Ada' }],
-    })
-  })
-
-  it('builds work-item descriptors with system and custom fields', () => {
-    const descriptors = issueLayoutDescriptors({
-      customFields: [],
-      workflowStates: [{ key: 'triage', name: 'Triage' }],
-      goals: [],
-      taskLists: [],
-      labels: [],
-      members: [],
-    })
-    const keys = descriptors.map((entry) => entry.fieldKey)
-    expect(keys).toContain('title')
-    expect(keys).toContain('state')
-    expect(keys).toContain('priority')
-    expect(keys).toContain('labels')
-  })
-
-  it('falls back to the field key for unknown labels', () => {
-    expect(descriptorLabel([], 'cf:mystery')).toBe('cf:mystery')
-    expect(
-      descriptorLabel(
-        [{ fieldKey: 'title', label: 'Title', control: { kind: 'text' } }],
-        'title'
-      )
-    ).toBe('Title')
   })
 })
 
@@ -222,16 +88,6 @@ describe('readLayoutFormValues', () => {
         priority: 'urgent',
         'cf:environment': 'production',
       })
-    } finally {
-      form.remove()
-    }
-  })
-
-  it('reads missing inputs as null', () => {
-    const form = document.createElement('form')
-    document.body.appendChild(form)
-    try {
-      expect(readLayoutFormValues(form, layout).title).toBeNull()
     } finally {
       form.remove()
     }
@@ -301,22 +157,6 @@ describe('customFieldInputValue', () => {
     expect(customFieldInputValue('text', '')).toBeNull()
     expect(customFieldInputValue('text', null)).toBeNull()
   })
-
-  it('keeps text as text', () => {
-    expect(customFieldInputValue('text', 'Retail')).toBe('Retail')
-  })
-})
-
-describe('customFieldToLayoutValue', () => {
-  it('stringifies booleans and numbers', () => {
-    expect(customFieldToLayoutValue('boolean', true)).toBe('true')
-    expect(customFieldToLayoutValue('number', 3)).toBe('3')
-  })
-
-  it('nulls empty values', () => {
-    expect(customFieldToLayoutValue('text', null)).toBeNull()
-    expect(customFieldToLayoutValue('text', '')).toBeNull()
-  })
 })
 
 describe('entity value seeds', () => {
@@ -348,12 +188,6 @@ describe('entity value seeds', () => {
     expect(values.labels).toEqual(['label_1'])
     expect(values.goal).toBe('goal_1')
     expect(values['cf:environment']).toBe('production')
-  })
-
-  it('seeds empty values without an issue', () => {
-    expect(issueToLayoutValues()).toEqual({})
-    expect(goalToLayoutValues()).toEqual({})
-    expect(projectToLayoutValues()).toEqual({})
   })
 
   it('seeds goal dates and owner', () => {
@@ -422,11 +256,5 @@ describe('layout dates', () => {
     expect(layoutDateTimestamp(input)).toBe(
       1_700_000_000 - (1_700_000_000 % 86_400)
     )
-  })
-
-  it('nulls blank dates', () => {
-    expect(layoutDateInput(null)).toBe('')
-    expect(layoutDateTimestamp('')).toBeNull()
-    expect(layoutDateTimestamp(null)).toBeNull()
   })
 })

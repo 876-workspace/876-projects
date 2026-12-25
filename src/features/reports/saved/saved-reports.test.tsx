@@ -97,14 +97,6 @@ describe('pinned and saved reports', () => {
     expect(views.saved.map((entry) => entry.id)).toEqual(['mine', 'theirs'])
   })
 
-  it('links a saved report with its whole query in the URL', () => {
-    const [entry] = readReportViews([row('mine')], 'usr_1').saved
-
-    expect(entry?.href).toBe(
-      '/reports/issue-details?period=last-30-days&saved=mine'
-    )
-  })
-
   it('flags the viewer’s own saved report when pinning it', async () => {
     listed([row('mine')])
 

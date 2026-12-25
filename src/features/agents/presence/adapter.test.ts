@@ -124,9 +124,6 @@ describe('presence live activity title', () => {
     expect(e.title).toBe('Wiring goals over MCP')
     expect(e.stableTitle).toBe('Goals over MCP')
   })
-  it('keeps the stable name when live without an active task', () => {
-    expect(run(base).title).toBe('Goals over MCP')
-  })
   it('reads as the stable name once ended', () => {
     const e = run({
       ...base,

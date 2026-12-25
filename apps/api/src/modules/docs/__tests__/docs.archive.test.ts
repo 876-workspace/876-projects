@@ -220,6 +220,10 @@ const state = vi.hoisted(() => {
       findMany: vi.fn(async (args?: { where?: Record<string, unknown> }) =>
         store.entities.filter((entity) => matchesWhere(entity, args?.where))
       ),
+      findFirst: vi.fn(async () => null),
+    },
+    softwareEntityRelation: {
+      findMany: vi.fn(async () => []),
     },
     projectMember: {
       findFirst: vi.fn(async () => null as { id: string; role: string } | null),
@@ -309,6 +313,7 @@ vi.mock('../docs-team-authorization.js', () => ({
 }))
 
 import { errorHandler } from '../../../http/error-handler.js'
+import { completeProjectAccessPrisma } from '../../../test/project-access-prisma.js'
 import { createDocsRouter } from '../docs.routes.js'
 import * as archiveService from '../docs.archive.js'
 import * as archiveRepository from '../docs.archive.repository.js'
@@ -375,6 +380,10 @@ function makePage(overrides: Partial<StoredPage> = {}): StoredPage {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  completeProjectAccessPrisma(state.prisma, {
+    organizationForTenant: (tenantId) =>
+      tenantId === 'ten_1' ? 'org_1' : null,
+  })
   state.store.txLog = []
   state.store.entities = [
     {
@@ -757,7 +766,11 @@ describe('docs archive, restore and delete API', () => {
       'tx.end',
     ])
     expect(state.tx.docsRevision.deleteMany).toHaveBeenCalledWith({
-      where: { tenantId: 'ten_1', projectId: 'prj_1', pageId: { in: ['dpg_1'] } },
+      where: {
+        tenantId: 'ten_1',
+        projectId: 'prj_1',
+        pageId: { in: ['dpg_1'] },
+      },
     })
     expect(state.tx.docsPage.deleteMany).toHaveBeenCalledWith({
       where: { tenantId: 'ten_1', projectId: 'prj_1', id: { in: ['dpg_1'] } },
@@ -808,9 +821,7 @@ describe('docs archive, restore and delete API', () => {
     expect(state.prisma.docsPage.deleteMany).not.toHaveBeenCalled()
     expect(state.store.pages.map((p) => p.id)).toContain('dpg_1')
     expect(
-      state.store.revisions
-        .filter((r) => r.pageId === 'dpg_1')
-        .map((r) => r.id)
+      state.store.revisions.filter((r) => r.pageId === 'dpg_1').map((r) => r.id)
     ).toEqual(['drv_1', 'drv_1_draft'])
   })
 
@@ -847,12 +858,18 @@ describe('docs archive, restore and delete API', () => {
     ).toBeNull()
     expect(state.tx.docsPage.findMany).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ tenantId: 'ten_1', projectId: 'prj_1' }),
+        where: expect.objectContaining({
+          tenantId: 'ten_1',
+          projectId: 'prj_1',
+        }),
       })
     )
     expect(state.tx.docsPage.updateMany).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ tenantId: 'ten_1', projectId: 'prj_1' }),
+        where: expect.objectContaining({
+          tenantId: 'ten_1',
+          projectId: 'prj_1',
+        }),
       })
     )
 
@@ -879,12 +896,12 @@ describe('docs archive, restore and delete API', () => {
       updated: ['dpg_1'],
       missing: ['dpg_other_tenant'],
     })
-    expect(
-      state.store.pages.some((p) => p.id === 'dpg_other_tenant')
-    ).toBe(true)
-    expect(
-      state.store.revisions.some((r) => r.id === 'drv_other_tenant')
-    ).toBe(true)
+    expect(state.store.pages.some((p) => p.id === 'dpg_other_tenant')).toBe(
+      true
+    )
+    expect(state.store.revisions.some((r) => r.id === 'drv_other_tenant')).toBe(
+      true
+    )
   })
 
   it('is idempotent when re-archiving archived pages or restoring active pages', async () => {
@@ -940,11 +957,11 @@ describe('docs archive, restore and delete API', () => {
     expect(dpg2.updatedAt).toBe(777n)
 
     // Mixed restore batch restores only the archived page and reports only the missing ID.
-    const mixedRestore = await archiveRepository.restorePages('ten_1', 'prj_1', [
-      'dpg_1',
-      'dpg_2',
-      'dpg_missing',
-    ])
+    const mixedRestore = await archiveRepository.restorePages(
+      'ten_1',
+      'prj_1',
+      ['dpg_1', 'dpg_2', 'dpg_missing']
+    )
     expect(mixedRestore).toEqual({
       updated: ['dpg_1'],
       missing: ['dpg_missing'],
@@ -985,7 +1002,9 @@ describe('docs archive, restore and delete API', () => {
     }
 
     expect(state.store.txLog).toEqual([])
-    expect(state.store.pages.find((p) => p.id === 'dpg_1')!.archivedAt).toBeNull()
+    expect(
+      state.store.pages.find((p) => p.id === 'dpg_1')!.archivedAt
+    ).toBeNull()
   })
 
   it('returns 403 for a service/agent credential spoofing a maintainer membership', async () => {
@@ -1045,7 +1064,12 @@ describe('docs archive, restore and delete API', () => {
 
     // Direct repository RangeError
     await expect(
-      archiveRepository.archivePages('ten_1', 'prj_1', tooMany, 'user_maintainer')
+      archiveRepository.archivePages(
+        'ten_1',
+        'prj_1',
+        tooMany,
+        'user_maintainer'
+      )
     ).rejects.toThrow(RangeError)
     await expect(
       archiveRepository.restorePages('ten_1', 'prj_1', tooMany)
@@ -1117,14 +1141,24 @@ describe('pure catalog archivedAt filtering', () => {
 
   it('excludes archived pages by default and includes them when includeArchived is true', () => {
     const defaultCatalog = buildCatalog({
-      project: { id: 'prj_1', key: 'PROJ', name: 'Projects', description: null },
+      project: {
+        id: 'prj_1',
+        key: 'PROJ',
+        name: 'Projects',
+        description: null,
+      },
       entities,
       pages: [activePage, archivedPage],
     })
     expect(defaultCatalog.products[0]?.sets[0]?.pageCount).toBe(1)
 
     const withArchivedCatalog = buildCatalog({
-      project: { id: 'prj_1', key: 'PROJ', name: 'Projects', description: null },
+      project: {
+        id: 'prj_1',
+        key: 'PROJ',
+        name: 'Projects',
+        description: null,
+      },
       entities,
       pages: [activePage, archivedPage],
       includeArchived: true,

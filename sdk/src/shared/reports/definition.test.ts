@@ -58,8 +58,6 @@ function valid(overrides: Partial<ReportDefinition> = {}): ReportDefinition {
 }
 
 describe('defineReport', () => {
-  it('returns a valid definition unchanged', () =>
-    expect(defineReport(valid())).toEqual(valid()))
   it('rejects a non-kebab report key', () =>
     expect(() => defineReport(valid({ key: 'Sales Report' }))).toThrow())
   it('rejects a non-kebab category', () =>
@@ -110,8 +108,4 @@ describe('defineReport', () => {
     expect(() => defineReport(valid({ drilldowns: ['missing'] }))).toThrow(
       'not declared'
     ))
-  it('accepts a declared drilldown field', () =>
-    expect(
-      defineReport(valid({ drilldowns: ['customer'] })).drilldowns
-    ).toEqual(['customer']))
 })

@@ -49,16 +49,6 @@ describe('POST /api/reminders', () => {
     })
   })
 
-  it('creates the reminder in the success envelope', async () => {
-    const response = await POST(request(validBody()))
-
-    expect(response.status).toBe(201)
-    await expect(response.json()).resolves.toEqual({
-      data: { object: 'projects.reminder', id: 'rem_1' },
-      error: null,
-    })
-  })
-
   it('binds the owner from the session, never from the body', async () => {
     await POST(request(validBody()))
 

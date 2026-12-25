@@ -40,7 +40,7 @@ import {
   reconcileExpiredDelegateCommands,
 } from '../delivery/index.js'
 import { createIssueInTransaction, resolveIssue } from '../issues/index.js'
-import { setIssueGoalIfMissing } from '../issues/issues.repository.js'
+import { setIssueGoalIfMissing } from '../issues/issues.service.js'
 import {
   claimIssue,
   claimRefusal,

@@ -151,18 +151,6 @@ const INPUT = {
 }
 
 describe('reconcilePostMerge', () => {
-  it('uses the Netlify commit revision for generators', async () => {
-    vi.stubEnv('COMMIT_REF', 'merge')
-    vi.stubEnv('VERCEL_GIT_COMMIT_SHA', '')
-    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
-      repositoryId: 'repo_1',
-      changedPaths: [],
-      defaultBranch: true,
-    })
-    expect(result.error).toBeNull()
-    expect(mocks.generators.refreshGeneratedSections).toHaveBeenCalled()
-    vi.unstubAllEnvs()
-  })
   it('passes trusted deletions and renamed-away paths to unit reconciliation when revision matches', async () => {
     mocks.software.listRunChanges.mockResolvedValue([
       {

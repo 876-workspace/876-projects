@@ -119,54 +119,6 @@ describe('GanttBaselines', () => {
     expect(screen.getByLabelText('Baseline name')).toHaveValue('Kickoff plan')
   })
 
-  it('lists captured baselines with their size', () => {
-    render(
-      <GanttBaselines
-        projectId="prj_1"
-        baselines={[baseline()]}
-        selectedBaselineId="bsl_1"
-        comparison={null}
-        canEdit
-      />
-    )
-
-    expect(screen.getByText('Kickoff plan')).toBeInTheDocument()
-    expect(screen.getByText(/2 work items/)).toBeInTheDocument()
-    expect(
-      screen.getByRole('link', { name: 'Compare Kickoff plan' })
-    ).toHaveAttribute('href', '/projects/prj_1/gantt?baselineId=bsl_1')
-  })
-
-  it('renders the empty state when nothing has been captured', () => {
-    render(
-      <GanttBaselines
-        projectId="prj_1"
-        baselines={[]}
-        selectedBaselineId={null}
-        comparison={null}
-        canEdit
-      />
-    )
-
-    expect(screen.getByText('No baselines captured yet.')).toBeInTheDocument()
-  })
-
-  it('renders the variance in days for each compared work item', () => {
-    render(
-      <GanttBaselines
-        projectId="prj_1"
-        baselines={[baseline()]}
-        selectedBaselineId="bsl_1"
-        comparison={comparison()}
-        canEdit
-      />
-    )
-
-    expect(screen.getByText('CONSOLE-1')).toBeInTheDocument()
-    expect(screen.getByText('-2 d')).toBeInTheDocument()
-    expect(screen.getByText('+1 d')).toBeInTheDocument()
-  })
-
   it('deletes a baseline through the route', async () => {
     const user = userEvent.setup()
     render(

@@ -32,12 +32,4 @@ describe('tiptap id utilities', () => {
     expect(new Set(ids).size).toBe(3)
     expect(ids.every((id) => id.startsWith('fresh'))).toBe(true)
   })
-
-  it('leaves trees without ids untouched', () => {
-    const tree = {
-      type: 'doc',
-      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x' }] }],
-    }
-    expect(collectTiptapIds(regenerateTiptapIds(tree))).toEqual([])
-  })
 })

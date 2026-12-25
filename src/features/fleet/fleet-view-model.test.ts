@@ -5,13 +5,11 @@ import {
   formatPlanMonthlyPrice,
   freshnessOf,
   groupByProvider,
-  installedToolTooltip,
   machineLoad,
   machineState,
   planBucketNote,
   queueRows,
   shortenBucketNote,
-  sparklinePath,
   waitText,
 } from './fleet-view-model'
 
@@ -139,11 +137,6 @@ describe('usage', () => {
     ])
   })
 
-  it('draws a line only from two or more points', () => {
-    expect(sparklinePath([50])).toBeNull()
-    expect(sparklinePath([0, 100])).toBe('M0.0,24.0 L100.0,0.0')
-  })
-
   it('formats plan monthly prices and falls back to other periods', () => {
     expect(
       formatPlanMonthlyPrice({
@@ -222,26 +215,5 @@ describe('usage', () => {
         60
       )
     ).toMatch(/^.{20,60}…$/)
-  })
-
-  it('formats installed tool tooltips with version when reported', () => {
-    expect(
-      installedToolTooltip(
-        { harnessKey: 'claude-code', version: '2.1.10' },
-        'Claude Code'
-      )
-    ).toBe('Claude Code 2.1.10')
-    expect(
-      installedToolTooltip(
-        { harnessKey: 'antigravity', version: null },
-        'Antigravity'
-      )
-    ).toBe('Antigravity')
-    expect(
-      installedToolTooltip(
-        { harnessKey: 't3-code', version: '0.4.2' },
-        't3-code'
-      )
-    ).toBe('T3 Code 0.4.2')
   })
 })

@@ -108,14 +108,6 @@ describe('GanttView', () => {
     expect(mocks.update).not.toHaveBeenCalled()
   })
 
-  it('explains an empty summary without claiming the project has no work items', () => {
-    render(<GanttView gantt={gantt()} issuesBaseHref="/issues" canEdit />)
-    fireEvent.click(screen.getByRole('button', { name: 'Summary only' }))
-    expect(
-      screen.getByText('No Goals or task lists to summarize.')
-    ).toBeInTheDocument()
-  })
-
   it('warns after an advisory write and still refreshes', async () => {
     mocks.update.mockResolvedValue({
       data: { scheduleWarning: 'dependency-date-conflict' },

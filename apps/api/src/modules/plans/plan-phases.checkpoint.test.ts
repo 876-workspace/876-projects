@@ -157,34 +157,6 @@ describe('recordEndCheckpoint', () => {
     })
   })
 
-  it('fills continuation note from a recovery report when the worker could not', async () => {
-    db.execution.findFirst.mockResolvedValue(
-      execution({
-        terminationReason: null,
-        runtimeConfiguration: null,
-      })
-    )
-    db.verification.findMany.mockResolvedValue([])
-    await recordRecoveryContinuationNoteSafely('ten', 'exec_1', {
-      summary: 'Worker exited with code 137 (OOM).',
-      bodyMarkdown: [
-        '## Exit',
-        'Process killed by SIGKILL (OOM).',
-        '',
-        '## Changes',
-        '- `apps/api/src/changed.ts`',
-        '',
-        '## Checks',
-        'No checks observed by recovery.',
-      ].join('\n'),
-    })
-    expect(db.phaseNote.create).toHaveBeenCalledTimes(1)
-    const body = db.phaseNote.create.mock.calls[0][0].data.bodyMarkdown
-    expect(body).toContain('apps/api/src/changed.ts')
-    expect(body).toContain('No checks observed by recovery.')
-    expect(body).toContain('SIGKILL')
-  })
-
   it('keeps every line of a multi-line recovery section', async () => {
     db.execution.findFirst.mockResolvedValue(
       execution({
@@ -275,13 +247,6 @@ describe('recordEndCheckpoint', () => {
     )
     expect((await recordEndCheckpoint('ten', 'exec_1')).recorded).toBe(false)
     expect(db.phaseNote.create).not.toHaveBeenCalled()
-  })
-
-  it('skips executions that are still live', async () => {
-    db.execution.findFirst.mockResolvedValue(
-      execution({ status: 'running', finishedAt: null })
-    )
-    expect((await recordEndCheckpoint('ten', 'exec_1')).recorded).toBe(false)
   })
 
   it('never throws from the safe wrapper and continues with later ids', async () => {

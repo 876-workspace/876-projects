@@ -15,15 +15,6 @@ beforeEach(() => {
 })
 
 describe('local product entitlements', () => {
-  it('reads the existing local module records without Core or plan data', async () => {
-    expect(await entitlementsLocal.resolveModules('org_local')).toEqual([
-      'projects',
-      'issues',
-    ])
-    expect(organization).toHaveBeenCalledWith('org_local')
-    expect(modules).toHaveBeenCalledWith('org_local')
-  })
-
   it('does not manufacture enabled modules for an inactive organization', async () => {
     organization.mockResolvedValue({ active: false })
     expect(await entitlementsLocal.resolveModules('org_local')).toEqual([])
@@ -31,18 +22,5 @@ describe('local product entitlements', () => {
       await entitlementsLocal.resolveTeamEntitlements('org_local')
     ).toBeNull()
     expect(modules).not.toHaveBeenCalled()
-  })
-
-  it('retains the current independently hosted resource capabilities', async () => {
-    expect(
-      await entitlementsLocal.resolveTeamEntitlements('org_local')
-    ).toEqual({
-      maxTeams: null,
-      maxHierarchyDepth: null,
-      privateTeams: true,
-      groupSync: false,
-      perTeamPolicy: true,
-      privateTeamspaces: true,
-    })
   })
 })

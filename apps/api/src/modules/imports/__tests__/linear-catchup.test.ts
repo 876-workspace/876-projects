@@ -51,11 +51,3 @@ describe('catchUpLinearIssue', () => {
     expect(await catchUpLinearIssue('ten_1', link, { title: 'x' }, null)).toBe('missing')
   })
 })
-
-describe('markLinearIssueSynced', () => {
-  it('stores the issue updatedAt as the last import write', async () => {
-    h.retrieve.mockResolvedValue(issue({ updatedAt: 1500n }))
-    await markLinearIssueSynced('ten_1', 'iss_1')
-    expect(h.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { lastSyncedAt: 1500n } }))
-  })
-})

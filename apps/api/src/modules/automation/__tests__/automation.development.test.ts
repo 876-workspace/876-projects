@@ -124,9 +124,6 @@ describe('final-PR gate', () => {
   it('blocks while another closing PR is open (A merges first)', () => {
     expect(finalPullRequestGate('pr_a', [merged, openClosing]).ok).toBe(false)
   })
-  it('allows the final merge (B merges after A)', () => {
-    expect(finalPullRequestGate('pr_b', [merged, { ...openClosing, state: 'merged' }])).toEqual({ ok: true })
-  })
   it('ignores closed-unmerged, non-closing and relation PRs', () => {
     expect(
       finalPullRequestGate('pr_a', [

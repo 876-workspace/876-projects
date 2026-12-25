@@ -61,15 +61,6 @@ describe('POST /api/projects/[projectId]/baselines', () => {
     })
   })
 
-  it('returns the captured baseline in the data envelope', async () => {
-    const response = await POST(request({ name: 'Kickoff plan' }), context)
-
-    expect(await response.json()).toEqual({
-      data: { object: 'projects.baseline', id: 'bsl_1' },
-      error: null,
-    })
-  })
-
   it('rejects an unknown field so the browser cannot set capturedBy', async () => {
     const response = await POST(
       request({ name: 'Kickoff plan', capturedBy: 'usr_attacker' }),

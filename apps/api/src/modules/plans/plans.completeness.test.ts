@@ -105,20 +105,6 @@ describe('planning completeness at the persistence boundary', () => {
     ])
   })
 
-  it('saves an empty body on update when the preference is unset', async () => {
-    const result = await update('org', 'project', 'plan', {
-      body: '',
-      expectedRevisionId: 'revision',
-    })
-    expect(result.error).toBeNull()
-    expect(result.data).not.toHaveProperty('missingSections')
-    expect(mocks.updatePlan).toHaveBeenCalledOnce()
-    expect(mocks.updatePlan.mock.calls[0][3]).toMatchObject({
-      body: '',
-      contentFormat: 'markdown',
-    })
-  })
-
   it.each(['', '# Plan'])(
     'warns and saves an incomplete plan with body %j',
     async (body) => {

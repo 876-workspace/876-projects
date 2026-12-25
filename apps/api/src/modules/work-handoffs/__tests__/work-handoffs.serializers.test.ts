@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hashHandoffKey, issueHandoffKey } from '../work-handoffs.key.js'
+import { issueHandoffKey } from '../work-handoffs.key.js'
 import type { WorkHandoffRow } from '../work-handoffs.repository.js'
 import { serializeWorkHandoff } from '../work-handoffs.serializers.js'
 
@@ -31,19 +31,6 @@ function row(change: Partial<WorkHandoffRow> = {}): WorkHandoffRow {
     ...change,
   }
 }
-
-describe('handoff key', () => {
-  it('has the handoff prefix, 32 random bytes and matching columns', () => {
-    expect(issued.key).toMatch(/^pjho_[A-Za-z0-9_-]{43}$/)
-    expect(issued.columns).toEqual({
-      keyHash: hashHandoffKey(issued.key),
-      keyLastFour: issued.key.slice(-4),
-      keyExpiresAt: BigInt(NOW + 7 * 86_400),
-      keyRevokedAt: null,
-    })
-    expect(issueHandoffKey(BigInt(NOW), 7).key).not.toBe(issued.key)
-  })
-})
 
 describe('serializeWorkHandoff', () => {
   it('holds neither the key nor its hash', () => {

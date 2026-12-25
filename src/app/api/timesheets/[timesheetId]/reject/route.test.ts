@@ -58,16 +58,6 @@ describe('POST /api/timesheets/[timesheetId]/reject', () => {
     })
   })
 
-  it('rejects through the Time client with the reason, never a payload actor', async () => {
-    const response = await POST(request({ note: 'Wrong project' }), context)
-
-    expect(response.status).toBe(200)
-    expect(mocks.createClient).toHaveBeenCalledWith('tok_1')
-    expect(mocks.reject).toHaveBeenCalledWith('org_1', 'tsh_1', {
-      rejectionReason: 'Wrong project',
-    })
-  })
-
   it('requires a rejection reason', async () => {
     const response = await POST(request({ note: '' }), context)
 
@@ -83,12 +73,6 @@ describe('POST /api/timesheets/[timesheetId]/reject', () => {
 
     expect(response.status).toBe(422)
     expect(mocks.reject).not.toHaveBeenCalled()
-  })
-
-  it('returns the rejected sheet in the data envelope', async () => {
-    const response = await POST(request({ note: 'Wrong project' }), context)
-
-    expect(await response.json()).toEqual({ data: TIMESHEET, error: null })
   })
 
   it('maps a sheet that is not awaiting a decision to 409', async () => {

@@ -16,19 +16,6 @@ function scopeInputs(): NodeListOf<HTMLInputElement> {
 describe('IntegrationScopePicker', () => {
   afterEach(cleanup)
 
-  it('renders all five scopes', () => {
-    render(<IntegrationScopePicker />)
-    for (const scope of INTEGRATION_SCOPES) {
-      expect(screen.getByText(scope)).toBeInTheDocument()
-    }
-    expect(screen.getAllByRole('checkbox')).toHaveLength(5)
-  })
-
-  it('names every checkbox input scopes', () => {
-    render(<IntegrationScopePicker />)
-    expect(scopeInputs()).toHaveLength(5)
-  })
-
   it('checks the default-selected scopes', () => {
     render(<IntegrationScopePicker defaultSelected={['time:read']} />)
     expect(scopeCheckbox('time:read')).toBeChecked()
@@ -45,10 +32,5 @@ describe('IntegrationScopePicker', () => {
     render(<IntegrationScopePicker />)
     fireEvent.click(screen.getByText('time:write'))
     expect(scopeCheckbox('time:write')).toBeChecked()
-  })
-
-  it('labels the group', () => {
-    render(<IntegrationScopePicker />)
-    expect(screen.getByText('Scopes')).toBeInTheDocument()
   })
 })

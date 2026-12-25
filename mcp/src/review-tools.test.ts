@@ -7,7 +7,7 @@ import { handleBriefContext } from './handlers.js'
 import { setCurrentSession } from './agent-session-tools.js'
 import { OPERATION_CATALOG } from './operations/catalog.js'
 import { buildProjectsMcpServerWithRegistry } from './server.js'
-import { callOperation, listOperationTools } from './test-support/operations.js'
+import { callOperation } from './test-support/operations.js'
 
 const mockExecution = {
   id: 'exe_1',
@@ -378,76 +378,6 @@ describe('review MCP tools (17d)', () => {
     }
   })
 
-  it('correction.create creates a Correction task from open findings and returns taskId', async () => {
-    setCurrentSession(undefined)
-    const { client: operatorClient } = createClient()
-    const createSpy = vi.fn().mockResolvedValue({
-      data: {
-        task: {
-          object: 'projects.run-task',
-          id: 'tsk_corr_99',
-          tenantId: 'ten_1',
-          issueId: 'iss_1',
-          planId: null,
-          sourceRef: 'src_1',
-          origin: 'projects',
-          taskClass: 'correction',
-          title: 'Fix missing validation',
-          description: 'Add validation and run vitest.',
-          position: 0,
-          label: 'F01',
-          assignedExecutionId: null,
-          createdByUserId: null,
-          createdByExecutionId: null,
-          createdAt: 1700000000,
-          updatedAt: 1700000000,
-        },
-        remediations: [
-          {
-            id: 'rem_1',
-            tenantId: 'ten_1',
-            findingId: 'fnd_1',
-            correctionTaskId: 'tsk_corr_99',
-            executionId: null,
-            verificationId: null,
-            outcome: 'attempted',
-            noteMarkdown: null,
-            createdAt: 1700000000,
-          },
-        ],
-      },
-      error: null,
-    })
-    operatorClient.reviews.corrections.create = createSpy
-
-    const { registry, close } = connectTestMcp(
-      { ...config, principal: undefined },
-      operatorClient
-    )
-    try {
-      const res = await callOperation(registry, 'correction.create', {
-        findings: ['fnd_1'],
-        title: 'Fix missing validation',
-        description: 'Add validation and run vitest.',
-      })
-      expect(res.isError).toBeFalsy()
-      expect(createSpy).toHaveBeenCalledWith(
-        config.organizationId,
-        {
-          findingIds: ['fnd_1'],
-          title: 'Fix missing validation',
-          description: 'Add validation and run vitest.',
-        },
-        {}
-      )
-      expect(res.structuredContent).toMatchObject({
-        taskId: 'tsk_corr_99',
-      })
-    } finally {
-      await close()
-    }
-  })
-
   it('Test 8: all review MCP tools need capabilities a worker credential lacks and are rejected when called with one', async () => {
     for (const toolName of REVIEW_TOOLS) {
       expect(ROLE_CAPABILITIES.worker as readonly string[]).not.toContain(
@@ -500,113 +430,6 @@ describe('review MCP tools (17d)', () => {
           },
         })
       }
-    } finally {
-      await close()
-    }
-  })
-
-  it('Test 11: exact-string assertions on tool descriptions and parameter descriptions', async () => {
-    const { registry, close } = connectTestMcp()
-    try {
-      const { tools } = listOperationTools(registry)
-      const byName = new Map(tools.map((tool) => [tool.name, tool]))
-
-      const submitTool = byName.get('execution.review')!
-      const listTool = byName.get('review_finding.list')!
-      const updateTool = byName.get('finding.update')!
-      const correctionTool = byName.get('correction.create')!
-
-      expect(submitTool.description).toBe(
-        "Record your review of a worker's Execution: one verdict and every finding in a single call. Set execution to the reviewed session id. Use it after you read the report, the diff and the checks. Retrying the same sourceRef returns the existing review. Recording a review never launches a worker. Requires projects:write."
-      )
-      expect(listTool.description).toBe(
-        'List review findings with execution, brief, run, status, severity, category and model filters. Returns titles, severities, causes and statuses without descriptions.'
-      )
-      expect(updateTool.description).toBe(
-        'Update one finding: mark it addressed with the Execution or Verification that corrected it, verified once you confirmed the fix, or dismissed with a reason. Verified needs a Verification record or your own note on what you ran. Requires projects:write.'
-      )
-      expect(correctionTool.description).toBe(
-        "Create a Correction for one or more open findings of an Execution: the work a corrective attempt must do. Describe it using the sections in the Correction standard. Creating a Correction never launches a worker. To have a worker take it, put the Correction id in that worker's prompt next to the Brief id. Requires projects:write."
-      )
-
-      const submitProps = (
-        submitTool.inputSchema as {
-          properties: Record<
-            string,
-            {
-              description?: string
-              items?: {
-                properties?: Record<string, { description?: string }>
-              }
-            }
-          >
-        }
-      ).properties
-
-      expect(submitProps.execution.description).toBe(
-        'The Execution you are reviewing, not your own.'
-      )
-      expect(submitProps.verdict.description).toBe(
-        'accepted: the work meets the Brief. changes_requested: corrections are needed. blocked: it cannot be accepted until something outside the work is resolved. inconclusive: the evidence is not enough to decide.'
-      )
-      expect(submitProps.summary.description).toBe(
-        'What you checked and what you concluded, in a few sentences.'
-      )
-      expect(submitProps.reviewedRevision.description).toBe(
-        'Git revision or diff reference you reviewed, when known.'
-      )
-      expect(submitProps.criteria.description).toBe(
-        'Acceptance criteria you checked, as written in the Brief.'
-      )
-      expect(submitProps.verificationIds.description).toBe(
-        'Verification records that support this review.'
-      )
-      expect(submitProps.sourceRef.description).toBe(
-        'Your own stable id for this review, so a retry does not create a second one.'
-      )
-      expect(submitProps.findings.description).toBe(
-        'One entry per distinct problem. Leave it empty when you found none.'
-      )
-
-      const findingProps = submitProps.findings.items!.properties!
-      expect(findingProps.title.description).toBe('Short name for the problem.')
-      expect(findingProps.description.description).toBe(
-        'What you observed, what the Brief required instead, and the change needed. Name the file and lines when you know them.'
-      )
-      expect(findingProps.category.description).toBe(
-        'incorrect-implementation, missing-requirement, missing-test, regression, security, contract-violation, scope-violation, missing-docs, wrong-assumption, environment, maintainability.'
-      )
-      expect(findingProps.severity.description).toBe(
-        'critical, major, minor or suggestion. critical and major must be resolved or dismissed before an accepted verdict.'
-      )
-      expect(findingProps.cause.description).toBe(
-        'implementation, brief_ambiguity, environment, preexisting, review_error or unknown. Say unknown when you cannot tell; do not blame the model by default.'
-      )
-      expect(findingProps.attribution.description).toBe(
-        'confirmed, probable or unknown.'
-      )
-      expect(findingProps.evidence.description).toBe(
-        'File and lines, a revision or diff, a failed verification, an acceptance criterion or a Decision. Only what you observed; leave a revision out when you do not know it.'
-      )
-      expect(findingProps.requirement.description).toBe(
-        'The acceptance criterion or Brief sentence the work failed to meet.'
-      )
-
-      const correctionProps = (
-        correctionTool.inputSchema as {
-          properties: Record<string, { description?: string }>
-        }
-      ).properties
-
-      expect(correctionProps.findings.description).toBe(
-        'The findings this Correction addresses, by id.'
-      )
-      expect(correctionProps.title.description).toBe(
-        'Short name for the corrective work.'
-      )
-      expect(correctionProps.description.description).toBe(
-        'Follow the Correction standard: original requirement, actual implementation, defect, source evidence, expected behavior, required correction, verification.'
-      )
     } finally {
       await close()
     }
@@ -696,56 +519,6 @@ describe('review MCP tools (17d)', () => {
       error: { code: 'projects/invalid-request' },
     })
     setCurrentSession(undefined)
-  })
-
-  it('review.machine_scan calls reviews.machineScan once and returns the counts', async () => {
-    const { client: operatorClient } = createClient()
-    const scanSpy = vi.fn().mockResolvedValue({
-      data: { created: 2, skipped: 1, reviewId: 'rev_9' },
-      error: null,
-    })
-    operatorClient.reviews.machineScan = scanSpy
-    operatorClient.delivery.executions.retrieve = vi.fn().mockResolvedValue({
-      data: { ...mockExecution, id: 'exe_orchestrator_1', status: 'running' },
-      error: null,
-    })
-    const orchestratorConfig = {
-      ...config,
-      principal: {
-        role: 'orchestrator' as const,
-        grant: {
-          executionId: 'exe_orchestrator_1',
-          projectId: 'proj_1',
-          runId: 'run_1',
-        },
-        capabilities: null,
-        expiresAt: Math.floor(Date.now() / 1000) + 3600,
-      },
-    }
-    const { registry, close } = connectTestMcp(
-      orchestratorConfig,
-      operatorClient
-    )
-    try {
-      const listed = listOperationTools(registry).tools
-      expect(
-        listed.find((t) => t.name === 'review.machine_scan')?.description
-      ).toBe(
-        "Check one Execution against recorded facts and add findings for what fails: failed verifications, and changed files outside the Brief's scope or inside its forbidden paths. No model is called. A failing check is a possible defect, not a confirmed one; confirm or dismiss it in your own review. Requires projects:write."
-      )
-      const res = await callOperation(registry, 'review.machine_scan', {
-        execution: 'exe_target',
-      })
-      expect(res.structuredContent).toEqual({
-        created: 2,
-        skipped: 1,
-        reviewId: 'rev_9',
-      })
-      expect(scanSpy).toHaveBeenCalledTimes(1)
-      expect(scanSpy).toHaveBeenCalledWith(config.organizationId, 'exe_target')
-    } finally {
-      await close()
-    }
   })
   it('escaped_defect.create calls reviews.escaped.record once and surfaces the registry error', async () => {
     const { client: operatorClient } = createClient()

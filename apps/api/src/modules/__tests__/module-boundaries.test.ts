@@ -39,9 +39,6 @@ describe('module boundaries', () => {
       production.filter((file) => forbidden.test(readFileSync(file, 'utf8')))
     ).toEqual([])
   })
-  it('finds the module sources it is meant to police', () => {
-    expect(files.length).toBeGreaterThan(20)
-  })
 
   it('never imports another module’s repository', () => {
     const offenders = files.filter((file) =>

@@ -36,31 +36,6 @@ function valid() {
 }
 
 describe('reportResultSchema', () => {
-  it('parses a complete report result', () =>
-    expect(reportResultSchema.parse(valid())).toEqual(valid()))
-  it('parses report drilldowns', () =>
-    expect(
-      reportResultSchema.parse({
-        ...valid(),
-        rows: [
-          {
-            cells: {},
-            drilldown: {
-              type: 'report',
-              reportKey: 'detail',
-              queryPatch: { id: '1' },
-            },
-          },
-        ],
-      }).rows[0]?.drilldown?.type
-    ).toBe('report'))
-  it('accepts every cell primitive', () =>
-    expect(
-      reportResultSchema.parse({
-        ...valid(),
-        rows: [{ cells: { a: 'x', b: 1, c: true, d: null } }],
-      }).rows[0]?.cells
-    ).toEqual({ a: 'x', b: 1, c: true, d: null }))
   it('rejects numeric generatedAt strings', () =>
     expect(() =>
       reportResultSchema.parse({

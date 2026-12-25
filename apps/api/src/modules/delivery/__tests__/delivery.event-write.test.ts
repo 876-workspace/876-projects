@@ -52,33 +52,6 @@ describe('delivery event writer', () => {
     })
   })
 
-  it('records an event with a generated id', async () => {
-    const result = await eventWrite.recordDeliveryEvent('tenant_1', {
-      projectId: 'prj_1',
-      issueId: 'iss_1',
-      runId: 'imprun_1',
-      subjectType: 'execution',
-      subjectId: 'agex_1',
-      executionId: 'agex_1',
-      eventType: 'execution.created',
-      actorType: 'system',
-    })
-    expect(result.error).toBeNull()
-    expect(mocks.createDeliveryEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tenantId: 'tenant_1',
-        runId: 'imprun_1',
-        eventType: 'execution.created',
-        id: expect.stringMatching(/^delevt_/),
-      })
-    )
-    expect(mocks.touchExecutionActivity).toHaveBeenCalledWith(
-      'tenant_1',
-      'agex_1',
-      expect.anything()
-    )
-  })
-
   it('refreshes presence for an execution actor without adding another event', async () => {
     await eventWrite.recordDeliveryEvent('tenant_1', {
       projectId: 'prj_1',

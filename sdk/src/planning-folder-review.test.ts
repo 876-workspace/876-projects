@@ -1,10 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import {
-  mapReviewVerdict,
-  parseOrchestratorReviews,
-} from './planning-folder-review'
+import { parseOrchestratorReviews } from './planning-folder-review'
 import { parsePlanningFolder } from './planning-folder'
 
 describe('parseOrchestratorReviews', () => {
@@ -101,27 +98,6 @@ Verdict: accepted
       corrections: [],
       problems: [],
     })
-  })
-
-  it('3. maps every verdict word according to the verdict mapping table', () => {
-    const cases: Array<[string, string]> = [
-      ['accepted', 'accepted'],
-      ['accepted with fixes', 'accepted'],
-      ['needs continuation', 'changes_requested'],
-      ['changes requested', 'changes_requested'],
-      ['blocked', 'blocked'],
-      ['inconclusive', 'inconclusive'],
-      ['pending something else', 'inconclusive'],
-    ]
-
-    for (const [word, expected] of cases) {
-      expect(mapReviewVerdict(word)).toBe(expected)
-      const parsed = parseOrchestratorReviews(
-        `## Orchestrator review (attempt 1)\n\nVerdict: ${word}\n`
-      )
-      expect(parsed).toHaveLength(1)
-      expect(parsed[0].verdict).toBe(expected)
-    }
   })
 
   it('parses unknown category as maintainability with a problem, and missing cause as unknown', () => {

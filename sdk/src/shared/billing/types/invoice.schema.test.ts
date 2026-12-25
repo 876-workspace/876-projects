@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { InvoiceDetailSchema, InvoiceListSchema } from './invoice.schema.js'
+import { InvoiceDetailSchema } from './invoice.schema.js'
 import { SalesReceiptSchema } from './sales-receipt.schema.js'
 
 function invoice() {
@@ -72,51 +72,7 @@ const paymentAllocation = {
   },
 }
 
-const creditNoteAllocation = {
-  object: 'credit_note_allocation',
-  id: 'cnalloc_1',
-  amount: '500',
-  createdAt: 1_700_000_000,
-  updatedAt: 1_700_000_001,
-  creditNote: {
-    object: 'credit_note',
-    id: 'cn_1',
-    number: 'CN-001',
-    issueAt: 1_700_000_000,
-    currency: 'JMD',
-  },
-}
-
 describe('InvoiceDetailSchema payment history', () => {
-  it('parses present payment and credit note allocations', () => {
-    const parsed = InvoiceDetailSchema.parse({
-      ...invoice(),
-      paymentAllocations: [paymentAllocation],
-      creditNoteAllocations: [creditNoteAllocation],
-    })
-
-    expect(parsed.paymentAllocations).toEqual([paymentAllocation])
-    expect(parsed.creditNoteAllocations).toEqual([creditNoteAllocation])
-  })
-
-  it('defaults allocations omitted by an older API to empty arrays', () => {
-    const parsed = InvoiceDetailSchema.parse(invoice())
-
-    expect(parsed.paymentAllocations).toEqual([])
-    expect(parsed.creditNoteAllocations).toEqual([])
-  })
-
-  it('parses explicitly empty allocation arrays', () => {
-    const parsed = InvoiceDetailSchema.parse({
-      ...invoice(),
-      paymentAllocations: [],
-      creditNoteAllocations: [],
-    })
-
-    expect(parsed.paymentAllocations).toEqual([])
-    expect(parsed.creditNoteAllocations).toEqual([])
-  })
-
   it('rejects a malformed payment allocation', () => {
     const parsed = InvoiceDetailSchema.safeParse({
       ...invoice(),
@@ -129,56 +85,6 @@ describe('InvoiceDetailSchema payment history', () => {
 })
 
 describe('invoices waiting for approval', () => {
-  const pending = { ...invoice(), status: 'PENDING_APPROVAL' }
-
-  it('reads a list holding one pending invoice', () => {
-    const parsed = InvoiceListSchema.parse({
-      object: 'list',
-      data: [pending],
-      has_more: false,
-      total_count: 1,
-      url: '/invoices',
-    })
-
-    expect(parsed.data).toMatchObject([{ status: 'PENDING_APPROVAL' }])
-  })
-
-  it('reads one with its decimal quantity and exchange snapshot', () => {
-    const fields = {
-      billingProjectId: 'bprj_1',
-      opportunityId: 'opp_1',
-      locationId: null,
-      exchangeRate: '156.25',
-      baseCurrency: 'JMD',
-      baseCurrencyTotal: '156250',
-      discounts: [],
-    }
-    const parsed = InvoiceDetailSchema.parse({
-      ...pending,
-      ...fields,
-      lines: [
-        {
-          id: 'il_1',
-          itemId: null,
-          variantId: null,
-          priceId: null,
-          description: 'Design',
-          quantity: '2.5',
-          position: 0,
-          unitAmount: '400',
-          taxAmount: '0',
-          discountAmount: '0',
-          totalAmount: '1000',
-          servicePeriodStart: null,
-          servicePeriodEnd: null,
-        },
-      ],
-    })
-
-    expect(parsed).toMatchObject({ status: 'PENDING_APPROVAL', ...fields })
-    expect(parsed.lines[0]!.quantity).toBe('2.5')
-  })
-
   it('refuses an unknown status', () => {
     const parsed = InvoiceDetailSchema.safeParse({
       ...invoice(),

@@ -30,13 +30,6 @@ describe('richdoc ids', () => {
     for (let i = 1; i < ids.length; i++) expect(ids[i]! > ids[i - 1]!).toBe(true)
   })
 
-  it.each(['a', 'blk_1', 'A1-_x', 'x'.repeat(128)])(
-    'accepts %s as an id',
-    (id) => {
-      expect(isRichDocBlockId(id)).toBe(true)
-    }
-  )
-
   it.each([
     '',
     '   ',

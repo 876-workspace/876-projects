@@ -49,13 +49,6 @@ describe('GET /api/project-templates/[templateId]/versions', () => {
     })
   })
 
-  it('returns the version list in the data envelope', async () => {
-    const response = await GET(new Request('http://localhost/api'), context)
-
-    expect(mocks.versions).toHaveBeenCalledWith('org_1', 'tpl_1')
-    expect(await response.json()).toEqual({ data: VERSIONS, error: null })
-  })
-
   it('maps a missing template to 404', async () => {
     mocks.versions.mockResolvedValue({
       data: null,

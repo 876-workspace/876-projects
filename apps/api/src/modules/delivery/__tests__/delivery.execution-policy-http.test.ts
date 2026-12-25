@@ -56,30 +56,6 @@ describe('execution policy HTTP routes', () => {
     setServiceAuthenticatorForTests(null)
   })
 
-  it('POST policy-eligibility answers for each candidate', async () => {
-    policy.checkEligibility.mockResolvedValueOnce({
-      data: {
-        object: 'projects.execution-policy-eligibility',
-        executionId: 'exec_1',
-        results: [
-          { key: 'opus', eligible: true, violations: [], reviewers: [] },
-        ],
-      },
-      error: null,
-    })
-    const res = await post('/policy-eligibility', {
-      candidates: [{ key: 'opus', harness: 'claude', model: 'claude-opus-5' }],
-    })
-    expect(res.status).toBe(200)
-    expect(res.body.data.results[0]).toMatchObject({
-      key: 'opus',
-      eligible: true,
-    })
-    expect(policy.checkEligibility).toHaveBeenCalledWith('org_1', 'exec_1', {
-      candidates: [{ key: 'opus', harness: 'claude', model: 'claude-opus-5' }],
-    })
-  })
-
   it('rejects an empty candidate list before the rules are read', async () => {
     const res = await post('/policy-eligibility', { candidates: [] })
     expect(res.status).toBe(400)

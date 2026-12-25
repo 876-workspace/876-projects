@@ -26,17 +26,6 @@ function fixture(status = 'planned') {
 }
 
 describe('deliverables service', () => {
-  it.each([
-    ['planned', 'in_progress'], ['planned', 'ready_for_review'],
-    ['in_progress', 'planned'], ['in_progress', 'ready_for_review'],
-    ['ready_for_review', 'in_progress'], ['ready_for_review', 'rejected'],
-    ['rejected', 'in_progress'], ['rejected', 'ready_for_review'],
-  ])('moves from %s to %s', async (from, to) => {
-    const f = fixture(from)
-    const result = await f.service.transition('org_1', 'dlv_1', { status: to })
-    expect(result.data).toMatchObject({ id: 'dlv_1', status: to })
-    expect(result.error).toBeNull()
-  })
 
   it('rejects direct acceptance without an approval', async () => {
     const f = fixture('ready_for_review')

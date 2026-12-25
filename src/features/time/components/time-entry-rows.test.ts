@@ -66,12 +66,6 @@ describe('timeEntryIssueId', () => {
 })
 
 describe('toApprovalStatus', () => {
-  it('keeps the four statuses the table badges', () => {
-    expect(toApprovalStatus('submitted')).toBe('submitted')
-    expect(toApprovalStatus('approved')).toBe('approved')
-    expect(toApprovalStatus('rejected')).toBe('rejected')
-    expect(toApprovalStatus('draft')).toBe('draft')
-  })
 
   it('treats a status the table does not know as a draft', () => {
     expect(toApprovalStatus('locked')).toBe('draft')

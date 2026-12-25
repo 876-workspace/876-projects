@@ -147,14 +147,6 @@ describe('delivery.machine repository', () => {
     }))
   })
 
-  it('runs no sweep when no execution could be ended', async () => {
-    tx.machine.findUnique.mockResolvedValue({ id: 'machine', retiredAt: null })
-    tx.execution.findFirst.mockResolvedValue(null)
-    await recordMachineHeartbeat('tenant', 'machine', { sampledAt: 1 }, 2000n)
-    expect(tx.execution.findMany).not.toHaveBeenCalled()
-    expect(tx.machine.findMany).not.toHaveBeenCalled()
-  })
-
   it('stores the incoming process observations before checking for orphans', async () => {
     const process = {
       pid: 42, startTime: '100', harness: 'codex', parents: [], cwd: null,

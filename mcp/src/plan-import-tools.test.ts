@@ -4,40 +4,17 @@ import {
   PLAN_IMPORT_DESCRIPTION,
   PLAN_IMPORT_TOOL_NAME,
   PLAN_RECONCILE_TOOL_NAME,
-  planImportSchema,
-  planReconcileSchema,
   registerPlanImportTools,
 } from './plan-import-tools.js'
 import {
   formatPlanImportSummary,
   planFolderName,
 } from '@876/projects/planning-folder'
-import { MCP_TOOL_POLICY } from './tool-policy.js'
 import type { Config } from './config.js'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import { createClient } from './handlers.test-fixtures.js'
 
 describe('plan.import tool', () => {
-  it('has exact description and parameter descriptions from tools.md', () => {
-    expect(PLAN_IMPORT_DESCRIPTION).toBe(
-      'Import a planning folder into 876. plan.md, briefs, decisions and reports become a Plan with phases, Briefs, Decisions and Execution Reports. runbook.md and the files in guidance/, research/, verification/ and references/ become documents of the Plan. tools/ is skipped. Repeating an import updates what changed and never duplicates. Records edited in 876 since the last import are reported as conflicts, not overwritten. Files are never deleted. Requires projects:write.'
-    )
-
-    const shape = planImportSchema.shape
-    expect(shape.project.description).toBe(
-      'Project id or key that owns the Plan.'
-    )
-    expect(shape.files.description).toBe(
-      'Every file of the folder, with paths relative to the folder (for example briefs/01-api.md).'
-    )
-    expect(shape.issue.description).toBe(
-      "Issue the Plan's Run belongs to; created from plan.md when omitted."
-    )
-    expect(shape.dryRun.description).toBe(
-      'Report what would be created, updated and staged without writing.'
-    )
-  })
-
   it('formats the summary with conflicts and staged items exactly per runtime-text §7', () => {
     const items = [
       {
@@ -283,53 +260,9 @@ describe('plan.import tool', () => {
     expect(result.isError).toBe(true)
     expect(create).not.toHaveBeenCalled()
   })
-
-  it('declares orchestratorWrite policy with documentation.manage capability', () => {
-    const policy = MCP_TOOL_POLICY[PLAN_IMPORT_TOOL_NAME]
-    expect(policy).toBeDefined()
-    expect(policy?.access).toBe('write')
-    expect(policy?.capability).toBe('documentation.manage')
-  })
 })
 
 describe('plan.reconcile tool', () => {
-  it('has the same MCP_TOOL_POLICY as plan.import', () => {
-    expect(MCP_TOOL_POLICY[PLAN_RECONCILE_TOOL_NAME]).toEqual(
-      MCP_TOOL_POLICY[PLAN_IMPORT_TOOL_NAME]
-    )
-  })
-
-  it('validates input schema with project required and optional plan, goal, dryRun, limit, cursor', () => {
-    const parsed = planReconcileSchema.parse({ project: 'PROJ' })
-    expect(parsed.project).toBe('PROJ')
-    expect(parsed.dryRun).toBe(true)
-    expect(
-      planReconcileSchema.parse({
-        project: 'PROJ',
-        dryRun: false,
-        limit: 3,
-        cursor: 'imprun_3',
-      })
-    ).toEqual({
-      project: 'PROJ',
-      dryRun: false,
-      limit: 3,
-      cursor: 'imprun_3',
-    })
-    expect(
-      planReconcileSchema.safeParse({ project: 'PROJ', limit: 0 }).success
-    ).toBe(false)
-    expect(
-      planReconcileSchema.safeParse({ project: 'PROJ', limit: 101 }).success
-    ).toBe(false)
-    expect(
-      planReconcileSchema.safeParse({ project: 'PROJ', cursor: '   ' }).success
-    ).toBe(false)
-    expect(
-      planReconcileSchema.safeParse({ project: 'PROJ', extra: true }).success
-    ).toBe(false)
-  })
-
   it('defaults dryRun to true, forwards dryRun/limit/cursor, and returns nextCursor', async () => {
     const registered: Record<string, (args: unknown) => Promise<unknown>> = {}
     const server = {

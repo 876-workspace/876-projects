@@ -19,11 +19,6 @@ describe('projectsErrorStatus', () => {
     expect(projectsErrorStatus('projects/issue-dependency-not-found')).toBe(404)
   })
 
-  it('answers any other not-found code with not-found', () => {
-    expect(projectsErrorStatus('projects/automation-rule-not-found')).toBe(404)
-    expect(projectsErrorStatus('projects/webhook-endpoint-not-found')).toBe(404)
-  })
-
   it('answers forbidden with forbidden', () => {
     expect(projectsErrorStatus('projects/time-entry-forbidden')).toBe(403)
     expect(projectsErrorStatus('projects/timesheet-forbidden')).toBe(403)

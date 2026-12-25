@@ -2,7 +2,7 @@ import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import type { TenantRow } from './tenants.serializers.js'
 import type { WorkStructurePreset } from '../work-structure/presets.js'
-import { seedPresetCustomFields } from '../work-structure/preset-custom-fields.repository.js'
+import { seedPresetCustomFields } from '../work-structure/preset-custom-fields.service.js'
 
 export async function retrieveByOrganization(
   organizationId: string

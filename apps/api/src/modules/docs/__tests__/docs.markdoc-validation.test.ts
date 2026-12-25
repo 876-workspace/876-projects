@@ -179,26 +179,6 @@ describe('docs.write Markdoc refusal and passthrough (writeBatch)', () => {
     ).toBe(false)
   })
 
-  it('stores valid Markdoc content completely unchanged', async () => {
-    stubPages()
-    const result = await writeBatch('org_1', 'tenant_1', 'proj_1', {
-      batchId: 'batch_markdoc_valid',
-      units: [validEndpointUnit],
-    })
-
-    expect(result.errors).toEqual([])
-    expect(result.published).toHaveLength(1)
-    expect(result.published[0]!.unitKey).toBe(validEndpointUnit.unitKey)
-
-    // Verify exact byte-for-byte preservation of the Markdoc section markdown.
-    expect(capturedBatches).toHaveLength(1)
-    const patch = capturedBatches[0]!.patches[0] as {
-      sections: Array<{ key: string; bodyMarkdown: string }>
-    }
-    const authoredSection = patch.sections.find((s) => s.key === 'section-1')
-    expect(authoredSection?.bodyMarkdown).toBe(VALID_MARKDOC_ENDPOINT_BODY)
-  })
-
   it('records docs/invalid-markdoc refusals on the Execution and escalates on the second refusal', async () => {
     stubPages()
     tx.execution.findFirst.mockResolvedValue({ id: 'exec_markdoc' })

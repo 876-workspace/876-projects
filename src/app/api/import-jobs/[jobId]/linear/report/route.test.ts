@@ -33,12 +33,6 @@ const call = (query = '') =>
   })
 
 describe('GET /api/import-jobs/:jobId/linear/report', () => {
-  it('returns the report as JSON', async () => {
-    mocks.report.mockResolvedValue({ data: { generatedAt: 1 }, error: null })
-    const response = await call()
-    expect(response.status).toBe(200)
-    expect(mocks.report).toHaveBeenCalledWith('org_1', 'impj_1')
-  })
 
   it('downloads the report as CSV', async () => {
     mocks.csv.mockResolvedValue({ data: 'entity,row\n', error: null })

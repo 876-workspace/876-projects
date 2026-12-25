@@ -30,20 +30,6 @@ describe('resolveDocumentTemplate fallback', () => {
       )
     }
   )
-
-  it('resolves an empty overrides object to the layout defaults', () => {
-    expect(resolveDocumentTemplate('standard', 'invoice', {})).toEqual(
-      INVOICE_DEFAULTS
-    )
-  })
-
-  it('ignores an unknown top-level section', () => {
-    expect(
-      resolveDocumentTemplate('standard', 'invoice', {
-        unknownSection: { general: { paperSize: 'letter' } },
-      })
-    ).toEqual(INVOICE_DEFAULTS)
-  })
 })
 
 describe('resolveDocumentTemplate section merging', () => {

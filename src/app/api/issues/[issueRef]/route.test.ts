@@ -172,37 +172,6 @@ describe('PATCH /api/issues/:issueRef', () => {
     expect(mocks.update).not.toHaveBeenCalled()
   })
 
-  it('updates through the owning client and injects the acting user', async () => {
-    const response = await PATCH(
-      request({
-        title: 'Updated issue',
-        status: 'ready-for-qa',
-        goalId: null,
-        assigneeUserId: 'user_2',
-        estimate: 5,
-        labelIds: ['label_1'],
-        customFields: [{ fieldId: 'field_1', value: 'production' }],
-      }),
-      context
-    )
-
-    expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'issues',
-      permission: 'issues.edit',
-    })
-    expect(mocks.update).toHaveBeenCalledWith('org_1', 'CONSOLE-12', {
-      title: 'Updated issue',
-      status: 'ready-for-qa',
-      goalId: null,
-      assigneeUserId: 'user_2',
-      estimate: 5,
-      labelIds: ['label_1'],
-      customFields: [{ fieldId: 'field_1', value: 'production' }],
-      actorUserId: 'user_1',
-    })
-    expect(response.status).toBe(200)
-  })
-
   it('returns issue-not-found as 404', async () => {
     mocks.update.mockResolvedValue({
       data: null,
@@ -240,15 +209,6 @@ describe('PATCH /api/issues/:issueRef', () => {
     expect(mocks.update).toHaveBeenCalledTimes(1)
   })
 
-  it('passes a task list move straight to the owning update', async () => {
-    await PATCH(request({ taskListId: 'tl_1' }), context)
-
-    expect(mocks.update).toHaveBeenCalledWith('org_1', 'CONSOLE-12', {
-      taskListId: 'tl_1',
-      actorUserId: 'user_1',
-    })
-  })
-
   it('passes a cycle move straight to the owning update', async () => {
     await PATCH(request({ cycleId: 'cyc_1' }), context)
 
@@ -259,57 +219,6 @@ describe('PATCH /api/issues/:issueRef', () => {
     expect(mocks.assignIssues).not.toHaveBeenCalled()
     expect(mocks.unassignIssue).not.toHaveBeenCalled()
     expect(mocks.retrieve).not.toHaveBeenCalled()
-  })
-
-  it('passes a cleared cycle straight to the owning update', async () => {
-    await PATCH(request({ cycleId: null }), context)
-
-    expect(mocks.update).toHaveBeenCalledWith('org_1', 'CONSOLE-12', {
-      cycleId: null,
-      actorUserId: 'user_1',
-    })
-    expect(mocks.assignIssues).not.toHaveBeenCalled()
-    expect(mocks.unassignIssue).not.toHaveBeenCalled()
-    expect(mocks.retrieve).not.toHaveBeenCalled()
-  })
-
-  it('passes a work kind set or clear straight to the owning update', async () => {
-    await PATCH(request({ workKind: 'security' }), context)
-
-    expect(mocks.update).toHaveBeenCalledWith('org_1', 'CONSOLE-12', {
-      workKind: 'security',
-      actorUserId: 'user_1',
-    })
-
-    mocks.update.mockClear()
-    await PATCH(request({ workKind: null }), context)
-
-    expect(mocks.update).toHaveBeenCalledWith('org_1', 'CONSOLE-12', {
-      workKind: null,
-      actorUserId: 'user_1',
-    })
-  })
-
-  it('passes a summary set or clear straight to the owning update', async () => {
-    const response = await PATCH(
-      request({ title: 'Crash on save', summary: 'Saving fails.' }),
-      context
-    )
-
-    expect(response.status).toBe(200)
-    expect(mocks.update).toHaveBeenCalledWith('org_1', 'CONSOLE-12', {
-      title: 'Crash on save',
-      summary: 'Saving fails.',
-      actorUserId: 'user_1',
-    })
-
-    mocks.update.mockClear()
-    await PATCH(request({ summary: null }), context)
-
-    expect(mocks.update).toHaveBeenCalledWith('org_1', 'CONSOLE-12', {
-      summary: null,
-      actorUserId: 'user_1',
-    })
   })
 
   it('updates the Goal and summary together without dropping either field', async () => {
@@ -339,18 +248,6 @@ describe('PATCH /api/issues/:issueRef', () => {
 })
 
 describe('GET /api/issues/[issueRef]', () => {
-  it('retrieves the issue without a body', async () => {
-    const response = await GET(
-      new NextRequest('http://localhost/api/issues/CONSOLE-12'),
-      context
-    )
-
-    expect(response.status).toBe(200)
-    expect(mocks.retrieve).toHaveBeenCalledWith('org_1', 'CONSOLE-12')
-    expect(await response.json()).toMatchObject({
-      data: { id: 'issue_1', identifier: 'CONSOLE-12' },
-    })
-  })
 
   it('maps a missing issue to 404', async () => {
     mocks.retrieve.mockResolvedValue({

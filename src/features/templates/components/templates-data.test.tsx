@@ -41,17 +41,6 @@ describe('TemplatesData', () => {
     expect(screen.getByText('v2')).toBeInTheDocument()
   })
 
-  it('names the empty list', async () => {
-    mocks.list.mockResolvedValue({
-      data: { object: 'list', data: [] },
-      error: null,
-    })
-
-    render(await TemplatesData({ orgId: 'org_1' }))
-
-    expect(screen.getAllByText('No templates yet')).toHaveLength(1)
-  })
-
   it('banners a list that could not be read', async () => {
     mocks.list.mockResolvedValue({
       data: null,

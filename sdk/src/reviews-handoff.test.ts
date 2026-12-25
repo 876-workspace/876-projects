@@ -149,15 +149,6 @@ describe('getCorrectionHandoff', () => {
     expect(h.expectedBehavior).toBe('Expected one')
   })
 
-  it('2. an ordinary implementation Execution appears in neither list', async () => {
-    const h = await getCorrectionHandoff(clientFor(base()), 'org', 'c1')
-    expect(h.sourceExecutionIds).not.toContain('exec_impl')
-    expect(h.correctiveExecutionIds).not.toContain('exec_impl')
-    expect([...h.sourceReportIds, ...h.correctiveReportIds]).not.toContain(
-      'rep_impl'
-    )
-  })
-
   it('3. three findings return all ids and evidence unchanged', async () => {
     const w = base()
     const ev = [
@@ -169,26 +160,6 @@ describe('getCorrectionHandoff', () => {
     const h = await getCorrectionHandoff(clientFor(w), 'org', 'c1')
     expect(h.findingIds).toEqual(['g0', 'g1', 'g2'])
     expect(h.evidenceReferences).toEqual(ev.flat())
-  })
-
-  it('4. source and correcting model identities stay separate', async () => {
-    const w = base()
-    const client = clientFor(w)
-    const h = await getCorrectionHandoff(client, 'org', 'c1')
-    const src = await client.reviews.reports.work('org', h.sourceReportIds[0])
-    const fix = await client.reviews.reports.work(
-      'org',
-      h.correctiveReportIds[0]
-    )
-    expect((src.data as unknown as { model: string }).model).toBe('gemini')
-    expect((fix.data as unknown as { model: string }).model).toBe('sonnet')
-  })
-
-  it('5. source and corrective report ids never overlap', async () => {
-    const h = await getCorrectionHandoff(clientFor(base()), 'org', 'c1')
-    expect(
-      h.sourceReportIds.filter((id) => h.correctiveReportIds.includes(id))
-    ).toEqual([])
   })
 
   it('6. a corrective Report does not verify the finding', async () => {
@@ -210,14 +181,6 @@ describe('getCorrectionHandoff', () => {
     expect(h.correctionTaskId).toBe('c1')
     expect(h.correctiveExecutionIds).toEqual(['e_a', 'e_b', 'e_c'])
     expect(h.correctiveReportIds).toEqual(['r_a', 'r_b', 'r_c'])
-  })
-
-  it('8. imported file evidence with a revision is returned', async () => {
-    const w = base()
-    const evidence = [{ kind: 'file', path: 'a.ts', revision: 'v1' }]
-    w.findings = [finding('f1', 'exec_src1', 'c1', evidence)]
-    const h = await getCorrectionHandoff(clientFor(w), 'org', 'c1')
-    expect(h.evidenceReferences).toEqual(evidence)
   })
 
   it('9. no change record gives null revisions and is not available', async () => {

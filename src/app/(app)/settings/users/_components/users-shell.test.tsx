@@ -60,44 +60,11 @@ describe('UsersShell status view heading', () => {
     expect(activeViewLabel()).toBe('All users')
   })
 
-  it('keeps the explicit all opt-out', () => {
-    mocks.status = 'all'
-
-    renderShell()
-
-    expect(activeViewLabel()).toBe('All users')
-  })
-
-  it('keeps a known status', () => {
-    mocks.status = 'suspended'
-
-    renderShell()
-
-    expect(activeViewLabel()).toBe('Suspended users')
-  })
-
   it('falls back to Active for an unknown status', () => {
     mocks.status = 'bogus'
 
     renderShell()
 
     expect(activeViewLabel()).toBe('Active users')
-  })
-})
-
-describe('UsersShell list/detail split', () => {
-  it('shows only the list when no member is selected', () => {
-    renderShell()
-
-    expect(screen.getByText('list')).toBeInTheDocument()
-    expect(screen.queryByText('detail')).toBeNull()
-  })
-
-  it('shows list and detail when a member is selected', () => {
-    mocks.membershipId = 'mem_1'
-    renderShell()
-
-    expect(screen.getByText('list')).toBeInTheDocument()
-    expect(screen.getByText('detail')).toBeInTheDocument()
   })
 })

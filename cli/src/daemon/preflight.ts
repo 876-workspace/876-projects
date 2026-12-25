@@ -21,7 +21,7 @@ import {
 } from '../harness.js'
 import { harnessConfigPaths } from '../harnesses/adapters.js'
 import { findBinary } from '../harnesses/shared.js'
-import { isValidModelToken } from '../model-token.js'
+import { isValidModelToken, launchModel } from '../model-token.js'
 import { registrationStatus } from '../registration.js'
 import { nonInteractiveGitEnv } from './git-env.js'
 import { parseHarnessEnd } from './quota-parsers.js'
@@ -1460,10 +1460,11 @@ export async function runPreflight(
   const host = options.env ?? hostEnvironmentFromProcess()
   const probes = options.probes ?? {}
   const warnings: string[] = []
+  const openingModel = launchModel(route)
   if (
     route.runtime !== 't3' &&
-    !route.omitModelFlag &&
-    !isValidModelToken(route.model)
+    openingModel.check !== null &&
+    !isValidModelToken(openingModel.check)
   ) {
     return {
       ok: false,
@@ -1592,18 +1593,21 @@ export async function runPreflight(
   })
   if (options.usageOnly) {
     if (route.runtime !== 't3') {
-      const modelCheck = await validateHarnessModel({
-        harness: route.harness as HarnessId,
-        model: route.model,
-        effort: route.effort,
-        account: route.account,
-        host,
-        installEnv: route.env ?? {},
-        listModels: probes.listModels,
-        probeVersion: probes.probeVersion,
-      })
-      if (!modelCheck.ok) return modelCheck
-      if (modelCheck.warning) warnings.push(modelCheck.warning)
+      const decision = launchModel(route)
+      if (decision.check !== null) {
+        const modelCheck = await validateHarnessModel({
+          harness: route.harness as HarnessId,
+          model: decision.check,
+          effort: route.effort,
+          account: route.account,
+          host,
+          installEnv: route.env ?? {},
+          listModels: probes.listModels,
+          probeVersion: probes.probeVersion,
+        })
+        if (!modelCheck.ok) return modelCheck
+        if (modelCheck.warning) warnings.push(modelCheck.warning)
+      }
     }
     return withUsage({ ok: true })
   }
@@ -1710,22 +1714,25 @@ export async function runPreflight(
     if (failure) return failure
   }
 
-  // 7. Model validation check
-  const modelCheck = await validateHarnessModel({
-    harness: route.harness as HarnessId,
-    model: route.model,
-    effort: route.effort,
-    account: route.account,
-    host,
-    installEnv: route.env ?? {},
-    harnessVersion,
-    listModels: probes.listModels,
-  })
-  if (!modelCheck.ok) {
-    return modelCheck
-  }
-  if (modelCheck.warning) {
-    warnings.push(modelCheck.warning)
+  // 7. Model validation check. A named tool with no model is not checked.
+  const decision = launchModel(route)
+  if (decision.check !== null) {
+    const modelCheck = await validateHarnessModel({
+      harness: route.harness as HarnessId,
+      model: decision.check,
+      effort: route.effort,
+      account: route.account,
+      host,
+      installEnv: route.env ?? {},
+      harnessVersion,
+      listModels: probes.listModels,
+    })
+    if (!modelCheck.ok) {
+      return modelCheck
+    }
+    if (modelCheck.warning) {
+      warnings.push(modelCheck.warning)
+    }
   }
 
   // 8. MCP server availability check
@@ -2033,8 +2040,12 @@ export async function checkLocalInstallBeforeLaunch(options: {
     try {
       const selected = mapResolvedLaunch(
         resolveLaunchTarget({
-          target: { ...named, model: named.model ?? 'default' },
+          target: {
+            ...named,
+            ...(!named.model?.trim() ? { omitModelFlag: true } : {}),
+          },
           accounts: await readAccountsForLaunch(env, named.account),
+          homeDir: env.homeDir,
         })
       )
       route = selected.route
@@ -2060,7 +2071,8 @@ export async function checkLocalInstallBeforeLaunch(options: {
       details: { route: routeName, harness: route.harness },
     }
   }
-  if (!route.omitModelFlag && !isValidModelToken(route.model)) {
+  const decision = launchModel(route)
+  if (decision.check !== null && !isValidModelToken(decision.check)) {
     return {
       ok: false,
       code: 'invalid-model',

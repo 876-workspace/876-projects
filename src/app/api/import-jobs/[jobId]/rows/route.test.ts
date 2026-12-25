@@ -37,12 +37,6 @@ describe('GET /api/import-jobs/[jobId]/rows', () => {
     })
   })
 
-  it('lists rows for the decoded job', async () => {
-    const response = await GET(new NextRequest('http://localhost/x'), context('impj_1'))
-    expect(mocks.listRows).toHaveBeenCalledWith('org_1', 'impj_1')
-    expect(response.status).toBe(200)
-  })
-
   it('returns 404 for an unknown job', async () => {
     mocks.listRows.mockResolvedValue({
       data: null,

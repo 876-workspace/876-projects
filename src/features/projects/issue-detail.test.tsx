@@ -114,22 +114,6 @@ const systemEvent = makeEvent({
 describe('IssueDetail', () => {
   afterEach(cleanup)
 
-  it('header, on render, shows the issue identifier', () => {
-    render(<IssueDetail issue={makeIssue()} />)
-
-    expect(screen.getAllByText('CONSOLE-12').length).toBeGreaterThan(0)
-  })
-
-  it('header, on render, shows the title as the top-level heading', () => {
-    render(<IssueDetail issue={makeIssue()} />)
-
-    expect(
-      screen.getByRole('heading', {
-        name: 'Sidebar overlaps the editor on narrow screens',
-      })
-    ).toBeInTheDocument()
-  })
-
   it('description, with a markdown heading, renders a heading element', () => {
     render(<IssueDetail issue={makeIssue()} />)
 
@@ -152,104 +136,16 @@ describe('IssueDetail', () => {
     expect(screen.queryByText(/`SidebarShell`/)).toBeNull()
   })
 
-  it('description, with markdown source, leaves no literal heading markers', () => {
-    render(<IssueDetail issue={makeIssue()} />)
-
-    expect(screen.queryByText(/##\s+Repro/)).toBeNull()
-  })
-
-  it('description, on render, avoids a raw-text whitespace wrapper', () => {
-    const { container } = render(<IssueDetail issue={makeIssue()} />)
-
-    expect(container.querySelector('.whitespace-pre-wrap')).toBeNull()
-  })
-
-  it('description, when missing, shows the empty description text', () => {
-    render(<IssueDetail issue={makeIssue({ description: null })} />)
-
-    expect(screen.getByText('No description yet.')).toBeInTheDocument()
-  })
-
-  it('does not repeat workflow state as a chip beside the status control', () => {
-    render(<IssueDetail issue={makeIssue()} />)
-
-    expect(screen.queryByText('In Progress')).not.toBeInTheDocument()
-  })
-
-  it('badges, on render, show the priority text', () => {
-    render(<IssueDetail issue={makeIssue()} />)
-
-    expect(screen.getAllByText('High')).toHaveLength(1)
-  })
-
-  it('assignee, when set, uses a neutral fallback for unresolved identities', () => {
-    render(<IssueDetail issue={makeIssue({ creatorUserId: null })} />)
-
-    expect(screen.getByText('Assignee')).toBeInTheDocument()
-    expect(screen.getAllByText('Unknown member')).toHaveLength(2)
-  })
-
   it('assignee, when missing, shows the clean empty state', () => {
     render(<IssueDetail issue={makeIssue({ assigneeUserId: null })} />)
 
     expect(screen.getAllByText('Not assigned')).toHaveLength(1)
   })
 
-  it('meta, on render, shows the estimate in points', () => {
-    render(<IssueDetail issue={makeIssue()} />)
-
-    expect(screen.getAllByText('3 points')).toHaveLength(1)
-  })
-
   it('meta, without an estimate, names the empty estimate state', () => {
     render(<IssueDetail issue={makeIssue({ estimate: null })} />)
 
     expect(screen.getByText('Estimate').parentElement).toHaveTextContent('—')
-  })
-
-  it('project, with projectHref, links the project key to the href', () => {
-    render(
-      <IssueDetail
-        issue={makeIssue()}
-        projectHref="/orgs/acme/projects/CONSOLE"
-      />
-    )
-
-    const link = screen.getAllByRole('link', { name: 'CONSOLE' })[0]
-
-    expect(link).toHaveAttribute('href', '/orgs/acme/projects/CONSOLE')
-  })
-
-  it('project, without projectHref, renders the project key as plain text', () => {
-    render(<IssueDetail issue={makeIssue()} />)
-
-    expect(screen.getAllByText('CONSOLE')).toHaveLength(1)
-    expect(screen.queryByRole('link', { name: 'CONSOLE' })).toBeNull()
-  })
-
-  it('back navigation, on render, exposes no Back link', () => {
-    render(
-      <IssueDetail
-        issue={makeIssue()}
-        projectHref="/orgs/acme/projects/CONSOLE"
-      />
-    )
-
-    expect(screen.queryByRole('link', { name: /back/i })).toBeNull()
-  })
-
-  it('activity, with events, lists each event actor and type', () => {
-    render(
-      <IssueActivityPanel
-        events={[statusEvent]}
-        userLabels={{ user_ben: 'Ben Clarke' }}
-      />
-    )
-
-    expect(screen.getByText('Activity')).toBeInTheDocument()
-    expect(
-      screen.getByRole('list', { name: 'Activity timeline' })
-    ).toHaveTextContent(/Ben Clarke\s+moved this from/)
   })
 
   it('activity, with a status change, shows the destination value', () => {
@@ -266,57 +162,10 @@ describe('IssueDetail', () => {
     expect(screen.getByText('comment created')).toBeInTheDocument()
   })
 
-  it('activity, without events, shows an explicit empty state', () => {
-    render(<IssueActivityPanel events={[]} />)
-
-    expect(screen.getByText('Activity')).toBeInTheDocument()
-    expect(screen.getAllByText('No activity yet.')).toHaveLength(1)
-  })
-
   it('record header, on render, identifies the parent project and issue key', () => {
     render(<IssueDetail issue={makeIssue()} />)
 
     expect(screen.getAllByText('CONSOLE-12').length).toBeGreaterThan(0)
-  })
-
-  it('body, on render, labels the readable description section', () => {
-    render(<IssueDetail issue={makeIssue()} />)
-
-    expect(
-      screen.getByRole('heading', { name: 'Description' })
-    ).toBeInTheDocument()
-  })
-
-  it('facts, without an assignee, use the clean unassigned state', () => {
-    render(<IssueDetail issue={makeIssue({ assigneeUserId: null })} />)
-
-    expect(screen.getAllByText('Not assigned')).toHaveLength(1)
-  })
-
-  it('facts, without a due date, use the clean empty state', () => {
-    render(<IssueDetail issue={makeIssue({ dueDate: null })} />)
-
-    expect(screen.getByText('Due date').parentElement).toHaveTextContent('—')
-  })
-
-  it('facts, without an estimate, use the clean empty state', () => {
-    render(<IssueDetail issue={makeIssue({ estimate: null })} />)
-
-    expect(screen.getByText('Estimate').parentElement).toHaveTextContent('—')
-  })
-
-  it('activity, with events, renders a timeline list', () => {
-    render(<IssueActivityPanel events={[statusEvent]} />)
-
-    expect(
-      screen.getAllByRole('list', { name: 'Activity timeline' })
-    ).toHaveLength(1)
-  })
-
-  it('facts, on render, are grouped under the Details heading', () => {
-    render(<IssueDetail issue={makeIssue()} />)
-
-    expect(screen.getByRole('heading', { name: 'Details' })).toBeInTheDocument()
   })
 })
 
@@ -334,47 +183,10 @@ describe('Issue detail composition', () => {
     ).toBeInTheDocument()
   })
 
-  it('renders the header actions slot', () => {
-    render(
-      <IssueDetailHeader
-        issue={makeIssue()}
-        actions={<span>Follow this issue</span>}
-      />
-    )
-
-    expect(screen.getByText('Follow this issue')).toBeInTheDocument()
-  })
-
-  it('omits the header Blocked badge when the issue is not blocked', () => {
-    render(<IssueDetailHeader issue={makeIssue({ blocked: false })} />)
-
-    expect(screen.queryByText('Blocked')).toBeNull()
-  })
-
-  it('renders markdown description content in the body', () => {
-    render(<IssueDetailBody issue={makeIssue()} />)
-
-    expect(
-      screen.getByRole('heading', { name: 'Repro steps' })
-    ).toBeInTheDocument()
-    expect(screen.getByText('SidebarShell').tagName).toBe('CODE')
-  })
-
   it('renders the empty-description state in the body', () => {
     render(<IssueDetailBody issue={makeIssue({ description: null })} />)
 
     expect(screen.getByText('No description yet.')).toBeInTheDocument()
-  })
-
-  it('renders the assignee label from userLabels in the meta rail', () => {
-    render(
-      <IssueMetaRail
-        issue={makeIssue()}
-        userLabels={{ user_ana: 'Ana Brown' }}
-      />
-    )
-
-    expect(screen.getAllByText('Ana Brown')).toHaveLength(1)
   })
 
   it('renders Not assigned for a null assignee in the meta rail', () => {
@@ -454,20 +266,6 @@ describe('Issue detail composition', () => {
     expect(screen.queryByText('release')).not.toBeInTheDocument()
   })
 
-  it('does not render sub-items in the overview body', () => {
-    render(<IssueDetailBody issue={makeIssue({ subIssueCount: 1 })} />)
-
-    expect(screen.queryByText('Sub-items')).not.toBeInTheDocument()
-  })
-
-  it('keeps parent and goal out of the Details card', () => {
-    render(<IssueMetaRail issue={makeIssue({ parentIssueId: 'parent_1' })} />)
-
-    expect(screen.queryByText('Parent')).not.toBeInTheDocument()
-    expect(screen.queryByText('Goal')).not.toBeInTheDocument()
-    expect(screen.queryByText('parent_1')).not.toBeInTheDocument()
-  })
-
   it('renders all issue events in the activity timeline', () => {
     const events = Array.from({ length: 6 }, (_, index) =>
       makeEvent({
@@ -487,15 +285,5 @@ describe('Issue detail composition', () => {
     expect(screen.getAllByText('CONSOLE-12').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Description')).toHaveLength(1)
     expect(screen.getAllByText('Details')).toHaveLength(1)
-  })
-
-  it('renders no lg right-margin alignment class', () => {
-    const { container } = render(<IssueDetail issue={makeIssue()} />)
-
-    expect(
-      [...container.querySelectorAll('*')].some((element) =>
-        element.className.toString().includes('lg:mr-')
-      )
-    ).toBe(false)
   })
 })

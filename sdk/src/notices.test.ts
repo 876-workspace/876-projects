@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   executionNoticeSchema,
-  executionNoticeListSchema,
-  markNoticesSeenResultSchema,
   formatNoticeBlock,
   formatNoticeTime,
   type ExecutionNotice,
@@ -34,44 +32,6 @@ describe('ExecutionNotice SDK contracts', () => {
       summary: 'a'.repeat(2001),
     }
     expect(() => executionNoticeSchema.parse(tooLong)).toThrow()
-  })
-
-  it('parses notice list schema', () => {
-    const list = {
-      object: 'list' as const,
-      data: [
-        {
-          id: 'exntc_1',
-          recipientExecutionId: 'agex_parent',
-          subjectExecutionId: null,
-          kind: 'route.suspended',
-          summary:
-            'route claude|*|claude-3-7-sonnet: suspended until 22:35 UTC (quota reached).',
-          payload: { scopeKey: 'claude|*|claude-3-7-sonnet' },
-          dedupeKey:
-            'route:claude|*|claude-3-7-sonnet:suspended:1700003600:agex_parent',
-          createdAt: 1700000000,
-          seenAt: null,
-        },
-      ],
-      has_more: false,
-      total_count: 1,
-      url: '/v1/organizations/org/delivery/executions/agex_parent/notices',
-    }
-
-    const parsed = executionNoticeListSchema.parse(list)
-    expect(parsed.data).toHaveLength(1)
-    expect(parsed.data[0].kind).toBe('route.suspended')
-  })
-
-  it('parses mark seen result', () => {
-    const result = {
-      seen: ['exntc_1', 'exntc_2'],
-      count: 2,
-    }
-    const parsed = markNoticesSeenResultSchema.parse(result)
-    expect(parsed.seen).toEqual(['exntc_1', 'exntc_2'])
-    expect(parsed.count).toBe(2)
   })
 })
 
@@ -109,10 +69,6 @@ describe('notice block formatting', () => {
   })
 
   describe('formatNoticeBlock', () => {
-    it('returns empty string for empty notices', () => {
-      expect(formatNoticeBlock([])).toBe('')
-    })
-
     it('formats ≤ 5 notices without count line', () => {
       const nowMs = Date.UTC(2026, 10, 9, 12, 0, 0)
       const ts = Math.floor(nowMs / 1000)

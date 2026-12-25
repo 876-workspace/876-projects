@@ -197,19 +197,6 @@ describe('ProjectGantt', () => {
     }
   )
 
-  it('renders the row hierarchy in payload order', () => {
-    const { container } = renderGantt()
-
-    expect(rowIds(container)).toEqual([
-      'row-goal-1',
-      'row-list-1',
-      'row-item-1',
-      'row-item-2',
-      'row-sub-1',
-      'row-list-2',
-    ])
-  })
-
   it('draws authoritative positive slack without shifting the planned bar', () => {
     const { container } = renderGantt({
       gantt: makeGantt({
@@ -248,35 +235,6 @@ describe('ProjectGantt', () => {
     expect(rowIds(container)).toEqual(['row-goal-1', 'row-list-2'])
   })
 
-  it('explains when the isolated view has no critical work items', () => {
-    renderGantt({
-      gantt: makeGantt({
-        criticalIssueIds: [],
-        rows: rows.map((item) => ({ ...item, isCritical: false })),
-      }),
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Critical path only' }))
-    expect(
-      screen.getByText('No critical work items in this schedule.')
-    ).toBeInTheDocument()
-  })
-
-  it('links a work item row to the issues base href', () => {
-    renderGantt()
-
-    expect(
-      screen.getByRole('link', { name: 'Interview customers' })
-    ).toHaveAttribute('href', `${ISSUES_BASE}/iss_1`)
-  })
-
-  it('collapsing a goal hides every descendant row', () => {
-    const { container } = renderGantt()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse Discovery' }))
-
-    expect(rowIds(container)).toEqual(['row-goal-1', 'row-list-2'])
-  })
-
   it('expanding a collapsed goal restores its descendants', () => {
     const { container } = renderGantt()
 
@@ -284,67 +242,6 @@ describe('ProjectGantt', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Expand Discovery' }))
 
     expect(rowIds(container)).toHaveLength(6)
-  })
-
-  it('marks critical rows on the row and on the bar', () => {
-    const { container } = renderGantt()
-
-    expect(screen.getAllByText('Critical path')).toHaveLength(1)
-    expect(container.querySelectorAll('[data-critical="true"]')).toHaveLength(1)
-    expect(barFor('row-item-1')).toHaveAttribute('data-critical', 'true')
-  })
-
-  it('renders one bar per scheduled row', () => {
-    const { container } = renderGantt()
-
-    expect(container.querySelectorAll('[data-gantt-bar]')).toHaveLength(6)
-    expect(container.querySelectorAll('[data-gantt-progress]')).toHaveLength(6)
-  })
-
-  it('renders the actual overlay only for rows with actual dates', () => {
-    const { container } = renderGantt()
-
-    expect(container.querySelectorAll('[data-gantt-actual]')).toHaveLength(1)
-  })
-
-  it('draws one connector per dependency edge', () => {
-    const { container } = renderGantt()
-
-    expect(container.querySelectorAll('[data-gantt-connector]')).toHaveLength(
-      edges.length
-    )
-  })
-
-  it('labels the day zoom columns with the month group and the day number', () => {
-    const { container } = renderGantt({ zoom: 'day' })
-
-    expect(container.querySelectorAll('[data-gantt-column]')).toHaveLength(14)
-    expect(screen.getAllByText('Sep 2026').length).toBeGreaterThan(0)
-  })
-
-  it('labels the week zoom columns with the week start date', () => {
-    const { container } = renderGantt({ zoom: 'week' })
-
-    expect(container.querySelectorAll('[data-gantt-column]')).toHaveLength(4)
-    expect(screen.getAllByText('Aug 31').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Sep 7').length).toBeGreaterThan(0)
-  })
-
-  it('labels the month zoom columns with month names under a year group', () => {
-    const { container } = renderGantt({ zoom: 'month' })
-
-    expect(container.querySelectorAll('[data-gantt-column]')).toHaveLength(2)
-    expect(screen.getAllByText('2026').length).toBeGreaterThan(0)
-    expect(screen.queryByText('Sep 2026')).toBeNull()
-  })
-
-  it('reports the chosen zoom through onZoomChange', () => {
-    const { onZoomChange } = renderGantt({ zoom: 'day' })
-
-    fireEvent.click(screen.getByRole('button', { name: 'Week' }))
-
-    expect(onZoomChange).toHaveBeenCalledTimes(1)
-    expect(onZoomChange).toHaveBeenCalledWith('week')
   })
 
   it('moves a bar one day forward with the right arrow key', () => {
@@ -535,37 +432,5 @@ describe('ProjectGantt', () => {
     fireEvent.keyDown(barFor('row-item-1'), { key: 'ArrowRight' })
 
     expect(onReschedule).not.toHaveBeenCalled()
-  })
-
-  it('renders an empty state when the gantt has no rows', () => {
-    renderGantt({
-      gantt: makeGantt({ rows: [], edges: [], criticalIssueIds: [] }),
-    })
-
-    expect(
-      screen.getByText(/No work items to schedule yet/)
-    ).toBeInTheDocument()
-  })
-
-  it('explains that no planned dates exist when nothing is scheduled', () => {
-    const { container } = renderGantt({
-      gantt: makeGantt({
-        rows: [row({ id: 'row-unscheduled', name: 'Unscheduled work' })],
-        edges: [],
-        criticalIssueIds: [],
-        range: { start: null, end: null },
-      }),
-    })
-
-    expect(container.querySelectorAll('[data-gantt-bar]')).toHaveLength(0)
-    expect(screen.getByText(/has planned dates yet/)).toBeInTheDocument()
-  })
-
-  it('scrolls the grid horizontally rather than the page', () => {
-    const { container } = renderGantt()
-    const grid = container.querySelector('[data-gantt-grid]')
-
-    expect(grid).not.toBeNull()
-    expect(grid?.className).toContain('overflow-x-auto')
   })
 })

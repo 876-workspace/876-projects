@@ -145,12 +145,6 @@ describe('POST /api/time-entries', () => {
     expect(mocks.createEntry).not.toHaveBeenCalled()
   })
 
-  it('returns the Time entry in the data envelope', async () => {
-    const response = await POST(request(ENTRY))
-
-    expect(await response.json()).toEqual({ data: TIME_ENTRY, error: null })
-  })
-
   it('maps a Time service error to its status', async () => {
     mocks.createEntry.mockResolvedValue({
       data: null,

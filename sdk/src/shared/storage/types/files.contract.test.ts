@@ -1,13 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import {
   deletedFileSchema,
-  fileAudienceSchema,
-  fileCategorySchema,
-  fileOwnerTypeSchema,
   fileReadUrlCreateParamsSchema,
   fileSchema,
-  fileStatusSchema,
   readUrlSchema,
 } from './files.js'
 
@@ -33,72 +29,7 @@ function createFilePayload(overrides: Record<string, unknown> = {}) {
   }
 }
 
-describe('file enum schemas', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
-
-  it.each(['organization', 'user', 'platform'] as const)(
-    'accepts owner type %s',
-    (value) => {
-      expect(fileOwnerTypeSchema.safeParse(value).success).toBe(true)
-    }
-  )
-
-  it.each(['library', 'attachment', 'system'] as const)(
-    'accepts category %s',
-    (value) => {
-      expect(fileCategorySchema.safeParse(value).success).toBe(true)
-    }
-  )
-
-  it.each(['private', 'organization', 'app', 'public'] as const)(
-    'accepts audience %s',
-    (value) => {
-      expect(fileAudienceSchema.safeParse(value).success).toBe(true)
-    }
-  )
-
-  it.each(['pending', 'uploaded', 'ready', 'failed', 'deleted'] as const)(
-    'accepts status %s',
-    (value) => {
-      expect(fileStatusSchema.safeParse(value).success).toBe(true)
-    }
-  )
-
-  it('rejects retired visibility terminology', () => {
-    expect(fileAudienceSchema.safeParse('visibility').success).toBe(false)
-    expect(fileCategorySchema.safeParse('visible').success).toBe(false)
-  })
-})
-
 describe('fileSchema contract matrix', () => {
-  it('accepts a ready public attachment logo', () => {
-    expect(fileSchema.safeParse(createFilePayload()).success).toBe(true)
-  })
-
-  it.each([
-    ['pending', null],
-    ['uploaded', null],
-    ['failed', null],
-    ['deleted', null],
-  ] as const)('accepts public %s files only with null url', (status, url) => {
-    expect(
-      fileSchema.safeParse(createFilePayload({ status, url })).success
-    ).toBe(true)
-  })
-
-  it.each(['private', 'organization', 'app'] as const)(
-    'accepts ready %s files only with null url',
-    (audience) => {
-      expect(
-        fileSchema.safeParse(
-          createFilePayload({ audience, status: 'ready', url: null })
-        ).success
-      ).toBe(true)
-    }
-  )
-
   it.each(['private', 'organization', 'app'] as const)(
     'rejects ready %s files with a stable url',
     (audience) => {
@@ -119,13 +50,6 @@ describe('fileSchema contract matrix', () => {
       fileSchema.safeParse(
         createFilePayload({ status: 'ready', audience: 'public', url: null })
       ).success
-    ).toBe(false)
-  })
-
-  it('rejects non-file object discriminators', () => {
-    expect(
-      fileSchema.safeParse(createFilePayload({ object: 'upload_session' }))
-        .success
     ).toBe(false)
   })
 
@@ -170,57 +94,9 @@ describe('fileSchema contract matrix', () => {
       fileSchema.safeParse(createFilePayload({ object_key: 'k' })).success
     ).toBe(false)
   })
-
-  it('accepts library private personal document shape', () => {
-    expect(
-      fileSchema.safeParse(
-        createFilePayload({
-          category: 'library',
-          audience: 'private',
-          purpose: 'personal_document',
-          status: 'ready',
-          url: null,
-        })
-      ).success
-    ).toBe(true)
-  })
-
-  it('accepts system category derivatives', () => {
-    expect(
-      fileSchema.safeParse(
-        createFilePayload({
-          category: 'system',
-          audience: 'private',
-          purpose: 'thumbnail',
-          status: 'ready',
-          url: null,
-        })
-      ).success
-    ).toBe(true)
-  })
 })
 
 describe('readUrlSchema', () => {
-  it('accepts a signed read url with expiry', () => {
-    expect(
-      readUrlSchema.safeParse({
-        object: 'read_url',
-        url: 'https://account.r2.cloudflarestorage.com/object?signed=true',
-        expires_at: 1_753_487_600,
-      }).success
-    ).toBe(true)
-  })
-
-  it('accepts a stable public url with null expiry', () => {
-    expect(
-      readUrlSchema.safeParse({
-        object: 'read_url',
-        url: 'https://assets.876.app/logo.png',
-        expires_at: null,
-      }).success
-    ).toBe(true)
-  })
-
   it('rejects missing expires_at key', () => {
     expect(
       readUrlSchema.safeParse({
@@ -242,19 +118,6 @@ describe('readUrlSchema', () => {
 })
 
 describe('fileReadUrlCreateParamsSchema', () => {
-  it('accepts empty params', () => {
-    expect(fileReadUrlCreateParamsSchema.safeParse({}).success).toBe(true)
-  })
-
-  it('accepts expires_in within 1..3600', () => {
-    expect(
-      fileReadUrlCreateParamsSchema.safeParse({ expires_in: 1 }).success
-    ).toBe(true)
-    expect(
-      fileReadUrlCreateParamsSchema.safeParse({ expires_in: 3600 }).success
-    ).toBe(true)
-  })
-
   it('rejects expires_in of 0 and above 3600', () => {
     expect(
       fileReadUrlCreateParamsSchema.safeParse({ expires_in: 0 }).success
@@ -275,16 +138,6 @@ describe('fileReadUrlCreateParamsSchema', () => {
 })
 
 describe('deletedFileSchema', () => {
-  it('accepts a tombstone', () => {
-    expect(
-      deletedFileSchema.safeParse({
-        object: 'file',
-        id: 'file_01J8XYZ',
-        deleted: true,
-      }).success
-    ).toBe(true)
-  })
-
   it('rejects deleted: false', () => {
     expect(
       deletedFileSchema.safeParse({

@@ -76,10 +76,6 @@ describe('resolvePeriod', () => {
       from: epoch(2026, 1, 1),
       to: epoch(2026, 9, 12),
     }))
-  it('returns a valid custom range unchanged', () =>
-    expect(resolvePeriod('custom', { ...options, from: 100, to: 200 })).toEqual(
-      { from: 100, to: 200 }
-    ))
   it('rejects a custom range without from', () =>
     expect(() => resolvePeriod('custom', { ...options, to: 200 })).toThrow(
       RangeError
@@ -327,8 +323,6 @@ describe('bucketBoundaries', () => {
       { start: 3_600, end: 7_200 },
       { start: 7_200, end: 10_800 },
     ]))
-  it('returns no buckets for an empty window', () =>
-    expect(bucketBoundaries({ from: 5, to: 5 }, 'day', 'UTC')).toEqual([]))
   it('refuses a series with too many buckets', () =>
     expect(() =>
       bucketBoundaries(

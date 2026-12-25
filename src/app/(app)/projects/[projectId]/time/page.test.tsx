@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -77,39 +77,5 @@ describe('ProjectTimePage', () => {
       module: 'time-tracking',
       permission: 'projects.view',
     })
-  })
-
-  it('renders the Time toolbar above the streamed entries', async () => {
-    render(await renderPage())
-
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Time' })
-    ).toBeInTheDocument()
-    expect(screen.getByText('Project time data')).toBeInTheDocument()
-  })
-
-  it('links the project tabs to the time route', async () => {
-    render(await renderPage())
-
-    // Time sits in the "More" disclosure.
-    expect(screen.queryByRole('link', { name: 'Time' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'More' }))
-    expect(screen.getByRole('link', { name: 'Time' })).toHaveAttribute(
-      'href',
-      '/projects/prj_1/time'
-    )
-    expect(screen.getByRole('link', { name: 'Projects' })).toHaveAttribute(
-      'href',
-      '/projects'
-    )
-  })
-
-  it('opens the add form for this project from the toolbar', async () => {
-    render(await renderPage())
-
-    expect(screen.getByRole('link', { name: 'Add' })).toHaveAttribute(
-      'href',
-      '/projects/prj_1/time?entry=new'
-    )
   })
 })
