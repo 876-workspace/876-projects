@@ -21,6 +21,7 @@ import { findStaleMcpServers, formatStaleMcpServers } from './mcp-processes.js'
 import { agentToolsBuildCommand } from './build-currency.js'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import type { HostEnvironment } from './env.js'
+import { discardWorkerPrompt } from './harnesses/worker-prompt-input.js'
 import { discoverHarnesses } from './harnesses/index.js'
 import {
   probeMcpLoadingAccounts,
@@ -521,7 +522,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|models|recipe|delegate|handoff|run|usage|resume|restart|t3|guidance|knowledge|software|docs|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog|executions>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|models|recipe|delegate|handoff|run|usage|resume|restart|t3|guidance|knowledge|software|docs|commits|plans|release|deploy|check|routing|policy|repos|projects|labels|catalog|executions>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>] [--url <origin>]')
@@ -1514,6 +1515,7 @@ async function commandRecipeInner(
     const { unlink } = await import('node:fs/promises')
     const refuse = async (message: string) => {
       await unlink(recipe.envFile).catch(() => undefined)
+      await discardWorkerPrompt(recipe.command)
       await api.projects.delivery.delegation
         .runtimeUpdate(api.organizationId, recipe.executionId, {
           runtimeStatus: 'startup_failed',
@@ -3004,6 +3006,10 @@ export async function runCli(
       )
       return false
     })
+  if (group === 'check') {
+    const { commandCheck } = await import('./check.js')
+    return commandCheck(argv.slice(1), out)
+  }
   if (group === 'offline') {
     const parent = flagValue(rest, '--parent')
     const id = rest[0]

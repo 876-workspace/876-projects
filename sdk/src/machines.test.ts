@@ -892,6 +892,20 @@ it('shows "refused: <cause>" instead of "needs verification" for a refused accou
   expect(
     quotaCheckIn([{ ...account, windows: [] }], 1000, [route]).text
   ).toContain('· refused: Account subscription refused (billing)')
+  const revoked =
+    'Codex refresh token revoked on test-machine. Sign in separately on that machine with codex login --device-auth.'
+  const codex = {
+    ...account,
+    providerKey: 'openai',
+    windows: [
+      account.windows[0]!,
+      { ...account.windows[0]!, windowKind: 'session' as const },
+    ],
+  }
+  const warning = quotaCheckIn([codex], 1000, [
+    { ...route, harnessKey: 'codex', detail: revoked },
+  ]).text
+  expect(warning.split(revoked)).toHaveLength(2)
 })
 
 describe('machine open sessions', () => {

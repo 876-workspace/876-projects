@@ -51,6 +51,8 @@ export function goalObjective({
 
 const TODO_LINE =
   "Keep your plan in your harness's native todo tool (TodoWrite, update_plan, update_steps, write_todos or todowrite) as you go; hooks sync it to 876."
+const CHECK_LINE =
+  'Before reporting implementation work in a pnpm workspace, run eight76 check --changed from your worktree as your main check, plus any checks required by the Brief. Report the exact commands and observed results.'
 const REPORT_LINE =
   'Before you stop for any reason, call the execution.report workflow (status final, or partial naming the blocker), then projects_session end.'
 const REFUSAL_LINE =
@@ -100,6 +102,7 @@ export function buildLaunchPreamble({
       : []),
     ...lines,
     TODO_LINE,
+    ...(role === 'orchestrator' ? [] : [CHECK_LINE]),
     REPORT_LINE,
     REFUSAL_LINE,
     ...(briefBody

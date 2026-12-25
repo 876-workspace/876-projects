@@ -1,4 +1,5 @@
-import { execFile as nodeExecFile } from 'node:child_process'
+import { execFile as nodeExecFile, spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { existsSync } from 'node:fs'
 import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -12,6 +13,7 @@ import {
   detectWorktreeInstallCommand,
   findCheckoutRoot,
   prepareIsolatedWorktree,
+  releaseEmptyBranch,
 } from './worktree.js'
 
 const execFile = promisify(nodeExecFile)
@@ -110,6 +112,7 @@ describe('prepareIsolatedWorktree', () => {
         path: result.worktreePath,
         repo,
         branch: 'eight76/agex_wt_1',
+        start: await git(['rev-parse', 'HEAD'], repo),
       },
     ])
   })
@@ -189,6 +192,62 @@ describe('prepareIsolatedWorktree', () => {
         planFolder: 'plans/rollout',
       })
     ).rejects.toThrow(/or on the launch base main/)
+  })
+
+  it('relaunches onto a branch an earlier worker left empty, removing its clean worktree', async () => {
+    const options = await createTempRepo({ 'app.txt': 'base' })
+    const first = await prepareIsolatedWorktree({
+      repoCwd: options.repo,
+      homeDir: options.homeDir,
+      daemonDir: options.daemonDir,
+      executionId: 'first-attempt',
+      branch: 'feat/leftover',
+      installDeps: false,
+    })
+    expect(existsSync(first.worktreePath)).toBe(true)
+    // The worker ended (usage limit) without changing anything; relaunch.
+    const second = await prepareIsolatedWorktree({
+      repoCwd: options.repo,
+      homeDir: options.homeDir,
+      daemonDir: options.daemonDir,
+      executionId: 'second-attempt',
+      branch: 'feat/leftover',
+      installDeps: false,
+    })
+    expect(second.branch).toBe('feat/leftover')
+    expect(existsSync(first.worktreePath)).toBe(false)
+    expect(
+      (await new OwnedWorktrees(join(options.daemonDir, 'owned-worktrees.json')).load()).map(
+        (entry) => entry.path
+      )
+    ).toEqual([second.worktreePath])
+  })
+
+  it('keeps a requested branch that holds work or uncommitted changes', async () => {
+    const options = await createTempRepo({ 'app.txt': 'base' })
+    const first = await prepareIsolatedWorktree({
+      repoCwd: options.repo,
+      homeDir: options.homeDir,
+      daemonDir: options.daemonDir,
+      executionId: 'dirty-attempt',
+      branch: 'feat/in-progress',
+      installDeps: false,
+    })
+    const release = async () =>
+      releaseEmptyBranch(options.repo, 'feat/in-progress', await git(['rev-parse', 'HEAD'], options.repo), {
+        daemonDir: options.daemonDir,
+      })
+    // A running worker that has not written anything yet.
+    if (process.platform === 'linux') {
+      const worker = spawn('sleep', ['30'], { cwd: first.worktreePath })
+      await once(worker, 'spawn')
+      await expect(release()).resolves.toBe(false)
+      worker.kill()
+      await once(worker, 'exit')
+    }
+    await writeFile(join(first.worktreePath, 'app.txt'), 'unsaved work')
+    await expect(release()).resolves.toBe(false)
+    expect(existsSync(first.worktreePath)).toBe(true)
   })
 
   it('accepts a root import manifest and Markdown files in plan subfolders', async () => {

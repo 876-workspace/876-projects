@@ -21,6 +21,10 @@ eight76 plans import <folder> --project <id|key> [--issue <key>] [--dry-run]
 eight76 plans export <planId> <folder> --project <id|key> [--force]
 ```
 
+Sign in to Codex separately on every machine with `codex login --device-auth`.
+Never copy or synchronize Codex `auth.json` between machines. A shared refresh
+token can be revoked when another machine refreshes it.
+
 `connect` is the one-step setup: it discovers the authorization server at
 `<origin>/.well-known/oauth-authorization-server` (RFC 8414), signs the user
 in with **one browser login** — authorization code + PKCE against a

@@ -305,6 +305,8 @@ describe('independent orchestrators in the lists', () => {
           launchedByExecutionId: 'agex_launcher',
           ownerUserId: null,
           ownerName: 'Ada',
+          state: 'running',
+          ageSeconds: 7200,
           claimedAt: 1,
           expiresAt: null,
         },
@@ -322,7 +324,7 @@ describe('independent orchestrators in the lists', () => {
       /^ {4}orchestrator.*parent agex_launcher$/
     )
     expect(text).toContain(
-      'claim PROJ-1     agex_own  Ada  Launched by agex_launcher'
+      'claim PROJ-1     agex_own  running 2h  Ada  Launched by agex_launcher'
     )
   })
 

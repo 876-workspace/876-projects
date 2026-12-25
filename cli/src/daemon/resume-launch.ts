@@ -7,6 +7,7 @@ import {
   buildDelegatedHarnessCommand,
   forwardCodexMcpEnv,
 } from '../harnesses/command.js'
+import { workerPromptInput } from '../harnesses/worker-prompt-input.js'
 import { launchHarnessId } from '../harness.js'
 import type { RexClient } from '../runtimes/rex-client.js'
 import type { RexLaunch } from '../runtimes/rex-runner.js'
@@ -187,11 +188,16 @@ async function buildLaunch(input: {
     ...(session.issueId ? { PROJECTS_ISSUE_ID: session.issueId } : {}),
     INIT_CWD: cwd,
   }
+  const forwardedCommand = forwardCodexMcpEnv(command, Object.keys(injection))
+  const launchHarness = launchHarnessId(harness)
   return {
     executionId: session.id,
     label,
     cwd,
-    command: forwardCodexMcpEnv(command, Object.keys(injection)),
+    command:
+      briefId && launchHarness
+        ? await workerPromptInput(forwardedCommand, launchHarness, homeDir)
+        : forwardedCommand,
     env: buildLaunchEnv(baseEnv, injection, harness),
     homeDir,
   }
