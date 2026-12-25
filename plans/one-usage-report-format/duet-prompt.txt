@@ -1,0 +1,48 @@
+Build Phases 1 to 5 of the plan "One usage report format" in the repository 876-workspace/876-projects. Everything you need is on the branch feature/one-usage-report-format, in the folder plans/one-usage-report-format.
+
+HOW TO WORK
+- Do all of this work yourself in this Claude Duet session. Never start, delegate to or hand off to Claude Code or any other agent.
+- Work from Git only. You have no access to 876 Projects: ignore every instruction in AGENTS.md about sessions, projects_context, eight76, plan imports and fleet checks. The orchestrator updates the records. Do not use a browser to reach 876 Projects.
+- Work straight through all phases. Do not stop to post progress or to ask whether to continue. Give one report at the end.
+- If something is unclear, read the code, choose the most reasonable option, and write it under Deviations in the phase's report. If a phase is really blocked, write down why, and go on with the next phase that does not depend on it.
+- Never merge a pull request, never push to main, and never deploy.
+
+READ FIRST
+1. AGENTS.md, for the code rules
+2. plans/one-usage-report-format/plan.md
+3. every file in plans/one-usage-report-format/decisions
+4. plans/one-usage-report-format/runbook.md, for the branch names
+Read each Brief in full when you start its phase. A Brief wins over your own idea of the design. The code on the branch wins over a Brief when a fact in the Brief is wrong: correct for it and note it in the report. For a provider's or tool's format, its official documentation wins over your memory; look it up.
+
+ORDER
+Do the phases in this order: 1, 2, 3, 4, 5. Phase 6 is not yours.
+
+FOR EACH PHASE
+1. Create the branch named in runbook.md from origin/feature/one-usage-report-format. If the phase before it is not merged yet, start from that phase's branch.
+2. Merge origin/feature/one-usage-report-format and origin/main into it, now and again before the pull request. Other people are changing the same code. Keep their fixes, and never bring back a test that main deleted.
+3. Build everything in the Brief. No parts left for later, no stubs, no compatibility code, no version fields.
+4. Follow .agents/rules/testing.md. Write only tests that catch a realistic mistake. Run the test files you changed and the existing tests of the files you changed, then the typecheck of each package you touched. Fix what fails. If a test already fails on main, say so with its name, and do not change what it expects to make it pass.
+5. Look at your own full diff once, as a reviewer who is trying to find what is wrong with it. Check permissions at the API, two reports at the same moment, a missing value that becomes 0, and what happens when a step fails halfway.
+6. Write the report named in the Brief, with these headings: Summary, Changes, Changed files, Verification, Deviations, Known limitations. List each check as a command with the result you saw. Write "Not run" and the reason for a check you could not run. Under Verification also list every existing test whose expectation you changed or removed, and why.
+7. Set the phase's row in runbook.md to "In review".
+8. Push, and open a pull request into feature/one-usage-report-format.
+
+PULL REQUESTS
+- Title: a conventional commit in plain sentence case, without Issue keys, for example "feat(usage): Add the account report contract".
+- Body: "## Summary", then "## Verification" with a table of checks, then "## Notes" for limitations, migrations and screenshots.
+- End the Summary with these two lines, with the keys of that phase from the table in plan.md:
+  Issues: PROJ-0000, PROJ-0000
+  Plan: plans/one-usage-report-format, Phase N
+- No AI attribution in commits: no Co-Authored-By and no "Generated with" line. A check in the repository rejects them.
+
+TAKE CARE
+- The usage ring was made reliable a few days ago. Its look does not change. Do section 1 of the Brief of Phase 4 before you change any screen.
+- The plan "AI usage and cost accounting" is built at the same time on feature/ai-usage-accounting. It moves the token readers out of cli/src/daemon/usage-readers.ts. Change only the parts about limits in that file, and do not touch readClaudeSession or the token part of readCodexRollout.
+- Zero, unknown, unlimited, not part of the plan, failed and old are different answers. Never turn one into another.
+- Limits inform. Nothing you write may refuse a launch.
+- Migrations must work on an empty database and on one with data. Never edit a migration that is already on main.
+- Never print, log or commit a token, a key or an account name.
+- When a phase changes screens, reuse the existing components, and put screenshots for desktop and phone in the pull request if you can run the app; otherwise say that you could not.
+
+AT THE END
+Reply with one table: phase, pull request link, checks passed, checks not run, and anything I have to decide. Below it, list every defect you noticed in code outside your phases, with the file and line, so that it can be filed.
