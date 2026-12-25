@@ -270,7 +270,7 @@ describe('fleet acceptance: live capture', () => {
             briefScope: async () => ({ scopePaths: [], forbiddenPaths: [] }),
           }) as never,
         log: () => {},
-        timing: { pollMs: 20, scanMs: 60_000, heartbeatMs: 60_000, admissionMs: 60_000, startupWindowMs: 60_000, startupPollMs: 60_000, reportWaitMs: 20, reportPollMs: 5, killGraceMs: 200, reportStableMs: 150 },
+        timing: { pollMs: 20, scanMs: 60_000, heartbeatMs: 60_000, admissionMs: 60_000, startupWindowMs: 60_000, startupPollMs: 60_000, reportWaitMs: 20, reportPollMs: 5, killGraceMs: 200, reportStableMs: 150, failedLaunchMs: 0 },
         readMeminfo: async () => 'MemAvailable: 8388608 kB',
         readPressure: async () => 'some avg10=0.00',
         tap: {

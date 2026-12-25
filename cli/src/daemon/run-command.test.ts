@@ -86,6 +86,8 @@ function setup(
     token?: string | null
     brief?: Record<string, unknown> | null
     preferences?: { key: string; value: unknown }[]
+    /** The session the start check reads; without it the check is skipped. */
+    session?: Record<string, unknown>
   } = {}
 ) {
   const lines: string[] = []
@@ -150,6 +152,13 @@ function setup(
           briefs: { retrieve: briefRetrieve },
         },
         preferences: { list: preferencesList },
+        ...(options.session
+          ? {
+              agentSessions: {
+                retrieve: async () => ({ data: options.session, error: null }),
+              },
+            }
+          : {}),
       },
       launch: { issueDelegationToken },
     } as unknown as DelegationApi,
@@ -207,6 +216,7 @@ describe('parseRunArgs', () => {
       maxRuntimeMs: 600000,
       attach: false,
       json: false,
+      confirmTimeoutMs: 30_000,
       prompt: 'Do the work',
     })
   })
@@ -220,6 +230,7 @@ describe('parseRunArgs', () => {
       cwd: '/work',
       attach: true,
       json: false,
+      confirmTimeoutMs: 30_000,
       prompt: '',
     })
     expect(
@@ -448,7 +459,7 @@ describe('commandRun', () => {
 
     expect(code).toBe(1)
     expect(lines).toEqual([
-      'The launcher credential does not authorize this delegation.',
+      'The launcher credential does not authorize this delegation: it does not hold issue.update. Remove them from --grant, or launch from a session that holds them.',
     ])
     expect(create).not.toHaveBeenCalled()
     expect(call).not.toHaveBeenCalled()
@@ -1019,6 +1030,92 @@ describe('commandRun', () => {
   })
 })
 
+describe('commandRun refused launches', () => {
+  const launch = [...acct('claude2'), '--name', 'pair-no', '--', 'do it']
+  const refusedWith = (endDetail: string) => ({
+    parentExecutionId: 'exe_parent',
+    status: 'failed',
+    runtimeStatus: 'startup_failed',
+    endReason: 'startup-failed',
+    endDetail,
+  })
+
+  it.each([
+    [
+      'no local daemon is running',
+      { client: async () => null },
+      'No local daemon is running',
+    ],
+    [
+      'the daemon connection throws',
+      {
+        client: async () => {
+          throw new Error('socket permission denied')
+        },
+      },
+      'socket permission denied',
+    ],
+    [
+      'the daemon request fails',
+      {
+        client: async () => ({
+          call: vi.fn().mockRejectedValue(new Error('request timed out')),
+        }),
+      },
+      'Could not start pair-no: request timed out',
+    ],
+    [
+      'the daemon refuses to start it',
+      { started: { ok: false, error: 'The account is signed out.' } },
+      'The account is signed out.',
+    ],
+  ])('ends the execution when %s', async (_step, options, detail) => {
+    const { run, runtimeUpdate } = setup(options)
+    await run(...launch).catch(() => undefined)
+
+    expect(runtimeUpdate).toHaveBeenLastCalledWith(
+      'org_1',
+      'exe_child',
+      refusedWith(expect.stringContaining(detail) as never)
+    )
+  })
+
+  it('ends the execution when the attach worktree cannot be prepared', async () => {
+    const { run, runtimeUpdate, startTmux } = setup()
+    expect(await run('--attach', '--worktree', ...launch)).toBe(1)
+
+    expect(startTmux).not.toHaveBeenCalled()
+    expect(runtimeUpdate).toHaveBeenLastCalledWith(
+      'org_1',
+      'exe_child',
+      refusedWith(expect.any(String) as never)
+    )
+  })
+
+  const endedAtOnce = {
+    state: 'ended',
+    endReason: { reason: 'startup-failed', detail: 'Not signed in.' },
+  }
+
+  it('answers refused when the worker ended at once without a report', async () => {
+    const { run, lines } = setup({ session: endedAtOnce })
+
+    expect(await run('--json', ...launch)).toBe(1)
+    expect(JSON.parse(lines.at(-1)!)).toEqual({
+      ok: false,
+      executionId: 'exe_child',
+      state: 'refused',
+      error: 'startup-failed: Not signed in.',
+    })
+  })
+
+  it('does not wait for the start check with --no-confirm', async () => {
+    const { run } = setup({ session: endedAtOnce })
+
+    expect(await run('--no-confirm', ...launch)).toBe(0)
+  })
+})
+
 describe('commandRun --attach', () => {
   it('launches interactive claude inside a named tmux session, records binding and watch, and prints tap: transcript', async () => {
     const { run, create, runtimeUpdate, call, tmuxCalls, lines } = setup()
@@ -1275,7 +1372,7 @@ describe('commandRun --attach', () => {
       parentExecutionId: 'exe_parent',
       status: 'failed',
       runtimeStatus: 'startup_failed',
-      endReason: 'crashed',
+      endReason: 'startup-failed',
       endDetail: 'duplicate session: pair-dup',
     })
     expect(lines).toEqual(['duplicate session: pair-dup'])
@@ -1291,7 +1388,7 @@ describe('commandRun --attach', () => {
       parentExecutionId: 'exe_parent',
       status: 'failed',
       runtimeStatus: 'startup_failed',
-      endReason: 'crashed',
+      endReason: 'startup-failed',
       endDetail: 'Could not issue delegation token for pair-tok: token denied',
     })
     expect(lines).toEqual([
@@ -1312,7 +1409,7 @@ describe('commandRun --attach', () => {
       parentExecutionId: 'exe_parent',
       status: 'failed',
       runtimeStatus: 'startup_failed',
-      endReason: 'crashed',
+      endReason: 'startup-failed',
       endDetail:
         'Attached process 4321 for pair-gone exited before registration.',
     })
@@ -1336,7 +1433,7 @@ describe('commandRun --attach', () => {
       parentExecutionId: 'exe_parent',
       status: 'failed',
       runtimeStatus: 'startup_failed',
-      endReason: 'crashed',
+      endReason: 'startup-failed',
       endDetail: 'Could not register pair-reg with local daemon: socket closed',
     })
     expect(lines).toEqual([

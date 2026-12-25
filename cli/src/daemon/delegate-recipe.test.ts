@@ -80,6 +80,7 @@ describe('eight76 delegate launch recipe', () => {
   let home: string
   let env: HostEnvironment
   let create: ReturnType<typeof vi.fn>
+  let retrieve: ReturnType<typeof vi.fn>
   let runtimeUpdate: ReturnType<typeof vi.fn>
 
   beforeEach(async () => {
@@ -107,10 +108,15 @@ describe('eight76 delegate launch recipe', () => {
       error: null,
     })
     runtimeUpdate = vi.fn(async () => ({ data: { updated: true }, error: null }))
+    // A worker that already filed its report passes the start check at once.
+    retrieve = vi.fn(async () => ({
+      data: { state: 'ended', report: { synthetic: false } },
+      error: null,
+    }))
     apiMock.resolveDelegationApi.mockResolvedValue({
       organizationId: 'org_test',
       projects: {
-        agentSessions: { retrieve: vi.fn() },
+        agentSessions: { retrieve },
         delivery: {
           delegations: { create },
           delegation: { runtimeUpdate },
@@ -130,6 +136,76 @@ describe('eight76 delegate launch recipe', () => {
   afterEach(async () => {
     vi.unstubAllEnvs()
     await rm(home, { recursive: true, force: true })
+  })
+
+  it('answers refused when the Rex worker ended at once without a report', async () => {
+    retrieve.mockResolvedValue({
+      data: {
+        state: 'ended',
+        endReason: { reason: 'startup-failed', detail: 'Not signed in.' },
+      },
+      error: null,
+    })
+    const out = collector()
+    const code = await runCli(
+      ['delegate', '--task', 'x', '--runtime', 'rex', '--cwd', home],
+      env,
+      out
+    )
+
+    expect(code).toBe(1)
+    expect(JSON.parse(out.lines[0]!)).toEqual({
+      ok: false,
+      executionId: 'agex_child_rex',
+      state: 'refused',
+      error: 'startup-failed: Not signed in.',
+    })
+  })
+
+  it.each([
+    [
+      'the recipe cannot be prepared',
+      () =>
+        recipeMock.buildLaunchRecipe.mockRejectedValue(
+          new Error('The workspace is not installed.')
+        ),
+      'The workspace is not installed.',
+    ],
+    [
+      'Rex cannot start it',
+      () =>
+        rexLauncherMock.launchRexRecipe.mockRejectedValue(
+          new Error('Rex server is not running.')
+        ),
+      'Rex server is not running.',
+    ],
+    [
+      'the recipe is for T3',
+      () =>
+        recipeMock.buildLaunchRecipe.mockResolvedValue({
+          ...recipeFixture(home),
+          runtime: 't3',
+        }),
+      'T3 recipes run in T3',
+    ],
+  ])('ends the execution when %s', async (_step, arrange, detail) => {
+    arrange()
+    const code = await runCli(
+      ['delegate', '--task', 'x', '--cwd', home],
+      env,
+      collector()
+    )
+
+    expect(code).toBe(1)
+    expect(runtimeUpdate).toHaveBeenCalledWith(
+      'org_test',
+      'agex_child_rex',
+      expect.objectContaining({
+        runtimeStatus: 'startup_failed',
+        endReason: 'startup-failed',
+        endDetail: expect.stringContaining(detail),
+      })
+    )
   })
 
   it('passes the recipe fields to the shared Rex launcher', async () => {

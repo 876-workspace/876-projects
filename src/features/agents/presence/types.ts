@@ -34,6 +34,8 @@ export type PresenceExecution = {
   live: boolean
   /** Launched but not started yet: no harness, telemetry or activity to show. */
   queued?: boolean
+  /** Ended before it ever ran, so it may have no tool to name. */
+  launchFailed?: boolean
   harnessName: string
   harnessIconKey: string | null
   /** Raw harness key as recorded, for a retry on the same or another model. */

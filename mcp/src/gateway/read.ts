@@ -31,6 +31,8 @@ import {
 } from './tool-definition.js'
 
 const MAX_REFS = 25
+/** Longest piece of a Brief body one detail read returns. */
+export const BODY_PART_CHARS = 30_000
 const REF_CONCURRENCY = 5
 const DEFAULT_LIMIT = 10
 
@@ -147,6 +149,39 @@ const bodyOf = (result: CallToolResult): string => {
   return first && first.type === 'text' ? first.text : ''
 }
 
+/** One part of a long Brief body, from the offset the cursor names. */
+function briefBodyPart(
+  result: CallToolResult,
+  offset: number
+): CallToolResult {
+  const structured = result.structuredContent as Json | undefined
+  const brief = structured?.brief as Json | undefined
+  const body = brief?.bodyMarkdown
+  if (result.isError || typeof body !== 'string') return result
+  if (offset === 0 && body.length <= BODY_PART_CHARS) return result
+  const end = offset + BODY_PART_CHARS
+  const cursor = end < body.length ? String(end) : undefined
+  const [first, ...rest] = result.content ?? []
+  return {
+    ...result,
+    content:
+      cursor && first?.type === 'text'
+        ? [
+            {
+              type: 'text',
+              text: `${first.text}\nMore: call again with cursor "${cursor}".`,
+            },
+            ...rest,
+          ]
+        : result.content,
+    structuredContent: {
+      ...structured,
+      brief: { ...brief, bodyMarkdown: body.slice(offset, end) },
+      ...(cursor ? { nextCursor: cursor } : {}),
+    },
+  }
+}
+
 /** The `projects_read` handler. */
 export async function handleRead(
   deps: GatewayDeps,
@@ -172,6 +207,9 @@ export async function handleRead(
   const isList = action !== 'get'
   const limit = args.limit ?? (isList ? DEFAULT_LIMIT : undefined)
   const input: Json = { ...filter }
+  // A Brief is one record, so its cursor is an offset into the body.
+  const inParts = op.id === 'brief.get'
+  let offset = 0
   if (limit !== undefined && paging.limit) input[paging.limit] = limit
   if (args.cursor !== undefined) {
     const trimmedCursor = args.cursor.trim()
@@ -183,7 +221,8 @@ export async function handleRead(
         ),
         readFirstLine(args.resource, action, { count: 0 })
       )
-    if (!paging.cursor)
+    if (inParts && /^\d+$/.test(trimmedCursor)) offset = Number(trimmedCursor)
+    else if (!paging.cursor)
       return withFirstLine(
         gatewayError(
           'validation/invalid-arguments',
@@ -191,10 +230,13 @@ export async function handleRead(
         ),
         readFirstLine(args.resource, action, { count: 0 })
       )
-    input[paging.cursor] = trimmedCursor
+    else input[paging.cursor] = trimmedCursor
   }
+  const view = offset > 0 ? 'detail' : (args.view ?? 'summary')
+  const part = (result: CallToolResult) =>
+    inParts && view === 'detail' ? briefBodyPart(result, offset) : result
   const projection: Projection = {
-    view: args.view ?? 'summary',
+    view,
     ...(args.fields ? { fields: args.fields } : {}),
     ...(limit !== undefined ? { limit } : {}),
   }
@@ -232,7 +274,7 @@ export async function handleRead(
       return {
         ref,
         ok: true as const,
-        result: projectResult(result, projection),
+        result: projectResult(part(result), projection),
       }
     })
     if (outcomes.length === 1) {
@@ -290,7 +332,7 @@ export async function handleRead(
   const projected =
     OWN_TEXT_OPERATIONS.has(op.id) && !args.fields?.length
       ? raw
-      : projectResult(raw, projection)
+      : projectResult(part(raw), projection)
   const cursor = paging.cursor ? nextCursorOf(raw.structuredContent) : undefined
   let result: CallToolResult = projected
   if (cursor) {

@@ -162,6 +162,13 @@ export class TapRunner {
   }
 
   /** Reads to the end of the file, emits session.ended with the class, flushes. Returns the last terminal line seen. */
+  /** Registers a new observer before the next batch: the old one stopped. */
+  forgetObserver(): void {
+    this.observerId = null
+    this.observerAttemptedInPass = false
+    if (this.pending.length > 0 && !this.stopped) this.scheduleFlushTimer()
+  }
+
   stop(end: {
     endClass: EndClass
     at: number

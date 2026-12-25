@@ -41,8 +41,8 @@ import type {
   ExecutionReport,
 } from '@876/projects'
 
+import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 import { discardWorkerPrompt } from '../harnesses/worker-prompt-input.js'
-import { catalogHarnessKey } from '../harness.js'
 import type { HookEvent, HookHarness } from '../integration/hook-normalize.js'
 
 import {
@@ -108,8 +108,10 @@ import {
 import {
   buildRecoveryReport,
   earlyHarnessError,
+  lastToolMessage,
   recoverySourceRef,
 } from './recovery-report.js'
+import { LAUNCH_SETTLE_MS } from './exit-reasons.js'
 import {
   readWorkerFileReport,
   workerFileReport,
@@ -164,6 +166,8 @@ export type EngineTiming = {
   /** Advisory delay after queue entry or spawn; 0 disables notices. */
   startupNoticeMs: number
   startupWindowMs: number
+  /** A managed worker that ends this soon without a report never started; 0 disables. */
+  failedLaunchMs: number
   startupPollMs: number
   /** How often a connected managed worker checks the API for server-side cancellation. */
   sessionPollMs: number
@@ -190,6 +194,7 @@ export const DEFAULT_TIMING: EngineTiming = {
   admissionMs: ADMISSION_RECHECK_MS,
   startupNoticeMs: DEFAULT_STARTUP_NOTICE_MS,
   startupWindowMs: 240_000,
+  failedLaunchMs: LAUNCH_SETTLE_MS,
   startupPollMs: 30_000,
   // A backstop only: a cancel arrives on the command channel and the harness
   // log and tap already show activity and quota refusals.
@@ -1096,7 +1101,11 @@ export class Engine {
     for (const session of sessions) {
       if (this.stopped) return
       if (session.provider === 't3' || session.provider === 'rex') continue
-      if (this.byExecution(session.id)) continue
+      const tracked = this.byExecution(session.id)
+      if (tracked) {
+        await this.followParent(tracked, session)
+        continue
+      }
       const pidStartTime = session.pidStartTime
       const pid =
         typeof session.pid === 'number' &&
@@ -2290,7 +2299,13 @@ export class Engine {
     for (const worker of this.options.externalBoardWorkers?.() ?? []) {
       if (known.has(worker.key)) continue
       known.add(worker.key)
-      live.push(worker)
+      // The board's schema is strict: send only its fields, never the
+      // runtime's own entry, which carries more.
+      live.push({
+        key: worker.key,
+        pid: worker.pid ?? null,
+        startTime: worker.startTime ?? null,
+      })
     }
     return {
       capacity: {
@@ -2559,6 +2574,7 @@ export class Engine {
           if (this.stopped || this.options.machine?.isDraining) return
           if (entry.phase !== 'queued' || !entry.launch) return
           if (session) {
+            await this.followParent(entry, session)
             const cancelReason = serverCancellationReason(session)
             if (
               cancelReason ||
@@ -2865,7 +2881,7 @@ export class Engine {
             pidStartTime: child.startTime,
             machineId: this.options.machineId,
             ...(launch.harness
-              ? { harness: catalogHarnessKey(launch.harness) }
+              ? { harness: harnessCatalogKey(launch.harness) }
               : {}),
             ...(launch.account ? { account: launch.account } : {}),
             ...(launch.accountRef ? { accountRef: launch.accountRef } : {}),
@@ -3406,6 +3422,7 @@ export class Engine {
         (cachedTable ??= await this.readProcessTable())
       for (const entry of this.entries()) {
         if (this.stopped) return
+        if (entry.phase === 'queued') await this.watchQueuedParent(entry, now)
         if (!this.isCurrentRunning(entry) || !entry.pid) continue
         if (
           entry.managed &&
@@ -3694,6 +3711,7 @@ export class Engine {
       ?.session(entry.executionId)
       .catch(() => null)
     if (session) {
+      await this.followParent(entry, session)
       if (isRemoteSessionTerminal(session))
         this.rememberEndedRemoteDep(entry.executionId)
       const cancelReason = serverCancellationReason(session)
@@ -3758,6 +3776,7 @@ export class Engine {
       ?.session(entry.executionId)
       .catch(() => null)
     if (!session || this.stopped) return
+    await this.followParent(entry, session)
     const apiActivity = parseIsoMs(session.lastActivityAt)
     if (apiActivity) this.recordActivity(entry.id, apiActivity)
     if (isRemoteSessionTerminal(session))
@@ -3964,6 +3983,12 @@ export class Engine {
           )
         : false
     await this.stopTap(entry, exit, outputTail, oomKilled)
+    const endedAtOnce =
+      entry.managed &&
+      exit.cause === 'exit' &&
+      exit.known &&
+      exit.at - (entry.spawnedAt ?? entry.registeredAt) <
+        this.timing.failedLaunchMs
     const cancelledBeforeSpawn =
       exit.cause === 'cancelled' &&
       entry.spawnedAt === null &&
@@ -3972,6 +3997,8 @@ export class Engine {
     const existingReport =
       executionId && owesReport
         ? earlyFailure ||
+          // It filed its report before it exited, or never.
+          endedAtOnce ||
           exit.cause === 'lost' ||
           this.liveEvidence.has(entry.id)
           ? workerReport((await api?.reports(executionId)) ?? null)
@@ -4108,6 +4135,29 @@ export class Engine {
           ? 'The worker process failed to start.'
           : `Exited with code ${exit.code}.`
     }
+    if (
+      endedAtOnce &&
+      !existingReport &&
+      !fileReport &&
+      !reportReady &&
+      !entry.reportReadyAt
+    ) {
+      classification.outcome = 'failed'
+      classification.runtimeStatus = 'startup_failed'
+      if (classification.endClass === 'ok') classification.endClass = 'crash'
+      // A cause that says what to fix stays, with its evidence: it also
+      // drives retries and waits.
+      if (
+        classification.endReason !== 'auth' &&
+        classification.endReason !== 'usage-limit' &&
+        classification.endReason !== 'oom' &&
+        !classification.modelError
+      ) {
+        classification.endReason = 'startup-failed'
+        classification.endDetail =
+          lastToolMessage(outputTail) ?? classification.endDetail
+      }
+    }
     if (classification.endClass === 'ok' && !classification.modelError) {
       await this.recordModelStarted(entry)
     }
@@ -4151,8 +4201,8 @@ export class Engine {
           // Streamed output stays local; early failures may carry a bounded diagnostic.
           outputTail:
             entry.launch?.tap &&
-            !startupFailure &&
-            classification.endReason !== 'no-work'
+            (endedAtOnce ||
+              (!startupFailure && classification.endReason !== 'no-work'))
               ? ((exit.cause === 'exit' &&
                 exit.known &&
                 exit.code !== null &&
@@ -4160,6 +4210,7 @@ export class Engine {
                 exit.at - (entry.spawnedAt ?? entry.registeredAt) <= 90_000
                   ? earlyHarnessError(outputTail)
                   : null) ??
+                (endedAtOnce ? lastToolMessage(outputTail) : null) ??
                 'Harness output stays on the machine; live capture sends metadata only.')
               : outputTail,
           ...(startupFailure
@@ -4391,6 +4442,19 @@ export class Engine {
   }
 
   /** Records report IDs returned by the durable report outbox. */
+  /**
+   * The API refused a session's events because its observer stopped. While the
+   * process lives, the tap registers a new observer for the events that follow.
+   */
+  onObserverGone(executionId: string, observerId: string): void {
+    const entry = this.byExecution(executionId)
+    if (!entry || this.observers.get(entry.id) !== observerId) return
+    this.observers.delete(entry.id)
+    if (!this.isCurrentRunning(entry)) return
+    this.launchTapRuntime.get(entry.id)?.forgetObserver?.()
+    this.taps.get(entry.id)?.forgetObserver()
+  }
+
   async onDelivered(op: QueuedOp, result: Extract<Delivery, { ok: true }>) {
     if (op.kind !== 'report' || !result.reportId) return
     const entry = this.byExecution(op.executionId)
@@ -4556,13 +4620,54 @@ export class Engine {
   }
 
   /**
+   * Takes over the parent the server has now for a session: `eight76 reparent`
+   * moves it under another one, or with null to the top level.
+   */
+  private async followParent(
+    entry: Entry,
+    session: { id: string; parentId?: string | null }
+  ) {
+    if (
+      this.state.entries[entry.id] !== entry ||
+      entry.phase === 'finalized' ||
+      session.id !== entry.executionId ||
+      session.parentId === undefined ||
+      session.parentId === entry.parentExecutionId
+    )
+      return
+    await this.record({
+      type: 'watch.registered',
+      id: entry.id,
+      patch: { parentExecutionId: session.parentId },
+    })
+  }
+
+  /** A queued launch has no process to poll, but its session can be moved. */
+  private async watchQueuedParent(entry: Entry, now: number) {
+    if (!entry.executionId) return
+    const last = this.pollingSession.get(entry.id) ?? 0
+    if (now - last < this.timing.sessionPollMs) return
+    this.pollingSession.set(entry.id, now)
+    const session = await this.options
+      .api()
+      ?.session(entry.executionId)
+      .catch(() => null)
+    if (session && !this.stopped) await this.followParent(entry, session)
+  }
+
+  /**
    * `eight76 reparent` moves a session on the server. An open entry the server
-   * no longer lists under this parent takes the parent the server has now.
+   * lists under this parent moves here, and one it no longer lists takes the
+   * parent the server has now.
    */
   private async followReparented(
     parentId: string,
-    listed: readonly { id: string }[]
+    listed: readonly { id: string; parentId?: string | null }[]
   ) {
+    for (const child of listed) {
+      const entry = this.byExecution(child.id)
+      if (entry) await this.followParent(entry, child)
+    }
     const ids = new Set(listed.map((child) => child.id))
     for (const entry of this.entries()) {
       if (
@@ -4576,13 +4681,7 @@ export class Engine {
         .api()
         ?.session(entry.executionId)
         .catch(() => null)
-      if (current?.id !== entry.executionId || current.parentId === parentId)
-        continue
-      await this.record({
-        type: 'watch.registered',
-        id: entry.id,
-        patch: { parentExecutionId: current.parentId },
-      })
+      if (current) await this.followParent(entry, current)
     }
   }
 

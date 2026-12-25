@@ -247,7 +247,7 @@ describe('delegated hook session authority', () => {
         ({
           data: {
             id: ref,
-            projectId: 'project',
+            projectId: ref === 'outside' ? 'foreign' : 'project',
             parentIssueId: ref === 'child' ? 'issue' : null,
           },
           error: null,
@@ -436,7 +436,7 @@ describe('delegated hook session authority', () => {
       })
     ).toBe(false)
   })
-  it('allows an orchestrator to write inside its subtree only', async () => {
+  it('allows an orchestrator to write inside its project only', async () => {
     verify.mockResolvedValue({
       data: { ...grant, scopeRole: 'orchestrator' },
       error: null,
@@ -462,10 +462,18 @@ describe('delegated hook session authority', () => {
       body: { status: 'done' },
     }
     expect(await authorizeWorkerRequest(input)).toBe(true)
-    for (const ref of ['outsider', 'foreign'])
-      expect(
-        await authorizeWorkerRequest({ ...input, params: { issueRef: ref } })
-      ).toBe(false)
+    expect(
+      await authorizeWorkerRequest({
+        ...input,
+        params: { issueRef: 'outsider' },
+      })
+    ).toBe(true)
+    expect(
+      await authorizeWorkerRequest({
+        ...input,
+        params: { issueRef: 'foreign' },
+      })
+    ).toBe(false)
     expect(
       await authorizeWorkerRequest({
         ...input,

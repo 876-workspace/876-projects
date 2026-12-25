@@ -46,8 +46,8 @@ function parseReparentArgs(
 /**
  * `eight76 reparent <executionId> (--parent <id> | --root)`: moves a running
  * session under another one, or with --root it and its own workers to the top
- * level. The API owner-checks it: your own credentials only, live sessions of
- * one project, no cycles.
+ * level. The API owner-checks it: your own credentials only, live sessions, no
+ * cycles, and write access to both projects when the parent is on another one.
  */
 export async function commandReparent(
   env: HostEnvironment,

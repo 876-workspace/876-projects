@@ -706,6 +706,7 @@ describe('createDaemonApi deliver runtime-events', () => {
     expect(missing).toEqual({
       ok: false,
       retry: false,
+      observerGone: true,
       message:
         'The runtime observer could not be found. | code: projects/runtime-observer-not-found',
     })

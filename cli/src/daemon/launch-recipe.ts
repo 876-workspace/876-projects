@@ -30,6 +30,7 @@ import {
 import type { DelegationApi } from './delegations.js'
 import { delegationReader } from './independent.js'
 import { buildLaunchPreamble } from './launch/worker-prompt.js'
+import { rightsLine } from './launch-confirmation.js'
 import { resolveLaunchWithSdk, type LaunchTarget } from './launch-target.js'
 import {
   readDelegationAccess,
@@ -46,7 +47,7 @@ import {
   packageStep,
 } from './launch/packages.js'
 import { detectAccounts, resolveRouteAccount } from './accounts.js'
-import { launchHarnessId } from '../harness.js'
+import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { launchModel } from '../model-token.js'
 import { buildChildEnv } from './child-env.js'
 import { headlessInstallEnv } from './root-sandbox.js'
@@ -485,6 +486,8 @@ export async function buildLaunchRecipe(input: {
       'Projects could not issue the worker credential.',
       'invalid-credentials'
     )
+  const rights = rightsLine(issued.data.extraCapabilities)
+  if (rights) warnings.push(rights)
   let envFile: string | undefined
   let command: string[] | undefined
   try {

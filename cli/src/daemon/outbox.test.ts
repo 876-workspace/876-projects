@@ -101,6 +101,51 @@ describe('Outbox', () => {
     ])
   })
 
+  it('drops every batch of a stopped observer with one log line and asks for a new observer', async () => {
+    const deliver = vi.fn<(_op: QueuedOp) => Promise<Delivery>>(async (op) =>
+      op.kind === 'runtime-events' && op.body.observerId === 'rtobs_old'
+        ? {
+            ok: false,
+            retry: false,
+            observerGone: true,
+            message: 'code: projects/runtime-binding-invalid',
+          }
+        : { ok: true }
+    )
+    const warn = vi.fn()
+    const onObserverGone = vi.fn()
+    const outbox = new Outbox(file, deliver, {
+      now: () => 10_000,
+      warn,
+      onError: vi.fn(),
+      onDelivered: vi.fn(),
+      onObserverGone,
+    })
+    for (const [observerId, sourceEventId] of [
+      ['rtobs_old', 'native_1:0:0'],
+      ['rtobs_old', 'native_1:1:0'],
+      ['rtobs_old', 'native_1:2:0'],
+      ['rtobs_new', 'native_1:3:0'],
+    ] as const) {
+      const events = [createRuntimeEvent({ sourceEventId })]
+      await outbox.enqueue(runtimeEventsKey(observerId, events), 'agex_1', {
+        kind: 'runtime-events',
+        body: { observerId, events },
+      })
+    }
+
+    await outbox.flush()
+
+    expect(deliver).toHaveBeenCalledTimes(2)
+    expect(warn.mock.calls).toEqual([
+      [
+        'dropping 3 runtime event batches of stopped observer rtobs_old: code: projects/runtime-binding-invalid',
+      ],
+    ])
+    expect(onObserverGone).toHaveBeenCalledExactlyOnceWith('agex_1', 'rtobs_old')
+    expect(outbox.depth).toBe(0)
+  })
+
   it('strips any persisted credentialId when loading from disk', async () => {
     const staleLine: QueuedOp = {
       key: 're:rtobs_1:native_1:0:0',

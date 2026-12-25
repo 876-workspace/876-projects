@@ -512,10 +512,119 @@ export function checkRecordWriting(
   return findings
 }
 
-const BRIEF_TARGET_HEADING_RE =
-  /^#{2,3}\s+(?:target\s+design|target\s+shape|target|contracts|interfaces|api\s+contracts|requirements)\b/im
-const BRIEF_TESTS_HEADING_RE =
-  /^#{2,3}\s+(?:tests\s+to\s+write|tests|test\s+cases)\b/im
+/** A heading a record needs, and the headings that count as it. */
+export type NeededHeading = { heading: string; matches: RegExp; code: string }
+
+/**
+ * The headings of each kind of record: the ones its check needs, the ones
+ * available, and one short valid example. `projects_describe` shows this
+ * table and the checks read it, so the two cannot differ.
+ */
+export const RECORD_HEADINGS: Readonly<
+  Record<
+    string,
+    {
+      needs: readonly NeededHeading[]
+      sections: readonly string[]
+      example: string
+    }
+  >
+> = {
+  'issue:bug': {
+    needs: [],
+    sections: ['Summary', 'Steps to reproduce', 'Expected behaviour', 'Actual behaviour', 'Impact', 'Environment'],
+    example: '## Steps to reproduce\n1. Open a customer.\n\n## Expected behaviour\nThe list keeps its filters.\n\n## Actual behaviour\nThe filters are cleared.',
+  },
+  'issue:feature': {
+    needs: [],
+    sections: ['Problem or use case', 'Proposed capability', 'Alternatives considered', 'Context'],
+    example: 'Support staff cannot find a customer by phone number. Add the phone number to the customer search.',
+  },
+  'issue:enhancement': {
+    needs: [],
+    sections: ['Current behaviour', 'Proposed change', 'Context'],
+    example: '## Current behaviour\nThe list shows 20 rows.\n\n## Proposed change\nLet people choose 50 or 100.',
+  },
+  'issue:refactor': {
+    needs: [],
+    sections: ['Current structure', 'Target structure', 'Constraints'],
+    example: '## Current structure\nTwo copies of the price rules.\n\n## Target structure\nOne shared module.',
+  },
+  'issue:research': {
+    needs: [],
+    sections: ['Question', 'Scope', 'Output expected'],
+    example: '## Question\nWhich search index fits 2 million customers?\n\n## Output expected\nA short comparison.',
+  },
+  'issue:documentation': {
+    needs: [],
+    sections: ['Topic', 'Audience', 'Sources'],
+    example: '## Topic\nImporting customers.\n\n## Audience\nSupport staff.',
+  },
+  'issue:testing': {
+    needs: [],
+    sections: ['Behaviour to cover', 'Gaps today'],
+    example: '## Behaviour to cover\nRefunds over the card limit.\n\n## Gaps today\nNo test refuses one.',
+  },
+  issue: {
+    needs: [],
+    sections: ['Objective', 'Requirements', 'Acceptance criteria', 'Out of scope'],
+    example: 'Customers can filter the list by status and priority, and the filters stay after a reload.',
+  },
+  goal: {
+    needs: [],
+    sections: ['Summary', 'Success measures', 'Out of scope'],
+    example: '## Summary\nSupport staff find any customer in one search.\n\n## Success measures\nNine in ten searches find the customer first.',
+  },
+  plan: {
+    needs: [],
+    sections: ['Summary', 'Current evidence', 'Target architecture', 'Contracts and data model', 'Decisions', 'Phases', 'Out of scope', 'Risks and open questions', 'Verification'],
+    example: '## Summary\nOne search for customers across all lists.\n\n## Phases\n| Phase | Workstream | Issue | Brief | Depends on |',
+  },
+  brief: {
+    needs: [
+      {
+        heading: 'Target design',
+        matches: /^#{2,3}\s+(?:target\s+design|target\s+shape|target|contracts|interfaces|api\s+contracts|requirements)\b/im,
+        code: 'BRIEF_MISSING_TARGET_DESIGN',
+      },
+      {
+        heading: 'Tests to write',
+        matches: /^#{2,3}\s+(?:tests\s+to\s+write|tests|test\s+cases)\b/im,
+        code: 'BRIEF_MISSING_TESTS',
+      },
+    ],
+    sections: ['Objective', 'Scope', 'Current code', 'Target design', 'Steps', 'Tests to write', 'Constraints', 'Acceptance criteria', 'Verification'],
+    example: '## Objective\nThe customer list keeps its filters.\n\n## Target design\n`useListFilters()` stores them in the URL.\n\n## Tests to write\n`list-filters.test.ts`: a reload keeps status=open.',
+  },
+  decision: {
+    needs: [],
+    sections: ['Context', 'Decision', 'Rationale', 'Alternatives considered', 'Consequences'],
+    example: '## Context\nTwo search indexes were tried.\n\n## Decision\nUse the database index.',
+  },
+}
+
+/** The title rule every record follows. */
+export const TITLE_RULE =
+  'A plain outcome in sentence case, without Issue keys, labels, bracketed tags or run settings.'
+
+/** The headings of a kind of record, by Issue type when one is given. */
+export function headingsFor(kind: string, type?: string | null) {
+  return (
+    (type ? RECORD_HEADINGS[`${kind}:${type.toLowerCase()}`] : undefined) ??
+    RECORD_HEADINGS[kind]
+  )
+}
+
+/** The headings a body lacks that its kind of record needs. */
+export function missingHeadings(
+  kind: string,
+  body: string,
+  type?: string | null
+): NeededHeading[] {
+  return (headingsFor(kind, type)?.needs ?? []).filter(
+    (needed) => !needed.matches.test(body)
+  )
+}
 const NON_CANONICAL_HEADINGS: readonly { pattern: RegExp; replace: string }[] =
   [
     { pattern: /^#{2,3}\s+done\s+when\s*$/im, replace: 'Acceptance criteria' },
@@ -527,22 +636,17 @@ const NON_CANONICAL_HEADINGS: readonly { pattern: RegExp; replace: string }[] =
 /** Advisory code-level checks for implementation Briefs (PROJ-279) and canonical headings. */
 export function lintBriefStructure(bodyMarkdown: string): WorkLint[] {
   const lints: WorkLint[] = []
-  if (!BRIEF_TARGET_HEADING_RE.test(bodyMarkdown)) {
-    lints.push({
-      code: 'BRIEF_MISSING_TARGET_DESIGN',
-      severity: 'warning',
-      message:
-        'Implementation Brief has no Target design section (exact fields, types, signatures, routes or behaviour tables) — see projects/templates.',
-    })
+  const detail: Record<string, string> = {
+    BRIEF_MISSING_TARGET_DESIGN:
+      ' (exact fields, types, signatures, routes or behaviour tables)',
+    BRIEF_MISSING_TESTS: ' naming test files, cases and expected values',
   }
-  if (!BRIEF_TESTS_HEADING_RE.test(bodyMarkdown)) {
+  for (const needed of missingHeadings('brief', bodyMarkdown))
     lints.push({
-      code: 'BRIEF_MISSING_TESTS',
+      code: needed.code,
       severity: 'warning',
-      message:
-        'Implementation Brief has no Tests to write section naming test files, cases and expected values — see projects/templates.',
+      message: `Implementation Brief has no ${needed.heading} section${detail[needed.code] ?? ''} — see projects/templates.`,
     })
-  }
   for (const rule of NON_CANONICAL_HEADINGS) {
     const match = bodyMarkdown.match(rule.pattern)
     if (match) {

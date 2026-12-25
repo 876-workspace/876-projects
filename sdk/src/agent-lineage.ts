@@ -4,6 +4,15 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 import { readState } from './agent-session-state.js'
+import {
+  HARNESS_LAUNCH_PROFILES,
+  type LaunchHarnessId,
+} from './ai-catalog/seed/harnesses/launch-profiles.js'
+import {
+  harnessNameClaims,
+  launchHarnessId,
+  normalizeHarnessName,
+} from './ai-catalog/seed/harnesses/harness-names.js'
 
 export const PARENT_SESSION_ENV = 'PROJECTS_PARENT_SESSION'
 export const BRIEF_ENV = 'PROJECTS_BRIEF_ID'
@@ -20,9 +29,9 @@ export function isLaunchedEnv(
 ): boolean {
   return Boolean(
     env.PROJECTS_EXECUTION_ID?.trim() &&
-      (env.PROJECTS_DELEGATION_TOKEN?.trim() ||
-        env[BRIEF_ENV]?.trim() ||
-        env[LAUNCHED_BY_ENV]?.trim() === 'eight76')
+    (env.PROJECTS_DELEGATION_TOKEN?.trim() ||
+      env[BRIEF_ENV]?.trim() ||
+      env[LAUNCHED_BY_ENV]?.trim() === 'eight76')
   )
 }
 const RESUME_SOURCES = new Set(['resume', 'restart', 'clear', 'compact'])
@@ -35,29 +44,53 @@ export function isWorkerLaunchEnv(
 ): boolean {
   return Boolean(
     isLaunchedEnv(env) ||
-      env.PROJECTS_DELEGATION_TOKEN?.trim() ||
-      env[BRIEF_ENV]?.trim()
+    env.PROJECTS_DELEGATION_TOKEN?.trim() ||
+    env[BRIEF_ENV]?.trim()
   )
 }
+/**
+ * The tool part of a session reference (`codex:<id>`): the launch id of a
+ * tool with a launch profile, except Claude Code, whose references have
+ * always read `claude-code`.
+ */
 export type HarnessKey =
-  'claude-code' | 'codex' | 'cursor' | 'opencode' | 'agy' | 'gemini'
+  | 'claude-code'
+  | Exclude<LaunchHarnessId, 'claude'>
+  | (typeof HOOK_ONLY_HARNESSES)[number]
+/**
+ * Tools that 876 hooks into but has no launch profile for. Gemini CLI is
+ * kept for its hooks and old sessions; the catalog no longer lists it.
+ */
+const HOOK_ONLY_HARNESSES = ['gemini'] as const
+const refKeyOf = (id: LaunchHarnessId): HarnessKey =>
+  id === 'claude' ? 'claude-code' : id
 export type NativeRef = {
   harness: HarnessKey
   nativeSessionId: string
   agentId?: string
 }
-const harnesses: HarnessKey[] = [
-  'claude-code',
-  'codex',
-  'cursor',
-  'opencode',
-  'agy',
-  'gemini',
+const harnesses: readonly HarnessKey[] = [
+  ...(Object.keys(HARNESS_LAUNCH_PROFILES) as LaunchHarnessId[]).map(refKeyOf),
+  ...HOOK_ONLY_HARNESSES,
 ]
-/** The harness a child process runs under, from the variables it inherits. */
+
+/** The reference key of any name a tool is known by, else undefined. */
+export function harnessRefKey(name: string): HarnessKey | undefined {
+  const id = launchHarnessId(name)
+  if (id) return refKeyOf(id)
+  const bare = normalizeHarnessName(name)
+  return HOOK_ONLY_HARNESSES.find(
+    (key) => bare === key || bare === `${key}-cli`
+  )
+}
+/**
+ * The harness a child process runs under, from the variables it inherits.
+ * A variable belongs here only when its tool's documentation or source shows
+ * that the tool sets it.
+ */
 export function harnessFromEnv(
   env: Record<string, string | undefined> = process.env
-): string | undefined {
+): HarnessKey | undefined {
   if (
     env.CLAUDE_CODE_SESSION_ID ||
     env.CLAUDE_SESSION_ID ||
@@ -91,9 +124,8 @@ export function nativeRefFromEnv(
     env.OPENCODE_SESSION_ID ||
     env.GEMINI_SESSION_ID
   if (!harness || !nativeSessionId?.trim()) return undefined
-  if (!harnesses.includes(harness as HarnessKey)) return undefined
   return formatNativeRef({
-    harness: harness as HarnessKey,
+    harness,
     nativeSessionId: nativeSessionId.trim(),
   })
 }
@@ -187,14 +219,15 @@ export async function parentPid(
 ): Promise<number | null> {
   return (await processInfo(pid, io))?.parent || null
 }
-const binaryNames: Record<HarnessKey, string[]> = {
-  'claude-code': ['claude'],
-  codex: ['codex'],
-  cursor: ['cursor', 'cursor-agent', 'agent'],
-  opencode: ['opencode'],
-  agy: ['agy', 'antigravity'],
-  gemini: ['gemini'],
-}
+/** Every name each tool is known by, from its launch profile and catalog entry. */
+const processNames = new Map<HarnessKey, Set<string>>()
+for (const [name, id] of harnessNameClaims())
+  if (id !== 'ambiguous') {
+    const key = refKeyOf(id)
+    processNames.set(key, (processNames.get(key) ?? new Set()).add(name))
+  }
+for (const key of HOOK_ONLY_HARNESSES) processNames.set(key, new Set([key]))
+
 const nodePackages: Partial<Record<HarnessKey, RegExp>> = {
   'claude-code': /\/@anthropic-ai\/claude-code\/.*cli\.js$/,
   codex: /\/@openai\/codex\/.*codex\.js$/,
@@ -203,6 +236,32 @@ const nodePackages: Partial<Record<HarnessKey, RegExp>> = {
   opencode: /\/opencode[^/]*\/.*\.(?:m?js|cjs)$/,
   agy: /\/(?:agy|antigravity)[^/]*\/.*\.(?:m?js|cjs)$/,
 }
+/** The tool a process or script name belongs to, as `claude`, `codex-1.2.exe` or `grok-bin`. */
+function processHarness(name: string): HarnessKey | undefined {
+  const bare = normalizeHarnessName(basename(name))
+    .replace(/\.(?:exe|m?js|cjs)$/, '')
+    .replace(/(?:-bin)?(?:-\d[\w.-]*)?$/, '')
+  for (const [key, names] of processNames) if (names.has(bare)) return key
+  return undefined
+}
+
+/**
+ * The tool a process runs: its command name, its first argument, or the
+ * package a Node process runs.
+ */
+export function matchHarnessProcess(
+  comm: string,
+  args: readonly string[]
+): HarnessKey | null {
+  const direct = processHarness(comm) ?? processHarness(args[0] ?? '')
+  if (direct) return direct
+  const script = args.slice(1).find((part) => part && !part.startsWith('-'))
+  if (!script) return null
+  for (const [key, pattern] of Object.entries(nodePackages))
+    if (pattern?.test(script)) return key as HarnessKey
+  return processHarness(script) ?? null
+}
+
 const HOST_SUBCOMMANDS = new Set(['rc', 'remote-control'])
 async function isHostProcess(
   harness: HarnessKey,
@@ -237,12 +296,7 @@ export async function findHarnessPid(
     seen.add(pid)
     const info = await processInfo(pid, io)
     if (!info) break
-    const matches = (name: string) =>
-      binaryNames[harness].some((bin) =>
-        new RegExp(`^${bin}(?:-bin)?(?:-\\d[\\w.-]*)?(?:\\.exe)?$`).test(
-          basename(name)
-        )
-      )
+    const matches = (name: string) => processHarness(name) === harness
     if (matches(info.name)) {
       // A Remote Control host runs many sessions as children; it is never one
       // session's process, so keep walking instead of binding to it.
@@ -395,9 +449,9 @@ export async function resolveLineage(
   )
   const sameHarnessParent = Boolean(
     parent &&
-      'nativeRef' in parent &&
-      selfRef &&
-      parent.nativeRef.harness === selfRef.harness
+    'nativeRef' in parent &&
+    selfRef &&
+    parent.nativeRef.harness === selfRef.harness
   )
   if (
     parent &&

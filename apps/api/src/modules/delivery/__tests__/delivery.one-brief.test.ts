@@ -58,6 +58,10 @@ vi.mock('../delivery.service.js', () => ({
   validateExecution: mocks.validateExecution,
   assertRunMutable: () => null,
 }))
+vi.mock('../delivery.takeover-repository.js', () => ({
+  retrievePhase: vi.fn(async () => null),
+  listIssueSummaries: vi.fn(async () => []),
+}))
 vi.mock('../delivery.repository.js', () => ({
   retrieveBrief: mocks.retrieveBrief,
   retrievePlanPhase: mocks.retrievePlanPhase,

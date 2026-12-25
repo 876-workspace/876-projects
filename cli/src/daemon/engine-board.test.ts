@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { daemonPaths } from '@876/projects/agent-daemon'
+import { claimExecutionRequestSchema } from '@876/projects'
 
 import {
   roundOf,
@@ -151,6 +152,33 @@ describe('the shared board in launch admission', () => {
       { key: 'exe_a', runId: 'run_1', parentExecutionId: 'exe_orch', briefId: 'brief_1' },
     ])
     expect(calls.acknowledged).toEqual([])
+  })
+
+  it('posts the new parent of a launch moved while it is queued', async () => {
+    const { board, calls } = fakeBoard(() => ({
+      exe_moved: { kind: 'wait', code: 'MACHINE_AT_CAPACITY', detail: 'full' },
+    }))
+    const session = async (id: string) => ({
+      id,
+      parentId: 'exe_new_orch',
+      state: 'active',
+      endedAt: null,
+    })
+    const engine = await createEngine({
+      admission: board,
+      api: () => ({ session }) as never,
+    })
+    await engine.launch(worker('exe_moved'))
+
+    await vi.waitFor(() =>
+      expect(engine.state.entries['exec:exe_moved']!.parentExecutionId).toBe(
+        'exe_new_orch'
+      )
+    )
+    await engine.admitQueued()
+    expect(calls.rounds.at(-1)!.launches).toMatchObject([
+      { key: 'exe_moved', parentExecutionId: 'exe_new_orch' },
+    ])
   })
 
   it('takes the server grant, runs the machine\'s own checks, then acknowledges once the process exists', async () => {
@@ -393,8 +421,14 @@ describe('board plumbing', () => {
       now: () => clock,
       maxWorkers: 3,
       externalWorkers: () => rexRunning,
+      // Rex's own entries carry more than the board's strict schema allows.
       externalBoardWorkers: () => [
-        { key: 'agex_rex', pid: 4321, startTime: null },
+        {
+          key: 'agex_rex',
+          executionId: 'agex_rex',
+          pid: 4321,
+          startTime: null,
+        } as { key: string; pid: number; startTime: null },
       ],
     })
     expect(await engine.headroom()).toMatchObject({ workers: 1, maxWorkers: 3 })
@@ -410,6 +444,10 @@ describe('board plumbing', () => {
         { key: 'agex_rex', pid: 4321, startTime: null },
       ])
     )
+    // Regression: the API refused every board update with an unknown key.
+    expect(
+      claimExecutionRequestSchema.safeParse(context).error
+    ).toBeUndefined()
     clock += BOARD_RENEW_MS
     await engine.admitQueued()
     expect(calls.renews.at(-1)!.live).toEqual(

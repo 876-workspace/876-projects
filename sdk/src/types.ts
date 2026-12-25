@@ -6279,6 +6279,8 @@ export const delegationTokenSchema = z.object({
   token: z.string(),
   expiresAt: z.number(),
   createdAt: z.number(),
+  /** Rights the token holds beyond a plain worker's, for the launch output. */
+  extraCapabilities: z.array(z.string()).optional(),
 })
 export type DelegationToken = z.infer<typeof delegationTokenSchema>
 export const delegationTokenClaimsSchema = z.object({
@@ -6294,6 +6296,8 @@ export const delegationTokenClaimsSchema = z.object({
   extraIssueGrants: z
     .array(z.object({ issueId: z.string(), capability: z.string() }))
     .optional(),
+  /** The worker's function, such as `documenter`; it sets its default rights. */
+  executionRole: z.string().optional(),
   tokenId: z.string().optional(),
   capabilities: z.array(z.string()).nullable(),
   scopeRole: z.enum(['worker', 'orchestrator']).optional(),

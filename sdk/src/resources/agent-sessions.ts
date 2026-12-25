@@ -232,6 +232,7 @@ const reportSchema: z.ZodType<AgentSessionReport> = z
     title: z.string(),
     summary: z.string().nullable().optional(),
     submittedAt: z.string(),
+    synthetic: z.boolean().optional(),
   })
   .loose()
 

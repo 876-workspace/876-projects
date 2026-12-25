@@ -54,6 +54,7 @@ Claude Duet writes Phases 1 to 12 in the cloud, from this folder alone. It has n
 | 17 | Finished fixes left on old pull requests | PROJ-1293 | briefs/17-finished-fixes-left-on-old-pull-requests.md |
 | 18 | Missing MCP operations | PROJ-462, PROJ-467, PROJ-468, PROJ-469, PROJ-470, PROJ-471, PROJ-472, PROJ-1148, PROJ-1138 | briefs/18-missing-mcp-operations.md |
 | 19 | Run and worker states | PROJ-107, PROJ-266, PROJ-870, PROJ-109, PROJ-351, PROJ-342, PROJ-343, PROJ-258, PROJ-341 | briefs/19-run-and-worker-states.md |
+| 20 | Integration of the local phases | PROJ-1271 | briefs/20-integration-of-the-local-phases.md |
 
 Phase 5 needs Phase 1. Phases 6, 7 and 8 need Phase 5. Phase 9 needs Phases 7 and 8. Phase 10 needs Phase 6. Phase 16 needs Phase 1. Phases 2, 3, 4, 11, 12, 14, 15, 17, 18 and 19 need nothing else.
 

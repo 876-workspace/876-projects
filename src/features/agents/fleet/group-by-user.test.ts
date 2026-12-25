@@ -44,7 +44,7 @@ describe('groupSessionsByUser', () => {
         session('exited', { processStatus: 'exited' }),
         session('stale', {
           processStatus: 'running',
-          processHeartbeatAt: iso(181),
+          processHeartbeatAt: iso(661),
         }),
       ],
     })

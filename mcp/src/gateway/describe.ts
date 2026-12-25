@@ -5,6 +5,8 @@ import type {
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import { RECORD_HEADINGS, TITLE_RULE } from '@876/projects/work-lints'
+
 import { compactInputSchema, type Operation } from '../operations/index.js'
 import {
   DESCRIBE_FOOTER,
@@ -275,6 +277,46 @@ export async function handleDescribe(
   return operationResult(op, summary(op), resource, args.action)
 }
 
+/** Records whose description follows the heading table before a write. */
+const WRITTEN_RECORDS = new Set(['issue', 'goal', 'plan', 'brief', 'decision'])
+
+/** The title rule, the headings of each type and an example, for a create or update. */
+function writingRules(op: Operation) {
+  if (
+    !WRITTEN_RECORDS.has(op.resource) ||
+    (op.action !== 'create' && op.action !== 'update')
+  )
+    return undefined
+  const rows = Object.entries(RECORD_HEADINGS).filter(
+    ([kind]) => kind === op.resource || kind.startsWith(`${op.resource}:`)
+  )
+  const lines = rows.map(([kind, rule]) => {
+    const type = kind.includes(':') ? kind.split(':')[1] : 'any type'
+    const needs = rule.needs.length
+      ? `needs ${rule.needs.map((need) => need.heading).join(', ')}; `
+      : ''
+    return `- ${type}: ${needs}sections ${rule.sections.join(', ')}. Example: ${JSON.stringify(rule.example)}`
+  })
+  return {
+    text: [`Title: ${TITLE_RULE}`, `Headings of ${op.resource}:`, ...lines].join(
+      '\n'
+    ),
+    data: {
+      title: TITLE_RULE,
+      headings: Object.fromEntries(
+        rows.map(([kind, rule]) => [
+          kind,
+          {
+            needs: rule.needs.map((need) => need.heading),
+            sections: rule.sections,
+            example: rule.example,
+          },
+        ])
+      ),
+    },
+  }
+}
+
 function operationResult(
   op: Operation,
   summary: string,
@@ -284,15 +326,19 @@ function operationResult(
   const schema = compactInputSchema(op)
   const tool = toolFor(op)
   const example = OPERATION_EXAMPLES[op.id]
+  const rules = writingRules(op)
   return done(
-    describeOperation(
-      op.id,
-      op.effect,
-      summary,
-      tool,
-      schema,
-      example ?? EXAMPLE_NONE
-    ),
+    [
+      describeOperation(
+        op.id,
+        op.effect,
+        summary,
+        tool,
+        schema,
+        example ?? EXAMPLE_NONE
+      ),
+      ...(rules ? [rules.text] : []),
+    ].join('\n'),
     {
       id: op.id,
       effect: op.effect,
@@ -300,6 +346,7 @@ function operationResult(
       use: tool,
       inputSchema: JSON.parse(schema) as unknown,
       example: example ?? null,
+      ...(rules ? { writing: rules.data } : {}),
     },
     resource,
     action

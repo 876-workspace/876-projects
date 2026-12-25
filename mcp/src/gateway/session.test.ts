@@ -336,7 +336,15 @@ describe('projects_session', () => {
       ],
     })
     expect(textOf(result).split('\n')[0]).toBe('session.start: Gateway work')
-    expect(result.structuredContent).toMatchObject({ fleetContext: { accounts: expect.any(Array), machines: expect.any(Array) } })
+    expect(result.structuredContent).toEqual({ sessionId: 'ses_1' })
+    expect(textOf(result)).not.toContain('Accounts')
+    const detail = await g.client.callTool({
+      name: 'projects_session',
+      arguments: { action: 'start', title: 'Gateway work', view: 'detail' },
+    })
+    expect(detail.structuredContent).toMatchObject({
+      fleetContext: { accounts: expect.any(Array), machines: expect.any(Array) },
+    })
   })
 
   it('maps update and end fields', async () => {
