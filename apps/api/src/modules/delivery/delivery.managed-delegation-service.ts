@@ -40,6 +40,7 @@ import { OpenChildLimitReachedError } from './delivery.delegation-errors.js'
 import type { RunRow } from './delivery.serializers.js'
 import * as repository from './delivery.repository.js'
 import { budgetStatus } from './delivery.usage.js'
+import { resolveBriefIssueId } from './delivery.brief-issue.js'
 import { checkDelegation } from './delivery.execution-policy-service.js'
 import { advanceForDeliverySafely, resolveIssue } from '../issues/index.js'
 import {
@@ -245,9 +246,11 @@ export function deriveTaskBriefTitle(
  * or attach the worker to an Issue's phase Brief.
  */
 function taskBriefFileTitle(task: string): string | null {
-  const match = task.trim().match(
-    /^Do the Brief at\s+(?:"(\/[^"\r\n]+\.md)"|'(\/[^'\r\n]+\.md)'|(\/[^\s]+\.md))\.?$/i
-  )
+  const match = task
+    .trim()
+    .match(
+      /^Do the Brief at\s+(?:"(\/[^"\r\n]+\.md)"|'(\/[^'\r\n]+\.md)'|(\/[^\s]+\.md))\.?$/i
+    )
   const path = match?.[1] ?? match?.[2] ?? match?.[3]
   if (!path) return null
   const label = path
@@ -263,17 +266,24 @@ function taskBriefFileTitle(task: string): string | null {
 
 function importedBriefPath(ref: string) {
   const normalized = ref.trim().replaceAll('\\', '/').replace(/^\.\//, '')
-  const match = /^(.*)\/briefs\/([a-z0-9][a-z0-9_-]{0,119})\.md$/i.exec(normalized)
+  const match = /^(.*)\/briefs\/([a-z0-9][a-z0-9_-]{0,119})\.md$/i.exec(
+    normalized
+  )
   if (!match) return null
   const folder = match[1]!
   const parts = folder.replace(/^\//, '').split('/')
-  if (parts.some((part) => !part || part === '.' || part === '..') || parts.length > 24)
+  if (
+    parts.some((part) => !part || part === '.' || part === '..') ||
+    parts.length > 24
+  )
     return null
   // Host paths contain a checkout prefix. Match only exact stored folder
   // refs against candidate suffixes, and reject an ambiguous match.
   return {
     key: match[2]!,
-    planSourceRefs: parts.map((_, index) => `plan:${parts.slice(index).join('/')}`),
+    planSourceRefs: parts.map(
+      (_, index) => `plan:${parts.slice(index).join('/')}`
+    ),
   }
 }
 
@@ -545,6 +555,16 @@ export async function createDelegation(
         }
       }
     }
+
+    // Phase Issue, then a named Issue, then the Brief's Run, then this Run.
+    const issueId = await resolveBriefIssueId(
+      tenantId,
+      brief,
+      targetRun,
+      resolvedIssue?.id ?? effectiveIssue?.id
+    )
+    if (issueId && issueId !== (effectiveIssue?.id ?? targetRun.issueId))
+      effectiveIssue = await resolveIssue(tenantId, issueId)
 
     const immutable = closedDelegationRunError(targetRun, lineage?.runId)
     if (immutable !== null) return { data: null, error: immutable }
@@ -1137,10 +1157,15 @@ export async function buildLaunchRecipe(
       : null)
   if (!snapshot || owner !== parentExecutionId)
     return { data: null, error: getError('projects/execution-not-found') }
-  if (snapshot.runtimeBinding?.runtimeStatus !== 'pending' || snapshot.status !== 'queued')
+  if (
+    snapshot.runtimeBinding?.runtimeStatus !== 'pending' ||
+    snapshot.status !== 'queued'
+  )
     return {
       data: null,
-      error: getError('projects/invalid-request', { message: 'A launch recipe requires a pending Execution.' }),
+      error: getError('projects/invalid-request', {
+        message: 'A launch recipe requires a pending Execution.',
+      }),
     }
   return {
     data: launchRecipeSchema.parse({

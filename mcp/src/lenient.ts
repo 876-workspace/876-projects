@@ -213,6 +213,68 @@ function describeValue(value: unknown): string {
   return `${kind === 'object' ? 'object' : kind} ${text.length > 40 ? `${text.slice(0, 37)}...` : text}`
 }
 
+function unwrapSchema(schema: unknown): z.ZodType | undefined {
+  let current = schema
+  while (
+    current instanceof z.ZodOptional ||
+    current instanceof z.ZodNullable ||
+    current instanceof z.ZodDefault ||
+    current instanceof z.ZodPipe
+  )
+    current = current instanceof z.ZodPipe ? current.in : current.unwrap()
+  return current instanceof z.ZodType ? current : undefined
+}
+
+/** Loose and explicit-strip objects keep unknown keys; strict and plain objects do not. */
+function allowsUnknown(object: z.ZodObject): boolean {
+  const catchall = (
+    object as z.ZodObject & { _zod: { def: { catchall?: z.ZodType } } }
+  )._zod.def.catchall
+  if (!catchall) return false
+  const inner = unwrapSchema(catchall)
+  return (
+    inner instanceof z.ZodUnknown ||
+    inner instanceof z.ZodAny ||
+    inner instanceof z.ZodUndefined
+  )
+}
+
+function allowedFieldList(object: z.ZodObject): string {
+  return (
+    Object.keys(object.shape)
+      .map((key) => (key === 'q' ? 'q (search field)' : key))
+      .join(', ') || 'none'
+  )
+}
+
+function unknownFieldMessage(
+  path: string,
+  keys: readonly string[],
+  object: z.ZodObject | undefined
+): string {
+  const allowed =
+    object instanceof z.ZodObject
+      ? `; allowed fields: ${allowedFieldList(object)}`
+      : ''
+  return `${path}: unknown field ${keys.join(', ')}${allowed}, e.g. remove ${keys[0]}`
+}
+
+/** Unknown keys a plain or strict object would drop or reject. */
+function rejectedUnknownKeys(
+  value: unknown,
+  schema: z.ZodType
+): { keys: string[]; object: z.ZodObject } | undefined {
+  const object = unwrapSchema(schema)
+  if (!(object instanceof z.ZodObject) || allowsUnknown(object))
+    return undefined
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return undefined
+  const known = new Set(Object.keys(object.shape))
+  const keys = Object.keys(value).filter((key) => !known.has(key))
+  if (keys.length === 0) return undefined
+  return { keys, object }
+}
+
 /**
  * Describe each invalid field with its expected type or allowed values and a
  * short example, e.g. `priority: expected one of urgent|high|medium|low|none, e.g. "high"`.
@@ -238,9 +300,12 @@ export function inputError(
         return `${path}: expected ${expected}, e.g. ${example(field, issue.expected)}${got}`
       }
       if (issue.code === 'unrecognized_keys') {
-        const shape =
-          schema instanceof z.ZodObject ? Object.keys(schema.shape) : []
-        return `${path}: unknown field ${issue.keys.join(', ')}${shape.length ? `; allowed fields: ${shape.join(', ')}` : ''}, e.g. remove ${issue.keys[0]}`
+        const object = unwrapSchema(issue.path.length ? field : schema)
+        return unknownFieldMessage(
+          path,
+          issue.keys,
+          object instanceof z.ZodObject ? object : undefined
+        )
       }
       const message = issue.message.replace(/\n/g, ' ')
       return `${path}: expected a valid value (${message}), e.g. ${example(field)}`
@@ -327,13 +392,20 @@ export function lenientSchema<T extends z.ZodType>(
           return { value: marker }
         }
         const normalized = normalizeInput(value, schema, '', coerced)
+        const extra = rejectedUnknownKeys(normalized, schema)
         const parsed = schema.safeParse(normalized)
-        if (parsed.success) {
+        if (parsed.success && !extra) {
           if (coerced.length && typeof parsed.data === 'object' && parsed.data)
             COERCED.set(parsed.data, coerced)
           return { value: parsed.data }
         }
-        const message = inputError(parsed.error, schema, normalized)
+        let message = parsed.success
+          ? ''
+          : inputError(parsed.error, schema, normalized)
+        if (extra && !message.includes('allowed fields:')) {
+          const unknown = unknownFieldMessage('input', extra.keys, extra.object)
+          message = message ? `${unknown}; ${message}` : unknown
+        }
         if (!options.deferErrors) return { issues: [{ message }] }
         const marker = {}
         INVALID.set(marker, message)

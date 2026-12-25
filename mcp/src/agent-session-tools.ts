@@ -697,7 +697,8 @@ export function registerAgentSessionTools(
           'session.list': 'List current session activity as a compact tree.',
         }[name],
         inputSchema: lenientSchema(
-          z.object(
+          // A list filter that is silently dropped returns the wrong records.
+          (name === 'session.list' ? z.strictObject : z.object)(
             Object.fromEntries(
               Object.entries(sessionSchemas[name].shape).map(
                 ([field, schema]) => [

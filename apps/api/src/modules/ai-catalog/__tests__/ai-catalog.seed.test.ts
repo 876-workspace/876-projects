@@ -180,6 +180,25 @@ describe('syncBootstrapAiCatalog', () => {
     )
   })
 
+  it('accepts the grok-4.7-build-fast tool name when grok-4.7 is in the catalog', async () => {
+    repository.findModelRow.mockImplementation(async (key: string) =>
+      key === 'grok-4.7' ? { id: 'aimod_grok-4.7', key } : null
+    )
+    const result = await syncBootstrapAiCatalog({ apply: true })
+    expect(result.error).toBeNull()
+    expect(repository.upsertHarnessModelBinding).toHaveBeenCalledWith(
+      expect.objectContaining({
+        harnessKey: 'grok-build',
+        modelKey: 'grok-4.7',
+        rawModelIdentifier: 'grok-4.7-build-fast',
+      })
+    )
+    const summaries = repository.finishSyncRun.mock.calls.map(
+      (call) => (call[1] as { errorSummary?: string | null }).errorSummary ?? ''
+    )
+    expect(summaries.join('\n')).not.toContain('grok-4.7-build-fast')
+  })
+
   it('fill-misses but never overwrites higher-precedence organization rows', async () => {
     repository.findOrganization.mockImplementation(async (key: string) => {
       if (key === 'openai')

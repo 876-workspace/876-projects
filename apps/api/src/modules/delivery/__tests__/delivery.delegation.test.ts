@@ -63,6 +63,10 @@ const { prisma, repository, service, eventWrite, aiCatalog } = vi.hoisted(
 )
 
 vi.mock('../../../db/index.js', () => ({ prisma }))
+vi.mock('../delivery.takeover-repository.js', () => ({
+  retrievePhase: vi.fn(async () => null),
+  listIssueSummaries: vi.fn(async () => []),
+}))
 vi.mock('../delivery.repository.js', () => repository)
 vi.mock('../delivery.service.js', () => service)
 vi.mock('../delivery.event-write.js', () => eventWrite)

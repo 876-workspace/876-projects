@@ -4450,6 +4450,7 @@ export async function attachChildExecutionToBrief(params: {
   id: string
   briefId: string
   runId: string
+  assignedIssueId: string
   stepId: string | null
   continuationOfExecutionId: string | null
   continuationNote: string | null

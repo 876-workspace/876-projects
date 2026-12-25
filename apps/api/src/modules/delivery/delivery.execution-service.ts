@@ -57,6 +57,7 @@ import {
   snapshotJson,
 } from './delivery.brief-snapshot.js'
 import { resolveIssue } from '../issues/index.js'
+import { resolveBriefIssueId } from './delivery.brief-issue.js'
 import { resolveWorkerTask } from '../run-tasks/run-task.worker.repository.js'
 import { bindExecutionToCorrection } from '../reviews/reviews.service.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
@@ -1918,6 +1919,10 @@ export async function joinBriefAttempt(
       storedBrief.issuedAt !== null ? BigInt(storedBrief.issuedAt) : timestamp,
   }
 
+  const issueId =
+    (await resolveBriefIssueId(tenantId, storedBrief, run.data)) ??
+    run.data.issueId
+
   // The Issue claim shares the transaction that attaches or creates the
   // attempt, so a refused claim leaves no half-placed Brief or worker.
   const claimForBrief = (
@@ -1932,7 +1937,7 @@ export async function joinBriefAttempt(
       organizationId,
       tenantId,
       projectId: run.data.projectId,
-      issueId: run.data.issueId,
+      issueId,
       runId: run.data.id,
       executionId,
       parentExecutionId,
@@ -1966,6 +1971,7 @@ export async function joinBriefAttempt(
         id: caller.id,
         briefId: storedBrief.id,
         runId: run.data.id,
+        assignedIssueId: issueId,
         stepId: targetStepId ?? caller.stepId,
         continuationOfExecutionId,
         continuationNote:
@@ -2127,7 +2133,7 @@ export async function joinBriefAttempt(
       id: executionId,
       tenantId,
       runId: run.data.id,
-      assignedIssueId: run.data.issueId,
+      assignedIssueId: issueId,
       stepId: targetStepId,
       briefId: storedBrief.id,
       briefSnapshot: briefSnapshot ? snapshotJson(briefSnapshot) : null,
