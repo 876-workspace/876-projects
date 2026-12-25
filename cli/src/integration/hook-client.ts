@@ -16,6 +16,7 @@ import type { ServiceCredential } from '@876/projects/shared/core/service-auth/c
 
 import type { Credentials } from './credentials.js'
 import { cachedRead, dropCached, writeCached } from '../local-cache.js'
+import { pausingFetch } from './hook-pause.js'
 import { readSessionState } from '../session-state.js'
 import {
   flushSessionUpdate,
@@ -178,11 +179,19 @@ export function createHookClient(
    */
   local?: { homeDir: string; selfFlush?: boolean }
 ): HookSessionApi {
+  // With the machine's files, the hooks that reach this API share one pause
+  // after a failure, so a session's next hooks do not wait on the network.
+  const sendFetch = local
+    ? pausingFetch(fetchImpl, {
+        homeDir: local.homeDir,
+        key: `${config.projectsApiUrl}\n${config.organizationId}`,
+      })
+    : fetchImpl
   const projectsFor = (id?: string) =>
     createProjectsClient({
       baseUrl: config.projectsApiUrl,
       credential: config.credential,
-      fetch: fetchImpl,
+      fetch: sendFetch,
       agentSessionId: id,
       client: cliClientIdentity(),
     })

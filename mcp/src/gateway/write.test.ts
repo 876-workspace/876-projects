@@ -84,6 +84,29 @@ describe('projects_write', () => {
     ).toEqual([true, false, true])
   })
 
+  it('names the finished items and the one that may have been saved when the limit cuts a batch short', async () => {
+    vi.stubEnv('PROJECTS_MCP_TOOL_TIMEOUT_MS', '1000')
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const g = await gateway()
+    vi.spyOn(g.operator.issues, 'update')
+      .mockResolvedValueOnce({ data: mockIssue, error: null })
+      .mockReturnValueOnce(new Promise(() => undefined))
+    const result = await write(g, {
+      resource: 'issue',
+      action: 'update',
+      items: [
+        { ref: 'PROJ-1', input: { priority: 'high' } },
+        { ref: 'PROJ-2', input: { priority: 'low' } },
+        { ref: 'PROJ-3', input: { priority: 'none' } },
+      ],
+    })
+    expect(result.isError).toBe(true)
+    const text = textOf(result)
+    expect(text).toMatch(/^0 PROJ-1: ok \S+$/m)
+    expect(text).toContain('1 PROJ-2: may have been saved')
+    expect(text).toContain('Item 2 was not started.')
+  })
+
   it('lets one item fail authorization without blocking the others', async () => {
     const g = await gateway({
       defaultUserId: 'usr_worker',
