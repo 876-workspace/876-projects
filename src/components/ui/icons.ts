@@ -111,6 +111,11 @@ import {
   PhotoIcon,
   PlayCircleIcon,
   FunnelIcon,
+  CpuChipIcon,
+  DevicePhoneMobileIcon,
+  DeviceTabletIcon,
+  QuestionMarkCircleIcon,
+  ServerIcon,
   ArrowDownCircleIcon,
   ArrowLeftStartOnRectangleIcon,
   ArrowRightEndOnRectangleIcon,
@@ -255,6 +260,14 @@ export {
 export const PaintBrush = PaintBrushIcon
 
 export const Activity = BoltIcon
+export const Bot = CpuChipIcon
+export const CircleHelp = QuestionMarkCircleIcon
+export const Code = CodeBracketIcon
+export const Link = LinkIcon
+export const MessageSquare = ChatBubbleLeftIcon
+export const Server = ServerIcon
+export const Smartphone = DevicePhoneMobileIcon
+export const Tablet = DeviceTabletIcon
 export const AppWindow = WindowIcon
 export const ArrowDownFromLine = ArrowDownTrayIcon
 export const ArrowLeft = ArrowLeftIcon

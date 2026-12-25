@@ -61,6 +61,11 @@ export type ListDefinition<Row extends { id: string }> = {
     context: ListRowContext
   ) => Readonly<Record<string, ViewTableColumn<Row>>>
   phoneRow: (context: ListRowContext) => Omit<PhoneRowDefinition<Row>, 'key'>
+  /**
+   * The collection the rows' pages live under, such as `/goals`. Set it for a
+   * list whose records step to the one before and after.
+   */
+  recordPath?: string
   /** The record's page; none for a row, or a list, without one. */
   href?: (row: Row) => string | undefined
   groupValue?: (row: Row, field: string) => string | null

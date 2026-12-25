@@ -14,6 +14,7 @@ import {
 } from '../list-views/resource-list.js'
 import { getRequestProjectAccessScope } from '../software/project-access.js'
 import { notificationVisibleInScope } from './notification-scope.js'
+import { inboxWhere } from './automation.repository.js'
 import { presentNotifications } from './automation.service.js'
 
 const STATUSES = {
@@ -21,11 +22,11 @@ const STATUSES = {
   read: { readAt: { not: null } },
 }
 
-/** The caller's own notifications, without any about records hidden from them. */
+/** The caller's own Inbox, without items about records hidden from them. */
 async function visible(request: ListRequest) {
   const { tenantId, organizationId, res, viewer } = request
   // Without a person there is nobody whose notifications these could be.
-  const own = { tenantId, userId: viewer.userId ?? '' }
+  const own = { tenantId, userId: viewer.userId ?? '', ...inboxWhere() }
   const scope = getRequestProjectAccessScope(res)
   if (!scope || scope.unrestricted) return own
   const rows = await prisma.notification.findMany({

@@ -7,8 +7,6 @@ import { resolveHostedPageProps } from '@/app-host/hosted-page-props'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { projectMetadata } from '@/lib/metadata/record-titles'
 import { Page } from '@/design-system/layout/page'
-import { ProjectBreadcrumb } from '../../../_components/project-breadcrumb.js'
-import { ProjectTabs } from '../../../_components/project-tabs.js'
 
 type Props = {
   params: Promise<{ projectId: string; module: string; path?: string[] }>
@@ -40,8 +38,6 @@ export default async function HostedProjectModulePage({
   const { default: Component } = await page.load()
   return (
     <Page>
-      <ProjectBreadcrumb projectId={projectId} />
-      <ProjectTabs projectId={projectId} />
       <Component path={path} projectId={projectId} {...common} />
     </Page>
   )

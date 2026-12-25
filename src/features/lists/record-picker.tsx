@@ -11,6 +11,7 @@ import {
   PopoverTrigger,
 } from '@/design-system/overlays/popover'
 import { RecordSearch } from '@/design-system/views/record-search'
+import { recordMark } from '@/design-system/primitives/record-mark'
 
 import type { RelationOptionsPage } from '@/components/ui/views/use-resource-view'
 
@@ -79,6 +80,11 @@ export function RecordPicker({
             }
             isChosen={(value) => value === picked?.value}
             onChoose={pick}
+            mark={(option) =>
+              typeof record === 'function'
+                ? null
+                : recordMark(record, option.label)
+            }
           />
         </PopoverContent>
       </Popover>

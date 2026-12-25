@@ -2,14 +2,12 @@ import { recordDisplayName } from '@/lib/records/display-name'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
-import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
-import { DocumentTextIcon } from '@/components/ui/icons'
 import { parseStoredRichDoc } from '@/features/richdoc/format'
 import { Markdown } from '@/components/ui/components/markdown'
 import type { PlansQuery, DocumentLink } from '@876/projects/contracts'
 import { projects } from '@/lib/clients/projects'
 import { loadMemberLabels } from '@/features/projects/member-labels'
-import { IconTile } from '@/design-system/primitives/icon-tile'
+import { loadPlan } from '@/lib/records/loaders'
 import {
   Table,
   TableBody,
@@ -28,7 +26,6 @@ import {
 } from '@/design-system/data/empty'
 import { Badge } from '@/design-system/primitives/badge'
 import { RecordTableRow } from '@/components/patterns/record-table-row'
-import { DeliveryAuthor } from '@/features/delivery/components/delivery-author'
 import { PlanForm } from './plan-form.js'
 import { PlanActions } from './plan-actions.js'
 import { PlanLineageData } from './plan-lineage-data.js'
@@ -38,7 +35,6 @@ import {
   type TraceLinkItem,
 } from '@/features/projects/traces/traces-to-section'
 import { normalizeDocumentNewlines } from '@876/projects/document-quality'
-import { formatDateTime } from '@/features/projects/format-date'
 import { PlanSectionNav } from './plan-section-nav.js'
 import { RichDocView } from './richdoc-view.js'
 import { PlanFeedbackPanel } from './plan-feedback-panel.js'
@@ -261,7 +257,7 @@ export async function PlanData({
   canEdit: boolean
   editing?: boolean
 }) {
-  const result = await projects.plans.retrieve(orgId, projectId, planId)
+  const result = await loadPlan(orgId, projectId, planId)
   if (result.error?.code === 'projects/plan-not-found') notFound()
   if (result.error)
     return (
@@ -295,15 +291,9 @@ export async function PlanData({
       />
     )
   }
-  const [history, members, authorExecution] = await Promise.all([
+  const [history, members] = await Promise.all([
     projects.plans.history(orgId, projectId, plan.id, { limit: 25 }),
     loadMemberLabels(orgId),
-    plan.page.authorExecutionId
-      ? projects.delivery.executions.retrieve(
-          orgId,
-          plan.page.authorExecutionId
-        )
-      : Promise.resolve(null),
   ])
   const richdoc =
     plan.page.contentFormat === 'richdoc'
@@ -361,30 +351,6 @@ export async function PlanData({
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
       <article className="mx-auto w-full max-w-3xl py-2">
-        <RecordDetail.Header
-          className="mb-6"
-          media={
-            <IconTile tone="violet" variant="solid" size="xl">
-              <DocumentTextIcon aria-hidden="true" />
-            </IconTile>
-          }
-          title={plan.title}
-          back={{
-            href: `/projects/${encodeURIComponent(projectId)}/plans`,
-            label: 'Plans',
-          }}
-          meta={[
-            planKindLabel(plan.kind),
-            <DeliveryAuthor
-              key="author"
-              execution={authorExecution?.data ?? null}
-              executionId={plan.page.authorExecutionId}
-              userId={plan.page.authorUserId}
-              userLabels={members.labels}
-            />,
-            `Updated ${formatDateTime(plan.updatedAt)}`,
-          ]}
-        />
         {traceItems.length > 0 ? (
           <div className="mb-6">
             <TracesToSection items={traceItems} title="Traces to" />

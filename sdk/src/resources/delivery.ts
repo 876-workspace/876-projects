@@ -56,6 +56,10 @@ import {
   type AuthorizationRecord,
 } from '../work-structure.js'
 import { z } from 'zod'
+import {
+  closeFinishedRunsResultSchema,
+  type CloseFinishedRunsInput,
+} from '../run-closure.js'
 import { planDryRunSchema, type PlanDryRun } from '../plans.js'
 import type { IssuePlan } from '../types.js'
 import {
@@ -619,6 +623,25 @@ export function createDeliveryResource(
           signal: options.signal,
         },
         runSchema
+      )
+    },
+    closeFinished(
+      organizationId: string,
+      input: CloseFinishedRunsInput = {},
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/runs/close-finished`,
+          body: input,
+          signal: options.signal,
+          timeoutMs: projectsApiLongTimeoutMs(
+            PROJECTS_API_RUN_FINALIZE_TIMEOUT_MS
+          ),
+        },
+        closeFinishedRunsResultSchema
       )
     },
     finalize(

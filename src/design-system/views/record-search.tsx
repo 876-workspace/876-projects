@@ -22,6 +22,7 @@ export function RecordSearch({
   load,
   isChosen,
   onChoose,
+  mark,
 }: {
   label: string
   load: (search: {
@@ -30,6 +31,8 @@ export function RecordSearch({
   }) => Promise<RelationOptionsPage | null>
   isChosen: (value: string) => boolean
   onChoose: (option: Option) => void
+  /** The record's mark, shown before its name. */
+  mark?: (option: Option) => React.ReactNode
 }) {
   const [query, setQuery] = React.useState('')
   const [page, setPage] = React.useState<RelationOptionsPage | null>(null)
@@ -94,6 +97,7 @@ export function RecordSearch({
               data-checked={isChosen(option.value)}
               onSelect={() => onChoose(option)}
             >
+              {mark?.(option)}
               {option.label}
             </CommandItem>
           ))}

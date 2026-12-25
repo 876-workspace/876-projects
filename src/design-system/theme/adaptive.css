@@ -626,6 +626,75 @@ html[data-perf='lite'] {
     .ds-page-header {
     padding-inline-end: 0;
   }
+  /* On a phone the timer shares the top bar's row, between the back button
+     and the actions capsule, so it takes no band of its own and neither
+     covers it. It stops short of whatever the capsule holds. */
+  html[data-size='compact'] :is(main, [data-slot='app-shell-main']) {
+    --ds-strip-end: var(--console-topbar-gutter);
+  }
+  html[data-size='compact']
+    :is(main, [data-slot='app-shell-main']):has(
+      > .ds-topbar [data-slot='topbar-actions']
+    ) {
+    --ds-strip-end: var(--console-topbar-float-reserve);
+  }
+  html[data-size='compact']
+    :is(main, [data-slot='app-shell-main']):has(
+      > .ds-topbar [data-slot='topbar-status']
+    ) {
+    --ds-strip-end: calc(
+      var(--console-topbar-float-reserve) + var(--console-status-ring) +
+        var(--console-topbar-gap)
+    );
+  }
+  html[data-size='compact']
+    :is(main, [data-slot='app-shell-main'])
+    > .ds-topbar-space:is([data-reserve='bar'], [data-reserve='float'])
+    ~ .ds-float-strip
+    > .ds-float-strip-inner {
+    height: var(--console-topbar-hit);
+    min-width: 0;
+    padding-block: 0;
+    padding-inline-end: var(--ds-strip-end);
+  }
+  /* A root list: the row is the strip's own, level with the capsule. */
+  html[data-size='compact']
+    :is(main, [data-slot='app-shell-main'])
+    > .ds-topbar-space[data-reserve='float']
+    ~ .ds-float-strip {
+    margin-top: calc(2px - var(--console-topbar-title-gap));
+  }
+  /* A pushed screen: the bar's row is already reserved, so sit inside it,
+     clear of the back button. */
+  html[data-size='compact']
+    :is(main, [data-slot='app-shell-main'])
+    > .ds-topbar-space[data-reserve='bar']
+    ~ .ds-float-strip {
+    height: 0;
+    margin-top: calc(
+      2px - var(--console-topbar-h) - var(--console-topbar-title-gap)
+    );
+    /* Gives the offset back, so what follows starts below the bar. */
+    margin-bottom: calc(
+      var(--console-topbar-h) + var(--console-topbar-title-gap) - 2px
+    );
+  }
+  html[data-size='compact']
+    :is(main, [data-slot='app-shell-main'])
+    > .ds-topbar-space[data-reserve='bar']
+    ~ .ds-float-strip
+    > .ds-float-strip-inner {
+    position: absolute;
+    inset-inline: 0;
+    padding-inline-start: calc(
+      var(--console-topbar-gutter) + var(--console-topbar-hit) +
+        var(--console-topbar-gap)
+    );
+    pointer-events: none;
+  }
+  .ds-float-strip-inner > * {
+    pointer-events: auto;
+  }
 
   /* The list's controls row (D01): the search first, the chips beside it. */
   .ds-page-header-controls[data-list-controls]:not(:empty) {
@@ -681,6 +750,28 @@ html[data-perf='lite'] {
       :is(.ds-page-header-title, [data-slot='page-title']) *
     ) {
     padding-inline-end: var(--console-topbar-float-reserve);
+  }
+  /* A capsule without the status ring is narrower. */
+  html[data-size='compact']
+    :is(main, [data-slot='app-shell-main']):has(
+      > .ds-topbar-space[data-reserve='float']
+    ):not(:has(> .ds-topbar [data-slot='topbar-status']))
+    :is(.ds-page-header-title, [data-slot='page-title']):not(
+      :is(.ds-page-header-title, [data-slot='page-title']) *
+    ) {
+    padding-inline-end: calc(
+      var(--console-topbar-float-reserve) - var(--console-status-ring)
+    );
+  }
+  /* With the timer on the capsule's row, the title is below both. */
+  html[data-size='compact']
+    :is(main, [data-slot='app-shell-main']):has(
+      > .ds-topbar-space[data-reserve='float']
+    ):has(> .ds-float-strip[data-timer])
+    :is(.ds-page-header-title, [data-slot='page-title']):not(
+      :is(.ds-page-header-title, [data-slot='page-title']) *
+    ) {
+    padding-inline-end: 0;
   }
 
   /* [‹]  [ title / subtitle ]  [ status │ ⋯ + ] */

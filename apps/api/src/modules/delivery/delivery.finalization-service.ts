@@ -9,6 +9,7 @@ import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as behaviour from '../behaviour/index.js'
 import * as issues from '../issues/index.js'
+import { reconcileAgentNotifications } from './delivery.agent-notifications.js'
 import * as repository from './delivery.repository.js'
 import {
   docsAssessmentWarning,
@@ -46,7 +47,9 @@ export async function completeRun(
   transaction?: Prisma.TransactionClient,
   // Server-side completion (e.g. run.finalize after a merged PR) with no human
   // or execution actor: recorded as actorType system, never as a user.
-  systemActor = false
+  systemActor = false,
+  /** A session off this Run that closed it; recorded as who did. */
+  closedByExecutionId: string | null = null
 ): Promise<ServiceResult<SerializedRun>> {
   if (body.result === 'interrupted' && !humanUserId && !systemInterruption)
     return {
@@ -441,6 +444,7 @@ export async function completeRun(
           : (body.completionSummary ?? undefined),
         finalizingExecutionId: finalizerId,
         requestedFinalizerId: body.finalizingExecutionId ?? null,
+        closedByExecutionId,
         humanUserId,
         taskResolutions: [...taskResolutions.values()],
         waivers: body.waivers,
@@ -512,11 +516,11 @@ export async function completeRun(
             delegatedProjectId: null,
             organizationId,
           }
-        : body.finalizingExecutionId
+        : (body.finalizingExecutionId ?? closedByExecutionId)
           ? {
               kind: 'agent' as const,
               userId: null,
-              executionId: body.finalizingExecutionId,
+              executionId: body.finalizingExecutionId ?? closedByExecutionId,
               delegatedProjectId: result.data.projectId,
               organizationId,
             }
@@ -560,6 +564,19 @@ export async function completeRun(
         skipIssueTransition: true,
         cascadeGoal: result.data.finalization?.issueLifecycle === 'completed',
       })
+      await reconcileAgentNotifications(resolved.data.id, result.data.id)
+    }
+    // This completion closed the Issue, which other Runs may also name.
+    if (
+      !transaction &&
+      result.data.finalization &&
+      !result.data.finalization.idempotentReplay &&
+      result.data.finalization.previousIssueState !==
+        result.data.finalization.finalIssueState
+    ) {
+      const { closeRunsForIssuesSafely } =
+        await import('./delivery.run-auto-close.js')
+      await closeRunsForIssuesSafely(organizationId, [result.data.issueId])
     }
   }
   return (
@@ -638,6 +655,9 @@ export async function retryIssueLifecycle(
       tenantId: tenant.data.id,
       issueIds: [run.issueId],
     })
+    const { closeRunsForIssuesSafely } =
+      await import('./delivery.run-auto-close.js')
+    await closeRunsForIssuesSafely(organizationId, [run.issueId])
   }
   return result ?? { data: null, error: getError('projects/run-not-found') }
 }

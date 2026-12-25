@@ -3,12 +3,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
 
-import { buildActiveFilterChips } from '@/components/patterns/filter-chips'
-import {
-  ActiveFilterChips,
-  UrlFilterMenu,
-  type UrlFilterField,
-} from '@/components/patterns/list-filter-menu'
+import { UrlSelectFilter } from '@/components/patterns/url-select-filter'
 import { ChevronLeft, ChevronRight } from '@/components/ui/icons'
 import {
   calendarHref,
@@ -80,38 +75,19 @@ export default async function CalendarPage({ searchParams }: Props) {
     weekStart: settings.weekStart,
   })
 
-  const filterFields: UrlFilterField[] = [
-    {
-      kind: 'select',
-      paramKey: 'project',
-      label: 'Project',
-      defaultValue: '',
-      options: [
-        { value: '', label: 'All projects' },
-        ...projectList.map((entry) => ({ value: entry.id, label: entry.name })),
-      ],
-    },
-  ]
-  const { chips, clearHref } = buildActiveFilterChips(
-    '/calendar',
-    params,
-    filterFields,
-    { project: project ?? '' }
-  )
-
   return (
     <Page>
       <PageHeader.Root>
         <PageHeader.Title>
           <ViewHeading
             label="Calendar"
-            paramKey="view"
             basePath="/calendar"
-            defaultValue="month"
+            defaultRef="system:month"
             value={view}
-            views={CALENDAR_VIEWS.map((option) => ({
-              value: option,
+            standardViews={CALENDAR_VIEWS.map((option) => ({
+              ref: `system:${option}` as const,
               label: VIEW_LABELS[option],
+              headingLabel: 'Calendar',
               href: calendarHref({
                 view: option,
                 from: window.anchor,
@@ -198,16 +174,19 @@ export default async function CalendarPage({ searchParams }: Props) {
                 ))}
               </nav>
 
-              <UrlFilterMenu
+              <UrlSelectFilter
                 basePath="/calendar"
-                fields={filterFields}
-                values={{ project: project ?? '' }}
+                paramKey="project"
+                label="Project"
+                allLabel="All projects"
+                options={projectList.map((entry) => ({
+                  value: entry.id,
+                  label: entry.name,
+                }))}
+                value={project ?? ''}
               />
             </>
           }
-          {chips.length > 0 ? (
-            <ActiveFilterChips chips={chips} clearHref={clearHref} />
-          ) : undefined}
         </PageHeader.Controls>
       </PageHeader.Root>
 

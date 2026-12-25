@@ -6,6 +6,8 @@ import type { TeamListRow } from '@876/projects/contracts'
 import type { StatusTone } from '@/features/projects/status-tones'
 import type { ServedRows } from '@/lib/views/view-list-request'
 
+import { TeamMark } from '@/features/records/team-mark'
+
 import { DateCell, RecordName, StatusCell, TeamCell } from './list-cells'
 import { ListSection } from './list-section'
 import type { ListDefinition, ListPage } from './list-types'
@@ -42,7 +44,13 @@ const definition: ListDefinition<TeamListRow> = {
   href: teamHref,
   columns: () => ({
     name: {
-      cell: (team) => <RecordName name={team.name} href={teamHref(team)} />,
+      cell: (team) => (
+        <RecordName
+          name={team.name}
+          href={teamHref(team)}
+          mark={<TeamMark name={team.name} />}
+        />
+      ),
     },
     key: { cell: ({ key }) => key, cellClassName: 'text-fg-muted font-mono' },
     status: { cell: ({ status }) => <StatusCell {...STATUS[status]} /> },

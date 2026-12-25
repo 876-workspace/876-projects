@@ -550,10 +550,13 @@ export function useResourceView({
     () => decodeViewState(new URLSearchParams(searchString), effectiveResource),
     [searchString, effectiveResource]
   )
-  const requestedState = React.useMemo<ViewUrlState>(
-    () => decodedUrl.state ?? {},
-    [decodedUrl.state]
-  )
+  const requestedState = React.useMemo<ViewUrlState>(() => {
+    if (decodedUrl.state) return decodedUrl.state
+    // Nothing else in an unreadable link runs, but the view it names still
+    // heads the page.
+    const view = new URLSearchParams(searchString).get('view') ?? undefined
+    return decodeViewState({ view }, effectiveResource).state ?? {}
+  }, [decodedUrl.state, searchString, effectiveResource])
   const q = React.useMemo(
     () => new URLSearchParams(searchString).get('q')?.trim() || undefined,
     [searchString]

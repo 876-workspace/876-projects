@@ -525,7 +525,8 @@ describe('session tier', () => {
       USER,
       ['issues'],
       undefined,
-      expect.any(Object)
+      { allowUnassignedWorkspace: true, readableProjectIds: null },
+      { timeZone: undefined }
     )
   })
 
@@ -543,7 +544,8 @@ describe('session tier', () => {
       USER,
       ['delivery'],
       undefined,
-      expect.any(Object)
+      { allowUnassignedWorkspace: true, readableProjectIds: null },
+      { timeZone: undefined }
     )
   })
 
@@ -577,6 +579,11 @@ describe('session tier', () => {
       sessionHeaders()
     )
     expect(allowed.status).toBe(200)
-    expect(automationService.listNotifications).toHaveBeenCalledWith(ORG, USER)
+    expect(automationService.listNotifications).toHaveBeenCalledWith(
+      ORG,
+      USER,
+      {},
+      undefined
+    )
   })
 })

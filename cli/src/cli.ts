@@ -582,6 +582,7 @@ function usage(out: CliOutput): number {
   out.log(
     '       eight76 run finalize [--run <id>] [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run]'
   )
+  out.log('       eight76 runs close-finished [--dry-run] [--limit <n>]')
   out.log(
     '       guidance sync [--channel canary]          Write the shared rules and skills that apply to this repository'
   )
@@ -3270,6 +3271,14 @@ export async function runCli(
       env,
       out,
       [command, ...rest].filter((a): a is string => a !== undefined)
+    )
+  }
+  if (group === 'runs') {
+    const { commandRuns } = await import('./runs-command.js')
+    return commandRuns(
+      env,
+      out,
+      [command, ...rest].filter((v): v is string => typeof v === 'string')
     )
   }
   if (group === 'executions') {

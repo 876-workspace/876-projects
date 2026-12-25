@@ -4907,6 +4907,77 @@ type ExecutionMutationEvent = {
   occurredAt: bigint
 }
 
+/** A top-level session heard from within this long keeps its Run. */
+const TAKEOVER_IDLE_SECONDS = 90
+
+/**
+ * Whether a session itself was heard from recently. `lastServerActivityAt`
+ * moves on its own turns and calls; a process heartbeat only moves its runtime
+ * binding, so it does not count.
+ */
+export function hasRecentActivity(
+  execution: {
+    lastServerActivityAt: bigint | null
+    startedAt: bigint | null
+    createdAt: bigint
+  },
+  timestamp: bigint
+): boolean {
+  return (
+    Number(timestamp) -
+      Math.max(
+        Number(execution.lastServerActivityAt ?? 0),
+        Number(execution.startedAt ?? execution.createdAt)
+      ) <=
+    TAKEOVER_IDLE_SECONDS
+  )
+}
+
+/**
+ * Ends the records of earlier top-level sessions that another one took over.
+ * No process is signalled and no worker is touched. The caller holds the Run
+ * lock.
+ */
+export async function takeOverExecutions(
+  tx: Prisma.TransactionClient,
+  run: Pick<RunRow, 'id' | 'tenantId' | 'projectId' | 'issueId'>,
+  successorId: string,
+  predecessorIds: readonly string[],
+  timestamp: bigint
+): Promise<void> {
+  const { tenantId } = run
+  for (const predecessorId of predecessorIds) {
+    await tx.execution.update({
+      where: { id: predecessorId, tenantId },
+      data: {
+        status: 'interrupted',
+        finishedAt: timestamp,
+        updatedAt: timestamp,
+        terminationReason: `Taken over by Execution ${successorId}; previous outcome was not recorded.`,
+      },
+    })
+    await expirePendingAccessRequests(tx, tenantId, [predecessorId], timestamp)
+    const takeoverEvent = deliveryEventData(
+      tenantId,
+      run.projectId,
+      run.issueId,
+      run.id,
+      `devt_takeover_${successorId}_${predecessorId}`,
+      {
+        subjectType: 'execution',
+        subjectId: predecessorId,
+        eventType: 'execution.interrupted',
+        actorType: 'execution',
+        actorExecutionId: successorId,
+        occurredAt: timestamp,
+      }
+    )
+    await tx.deliveryEvent.create({
+      data: { ...takeoverEvent, metadata: Prisma.DbNull },
+    })
+  }
+}
+
 export async function updateExecutionIfStatus(
   tenantId: string,
   id: string,
@@ -4938,57 +5009,23 @@ export async function updateExecutionIfStatus(
           include: { harnessSession: true },
         })
         for (const predecessor of predecessors) {
-          const observedAt = Number(predecessor.lastServerActivityAt ?? 0)
           if (
             !(
               candidate.harnessSessionId !== null &&
               candidate.harnessSessionId === predecessor.harnessSessionId &&
               hasBoundExecutionIdentityChange(predecessor, candidate)
             ) &&
-            Number(params.updatedAt) -
-              Math.max(
-                observedAt,
-                Number(predecessor.startedAt ?? predecessor.createdAt)
-              ) <=
-              90
+            hasRecentActivity(predecessor, params.updatedAt)
           )
             return null
         }
-        for (const predecessor of predecessors) {
-          await tx.execution.update({
-            where: { id: predecessor.id, tenantId },
-            data: {
-              status: 'interrupted',
-              finishedAt: params.updatedAt,
-              updatedAt: params.updatedAt,
-              terminationReason: `Taken over by Execution ${id}; previous outcome was not recorded.`,
-            },
-          })
-          await expirePendingAccessRequests(
-            tx,
-            tenantId,
-            [predecessor.id],
-            params.updatedAt
-          )
-          const takeoverEvent = deliveryEventData(
-            tenantId,
-            run.projectId,
-            run.issueId,
-            run.id,
-            `devt_takeover_${id}_${predecessor.id}`,
-            {
-              subjectType: 'execution',
-              subjectId: predecessor.id,
-              eventType: 'execution.interrupted',
-              actorType: 'execution',
-              actorExecutionId: id,
-              occurredAt: params.updatedAt,
-            }
-          )
-          await tx.deliveryEvent.create({
-            data: { ...takeoverEvent, metadata: Prisma.DbNull },
-          })
-        }
+        await takeOverExecutions(
+          tx,
+          run,
+          id,
+          predecessors.map((predecessor) => predecessor.id),
+          params.updatedAt
+        )
       }
     }
     const finalizerCompletion =

@@ -54,6 +54,7 @@ const nested = session('nested', {
 })
 const launcher = session('launcher', { children: [nested] })
 const independent = session('own', {
+  runId: 'own-run',
   launchedBy: { sessionId: 'launcher', title: 'Work of launcher' },
 })
 

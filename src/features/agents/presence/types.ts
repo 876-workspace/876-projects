@@ -160,6 +160,8 @@ export type PresenceCardModel = {
   summary: string | null
   lastActivityAt: number
   executions: PresenceExecution[]
+  /** Other top-level sessions of the Run, listed on the lead's card. */
+  peerIds?: string[]
   todos: PresenceTodo[]
   /** Children's access requests that were not answered yet, from the parent session. */
   pendingAccessRequests?: PresenceAccessRequest[]

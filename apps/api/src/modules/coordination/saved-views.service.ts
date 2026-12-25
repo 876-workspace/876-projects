@@ -2,9 +2,7 @@ import {
   readDashboardDisplay,
   savedDashboardDisplaySchema,
   savedDashboardFiltersSchema,
-  savedViewDisplaySchema,
-  savedViewFilterSchemaFor,
-  type SavedViewSubjectType,
+  SAVED_VIEW_SUBJECT_TYPES,
 } from '@876/projects/contracts'
 import {
   checkSavedReportPinSpec,
@@ -30,7 +28,6 @@ import {
   serializeSavedView,
   type SerializedSavedView,
 } from './coordination.serializers.js'
-import { resolveSubject } from './coordination.subject.js'
 import { tenantFor } from './coordination.tenant.js'
 import {
   canEditProjects,
@@ -44,34 +41,6 @@ function now() {
 
 function forbidden(description: string): ProjectsError {
   return getError('projects/forbidden', { description })
-}
-
-function validateFilters(
-  subjectType: SavedViewSubjectType,
-  filters: unknown
-): { filters: unknown; error: null } | { filters: null; error: ProjectsError } {
-  // Their lists read list views, so a view kept here would never be shown.
-  if (
-    subjectType === 'issue' ||
-    subjectType === 'project' ||
-    subjectType === 'initiative'
-  )
-    return {
-      filters: null,
-      error: getError('projects/invalid-request', {
-        param: 'subjectType',
-        description: 'Views of this list are saved as list views.',
-      }),
-    }
-  const parsed = savedViewFilterSchemaFor(subjectType).safeParse(filters)
-  if (parsed.success) return { filters: parsed.data, error: null }
-  return {
-    filters: null,
-    error: getError('projects/invalid-request', {
-      param: 'filters',
-      description: `Invalid ${subjectType} filters: ${parsed.error.issues[0]?.message ?? 'unknown'}.`,
-    }),
-  }
 }
 
 type Checked =
@@ -248,104 +217,30 @@ function present(
   }
 }
 
-/** Scope handling, one switch like `resolveSubject`. */
-async function resolveScope(
-  tenantId: string,
-  scopeType: CreateSavedViewBody['scopeType'],
-  scopeId: string | null | undefined
-): Promise<
-  | { scopeId: string | null; error: null }
-  | { scopeId: null; error: ProjectsError }
-> {
-  switch (scopeType) {
-    case 'tenant':
-      if (scopeId)
-        return {
-          scopeId: null,
-          error: getError('projects/invalid-request', {
-            param: 'scopeId',
-            description: 'A tenant-wide view has no scopeId.',
-          }),
-        }
-      return { scopeId: null, error: null }
-    case 'project': {
-      if (!scopeId)
-        return {
-          scopeId: null,
-          error: getError('projects/invalid-request', {
-            param: 'scopeId',
-            description: 'A project-scoped view needs a scopeId.',
-          }),
-        }
-      const resolved = await resolveSubject(tenantId, 'project', scopeId)
-      if (resolved.error) return { scopeId: null, error: resolved.error }
-      return { scopeId: resolved.subject.id, error: null }
-    }
-    case 'team':
-      // Team existence needs a Core principal; the id stays tenant-scoped.
-      if (!scopeId)
-        return {
-          scopeId: null,
-          error: getError('projects/invalid-request', {
-            param: 'scopeId',
-            description: 'A team-scoped view needs a scopeId.',
-          }),
-        }
-      return { scopeId, error: null }
-    case 'initiative': {
-      if (!scopeId)
-        return {
-          scopeId: null,
-          error: getError('projects/invalid-request', {
-            param: 'scopeId',
-            description: 'An initiative-scoped view needs a scopeId.',
-          }),
-        }
-      const resolved = await resolveSubject(tenantId, 'initiative', scopeId)
-      if (resolved.error) return { scopeId: null, error: resolved.error }
-      return { scopeId: resolved.subject.id, error: null }
-    }
-  }
-}
-
 type ViewAccessRow = {
   subjectType: string
   visibility: string
   ownerUserId: string
-  scopeType: string
-  scopeId: string | null
   filters: unknown
 }
 
 /** A shared report view is for identified people who can run its report. */
 async function canSee(row: ViewAccessRow, viewer: CoordinationViewer) {
-  if (row.subjectType === 'plan') {
-    return viewer.userId !== null &&
-      viewer.userId === row.ownerUserId &&
-      row.visibility === 'personal' &&
-      row.scopeType === 'project' &&
-      row.scopeId !== null &&
-      (await viewer.readablePlanProject?.(row.scopeId)) === row.scopeId
-  }
+  // Rows of the lists that moved to list views stay stored and are not served.
+  if (!SAVED_VIEW_SUBJECT_TYPES.some((type) => type === row.subjectType))
+    return false
   if (viewer.userId !== null && row.ownerUserId === viewer.userId) return true
   if (row.visibility !== 'shared' || row.subjectType === 'dashboard')
     return false
-  if (row.subjectType !== 'report') return true
   const definition = definitionOf(row.filters)
   return (
     viewer.userId !== null && !!definition && (await canRun(definition, viewer))
   )
 }
 
-/**
- * Owner or `projects.edit` may change a shared view; only the owner a personal
- * one, and only the owner a report view or a dashboard.
- */
+/** Only its owner changes a report view or a dashboard. */
 function canChange(row: ViewAccessRow, viewer: CoordinationViewer) {
-  const owner = viewer.userId !== null && row.ownerUserId === viewer.userId
-  if (row.subjectType === 'report' || row.subjectType === 'dashboard')
-    return owner
-  return owner || (row.visibility === 'shared' && canEditProjects(viewer))
+  return viewer.userId !== null && row.ownerUserId === viewer.userId
 }
 
 export async function listViews(
@@ -391,71 +286,44 @@ export async function createView(
   if (!viewer.userId)
     return { data: null, error: forbidden('A view needs an owner.') }
   const visibility = body.visibility ?? 'personal'
-  let planProject: string | undefined
-  if (body.subjectType === 'plan') {
-    if (body.scopeType !== 'project' || !body.scopeId)
-      return { data: null, error: getError('projects/invalid-request', {
-        param: 'scopeType', description: 'A Plans view must belong to one Project.',
-      }) }
-    if (visibility !== 'personal')
-      return { data: null, error: forbidden('A Plans view is personal.') }
-    planProject = (await viewer.readablePlanProject?.(body.scopeId)) ?? undefined
-    if (!planProject) return { data: null, error: getError('projects/saved-view-not-found') }
-  }
   if (visibility === 'shared' && !canEditProjects(viewer))
     return {
       data: null,
       error: forbidden('Sharing a view requires projects.edit.'),
     }
-  let filters: unknown
-  let display: unknown
-  if (body.subjectType === 'report') {
-    const checked = await checkReportView(
-      { filters: body.filters, display: body.display },
-      null,
-      visibility,
-      body.scopeType,
-      viewer
-    )
-    if (checked.error) return { data: null, error: checked.error }
-    filters = checked.filters
-    display = checked.display
-  } else if (body.subjectType === 'dashboard') {
-    const checked = checkDashboardView(
-      { filters: body.filters, display: body.display },
-      false,
-      visibility,
-      body.scopeType
-    )
-    if (checked.error) return { data: null, error: checked.error }
-    filters = checked.filters
-    display = checked.display
-  } else {
-    const checked = validateFilters(body.subjectType, body.filters)
-    if (checked.error) return { data: null, error: checked.error }
-    filters = checked.filters
-    const listDisplay = savedViewDisplaySchema.safeParse(body.display ?? {})
-    if (!listDisplay.success)
-      return {
-        data: null,
-        error: getError('projects/invalid-request', {
-          param: 'display',
-          description: 'Invalid display for this view.',
-        }),
-      }
-    display = listDisplay.data
-  }
-  const scope = planProject ? { scopeId: planProject, error: null } : await resolveScope(
-    tenant.tenantId, body.scopeType, body.scopeId
-  )
-  if (scope.error) return { data: null, error: scope.error }
+  const checked =
+    body.subjectType === 'report'
+      ? await checkReportView(
+          { filters: body.filters, display: body.display },
+          null,
+          visibility,
+          body.scopeType,
+          viewer
+        )
+      : checkDashboardView(
+          { filters: body.filters, display: body.display },
+          false,
+          visibility,
+          body.scopeType
+        )
+  if (checked.error) return { data: null, error: checked.error }
+  const { filters, display } = checked
+  // Both kinds are tenant-wide: each query or tile names its own scope.
+  if (body.scopeId)
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'scopeId',
+        description: 'A tenant-wide view has no scopeId.',
+      }),
+    }
 
   const row = await repository.createSavedView({
     id: generateId('savedView'),
     tenantId: tenant.tenantId,
     subjectType: body.subjectType,
     scopeType: body.scopeType,
-    scopeId: scope.scopeId,
+    scopeId: null,
     name: body.name,
     description: body.description ?? null,
     filters,
@@ -466,7 +334,7 @@ export async function createView(
         tenantId: tenant.tenantId,
         subjectType: body.subjectType,
         scopeType: body.scopeType,
-        scopeId: scope.scopeId,
+        scopeId: null,
       })),
     visibility,
     ownerUserId: viewer.userId,
@@ -494,26 +362,13 @@ export async function updateView(
       error: forbidden(
         existing.subjectType === 'report'
           ? 'Only the owner can change a saved report.'
-          : existing.subjectType === 'dashboard'
-            ? 'Only the owner can change a dashboard.'
-            : 'Only the owner or projects.edit can change this view.'
+          : 'Only the owner can change a dashboard.'
       ),
     }
-  if (existing.subjectType === 'plan' && body.visibility === 'shared')
-    return { data: null, error: forbidden('A Plans view is personal.') }
   if (body.visibility === 'shared' && !canEditProjects(viewer))
     return {
       data: null,
       error: forbidden('Sharing a view requires projects.edit.'),
-    }
-  if (
-    body.visibility === 'personal' &&
-    existing.visibility === 'shared' &&
-    existing.ownerUserId !== viewer.userId
-  )
-    return {
-      data: null,
-      error: forbidden('Only the owner can make a shared view personal.'),
     }
   let filters: unknown
   let display: unknown = body.display
@@ -528,7 +383,7 @@ export async function updateView(
     if (checked.error) return { data: null, error: checked.error }
     filters = checked.filters
     if (body.display !== undefined) display = checked.display
-  } else if (existing.subjectType === 'dashboard') {
+  } else {
     const checked = checkDashboardView(
       { filters: body.filters, display: body.display },
       true,
@@ -538,26 +393,6 @@ export async function updateView(
     if (checked.error) return { data: null, error: checked.error }
     filters = checked.filters
     display = checked.display
-  } else {
-    if (body.filters !== undefined) {
-      const checked = validateFilters(
-        existing.subjectType as SavedViewSubjectType,
-        body.filters
-      )
-      if (checked.error) return { data: null, error: checked.error }
-      filters = checked.filters
-    }
-    if (
-      body.display !== undefined &&
-      !savedViewDisplaySchema.safeParse(body.display).success
-    )
-      return {
-        data: null,
-        error: getError('projects/invalid-request', {
-          param: 'display',
-          description: 'Invalid display for this view.',
-        }),
-      }
   }
   if (body.position !== undefined)
     await repository.moveSavedView(
@@ -597,9 +432,7 @@ export async function removeView(
       error: forbidden(
         existing.subjectType === 'report'
           ? 'Only the owner can delete a saved report.'
-          : existing.subjectType === 'dashboard'
-            ? 'Only the owner can delete a dashboard.'
-            : 'Only the owner or projects.edit can delete this view.'
+          : 'Only the owner can delete a dashboard.'
       ),
     }
   await repository.deleteSavedView(existing.id)

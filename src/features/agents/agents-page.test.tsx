@@ -679,6 +679,7 @@ it('hides a reviewer session when review is excluded, always shows orchestrators
     ...session,
     id: 'rev_1',
     rootId: 'rev_1',
+    runId: 'review-run',
     parentId: null,
     title: 'Reviewer Task',
     identity: {

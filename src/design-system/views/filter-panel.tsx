@@ -59,6 +59,11 @@ export interface FilterPanelProps {
   fields: readonly ResourceViewField[]
   /** The filter the panel opens on. */
   filter: ViewGroup | undefined
+  /**
+   * A standard view's own conditions. They always run, so they are shown above
+   * the rows and cannot be changed.
+   */
+  viewConditions?: { view: string; conditions: readonly string[] }
   focusRow?: number[]
   /** Runs the filter; saving it in a view happens in the list header. */
   onApply: (filter: ViewGroup | undefined) => void
@@ -101,6 +106,7 @@ function FilterPanelBody({
   conditionOnly = false,
   fields,
   filter,
+  viewConditions,
   focusRow,
   onApply,
   onCancel,
@@ -116,23 +122,9 @@ function FilterPanelBody({
   )
   const [root, setRoot] = React.useState<DraftGroup>(() => {
     const draft = toDraft(filter)
-    if (filter || draft.children.length > 0 || filterable.length === 0)
-      return draft
-    const first =
-      filterable.find(
-        (field) => field.id === 'createdAt' && field.type === 'date'
-      ) ?? filterable[0]!
-    const next = addConditionTo(draft, ROOT_ID, first)
-    if (first.id === 'createdAt' && first.type === 'date') {
-      const row = next.children[0]
-      if (row?.kind === 'condition')
-        row.condition = {
-          field: first.id,
-          operator: 'relative',
-          value: 'last-n-days:30',
-        }
-    }
-    return next
+    // Without a filter the panel opens on one empty row, ready to fill in.
+    if (filter || !filterable[0]) return draft
+    return addConditionTo(draft, ROOT_ID, filterable[0])
   })
   const [submitted, setSubmitted] = React.useState(false)
   const bodyRef = React.useRef<HTMLDivElement>(null)
@@ -232,6 +224,19 @@ function FilterPanelBody({
       ref={bodyRef}
       className={cn('flex min-h-0 flex-1 flex-col', phone && 'h-full')}
     >
+      {viewConditions ? (
+        <section
+          aria-label={`${viewConditions.view} conditions`}
+          className="text-small px-4 pt-3"
+        >
+          <p className="text-fg-muted">{viewConditions.view} always filters:</p>
+          <ul>
+            {viewConditions.conditions.map((condition) => (
+              <li key={condition}>{condition}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <div
         className={cn(
           'bg-filled m-3 flex min-h-0 flex-col gap-2 rounded-md p-3',

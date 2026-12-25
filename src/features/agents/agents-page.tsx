@@ -6,7 +6,10 @@ import { type AgentSession, type FleetStatus } from '@876/projects/contracts'
 import { cn } from '@/lib/utils'
 import { FleetBadge } from '@/features/fleet/fleet-badge'
 import { AgentPresenceCard } from '@/features/agents/agent-presence-card'
-import { isLiveSession } from '@/features/agents/presence/adapter'
+import {
+  groupSessionsByRun,
+  isLiveSession,
+} from '@/features/agents/presence/adapter'
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
 import { fetchFleet, FLEET_REFRESH_MS } from '@/features/fleet/fleet-page'
 import { toPresenceExecution } from './presence/adapter'
@@ -44,12 +47,12 @@ import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import {
-  ActiveFilterChips,
+  AppliedFilters,
   FilterField,
-  ListFilterMenu,
-  ListMenuButton,
-  type ActiveFilterChip,
-} from '@/components/patterns/list-filter-menu'
+  FilterMenu,
+  MenuButton,
+  type AppliedFilter,
+} from '@/design-system/overlays/filter-menu'
 
 export type AgentFilters = {
   state: 'live' | 'ended' | 'all'
@@ -298,14 +301,13 @@ export function AgentsPage({
     setDetail(null)
     setFilters({ state: 'live', harness: '', projectId: '' })
   }
-  const activeChips: ActiveFilterChip[] = []
+  const activeChips: AppliedFilter[] = []
   if (filters.state !== 'live') {
     activeChips.push({
       id: 'state',
       field: 'State',
       value: filters.state === 'ended' ? 'Ended' : 'All',
       onRemove: () => update('state', 'live'),
-      removeLabel: 'Remove state filter',
     })
   }
   if (filters.harness.trim()) {
@@ -314,7 +316,6 @@ export function AgentsPage({
       field: 'Harness',
       value: filters.harness.trim(),
       onRemove: () => update('harness', ''),
-      removeLabel: 'Remove harness filter',
     })
   }
   if (filters.projectId.trim()) {
@@ -323,14 +324,12 @@ export function AgentsPage({
       field: 'Project',
       value: filters.projectId.trim(),
       onRemove: () => update('projectId', ''),
-      removeLabel: 'Remove project filter',
     })
   }
 
   const controls = (
     <>
-      <ListFilterMenu
-        label="Filter"
+      <FilterMenu
         activeCount={activeChips.length}
         onClear={activeChips.length > 0 ? clearFilters : undefined}
       >
@@ -362,9 +361,9 @@ export function AgentsPage({
             />
           </FilterField>
         ))}
-      </ListFilterMenu>
+      </FilterMenu>
 
-      <ListMenuButton label="Display" contentClassName="w-64">
+      <MenuButton label="Display" contentClassName="w-64">
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
             <span className="text-fg-muted text-caption font-medium">
@@ -400,13 +399,13 @@ export function AgentsPage({
             Group by machine
           </button>
         </div>
-      </ListMenuButton>
+      </MenuButton>
     </>
   )
 
   const chipRow =
     activeChips.length > 0 ? (
-      <ActiveFilterChips chips={activeChips} onClearAll={clearFilters} />
+      <AppliedFilters filters={activeChips} onClearAll={clearFilters} />
     ) : undefined
 
   const handoffGroup = (
@@ -524,38 +523,39 @@ export function AgentsPage({
           <div className="space-y-6 empty:hidden">
             {groupByMachine && roots.length ? (
               <div className="space-y-5">
-                {groupSessionsByMachine(roots, fleet.data?.machines ?? []).map(
-                  (group) => (
-                    <section
-                      key={group.id ?? 'none'}
-                      aria-label={`Sessions on ${group.label}`}
-                      data-testid="machine-group"
-                      className="space-y-1"
-                    >
-                      <h2 className="text-fg-muted flex items-center gap-2 text-xs font-medium">
-                        {group.label}
-                        {group.state ? (
-                          <FleetBadge
-                            tone={group.state === 'Online' ? 'good' : 'warn'}
-                            dot
-                          >
-                            {group.state}
-                          </FleetBadge>
-                        ) : null}
-                      </h2>
-                      <ul className="space-y-3">
-                        {group.sessions.map((session) => (
-                          <AgentSessionRow
-                            key={session.id}
-                            session={session}
-                            now={live.now}
-                            onSelect={selectSession}
-                          />
-                        ))}
-                      </ul>
-                    </section>
-                  )
-                )}
+                {groupSessionsByMachine(
+                  groupSessionsByRun(roots, live.now, viewer.id),
+                  fleet.data?.machines ?? []
+                ).map((group) => (
+                  <section
+                    key={group.id ?? 'none'}
+                    aria-label={`Sessions on ${group.label}`}
+                    data-testid="machine-group"
+                    className="space-y-1"
+                  >
+                    <h2 className="text-fg-muted flex items-center gap-2 text-xs font-medium">
+                      {group.label}
+                      {group.state ? (
+                        <FleetBadge
+                          tone={group.state === 'Online' ? 'good' : 'warn'}
+                          dot
+                        >
+                          {group.state}
+                        </FleetBadge>
+                      ) : null}
+                    </h2>
+                    <ul className="space-y-3">
+                      {group.sessions.map((session) => (
+                        <AgentSessionRow
+                          key={session.id}
+                          session={session}
+                          now={live.now}
+                          onSelect={selectSession}
+                        />
+                      ))}
+                    </ul>
+                  </section>
+                ))}
               </div>
             ) : null}
             {userGroups.filter((user) => user.isMe).map(renderUser)}

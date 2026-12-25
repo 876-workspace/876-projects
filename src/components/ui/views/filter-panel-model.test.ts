@@ -14,6 +14,7 @@ import {
   moveWithinGroup,
   removeNode,
   toDraft,
+  updateCondition,
 } from './filter-panel-model'
 import { testCustomerViews } from './test-fixtures'
 
@@ -48,6 +49,18 @@ describe('filter panel model', () => {
     root = addConditionTo(root, ROOT_ID, name)
     expect(root.children).toHaveLength(3)
     expect(root.children[0]!.id).toBe(first)
+  })
+
+  it('runs a new row only once someone has changed it', () => {
+    const added = addConditionTo(toDraft(undefined), ROOT_ID, name)
+    expect(fromDraft(added)).toBeUndefined()
+    expect(draftErrors(added, fieldsById).size).toBe(0)
+    const chosen = updateCondition(added, added.children[0]!.id, {
+      field: 'name',
+      operator: 'contains',
+      value: 'a',
+    })
+    expect(fromDraft(chosen)?.conditions).toHaveLength(1)
   })
 
   it('nests groups to depth 3 and no further', () => {

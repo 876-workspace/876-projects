@@ -42,6 +42,8 @@ export function ActivityHistory({
   const [path, existing = ''] = href.split('?')
   const kept = new URLSearchParams(existing)
   if (params.kind !== 'all') kept.set('activity', params.kind)
+  for (const [name, value] of Object.entries(params.context ?? {}))
+    kept.set(name, value)
   const filtered = params.kind !== 'all' || Boolean(params.actor)
 
   return (
@@ -52,7 +54,7 @@ export function ActivityHistory({
           tabs={ACTIVITY_FILTERS.map((kind) => ({
             key: kind,
             label: FILTER_LABELS[kind],
-            href: activityHref(href, { kind, actor: params.actor }),
+            href: activityHref(href, { ...params, kind, cursor: undefined }),
             active: kind === params.kind,
           }))}
         />

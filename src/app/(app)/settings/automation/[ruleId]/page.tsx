@@ -9,27 +9,28 @@ import { serviceRuleToUi } from '@/lib/automation-mappers'
 import { projects } from '@/lib/clients/projects'
 import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import { SparklesIcon } from '@/components/ui/icons'
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/design-system/data/card'
 import { PageBack } from '@/design-system/layout/page'
 import { Badge } from '@/design-system/primitives/badge'
 import { IconTile } from '@/design-system/primitives/icon-tile'
 
 import { AutomationRuleForm } from '../_components/automation-rule-form.js'
-import { ProjectsAutomationRunTable } from './_components/automation-run-table.js'
+import { AutomationRunsList } from '@/features/lists/automation-runs-list'
+import { ListViewScope } from '@/features/lists/list-context'
+import { loadList, serveListRows } from '@/features/lists/load-list'
 import { AutomationTestPanel } from './_components/automation-test-panel.js'
 import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Edit automation rule' }
 
-type Props = { params: Promise<{ ruleId: string }> }
+type Props = {
+  params: Promise<{ ruleId: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}
 
-export default async function EditAutomationRulePage({ params }: Props) {
+export default async function EditAutomationRulePage({
+  params,
+  searchParams,
+}: Props) {
   await requireAppAccess({
     module: 'automation',
     permission: 'settings.edit',
@@ -38,10 +39,7 @@ export default async function EditAutomationRulePage({ params }: Props) {
   const { ruleId } = await params
   const decodedId = decodeURIComponent(ruleId)
 
-  const [rule, runs] = await Promise.all([
-    projects.automationRules.retrieve(orgId, decodedId),
-    projects.automationRules.listRuns(orgId, decodedId),
-  ])
+  const rule = await projects.automationRules.retrieve(orgId, decodedId)
 
   if (rule.error?.code === 'projects/automation-rule-not-found') notFound()
   if (rule.error || !rule.data)
@@ -62,6 +60,12 @@ export default async function EditAutomationRulePage({ params }: Props) {
         </Callout>
       </div>
     )
+
+  const scope = { rule: rule.data.id }
+  const [setup, served] = await Promise.all([
+    loadList('projects.automation-runs', scope),
+    serveListRows('projects.automation-runs', await searchParams, scope),
+  ])
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -101,39 +105,12 @@ export default async function EditAutomationRulePage({ params }: Props) {
           ruleId={rule.data.id}
           trigger={rule.data.trigger}
         />
-        {runs.error ? (
-          <Callout
-            tone="negative"
-            role="alert"
-            label="Runs could not be loaded"
-          >
-            {runs.error.message}
-          </Callout>
-        ) : (
-          <Card>
-            <CardHeader>
-              <CardTitle>Runs</CardTitle>
-            </CardHeader>
-            <CardContent className="px-0">
-              <ProjectsAutomationRunTable
-                runs={(runs.data?.data ?? []).map((run) => ({
-                  object: 'projects.automation-run' as const,
-                  id: run.id,
-                  ruleId: run.ruleId,
-                  eventId: run.eventId,
-                  status: run.status,
-                  errorCode: run.errorCode,
-                  attempt: run.attempt,
-                  startedAt: run.startedAt,
-                  finishedAt: run.finishedAt,
-                }))}
-              />
-            </CardContent>
-            <CardFooter className="text-fg-muted text-caption border-t">
-              {`${(runs.data?.data ?? []).length} runs in this view`}
-            </CardFooter>
-          </Card>
-        )}
+        <ListViewScope
+          {...setup}
+          basePath={`/settings/automation/${encodeURIComponent(rule.data.id)}`}
+        >
+          <AutomationRunsList served={served} />
+        </ListViewScope>
       </div>
     </div>
   )

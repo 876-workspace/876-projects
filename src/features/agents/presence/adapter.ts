@@ -69,13 +69,19 @@ function depths(
   return out
 }
 
+/** Another top-level session of the Run, shown on the lead's card. */
+const isPeer = (session: AgentSession) =>
+  session.parentId !== null && session.rootId === session.id
+
 /**
- * solo: no workers. chain: a worker has workers of its own, or workers ran
- * strictly one after another. Otherwise orchestrated (parallel workers).
+ * solo: no other agents. chain: a worker has workers of its own, or workers ran
+ * strictly one after another. Otherwise orchestrated (parallel workers). The
+ * Run's other orchestrators are not steps, so their workers make no chain.
  */
 export function workflowShape(session: AgentSession): PresenceShape {
-  const workers = flatten(session).slice(1)
-  if (!workers.length) return 'solo'
+  const agents = flatten(session).slice(1)
+  if (!agents.length) return 'solo'
+  const workers = agents.filter((agent) => !isPeer(agent))
   if (workers.some((worker) => (worker.children?.length ?? 0) > 0))
     return 'chain'
   if (workers.length < 2) return 'orchestrated'
@@ -160,6 +166,60 @@ export function hasLiveAgent(session: AgentSession, now: number): boolean {
     isActiveAgentSession(session, now * 1000) ||
     (session.children ?? []).some((child) => hasLiveAgent(child, now))
   )
+}
+
+/** The live orchestrator heard from last leads; the rest follow in that order. */
+function byLead(now: number) {
+  const rank = (session: AgentSession) =>
+    ((session.identity.role ?? 'orchestrator') === 'orchestrator' ? 2 : 0) +
+    (isActiveAgentSession(session, now * 1000) ? 1 : 0)
+  const heard = (session: AgentSession) =>
+    session.lastActivityAt ?? session.startedAt
+  return (a: AgentSession, b: AgentSession) =>
+    rank(b) - rank(a) || heard(b).localeCompare(heard(a))
+}
+
+/** One Run's top-level sessions as the lead's tree, the others as rows in it. */
+function runTree(sessions: AgentSession[], now: number): AgentSession {
+  if (sessions.length === 1) return sessions[0]!
+  const [lead, ...others] = [...sessions].sort(byLead(now))
+  return {
+    ...lead!,
+    accessRequests: sessions.flatMap((entry) => entry.accessRequests ?? []),
+    children: [
+      ...(lead!.children ?? []),
+      // Each keeps its own `rootId`, which is what tells it from a worker.
+      ...others.map((other) => ({
+        ...other,
+        parentId: lead!.id,
+        identity: {
+          ...other.identity,
+          role: other.identity.role ?? 'orchestrator',
+        },
+      })),
+    ],
+  }
+}
+
+/**
+ * One entry per live card: the top-level sessions one person has on a Run. A
+ * session with no Run, or only the standing no-Issue one, keeps its own card. A
+ * session with no recorded user is the viewer's.
+ */
+export function groupSessionsByRun(
+  sessions: readonly AgentSession[],
+  now: number,
+  viewerId = ''
+): AgentSession[] {
+  const runs = new Map<string, AgentSession[]>()
+  for (const session of sessions) {
+    const key =
+      session.runId && !session.unplanned
+        ? `${session.runId} ${session.userId ?? viewerId}`
+        : session.id
+    runs.set(key, [...(runs.get(key) ?? []), session])
+  }
+  return [...runs.values()].map((run) => runTree(run, now))
 }
 
 /** Brief, then Task title when the resolver found nothing better; else unnamed. */
@@ -424,6 +484,7 @@ export function toPresenceCard(
     runId: session.runId,
     note: null,
     shape: workflowShape(session),
+    peerIds: (session.children ?? []).filter(isPeer).map((child) => child.id),
     description: session.currentTask ?? 'Working',
     summary: session.summary,
     lastActivityAt: own.lastActivityAt,

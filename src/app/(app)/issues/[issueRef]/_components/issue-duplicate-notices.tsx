@@ -3,6 +3,7 @@ import {
   type IssueDuplicateNotice,
 } from '@/features/projects/components/issue-duplicate-banner'
 import { projects } from '@/lib/clients/projects'
+import { loadIssue } from '@/lib/records/loaders'
 
 /**
  * Reads directed duplicate relations for the issue page banner. Undirected
@@ -15,7 +16,7 @@ export async function IssueDuplicateNotices({
   orgId: string
   issueRef: string
 }) {
-  const issueResult = await projects.issues.retrieve(orgId, issueRef)
+  const issueResult = await loadIssue(orgId, issueRef)
   if (issueResult.error || !issueResult.data) return null
   const issue = issueResult.data
   const relationsResult = await projects.issueRelations.list(orgId, issueRef)

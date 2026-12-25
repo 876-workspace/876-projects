@@ -9,7 +9,7 @@ import {
 } from '@876/projects/reports'
 import { relativePeriodKeySchema } from '@876/projects/metrics'
 
-import { ListMenuButton } from '@/components/patterns/list-filter-menu'
+import { MenuButton } from '@/design-system/overlays/filter-menu'
 import { Checkbox } from '@/design-system/forms/checkbox'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
@@ -461,17 +461,17 @@ export function ReportToolbar({
       <div className="flex flex-wrap items-end gap-3 max-md:hidden">
         {scopeAndPeriod}
         {filters ? (
-          <ListMenuButton label="Filters" count={filterCount} align="start">
+          <MenuButton label="Filters" count={filterCount} align="start">
             {filters}
-          </ListMenuButton>
+          </MenuButton>
         ) : null}
-        <ListMenuButton label="Columns" align="start">
+        <MenuButton label="Columns" align="start">
           {columnList}
-        </ListMenuButton>
+        </MenuButton>
         {groupList ? (
-          <ListMenuButton label="Group by" align="start">
+          <MenuButton label="Group by" align="start">
             {groupList}
-          </ListMenuButton>
+          </MenuButton>
         ) : null}
         {compare}
         {chart}

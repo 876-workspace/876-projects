@@ -6,6 +6,7 @@ import {
 import { canAccessModule } from '@/lib/auth/access-context'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { loadIssue } from '@/lib/records/loaders'
 import { IssueDevelopmentLinksPanel } from './issue-development-links-panel.js'
 
 export async function IssueDevelopmentLinksData({
@@ -21,7 +22,7 @@ export async function IssueDevelopmentLinksData({
   const [result, pullRequests, issue] = await Promise.all([
     projects.developmentLinks.list(orgId, issueRef),
     projects.code.pullRequestsByIssue(orgId, issueRef),
-    projects.issues.retrieve(orgId, issueRef),
+    loadIssue(orgId, issueRef),
   ])
   if (result.error) {
     return (
@@ -62,7 +63,9 @@ export async function IssueDevelopmentLinksData({
     }
   } else if (
     prList.some((pr) => pr.state === 'merged') ||
-    links.some((link) => link.kind === 'pull-request' && link.state === 'merged')
+    links.some(
+      (link) => link.kind === 'pull-request' && link.state === 'merged'
+    )
   ) {
     shippedState = { kind: 'waiting' }
   }

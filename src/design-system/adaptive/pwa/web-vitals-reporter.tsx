@@ -13,6 +13,7 @@ import {
   VITAL_NAMES,
   routePattern,
   type Timing,
+  reportedRoute,
   type Vital,
   type VitalsBatch,
 } from './vitals'
@@ -44,7 +45,7 @@ export function sendVitals(
   if (metrics.length + timings.length === 0) return
   if (typeof navigator.sendBeacon !== 'function') return
   const batch: VitalsBatch = {
-    route,
+    route: reportedRoute(route),
     sizeClass: sizeClassForWidth(window.innerWidth),
     perfTier: perfTier(),
     connection: connectionType(),

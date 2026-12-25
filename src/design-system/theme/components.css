@@ -161,7 +161,7 @@
   }
   .ds-nav-group-label {
     padding: 16px 12px 8px;
-    color: var(--console-fg-faint);
+    color: var(--console-fg-muted);
     font-size: var(--console-text-caption);
   }
 

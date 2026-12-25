@@ -31,10 +31,6 @@ import {
   type DataTableBulkAction,
 } from './data-table-action-bar'
 import {
-  InferredPhoneRow,
-  type DataTableMobileRole,
-} from './data-table-phone-rows'
-import {
   RESIZE_STEP,
   SELECT_COLUMN_WIDTH,
   SETTINGS_COLUMN_WIDTH,
@@ -58,8 +54,8 @@ import {
 export type DataTableColumnMeta = {
   /** Plain column name, for the resize handle. */
   label?: string
-  /** Place in a guessed phone row; not read when the table has `phoneRow`. */
-  mobile?: DataTableMobileRole
+  /** Names the record, so it takes the card's spare width. */
+  grow?: boolean
   align?: 'left' | 'right'
   headerClassName?: string
   cellClassName?: string
@@ -115,15 +111,10 @@ interface DataTableProps<TData extends RowData> {
     Record<`data-${string}`, string | undefined>
   /**
    * The record's phone row. On compact the table gives way to one two-line
-   * row per record, built from this definition.
+   * row per record, built from this definition. Without it the table scrolls
+   * sideways with its first column fixed, for tables whose columns are data.
    */
   phoneRow?: PhoneRowDefinition<TData>
-  /**
-   * `'scroll'` keeps the table on a phone, scrolling sideways with its first
-   * column fixed, for tables whose columns are data. Phase 10 removes it with
-   * the guessed phone rows.
-   */
-  phoneLayout?: 'rows' | 'scroll'
 
   /**
    * `'client'` sorts the given rows in the browser, for complete, unpaged data
@@ -184,22 +175,6 @@ function recordRowId<TData extends RowData>(row: TData, index: number): string {
     (typeof row.id === 'string' || typeof row.id === 'number')
     ? String(row.id)
     : String(index)
-}
-
-/** A cell with nothing to say: an empty accessor value or a dash. */
-function isEmptyValue(cell: {
-  column: { accessorFn?: unknown }
-  getValue: () => unknown
-}): boolean {
-  if (!cell.column.accessorFn) return false
-  try {
-    const value = cell.getValue()
-    return (
-      value === null || value === undefined || value === '' || value === '—'
-    )
-  } catch {
-    return false
-  }
 }
 
 /**
@@ -279,7 +254,6 @@ function DataTable<TData extends RowData>({
   onRowFocus,
   getRowProps,
   phoneRow,
-  phoneLayout = 'rows',
   sortingMode = 'client',
   sorting: controlledSorting,
   onSortingChange,
@@ -377,14 +351,18 @@ function DataTable<TData extends RowData>({
     table
       .getVisibleLeafColumns()
       .filter((column) => column.id !== 'select')
-      .map((column) => ({ id: column.id, size: column.columnDef.size })),
+      .map((column) => ({
+        id: column.id,
+        size: column.columnDef.size,
+        grow: metaOf(column)?.grow,
+      })),
     columnControls,
     { selectable, settings: Boolean(tableSettings) }
   )
   // An empty table has no columns to line up: it keeps to the card's width.
   const sized = isEmpty ? null : widths
-  // A resized table keeps its widths; an empty last cell takes the rest.
-  const filler = Boolean(sized && !sized.shared)
+  // Without a name column to take it, an empty last cell takes the spare width.
+  const filler = Boolean(sized && !sized.grows)
   const columnCount =
     Math.max(1, table.getVisibleLeafColumns().length) +
     (filler ? 1 : 0) +
@@ -546,7 +524,8 @@ function DataTable<TData extends RowData>({
               className={cn(
                 'group/table-column',
                 pressable && 'cursor-pointer select-none',
-                movable && 'relative',
+                // A pinned cell is sticky, which already holds the resize handle.
+                movable && !pinned && 'relative',
                 meta?.align === 'right' && 'text-right',
                 meta?.headerClassName
               )}
@@ -594,9 +573,9 @@ function DataTable<TData extends RowData>({
                   onKeyDown={(event) => {
                     if (event.key === 'Home') sized.reset(column.id)
                     else if (event.key === 'ArrowLeft')
-                      sized.nudge(column.id, -RESIZE_STEP)
+                      sized.nudge(event.currentTarget, column.id, -RESIZE_STEP)
                     else if (event.key === 'ArrowRight')
-                      sized.nudge(column.id, RESIZE_STEP)
+                      sized.nudge(event.currentTarget, column.id, RESIZE_STEP)
                     else return
                     event.preventDefault()
                   }}
@@ -706,71 +685,6 @@ function DataTable<TData extends RowData>({
     </>
   )
 
-  function renderInferredPhoneRow(row: TableRowModel) {
-    const original = row.original as TData
-    return (
-      <InferredPhoneRow
-        key={row.id}
-        cells={row.getVisibleCells().map((cell) => ({
-          id: cell.column.id,
-          role: metaOf(cell.column)?.mobile,
-          empty: isEmptyValue(cell),
-          content: flexRender(cell.column.columnDef.cell, cell.getContext()),
-        }))}
-        clickable={Boolean(onRowClick)}
-        className={cn(
-          onRowClick && 'cursor-pointer',
-          typeof rowClassName === 'function'
-            ? rowClassName(original)
-            : rowClassName
-        )}
-        data-state={row.getIsSelected() ? 'selected' : undefined}
-        onClick={onRowClick ? () => onRowClick(original) : undefined}
-        onContextMenu={
-          onRowContextMenu
-            ? (event) => onRowContextMenu(original, event)
-            : undefined
-        }
-      />
-    )
-  }
-
-  const inferredPhoneList = (
-    <div data-slot="data-table-rows" className="md:hidden">
-      {isEmpty ? (
-        <div className="px-3.5 py-8">{emptyState}</div>
-      ) : sections ? (
-        <div className="divide-divider divide-y">
-          {sections.map(({ group, rows }) => (
-            <section key={group.key} aria-label={group.label}>
-              <div className="bg-filled/70 text-caption text-fg-muted flex items-center justify-between px-3.5 py-1.5 font-medium">
-                <span>{group.label}</span>
-                <span className="tabular-nums">
-                  {group.count ?? rows.length}
-                </span>
-              </div>
-              <ul className="m-0 list-none p-0">
-                {rows.map(renderInferredPhoneRow)}
-              </ul>
-            </section>
-          ))}
-        </div>
-      ) : (
-        <ul className="m-0 list-none p-0">
-          {rows.map(renderInferredPhoneRow)}
-        </ul>
-      )}
-      {showFooter && footerSummary ? (
-        <div
-          data-slot="data-table-phone-footer"
-          className="border-divider text-caption text-fg-muted flex flex-wrap items-center justify-between gap-2 border-t px-3.5 py-2 tabular-nums"
-        >
-          {footerSummary}
-        </div>
-      ) : null}
-    </div>
-  )
-
   const body =
     phoneRow && compact ? (
       <PhoneRecordList
@@ -780,27 +694,23 @@ function DataTable<TData extends RowData>({
         swipe={Boolean(phoneRow.actions)}
       />
     ) : (
-      <>
-        <div
-          data-phone-layout={phoneLayout}
-          className={
-            phoneLayout === 'scroll'
-              ? 'max-md:[&_td:first-child]:bg-panel max-md:[&_th:first-child]:bg-panel max-md:overflow-x-auto max-md:[&_td:first-child]:sticky max-md:[&_td:first-child]:left-0 max-md:[&_th:first-child]:sticky max-md:[&_th:first-child]:left-0 max-md:[&_th:first-child]:z-[1]'
-              : 'max-md:hidden'
-          }
+      <div
+        className={
+          phoneRow
+            ? 'max-md:hidden'
+            : 'max-md:[&_td:first-child]:bg-panel max-md:[&_th:first-child]:bg-panel max-md:overflow-x-auto max-md:[&_td:first-child]:sticky max-md:[&_td:first-child]:left-0 max-md:[&_th:first-child]:sticky max-md:[&_th:first-child]:left-0 max-md:[&_th:first-child]:z-[1]'
+        }
+      >
+        <Table
+          className={cn(sized && 'table-fixed', className)}
+          // Column widths are shares of the card, not of the window.
+          containerClassName={cn(widths && '@container')}
+          density={density}
+          style={sized ? { minWidth: sized.tableWidth } : undefined}
         >
-          <Table
-            className={cn(sized && 'table-fixed', className)}
-            // Column widths are shares of the card, not of the window.
-            containerClassName={cn(widths && '@container')}
-            density={density}
-            style={sized ? { minWidth: sized.tableWidth } : undefined}
-          >
-            {tableContent}
-          </Table>
-        </div>
-        {phoneRow || phoneLayout === 'scroll' ? null : inferredPhoneList}
-      </>
+          {tableContent}
+        </Table>
+      </div>
     )
 
   const actionBar = bulkActions?.length ? (

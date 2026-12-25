@@ -69,6 +69,9 @@ export async function reconcileSignedMerge(
         'done',
         { type: 'system', id: 'github-merge' }
       )
+      const { closeRunsForIssuesSafely } =
+        await import('../delivery/delivery.run-auto-close.js')
+      await closeRunsForIssuesSafely(organizationId, applied.doneIssueIds)
     }
   }
   // A cloud agent's work can ship without the agent ever saying so.

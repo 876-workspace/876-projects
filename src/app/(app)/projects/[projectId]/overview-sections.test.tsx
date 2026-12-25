@@ -45,7 +45,7 @@ afterEach(() => {
 })
 
 describe('detail overview section recovery', () => {
-  it('keeps Project overview and its back link when provenance throws', async () => {
+  it('keeps Project overview when provenance throws', async () => {
     render(
       <PhoneShellHarness>
         {await ProjectDetailPage({
@@ -53,9 +53,6 @@ describe('detail overview section recovery', () => {
         })}
       </PhoneShellHarness>
     )
-    expect(
-      screen.getByRole('link', { name: 'Back to Projects' })
-    ).toHaveAttribute('href', '/projects')
     expect(screen.getByText('Project details still loaded')).toBeVisible()
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Project history could not be loaded'

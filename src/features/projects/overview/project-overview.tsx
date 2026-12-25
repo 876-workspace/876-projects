@@ -18,17 +18,12 @@ import type {
 import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
 
-import type { PageAction } from '@/design-system/adaptive/actions/types'
-import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import { RecoverableSection } from '@/design-system/layout/recoverable-section'
 import {
   LayoutGrid,
   type LayoutEditorOptions,
 } from '@/features/layouts/layout-grid'
 import type { ActivityAgentIdentity } from '@/features/projects/activity-agent'
-import { projectStatusTone } from '@/features/projects/status-tones'
-import { ProjectMark } from '@/features/projects/project-mark'
-import { formatProjectStatus } from '@/features/projects/status-badges'
 
 import { HealthBadge } from './health-badge.js'
 import {
@@ -36,11 +31,7 @@ import {
   metricCount,
   type ProjectMetrics,
 } from './headline-grid.js'
-import {
-  formatPrecisionDate,
-  projectIssuesHref,
-  sinceLastUpdate,
-} from './overview-model.js'
+import { projectIssuesHref, sinceLastUpdate } from './overview-model.js'
 import {
   DeliveryRow,
   ProgressTile,
@@ -49,7 +40,6 @@ import {
 } from './progress-panel.js'
 import {
   ConflictAndErrors,
-  ProjectNameEditor,
   ProjectProperties,
   SummaryEditor,
 } from './project-properties.js'
@@ -102,12 +92,6 @@ export type ProjectOverviewProps = {
   metrics?: ProjectMetrics
   /** Ready Issues that unblock the most work. */
   nextIssues?: NextIssuesState
-  /** The record's header actions, built on the server after its checks. */
-  actions?: readonly PageAction[]
-  /** Inline controls under the header (Follow), and client islands. */
-  controls?: ReactNode
-  /** Section tabs shown directly beneath the project header. */
-  tabs?: ReactNode
   /** Linked initiatives shown beneath the section tabs. */
   initiatives?: ReactNode
   /** The viewer's tiles in order; the built-in layout when left out. */
@@ -266,9 +250,6 @@ export function ProjectOverview(props: ProjectOverviewProps) {
   const [composerHealth, setComposerHealth] = useState<Health | null>(null)
   const latest = props.updates[0] ?? null
   const latestAt = latest ? (latest.publishedAt ?? latest.createdAt) : null
-  const leadName = project.leadUserId
-    ? (memberLabels[project.leadUserId] ?? 'Unknown member')
-    : 'No lead'
   const settingsHref = `/projects/${encodeURIComponent(project.id)}/settings`
   const tiles = props.layout?.tiles ?? defaultLayout('project-overview')
   // Health changes open the composer, which the Updates tile holds.
@@ -415,45 +396,14 @@ export function ProjectOverview(props: ProjectOverviewProps) {
   }
 
   return (
-    <RecordDetail.Root className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <div className="flex min-w-0 flex-col gap-3">
-        <RecordDetail.Header
-          media={
-            <ProjectMark name={project.name} identity={project.identity} />
-          }
-          title={
-            <ProjectNameEditor
-              project={project}
-              canEdit={canEdit}
-              mutation={mutation}
-            />
-          }
-          name={project.name}
-          subtitle={project.key}
-          back={{ href: '/projects', label: 'Projects' }}
-          status={{
-            label: formatProjectStatus(project.status),
-            tone: projectStatusTone(project.status),
-          }}
-          meta={[
-            project.key,
-            `Lead: ${leadName}`,
-            `Target: ${formatPrecisionDate(project.targetDate, project.targetDatePrecision)}`,
-          ]}
-          actions={props.actions}
-        />
-        {props.controls ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {props.controls}
-          </div>
-        ) : null}
         <SummaryEditor
           key={`${mutation.generation}:${project.revision}`}
           project={project}
           canEdit={canEdit}
           mutation={mutation}
         />
-        {props.tabs}
         {props.initiatives}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <HealthBadge
@@ -516,6 +466,6 @@ export function ProjectOverview(props: ProjectOverviewProps) {
         slots={{ ...boundedSections(sections), ...props.insightSlots }}
       />
       {drilldown.dialog}
-    </RecordDetail.Root>
+    </div>
   )
 }

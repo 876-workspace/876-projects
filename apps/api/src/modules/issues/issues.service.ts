@@ -480,6 +480,7 @@ export async function list(
     readableProjectIds?: readonly string[]
     allowUnassignedWorkspace?: boolean
     requireTeam?: boolean
+    strictCursor?: boolean
   } = {},
   /** Who reads saved views; without one, only shared views resolve. */
   viewer: ListViewer = anonymousViewer(idScope.readableProjectIds)
@@ -2649,10 +2650,14 @@ async function updateWithoutOutbound(
   if (!transaction && statusChanged && isClosedCategory(targetStatus?.category))
     await settleHandoffs(tenant.id, [updatedRow.id])
 
-  // Closing never ends a session (PROJ-107), so the answer names what runs on.
-  const running =
+  // Closing never ends a session (PROJ-107), so the answer names what runs on
+  // and which Runs had nothing left to do.
+  const closing =
     !transaction && statusChanged && isClosedCategory(targetStatus?.category)
-      ? await runningSessionsSafely(tenant.id, updatedRow.id)
+      ? {
+          ...(await runningSessionsSafely(tenant.id, updatedRow.id)),
+          ...(await closeRunsSafely(organizationId, [updatedRow.id])),
+        }
       : {}
 
   const enrichment = await repository.getBatchEnrichment([updatedRow.id])
@@ -2675,7 +2680,7 @@ async function updateWithoutOutbound(
         ...structure,
       }),
       ...writing.fields,
-      ...running,
+      ...closing,
       ...(dependencyScheduleWarning
         ? { scheduleWarning: 'dependency-date-conflict' as const }
         : {}),
@@ -2723,6 +2728,25 @@ async function settleHandoffs(
 ): Promise<void> {
   const { settleHandoffsSafely } = await import('../work-handoffs/index.js')
   await settleHandoffsSafely({ tenantId, issueIds })
+}
+
+/** Never fails the Issue change: the close logs what it could not do. */
+async function closeRunsSafely(
+  organizationId: string,
+  issueIds: readonly string[]
+): Promise<Pick<SerializedIssue, 'closedRuns'>> {
+  try {
+    const { closeRunsForIssuesSafely } =
+      await import('../delivery/delivery.run-auto-close.js')
+    const closedRuns = await closeRunsForIssuesSafely(organizationId, issueIds)
+    return closedRuns.length ? { closedRuns } : {}
+  } catch (error) {
+    getLogger('delivery-workflow').warn(
+      { issueIds, err: error },
+      'issues.run_auto_close_failed'
+    )
+    return {}
+  }
 }
 
 async function cascadeGoalsSafely(
@@ -2940,6 +2964,8 @@ export async function bulkUpdate(
         ? {
             ...result.data,
             ...(await runningSessionsSafely(resolved.tenant.id, issueId)),
+            // After every row committed, so a shared Run sees them all closed.
+            ...(await closeRunsSafely(organizationId, [result.data.id])),
           }
         : result.data
     )
