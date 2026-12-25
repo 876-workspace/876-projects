@@ -274,7 +274,7 @@ describe('RunsWorkspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Group runs' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Status' }))
     expect(
-      container.querySelectorAll('[data-slot="data-grid-group"]')
+      container.querySelectorAll('[data-slot="data-table-group"]')
     ).toHaveLength(1)
     expect(
       screen.getByRole('button', { name: 'Remove group filter' })

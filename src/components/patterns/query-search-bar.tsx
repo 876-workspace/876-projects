@@ -58,8 +58,8 @@ export function QuerySearchBar({
 
   function applyQuery(nextQuery: string) {
     const params = new URLSearchParams(latestSearch.current)
-    params.delete('after')
-    params.delete('before')
+    params.delete('starting_after')
+    params.delete('ending_before')
     for (const param of resetParams) params.delete(param)
     const normalizedQuery = nextQuery.trim()
     if (normalizedQuery) params.set('q', normalizedQuery)

@@ -9,6 +9,8 @@ import {
 import { ProjectsLabelsTable } from '@/features/projects/components/labels-table'
 import type { Label } from '@876/projects/contracts'
 
+import { TableDemo } from './table-demo'
+
 const STATUSES = ['active', 'upcoming', 'completed'] as const
 
 /** Twenty-four cycles with long names, across three projects. */
@@ -57,8 +59,8 @@ const LABELS: Label[] = [
 
 /**
  * Projects lists on the adaptive `ResourceList` (Console D12), with fixture
- * data: the table on medium and expanded, phone rows on compact, and the
- * empty state.
+ * data: the record table with every control, then the table on medium and
+ * expanded, phone rows on compact, and the empty state.
  */
 export function ListsSection({ resource }: { resource?: string }) {
   const empty = resource === 'empty'
@@ -67,6 +69,9 @@ export function ListsSection({ resource }: { resource?: string }) {
       <h2 id="lists-heading" className="text-heading text-fg">
         Lists
       </h2>
+      <div data-testid="list-table" className="flex flex-col gap-2">
+        <TableDemo />
+      </div>
       <div data-testid="list-cycles" className="flex flex-col gap-2">
         <h3 className="text-body text-fg font-medium">Cycles</h3>
         <CycleList

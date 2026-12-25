@@ -60,10 +60,7 @@ import {
 } from '@/features/projects/status-tones'
 import type { IssueGroupBy } from '@/types/issues'
 
-import {
-  IssueActionsMenu,
-  type IssueActionsConfig,
-} from './issue-actions-menu'
+import { IssueActionsMenu, type IssueActionsConfig } from './issue-actions-menu'
 import {
   computeIssuesGridFooter,
   formatEstimateNumber,
@@ -225,11 +222,9 @@ export function IssuesGrid({
   )
 
   const handleSortingChange = React.useCallback(
-    (updater: SortingState | ((old: SortingState) => SortingState)) => {
-      const next = typeof updater === 'function' ? updater(sorting) : updater
-      setSortKey(sortKeyFromColumnClick(next, effectiveSortKey))
-    },
-    [sorting, effectiveSortKey, setSortKey]
+    (next: SortingState) =>
+      setSortKey(sortKeyFromColumnClick(next, effectiveSortKey)),
+    [effectiveSortKey, setSortKey]
   )
 
   const orderedIds = React.useMemo(
@@ -249,8 +244,7 @@ export function IssuesGrid({
   const handleRowSelectionStateChange = React.useCallback(
     (
       updater:
-        | RowSelectionState
-        | ((old: RowSelectionState) => RowSelectionState)
+        RowSelectionState | ((old: RowSelectionState) => RowSelectionState)
     ) => {
       if (!activeSelection) return
       const next =
@@ -551,9 +545,7 @@ export function IssuesGrid({
                     aria-hidden="true"
                     className="size-1.5 shrink-0 rounded-full"
                     style={
-                      label.color
-                        ? { backgroundColor: label.color }
-                        : undefined
+                      label.color ? { backgroundColor: label.color } : undefined
                     }
                   />
                   {label.name}
@@ -694,7 +686,6 @@ export function IssuesGrid({
       <DataTable
         variant="grid"
         numberedRows
-        stickyHeader
         showFooter={sortedIssues.length > 0}
         footerSummary={recordSummary}
         phoneFooterMetrics={phoneFooterMetrics}
@@ -705,7 +696,7 @@ export function IssuesGrid({
         columnVisibility={columnVisibility}
         sorting={sorting}
         onSortingChange={handleSortingChange}
-        manualSorting
+        sortingMode="server"
         enableRowSelection={Boolean(activeSelection && sortedIssues.length > 0)}
         rowSelection={rowSelection}
         onRowSelectionStateChange={handleRowSelectionStateChange}

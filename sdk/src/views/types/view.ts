@@ -609,6 +609,8 @@ export interface ResourceViewColumn {
   defaultVisible: boolean
   hideable?: boolean
   align?: 'left' | 'right'
+  /** Usual width in px, shared by the table and its loading rows. */
+  width?: number
 }
 
 /** Which view features a resource enables. */

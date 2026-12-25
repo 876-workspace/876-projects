@@ -62,12 +62,14 @@ describe('DataTablePagination', () => {
 
     expect(screen.getByRole('button', { name: 'Next' })).toHaveAttribute(
       'href',
-      '/users?after=user_25'
+      '/users?starting_after=user_25'
     )
   })
 
   it('links Previous to the backward cursor once one is present', () => {
-    navigation.searchParams = new URLSearchParams({ after: 'user_25' })
+    navigation.searchParams = new URLSearchParams({
+      starting_after: 'user_25',
+    })
     render(
       <DataTablePagination
         firstId="user_26"
@@ -79,12 +81,14 @@ describe('DataTablePagination', () => {
 
     expect(screen.getByRole('button', { name: 'Previous' })).toHaveAttribute(
       'href',
-      '/users?before=user_26'
+      '/users?ending_before=user_26'
     )
   })
 
   it('changing the page size sets limit and clears both cursors', async () => {
-    navigation.searchParams = new URLSearchParams({ after: 'user_25' })
+    navigation.searchParams = new URLSearchParams({
+      starting_after: 'user_25',
+    })
     const user = userEvent.setup()
     render(
       <DataTablePagination

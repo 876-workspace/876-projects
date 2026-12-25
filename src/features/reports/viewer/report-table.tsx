@@ -141,10 +141,9 @@ export function ReportTable({
           ? 'Total'
           : undefined
       }
-      manualSorting
+      sortingMode="server"
       sorting={sorting}
-      onSortingChange={(updater) => {
-        const next = typeof updater === 'function' ? updater(sorting) : updater
+      onSortingChange={(next) => {
         // Clearing a sort flips it instead: the default would look unchanged.
         const entry = next[0]
           ? next[0]

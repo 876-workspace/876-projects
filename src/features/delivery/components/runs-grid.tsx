@@ -126,7 +126,9 @@ export function RunsGrid({
     () => sortRunsGridRows(rows, sortKey),
     [rows, sortKey]
   )
-  const groups = React.useMemo<DataTableGroup<RunsGridRow>[] | undefined>(() => {
+  const groups = React.useMemo<
+    DataTableGroup<RunsGridRow>[] | undefined
+  >(() => {
     if (groupBy === 'none') return undefined
     return groupRunsGridRows(sortedRows, groupBy).map((group) => ({
       key: group.key,
@@ -150,11 +152,9 @@ export function RunsGrid({
   const sorting = React.useMemo(() => sortingStateFromKey(sortKey), [sortKey])
 
   const handleSortingChange = React.useCallback(
-    (updater: SortingState | ((old: SortingState) => SortingState)) => {
-      const next = typeof updater === 'function' ? updater(sorting) : updater
-      onSortKeyChange(sortKeyFromColumnClick(next, sortKey))
-    },
-    [sorting, sortKey, onSortKeyChange]
+    (next: SortingState) =>
+      onSortKeyChange(sortKeyFromColumnClick(next, sortKey)),
+    [sortKey, onSortKeyChange]
   )
 
   const formattedSumCost =
@@ -513,7 +513,6 @@ export function RunsGrid({
     <DataTable
       variant="grid"
       numberedRows
-      stickyHeader
       showFooter={sortedRows.length > 0}
       footerSummary={recordSummary}
       phoneFooterMetrics={phoneFooterMetrics}
@@ -524,7 +523,7 @@ export function RunsGrid({
       columnVisibility={columnVisibility}
       sorting={sorting}
       onSortingChange={handleSortingChange}
-      manualSorting
+      sortingMode="server"
       getRowId={(row) => row.id}
       onRowClick={(row) => {
         if (onSelectSession) {

@@ -216,22 +216,28 @@
     height: var(--console-table-row-compact);
   }
   /* Striped rows with rounded ends; a hovered row is tinted. Selection keeps
-     its own fill on both stripes. */
+     its own fill on both stripes. The row names its fill, so a pinned cell can
+     lay the same fill over an opaque base. */
+  .ds-table tbody tr {
+    --ds-row-fill: transparent;
+  }
+  .ds-table
+    tbody
+    tr:where(:nth-child(even of :not([data-slot='data-table-group']))) {
+    --ds-row-fill: color-mix(in oklab, var(--console-frame) 70%, transparent);
+  }
+  .ds-table tbody tr:hover {
+    --ds-row-fill: var(--console-hover);
+  }
+  .ds-table tbody tr[data-state='selected'] {
+    --ds-row-fill: var(--console-accent-soft);
+  }
+  .ds-table tbody tr[data-slot='data-table-group'] {
+    --ds-row-fill: transparent;
+  }
   .ds-table tbody td {
     background-image: none;
-  }
-  .ds-table tbody tr:nth-child(even) td {
-    background-color: color-mix(
-      in oklab,
-      var(--console-frame) 70%,
-      transparent
-    );
-  }
-  .ds-table tbody tr:hover td {
-    background-color: var(--console-hover);
-  }
-  .ds-table tbody tr[data-state='selected'] td {
-    background-color: var(--console-accent-soft);
+    background-color: var(--ds-row-fill);
   }
   .ds-table tbody tr td:first-child {
     border-start-start-radius: var(--console-radius-row);
@@ -241,6 +247,30 @@
     border-start-end-radius: var(--console-radius-row);
     border-end-end-radius: var(--console-radius-row);
   }
+  /* Pinned cells stay in place while the table scrolls sideways under them.
+     The base is square and opaque; the row's fill keeps its rounded end. */
+  .ds-table :is(th, td)[data-pinned] {
+    position: sticky;
+    z-index: 1;
+    border-radius: 0;
+    background-color: var(--console-card);
+  }
+  .ds-table thead th[data-pinned] {
+    z-index: 2;
+  }
+  .ds-table tbody td[data-pinned]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-color: var(--ds-row-fill);
+    transition: background-color 120ms ease;
+  }
+  .ds-table tbody td[data-pinned]:first-child::before {
+    border-start-start-radius: var(--console-radius-row);
+    border-end-start-radius: var(--console-radius-row);
+  }
+
   /* ── Card surface for hand-built cards ───────────────────────────────────
      The look of `Card` (panel fill, hairline edge, card radius and shadow)
      for markup that sets its own layout and padding (`p-card`). It replaced
@@ -378,7 +408,8 @@
   .ds-segment,
   .ds-chip,
   .ds-mrow,
-  .ds-table tbody td {
+  .ds-table tbody td,
+  .ds-table tbody td[data-pinned]::before {
     transition: none;
   }
 }
