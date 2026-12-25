@@ -52,6 +52,24 @@ describe('resolveLaunchTarget', () => {
     ])
     expect(result.label).toBe('agy3')
   })
+  it('copies apiKeyEnv from the install onto the route', () => {
+    const result = resolveLaunchTarget({
+      accounts: {
+        accounts: {},
+        instances: {
+          codex: {
+            id: 'codex',
+            harness: 'codex',
+            accountKey: 'codex',
+            configDir: '/codex',
+            apiKeyEnv: 'OPENAI_API_KEY',
+          },
+        },
+      },
+      target: { harness: 'codex', model: 'gpt-test' },
+    })
+    expect(result.route.apiKeyEnv).toBe('OPENAI_API_KEY')
+  })
   it('refuses a denied tool named with no model', () => {
     expect(() =>
       resolveLaunchTarget({

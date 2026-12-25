@@ -117,6 +117,54 @@ describe('usage snapshots', () => {
     ).toEqual(['weekly'])
   })
 
+  it('shows a provider report with no limits and clears the old figure', async () => {
+    const old = normalizeLedgerRow({
+      ...row,
+      harnessKey: 'claude',
+      accountRef: 'claude',
+      bucket: 'claude',
+      state: 'available',
+      usedPercent: 81,
+      resetsAt: 900,
+      observedAt: 800,
+    })
+    await deps.ledger.record([old])
+    routes = {
+      claude: {
+        harness: 'claude',
+        account: 'claude',
+        model: 'sonnet',
+        env: { HOME: home },
+      },
+    }
+    reader.mockResolvedValue({
+      status: 'read',
+      rows: [],
+      message: 'The provider reported no limits',
+    })
+    const { snapshot, readings } = await collectUsageSnapshot(deps, {
+      routes,
+      now: () => 1000,
+    })
+    expect(snapshot.accounts[0]).toMatchObject({
+      quota: 'unknown',
+      collectorHealth: 'healthy',
+      lastError: null,
+      message: 'The provider reported no limits',
+      windows: [],
+    })
+    expect(readings).toEqual([
+      expect.objectContaining({
+        harnessKey: 'claude',
+        cleared: true,
+        observedAt: 1000,
+      }),
+    ])
+    const text = formatUsageSnapshot(snapshot)
+    expect(text).toContain('The provider reported no limits')
+    expect(text).not.toContain('81%')
+  })
+
   it('adopts the Grok account learned by a read and clears the placeholder', async () => {
     const placeholder = normalizeLedgerRow({
       harnessKey: 'grok',

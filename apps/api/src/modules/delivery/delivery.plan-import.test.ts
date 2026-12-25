@@ -3002,6 +3002,116 @@ describe('delivery.plan-import', () => {
     }
   })
 
+  const projectGoals = [
+    { id: 'ms_alpha', key: 'agent-repairs', name: 'Agent and fleet repairs' },
+    { id: 'ms_beta', key: 'console-standard', name: 'Console standard' },
+    { id: 'ms_gamma', key: 'billing-exports', name: 'Billing exports' },
+    { id: 'ms_delta', key: 'phone-layout', name: 'Phone layout' },
+  ]
+
+  const importWithGoal = (goal: string | object, dryRun = false) =>
+    importPlanningFolder(orgId, projectId, {
+      folder: 'goal-lookup',
+      dryRun,
+      files: [
+        { path: 'plan.md', content: '# Goal lookup\n\nBody.' },
+        { path: 'manifest.json', content: JSON.stringify({ goal }) },
+      ],
+    })
+
+  it.each([
+    ['ID', 'ms_beta'],
+    ['key', 'console-standard'],
+    ['name', 'Console standard'],
+  ])('uses the Goal matched by %s', async (_by, goal) => {
+    mockFresh()
+    mocks.workStructureListGoals.mockResolvedValue(ok(projectGoals))
+
+    const result = await importWithGoal(goal)
+
+    expect(result.error).toBeNull()
+    expect(result.data?.goalId).toBe('ms_beta')
+    expect(mocks.workStructureCreateGoal).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a key', 'console-standards', 'console-standards', false],
+    ['a key in a dry run', 'console-standards', 'console-standards', true],
+    [
+      'a name in the form of a key',
+      { name: 'console-standards' },
+      'console-standards',
+      false,
+    ],
+    ['a key without a name', { key: 'Console_V2' }, 'Console_V2', false],
+    ['a Goal ID', 'ms_missing', 'ms_missing', false],
+  ])(
+    'refuses %s that no Goal matches and writes nothing',
+    async (_case, goal, value, dryRun) => {
+      mockFresh()
+      mocks.workStructureListGoals.mockResolvedValue(ok(projectGoals))
+
+      const result = await importWithGoal(goal, dryRun)
+
+      expect(result.data).toBeNull()
+      expect(result.error?.code).toBe('projects/goal-not-found')
+      expect(result.error?.message).toContain(`Goal "${value}" was not found`)
+      expect(result.error?.message).toContain('plain-language name')
+      expect(mocks.workStructureListGoals).toHaveBeenCalledWith(
+        orgId,
+        projectId
+      )
+      for (const write of [
+        mocks.workStructureCreateGoal,
+        mocks.issuesCreate,
+        mocks.issuesUpdate,
+        mocks.plansCreate,
+        mocks.documentCreate,
+        mocks.deliveryCreateRun,
+      ])
+        expect(write).not.toHaveBeenCalled()
+    }
+  )
+
+  it('names the three closest Goals when a Goal key is not found', async () => {
+    mockFresh()
+    mocks.workStructureListGoals.mockResolvedValue(
+      ok([...projectGoals].reverse())
+    )
+
+    const result = await importWithGoal('console-standards')
+
+    expect(result.error?.message).toContain(
+      'console-standard (Console standard)'
+    )
+    const closest = result.error?.details?.closestGoals as { key: string }[]
+    expect(closest).toHaveLength(3)
+    expect(closest[0]).toEqual({
+      key: 'console-standard',
+      name: 'Console standard',
+    })
+  })
+
+  it.each([
+    ['without a key', 'Storage access', 'storage-access'],
+    ['with a key', { key: 'storage', name: 'Storage access' }, 'storage'],
+  ])(
+    'creates a Goal from a plain-language name %s',
+    async (_case, goal, key) => {
+      mockFresh()
+      mocks.workStructureListGoals.mockResolvedValue(ok(projectGoals))
+
+      const result = await importWithGoal(goal)
+
+      expect(result.error).toBeNull()
+      expect(mocks.workStructureCreateGoal).toHaveBeenCalledWith(orgId, {
+        projectId,
+        key,
+        name: 'Storage access',
+      })
+    }
+  )
+
   it('22. D04: never moves an Issue off a different Goal and reports a warning instead; input goal overrides parsed Goal', async () => {
     mockFresh()
     mocks.workStructureListGoals.mockResolvedValue(
@@ -3252,7 +3362,7 @@ describe('delivery.plan-import', () => {
         {
           path: 'plan.md',
           content:
-            '# Active Header Plan\n\n**Goal:** ship-it · **Status:** active\n\n## Summary\nBody.',
+            '# Active Header Plan\n\n**Goal:** Ship it · **Status:** active\n\n## Summary\nBody.',
         },
       ],
     })

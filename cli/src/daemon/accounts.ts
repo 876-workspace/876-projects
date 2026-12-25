@@ -1432,6 +1432,7 @@ export function installRouteOf(
     ...(instance.args ? { args: instance.args } : {}),
     ...(instance.minMemoryMb ? { minMemoryMb: instance.minMemoryMb } : {}),
     ...(instance.authCheck ? { authCheck: instance.authCheck } : {}),
+    ...(instance.apiKeyEnv ? { apiKeyEnv: instance.apiKeyEnv } : {}),
     ...(instance.maxRuntimeMs ? { maxRuntimeMs: instance.maxRuntimeMs } : {}),
     ...(instance.runtime ? { runtime: instance.runtime } : {}),
     ...(instance.environmentUrl

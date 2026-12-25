@@ -34,14 +34,26 @@ function withLocalErrors(
   return {
     ...context,
     accounts: context.accounts.map((account) => {
-      const failed = snapshot?.accounts.find((local) => local.accountRef === account.accountRef && local.lastError)?.lastError
+      const local = snapshot?.accounts.find(
+        (entry) => entry.accountRef === account.accountRef
+      )
+      const failed = local?.lastError
       return failed
         ? {
             ...account,
             collectorHealth: 'failing' as const,
             error: `${failed.reason} on this machine${failed.cause ? ` (${failed.cause})` : ''}${failed.message ? `: ${failed.message}` : ''}`,
           }
-        : account
+        : local?.message
+          ? {
+              ...account,
+              state: 'unknown' as const,
+              ageSeconds: null,
+              collectorHealth: 'healthy' as const,
+              error: local.message,
+              windows: [],
+            }
+          : account
     }),
   }
 }
@@ -118,7 +130,7 @@ export async function commandUsage(
         account: account.account, accountRef: account.accountRef, harness: account.harness,
         machines: remote?.accounts?.find((entry) => entry.accountRef === account.accountRef)?.machines ?? [],
         state: account.quota, ageSeconds: account.ageSeconds, collectorHealth: account.collectorHealth,
-        error: account.lastError?.message ?? account.lastError?.reason ?? account.refusal ?? (account.freshness !== 'fresh' ? 'stale reading' : null),
+        error: account.lastError?.message ?? account.message ?? account.lastError?.reason ?? account.refusal ?? (account.freshness !== 'fresh' ? 'stale reading' : null),
         windows: account.windows.map((window) => ({
           harness: window.harnessKey, bucket: window.bucket, window: window.windowKind, model: window.scopeModel,
           state: window.quota, usedPercent: window.quota === 'unknown' ? null : window.usedPercent,
