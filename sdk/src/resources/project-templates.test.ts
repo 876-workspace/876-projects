@@ -5,6 +5,7 @@ vi.mock('../request.js', () => ({ request: vi.fn() }))
 import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
 import {
+  deletedSchema,
   projectSchema,
   projectTemplateListSchema,
   projectTemplateSchema,
@@ -103,7 +104,7 @@ describe('project templates resource', () => {
         path: '/v1/organizations/org_1/project-templates/tmpl_1',
         signal: undefined,
       },
-      projectTemplateSchema
+      deletedSchema
     )
   })
 

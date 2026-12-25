@@ -10,6 +10,7 @@ import {
   automationRuleSchema,
   automationRunListSchema,
   automationTestSchema,
+  deletedSchema,
 } from '../types.js'
 import { createAutomationRulesResource } from './automation-rules.js'
 
@@ -165,7 +166,7 @@ describe('automation-rules resource', () => {
         path: '/v1/organizations/org%201/automation-rules/arl%2F1',
         signal: undefined,
       },
-      automationRuleSchema
+      deletedSchema
     )
   })
 

@@ -26,6 +26,13 @@ import { registerUsageTools } from './usage-tools.js'
 import { registerGoalCommentTools } from './goal-comment-tools.js'
 import { registerMemberDirectoryTools } from './member-directory-tools.js'
 import { registerGoalWriteTools } from './goal-tools.js'
+import { registerAutomationRuleTools } from './automation-rule-tools.js'
+import { registerFinanceTools } from './finance-tools.js'
+import { registerIssueDeleteTool } from './issue-delete-tool.js'
+import { registerTeamTools } from './team-tools.js'
+import { registerTemplateTools } from './template-tools.js'
+import { registerTimeEntryTools } from './time-entry-tools.js'
+import { registerWebhookTools } from './webhook-tools.js'
 import { registerWorkAuthorizationTools } from './work-authorization-tools.js'
 import { registerReconciliationCandidateTools } from './reconciliation-candidate-tools.js'
 import { registerRuntimeTimelineTools } from './runtime-timeline-tools.js'
@@ -515,6 +522,13 @@ export function registerProjectTools(
   registerDelegationAccessTools(server, client, config)
   registerDelegationTools(server, client, config)
   registerDocsCollectorTools(server, client, config)
+  registerIssueDeleteTool(server, client, config)
+  registerTimeEntryTools(server, client, config)
+  registerTemplateTools(server, client, config)
+  registerAutomationRuleTools(server, client, config)
+  registerWebhookTools(server, config)
+  registerFinanceTools(server, client, config)
+  registerTeamTools(server, client, config)
   // Private tool packs a hosted distribution compiles in; none in Community.
   registerExtensionToolPacks(server, client, config)
 
