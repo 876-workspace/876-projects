@@ -363,8 +363,7 @@ describe('answer sizes', () => {
     }
   })
 
-  // Repaired in phase 5 by the shorter record read.
-  it.fails('reads a Goal with 21 Issues', async () => {
+  it('reads a Goal with 21 Issues', async () => {
     const g = await gateway()
     const issues: Issue[] = Array.from({ length: 21 }, (_, index) => ({
       ...mockIssue,
@@ -490,8 +489,7 @@ describe('answer sizes', () => {
     expectWithinLimit('issue list 10', result, ANSWER_LIMITS.listOfTen)
   })
 
-  // Repaired in phase 5 by the shorter describe answer.
-  it.fails('projects_describe with all operations', async () => {
+  it('projects_describe with all operations', async () => {
     const g = await gateway()
     const result = await g.client.callTool({
       name: 'projects_describe',

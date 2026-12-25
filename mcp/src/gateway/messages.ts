@@ -156,23 +156,22 @@ export const describeFirstLine = (resource?: string, action?: string) =>
 
 export const DESCRIBE_RESOURCES_HEADER =
   'Resources you may use (read: projects_read · write: projects_write):'
-export const DESCRIBE_FOOTER = 'Pass resource and action for an input schema.'
+export const DESCRIBE_FOOTER =
+  'Pass resource for its actions, and action for an input schema.'
 
-export const describeResourceLine = (
-  resource: string,
-  summary: string,
-  read: readonly string[],
-  write: readonly string[]
-) =>
-  `${resource} — ${summary} — read: ${list(read)}${write.length ? ` · write: ${list(write)}` : ''}`
+const MAX_LISTED_SUMMARY = 60
+
+/** One line of the full listing; the leading article costs room and says nothing. */
+export const describeResourceLine = (resource: string, summary: string) => {
+  const bare = summary.replace(/^(?:A|An|The) /, '')
+  return `${resource}: ${bare.slice(0, MAX_LISTED_SUMMARY)}`
+}
 
 export const describeWorkflows = (names: readonly string[]) =>
   `Workflows (projects_workflow): ${list(names)}`
 
-export const describeOperatorOnly = (
-  entries: readonly { noun: string; command: string }[]
-) =>
-  `Operator-only (eight76 CLI): ${entries.map((e) => `${e.noun} → ${e.command}`).join(', ')}`
+export const describeOperatorOnly = (nouns: readonly string[]) =>
+  `Operator-only (eight76 CLI): ${nouns.join(', ')}`
 
 export const describeResourceHeading = (resource: string, summary: string) =>
   `${resource} — ${summary}`

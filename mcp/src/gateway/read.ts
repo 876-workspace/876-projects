@@ -19,6 +19,7 @@ import {
   readFirstLine,
 } from './messages.js'
 import {
+  UNKNOWN_FIELDS_LINE,
   projectResult,
   recordCount,
   withFirstLine,
@@ -429,6 +430,7 @@ async function runRead(
     view,
     ...(args.fields ? { fields: args.fields } : {}),
     ...(limit !== undefined ? { limit } : {}),
+    ...(isList ? { rows: op.resource } : { record: op.resource }),
   }
   const sectionField =
     op.id === 'docs_page.get' && args.fields
@@ -488,11 +490,16 @@ async function runRead(
           ),
           result,
         }
-      return {
-        ref,
-        ok: true as const,
-        result: project(result),
-      }
+      const projected = project(result)
+      // Every requested field was unknown.
+      if (projected.isError)
+        return {
+          ref,
+          ok: false as const,
+          text: bodyOf(projected),
+          result: projected,
+        }
+      return { ref, ok: true as const, result: projected }
     })
     // Every ref takes the same filter, so one refusal answers for all.
     const invalid = outcomes.find((o) => !o.ok && isInputRefusal(o.result))
@@ -554,6 +561,11 @@ async function runRead(
       readFirstLine(args.resource, action, { count: 0 })
     )
   const projected = project(raw)
+  if (projected.isError)
+    return withFirstLine(
+      projected,
+      readFirstLine(args.resource, action, { count: 0 })
+    )
   const cursor = paging.cursor ? nextCursorOf(raw.structuredContent) : undefined
   let result: CallToolResult = projected
   if (cursor) {
@@ -569,13 +581,13 @@ async function runRead(
       const body = first && first.type === 'text' ? first.text : ''
       const cursorLine = `More: call again with cursor "${cursor}".`
       if (!body.includes(cursor)) {
-        nextContent = [
-          {
-            type: 'text',
-            text: body ? `${body}\n${cursorLine}` : cursorLine,
-          },
-          ...rest,
-        ]
+        // The note on unknown fields stays the last line.
+        const lines = body ? body.split('\n') : []
+        const at = lines.at(-1)?.startsWith(UNKNOWN_FIELDS_LINE)
+          ? -1
+          : lines.length
+        lines.splice(at, 0, cursorLine)
+        nextContent = [{ type: 'text', text: lines.join('\n') }, ...rest]
       }
     }
     result = {

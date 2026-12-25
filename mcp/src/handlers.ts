@@ -2160,8 +2160,7 @@ export async function handleGoalGet(
   ].join('\n')
 
   return toolSuccess(text, {
-    goal: result.data,
-    memberIssues: members.data.issues,
+    goal: { ...result.data, issues: members.data.issues },
     memberIssueTotalCount: members.data.totalCount,
     hasMore: members.data.hasMore,
     nextStartingAfter: members.data.next,

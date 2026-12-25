@@ -314,8 +314,8 @@ const statusUpdate = (ref: string) => ({
 describe('authorization equivalence with the removed profiles (D03)', () => {
   const ids = (ops: Operation[]) => ops.map((op) => op.id).sort()
 
-const isLegacyOperation = (id: string) =>
-  Object.prototype.hasOwnProperty.call(legacyProfiles, id)
+  const isLegacyOperation = (id: string) =>
+    Object.prototype.hasOwnProperty.call(legacyProfiles, id)
 
   it('covers every operation that still needs a role gate beyond its capability', async () => {
     const g = await serve('workerA')
@@ -510,7 +510,8 @@ describe('worker scope', () => {
       },
     })
     const title = 'Updated customer export'
-    const update = vi.spyOn(g.operator.issues, 'update')
+    const update = vi
+      .spyOn(g.operator.issues, 'update')
       .mockResolvedValue(ok({ ...issueB, title }))
 
     const result = await g.write({
@@ -520,7 +521,9 @@ describe('worker scope', () => {
     })
 
     expect(result.isError).toBeFalsy()
-    expect(update).toHaveBeenCalledWith(g.config.organizationId, 'PROJ-2', { title })
+    expect(update).toHaveBeenCalledWith(g.config.organizationId, 'PROJ-2', {
+      title,
+    })
   })
 
   it('refuses Worker A writing PROJ-2 and writes nothing', async () => {
@@ -922,16 +925,18 @@ describe('idempotency', () => {
 
 describe('projects_describe', () => {
   type Described = {
-    resources: { resource: string; read: string[]; write: string[] }[]
+    resources: Record<string, { read?: string; write?: string }>
     workflows: string[]
   }
   const listed = (result: CallToolResult): Set<string> => {
     const data = result.structuredContent as Described
     return new Set([
-      ...data.resources.flatMap((r) => [
-        ...r.read.map((a) => `${r.resource}.${a}`),
-        ...r.write.map((a) => `${r.resource}.${a}`),
-      ]),
+      ...Object.entries(data.resources).flatMap(([resource, routes]) =>
+        `${routes.read ?? ''} ${routes.write ?? ''}`
+          .split(' ')
+          .filter(Boolean)
+          .map((action) => `${resource}.${action}`)
+      ),
       ...data.workflows,
     ])
   }
@@ -1502,10 +1507,7 @@ describe('knowledge resource authorization (Phase 3)', () => {
       if (!preview) {
         const readerOp = reader.registry.get(op.id)!
         const res = await readerOp.handler(sampleInput(readerOp), extra)
-        expect(
-          toolDenied(res),
-          `reader should be denied ${op.id}`
-        ).toBe(true)
+        expect(toolDenied(res), `reader should be denied ${op.id}`).toBe(true)
       }
     }
     expect(reader.fetchMock.mock.calls.length).toBe(readerFetchCallsBefore)
@@ -1517,10 +1519,7 @@ describe('knowledge resource authorization (Phase 3)', () => {
       const preview = policyPreview(op.registeredName, worker.config).allowed
       if (!preview) {
         const res = await op.handler(sampleInput(op), extra)
-        expect(
-          toolDenied(res),
-          `workerA should be denied ${op.id}`
-        ).toBe(true)
+        expect(toolDenied(res), `workerA should be denied ${op.id}`).toBe(true)
         continue
       }
       const input = sampleInput(op)
