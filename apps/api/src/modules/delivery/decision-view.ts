@@ -14,6 +14,7 @@ import {
   type ProjectScopeQuery,
 } from '../list-views/project-scope.js'
 import { resourceListHandlers } from '../list-views/resource-list.js'
+import { listPlanTitles } from '../plans/index.js'
 import {
   decisionRows,
   projectDecisionsWhere,
@@ -61,16 +62,21 @@ export const decisionList = resourceListHandlers<
   async options(request, query) {
     const project = await projectMatch(request, query)
     if (project.error !== null) return { plan: [] }
-    const plans = await prisma.plan.findMany({
-      where: {
-        tenantId: request.tenantId,
-        ...project.data,
-        decisions: { some: {} },
-      },
-      orderBy: { title: 'asc' },
-      select: { id: true, title: true },
+    const { tenantId } = request
+    const linked = await prisma.decision.findMany({
+      where: { tenantId, ...project.data, planId: { not: null } },
+      distinct: ['planId'],
+      select: { planId: true },
     })
-    return { plan: plans.map(({ id, title }) => ({ value: id, label: title })) }
+    const plans = await listPlanTitles(
+      tenantId,
+      linked.map(({ planId }) => planId!)
+    )
+    return {
+      plan: plans
+        .map(({ id, title }) => ({ value: id, label: title }))
+        .toSorted((a, b) => a.label.localeCompare(b.label)),
+    }
   },
   items: ({ tenantId }, ids) => decisionRows(tenantId, { id: { in: ids } }),
 })
