@@ -41,6 +41,8 @@ import {
 import { DockHost } from '@/design-system/adaptive/shell/dock-host'
 import { PageChromeProvider } from '@/design-system/adaptive/shell/page-chrome'
 
+import { relatedRowsHref } from '@/lib/views/related-rows-href'
+
 import { PhoneShell } from './phone-shell.js'
 import { OfflineBanner } from '@/design-system/adaptive/pwa/offline-banner'
 import { ShellChromeProvider } from './shell-chrome.js'
@@ -121,7 +123,7 @@ export async function Shell({
     ...(triageTeams.length > 1
       ? triageTeams.map((team) => ({
           title: `Switch Team: ${team.name}`,
-          href: `/triage?team=${encodeURIComponent(team.id)}`,
+          href: relatedRowsHref('/triage', 'team', team.id),
         }))
       : []),
   ]

@@ -45,6 +45,7 @@ export {
 } from './customers.js'
 export { DECISION_STATUS_LABELS } from './decisions.js'
 export { PLAN_KIND_LABELS } from './plans.js'
+export { TIME_STATUS_LABELS } from './time.js'
 export { VERIFICATION_STATUS_LABELS } from './verification.js'
 export {
   agreementViews,

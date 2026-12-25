@@ -154,7 +154,6 @@ function fieldCondition(field: ModuleField): ViewFieldBuilder {
     // Clearing a value removes its row, so any row is a value.
     if (positive === 'is-not-empty')
       return operator === 'is-empty' ? { NOT: some({}) } : some({})
-    const { resource: _resource, ...plain } = context
     const match = valueMatch(field.fieldType, (mapping) =>
       compileToPrismaWhere(
         {
@@ -162,7 +161,8 @@ function fieldCondition(field: ModuleField): ViewFieldBuilder {
           conditions: [{ field: id, operator: positive, value } as never],
         },
         { [id]: mapping },
-        plain
+        // The type comes from how the value is stored.
+        { ...context, resource: undefined }
       )
     )(positive, value)
     // A box nobody ticked reads as "no".
@@ -278,13 +278,13 @@ const forModule =
       String(req.params.organizationId)
     )
     if (!tenant) return sendProjectsError(res, 'projects/tenant-not-found')
-    const module = await openModule(
+    const found = await openModule(
       tenant.id,
       String(req.params.moduleKey),
       attestedRoleKeys(req, res)
     )
-    return module
-      ? recordList(module)[endpoint](req, res)
+    return found
+      ? recordList(found)[endpoint](req, res)
       : sendProjectsError(res, 'projects/custom-module-not-found')
   }
 

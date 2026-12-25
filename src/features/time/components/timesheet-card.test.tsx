@@ -7,8 +7,6 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   submitTimesheet: vi.fn(),
   recallTimesheet: vi.fn(),
-  approveTimesheet: vi.fn(),
-  rejectTimesheet: vi.fn(),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -18,13 +16,10 @@ vi.mock('@/lib/client/time', () => ({
   timeClient: {
     submitTimesheet: mocks.submitTimesheet,
     recallTimesheet: mocks.recallTimesheet,
-    approveTimesheet: mocks.approveTimesheet,
-    rejectTimesheet: mocks.rejectTimesheet,
   },
 }))
 
 const { TimesheetCard } = await import('./timesheet-card.js')
-import type { TimesheetSummaryEntry } from './time-summary-rows.js'
 
 function timesheet(overrides: Partial<Timesheet> = {}): Timesheet {
   return {
@@ -46,100 +41,47 @@ function timesheet(overrides: Partial<Timesheet> = {}): Timesheet {
   }
 }
 
-const ENTRIES: TimesheetSummaryEntry[] = [
-  {
-    id: 'tte_1',
-    startedAt: 1704273300,
-    durationMinutes: 90,
-    projectId: 'prj_1',
-    projectName: 'Website rebuild',
-  },
-]
-
 const ok = (data: unknown) => ({ data, error: null })
 
-beforeEach(() => {
-  vi.clearAllMocks()
-  mocks.submitTimesheet.mockResolvedValue(ok(timesheet({ status: 'submitted' })))
-  mocks.recallTimesheet.mockResolvedValue(ok(timesheet({ status: 'draft' })))
-  mocks.approveTimesheet.mockResolvedValue(ok(timesheet({ status: 'approved' })))
-  mocks.rejectTimesheet.mockResolvedValue(ok(timesheet({ status: 'rejected' })))
-})
+const show = (overrides: Partial<Timesheet>, canEdit = true) =>
+  render(
+    <TimesheetCard
+      timesheet={timesheet(overrides)}
+      period="Jan 1 – Jan 7"
+      canEdit={canEdit}
+    />
+  )
+
+beforeEach(() => vi.clearAllMocks())
 
 describe('TimesheetCard', () => {
-
-  it('lets the owner submit a draft', async () => {
-    render(
-      <TimesheetCard
-        timesheet={timesheet({ status: 'draft' })}
-        entries={ENTRIES}
-        isOwner
-        canApprove={false}
-      />
-    )
-
-    await userEvent.click(screen.getByRole('button', { name: 'Submit' }))
-
-    expect(mocks.submitTimesheet).toHaveBeenCalledWith('tsh_1')
+  it.each([
+    ['draft', 'Submit', mocks.submitTimesheet],
+    ['submitted', 'Recall', mocks.recallTimesheet],
+    ['rejected', 'Resubmit', mocks.submitTimesheet],
+  ] as const)('offers the next step of a %s sheet', async (status, name, run) => {
+    run.mockResolvedValue(ok({}))
+    show({ status })
+    await userEvent.click(screen.getByRole('button', { name }))
+    expect(run).toHaveBeenCalledWith('tsh_1')
     expect(mocks.refresh).toHaveBeenCalled()
   })
 
-  it('withholds the decision from the sheet owner', () => {
-    render(
-      <TimesheetCard
-        timesheet={timesheet()}
-        entries={ENTRIES}
-        isOwner
-        canApprove
-      />
-    )
-
-    expect(
-      screen.queryByRole('button', { name: 'Approve & lock' })
-    ).toBeNull()
-    expect(screen.getByRole('button', { name: 'Recall' })).toBeInTheDocument()
+  it('offers nothing on an approved sheet, or to people who may only look', () => {
+    show({ status: 'approved' })
+    show({ status: 'draft' }, false)
+    expect(screen.queryByRole('button')).toBeNull()
   })
 
-  it('asks for a reason before rejecting', async () => {
-    render(
-      <TimesheetCard
-        timesheet={timesheet()}
-        entries={ENTRIES}
-        isOwner={false}
-        canApprove
-      />
-    )
-
-    await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
-
-    const input = screen.getByLabelText('Rejection reason')
-    await userEvent.type(input, 'Wrong project')
-    await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
-
-    expect(mocks.rejectTimesheet).toHaveBeenCalledWith('tsh_1', 'Wrong project')
-  })
-
-  it('reports a decision the Time service refuses', async () => {
-    mocks.approveTimesheet.mockResolvedValue({
+  it('says why a sheet came back and why a step failed', async () => {
+    mocks.submitTimesheet.mockResolvedValue({
       data: null,
       error: { code: 'time/invalid-transition', message: 'Too late.' },
     })
-
-    render(
-      <TimesheetCard
-        timesheet={timesheet()}
-        entries={ENTRIES}
-        isOwner={false}
-        canApprove
-      />
-    )
-
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Approve & lock' })
-    )
-
-    expect(
-      screen.getByText('The timesheet was not updated')
-    ).toBeInTheDocument()
+    show({ status: 'rejected', rejectionReason: 'Wrong project' })
+    expect(screen.getByText(/Wrong project/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Resubmit' }))
+    expect(screen.getByText('Too late.')).toBeInTheDocument()
+    expect(mocks.refresh).not.toHaveBeenCalled()
   })
 })

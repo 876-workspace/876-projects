@@ -59,7 +59,13 @@ export function PhoneListBody<Row extends { id: string }>({
   const scoped = React.useMemo<PhoneRowDefinition<Row>>(() => {
     const href = definition.href
     return href
-      ? { ...definition, href: (row) => hrefFor(href(row)) }
+      ? {
+          ...definition,
+          href: (row) => {
+            const target = href(row)
+            return target && hrefFor(target)
+          },
+        }
       : definition
   }, [definition, hrefFor])
   const pathname = usePathname()

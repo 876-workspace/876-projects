@@ -31,7 +31,7 @@ describe('TimesheetCreateButton', () => {
     const user = userEvent.setup()
     render(<TimesheetCreateButton period={PERIOD} />)
 
-    await user.click(screen.getByRole('button', { name: 'Create for period' }))
+    await user.click(screen.getByRole('button', { name: 'Create timesheet' }))
 
     expect(mocks.createTimesheet).toHaveBeenCalledWith({
       periodStart: PERIOD.from,
@@ -51,7 +51,7 @@ describe('TimesheetCreateButton', () => {
     })
     render(<TimesheetCreateButton period={PERIOD} />)
 
-    await user.click(screen.getByRole('button', { name: 'Create for period' }))
+    await user.click(screen.getByRole('button', { name: 'Create timesheet' }))
 
     expect(
       screen.getByText('periodEnd must be at or after periodStart.')
