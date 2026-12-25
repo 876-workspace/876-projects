@@ -70,6 +70,7 @@ import {
   type DelegationApi,
   type DelegationContext,
 } from './delegations.js'
+import { markLaunchFailed } from './launch-confirmation.js'
 import {
   machineCommandHandler,
   startCommandChannel,
@@ -588,6 +589,8 @@ export async function runDaemon(
           clearNotices()
         void running.onDelivered(op, { ok: true, ...result })
       },
+      onObserverGone: (executionId, observerId) =>
+        running.onObserverGone(executionId, observerId),
     }
   )
   let lastApiError: string | null = null
@@ -848,6 +851,15 @@ export async function runDaemon(
     startingDelegations += 1
     try {
       return await startDelegation(context)
+    } catch (error) {
+      // A start that throws is a refused launch too; its execution must end.
+      await markLaunchFailed(
+        context.api,
+        context.executionId,
+        null,
+        error instanceof Error ? error.message : String(error)
+      )
+      throw error
     } finally {
       startingDelegations -= 1
     }

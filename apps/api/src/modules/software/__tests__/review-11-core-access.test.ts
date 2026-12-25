@@ -661,6 +661,16 @@ describe('Review 11 core access regressions (Wave 1)', () => {
       .post(`/v1/organizations/${ORG}/delivery/delegations`)
       .send({ briefId: 'brf_pub', issue: 'PRV-1' })
     expect(mixedDelegationRes.status).toBe(404)
+
+    // A --parent on a project the caller cannot reach answers as a missing one.
+    mocks.executionFindFirst.mockResolvedValue({ run: { projectId: PRV.id } })
+    const hiddenParentRes = await request(app)
+      .post(`/v1/organizations/${ORG}/delivery/delegations`)
+      .send({ briefId: 'brf_pub', parentExecutionId: 'agex_private' })
+    expect(hiddenParentRes.status).toBe(404)
+    expect(hiddenParentRes.body.error.code).toBe(
+      'projects/execution-parent-not-found'
+    )
   })
 
   it('S1: local identity provider maps unknown memberType to unknown (never member)', async () => {

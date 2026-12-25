@@ -45,6 +45,8 @@ const TIMING = {
   heartbeatMs: 60_000,
   admissionMs: 60_000,
   startupWindowMs: 60_000,
+  // The fake workers here end within a second; the short-life rule has its own test.
+  failedLaunchMs: 0,
   startupPollMs: 60_000,
   reportWaitMs: 20,
   reportPollMs: 5,
@@ -3258,5 +3260,30 @@ describe('a session moved to the top level', () => {
     } finally {
       engine.stop()
     }
+  })
+})
+
+describe('a running worker moved on the server', () => {
+  it.each([
+    ['under another session', 'agex_new'],
+    ['to the top level', null],
+  ])('takes over the parent when it is moved %s', async (_case, parentId) => {
+    let stored: string | null = 'exe_parent'
+    const session = vi.fn(
+      async (id: string) =>
+        ({ id, parentId: stored, state: 'active', endedAt: null }) as never
+    )
+    const { engine, outbox } = await createEngine({
+      timing: { ...TIMING, startupPollMs: 20, sessionPollMs: 20 },
+      api: () => ({ ...api(), session }),
+    })
+    await launch(engine, outbox, sh('sleep 30'))
+    expect(engine.processes()[0]!.parentExecutionId).toBe('exe_parent')
+
+    stored = parentId
+    await vi.waitFor(() =>
+      expect(engine.processes()[0]!.parentExecutionId).toBe(parentId)
+    )
+    await engine.cancel('exe_1')
   })
 })

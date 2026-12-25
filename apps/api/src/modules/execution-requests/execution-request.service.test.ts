@@ -811,6 +811,47 @@ describe('execution-request.service (PROJ-246)', () => {
     })
   })
 
+  it('queues a moved worker under its current parent, not the one the daemon sends', async () => {
+    mocks.prisma.run.findFirst.mockResolvedValueOnce({
+      id: 'run_moved',
+      issueId: 'iss_moved',
+    })
+    mocks.prisma.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_moved',
+      runId: 'run_moved',
+      assignedIssueId: 'iss_moved',
+      parentExecutionId: 'agex_new',
+      launchedByExecutionId: null,
+      run: { issueId: 'iss_moved' },
+    })
+    mocks.prisma.runDispatchItem.findUniqueOrThrow.mockRejectedValueOnce(
+      new Error('stop after the write')
+    )
+
+    await expect(
+      postExecutionRequest(
+        tenantId,
+        {
+          key: 'agex_moved',
+          runId: 'run_moved',
+          parentExecutionId: 'agex_old',
+          briefId: 'brf_moved',
+          machineId: 'mch_1',
+          memoryMb: 1500,
+          after: [],
+          routes: [],
+          scopePaths: [],
+        },
+        now
+      )
+    ).rejects.toThrow('stop after the write')
+
+    expect(mocks.prisma.runDispatchItem.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ parentExecutionId: 'agex_new' })],
+      skipDuplicates: true,
+    })
+  })
+
   it('attributes posted and serialized requests to Execution.assignedIssueId rather than the standing bucket Run', async () => {
     mocks.prisma.run.findFirst.mockResolvedValueOnce({
       id: 'run_inv235',

@@ -1,3 +1,4 @@
+import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 import {
   toDelegationStatus,
   launchRecipeSchema,
@@ -40,6 +41,7 @@ import { OpenChildLimitReachedError } from './delivery.delegation-errors.js'
 import type { RunRow } from './delivery.serializers.js'
 import * as repository from './delivery.repository.js'
 import { budgetStatus } from './delivery.usage.js'
+import { resolveBriefIssueId } from './delivery.brief-issue.js'
 import { checkDelegation } from './delivery.execution-policy-service.js'
 import { advanceForDeliverySafely, resolveIssue } from '../issues/index.js'
 import {
@@ -217,22 +219,23 @@ export async function openOrFindRunForIssue(
 }
 
 /**
- * A worker title is never prompt text: the named Issue's title when there is
- * one, else a short first sentence with parentheticals dropped.
+ * A free-text launch is named after its task: a short first sentence with
+ * parentheticals dropped, else the Issue's title.
  */
 export function deriveTaskBriefTitle(
   task: string,
   issueTitle?: string | null
 ): string {
-  const fromIssue = issueTitle?.trim().replace(/\s+/g, ' ')
-  if (fromIssue) return fromIssue.slice(0, 120)
   const cleaned = firstSentenceOfTask(task)
     .replace(/\([^)]*\)?/g, ' ')
     .replace(/\s+([.!?,;:])/g, '$1')
     .replace(/[.!?:;,]+$/, '')
     .replace(/\s+/g, ' ')
     .trim()
-  if (!cleaned) return 'Delegated task'
+  if (!cleaned)
+    return (
+      issueTitle?.trim().replace(/\s+/g, ' ').slice(0, 120) || 'Delegated task'
+    )
   if (cleaned.length <= 80) return cleaned
   const cut = cleaned.slice(0, 80)
   const space = cut.lastIndexOf(' ')
@@ -245,9 +248,11 @@ export function deriveTaskBriefTitle(
  * or attach the worker to an Issue's phase Brief.
  */
 function taskBriefFileTitle(task: string): string | null {
-  const match = task.trim().match(
-    /^Do the Brief at\s+(?:"(\/[^"\r\n]+\.md)"|'(\/[^'\r\n]+\.md)'|(\/[^\s]+\.md))\.?$/i
-  )
+  const match = task
+    .trim()
+    .match(
+      /^Do the Brief at\s+(?:"(\/[^"\r\n]+\.md)"|'(\/[^'\r\n]+\.md)'|(\/[^\s]+\.md))\.?$/i
+    )
   const path = match?.[1] ?? match?.[2] ?? match?.[3]
   if (!path) return null
   const label = path
@@ -263,17 +268,24 @@ function taskBriefFileTitle(task: string): string | null {
 
 function importedBriefPath(ref: string) {
   const normalized = ref.trim().replaceAll('\\', '/').replace(/^\.\//, '')
-  const match = /^(.*)\/briefs\/([a-z0-9][a-z0-9_-]{0,119})\.md$/i.exec(normalized)
+  const match = /^(.*)\/briefs\/([a-z0-9][a-z0-9_-]{0,119})\.md$/i.exec(
+    normalized
+  )
   if (!match) return null
   const folder = match[1]!
   const parts = folder.replace(/^\//, '').split('/')
-  if (parts.some((part) => !part || part === '.' || part === '..') || parts.length > 24)
+  if (
+    parts.some((part) => !part || part === '.' || part === '..') ||
+    parts.length > 24
+  )
     return null
   // Host paths contain a checkout prefix. Match only exact stored folder
   // refs against candidate suffixes, and reject an ambiguous match.
   return {
     key: match[2]!,
-    planSourceRefs: parts.map((_, index) => `plan:${parts.slice(index).join('/')}`),
+    planSourceRefs: parts.map(
+      (_, index) => `plan:${parts.slice(index).join('/')}`
+    ),
   }
 }
 
@@ -546,6 +558,16 @@ export async function createDelegation(
       }
     }
 
+    // Phase Issue, then a named Issue, then the Brief's Run, then this Run.
+    const issueId = await resolveBriefIssueId(
+      tenantId,
+      brief,
+      targetRun,
+      resolvedIssue?.id ?? effectiveIssue?.id
+    )
+    if (issueId && issueId !== (effectiveIssue?.id ?? targetRun.issueId))
+      effectiveIssue = await resolveIssue(tenantId, issueId)
+
     const immutable = closedDelegationRunError(targetRun, lineage?.runId)
     if (immutable !== null) return { data: null, error: immutable }
 
@@ -595,8 +617,8 @@ export async function createDelegation(
       const issueRun = await openOrFindRunForIssue(
         tenantId,
         effectiveIssue,
-        body.title?.trim() ||
-          deriveTaskBriefTitle(taskText, effectiveIssue.title),
+        // A Run is named after its Issue; only the Brief is named by task.
+        body.title?.trim() || effectiveIssue.title.slice(0, 120),
         createdByUserId,
         timestamp
       )
@@ -620,8 +642,7 @@ export async function createDelegation(
             const issueRun = await openOrFindRunForIssue(
               tenantId,
               taskIssue,
-              body.title?.trim() ||
-                deriveTaskBriefTitle(taskText, taskIssue.title),
+              body.title?.trim() || taskIssue.title.slice(0, 120),
               createdByUserId,
               timestamp
             )
@@ -726,7 +747,10 @@ export async function createDelegation(
     // Fail open: a budget lookup failure never blocks a delegation.
   }
 
-  const requestedHarness = body.target?.harness ?? null
+  // Stored as its catalog key (D06), whatever name the launcher used.
+  const requestedHarness = body.target?.harness
+    ? harnessCatalogKey(body.target.harness)
+    : null
   const requestedModel = body.target?.model ?? null
   // Without a model the route is chosen on the daemon, which checks every rule
   // (including model families from the catalog) against the route it picks.
@@ -1137,10 +1161,15 @@ export async function buildLaunchRecipe(
       : null)
   if (!snapshot || owner !== parentExecutionId)
     return { data: null, error: getError('projects/execution-not-found') }
-  if (snapshot.runtimeBinding?.runtimeStatus !== 'pending' || snapshot.status !== 'queued')
+  if (
+    snapshot.runtimeBinding?.runtimeStatus !== 'pending' ||
+    snapshot.status !== 'queued'
+  )
     return {
       data: null,
-      error: getError('projects/invalid-request', { message: 'A launch recipe requires a pending Execution.' }),
+      error: getError('projects/invalid-request', {
+        message: 'A launch recipe requires a pending Execution.',
+      }),
     }
   return {
     data: launchRecipeSchema.parse({

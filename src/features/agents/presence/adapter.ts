@@ -245,6 +245,7 @@ export function toPresenceExecution(
     // "No progress reported" still has fresh server activity, so it is live.
     live,
     queued,
+    ...(session.launchFailed ? { launchFailed: true } : {}),
     harnessName: identity.harnessName,
     harnessIconKey: identity.harnessIconKey,
     harnessKey: session.identity.harness.value?.trim() || null,

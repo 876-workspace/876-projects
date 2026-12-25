@@ -122,7 +122,14 @@ export type LaunchProjectsClient = {
   issueDelegationToken(
     executionId: string,
     input: LaunchTokenInput
-  ): Promise<LaunchResult<{ id: string; token: string; expiresAt: number }>>
+  ): Promise<
+    LaunchResult<{
+      id: string
+      token: string
+      expiresAt: number
+      extraCapabilities?: string[]
+    }>
+  >
   revokeDelegationToken(tokenId: string): Promise<LaunchResult<boolean>>
   refreshDelegationToken(
     tokenId: string,
@@ -219,7 +226,12 @@ export function createLaunchProjectsClient(
           input,
           requestOptions()
         ),
-        ({ id, token, expiresAt }) => ({ id, token, expiresAt })
+        ({ id, token, expiresAt, extraCapabilities }) => ({
+          id,
+          token,
+          expiresAt,
+          ...(extraCapabilities ? { extraCapabilities } : {}),
+        })
       )
     },
     async revokeDelegationToken(id) {

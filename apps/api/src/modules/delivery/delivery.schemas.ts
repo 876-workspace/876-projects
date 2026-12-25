@@ -1,3 +1,4 @@
+import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 import { z } from 'zod'
 import {
   AGENT_SESSION_OUTCOMES,
@@ -274,7 +275,7 @@ export const bindDelegationRuntimeBodySchema = z.strictObject({
   threadRef: z.string().nullable().optional(),
   runRef: z.string().nullable().optional(),
   nodeRef: z.string().nullable().optional(),
-  harness: z.string().nullable().optional(),
+  harness: z.string().transform(harnessCatalogKey).nullable().optional(),
   model: z.string().nullable().optional(),
   reasoningEffort: z.string().nullable().optional(),
   accessMode: z.string().nullable().optional(),
@@ -323,7 +324,13 @@ export const updateDelegationRuntimeBodySchema = z.strictObject({
   machineId: z.string().trim().min(1).max(200).nullable().optional(),
   provider: z.string().trim().min(1).max(100).optional(),
   authority: z.enum(RUNTIME_AUTHORITIES).optional(),
-  harness: z.string().trim().min(1).max(100).optional(),
+  harness: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .transform(harnessCatalogKey)
+    .optional(),
   threadRef: z.string().trim().min(1).max(200).nullable().optional(),
   runRef: z.string().trim().min(1).max(200).nullable().optional(),
   heartbeat: z.literal(true).optional(),
@@ -1208,7 +1215,7 @@ export const briefAttemptParentSchema = z.union([
 ])
 
 export const briefAttemptIdentitySchema = z.strictObject({
-  harness: requiredText(200).optional(),
+  harness: requiredText(200).transform(harnessCatalogKey).optional(),
   harnessVersion: requiredText(200).optional(),
   model: requiredText(200).optional(),
   reasoningEffort: requiredText(200).optional(),

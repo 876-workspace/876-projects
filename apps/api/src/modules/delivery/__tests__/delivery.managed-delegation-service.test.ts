@@ -12,7 +12,12 @@ const {
   preferences,
   usage,
   executionPolicy,
+  takeover,
 } = vi.hoisted(() => ({
+  takeover: {
+    retrievePhase: vi.fn(),
+    listIssueSummaries: vi.fn(),
+  },
   prisma: {
     decisionReference: {
       findMany: vi.fn(),
@@ -37,6 +42,7 @@ const {
     createManagedDelegation: vi.fn(),
     listDelegationSnapshotsByParent: vi.fn(),
     countOpenChildren: vi.fn(),
+    retrieveRun: vi.fn(),
   },
   shared: {
     resolveEnabledTenant: vi.fn(),
@@ -87,6 +93,7 @@ const {
 
 vi.mock('../../../db/index.js', () => ({ prisma }))
 vi.mock('../delivery.repository.js', () => repository)
+vi.mock('../delivery.takeover-repository.js', () => takeover)
 vi.mock('../delivery.service.js', () => shared)
 vi.mock('../delivery.execution-service.js', () => executionService)
 vi.mock('../../ai-catalog/index.js', () => aiCatalog)
@@ -197,14 +204,16 @@ describe('delivery.managed-delegation-service', () => {
       )
     })
 
-    it('titles a task from its Issue, else a cleaned short sentence', () => {
+    it('titles a task from a cleaned short sentence, else its Issue', () => {
       const task =
         'Fix PROJ-193 (read it with projects_read resource issue ref PROJ-193). Then test.'
       expect(issueRefInTask(task)).toBe('PROJ-193')
       expect(deriveTaskBriefTitle(task, 'Live view shows the harness')).toBe(
+        'Fix PROJ-193'
+      )
+      expect(deriveTaskBriefTitle(' ', 'Live view shows the harness')).toBe(
         'Live view shows the harness'
       )
-      expect(deriveTaskBriefTitle(task, null)).toBe('Fix PROJ-193')
       expect(deriveTaskBriefTitle('   ')).toBe('Delegated task')
     })
 
@@ -519,6 +528,67 @@ describe('delivery.managed-delegation-service', () => {
       )
     })
 
+    it("assigns and claims the first Issue of the Brief's phase, not the Run's", async () => {
+      repository.retrieveBrief.mockResolvedValueOnce({
+        id: 'brief_later_phase',
+        key: 'later-phase',
+        kind: 'implementation',
+        title: 'Later phase',
+        runId: 'run_parent',
+        phaseId: 'phase_14',
+        status: 'ready',
+        closedAt: null,
+      })
+      repository.listBriefExecutions.mockResolvedValueOnce([])
+      takeover.retrievePhase.mockResolvedValueOnce({
+        issues: [{ issueId: 'iss_phase' }, { issueId: 'iss_second' }],
+      })
+      takeover.listIssueSummaries.mockResolvedValueOnce([
+        { id: 'iss_second' },
+        { id: 'iss_phase' },
+      ])
+      issues.resolveIssue.mockResolvedValue({
+        id: 'iss_phase',
+        projectId: 'prj_1',
+      })
+      let afterCreate: ((tx: unknown) => Promise<void>) | undefined
+      repository.createManagedDelegation.mockImplementationOnce(
+        async (params) => {
+          afterCreate = params.afterCreate
+          return {
+            id: params.execution.id,
+            runId: params.runId,
+            parentExecutionId: params.execution.parentExecutionId,
+            briefId: params.execution.briefId,
+            status: 'queued',
+            runtimeBinding: null,
+            reports: [],
+            pendingAccessRequests: [],
+          }
+        }
+      )
+
+      await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        briefId: 'brief_later_phase',
+      })
+
+      expect(repository.createManagedDelegation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          execution: expect.objectContaining({
+            assignedIssueId: 'iss_phase',
+          }),
+        })
+      )
+      const tx = {}
+      await afterCreate!(tx)
+      const claims = await import('../../issue-claims/index.js')
+      expect(claims.claimIssue).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({ issueId: 'iss_phase' })
+      )
+    })
+
     it('chains continuationOfExecutionId on an existing Brief re-attempt', async () => {
       repository.retrieveBrief.mockResolvedValueOnce({
         id: 'brief_existing',
@@ -733,7 +803,7 @@ describe('delivery.managed-delegation-service', () => {
             scopePaths: ['apps/api/src/billing/**'],
             dataLevel: 'restricted',
           },
-          target: { harness: 'codex', model: 'gpt-5.4' },
+          target: { harness: 'codex-cli', model: 'gpt-5.4' },
         })
       )
       expect(repository.createManagedDelegation).not.toHaveBeenCalled()
@@ -1136,7 +1206,7 @@ describe('delivery.managed-delegation-service', () => {
     })
 
     it.each([
-      ['Fix fleet board attribution.', 'Fleet board attribution'],
+      ['Fix fleet board attribution.', 'Fix fleet board attribution'],
       [
         'Do the Brief at /workspace/briefs/observer-binding.md',
         'Brief: Observer binding',
