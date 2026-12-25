@@ -157,6 +157,27 @@ describe('resolveLaunchTarget', () => {
       })
     ).toThrowError(/No allowed model route/)
   })
+  it('expands a saved tilde config dir into the launch environment', () => {
+    // Regression: PROJ-1243 — GROK_HOME must be absolute, or Grok creates
+    // a literal "~/.grok" directory and reports that it is not signed in.
+    const result = resolveLaunchTarget({
+      homeDir: '/home/owner',
+      accounts: {
+        accounts: {},
+        instances: {
+          grok: {
+            id: 'grok',
+            harness: 'grok',
+            accountKey: 'grok',
+            configDir: '~/.grok',
+          },
+        },
+      },
+      target: { harness: 'grok', omitModelFlag: true },
+    })
+    expect(result.route.env).toEqual({ GROK_HOME: '/home/owner/.grok' })
+    expect(result.route).toMatchObject({ model: '', omitModelFlag: true })
+  })
   it('rejects unknown accounts and malformed models', () => {
     expect(() =>
       resolveLaunchTarget({ accounts, target: { account: 'missing' } })
