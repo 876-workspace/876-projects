@@ -175,7 +175,7 @@ describe('eight76 delegate CLI', () => {
     const code = await runCli(['delegate'], env, out)
     expect(code).toBe(2)
     expect(out.lines.join('\n')).toContain(
-      'Usage: eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>]'
+      'Usage: eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id> | --independent]'
     )
   })
 

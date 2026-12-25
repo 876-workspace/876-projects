@@ -648,6 +648,47 @@ export async function countActiveAgentSessions(
   return (await listActiveAgentSessions(input)).length
 }
 
+/**
+ * Titles the launcher of each top-level session that has one. A launcher may be
+ * outside the loaded tree; one on another project keeps its title to itself,
+ * since the reader may not have that project.
+ */
+async function nameLaunchers(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  tree: AgentSession[],
+  rows: SessionRow[]
+) {
+  const launched = tree.filter((session) => session.launchedBy)
+  if (!launched.length) return
+  const ids = [
+    ...new Set(launched.map((session) => session.launchedBy!.sessionId)),
+  ]
+  const loaded = new Map(rows.map((row) => [row.id, row]))
+  const missing = ids.filter((id) => !loaded.has(id))
+  const found = missing.length
+    ? await tx.execution.findMany({
+        where: { tenantId, id: { in: missing } },
+        select: {
+          id: true,
+          sessionTitle: true,
+          run: { select: { projectId: true } },
+        },
+      })
+    : []
+  const launchers = new Map(
+    [...found, ...ids.flatMap((id) => loaded.get(id) ?? [])].map((row) => [
+      row.id,
+      row,
+    ])
+  )
+  for (const session of launched) {
+    const launcher = launchers.get(session.launchedBy!.sessionId)
+    if (launcher?.run.projectId === session.projectId)
+      session.launchedBy!.title = launcher.sessionTitle
+  }
+}
+
 /** What a tree shows beyond its rows, already read by the caller. */
 type LoadedTreeInputs = Omit<treeRepository.SessionDetails, 'rows'> & {
   milestones: ReturnType<typeof deriveRunMilestones>
@@ -721,6 +762,7 @@ export function treeWithReports(
     histories,
     runtimeInputs
   )
+  await nameLaunchers(tx, tenantId, tree, rows)
   const terminalExecutionIds = new Set<string>()
   for (const row of rows) {
     if (
@@ -2190,14 +2232,20 @@ export async function status(
 
 /**
  * Moves a live session (and its subtree's depth) under another live session
- * of the same project. Lineage only: Run membership stays as it is (D09).
+ * of the same project, or with `null` to the top level, where the session it
+ * left is recorded as its launcher. Lineage only: Run membership stays as it
+ * is (D09). Its open Issue claims follow it.
  */
 async function reparent(
   tx: Prisma.TransactionClient,
   tenantId: string,
   row: SessionRow,
-  parentId: string
+  parentId: string | null
 ) {
+  if (parentId === null) {
+    await moveLineage(tx, tenantId, row, null, 0)
+    return
+  }
   const invalid = () =>
     fail('agent-sessions/invalid-parent', { param: 'parentId' })
   if (parentId === row.id) return invalid()
@@ -2223,10 +2271,29 @@ async function reparent(
   const depth = parent.delegationDepth + 1
   if (depth > (parent.run.delegationMaxDepth ?? 2))
     fail('agent-sessions/depth-exceeded', { param: 'parentId' })
+  await moveLineage(tx, tenantId, row, parent.id, depth)
+}
+
+/** Writes a session's new parent and depth, on itself, its claims and its subtree. */
+async function moveLineage(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  row: SessionRow,
+  parentId: string | null,
+  depth: number
+) {
   const delta = depth - row.delegationDepth
   await tx.execution.update({
     where: { id: row.id },
-    data: { parentExecutionId: parent.id, delegationDepth: depth },
+    data: {
+      parentExecutionId: parentId,
+      delegationDepth: depth,
+      launchedByExecutionId: parentId === null ? row.parentExecutionId : null,
+    },
+  })
+  await tx.issueClaim.updateMany({
+    where: { tenantId, executionId: row.id, releasedAt: null },
+    data: { parentExecutionId: parentId },
   })
   if (delta === 0) return
   let level = [row.id]

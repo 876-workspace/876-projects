@@ -46,6 +46,10 @@ import {
 } from './child-env.js'
 import { resolveCallingExecutionId } from './commands.js'
 import { resolveDelegationApi, type DelegationApi } from './delegations.js'
+import {
+  independentLaunchError,
+  nestedOrchestratorNotice,
+} from './independent.js'
 import { resolveLaunchCapabilities } from './launch/access.js'
 import { buildWorkerPreamble } from './launch/worker-prompt.js'
 import { daemonEntryOf } from './hook.js'
@@ -81,7 +85,7 @@ import { prepareIsolatedWorktree } from './worktree.js'
 const execFileAsync = promisify(execFile)
 
 export const RUN_USAGE =
-  'Usage: eight76 run --name <name> [--model <m>] [--effort <e>] [--access standard|trusted] [--harness <h>] [--account <a>] [--profile <name>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
+  'Usage: eight76 run --name <name> [--model <m>] [--effort <e>] [--access standard|trusted] [--harness <h>] [--account <a>] [--profile <name>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id> | --independent] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
 
 export type RunArgs = {
   profile?: string
@@ -103,6 +107,8 @@ export type RunArgs = {
   join?: boolean
   report?: string
   parent?: string
+  /** A top-level orchestrator: the calling session is recorded, not its parent. */
+  independent?: boolean
   maxRuntimeMs?: number
   attach: boolean
   json: boolean
@@ -156,6 +162,7 @@ export function parseRunArgs(
   const allowOpenDecisions = flags.includes('--allow-open-decisions')
   const worktree = flags.includes('--worktree')
   const join = flags.includes('--join')
+  const independent = flags.includes('--independent')
   const values: Record<string, string> = {}
   const positional: string[] = []
   for (let index = 0; index < flags.length; index++) {
@@ -165,6 +172,7 @@ export function parseRunArgs(
       flag === '--attach' ||
       flag === '--allow-open-decisions' ||
       flag === '--join' ||
+      flag === '--independent' ||
       flag === '--worktree'
     )
       continue
@@ -209,6 +217,15 @@ export function parseRunArgs(
         'Invalid --model: model must be a single non-empty value and must not start with "-".',
     }
   }
+  if (independent) {
+    const error = independentLaunchError({
+      parent: values['--parent'],
+      role: values['--role'],
+      brief: values['--brief'],
+      issue: values['--issue']?.trim(),
+    })
+    if (error) return { error }
+  }
   return {
     ...(values['--profile'] ? { profile: values['--profile'].trim() } : {}),
     ...(values['--account'] ? { account: values['--account'] } : {}),
@@ -223,6 +240,9 @@ export function parseRunArgs(
     ...(values['--brief'] ? { brief: values['--brief'] } : {}),
     ...(values['--issue']?.trim() ? { issue: values['--issue'].trim() } : {}),
     ...(role.data ? { role: role.data } : {}),
+    ...(independent
+      ? { independent: true, role: 'orchestrator' as const }
+      : {}),
     ...(grants ? { grants } : {}),
     ...(allowOpenDecisions ? { allowOpenDecisions: true } : {}),
     ...(join ? { join: true } : {}),
@@ -580,7 +600,7 @@ async function killTmuxSession(name: string): Promise<void> {
 async function markAttachFailed(
   api: DelegationApi,
   executionId: string,
-  parentExecutionId: string,
+  parentExecutionId: string | undefined,
   detail: string
 ): Promise<void> {
   await api.projects?.delivery?.delegation
@@ -598,7 +618,7 @@ async function cleanupAttachedStart(
   sessionName: string,
   api: DelegationApi,
   executionId: string,
-  parentExecutionId: string,
+  parentExecutionId: string | undefined,
   detail: string,
   deps: RunDeps
 ): Promise<void> {
@@ -707,7 +727,8 @@ async function runAttached(
   out: { log(message: string): void },
   args: RunArgs,
   api: DelegationApi,
-  parentExecutionId: string,
+  /** Undefined for an independent launch. */
+  parentExecutionId: string | undefined,
   target: ResolvedAttachTarget,
   created: Partial<DelegationStatus> & { executionId: string },
   client: Pick<DaemonClient, 'call'>,
@@ -765,7 +786,9 @@ async function runAttached(
   )
   const injection: Record<string, string> = {
     PROJECTS_EXECUTION_ID: executionId,
-    PROJECTS_PARENT_SESSION: parentExecutionId,
+    ...(parentExecutionId
+      ? { PROJECTS_PARENT_SESSION: parentExecutionId }
+      : {}),
     PROJECTS_LAUNCHED_BY: 'eight76',
     PROJECTS_ORGANIZATION_ID: api.organizationId,
     ...(apiBaseUrl ? { PROJECTS_API_URL: apiBaseUrl } : {}),
@@ -1130,6 +1153,7 @@ export async function commandRun(
       model = resolved.model
     if (resolved.omitModelFlag) model = undefined
   }
+  // With --independent this is only who launched it, recorded for information.
   let parentExecutionId =
     args.parent ??
     (await (
@@ -1219,7 +1243,7 @@ export async function commandRun(
         : {}),
     })
   }
-  if (!parentExecutionId) {
+  if (!parentExecutionId && !args.independent) {
     const caller = parseParentSession(process.env[PARENT_SESSION_ENV]?.trim())
     const callerNativeRef =
       caller && 'nativeRef' in caller
@@ -1246,7 +1270,7 @@ export async function commandRun(
       }
     }
   }
-  if (!parentExecutionId) {
+  if (!parentExecutionId && !args.independent) {
     const outage = await probeDelegationOutage(api)
     if (outage) return offline(outage.message)
     out.log(
@@ -1254,12 +1278,25 @@ export async function commandRun(
     )
     return 2
   }
-  const authority = await resolveLaunchCapabilities(
-    api,
-    parentExecutionId,
-    args.role === 'orchestrator',
-    args.grants
-  )
+  // An independent launch is not under the caller, so it takes none of the
+  // caller's ceiling; the API refuses it to a delegated worker token.
+  const authority =
+    parentExecutionId && !args.independent
+      ? await resolveLaunchCapabilities(
+          api,
+          parentExecutionId,
+          args.role === 'orchestrator',
+          args.grants
+        )
+      : {}
+  const lineageId = args.independent
+    ? undefined
+    : (parentExecutionId ?? undefined)
+  if (args.role === 'orchestrator' && !args.parent && lineageId) {
+    const notice = nestedOrchestratorNotice(lineageId)
+    args.warnings = [...(args.warnings ?? []), notice]
+    if (!args.json) out.log(notice)
+  }
   if (authority.error) {
     logError(out, args.json, undefined, authority.error)
     return 1
@@ -1335,7 +1372,8 @@ export async function commandRun(
     api.organizationId,
     {
       ...request,
-      parentExecutionId,
+      ...(parentExecutionId ? { parentExecutionId } : {}),
+      ...(args.independent ? { independent: true } : {}),
       clientRequestId: id,
       ...(args.join ? { join: true } : {}),
       ...(args.brief || args.issue
@@ -1375,7 +1413,7 @@ export async function commandRun(
       out,
       args,
       api,
-      parentExecutionId,
+      lineageId,
       attachTarget,
       created.data,
       client,
