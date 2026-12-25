@@ -21,6 +21,10 @@ eight76 plans import <folder> --project <id|key> [--issue <key>] [--dry-run]
 eight76 plans export <planId> <folder> --project <id|key> [--force]
 ```
 
+Sign in to Codex separately on every machine with `codex login --device-auth`.
+Never copy or synchronize Codex `auth.json` between machines. A shared refresh
+token can be revoked when another machine refreshes it.
+
 `connect` is the one-step setup: it discovers the authorization server at
 `<origin>/.well-known/oauth-authorization-server` (RFC 8414), signs the user
 in with **one browser login** — authorization code + PKCE against a
@@ -201,6 +205,7 @@ Related commands:
 - `eight76 handoff`: Give Briefs to a cloud agent that cannot run `eight76`, and follow its work.
 - `eight76 wait`: Block asynchronously on the next terminal child event.
 - `eight76 children`: List child executions and their runtime status.
+- `eight76 executions show|report <id> [--json]`: One execution, or its last report with checks and changed files.
 - `eight76 cancel`: Cancel a managed execution.
 - `eight76 daemon`: Manage the background daemon service.
 - `eight76 accounts`: Configure host-local accounts and harness installs in `~/.876/accounts.json`.

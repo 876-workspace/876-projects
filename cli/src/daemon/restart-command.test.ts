@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -252,13 +252,16 @@ describe('eight76 restart', () => {
       expect.objectContaining({
         label: 'agex_lost#2',
         cwd: '/fallback/repo',
-        command: expect.arrayContaining(['claude', expect.stringContaining('Finish the task')]),
+        command: expect.arrayContaining(['claude']),
         env: expect.objectContaining({
           PROJECTS_EXECUTION_ID: 'agex_lost',
           PROJECTS_BRIEF_ID: 'brf_1',
         }),
       }),
     ])
+    const { command } = launched[0] as { command: string[] }
+    const promptFile = command.find((arg) => arg.endsWith('.txt'))!
+    expect(await readFile(promptFile, 'utf8')).toContain('Finish the task')
   })
 
   it('resumes a lost claude Execution from its native session id', async () => {

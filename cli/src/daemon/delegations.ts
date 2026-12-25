@@ -111,17 +111,22 @@ import {
 } from './usage-preflight.js'
 import { accessWarnings, resolveLaunchAccess } from './launch/access.js'
 import { issueLaunchToken } from './launch/token.js'
+import { delegationReader } from './independent.js'
 import {
   endReasonFor,
   rejectReasonForRexError,
   rejectReasonForStartCode,
 } from './launch/reject-reasons.js'
 import {
-  buildWorkerPreamble,
+  buildLaunchPreamble,
   goalObjective,
   guardWorkerPrompt,
   loadLaunchBrief,
 } from './launch/worker-prompt.js'
+import {
+  discardWorkerPrompt,
+  workerPromptInput,
+} from '../harnesses/worker-prompt-input.js'
 import { buildWorkerEnv, forwardInjectedEnv } from './launch/worker-env.js'
 import { prepareWorkspace } from './launch/workspace.js'
 import {
@@ -439,12 +444,11 @@ export async function startDelegation(
   const execution = executionResult.data
   // `--after` is recorded with the Execution when the delegation is created;
   // every start path reads it here so none can launch the worker early.
-  const recorded = execution.parentExecutionId
-    ? await projects.delivery.delegations.list(
-        organizationId,
-        execution.parentExecutionId,
-        { taskId: executionId }
-      )
+  const reader = delegationReader(execution, executionId)
+  const recorded = reader
+    ? await projects.delivery.delegations.list(organizationId, reader, {
+        taskId: executionId,
+      })
     : null
   const snapshot = recorded?.data?.data.find(
     (status) => status.executionId === executionId
@@ -870,7 +874,8 @@ export async function startDelegation(
     timeoutMs: maxRuntimeMs,
   }
   const prompt = guardPrompt(
-    buildWorkerPreamble({
+    buildLaunchPreamble({
+      role: execution.role,
       brief,
       cwd,
       continuationNote: execution.continuationNote,
@@ -1040,7 +1045,11 @@ export async function startDelegation(
       const memoryMaxMb =
         options.workerMemoryMaxMb ??
         (await machineConfig(options.homeDir)).workerMemoryMaxMb
-      const workerCommand = forwardInjectedEnv(command, injection)
+      const workerCommand = await workerPromptInput(
+        forwardInjectedEnv(command, injection),
+        route.harness,
+        options.homeDir
+      )
       const worker = memoryMaxMb
         ? scopedWorkerCommand(workerCommand, executionId, undefined, {
             memoryMaxMb,
@@ -1189,14 +1198,20 @@ export async function startDelegation(
   }
 
   let launched
+  let workerCommand: string[] | undefined
   try {
+    workerCommand = await workerPromptInput(
+      forwardInjectedEnv(command, injection),
+      route.harness,
+      options.homeDir
+    )
     launched = await engine.launch(
       {
         runId: execution.runId,
         executionId,
         parentExecutionId: execution.parentExecutionId ?? undefined,
         briefId: brief.id,
-        command: forwardInjectedEnv(command, injection),
+        command: workerCommand,
         env: childEnv.env,
         cwd,
         maxRuntimeMs,
@@ -1222,6 +1237,7 @@ export async function startDelegation(
       launchRuntime
     )
   } catch (error) {
+    await discardWorkerPrompt(workerCommand)
     await settleDelegation(engine, api, executionId, options.observerTokens)
     throw error
   }

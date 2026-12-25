@@ -1178,6 +1178,36 @@ Without Projects access, return report for orchestrator to save, then:
       })
     }
   )
+  it('leaves an independent orchestrator open when its launcher ends', async () => {
+    rows.push(
+      row('launcher', { role: 'orchestrator' }),
+      row('own', {
+        role: 'orchestrator',
+        launchedByExecutionId: 'launcher',
+      })
+    )
+    const execution = tx.execution as Record<string, unknown>
+    // The Run has another live root, so ending one session never closes it.
+    execution.findFirst = vi.fn(async () => ({ id: 'own' }))
+    try {
+      const ended = await service.end('org', 'launcher', {
+        outcome: 'completed',
+        summary: 'Done',
+      })
+      expect(ended.error).toBeNull()
+    } finally {
+      delete execution.findFirst
+    }
+    expect(tx.run.update).not.toHaveBeenCalled()
+    expect(mocks.endClosedRunExecutions).not.toHaveBeenCalled()
+    expect(mocks.endSessionDescendants).toHaveBeenCalledWith(
+      tx,
+      'tenant',
+      expect.anything(),
+      'launcher'
+    )
+    expect(rows[1]).toMatchObject({ finishedAt: null, sessionOutcome: null })
+  })
   it('stores a sanitized end reason on end', async () => {
     rows.push(row('root', { role: 'orchestrator' }))
     await service.end('org', 'root', {
@@ -2963,6 +2993,41 @@ describe('re-parenting a live session (PROJ-210)', () => {
     expect(rows[3]?.delegationDepth).toBe(2)
   })
 
+  it('moves an orchestrator and its workers to the top level', async () => {
+    rows.push(
+      row('launcher', { role: 'orchestrator' }),
+      row('own', {
+        role: 'orchestrator',
+        parentExecutionId: 'launcher',
+        delegationDepth: 1,
+      }),
+      row('worker', { parentExecutionId: 'own', delegationDepth: 2 })
+    )
+    await withTreeQueries(async () => {
+      const result = await service.update('org', 'own', { parentId: null })
+      expect(result.error).toBeNull()
+      expect(result.data).toMatchObject({
+        parentId: null,
+        rootId: 'own',
+        launchedBy: { sessionId: 'launcher', title: 'Build API' },
+        children: [expect.objectContaining({ id: 'worker' })],
+      })
+    })
+    expect(rows[1]).toMatchObject({
+      parentExecutionId: null,
+      launchedByExecutionId: 'launcher',
+      delegationDepth: 0,
+    })
+    expect(rows[2]).toMatchObject({
+      parentExecutionId: 'own',
+      delegationDepth: 1,
+    })
+    expect(tx.issueClaim.updateMany).toHaveBeenCalledWith({
+      where: { tenantId: 'tenant', executionId: 'own', releasedAt: null },
+      data: { parentExecutionId: null },
+    })
+  })
+
   it('refuses cycles, other projects and ended parents', async () => {
     rows.push(
       row('a', { role: 'orchestrator' }),
@@ -3564,6 +3629,32 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
       expect(mocks.endSessionDescendants).not.toHaveBeenCalled()
     } finally {
       delete (tx.execution as unknown as { findFirst?: unknown }).findFirst
+    }
+  })
+
+  it('leaves the Run open while a Brief is ready, queued or running (PROJ-266)', async () => {
+    rows.push(row('only', { runId: 'solo-run' }))
+    const brief = { findFirst: vi.fn().mockResolvedValue({ id: 'brief-1' }) }
+    Object.assign(tx, { brief })
+    try {
+      const res = await service.end('org', 'only', {
+        outcome: 'completed',
+        summary: 'Planned it',
+      })
+      expect(res.error).toBeNull()
+      expect(brief.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenantId: 'tenant',
+            runId: 'solo-run',
+            status: { in: ['ready', 'dispatched', 'running'] },
+          },
+        })
+      )
+      expect(tx.run.update).not.toHaveBeenCalled()
+      expect(mocks.endClosedRunExecutions).not.toHaveBeenCalled()
+    } finally {
+      delete (tx as unknown as { brief?: unknown }).brief
     }
   })
 

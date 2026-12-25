@@ -2753,7 +2753,7 @@ export const runsUpdateSchema = z
     title: deliveryTitleField('Updated title.'),
     status: deliveryStatusField(
       deliveryRunStatuses,
-      'Updated status: proposed→planning→ready→implementing→verifying, then the run.complete workflow. See projects_read resource run action get allowedTransitions. Completed runs are immutable.'
+      'Updated status: proposed→planning→ready→implementing→verifying, then the run.complete workflow. See projects_read resource run action get allowedTransitions. Completed runs are immutable, except that one with unfinished Briefs reopens with implementing.'
     ),
     strategy: deliveryStatusField(deliveryRunStrategies, 'Execution strategy.'),
     baseBranch: deliveryNullableString(200, 'Base branch (null to clear).'),
@@ -2846,6 +2846,15 @@ export const runsCompleteSchema = z
       .optional()
       .describe(
         'Explicit reasoned verification or acceptance-criterion waivers where policy permits them.'
+      ),
+    openBriefsReason: z
+      .string()
+      .trim()
+      .min(1)
+      .max(1000)
+      .optional()
+      .describe(
+        'Why the Run completes although Briefs are ready, dispatched or running. Without it, such a completion is refused and lists them.'
       ),
     completionSummary: z
       .string()

@@ -28,6 +28,8 @@ export type ChildStatus = {
   executionId: string
   /** The task the worker is linked to, when it has one. */
   taskId: string | null
+  /** This child runs workers of its own, so it is not listed as a plain worker. */
+  orchestrator?: true
   status: string
   route: string | null
   briefKey: string | null
@@ -68,6 +70,9 @@ export function childStatusOf(session: AgentSession): ChildStatus {
   return {
     executionId: session.id,
     taskId: session.assignment?.task?.id ?? null,
+    ...(session.identity.role === 'orchestrator'
+      ? { orchestrator: true as const }
+      : {}),
     status,
     route: harness && model ? `${harness}/${model}` : harness,
     briefKey: session.assignment?.brief?.id ?? null,
@@ -122,7 +127,7 @@ export function formatChildLines(child: ChildStatus, now: number): string[] {
     : 'none'
   const task = child.taskId ? `  task ${child.taskId}` : ''
   return [
-    `${child.executionId}  ${child.status}  ${child.route ?? '-'}  Brief ${child.briefKey ?? '-'}  ${elapsed}  ${child.summary ?? '-'}${task}`,
+    `${child.executionId}${child.orchestrator ? '  orchestrator' : ''}  ${child.status}  ${child.route ?? '-'}  Brief ${child.briefKey ?? '-'}  ${elapsed}  ${child.summary ?? '-'}${task}`,
     `  report: ${report}   review: not reviewed   next: ${nextStep(child)}`,
     ...(child.startupNotice ? [`  ${formatStartupNotice(child.executionId, child.startupNotice)}`] : []),
     ...(child.pendingQuestions ?? []).flatMap((question) => [

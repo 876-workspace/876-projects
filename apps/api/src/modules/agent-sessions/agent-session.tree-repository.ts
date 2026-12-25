@@ -129,6 +129,8 @@ function outlineRow(tenantId: string, record: OutlineRecord): SessionOutline {
     goalId: null,
     goal: null,
     creatorActorId: null,
+    completedAt: null,
+    canceledAt: null,
   }
   return {
     lastMcpActivityAt: at.lastMcpActivityAt,
@@ -443,6 +445,8 @@ type IssueRecord = {
   title: string
   goalId: string | null
   creatorActorId: string | null
+  completedAt: bigint | null
+  canceledAt: bigint | null
   goal: { name: string } | null
 }
 type RunRecord = { id: string; issueId: string }
@@ -551,6 +555,7 @@ export async function sessionDetails(
         ORDER BY e.id`,
       executions: Prisma.sql`
         SELECT e.id, e.run_id AS "runId", e.parent_execution_id AS "parentExecutionId",
+          e.launched_by_execution_id AS "launchedByExecutionId",
           e.delegation_depth AS "delegationDepth", e.role, e.status,
           e.assigned_issue_id AS "assignedIssueId", e.task_id AS "taskId",
           e.step_id AS "stepId", e.brief_id AS "briefId",
@@ -581,6 +586,7 @@ export async function sessionDetails(
       issues: Prisma.sql`
         SELECT i.id, i.identifier, i.title, i.goal_id AS "goalId",
           i.creator_actor_id AS "creatorActorId",
+          i.completed_at AS "completedAt", i.canceled_at AS "canceledAt",
           CASE WHEN g.id IS NOT NULL THEN json_build_object('name', g.name) END AS goal
         FROM projects_issues i
         LEFT JOIN projects_goals g ON g.tenant_id = i.tenant_id AND g.id = i.goal_id

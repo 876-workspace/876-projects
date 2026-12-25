@@ -230,7 +230,7 @@ describe('formatEndNotice', () => {
 
   it('does not attribute a shared-worktree delta or invent a missing count', () => {
     const shared = formatEndNotice({ ...sample, sharedTree: true })
-    expect(shared).toContain('change count unavailable in shared worktree')
+    expect(shared).toContain('worktree /workspace (shared folder)')
     expect(shared).not.toContain('3 files changed')
     expect(formatEndNotice({ ...sample, changedFiles: null })).not.toContain('0 files changed')
   })

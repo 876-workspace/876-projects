@@ -44,5 +44,5 @@ export const executionsFailed = defineMetric({
   direction: 'down-is-good',
   permission: 'delivery.view',
   requires: REQUIRES,
-  inclusion: `Executions that finished in the period with status failed, killed, interrupted or quota-exhausted. A canceled Execution is not a failure. ${USER_SCOPE}`,
+  inclusion: `Executions that finished in the period with status failed or killed, or interrupted by a fault such as a lost process. A canceled Execution, one interrupted by a person and one out of quota are not failures. ${USER_SCOPE}`,
 })

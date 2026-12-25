@@ -1313,6 +1313,17 @@ import { issueClaimSchema } from './types/issue-claims.js'
 import { shippedStateSchema } from './types/shipped.js'
 
 export const issueSchema = z.object({
+  /** Closing writes: the sessions that keep running on the Issue's Runs. */
+  runningSessions: z
+    .array(
+      z.object({
+        executionId: z.string(),
+        runId: z.string(),
+        role: z.string().nullable(),
+        title: z.string().nullable(),
+      })
+    )
+    .optional(),
   scheduleWarning: z.literal('dependency-date-conflict').optional(),
   /** Status writes: the change went against dependency order; the open predecessors by type. */
   dependencyWarning: dependencyOrderWarningSchema.optional(),
@@ -5533,6 +5544,8 @@ export type CompleteRunInput = {
   finalizingExecutionId?: string
   taskResolutions?: z.infer<typeof finalTaskResolutionSchema>[]
   waivers?: z.infer<typeof finalizationWaiverSchema>[]
+  /** Complete although Briefs are unfinished, and record why. */
+  openBriefsReason?: string
 }
 export type HumanRunFinalizationInput = Omit<
   CompleteRunInput,
@@ -6194,6 +6207,8 @@ export const executionSchema = z.object({
   briefRevisionId: z.string().nullable().optional(),
   briefRevision: z.number().int().positive().nullable().optional(),
   parentExecutionId: z.string().nullable(),
+  /** On an independent orchestrator: the session that launched it. Not lineage. */
+  launchedByExecutionId: z.string().nullable().optional(),
   delegationDepth: z.number().int().nonnegative().default(0),
   harnessSessionId: z.string().nullable().default(null),
   nativeRef: z.string().nullable().optional(),

@@ -94,6 +94,13 @@ export type IssueEventRow = {
 }
 
 export type SerializedIssue = {
+  /** Closing writes: the sessions that keep running on the Issue's Runs. */
+  runningSessions?: {
+    executionId: string
+    runId: string
+    role: string | null
+    title: string | null
+  }[]
   scheduleWarning?: 'dependency-date-conflict'
   /** Status writes that went against dependency order: the open predecessors by type. */
   dependencyWarning?: DependencyOrderWarning

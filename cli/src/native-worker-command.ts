@@ -2,7 +2,7 @@ import { BRIEF_ENV, PARENT_SESSION_ENV } from '@876/projects/agent-lineage'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
 import {
-  buildWorkerPreamble,
+  buildLaunchPreamble,
   type WorkerPreambleParams,
 } from './daemon/launch/worker-prompt.js'
 import {
@@ -20,6 +20,7 @@ import {
 } from './daemon/launch-target.js'
 import { headlessInstallEnv, ROOT_SANDBOX_ENV } from './daemon/root-sandbox.js'
 import type { HostEnvironment } from './env.js'
+import { workerPromptInput } from './harnesses/worker-prompt-input.js'
 import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { findBinary } from './harnesses/shared.js'
 import {
@@ -47,6 +48,8 @@ export type NativeWorkerCommandInput = {
   brief: WorkerPreambleParams['brief']
   cwd: string
   continuationNote?: string | null
+  /** The launch's role; decides the instructions. */
+  role?: string | null
   parentExecutionId: string
   taskId: string
   /** What the caller asked for. */
@@ -120,7 +123,8 @@ export async function buildNativeWorkerCommand(
       access:
         access === 'standard' ? 'standard' : headlessAccessFor(route.harness),
     },
-    buildWorkerPreamble({
+    buildLaunchPreamble({
+      role: input.role,
       brief: input.brief,
       cwd: input.cwd,
       continuationNote: input.continuationNote,
@@ -140,6 +144,11 @@ export async function buildNativeWorkerCommand(
   const installEnvPairs = Object.entries(installEnv)
     .filter(([name]) => installKeys.has(name))
     .map(([name, value]) => `${name}=${quote(value)}`)
+  const workerCommand = await workerPromptInput(
+    command,
+    route.harness,
+    input.env.homeDir
+  )
   return [
     'env',
     ...[
@@ -150,6 +159,6 @@ export async function buildNativeWorkerCommand(
     `${BRIEF_ENV}=${quote(input.brief.id)}`,
     `${PARENT_SESSION_ENV}=${quote(input.parentExecutionId)}`,
     ...installEnvPairs,
-    ...command.map(quote),
+    ...workerCommand.map(quote),
   ].join(' ')
 }

@@ -65,13 +65,14 @@ Run `pnpm --filter @876/projects-mcp mcp` to build and serve, `typecheck` to che
 
 Set these variables in `mcp/.env` or in the MCP client definition:
 
-| Variable                   | Required | Purpose                                                                                                                       |
-| -------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `PROJECTS_API_URL`         | No       | HTTP origin of the `@876/projects-api` service. Defaults to `http://localhost:4030`.                                          |
-| `API_876_SECRET_KEY`       | Yes      | Service key exchanged at the Projects API for a Projects audience token.                                                      |
-| `PROJECTS_ORGANIZATION_ID` | Yes      | Organization ID (`org_...`) scoping all operations.                                                                           |
-| `PROJECTS_DEFAULT_USER_ID` | No       | Fallback user ID (`usr_...`) for issue, comment, and time entry creation.                                                     |
-| `PROJECTS_SCOPES`          | No       | Comma-separated scopes (e.g. `projects:read,projects:write`). Writes require `projects:write`; omit for full operator access. |
+| Variable                     | Required | Purpose                                                                                                                       |
+| ---------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `PROJECTS_API_URL`           | No       | HTTP origin of the `@876/projects-api` service. Defaults to `http://localhost:4030`.                                          |
+| `API_876_SECRET_KEY`         | Yes      | Service key exchanged at the Projects API for a Projects audience token.                                                      |
+| `PROJECTS_ORGANIZATION_ID`   | Yes      | Organization ID (`org_...`) scoping all operations.                                                                           |
+| `PROJECTS_DEFAULT_USER_ID`   | No       | Fallback user ID (`usr_...`) for issue, comment, and time entry creation.                                                     |
+| `PROJECTS_SCOPES`            | No       | Comma-separated scopes (e.g. `projects:read,projects:write`). Writes require `projects:write`; omit for full operator access. |
+| `PROJECTS_INTEGRATION_TOKEN` | No       | `<clientId>.<secret>` of an integration client with `webhooks:manage`. Required for the webhook operations.                   |
 
 Startup fails with exit code 1 if any required variable is missing. The target organization must already have a provisioned tenant (`POST /v1/tenants/ensure`).
 

@@ -231,16 +231,23 @@ describe('issue metric SQL', () => {
 })
 
 describe('execution metric SQL', () => {
-  it('counts failures that finished in the window and not canceled ones', () => {
+  it('counts what broke, not what was canceled, interrupted or out of quota (PROJ-351)', () => {
     const query = executionMetricSql({ ...base, window }).total
     expect(text(query)).toContain('e.finished_at >=')
-    expect(query.values).toContainEqual([
-      'failed',
-      'killed',
-      'interrupted',
-      'quota-exhausted',
-    ])
-    expect(JSON.stringify(query.values)).not.toContain('canceled')
+    expect(text(query)).toContain("e.status IN ('failed', 'killed')")
+    expect(text(query)).not.toContain('quota-exhausted')
+    const [stopped, broke] = query.values.filter(
+      (value): value is string =>
+        typeof value === 'string' && value.startsWith('^(')
+    )
+    // A stopped or quota-bound end never counts, whatever its status.
+    expect(new RegExp(stopped!).test('usage-limit: weekly')).toBe(true)
+    expect(new RegExp(stopped!).test('canceled')).toBe(true)
+    // An interrupted session counts only when its end reason names a fault.
+    expect(new RegExp(broke!).test('lost: no heartbeat')).toBe(true)
+    expect(new RegExp(broke!).test('Taken over by Execution agex_1')).toBe(
+      false
+    )
   })
 
   it('reads the project and user from the Run', () => {

@@ -340,9 +340,13 @@ export async function createDelegation(
   actorUserId?: string | null,
   createdByUserId = actorUserId
 ): Promise<ServiceResult<DelegationStatus>> {
+  const independent = body.independent === true
+  // An independent launch escapes its launcher, so a delegated worker token
+  // may not ask for one: only the person's own credentials, as for reparent.
   if (
     callerPrincipal &&
-    (callerPrincipal.executionId !== body.parentExecutionId ||
+    (independent ||
+      callerPrincipal.executionId !== body.parentExecutionId ||
       (body.role === 'orchestrator' && callerPrincipal.role !== 'orchestrator'))
   ) {
     return { data: null, error: getError('projects/forbidden') }
@@ -354,19 +358,21 @@ export async function createDelegation(
   }
   const tenantId = tenantResolution.data.id
 
-  const parent = await repository.retrieveExecution(
-    tenantId,
-    body.parentExecutionId
-  )
-  if (!parent) {
+  const parent = body.parentExecutionId
+    ? await repository.retrieveExecution(tenantId, body.parentExecutionId)
+    : null
+  if (!parent && (body.parentExecutionId || !independent)) {
     return {
       data: null,
       error: getError('projects/execution-parent-not-found'),
     }
   }
 
+  // The launcher of an independent one is recorded, not its parent: nothing
+  // about its Run, its end or its lineage applies to the launch.
+  const lineage = independent ? null : parent
   const sourceRef = body.clientRequestId
-    ? `delegation:${parent.id}:${body.clientRequestId}`
+    ? `delegation:${parent?.id ?? 'independent'}:${body.clientRequestId}`
     : null
   if (sourceRef) {
     const existing = await repository.findDelegationSnapshotBySourceRef(
@@ -374,7 +380,7 @@ export async function createDelegation(
       sourceRef
     )
     if (existing) {
-      if (existing.parentExecutionId !== parent.id) {
+      if (existing.parentExecutionId !== (lineage?.id ?? null)) {
         return {
           data: null,
           error: getError('projects/execution-source-conflict'),
@@ -385,12 +391,13 @@ export async function createDelegation(
   }
 
   if (
-    isTerminalExecutionStatus(parent.status) ||
-    parent.finishedAt != null ||
-    parent.sessionOutcome != null
+    lineage &&
+    (isTerminalExecutionStatus(lineage.status) ||
+      lineage.finishedAt != null ||
+      lineage.sessionOutcome != null)
   ) {
-    const endedStatus = parent.sessionOutcome ?? parent.status
-    const message = `Launcher session ${parent.id} has ended (${endedStatus}) and can no longer delegate. Start a new session before delegating.`
+    const endedStatus = lineage.sessionOutcome ?? lineage.status
+    const message = `Launcher session ${lineage.id} has ended (${endedStatus}) and can no longer delegate. Start a new session before delegating.`
     return {
       data: null,
       error: getError('projects/delegation-execution-terminal', {
@@ -408,6 +415,23 @@ export async function createDelegation(
     return { data: null, error: getError('projects/issue-not-found') }
   }
   let effectiveIssue = resolvedIssue
+
+  // An independent launch runs where its own work does, never on its
+  // launcher's Run, so finalizing that Run cannot touch it.
+  const launcherRun = async (): ReturnType<typeof resolveRun> => {
+    if (lineage) return resolveRun(tenantId, lineage.runId)
+    // TODO(guidance): refusal for an independent launch whose Brief and Issue give no Run.
+    const message =
+      'An independent launch needs a Brief or Issue with a Run of its own.'
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'briefId',
+        message,
+        description: message,
+      }),
+    }
+  }
 
   const timestamp = now()
   let targetRun: RunRow
@@ -440,15 +464,16 @@ export async function createDelegation(
     let brief = await repository.retrieveBrief(tenantId, body.briefId)
     const file = !brief ? importedBriefPath(body.briefId) : null
     if (file) {
-      const contextRun = await resolveRun(tenantId, body.runId ?? parent.runId)
-      if (contextRun.error !== null) return contextRun
-      const projectId = effectiveIssue?.projectId ?? contextRun.data.projectId
-      brief = await repository.findImportedBriefByPath(
-        tenantId,
-        projectId,
-        file.key,
-        file.planSourceRefs
-      )
+      const contextRunId = body.runId ?? parent?.runId
+      const contextRun = contextRunId
+        ? await resolveRun(tenantId, contextRunId)
+        : null
+      if (contextRun && contextRun.error !== null) return contextRun
+      const projectId = effectiveIssue?.projectId ?? contextRun?.data.projectId
+      if (projectId)
+        brief = await repository.findImportedBriefByPath(
+          tenantId, projectId, file.key, file.planSourceRefs
+        )
     }
     if (!brief) {
       return { data: null, error: getError('projects/brief-not-found') }
@@ -473,11 +498,12 @@ export async function createDelegation(
       const run = await resolveRun(tenantId, brief.runId)
       if (run.error !== null) return run
       if (
+        lineage &&
         brief.phaseId &&
         assertRunMutable(run.data) !== null &&
-        parent.runId !== brief.runId
+        lineage.runId !== brief.runId
       ) {
-        const parentRun = await resolveRun(tenantId, parent.runId)
+        const parentRun = await resolveRun(tenantId, lineage.runId)
         if (parentRun.error !== null) return parentRun
         targetRun = parentRun.data
       } else {
@@ -494,12 +520,12 @@ export async function createDelegation(
       if (issueRun) {
         targetRun = issueRun
       } else {
-        const run = await resolveRun(tenantId, parent.runId)
+        const run = await launcherRun()
         if (run.error !== null) return run
         targetRun = run.data
       }
     } else {
-      const run = await resolveRun(tenantId, parent.runId)
+      const run = await launcherRun()
       if (run.error !== null) return run
       targetRun = run.data
     }
@@ -530,7 +556,7 @@ export async function createDelegation(
       }
     }
 
-    const immutable = closedDelegationRunError(targetRun, parent.runId)
+    const immutable = closedDelegationRunError(targetRun, lineage?.runId)
     if (immutable !== null) return { data: null, error: immutable }
 
     const attempt = await prepareBriefAttempt(tenantId, brief, targetRun, {
@@ -546,7 +572,9 @@ export async function createDelegation(
     briefStepId = attempt.data.stepId
     briefScopePaths = brief.scopePaths
     briefDataLevel = (brief.dataLevel as DataLevel | null) ?? null
-    role = body.role ?? roleForBriefKind(brief.kind)
+    role = independent
+      ? 'orchestrator'
+      : (body.role ?? roleForBriefKind(brief.kind))
     if (attempt.data.moving) {
       placeBrief = { briefId: brief.id, updatedAt: timestamp }
     }
@@ -585,12 +613,12 @@ export async function createDelegation(
       if (issueRun) {
         targetRun = issueRun
       } else {
-        const run = await resolveRun(tenantId, parent.runId)
+        const run = await launcherRun()
         if (run.error !== null) return run
         targetRun = run.data
       }
     } else {
-      const run = await resolveRun(tenantId, parent.runId)
+      const run = await launcherRun()
       if (run.error !== null) return run
       let resolvedTargetRun = run.data
       if (issueRefsInTask(taskText).length > 0) {
@@ -614,7 +642,7 @@ export async function createDelegation(
       targetRun = resolvedTargetRun
     }
 
-    const immutable = closedDelegationRunError(targetRun, parent.runId)
+    const immutable = closedDelegationRunError(targetRun, lineage?.runId)
     if (immutable !== null) return { data: null, error: immutable }
 
     briefId = generateId('brief')
@@ -625,7 +653,7 @@ export async function createDelegation(
       titleIssue = ref ? await resolveIssue(tenantId, ref) : null
     }
     briefTitle = taskTitle || deriveTaskBriefTitle(taskText, titleIssue?.title)
-    role = body.role ?? 'implementer'
+    role = independent ? 'orchestrator' : (body.role ?? 'implementer')
     briefScopePaths = body.scopePaths ?? []
     briefDataLevel = body.dataLevel ?? null
     newBrief = {
@@ -638,7 +666,7 @@ export async function createDelegation(
       scopePaths: body.scopePaths ?? [],
       forbiddenPaths: body.forbiddenPaths ?? [],
       dataLevel: briefDataLevel,
-      authorExecutionId: parent.id,
+      authorExecutionId: parent?.id ?? null,
       issuedAt: timestamp,
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -651,7 +679,7 @@ export async function createDelegation(
     tenantId,
     targetRun.id,
     executionId,
-    parent.id
+    lineage?.id ?? null
   )
   if ('error' in ancestry) return { data: null, error: ancestry.error }
   const rules = delegationRulesFromPreferences(
@@ -666,9 +694,11 @@ export async function createDelegation(
   ) {
     return { data: null, error: getError('projects/execution-max-depth') }
   }
+  // Slot limits count an independent launch against its launcher, as any other.
   if (
+    parent &&
     (await repository.countOpenChildren(tenantId, parent.id)) >=
-    rules.maxConcurrentWorkers
+      rules.maxConcurrentWorkers
   ) {
     return {
       data: null,
@@ -811,9 +841,15 @@ export async function createDelegation(
         assignedIssueId: effectiveIssue?.id ?? targetRun.issueId,
         stepId: briefStepId,
         briefId,
-        parentExecutionId: parent.id,
+        parentExecutionId: lineage?.id ?? null,
+        launchedByExecutionId: independent ? (parent?.id ?? null) : null,
         delegationDepth: ancestry.depth,
-        sourceRef,
+        // A launch no session asked for is marked so it can read its own record.
+        sourceRef:
+          sourceRef ??
+          (independent && !parent
+            ? `delegation:independent:${executionId}`
+            : null),
         sessionTitle: briefTitle,
         continuationOfExecutionId,
         continuationNote: body.continuationNote ?? null,
@@ -875,7 +911,7 @@ export async function createDelegation(
           issueId: targetIssueId,
           runId: targetRun.id,
           executionId,
-          parentExecutionId: parent.id,
+          parentExecutionId: lineage?.id ?? null,
           harnessKey: attribution.harnessKey ?? requestedHarness,
           accountLabel: body.accountLabel ?? null,
           ownerUserId: actorUserId ?? null,
@@ -889,13 +925,14 @@ export async function createDelegation(
         })
         let rebindParentFrom: { runId: string; issueId: string } | null = null
         if (
-          !parent.parentExecutionId &&
-          !parent.briefId &&
-          parent.runId !== targetRun.id &&
+          lineage &&
+          !lineage.parentExecutionId &&
+          !lineage.briefId &&
+          lineage.runId !== targetRun.id &&
           typeof tx.run?.findFirst === 'function'
         ) {
           const parentRun = await tx.run.findFirst({
-            where: { tenantId, id: parent.runId },
+            where: { tenantId, id: lineage.runId },
             select: {
               id: true,
               issueId: true,
@@ -909,21 +946,21 @@ export async function createDelegation(
             }
           }
         }
-        if (rebindParentFrom && typeof tx.execution?.update === 'function') {
+        if (lineage && rebindParentFrom && typeof tx.execution?.update === 'function') {
           await tx.execution.update({
-            where: { id: parent.id },
+            where: { id: lineage.id },
             data: {
               runId: targetRun.id,
               assignedIssueId: null,
               updatedAt: timestamp,
             },
           })
-          const movedIds = [parent.id]
+          const movedIds = [lineage.id]
           if (typeof tx.execution?.findMany === 'function') {
             const openSubagents = await tx.execution.findMany({
               where: {
                 tenantId,
-                parentExecutionId: parent.id,
+                parentExecutionId: lineage.id,
                 runId: rebindParentFrom.runId,
                 briefId: null,
                 finishedAt: null,
@@ -988,9 +1025,9 @@ export async function createDelegation(
             projectId: claimedProjectId,
             issueId: targetIssueId,
             runId: targetRun.id,
-            executionId: parent.id,
+            executionId: lineage.id,
             parentExecutionId: null,
-            harnessKey: parent.harnessKey ?? null,
+            harnessKey: lineage.harnessKey ?? null,
             accountLabel: null,
             ownerUserId: actorUserId ?? null,
             ownerName: body.holderName ?? null,
@@ -1024,7 +1061,7 @@ export async function createDelegation(
         tenantId,
         sourceRef
       )
-      if (existing && existing.parentExecutionId === parent.id) {
+      if (existing && existing.parentExecutionId === (lineage?.id ?? null)) {
         return { data: toStatusFromSnapshot(existing), error: null }
       }
       return {
@@ -1049,7 +1086,7 @@ export async function createDelegation(
       organizationId,
       effectiveIssue ? [effectiveIssue.id] : [targetRun.issueId],
       'in-progress',
-      { type: 'agent', id: parent.id }
+      { type: 'agent', id: parent?.id ?? executionId }
     )
   }
 
@@ -1103,7 +1140,15 @@ export async function buildLaunchRecipe(
     tenant.data.id,
     input.executionId
   )
-  if (!snapshot || snapshot.parentExecutionId !== parentExecutionId)
+  // An independent launch has no parent: its launcher builds the recipe, or
+  // the launch itself when no session launched it.
+  const owner =
+    snapshot?.parentExecutionId ??
+    snapshot?.launchedByExecutionId ??
+    (snapshot?.sourceRef?.startsWith('delegation:independent:')
+      ? snapshot.id
+      : null)
+  if (!snapshot || owner !== parentExecutionId)
     return { data: null, error: getError('projects/execution-not-found') }
   if (
     snapshot.runtimeBinding?.runtimeStatus !== 'pending' ||

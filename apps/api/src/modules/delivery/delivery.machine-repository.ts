@@ -16,6 +16,7 @@ import { prisma } from '../../db/index.js'
 import { readSections } from '../../db/json-sections.js'
 import {
   endClosedRunExecutions,
+  endNeverStartedExecutions,
   endOrphanExecutions,
   mayEndExecutions,
 } from './delivery.execution-sweep.js'
@@ -459,6 +460,7 @@ export async function recordMachineHeartbeat(
     // Include this heartbeat's observations in the tenant-wide cleanup cycle.
     if (await mayEndExecutions(tx, tenantId, now)) {
       await endClosedRunExecutions(tx, tenantId, now)
+      await endNeverStartedExecutions(tx, tenantId, now)
       await endOrphanExecutions(tx, tenantId, now)
     }
     return updated

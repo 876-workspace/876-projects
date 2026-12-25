@@ -3,18 +3,19 @@ import { parseNativeRef } from '@876/projects/agent-lineage'
 import type { AgentSession, Brief } from '@876/projects'
 
 import { describeApiError } from '../api-error.js'
-import { buildDelegatedHarnessCommand, forwardCodexMcpEnv } from '../harnesses/command.js'
+import {
+  buildDelegatedHarnessCommand,
+  forwardCodexMcpEnv,
+} from '../harnesses/command.js'
+import { workerPromptInput } from '../harnesses/worker-prompt-input.js'
 import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import type { RexClient } from '../runtimes/rex-client.js'
 import type { RexLaunch } from '../runtimes/rex-runner.js'
 import { buildChildEnv } from './child-env.js'
 import type { DelegationApi } from './delegations.js'
 import { nonInteractiveGitEnv } from './git-env.js'
-import {
-  buildResumeMetadata,
-  type ResumeMetadata,
-} from './resume.js'
-import { buildWorkerPreamble } from './launch/worker-prompt.js'
+import { buildResumeMetadata, type ResumeMetadata } from './resume.js'
+import { buildLaunchPreamble } from './launch/worker-prompt.js'
 import { headlessInstallEnv } from './root-sandbox.js'
 
 export function resumeForSession(
@@ -115,7 +116,8 @@ export async function buildFreshLaunch(input: {
   if (briefResult.error) throw new Error(describeApiError(briefResult.error))
   if (!briefResult.data) throw new Error(`Brief ${briefId} was not found.`)
   const brief: Brief = briefResult.data
-  const harness = launchHarnessId(session.identity.harness.value ?? '') ?? 'codex'
+  const harness =
+    launchHarnessId(session.identity.harness.value ?? '') ?? 'codex'
   const command = buildDelegatedHarnessCommand(
     {
       taskId: session.id,
@@ -127,7 +129,13 @@ export async function buildFreshLaunch(input: {
       cwd,
       timeoutMs: undefined,
     },
-    buildWorkerPreamble({ brief, cwd, includeBriefBody: false, harness }),
+    buildLaunchPreamble({
+      role: session.identity.role,
+      brief,
+      cwd,
+      includeBriefBody: false,
+      harness,
+    }),
     { args: [] }
   )
   return await buildLaunch({
@@ -154,7 +162,17 @@ async function buildLaunch(input: {
   homeDir: string
   label: string
 }): Promise<RexLaunch> {
-  const { api, session, harness, cwd, command, briefId, baseEnv, homeDir, label } = input
+  const {
+    api,
+    session,
+    harness,
+    cwd,
+    command,
+    briefId,
+    baseEnv,
+    homeDir,
+    label,
+  } = input
   const parentExecutionId = session.parentId ?? undefined
   const token = await issueResumeToken(api, session.id, parentExecutionId)
   const injection: Record<string, string> = {
@@ -162,17 +180,24 @@ async function buildLaunch(input: {
     PROJECTS_DELEGATION_TOKEN: token,
     PROJECTS_RUN_ID: session.runId,
     ...(briefId ? { PROJECTS_BRIEF_ID: briefId } : {}),
-    ...(parentExecutionId ? { PROJECTS_PARENT_SESSION: parentExecutionId } : {}),
+    ...(parentExecutionId
+      ? { PROJECTS_PARENT_SESSION: parentExecutionId }
+      : {}),
     PROJECTS_ORGANIZATION_ID: api.organizationId,
     ...(api.baseUrl ? { PROJECTS_API_URL: api.baseUrl } : {}),
     ...(session.issueId ? { PROJECTS_ISSUE_ID: session.issueId } : {}),
     INIT_CWD: cwd,
   }
+  const forwardedCommand = forwardCodexMcpEnv(command, Object.keys(injection))
+  const launchHarness = launchHarnessId(harness)
   return {
     executionId: session.id,
     label,
     cwd,
-    command: forwardCodexMcpEnv(command, Object.keys(injection)),
+    command:
+      briefId && launchHarness
+        ? await workerPromptInput(forwardedCommand, launchHarness, homeDir)
+        : forwardedCommand,
     env: buildLaunchEnv(baseEnv, injection, harness),
     homeDir,
   }

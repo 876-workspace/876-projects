@@ -3099,6 +3099,7 @@ export async function handleRunsComplete(
       finalizingExecutionId: parsed.data.finalizingExecutionId,
       taskResolutions: parsed.data.taskResolutions,
       waivers: parsed.data.waivers,
+      openBriefsReason: parsed.data.openBriefsReason,
       cancelChildren: parsed.data.cancelChildren,
       supersededByRunId: parsed.data.supersededByRunId,
     }

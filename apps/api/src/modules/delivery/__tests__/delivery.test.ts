@@ -67,6 +67,7 @@ const {
     listRunsByIssue: vi.fn(),
     retrieveRunFinalization: vi.fn(),
     updateRun: vi.fn(),
+    reopenCompletedRun: vi.fn(),
     withRunCompletionWrite: vi.fn(),
     completeLockedRun: vi.fn(),
     withExecutionAcceptanceWrite: vi.fn(),
@@ -447,6 +448,27 @@ describe('Runs', () => {
     })
     expect(result.error?.code).toBe('projects/invalid-run-transition')
     expect(repository.updateRun).not.toHaveBeenCalled()
+  })
+  it('reopens a Run that completed with unfinished Briefs (PROJ-266)', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow({ status: 'completed' }))
+    repository.reopenCompletedRun.mockResolvedValueOnce(
+      runRow({ status: 'implementing' })
+    )
+    const result = await service.updateRun('org_1', 'imprun_1', {
+      status: 'implementing',
+    })
+    expect(result.data?.status).toBe('implementing')
+    expect(repository.reopenCompletedRun).toHaveBeenCalledWith(
+      expect.any(String),
+      'imprun_1',
+      expect.objectContaining({ executionId: null })
+    )
+
+    repository.reopenCompletedRun.mockResolvedValueOnce(null)
+    const finished = await service.updateRun('org_1', 'imprun_1', {
+      status: 'implementing',
+    })
+    expect(finished.error?.code).toBe('projects/run-immutable')
   })
   it.each(['completed', 'canceled', 'failed'])(
     'keeps %s runs immutable',
