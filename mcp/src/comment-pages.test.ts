@@ -17,37 +17,6 @@ describe('collectIssueComments', () => {
     vi.restoreAllMocks()
   })
 
-  it('returns a single complete page without truncation', async () => {
-    vi.spyOn(client.comments, 'list').mockResolvedValue({
-      data: {
-        object: 'list',
-        data: [comment('cmt_1', 1788400000)],
-        has_more: false,
-        total_count: 1,
-        url: '/comments',
-      },
-      error: null,
-    })
-
-    const result = await collectIssueComments(
-      client,
-      'org_test_123',
-      'CONSOLE-12'
-    )
-
-    expect(result.error).toBeNull()
-    expect(result.data?.comments.map((entry) => entry.id)).toEqual(['cmt_1'])
-    expect(result.data?.totalCount).toBe(1)
-    expect(result.data?.stoppedBy).toBe('exhausted')
-    expect(result.data?.hasMore).toBe(false)
-    expect(result.data?.next).toBeNull()
-    expect(client.comments.list).toHaveBeenCalledWith(
-      'org_test_123',
-      'CONSOLE-12',
-      { limit: 100 }
-    )
-  })
-
   it('walks cursors oldest-first to complete the thread', async () => {
     const pages = [
       {

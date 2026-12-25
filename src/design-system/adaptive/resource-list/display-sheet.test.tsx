@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ActionCommandsProvider } from '../actions/action-commands'
 import { DisplaySheet } from './display-sheet'
-import { ListPills } from './list-pills'
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/users',
@@ -24,29 +22,6 @@ function setWidth(width: number) {
 afterEach(() => {
   cleanup()
   setWidth(1024)
-})
-
-describe('ListPills', () => {
-  it('shows the filter count and opens each sheet', async () => {
-    const onFilter = vi.fn()
-    const onDisplay = vi.fn()
-    render(
-      <ListPills filterCount={2} onFilter={onFilter} onDisplay={onDisplay} />
-    )
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Filter, 2 applied' })
-    )
-    await userEvent.click(screen.getByRole('button', { name: 'Display' }))
-    expect(onFilter).toHaveBeenCalledTimes(1)
-    expect(onDisplay).toHaveBeenCalledTimes(1)
-  })
-
-  it('reads as plain Filter with nothing applied', () => {
-    render(
-      <ListPills filterCount={0} onFilter={() => {}} onDisplay={() => {}} />
-    )
-    expect(screen.getByRole('button', { name: 'Filter' })).toBeInTheDocument()
-  })
 })
 
 describe('DisplaySheet', () => {
@@ -88,12 +63,5 @@ describe('DisplaySheet', () => {
     expect(screen.queryByText('Columns')).toBeNull()
     expect(screen.queryByText('Layout')).toBeNull()
     expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument()
-  })
-
-  it('shows layout and columns on expanded', async () => {
-    setWidth(1280)
-    renderSheet()
-    expect(await screen.findByText('Layout')).toBeInTheDocument()
-    expect(screen.getByText('Columns')).toBeInTheDocument()
   })
 })

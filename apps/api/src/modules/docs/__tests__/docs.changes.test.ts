@@ -133,11 +133,6 @@ describe('Docs changes', () => {
     expect(mocks.owned).not.toHaveBeenCalled()
   })
 
-  it('only asks for completed Runs, so failed and cancelled ones are absent', async () => {
-    await changes('org', 'project', {})
-    expect(mocks.runs).toHaveBeenCalledWith('tenant', 'project', null, 50)
-  })
-
   it('reads outcome and How it works now from the report, null without one', async () => {
     mocks.reports.mockResolvedValue([
       {

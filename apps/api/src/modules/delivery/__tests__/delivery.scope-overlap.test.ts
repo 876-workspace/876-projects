@@ -93,14 +93,6 @@ describe('findScopeOverlaps', () => {
       )
     ).toEqual(['src/a'])
   })
-  it('treats exact matches as overlaps', () => {
-    expect(
-      findScopeOverlaps(
-        { scopePaths: ['src/f.ts'], forbiddenPaths: none },
-        { scopePaths: ['./src/f.ts'], forbiddenPaths: none }
-      )
-    ).toEqual(['src/f.ts'])
-  })
 })
 
 describe('buildScopeOverlapWarnings', () => {

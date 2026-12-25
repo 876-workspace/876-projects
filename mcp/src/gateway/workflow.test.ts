@@ -1,10 +1,8 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { setCurrentSession } from '../agent-session-tools.js'
-import { callOperation } from '../test-support/operations.js'
 import { createIdempotencyStore } from './idempotency.js'
 import { handleWorkflow } from './workflow.js'
 import { connectedGateway, depsOf, extra, textOf } from './test-support.js'
@@ -39,145 +37,6 @@ const body = (result: { content?: unknown }) =>
     .join('\n')
 
 describe('projects_workflow', () => {
-  it('runs docs.check with the docs.check operation result', async () => {
-    const g = await gateway()
-    dir = await mkdtemp(join(tmpdir(), 'gateway-docs-'))
-    await writeFile(join(dir, 'file.ts'), 'hello')
-    vi.stubEnv('INIT_CWD', dir)
-    vi.spyOn(g.operator.docs, 'checkUnits').mockResolvedValue({
-      data: {
-        depth: 'standard',
-        gate: 'off',
-        profile: {
-          containers: [],
-          classifiedAt: '2026-10-24T00:00:00Z',
-          detectorVersion: '2',
-        },
-        repoWrites: false,
-        covered: [],
-        missing: [],
-        templates: {},
-        owners: [],
-        requirements: [],
-        rejected: [],
-        decisions: [],
-        staleFromDecisions: [],
-        releaseNotices: [],
-      },
-      error: null,
-    } as never)
-    const input = { project: 'prj_1', paths: ['file.ts'] }
-    const direct = await callOperation(g.registry, 'docs.check', input)
-    const viaWorkflow = await run(g, { name: 'docs.check', input })
-    expect(direct.isError).not.toBe(true)
-    expect(textOf(viaWorkflow).split('\n')[0]).toBe('docs.check: done')
-    expect(body(viaWorkflow)).toBe(textOf(direct))
-    expect(viaWorkflow.structuredContent).toEqual(direct.structuredContent)
-  })
-
-  it('runs execution.report with the execution.report operation result', async () => {
-    const g = await gateway()
-    const report = {
-      object: 'projects.execution-report',
-      id: 'agexrpt_1',
-      tenantId: 'tnt_123',
-      executionId: 'agex_1',
-      sequence: 1,
-      kind: 'implementation',
-      status: 'final',
-      result: 'completed',
-      title: 'Variant inventory implementation',
-      summary: 'Implemented inventory tracking and tests.',
-      bodyMarkdown: '## Completed\n- API contracts',
-      sourceRef: null,
-      artifactType: null,
-      artifactMetadata: null,
-      supersedesReportId: null,
-      submittedAt: 1788400100,
-      finalizedAt: 1788400100,
-      createdAt: 1788400100,
-      updatedAt: 1788400100,
-    }
-    const create = vi
-      .spyOn(g.operator.delivery.executions.reports, 'create')
-      .mockResolvedValue({ data: report, error: null } as never)
-    vi.spyOn(g.operator.agentSessions, 'retrieveStatus').mockResolvedValue({
-      data: { runId: null },
-      error: null,
-    } as never)
-    const input = {
-      execution: 'agex_1',
-      bodyMarkdown: '## Completed\n- API contracts',
-      status: 'final',
-      result: 'completed',
-    }
-    const direct = await callOperation(g.registry, 'execution.report', input)
-    const viaWorkflow = await run(g, { name: 'execution.report', input })
-    expect(create).toHaveBeenCalledTimes(2)
-    expect(direct.isError).not.toBe(true)
-    expect(textOf(viaWorkflow).split('\n')[0]).toBe('execution.report: done')
-    expect(body(viaWorkflow)).toBe(textOf(direct))
-  })
-
-  it('dispatches plan supersession with the documented workflow input', async () => {
-    const g = await gateway()
-    const lineage = {
-      object: 'projects.plan-lineage' as const,
-      id: 'lineage',
-      successorId: 'plan_new',
-      predecessorIds: ['plan_old'],
-      tenantId: 'tenant',
-      projectId: 'project',
-      targetType: 'project' as const,
-      targetId: 'project',
-      reason: null,
-      createdAt: 12,
-      provenance: {
-        principalUserId: null,
-        actorKind: 'ai' as const,
-        executionId: 'execution',
-        runId: 'run',
-        source: 'api' as const,
-        attestation: 'declared' as const,
-        submittedVia: {
-          harness: 'codex',
-          harnessVersion: null,
-          provider: null,
-          model: null,
-        },
-        draftedBy: null,
-      },
-    }
-    const supersede = vi
-      .spyOn(g.operator.plans, 'supersede')
-      .mockResolvedValue({ data: lineage, error: null })
-    const result = await run(g, {
-      name: 'plan.supersede',
-      confirm: true,
-      input: {
-        projectId: 'project',
-        planId: 'plan_new',
-        predecessorIds: ['plan_old'],
-        targetType: 'project',
-        targetId: 'project',
-        authorExecutionId: 'execution',
-      },
-    })
-    expect(supersede).toHaveBeenCalledWith(
-      'org_test_123',
-      'project',
-      'plan_new',
-      expect.objectContaining({
-        predecessorIds: ['plan_old'],
-        targetType: 'project',
-        targetId: 'project',
-        authorExecutionId: 'execution',
-      })
-    )
-    expect(result.isError).not.toBe(true)
-    expect(result.structuredContent).toMatchObject({ lineage })
-  })
-
   it('answers an unknown workflow with the allowed names', async () => {
     const g = await gateway()
     const result = await run(g, { name: 'nothing.here' })

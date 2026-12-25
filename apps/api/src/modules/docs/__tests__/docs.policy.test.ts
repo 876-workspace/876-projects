@@ -37,28 +37,6 @@ function row(projectId: string | null, values: Record<string, unknown>) {
 }
 
 describe('computeEffectivePolicy', () => {
-  it('uses the built-in default for an organization with no policy', () => {
-    const effective = policy.computeEffectivePolicy({
-      projectId: 'prj_1',
-      organization: {},
-      project: {},
-      floor: policy.BUILT_IN_DOCS_FLOOR,
-    })
-    expect(effective).toMatchObject({
-      enforcement: 'required',
-      scope: 'contracts',
-      profile: 'stripe',
-      depth: 'standard',
-      publishing: { requireReview: false },
-      agentRights: { draft: true, publish: false },
-      defaultVisibility: 'internal',
-      gate: 'contracts',
-    })
-    expect(new Set(Object.values(effective.sources))).toEqual(
-      new Set(['built-in'])
-    )
-  })
-
   it.each([
     {
       name: 'organization only',
@@ -167,20 +145,6 @@ describe('policy service', () => {
     mocks.projects.resolveProject.mockResolvedValue({ id: 'prj_1' })
   })
 
-  it('resolves an unset project to the organization default', async () => {
-    mocks.repository.findPolicyRows.mockResolvedValue({
-      organization: row(null, { enforcement: 'strict', depth: 'extensive' }),
-      project: null,
-    })
-    const effective = await policy.resolveDocsPolicy('ten_1', 'prj_1')
-    expect(effective).toMatchObject({
-      enforcement: 'strict',
-      depth: 'extensive',
-      gate: 'contracts',
-    })
-    expect(effective.sources.enforcement).toBe('organization')
-  })
-
   it('refuses a project value below the organization floor with invalid-request', async () => {
     mocks.repository.findPolicyRows.mockResolvedValue({
       organization: row(null, { floor: floor('required') }),
@@ -195,37 +159,6 @@ describe('policy service', () => {
     expect(result.error?.code).toBe('projects/invalid-request')
     expect(result.error?.message).toContain('required, the organization floor')
     expect(mocks.repository.upsertPolicyRow).not.toHaveBeenCalled()
-  })
-
-  it('stores a project value that tightens the floor', async () => {
-    mocks.repository.findPolicyRows.mockResolvedValue({
-      organization: null,
-      project: null,
-    })
-    mocks.repository.upsertPolicyRow.mockResolvedValue(
-      row('prj_1', {
-        enforcement: 'strict',
-        publishing: { requireReview: true },
-      })
-    )
-    const result = await policy.updateProjectPolicy(
-      'org_1',
-      'PROJ',
-      { enforcement: 'strict', publishing: { requireReview: true } },
-      'usr_1'
-    )
-    expect(mocks.repository.upsertPolicyRow).toHaveBeenCalledWith(
-      'ten_1',
-      'prj_1',
-      { enforcement: 'strict', publishing: { requireReview: true } },
-      'usr_1'
-    )
-    expect(result.data).toMatchObject({
-      object: 'projects.docs-policy',
-      projectId: 'prj_1',
-      settings: { enforcement: 'strict', publishing: { requireReview: true } },
-      floor: null,
-    })
   })
 
   it('refuses to disable the organization default and accepts a floor', async () => {

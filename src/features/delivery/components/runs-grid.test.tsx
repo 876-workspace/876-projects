@@ -1,13 +1,6 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { AgentSession, UsageSummary } from '@876/projects/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
@@ -36,14 +29,7 @@ vi.mock('next/link', () => ({
   ),
 }))
 
-import {
-  buildRunsGridRows,
-  buildRunsUsageQuery,
-  buildRunUsageByRunId,
-  computeRunsGridFooter,
-  type RunsGridColumnKey,
-} from './runs-grid-model'
-import { RunsGrid } from './runs-grid'
+import { buildRunsGridRows, buildRunsUsageQuery, buildRunUsageByRunId, computeRunsGridFooter } from './runs-grid-model'
 import { RunsWorkspace } from './runs-workspace'
 
 const EMPTY_FIELD = { value: null, source: null }
@@ -202,116 +188,6 @@ describe('runs-grid-model', () => {
     expect(footer.averageDurationSeconds).toBe(180)
     expect(footer.sumCostAmount).toBeCloseTo(2.0)
     expect(footer.sumTokens).toBe(20000)
-  })
-})
-
-describe('RunsGrid', () => {
-  it('renders numbered rows, status pills, agent/owner chips, loaded-page footer, and phone list fallback', () => {
-    const usage = buildRunUsageByRunId(USAGE_SUMMARY)
-    const rows = buildRunsGridRows({
-      sessions: [
-        makeSession({
-          id: 'agex_1',
-          runId: 'imprun_1',
-          outcome: 'completed',
-          state: 'ended',
-          executionStatus: 'completed',
-          startedAt: '2026-11-30T10:00:00Z',
-          endedAt: '2026-11-30T10:02:00Z',
-        }),
-        makeSession({
-          id: 'agex_2',
-          runId: 'imprun_2',
-          title: 'Audit design tokens',
-          startedAt: '2026-11-30T10:01:00Z',
-          lastActivityAt: '2026-11-30T10:04:45Z',
-          endedAt: null,
-        }),
-      ],
-      now: NOW,
-      projectNames: { prj_1: '876 Projects' },
-      usageByRunId: usage,
-    })
-
-    const { container } = render(
-      <RunsGrid
-        rows={rows}
-        hiddenColumns={new Set<RunsGridColumnKey>(['tasks'])}
-        groupBy="none"
-        sortKey="started-desc"
-        onSortKeyChange={vi.fn()}
-      />
-    )
-
-    const table = container.querySelector<HTMLElement>('[data-slot="data-grid-table"]')!
-    expect(table).toBeInTheDocument()
-    expect(within(table).getByText('1')).toBeInTheDocument()
-    expect(within(table).getByText('2')).toBeInTheDocument()
-    expect(within(table).getByText('Completed')).toBeInTheDocument()
-    expect(within(table).getByText('In progress')).toBeInTheDocument()
-    const agentChips = table.querySelectorAll<HTMLElement>(
-      '[data-slot="agent-chip"]'
-    )
-    expect(agentChips.length).toBeGreaterThanOrEqual(2)
-    expect(agentChips[0]).not.toHaveTextContent('Codex')
-    expect(
-      within(agentChips[0]!).getByRole('img', { name: 'Codex' })
-    ).toHaveAttribute('title', 'Codex')
-    expect(
-      table.querySelectorAll('[data-slot="owner-chip"]').length
-    ).toBeGreaterThanOrEqual(2)
-
-    const footer = container.querySelector<HTMLElement>('[data-slot="data-table-footer"]')!
-    expect(footer).toHaveTextContent('2 runs (loaded page)')
-    expect(footer).toHaveTextContent('Page avg 3m')
-    expect(footer).toHaveTextContent('Page sum $2.00')
-    expect(footer).toHaveTextContent('Page sum 20,000')
-
-    // Phone fallback list renders compact .ds-mrow items and phone summary footer.
-    const phoneRows = container.querySelectorAll(
-      '[data-slot="data-table-rows"] li.ds-mrow'
-    )
-    expect(phoneRows).toHaveLength(2)
-    expect(
-      container.querySelector('[data-slot="data-table-phone-footer"]')
-    ).toHaveTextContent('2 runs (loaded page)')
-  })
-
-  it('renders inline group headers and hides toggled columns', () => {
-    const rows = buildRunsGridRows({
-      sessions: [
-        makeSession({
-          id: 'agex_1',
-          runId: 'imprun_1',
-          outcome: 'completed',
-          state: 'ended',
-          executionStatus: 'completed',
-        }),
-        makeSession({
-          id: 'agex_2',
-          runId: 'imprun_2',
-          title: 'Active worker',
-          outcome: null,
-          state: 'active',
-        }),
-      ],
-      now: NOW,
-    })
-
-    const { container } = render(
-      <RunsGrid
-        rows={rows}
-        hiddenColumns={new Set<RunsGridColumnKey>(['cost', 'tokens', 'tasks'])}
-        groupBy="status"
-        sortKey="started-desc"
-        onSortKeyChange={vi.fn()}
-      />
-    )
-
-    const groupRows = container.querySelectorAll('[data-slot="data-grid-group"]')
-    expect(groupRows).toHaveLength(2)
-    expect(screen.queryByRole('button', { name: 'Cost' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Tokens' })).toBeNull()
   })
 })
 

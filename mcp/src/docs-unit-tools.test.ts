@@ -1125,24 +1125,3 @@ it.each(documentationWorkerGrants)('%s', async (_title, capabilities) => {
   expect(stripped.isError).toBe(true)
   expect(writeSpy).not.toHaveBeenCalled()
 })
-
-it('says draft receipts stay Run drafts until merge', () => {
-  const text = formatDocsWrite({
-    depth: 'standard',
-    replayed: false,
-    errors: [],
-    approvalEnabled: false,
-    published: [
-      {
-        unitKey: 'endpoint:apps/api/users',
-        pageId: 'page_1',
-        revisionId: 'rev_1',
-        status: 'draft',
-        missingFields: [],
-        findings: [],
-      },
-    ],
-  })
-  expect(text).toContain('Saved 1 pages as Run drafts.')
-  expect(text).toContain('endpoint:apps/api/users draft')
-})

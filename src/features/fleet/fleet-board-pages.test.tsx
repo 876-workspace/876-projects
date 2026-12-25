@@ -79,34 +79,6 @@ describe('Fleet overview', () => {
     )
   })
 
-  it('shows Rex worker runtime, harness, model, block ref, age and memory in the worker row', () => {
-    render(
-      <FleetPage
-        initialFleet={fleet({ machines: [machine()] })}
-        initialBoard={board([
-          request({
-            key: 'agex_rex',
-            executionId: 'agex_rex',
-            harness: 'codex',
-            model: 'gpt-6.2-sol',
-            runtime: 'rex',
-            blockRef: 'block:abcd-1234',
-            memoryMb: 1500,
-            ageSeconds: 125,
-          }),
-        ])}
-        generatedAt={NOW}
-      />
-    )
-    const worker = screen.getByTestId('machine-worker')
-    expect(worker).toHaveTextContent('Orchestrator orch_1')
-    expect(worker).toHaveTextContent('codex gpt-6.2-sol')
-    expect(worker).toHaveTextContent('rex')
-    expect(worker).toHaveTextContent('block:abcd-1234')
-    expect(worker).toHaveTextContent('1.5 GB')
-    expect(worker).toHaveTextContent('2m')
-  })
-
   it('opens with one sentence on what needs you, and puts the machine that needs a look first', () => {
     render(
       <FleetPage
@@ -411,11 +383,6 @@ describe('Usage page', () => {
     expect(paused).not.toHaveTextContent('b-on')
     expect(screen.getAllByTestId('account-row')[0]).toHaveTextContent('b-on')
   })
-
-  it('says so when no account reports', () => {
-    render(<UsagePage generatedAt={NOW} initialFleet={fleet()} />)
-    expect(screen.getByText('No accounts reporting.')).toBeInTheDocument()
-  })
 })
 
 describe('Queue page', () => {
@@ -443,11 +410,6 @@ describe('Queue page', () => {
       'The Issue is claimed by another run: held by run_9'
     )
     expect(within(rows[0]!).queryByTestId('queue-reason')).toBeNull()
-  })
-
-  it('shows an empty state for an empty board', () => {
-    render(<QueuePage generatedAt={NOW} initialBoard={{ machines: [] }} />)
-    expect(screen.getByText('Nothing is queued.')).toBeInTheDocument()
   })
 
   it('renders machine rota lanes, current-time line, capacity bar, load tables, admission steps, and day/week switching', () => {

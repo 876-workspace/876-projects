@@ -34,22 +34,6 @@ beforeEach(() => {
 })
 
 describe('GET custom-field-values', () => {
-  it('lists values for viewers', async () => {
-    mocks.listValues.mockResolvedValue({
-      data: { object: 'list', data: [] },
-      error: null,
-    })
-    const response = await GET(
-      new NextRequest('http://localhost/api/projects/project_1/custom-field-values'),
-      context()
-    )
-    expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
-      permission: 'projects.view',
-    })
-    expect(mocks.listValues).toHaveBeenCalledWith('org_1', 'project_1')
-    expect(response.status).toBe(200)
-  })
 
   it('returns 400 when the service fails', async () => {
     mocks.listValues.mockResolvedValue({

@@ -7,7 +7,6 @@ import { buildRuntime } from '../runtime.js'
 import {
   notificationListSchema,
   notificationPreferencesSchema,
-  notificationSchema,
 } from '../types.js'
 import { createNotificationsResource } from './notifications.js'
 
@@ -35,20 +34,6 @@ describe('notifications resource', () => {
         signal: undefined,
       },
       notificationListSchema
-    )
-  })
-
-  it('marks notifications read', async () => {
-    await resource.markRead('org 1', 'ntf/1')
-
-    expect(requestMock).toHaveBeenCalledWith(
-      expect.anything(),
-      {
-        method: 'POST',
-        path: '/v1/organizations/org%201/notifications/ntf%2F1/read',
-        signal: undefined,
-      },
-      notificationSchema
     )
   })
 

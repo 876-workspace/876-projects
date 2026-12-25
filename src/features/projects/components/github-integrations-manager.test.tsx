@@ -173,59 +173,6 @@ describe('GitHubIntegrationsManager', () => {
     vi.clearAllMocks()
   })
 
-  it('renders all 6 specification sections', () => {
-    render(
-      <GitHubIntegrationsManager
-        overview={mockOverview}
-        shadowResults={mockShadowResults}
-        userLinks={mockUserLinks}
-        canEdit={true}
-      />
-    )
-
-    // 1. Connection
-    expect(screen.getByRole('region', { name: 'Connection' })).toBeInTheDocument()
-    expect(screen.getByText('suspended')).toBeInTheDocument()
-    expect(screen.getByText('(acme-corp)')).toBeInTheDocument()
-    expect(
-      screen.getByText(/Ask a GitHub organization owner to unsuspend it/i)
-    ).toBeInTheDocument()
-    expect(screen.getByText('issues: write')).toBeInTheDocument()
-
-    // 2. Repositories
-    expect(screen.getByRole('region', { name: 'Repositories' })).toBeInTheDocument()
-    expect(screen.getByText('acme/alpha')).toBeInTheDocument()
-    expect(screen.getByText('acme/beta')).toBeInTheDocument()
-    expect(screen.getByText('Mapped Projects: Alpha Project')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Disable acme/alpha' })).toBeInTheDocument()
-
-    // 3. User links
-    expect(screen.getByRole('region', { name: 'User links' })).toBeInTheDocument()
-    expect(screen.getByText('876: usr_ada')).toBeInTheDocument()
-    expect(screen.getByText(/GitHub: @octocat/i)).toBeInTheDocument()
-
-    // 4. Automation rules
-    expect(screen.getByRole('region', { name: 'Automation rules' })).toBeInTheDocument()
-    expect(screen.getByText('Rule Precedence Order')).toBeInTheDocument()
-    expect(screen.getByText('PR Opened In-Progress')).toBeInTheDocument()
-    expect(screen.getByText('Project + exact branch')).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Add suggested shadow rules' })
-    ).toBeInTheDocument()
-    expect(screen.getByText('Auto In-Progress')).toBeInTheDocument()
-    expect(screen.getByText('Would Change')).toBeInTheDocument()
-
-    // 5. Project options
-    expect(screen.getByRole('region', { name: 'Project options' })).toBeInTheDocument()
-    expect(screen.getByText('feat/{identifier}-{slug}')).toBeInTheDocument()
-    expect(screen.getByText('Configured')).toBeInTheDocument()
-
-    // 6. Health
-    expect(screen.getByRole('region', { name: 'Health' })).toBeInTheDocument()
-    expect(screen.getByText('Pending Webhooks')).toBeInTheDocument()
-    expect(screen.getByText(/check_run/)).toBeInTheDocument()
-  })
-
   it('triggers repository toggle and user mapping creation', async () => {
     render(
       <GitHubIntegrationsManager

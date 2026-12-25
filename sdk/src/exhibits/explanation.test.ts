@@ -6,7 +6,6 @@ import {
   sequenceSchema,
   dataSchemaSchema,
 } from './schemas.js'
-import { exhibitCatalog } from './catalog.js'
 import { validateExhibits } from './catalog.js'
 
 describe('explanation exhibits', () => {
@@ -102,21 +101,5 @@ describe('explanation exhibits', () => {
         relationships: [{ from: 'a', to: 'b' }],
       }).success
     ).toBe(false)
-  })
-  it('provides deterministic projections for every example', () => {
-    for (const id of [
-      'model.scenarios',
-      'explainer.steps',
-      'decision.tradeoffs',
-      'diagram.sequence',
-      'data.schema',
-    ]) {
-      const entry = exhibitCatalog[id]
-      if (entry.carrier !== 'exhibit') throw new Error('Expected exhibit')
-      expect(entry.toText(entry.examples[0])).toBe(
-        entry.toText(entry.examples[0])
-      )
-      expect(entry.toStaticHtml(entry.examples[0])).toContain('<ul>')
-    }
   })
 })

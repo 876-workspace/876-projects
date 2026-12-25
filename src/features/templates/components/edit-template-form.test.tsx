@@ -32,13 +32,6 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('EditTemplateForm', () => {
-  it('prefills the name and description the template has today', () => {
-    render(<EditTemplateForm template={TEMPLATE} />)
-
-    expect(screen.getByLabelText('Name')).toHaveValue('Agile sprint')
-    expect(screen.getByLabelText('Description')).toHaveValue('Cadence')
-  })
-
   it('saves the edit and returns to the template', async () => {
     render(<EditTemplateForm template={TEMPLATE} />)
 

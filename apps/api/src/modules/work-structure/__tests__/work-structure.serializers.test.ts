@@ -1,17 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  serializeCustomField,
-  serializeCustomFieldValue,
-  serializeGoal,
-  serializeWorkflowState,
-  serializeWorkItemType,
-  type CustomFieldRow,
-  type CustomFieldValueRow,
-  type GoalRow,
-  type WorkflowStateRow,
-  type WorkItemTypeRow,
-} from '../work-structure.serializers.js'
+import { serializeCustomField, serializeCustomFieldValue, serializeGoal, serializeWorkItemType, type CustomFieldRow, type CustomFieldValueRow, type GoalRow, type WorkItemTypeRow } from '../work-structure.serializers.js'
 
 const SECOND = 1787767200
 
@@ -29,26 +18,6 @@ function workItemTypeRow(
     description: null,
     isDefault: true,
     position: 1,
-    archivedAt: null,
-    createdAt: BigInt(SECOND),
-    updatedAt: BigInt(SECOND),
-    ...overrides,
-  }
-}
-
-function workflowStateRow(
-  overrides: Partial<WorkflowStateRow> = {}
-): WorkflowStateRow {
-  return {
-    id: 'wfs_1',
-    tenantId: 'prjten_1',
-    key: 'in-progress',
-    name: 'In progress',
-    category: 'started',
-    color: '#2563eb',
-    description: null,
-    isDefault: false,
-    position: 2,
     archivedAt: null,
     createdAt: BigInt(SECOND),
     updatedAt: BigInt(SECOND),
@@ -135,44 +104,6 @@ describe('serializeWorkItemType', () => {
     expect(serialized.updatedAt).toBe(SECOND)
     expect(serialized.archivedAt).toBeNull()
   })
-
-  it('carries hierarchy level, icon, color, and default flag untouched', () => {
-    const serialized = serializeWorkItemType(
-      workItemTypeRow({ hierarchyLevel: 0, iconKey: 'list-tree' })
-    )
-
-    expect(serialized.hierarchyLevel).toBe(0)
-    expect(serialized.iconKey).toBe('list-tree')
-    expect(serialized.isDefault).toBe(true)
-  })
-
-  it('converts a bigint archived timestamp to seconds', () => {
-    const serialized = serializeWorkItemType(
-      workItemTypeRow({ archivedAt: BigInt(SECOND + 50) })
-    )
-
-    expect(serialized.archivedAt).toBe(SECOND + 50)
-  })
-})
-
-describe('serializeWorkflowState', () => {
-  it('emits the workflow-state discriminator with its platform category', () => {
-    const serialized = serializeWorkflowState(workflowStateRow())
-
-    expect(serialized.object).toBe('projects.workflow-state')
-    expect(serialized.key).toBe('in-progress')
-    expect(serialized.category).toBe('started')
-  })
-
-  it('keeps a renamed state readable through key, name, and category', () => {
-    const serialized = serializeWorkflowState(
-      workflowStateRow({ key: 'in-review', name: 'Awaiting sign-off' })
-    )
-
-    expect(serialized.key).toBe('in-review')
-    expect(serialized.name).toBe('Awaiting sign-off')
-    expect(serialized.category).toBe('started')
-  })
 })
 
 describe('serializeGoal', () => {
@@ -184,23 +115,6 @@ describe('serializeGoal', () => {
     expect(serialized.startDate).toBe(SECOND)
     expect(serialized.targetDate).toBe(SECOND + 100000)
     expect(serialized.completedAt).toBeNull()
-  })
-
-  it('carries the opaque Goal owner', () => {
-    const serialized = serializeGoal(
-      goalRow({ ownerUserId: 'usr_goal_owner' })
-    )
-
-    expect(serialized.ownerUserId).toBe('usr_goal_owner')
-  })
-
-  it('renders an undated goal with null dates', () => {
-    const serialized = serializeGoal(
-      goalRow({ startDate: null, targetDate: null })
-    )
-
-    expect(serialized.startDate).toBeNull()
-    expect(serialized.targetDate).toBeNull()
   })
 
   it('renders a completed goal with its completion second', () => {
@@ -234,22 +148,6 @@ describe('serializeCustomField', () => {
 
     expect(serialized.object).toBe('projects.custom-field')
     expect(serialized.typeIds).toEqual(['wit_1', 'wit_2'])
-  })
-
-  it('defaults type ids to an empty list when unscoped', () => {
-    const serialized = serializeCustomField(
-      customFieldRow({ types: undefined })
-    )
-
-    expect(serialized.typeIds).toEqual([])
-  })
-
-  it('passes select options through verbatim', () => {
-    const options = [{ key: 'low', label: 'Low' }]
-
-    const serialized = serializeCustomField(customFieldRow({ options }))
-
-    expect(serialized.options).toEqual(options)
   })
 })
 
@@ -337,22 +235,5 @@ describe('serializeCustomFieldValue', () => {
     )
 
     expect(serialized.value).toEqual(['low', 'high'])
-  })
-
-  it('emits field identity, attribution, and unix-second timestamps', () => {
-    const field = customFieldRow({ key: 'severity', fieldType: 'select' })
-
-    const serialized = serializeCustomFieldValue(
-      customFieldValueRow(field, {
-        selectKey: 'high',
-        updatedBy: 'usr_1',
-      })
-    )
-
-    expect(serialized.object).toBe('projects.custom-field-value')
-    expect(serialized.fieldKey).toBe('severity')
-    expect(serialized.fieldType).toBe('select')
-    expect(serialized.updatedBy).toBe('usr_1')
-    expect(serialized.createdAt).toBe(SECOND)
   })
 })

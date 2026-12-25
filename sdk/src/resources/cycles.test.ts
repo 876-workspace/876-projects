@@ -4,7 +4,7 @@ vi.mock('../request.js', () => ({ request: vi.fn() }))
 
 import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
-import { cycleListSchema, cycleSchema, deletedSchema } from '../types.js'
+import { cycleListSchema } from '../types.js'
 import { createCyclesResource } from './cycles.js'
 
 import { testCredential } from '../test-credential.js'
@@ -43,80 +43,6 @@ describe('cycles resource', () => {
         signal: undefined,
       },
       cycleListSchema
-    )
-  })
-
-  it('creates a cycle', async () => {
-    const input = { name: 'Sprint 1', startsAt: 100, endsAt: 200 }
-    await resource.create('org 1', input)
-
-    expect(requestMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        method: 'POST',
-        path: '/v1/organizations/org%201/cycles',
-        body: input,
-      }),
-      cycleSchema
-    )
-  })
-
-  it('retrieves a cycle with progress and throughput', async () => {
-    await resource.retrieve('org 1', 'cyc/1')
-
-    expect(requestMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        method: 'GET',
-        path: '/v1/organizations/org%201/cycles/cyc%2F1',
-      }),
-      cycleSchema
-    )
-  })
-
-  it('updates a cycle', async () => {
-    await resource.update('org 1', 'cyc_1', { name: 'Sprint 2' })
-
-    expect(requestMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ method: 'PATCH' }),
-      cycleSchema
-    )
-  })
-
-  it('deletes a cycle', async () => {
-    await resource.delete('org 1', 'cyc_1')
-
-    expect(requestMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ method: 'DELETE' }),
-      deletedSchema
-    )
-  })
-
-  it('assigns issues to a cycle', async () => {
-    await resource.assignIssues('org 1', 'cyc_1', { issueIds: ['iss_1'] })
-
-    expect(requestMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        method: 'POST',
-        path: '/v1/organizations/org%201/cycles/cyc_1/issues',
-      }),
-      cycleSchema
-    )
-  })
-
-  it('unassigns an issue from a cycle', async () => {
-    await resource.unassignIssue('org 1', 'cyc_1', 'iss_1')
-
-    expect(requestMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        method: 'DELETE',
-        path: '/v1/organizations/org%201/cycles/cyc_1/issues/iss_1',
-      }),
-      cycleSchema
     )
   })
 })

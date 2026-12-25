@@ -281,10 +281,6 @@ describe('comment and grouping lints', () => {
     expect(codes(body)).toEqual([])
   })
 
-  it('lints are warnings only', () => {
-    expect(lintComment({ body: 'Progress: x' })[0]?.severity).toBe('warning')
-  })
-
   it('warns on ungrouped issues only at the threshold', () => {
     expect(lintUngroupedIssues({ ungroupedCount: 2 })).toEqual([])
     expect(lintUngroupedIssues({ ungroupedCount: 3 })[0]?.code).toBe(

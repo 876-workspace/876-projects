@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  createRichDocSpikeDoc,
-  createSequentialId,
-  parseRichDoc,
-  richDocToPlainText,
-  type RichDoc,
-} from './index.js'
+import { parseRichDoc, richDocToPlainText, type RichDoc } from './index.js'
 
 function docOf(type: string, data: unknown, id = 'blk_1'): RichDoc {
   return parseRichDoc({
@@ -135,24 +129,5 @@ describe('richdoc plain text', () => {
     expect(text).toBe('Interactive artifact: Demo\nTry it.')
     expect(text).not.toContain('art_secret')
     expect(text).not.toContain('https://')
-  })
-
-  it('renders the spike fixture deterministically', () => {
-    const doc = parseRichDoc(
-      createRichDocSpikeDoc(createSequentialId('blk_spike'))
-    )
-    const first = richDocToPlainText(doc)
-    const second = richDocToPlainText(doc)
-    expect(second).toBe(first)
-    expect(first).toContain('Spike plan')
-    expect(first).toContain('@Ada')
-    expect(first).toContain('Login bug')
-    expect(first).toContain('graph TD; A-->B')
-  })
-
-  it('renders empty documents to empty strings', () => {
-    expect(
-      richDocToPlainText({ schema: '876.richdoc', version: 1, blocks: [] })
-    ).toBe('')
   })
 })

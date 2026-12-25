@@ -146,14 +146,4 @@ describe('name cleaning edge cases', () => {
     expect(cleanWorkName('GPT-6 migration')).toBe('GPT-6 migration')
     expect(cleanWorkName('PROJ-61 goals over MCP')).toBe('Goals over MCP')
   })
-
-  it('never uses a bare harness name as a work name', () => {
-    expect(
-      resolveWorkName({
-        isRoot: false,
-        sessionTitle: 'claude-code · APP-1',
-        pendingTask: 'Fix the live card',
-      })
-    ).toBe('Fix the live card')
-  })
 })

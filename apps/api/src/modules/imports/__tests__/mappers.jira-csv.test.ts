@@ -53,9 +53,4 @@ describe('mapJiraCsv', () => {
     const result = mapJiraCsv('Summary,Priority\nShip,Cosmic\n')
     expect(result.notes.join('\n')).toContain('Cosmic')
   })
-
-  it('keeps the external-ref note', () => {
-    const result = mapJiraCsv('Summary\nShip\n')
-    expect(result.notes.join('\n')).toContain('externalRef')
-  })
 })

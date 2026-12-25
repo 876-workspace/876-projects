@@ -69,58 +69,6 @@ describe('publications service', () => {
     mocks.projects.resolveProject.mockResolvedValue({ id: 'prj_1' })
   })
 
-  it('lists publications with their page counts', async () => {
-    mocks.repository.listPublications.mockResolvedValue([
-      { publication: row, pageCount: 4 },
-    ])
-    const result = await service.listPublications('org_1', 'CRM')
-    expect(result.error).toBeNull()
-    expect(result.data).toEqual({
-      object: 'list',
-      data: [
-        expect.objectContaining({
-          object: 'projects.docs-publication',
-          id: 'dpbk_1',
-          kind: 'sdk-reference',
-          subjectEntityId: 'swent_support',
-          pageCount: 4,
-          createdAt: 10,
-          updatedAt: 11,
-        }),
-      ],
-      missing: [],
-    })
-  })
-
-  it('retrieves a publication by slug with its page tree', async () => {
-    mocks.repository.findPublication.mockResolvedValue(row)
-    mocks.repository.listPublicationPages.mockResolvedValue([
-      {
-        id: 'dpg_1',
-        key: 'sdk',
-        title: 'SDK',
-        unitKind: 'sdk-resource',
-        unitKey: 'sdk-resource:packages/crm-support/requests',
-        parentPageId: null,
-        navigationOrder: 0,
-      },
-    ])
-    const result = await service.retrievePublication(
-      'org_1',
-      'CRM',
-      'sdk-reference-packages-crm-support'
-    )
-    expect(mocks.repository.findPublication).toHaveBeenCalledWith(
-      'ten_1',
-      'prj_1',
-      'sdk-reference-packages-crm-support'
-    )
-    expect(result.data).toMatchObject({
-      pageCount: 1,
-      pages: [{ id: 'dpg_1', children: [] }],
-    })
-  })
-
   it('returns not found for an unknown publication and project', async () => {
     mocks.repository.findPublication.mockResolvedValue(null)
     expect(

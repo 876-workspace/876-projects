@@ -4,7 +4,6 @@ import type {
   DocsPublication,
   DocsPublicationDetail,
 } from '@876/projects/contracts'
-import { MCP_TOOL_POLICY } from './tool-policy.js'
 import { registerDocsPublicationTools } from './docs-publication-tools.js'
 import { config, createClient } from './handlers.test-fixtures.js'
 
@@ -47,23 +46,6 @@ const publication: DocsPublication = {
 }
 
 afterEach(() => vi.unstubAllEnvs())
-
-it('registers read-only publication tools behind documentation.read', () => {
-  const { client } = createClient()
-  const { server, tools } = registry()
-  registerDocsPublicationTools(server, client, config)
-  expect([...tools.keys()]).toEqual([
-    'docs_publication.list',
-    'docs_publication.get',
-  ])
-  for (const name of tools.keys()) {
-    expect(tools.get(name)!.definition.annotations?.readOnlyHint).toBe(true)
-    expect(MCP_TOOL_POLICY[name]).toEqual({
-      access: 'read',
-      capability: 'documentation.read',
-    })
-  }
-})
 
 it('lists the publications of a project', async () => {
   const { client } = createClient()

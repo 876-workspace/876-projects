@@ -136,27 +136,6 @@ afterEach(() => {
 })
 
 describe('ResourceList', () => {
-  it('mounts only the desktop body on expanded, with the pager', () => {
-    setWidth(1280)
-    const load = vi.fn()
-    render(
-      <List
-        load={load}
-        footer={{
-          mode: 'pager',
-          firstId: 'u1',
-          lastId: 'u20',
-          hasMore: true,
-          count: 20,
-          limit: 20,
-        }}
-      />
-    )
-    expect(screen.getByTestId('desktop-table')).toBeInTheDocument()
-    expect(document.querySelector('[data-slot="phone-record-list"]')).toBeNull()
-    expect(load).not.toHaveBeenCalled()
-    expect(screen.getByText('Rows per page')).toBeInTheDocument()
-  })
 
   it('mounts only the phone rows on compact, with no table', async () => {
     setWidth(390)

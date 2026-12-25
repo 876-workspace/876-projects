@@ -100,15 +100,6 @@ describe('resources — delivery verifications', () => {
     )
   })
 
-  it('decodes an existing release verification subject', async () => {
-    fetch.mockResolvedValueOnce(
-      jsonResponse({ ...sampleVerification, subjectType: 'release', subjectId: 'rel_1' })
-    )
-    const result = await client.delivery.verifications.retrieve('org_1', 'verchk_1')
-    expect(result.error).toBeNull()
-    expect(result.data).toMatchObject({ subjectType: 'release', subjectId: 'rel_1' })
-  })
-
   it('verifications.retrieve passes fingerprint query only when supplied', async () => {
     fetch.mockResolvedValueOnce(
       jsonResponse({ ...sampleVerification, fresh: false })

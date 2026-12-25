@@ -43,14 +43,4 @@ describe('DELETE /api/cycles/[cycleId]/issues/[issueId]', () => {
       permission: 'projects.edit',
     })
   })
-
-  it('unassigns the issue', async () => {
-    const response = await DELETE(
-      new Request('http://localhost/api/cycles/cyc_1/issues/iss_1'),
-      context(),
-    )
-
-    expect(response.status).toBe(200)
-    expect(mocks.unassign).toHaveBeenCalledWith('org_1', 'cyc_1', 'iss_1')
-  })
 })

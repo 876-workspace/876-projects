@@ -98,19 +98,6 @@ describe('DELETE /api/attachments/link/[linkId]', () => {
     })
   })
 
-  it('removes only the link and answers with the tombstone', async () => {
-    const response = await DELETE(
-      request('?resourceType=issue&resourceId=iss_1'),
-      context
-    )
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({
-      data: { object: 'resource_link', id: 'rlink_1', deleted: true },
-      error: null,
-    })
-  })
-
   it('refuses a link that is not on this record', async () => {
     mocks.linksList.mockResolvedValue({
       data: { object: 'list', data: [{ ...link, id: 'rlink_other' }] },

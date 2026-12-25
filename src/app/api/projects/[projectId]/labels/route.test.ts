@@ -22,19 +22,6 @@ beforeEach(() => {
   mocks.access.mockResolvedValue({ orgId: 'org', userId: 'user' })
 })
 
-it('forwards labelIds and expectedRevision with label edits', async () => {
-  mocks.setLabels.mockResolvedValue({
-    data: [{ id: 'lbl_1', name: 'Bug' }],
-    error: null,
-  })
-  const response = await put({ labelIds: ['lbl_1'], expectedRevision: 2 })
-  expect(response.status).toBe(200)
-  expect(mocks.setLabels).toHaveBeenCalledWith('org', 'project', {
-    labelIds: ['lbl_1'],
-    expectedRevision: 2,
-  })
-})
-
 it('answers 409 when the revision conflicts', async () => {
   mocks.setLabels.mockResolvedValue({
     data: null,

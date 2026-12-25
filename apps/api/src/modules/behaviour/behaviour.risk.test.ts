@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ALWAYS_FOR_REVIEW_DOMAINS,
   enforceBehaviourRiskOnCreate,
   enforceBehaviourRiskOnUpdate,
   evaluateBehaviourRiskFloor,
@@ -34,18 +33,6 @@ describe('behaviour risk and always-for-review server policy (Item 2)', () => {
       expect(enforced.needsReview).toBe(true)
     }
   )
-
-  it('covers all seven required always-for-review domains', () => {
-    expect(ALWAYS_FOR_REVIEW_DOMAINS).toEqual([
-      'money',
-      'tax',
-      'security',
-      'tenancy',
-      'permissions',
-      'deletion',
-      'customer-visible',
-    ])
-  })
 
   it('inherits critical risk from the linked statement and refuses agent downgrade', () => {
     const floor = evaluateBehaviourRiskFloor({

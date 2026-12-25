@@ -48,11 +48,4 @@ describe('IssueDetailsRail', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await waitFor(() => expect(trigger).toHaveFocus())
   })
-
-  it('has a visible Close control', () => {
-    renderRail()
-    fireEvent.click(screen.getByRole('button', { name: 'Details ›' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  })
 })

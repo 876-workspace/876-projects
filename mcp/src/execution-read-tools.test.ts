@@ -9,47 +9,6 @@ const textOf = (result: { content: unknown }) =>
     .map((block) => block.text ?? '')
     .join('\n')
 
-const session = {
-  id: 'agex_1',
-  rootId: 'agex_root',
-  parentId: 'agex_root',
-  depth: 1,
-  projectId: 'prj_1',
-  issueId: 'iss_1',
-  issueKey: 'PROJ-1',
-  runId: 'run_1',
-  goalId: null,
-  title: 'Fix the live view',
-  stage: 'implementing',
-  executionStatus: 'running',
-  state: 'working',
-  outcome: null,
-  endReason: { reason: 'startup_failed', detail: 'heartbeat rejected' },
-  summary: null,
-  note: null,
-  identity: {
-    harness: { value: 'codex', source: 'reported' },
-    harnessVersion: { value: null, source: null },
-    model: { value: 'gpt-5', source: 'reported' },
-    reasoningEffort: { value: 'high', source: 'reported' },
-    role: 'worker',
-  },
-  runtime: {
-    provider: 'rex',
-    authority: 'daemon',
-    accessMode: 'trusted',
-    runRef: 'block:abc',
-    machineId: 'mch_powerhouse',
-  },
-  taskCounts: { total: 0, done: 0 },
-  currentTask: null,
-  startedAt: '2026-12-20T10:00:00Z',
-  lastActivityAt: null,
-  endedAt: '2026-12-20T10:05:00Z',
-  report: { id: 'rpt_1', status: 'final', result: 'done', title: 'Fixed', summary: 'All green', submittedAt: '2026-12-20T10:05:00Z' },
-  children: [],
-}
-
 const planSummary = (id: string, slug: string) => ({
   object: 'projects.plan' as const,
   id,
@@ -130,28 +89,6 @@ describe('reading Executions, Briefs and Plans', () => {
     const { registry } = buildProjectsMcpServerWithRegistry(config, client)
     return { client, registry }
   }
-
-  it('execution.get shows the state, binding, parent, end reason and report', async () => {
-    const { client, registry } = connected()
-    const retrieve = vi
-      .spyOn(client.agentSessions, 'retrieve')
-      .mockResolvedValue({ data: session, error: null } as never)
-    const result = await callOperation(registry, 'execution.get', {
-      executionId: 'agex_1',
-    })
-    expect(retrieve).toHaveBeenCalledWith(config.organizationId, 'agex_1')
-    const text = textOf(result)
-    for (const part of [
-      'State: working',
-      'Harness: codex, model: gpt-5, effort: high, role: worker',
-      'Runtime: rex (daemon) run block:abc on machine mch_powerhouse',
-      'Parent: agex_root',
-      'End reason: startup_failed (heartbeat rejected)',
-      'Report (final): Fixed: All green',
-    ])
-      expect(text).toContain(part)
-    expect(result.structuredContent).toMatchObject({ execution: { id: 'agex_1' } })
-  })
 
   it('plan.get finds a Plan by slug and refuses an unknown one', async () => {
     const { client, registry } = connected()

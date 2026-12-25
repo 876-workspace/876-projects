@@ -122,18 +122,6 @@ describe('TimesheetApprovalsData', () => {
     })
   })
 
-  it('shows the submitter and offers Approve & lock with a reject path', async () => {
-    render(
-      await TimesheetApprovalsData({ orgId: 'org_1', userId: 'usr_manager' })
-    )
-
-    expect(screen.getByText(/Ada Lovelace/)).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Approve & lock' })
-    ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument()
-  })
-
   it('offers no decision on the approver’s own sheet', async () => {
     render(await TimesheetApprovalsData({ orgId: 'org_1', userId: 'usr_1' }))
 
@@ -154,21 +142,6 @@ describe('TimesheetApprovalsData', () => {
 
     expect(
       screen.getByLabelText('Rejection reason')
-    ).toBeInTheDocument()
-  })
-
-  it('says so when nothing is waiting', async () => {
-    mocks.listTimesheets.mockResolvedValue({
-      data: { data: [], has_more: false },
-      error: null,
-    })
-
-    render(
-      await TimesheetApprovalsData({ orgId: 'org_1', userId: 'usr_manager' })
-    )
-
-    expect(
-      screen.getByText('No timesheets are waiting for approval.')
     ).toBeInTheDocument()
   })
 

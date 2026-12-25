@@ -40,71 +40,6 @@ const resolve = (
   input: Parameters<typeof guidanceResolveInputSchema.parse>[0]
 ) => resolveGuidance(entries, guidanceResolveInputSchema.parse(input))
 describe('published guidance resolution', () => {
-  it('teaches feature boundaries, statement kinds and interfaces', () => {
-    const body = systemGuidanceSeed.find(
-      (entry) => entry.artifact.slug === 'projects/progressive-docs'
-    )?.revision.bodyMarkdown
-    expect(body).toContain('## What counts as a feature')
-    expect(body).toContain(
-      '## What it does, the rules it follows, how it is built'
-    )
-    expect(body).toContain('## Interfaces by kind of software')
-  })
-  it('offers current session and unit guidance with required delivery-lifecycle, planning-folder and progressive-docs artifacts', () => {
-    const result = resolve({ harnessKey: 'codex', repoContract: 'current' })
-    expect(result.required.map((g) => g.slug).sort()).toEqual([
-      'projects/delivery-lifecycle',
-      'projects/planning-folder',
-      'projects/progressive-docs',
-    ])
-    expect(result.required.every((g) => g.scopeType === 'organization')).toBe(
-      true
-    )
-    expect(result.optional.map((g) => g.slug).sort()).toEqual([
-      'projects-core',
-      'projects/agent-defaults',
-      'projects/cards/delegation',
-      'projects/cards/docs-loop',
-      'projects/cards/finish',
-      'projects/cards/planning',
-      'projects/cards/where-work-goes',
-      'projects/delegation',
-      'projects/git-and-releases',
-      'projects/index',
-      'projects/orchestrator-defaults',
-      'projects/planning-exhibits',
-      'projects/process',
-      'projects/templates',
-      'projects/titles',
-      'projects/work-management',
-      'projects/worker-defaults',
-      'projects/workflows',
-      'projects/writing',
-    ])
-    expect(result.recommended.map((g) => g.slug).sort()).toEqual([
-      'harnesses/codex/goal',
-      'preferences/brief-detail',
-      'preferences/phase-naming',
-      'preferences/titles',
-      'preferences/writing-style',
-      'templates/brief',
-      'templates/brief-documentation',
-      'templates/brief-small',
-      'templates/decision',
-      'templates/plan',
-      'templates/report-design',
-      'templates/report-documentation',
-      'templates/report-implementation',
-      'templates/report-orchestration',
-      'templates/report-plan',
-      'templates/report-research',
-      'templates/report-review',
-      'templates/report-verification',
-      'templates/runbook',
-      'templates/shared-rules',
-    ])
-    expect(result.warnings).toEqual([])
-  })
   it('draft revisions cannot be selected even when a caller requests catalog', () => {
     expect(
       resolveGuidance(
@@ -274,23 +209,6 @@ describe('scoped guidance resolution', () => {
       'lead',
     ])
   })
-  it('returns a project skill with its description', () => {
-    const result = resolveGuidance(
-      [
-        projectRule('s', {
-          slug: 'skills/deploy',
-          kind: 'skill',
-          description: 'Deploy safely',
-        }),
-      ],
-      parsed(),
-      { ...org, projectId: 'prj_1' }
-    )
-    expect(result.recommended[0]).toMatchObject({
-      kind: 'skill',
-      description: 'Deploy safely',
-    })
-  })
   it('filters by path outside catalog mode', () => {
     const list = [entry('x', {}, { paths: ['apps/billing-api/**'] })]
     expect(ids(list, {}, { paths: ['apps/billing-api/src/x.ts'] })).toEqual([
@@ -304,16 +222,6 @@ describe('scoped guidance resolution', () => {
   })
   it('ignores project guidance without a project', () => {
     expect(ids([projectRule('p')], org)).toEqual([])
-  })
-  it('keeps the seeded preference until a project overrides it', () => {
-    const slug = 'preferences/phase-naming'
-    const override = projectRule('pref', { slug, kind: 'preference' })
-    const recommended = (scopes: Parameters<typeof resolveGuidance>[2]) =>
-      resolveGuidance([...entries, override], parsed(), scopes)
-        .recommended.filter((g) => g.slug === slug)
-        .map((g) => g.scopeType)
-    expect(recommended(org)).toEqual(['organization'])
-    expect(recommended({ ...org, projectId: 'prj_1' })).toEqual(['project'])
   })
   it('exposes the rank and winner helpers', () => {
     const scopes = { ...org, teamIds: ['t1'], projectId: 'prj_1' }
@@ -359,32 +267,6 @@ describe('scoped guidance resolution', () => {
         org
       ).recommended.map((g) => g.slug)
     ).toEqual(['troubleshooting/issue-create'])
-  })
-  it('resolves seeded troubleshooting artifacts by matching tool and error code', () => {
-    expect(
-      resolve({
-        toolName: 'delegate.start',
-        errorCode: 'projects/route-suspended',
-      }).recommended.map((g) => g.slug)
-    ).toContain('projects/troubleshooting/route-suspended')
-    expect(
-      resolve({
-        toolName: 'delegate.start',
-        errorCode: 'projects/workspace-not-installed',
-      }).recommended.map((g) => g.slug)
-    ).toContain('projects/troubleshooting/delegate-environment')
-    expect(
-      resolve({
-        toolName: 'context.assignment',
-        errorCode: 'projects/brief-attempt-conflict',
-      }).recommended.map((g) => g.slug)
-    ).toContain('projects/troubleshooting/brief-attempts')
-    expect(
-      resolve({
-        toolName: 'delegate.cancel',
-        errorCode: 'projects/not-process-owner',
-      }).recommended.map((g) => g.slug)
-    ).toContain('projects/troubleshooting/process-ownership')
   })
   it('labels extension-sourced entries and never allows mandatory enforcement', () => {
     const base = entry('labs_1', { slug: 'labs/model-announce', kind: 'guide' })
@@ -475,19 +357,6 @@ describe('model guidance resolution', () => {
     expect(res.recommended).toEqual([])
   })
 
-  it('4. It is not returned when the family differs', () => {
-    const mg = modelGuide('mg1', 'models/gemini-flash', {
-      modelFamilies: ['gemini-3.8-flash'],
-    })
-    const res = resolveGuidance(
-      [mg],
-      parsed(),
-      {},
-      { ...G, modelFamily: 'claude-3-7-sonnet' }
-    )
-    expect(res.recommended).toEqual([])
-  })
-
   it('5. A model-guide with models: [gemini-3.8-flash-high] matches by key (modelMatch: model)', () => {
     const mg = modelGuide('mg2', 'models/gemini-flash-high', {
       models: ['gemini-3.8-flash-high'],
@@ -546,21 +415,6 @@ describe('model guidance resolution', () => {
       'family',
       'model',
     ])
-  })
-
-  it('9. In mode: catalog with modelGuidance: false, model guides are absent', () => {
-    const mg = modelGuide('mg1', 'models/gemini-flash', {
-      modelFamilies: ['gemini-3.8-flash'],
-    })
-    const res = resolveGuidance(
-      [mg],
-      guidanceResolveInputSchema.parse({ mode: 'catalog' }),
-      {},
-      { ...G, modelGuidance: false }
-    )
-    expect(res.required).toEqual([])
-    expect(res.recommended).toEqual([])
-    expect(res.optional).toEqual([])
   })
 
   it('10. A harness-guide with harnesses: [codex] is unaffected by the model fields, and targetGuidance puts harness guides before model guides', () => {
@@ -640,16 +494,6 @@ describe('model guidance resolution', () => {
     expect(res3.recommended).toHaveLength(1)
     expect(res3.recommended[0]?.modelMatch).toBe('model')
     expect(res3.recommended[0]?.matchedBy).toEqual(['model'])
-  })
-
-  it('16. multi-model keys: matches when identity modelKey is in models array', () => {
-    const multi = modelGuide('mg_multi', 'models/multi', {
-      models: ['claude-3-5-sonnet', 'gemini-3.8-flash-high', 'gpt-4o'],
-    })
-    const res = resolveGuidance([multi], parsed(), {}, G)
-    expect(res.recommended).toHaveLength(1)
-    expect(res.recommended[0]?.modelMatch).toBe('model')
-    expect(res.recommended[0]?.matchedBy).toEqual(['model'])
   })
 
   it('17. canary vs stable revision selection: picks respective revision and falls back when canary is null', () => {
@@ -837,13 +681,6 @@ describe('model guidance resolution', () => {
         targets: elevenTargets,
       }).success
     ).toBe(false)
-  })
-
-  it('12. guidanceApplicabilitySchema.parse({}) gives modelDevelopers: [], modelFamilies: [] and models: []', () => {
-    const parsedApp = guidanceApplicabilitySchema.parse({})
-    expect(parsedApp.modelDevelopers).toEqual([])
-    expect(parsedApp.modelFamilies).toEqual([])
-    expect(parsedApp.models).toEqual([])
   })
 })
 

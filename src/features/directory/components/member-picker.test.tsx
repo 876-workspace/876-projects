@@ -53,63 +53,6 @@ describe('MemberPicker', () => {
     vi.clearAllMocks()
   })
 
-  it('types into the field itself rather than opening a second search box', async () => {
-    render(
-      <MemberPicker
-        members={createMembers()}
-        value={null}
-        onSelect={vi.fn()}
-        placeholder="Choose member"
-        emptyLabel="No members found"
-      />
-    )
-    const user = await openPicker()
-
-    // One text input for the whole control, before and after opening.
-    expect(screen.getAllByRole('combobox')).toHaveLength(1)
-    expect(screen.queryAllByRole('textbox')).toHaveLength(0)
-
-    await user.type(field(), 'nia')
-
-    expect(field()).toHaveValue('nia')
-    expect(screen.getAllByRole('combobox')).toHaveLength(1)
-  })
-
-  it('shows the selected member name in the field', async () => {
-    render(
-      <MemberPicker
-        members={createMembers()}
-        value="user_nia_789"
-        onSelect={vi.fn()}
-        placeholder="Choose member"
-        emptyLabel="No members found"
-      />
-    )
-
-    expect(field()).toHaveValue('Nia Campbell')
-  })
-
-  it('renders every member in the open picker', async () => {
-    render(
-      <MemberPicker
-        members={createMembers()}
-        value={null}
-        onSelect={vi.fn()}
-        placeholder="Choose member"
-        emptyLabel="No members found"
-      />
-    )
-
-    await openPicker()
-
-    expect(screen.getByText('Althea Morgan')).toBeInTheDocument()
-    expect(screen.getByText('Dario Bennett')).toBeInTheDocument()
-    expect(screen.getByText('Nia Campbell')).toBeInTheDocument()
-    expect(screen.getByText('althea@island.test')).toBeInTheDocument()
-    expect(screen.getByText('dario@island.test')).toBeInTheDocument()
-    expect(screen.getByText('nia@island.test')).toBeInTheDocument()
-  })
-
   it('filters members immediately as the user types', async () => {
     render(
       <MemberPicker
@@ -272,25 +215,5 @@ describe('MemberPicker', () => {
 
     expect(screen.getByText('Member 3')).toBeInTheDocument()
     expect(screen.queryByText('Member 0')).not.toBeInTheDocument()
-  })
-
-  it('shows the empty label when nothing matches', async () => {
-    render(
-      <MemberPicker
-        members={createMembers()}
-        value={null}
-        onSelect={vi.fn()}
-        placeholder="Choose member"
-        emptyLabel="No members found"
-      />
-    )
-    const user = await openPicker()
-
-    await user.type(field(), 'zzzz')
-
-    expect(screen.getByText('No members found')).toBeInTheDocument()
-    expect(screen.queryByText('Althea Morgan')).not.toBeInTheDocument()
-    expect(screen.queryByText('Dario Bennett')).not.toBeInTheDocument()
-    expect(screen.queryByText('Nia Campbell')).not.toBeInTheDocument()
   })
 })

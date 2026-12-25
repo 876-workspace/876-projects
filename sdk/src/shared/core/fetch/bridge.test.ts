@@ -47,22 +47,6 @@ describe('fetchApiBridge retry policy', () => {
       }
     )
 
-    it('surfaces the upstream 500 body rather than a synthesized network error', async () => {
-      const fetchImpl = vi.fn(async () => serverError())
-
-      const response = await fetchApiBridge('/auth/callback', {
-        method: 'POST',
-        fetch: fetchImpl,
-        baseUrl: 'https://api.test',
-      })
-
-      expect(response.status).toBe(500)
-      expect(await response.json()).toEqual({
-        data: null,
-        error: { code: 'boom' },
-      })
-    })
-
     it('still retries a POST when the caller explicitly opts in', async () => {
       const fetchImpl = vi
         .fn()

@@ -38,7 +38,7 @@ const { repository, accountsRepo, shared, delivery, routeHealth, locksRepo } =
     locksRepo: { list: vi.fn() },
   }))
 const sessions = vi.hoisted(() => ({ listOpenOnMachine: vi.fn() }))
-vi.mock('../../agent-sessions/agent-session.repository.js', () => sessions)
+vi.mock('../../agent-sessions/agent-session.machine-reads.js', () => sessions)
 vi.mock('../delivery.machine-repository.js', () => repository)
 vi.mock('../delivery.accounts-repository.js', () => accountsRepo)
 vi.mock('../delivery.service.js', () => shared)
@@ -232,7 +232,9 @@ describe('delivery.machine enrollment and fleet routes', () => {
     expect(result.status).toBe(200)
     expect(result.body.data).toEqual({ retired: true })
     expect(repository.retireMachine).toHaveBeenCalledWith(
-      'tenant', 'worker-1', expect.any(BigInt)
+      'tenant',
+      'worker-1',
+      expect.any(BigInt)
     )
   })
   it('revokes one machine credential and denies subsequent ingestion', async () => {

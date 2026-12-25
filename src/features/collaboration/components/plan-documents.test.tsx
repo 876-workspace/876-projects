@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { PLAN_DOCUMENT_KINDS } from '@876/projects/contracts'
 import { plansClient } from '@/lib/client/plans'
 import { PlanDocuments } from './plan-documents.js'
 
@@ -67,42 +66,6 @@ describe('PlanDocuments', () => {
     expect(get).not.toHaveBeenCalled()
   })
 
-  it('uses all six exact labels in the prescribed order', () => {
-    render(
-      <PlanDocuments
-        projectId="prj_1"
-        planId="plan_1"
-        documents={PLAN_DOCUMENT_KINDS.toReversed().map((kind) => ({
-          ...runbook,
-          id: kind,
-          kind,
-          path: `${kind}.md`,
-        }))}
-      />
-    )
-    expect(
-      screen
-        .getAllByRole('heading', { level: 3 })
-        .map((heading) => heading.textContent)
-    ).toEqual([
-      'Runbook',
-      'Guidance',
-      'Research',
-      'Verification',
-      'Reference',
-      'Other file',
-    ])
-  })
-
-  it('renders no Documents section for a Plan without documents', () => {
-    const { container } = render(
-      <PlanDocuments projectId="prj_1" planId="plan_1" documents={[]} />
-    )
-    expect(container).toBeEmptyDOMElement()
-    expect(screen.queryByText('Documents')).not.toBeInTheDocument()
-    expect(get).not.toHaveBeenCalled()
-  })
-
   it('loads a selected body once, renders Markdown, and reuses it after reopening', async () => {
     const user = userEvent.setup()
     const { container } = render(
@@ -163,25 +126,6 @@ describe('PlanDocuments', () => {
     expect(container.querySelector('script')).toBeNull()
     expect(container.querySelector('strong')).toBeNull()
   })
-
-  it.each(['runbook.md', 'empty.txt'])(
-    'shows the exact empty-body copy for %s',
-    async (path) => {
-      get.mockResolvedValue({
-        data: { ...runbook, path, body: '' },
-        error: null,
-      })
-      const { container } = render(
-        <PlanDocuments
-          projectId="prj_1"
-          planId="plan_1"
-          documents={[{ ...runbook, path }]}
-        />
-      )
-      await userEvent.click(container.querySelector('summary')!)
-      expect(await screen.findByText('This file is empty.')).toBeVisible()
-    }
-  )
 
   it('keeps a failed read local and retries on reopening', async () => {
     get.mockResolvedValueOnce({

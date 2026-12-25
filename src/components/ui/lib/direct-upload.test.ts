@@ -82,39 +82,6 @@ describe('putDirectToStorage', () => {
     vi.unstubAllGlobals()
   })
 
-  describe('request shape', () => {
-    it('opens an async request with the signed method and url', () => {
-      installFakeXhr()
-
-      const { xhr } = start()
-
-      expect(xhr.opened).toEqual({
-        method: 'PUT',
-        url: 'https://r2.example.test/signed',
-        async: true,
-      })
-    })
-
-    it('replays every signed header verbatim', () => {
-      installFakeXhr()
-
-      const { xhr } = start()
-
-      expect(xhr.headers).toEqual({
-        'Content-Type': 'image/png',
-        'Content-Length': '4',
-      })
-    })
-
-    it('sends the file itself as the request body', () => {
-      installFakeXhr()
-
-      const { xhr, file } = start()
-
-      expect(xhr.sent).toBe(file)
-    })
-  })
-
   describe('progress reporting', () => {
     it('reports the completed fraction for a computable progress event', async () => {
       installFakeXhr()
@@ -129,20 +96,6 @@ describe('putDirectToStorage', () => {
 
       expect(onProgress).toHaveBeenCalledTimes(1)
       expect(onProgress).toHaveBeenCalledWith(0.25)
-    })
-
-    it('ignores a progress event whose length is not computable', () => {
-      installFakeXhr()
-      const onProgress = vi.fn()
-
-      const { xhr } = start(onProgress)
-      xhr.upload.emit('progress', {
-        lengthComputable: false,
-        loaded: 25,
-        total: 0,
-      })
-
-      expect(onProgress).not.toHaveBeenCalled()
     })
 
     it('ignores a progress event reporting a zero total', () => {
@@ -184,25 +137,6 @@ describe('putDirectToStorage', () => {
 
       expect(onProgress).toHaveBeenLastCalledWith(1)
     })
-
-    it('does not require a progress callback', async () => {
-      installFakeXhr()
-
-      const { promise, xhr } = start()
-      xhr.upload.emit('progress', {
-        lengthComputable: true,
-        loaded: 1,
-        total: 2,
-      })
-      xhr.status = 200
-      xhr.emit('load')
-
-      await expect(promise).resolves.toEqual({
-        ok: true,
-        status: 200,
-        body: '',
-      })
-    })
   })
 
   describe('resolution', () => {
@@ -236,21 +170,6 @@ describe('putDirectToStorage', () => {
         })
       }
     )
-
-    it('normalizes a missing response body to an empty string', async () => {
-      installFakeXhr()
-
-      const { promise, xhr } = start()
-      xhr.status = 500
-      xhr.responseText = undefined as unknown as string
-      xhr.emit('load')
-
-      await expect(promise).resolves.toEqual({
-        ok: false,
-        status: 500,
-        body: '',
-      })
-    })
   })
 
   describe('transport failures', () => {

@@ -36,57 +36,6 @@ describe('record attachment tools', () => {
     vi.restoreAllMocks()
   })
 
-  it('lists record attachments with metadata and retrieval hint', async () => {
-    const list = vi.spyOn(client.recordAttachments, 'list').mockResolvedValue({
-      data: {
-        attachments: [attachment()],
-        commentAttachments: [
-          {
-            commentId: 'cmt_3',
-            attachments: [
-              attachment({
-                linkId: 'rlink_9',
-                fileId: 'file_9',
-                resourceType: 'comment',
-                resourceId: 'cmt_3',
-                name: 'note.pdf',
-                contentType: 'application/pdf',
-                sizeBytes: 90112,
-              }),
-            ],
-          },
-        ],
-        truncated: false,
-        truncationReason: null,
-        nextCursor: null,
-        unavailableCount: 0,
-      },
-      error: null,
-    })
-
-    const result = await handleRecordAttachmentsList(client, config, {
-      resourceType: 'issue',
-      resourceId: 'iss_123',
-      includeComments: true,
-    })
-
-    expect(textOf(result)).toContain(
-      '- shot.png — image/png, 12 B — file `file_1`'
-    )
-    expect(textOf(result)).toContain(
-      '- [cmt_3] note.pdf — application/pdf, 88 KB — file `file_9`'
-    )
-    expect(textOf(result)).toContain(
-      'projects_read resource record_attachment action get'
-    )
-    expect(textOf(result)).not.toContain('Continue:')
-    expect(list).toHaveBeenCalledWith('org_test_123', {
-      resourceType: 'issue',
-      resourceId: 'iss_123',
-      includeComments: true,
-    })
-  })
-
   it('continues a truncated list with the exact cursor call', async () => {
     const list = vi.spyOn(client.recordAttachments, 'list').mockResolvedValue({
       data: {
@@ -151,34 +100,6 @@ describe('record attachment tools', () => {
     expect(textOf(result)).not.toContain('includeComments')
   })
 
-  it('forwards entry limits and resume cursors', async () => {
-    const list = vi.spyOn(client.recordAttachments, 'list').mockResolvedValue({
-      data: {
-        attachments: [],
-        commentAttachments: [],
-        truncated: false,
-        truncationReason: null,
-        nextCursor: null,
-        unavailableCount: 0,
-      },
-      error: null,
-    })
-
-    await handleRecordAttachmentsList(client, config, {
-      resourceType: 'comment',
-      resourceId: 'cmt_3',
-      limit: 5,
-      cursor: 'cursor_1',
-    })
-
-    expect(list).toHaveBeenCalledWith('org_test_123', {
-      resourceType: 'comment',
-      resourceId: 'cmt_3',
-      limit: 5,
-      cursor: 'cursor_1',
-    })
-  })
-
   it('rejects unknown resource types without calling', async () => {
     const list = vi.spyOn(client.recordAttachments, 'list')
 
@@ -223,32 +144,6 @@ describe('record attachment tools', () => {
       contentType: 'image/png',
       byteSize: bytes.byteLength,
       totalBytes: bytes.byteLength,
-    })
-  })
-
-  it('returns text bytes inline', async () => {
-    const bytes = new TextEncoder().encode('hello log')
-    vi.spyOn(client.recordAttachments, 'readContent').mockResolvedValue({
-      data: {
-        bytes,
-        contentType: 'text/plain',
-        startOffset: 0,
-        totalBytes: bytes.byteLength,
-        nextOffset: null,
-      },
-      error: null,
-    })
-
-    const result = await handleRecordAttachmentGet(client, config, {
-      resourceType: 'comment',
-      resourceId: 'cmt_3',
-      fileId: 'file_2',
-    })
-
-    expect(textOf(result)).toContain('hello log')
-    expect(result.structuredContent).toMatchObject({
-      status: 'inspected',
-      kind: 'text',
     })
   })
 

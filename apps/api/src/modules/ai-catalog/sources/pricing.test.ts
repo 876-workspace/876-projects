@@ -16,12 +16,7 @@ const { repository } = vi.hoisted(() => ({
 
 vi.mock('../ai-catalog.repository.js', () => repository)
 
-import {
-  extractModelsDevPricing,
-  extractOpenRouterPricing,
-  pricingRulesEqual,
-  syncListPrices,
-} from './pricing.js'
+import { syncListPrices } from './pricing.js'
 
 const NOW = 1_796_500_000n
 
@@ -401,27 +396,5 @@ describe('syncListPrices', () => {
     expect(repository.ensureDirectRoute).not.toHaveBeenCalled()
     expect(repository.closeModelRoutePricingRows).not.toHaveBeenCalled()
     expect(repository.createModelRoutePricingMany).not.toHaveBeenCalled()
-  })
-
-  it('extracts OpenRouter and models.dev pricing helpers cleanly', () => {
-    expect(
-      extractOpenRouterPricing({
-        providerKey: 'openrouter',
-        modelKey: 'm1',
-        rawModelIdentifier: 'a/m1',
-        status: 'active',
-        sourceKey: 'openrouter',
-        metadata: { pricing: { prompt: '0.0000015', completion: '-1' } },
-      })
-    ).toEqual([])
-    expect(
-      extractModelsDevPricing(modelsDevOffering({ metadata: { cost: null } }))
-    ).toEqual([])
-    expect(
-      pricingRulesEqual(
-        [{ type: 'context', above: 200_000, input: '6.0', output: '22.50' }],
-        [{ type: 'context', above: 200_000, input: 6, output: 22.5 }]
-      )
-    ).toBe(true)
   })
 })

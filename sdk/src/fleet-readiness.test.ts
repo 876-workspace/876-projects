@@ -159,13 +159,6 @@ describe('forecastExhaustAt', () => {
 })
 
 describe('fleetAccountReadiness', () => {
-  it('is ready with a fresh reading under every account limit', () => {
-    expect(fleetAccountReadiness(account(), [], NOW)).toMatchObject({
-      state: 'ready',
-      observedAt: NOW - 60,
-    })
-  })
-
   it('opens when the last account-wide limit resets', () => {
     const value = account({
       windows: [

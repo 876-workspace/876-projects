@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { softwareEntityDetailSchema } from '@876/projects/contracts'
 import { providers, setProvidersForTest } from '../../../providers/index.js'
+import { completeProjectAccessPrisma } from '../../../test/project-access-prisma.js'
 
 const mocks = vi.hoisted(() => ({
   resolveTenant: vi.fn(),
@@ -70,6 +71,10 @@ const person: KnowledgeActor = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  completeProjectAccessPrisma(mocks.prisma, {
+    organizationForTenant: (tenantId) =>
+      tenantId === TEN_1 ? ORG_1 : tenantId === TEN_2 ? ORG_2 : null,
+  })
   setProvidersForTest({
     identity: {
       ...providers.identity,
@@ -99,7 +104,13 @@ beforeEach(() => {
   mocks.resolveProject.mockImplementation(
     async (tenantId: string, ref: string) =>
       tenantId === TEN_1 && ref === PRJ_1
-        ? { id: PRJ_1, tenantId: TEN_1, key: 'INV', name: 'Invoice', visibility: 'organization' }
+        ? {
+            id: PRJ_1,
+            tenantId: TEN_1,
+            key: 'INV',
+            name: 'Invoice',
+            visibility: 'organization',
+          }
         : null
   )
   mocks.prisma.organizationModule.findMany.mockResolvedValue([
@@ -122,7 +133,8 @@ beforeEach(() => {
   mocks.prisma.lifecycleTransition.findMany.mockResolvedValue([])
   mocks.prisma.lifecycleState.findMany.mockResolvedValue([])
   mocks.prisma.$transaction.mockImplementation(
-    async (fn: (tx: typeof mocks.prisma) => Promise<unknown>) => fn(mocks.prisma)
+    async (fn: (tx: typeof mocks.prisma) => Promise<unknown>) =>
+      fn(mocks.prisma)
   )
 })
 
@@ -131,9 +143,7 @@ describe('review-01-03-2 Should fix 3: listBindings and entity detail include st
     mocks.prisma.softwareStatement.findMany.mockResolvedValue([
       { id: 'swst_1' },
     ])
-    mocks.prisma.softwareExample.findMany.mockResolvedValue([
-      { id: 'swex_1' },
-    ])
+    mocks.prisma.softwareExample.findMany.mockResolvedValue([{ id: 'swex_1' }])
     mocks.prisma.lifecycleTransition.findMany.mockResolvedValue([
       { id: 'swtr_1' },
     ])
@@ -187,10 +197,34 @@ describe('review-01-03-2 Should fix 3: listBindings and entity detail include st
     })
 
     const allLinks = [
-      makeLink('lnk_ent', 'software-entity', ENT_1, 'src/invoices/index.ts', 'current'),
-      makeLink('lnk_stmt', 'statement', 'swst_1', 'src/invoices/late-fees.ts', 'possibly-stale'),
-      makeLink('lnk_ex', 'example', 'swex_1', 'src/invoices/late-fees.test.ts', 'possibly-stale'),
-      makeLink('lnk_tr', 'transition', 'swtr_1', 'src/invoices/issue.ts', 'possibly-stale'),
+      makeLink(
+        'lnk_ent',
+        'software-entity',
+        ENT_1,
+        'src/invoices/index.ts',
+        'current'
+      ),
+      makeLink(
+        'lnk_stmt',
+        'statement',
+        'swst_1',
+        'src/invoices/late-fees.ts',
+        'possibly-stale'
+      ),
+      makeLink(
+        'lnk_ex',
+        'example',
+        'swex_1',
+        'src/invoices/late-fees.test.ts',
+        'possibly-stale'
+      ),
+      makeLink(
+        'lnk_tr',
+        'transition',
+        'swtr_1',
+        'src/invoices/issue.ts',
+        'possibly-stale'
+      ),
     ]
     mocks.prisma.softwareBindingLink.findMany.mockResolvedValue(allLinks)
 
@@ -255,10 +289,30 @@ describe('review-01-03-2 Should fix 3: listBindings and entity detail include st
         freshness: b.freshness,
       }))
     ).toEqual([
-      { id: 'lnk_ent', ownerType: 'software-entity', ownerId: ENT_1, freshness: 'current' },
-      { id: 'lnk_stmt', ownerType: 'statement', ownerId: 'swst_1', freshness: 'possibly-stale' },
-      { id: 'lnk_ex', ownerType: 'example', ownerId: 'swex_1', freshness: 'possibly-stale' },
-      { id: 'lnk_tr', ownerType: 'transition', ownerId: 'swtr_1', freshness: 'possibly-stale' },
+      {
+        id: 'lnk_ent',
+        ownerType: 'software-entity',
+        ownerId: ENT_1,
+        freshness: 'current',
+      },
+      {
+        id: 'lnk_stmt',
+        ownerType: 'statement',
+        ownerId: 'swst_1',
+        freshness: 'possibly-stale',
+      },
+      {
+        id: 'lnk_ex',
+        ownerType: 'example',
+        ownerId: 'swex_1',
+        freshness: 'possibly-stale',
+      },
+      {
+        id: 'lnk_tr',
+        ownerType: 'transition',
+        ownerId: 'swtr_1',
+        freshness: 'possibly-stale',
+      },
     ])
 
     // Second organization cannot read the entity detail.
@@ -280,9 +334,36 @@ describe('review-01-03-2 Nit 4: replaceLifecycle uses JSON.stringify for transit
 
   it('distinguishes transitions whose pipe-joined strings would collide and preserves existing transitions on edit', async () => {
     const existingStates = [
-      { id: 'st_a', key: 'a', label: 'A', meaning: 'A', terminal: false, derived: false, position: 0, updatedAt: NOW },
-      { id: 'st_b', key: 'b', label: 'B', meaning: 'B', terminal: false, derived: false, position: 1, updatedAt: NOW },
-      { id: 'st_bc', key: 'b|c', label: 'B|C', meaning: 'B|C', terminal: true, derived: false, position: 2, updatedAt: NOW },
+      {
+        id: 'st_a',
+        key: 'a',
+        label: 'A',
+        meaning: 'A',
+        terminal: false,
+        derived: false,
+        position: 0,
+        updatedAt: NOW,
+      },
+      {
+        id: 'st_b',
+        key: 'b',
+        label: 'B',
+        meaning: 'B',
+        terminal: false,
+        derived: false,
+        position: 1,
+        updatedAt: NOW,
+      },
+      {
+        id: 'st_bc',
+        key: 'b|c',
+        label: 'B|C',
+        meaning: 'B|C',
+        terminal: true,
+        derived: false,
+        position: 2,
+        updatedAt: NOW,
+      },
     ]
     const existingTransitions = [
       {
@@ -309,7 +390,9 @@ describe('review-01-03-2 Nit 4: replaceLifecycle uses JSON.stringify for transit
       },
     ]
     mocks.prisma.lifecycleState.findMany.mockResolvedValue(existingStates)
-    mocks.prisma.lifecycleTransition.findMany.mockResolvedValue(existingTransitions)
+    mocks.prisma.lifecycleTransition.findMany.mockResolvedValue(
+      existingTransitions
+    )
 
     const res = await replaceLifecycle(person, ORG_1, PRJ_1, {
       entity: 'invoice-lifecycle',

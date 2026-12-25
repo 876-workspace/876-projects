@@ -1,21 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const repository = vi.hoisted(() => ({
-  SYSTEM_MAP_ENTITY_LIMIT: 5000,
-  listSystemMapProjects: vi.fn(),
-  listSystemMapApplications: vi.fn(),
-  listSystemMapChildren: vi.fn(),
-  listSystemMapRelations: vi.fn(),
-  listSystemMapUnitPages: vi.fn(),
-  listSystemMapWorkflowEntities: vi.fn(),
-  prismaProjects: vi.fn(),
-  prismaProjectMember: vi.fn(),
-}))
+import { providers, setProvidersForTest } from '../../../providers/index.js'
+import { completeProjectAccessPrisma } from '../../../test/project-access-prisma.js'
+
+const repository = vi.hoisted(() => {
+  const prismaProjects = vi.fn()
+  const prismaProjectMember = vi.fn()
+  return {
+    SYSTEM_MAP_ENTITY_LIMIT: 5000,
+    listSystemMapProjects: vi.fn(),
+    listSystemMapApplications: vi.fn(),
+    listSystemMapChildren: vi.fn(),
+    listSystemMapRelations: vi.fn(),
+    listSystemMapUnitPages: vi.fn(),
+    listSystemMapWorkflowEntities: vi.fn(),
+    prismaProjects,
+    prismaProjectMember,
+    prisma: {
+      project: { findMany: prismaProjects },
+      projectMember: { findFirst: prismaProjectMember },
+    },
+  }
+})
 vi.mock('../../../db/index.js', () => ({
-  prisma: {
-    project: { findMany: repository.prismaProjects },
-    projectMember: { findFirst: repository.prismaProjectMember },
-  },
+  prisma: repository.prisma,
 }))
 vi.mock('../software.repository.js', () => repository)
 vi.mock('../../tenants/index.js', () => ({
@@ -52,6 +60,26 @@ const svcA = entity('svc_a', 'prj_a', 'service', { parentEntityId: 'app_a' })
 
 beforeEach(() => {
   vi.clearAllMocks()
+  completeProjectAccessPrisma(repository.prisma, {
+    organizationForTenant: (tenantId) =>
+      tenantId === 'tenant_1' ? 'org_1' : null,
+  })
+  setProvidersForTest({
+    identity: {
+      ...providers.identity,
+      loadCoreTeamPeople: async () => [
+        {
+          userId: 'usr_nonmember',
+          membershipId: 'mem_nonmember',
+          organizationRole: 'member',
+          memberType: 'member',
+          status: 'active',
+          projectsAccess: true,
+          permissions: ['projects.view'],
+        },
+      ],
+    },
+  })
   repository.listSystemMapProjects.mockImplementation(
     async (
       _t: string,

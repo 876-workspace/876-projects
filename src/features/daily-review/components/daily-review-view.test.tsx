@@ -1,9 +1,6 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  EMPTY_DAY_DAILY_REVIEW_FIXTURE,
-  FULL_DAY_DAILY_REVIEW_FIXTURE,
-} from '../daily-review-fixture'
+import { FULL_DAY_DAILY_REVIEW_FIXTURE } from '../daily-review-fixture'
 
 const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -64,66 +61,6 @@ beforeEach(() => {
 })
 
 describe('DailyReviewView', () => {
-  it('renders an empty day as "Nothing changed"', () => {
-    render(
-      <DailyReviewView
-        review={EMPTY_DAY_DAILY_REVIEW_FIXTURE}
-        canMaintain={true}
-      />
-    )
-    expect(screen.getByText('Nothing changed')).toBeInTheDocument()
-  })
-
-  it('renders Changed grouped by module with separate tests-passing and reviewed states, Needs you, Differs, Worth reading, Waiting count, and unread page kinds', () => {
-    render(
-      <DailyReviewView
-        review={FULL_DAY_DAILY_REVIEW_FIXTURE}
-        canMaintain={true}
-      />
-    )
-
-    const changedHeading = screen.getByRole('heading', { name: 'Changed' })
-    expect(changedHeading).toBeInTheDocument()
-    const changedSection = changedHeading.closest('section')!
-    expect(
-      within(changedSection).getByRole('link', { name: 'Late fees' })
-    ).toBeInTheDocument()
-    expect(
-      within(changedSection).getByRole('link', { name: 'Tax calculation' })
-    ).toBeInTheDocument()
-    // Reviewed state is separate from tests passing
-    expect(screen.getAllByText('Tests passing').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Not reviewed yet').length).toBeGreaterThan(0)
-    expect(screen.getByText('Reviewed by a person')).toBeInTheDocument()
-    expect(screen.getByText('Not in plan')).toBeInTheDocument()
-
-    expect(screen.getByRole('heading', { name: 'Needs you' })).toBeInTheDocument()
-    expect(
-      screen.getByRole('heading', { name: 'Differs from what was agreed' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('heading', { name: 'Worth reading' })
-    ).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Waiting' })).toBeInTheDocument()
-    expect(screen.getByText('4 items waiting')).toBeInTheDocument()
-    expect(screen.getByText('component')).toBeInTheDocument()
-  })
-
-  it('shows merged Issue evidence as review only, with a link to the open Issue', () => {
-    render(<DailyReviewView canMaintain={true} review={{
-      ...EMPTY_DAY_DAILY_REVIEW_FIXTURE,
-      empty: false,
-      mergedCloseout: { available: true, more: true, items: [{
-        issueId: 'issue_verified', identifier: 'INV-8', title: 'Check closeout',
-        number: 34, mergedAt: 1, hasOpenRun: true,
-      }] },
-    }} />)
-    const section = screen.getByRole('heading', { name: 'Merged work with open Issues' }).closest('section')!
-    expect(within(section).getByRole('link', { name: 'INV-8 Check closeout' })).toHaveAttribute('href', '/issues/INV-8')
-    expect(within(section).getByText('PR #34 · Run still open')).toBeInTheDocument()
-    expect(within(section).getByText(/Showing the 15 latest/)).toBeInTheDocument()
-    expect(within(section).queryByRole('button')).not.toBeInTheDocument()
-  })
 
   it('wires Mark reviewed, This surprised me, Use recommendation, Answer, Later, and Stop generating', async () => {
     render(

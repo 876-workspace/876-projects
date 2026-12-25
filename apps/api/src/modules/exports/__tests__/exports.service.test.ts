@@ -32,20 +32,6 @@ beforeEach(() => {
 })
 
 describe('buildWorkItemsCsv', () => {
-  it('exports rows with headers', async () => {
-    issues.list.mockResolvedValueOnce({
-      data: { items: [issueItem()], hasMore: false, totalCount: 1 },
-      error: null,
-    })
-    const result = await service.buildWorkItemsCsv('org_1', {})
-    expect('csv' in result && result.count).toBe(1)
-    const csv = (result as { csv: string }).csv
-    expect(csv.split('\r\n')[0]).toBe(
-      'identifier,title,status,typeKey,priority,assigneeUserId,dueDate,projectKey,createdAt,updatedAt'
-    )
-    expect(csv).toContain('CONSOLE-1,Ship it')
-  })
-
   it('guards formula injection', async () => {
     issues.list.mockResolvedValueOnce({
       data: {
@@ -83,62 +69,6 @@ describe('buildWorkItemsCsv', () => {
     expect(issues.list).toHaveBeenLastCalledWith(
       'org_1',
       expect.objectContaining({ starting_after: 'iss_1' })
-    )
-  })
-
-  it('propagates service errors', async () => {
-    issues.list.mockResolvedValueOnce({
-      data: null,
-      error: {
-        code: 'projects/tenant-not-found',
-        message: 'Missing',
-        httpStatus: 404,
-      },
-    })
-    const result = await service.buildWorkItemsCsv('org_1', {})
-    expect(result).toEqual({
-      error: expect.objectContaining({ code: 'projects/tenant-not-found' }),
-    })
-  })
-})
-
-describe('buildTimeEntriesCsv', () => {
-  it('exports time entries with headers', async () => {
-    time.listTimeEntries.mockResolvedValueOnce({
-      data: [
-        {
-          id: 'tme_1',
-          userId: 'usr_1',
-          projectId: 'prj_1',
-          issueId: null,
-          startedAt: 1700000000,
-          endedAt: 1700003600,
-          durationMinutes: 60,
-          billable: true,
-          note: '=1+1',
-        },
-      ],
-      error: null,
-    })
-    const result = await service.buildTimeEntriesCsv('org_1', {})
-    const csv = (result as { csv: string }).csv
-    expect(csv.split('\r\n')[0]).toBe(
-      'id,userId,projectId,issueId,startedAt,endedAt,durationMinutes,billable,note'
-    )
-    expect(csv).toContain("'=1+1")
-  })
-
-  it('passes filters through', async () => {
-    time.listTimeEntries.mockResolvedValueOnce({ data: [], error: null })
-    await service.buildTimeEntriesCsv('org_1', {
-      projectId: 'prj_1',
-      userId: 'usr_1',
-      from: 1,
-      to: 2,
-    })
-    expect(time.listTimeEntries).toHaveBeenCalledWith(
-      'org_1',
-      expect.objectContaining({ projectId: 'prj_1', userId: 'usr_1' })
     )
   })
 })

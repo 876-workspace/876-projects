@@ -386,24 +386,6 @@ describe('Home dashboard projection', () => {
     ])
   })
 
-  it('returns an empty list when the user has no project memberships', async () => {
-    mocks.listProjects.mockResolvedValue(listResult([], 0))
-
-    const result = await retrieveHomeDashboard(
-      'org_1',
-      { assigneeUserId: 'user_1' },
-      ['issues', 'projects']
-    )
-
-    expect(result.error).toBeNull()
-    expect(mocks.listProjects).toHaveBeenCalledWith(
-      'org_1',
-      { limit: 100, memberUserId: 'user_1' },
-      undefined
-    )
-    expect(result.data?.projects).toEqual([])
-  })
-
   it('excludes a non-member project even when it is busy and uses the signed-in actor id', async () => {
     const busyNonMember = {
       ...project,

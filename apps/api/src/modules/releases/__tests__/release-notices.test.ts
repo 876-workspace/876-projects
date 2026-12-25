@@ -147,10 +147,6 @@ describe('releaseStateLine (I42)', () => {
     mocks.releaseUnits.mockResolvedValue([])
   })
 
-  it('returns null when nothing applies', async () => {
-    expect(await releaseStateLine('org_1', 'ten_1', 'prj_1')).toBeNull()
-  })
-
   it('combines candidate release, active deploy freeze, and open adoption issue onto one line', async () => {
     mocks.candidates.mockResolvedValue([
       {

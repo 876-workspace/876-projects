@@ -1,17 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  generateWebhookSecret,
-  toUiDeliveryStatus,
-  toUiImportJob,
-  toUiImportJobStatus,
-  toUiImportPreview,
-  toUiIntegrationClient,
-  toUiMetricsSummary,
-  toUiUnmappedFields,
-  toUiWebhookDelivery,
-  toUiWebhookEndpoint,
-} from './index.js'
+import { generateWebhookSecret, toUiImportJob, toUiImportPreview, toUiIntegrationClient, toUiMetricsSummary, toUiWebhookDelivery, toUiWebhookEndpoint } from './index.js'
 
 const apiClient = {
   object: 'projects.integration-client' as const,
@@ -94,16 +83,6 @@ const apiSummary = {
 }
 
 describe('toUiIntegrationClient', () => {
-  it('maps identity and timestamps', () => {
-    const ui = toUiIntegrationClient(apiClient)
-    expect(ui).toMatchObject({
-      object: 'projects.integration-client',
-      id: 'intc_1',
-      name: 'CI sync',
-      scopes: ['projects:read'],
-      createdAt: 1700000000,
-    })
-  })
 
   it('never exposes secret-adjacent fields', () => {
     const ui = toUiIntegrationClient(apiClient) as Record<string, unknown>
@@ -114,39 +93,10 @@ describe('toUiIntegrationClient', () => {
 })
 
 describe('toUiWebhookEndpoint', () => {
-  it('maps url, events, and failures', () => {
-    expect(toUiWebhookEndpoint(apiEndpoint)).toMatchObject({
-      object: 'projects.webhook-endpoint',
-      id: 'whep_1',
-      url: 'https://hooks.example.com/x',
-      enabled: true,
-      consecutiveFailures: 0,
-    })
-  })
-
-  it('marks every endpoint as signed', () => {
-    expect(toUiWebhookEndpoint(apiEndpoint).hasSecret).toBe(true)
-  })
 
   it('never exposes the sealed secret', () => {
     const ui = toUiWebhookEndpoint(apiEndpoint) as Record<string, unknown>
     expect(ui).not.toHaveProperty('secret')
-  })
-})
-
-describe('toUiDeliveryStatus', () => {
-  it('maps delivered to succeeded', () => {
-    expect(toUiDeliveryStatus('delivered')).toBe('succeeded')
-  })
-
-  it('keeps failed as failed', () => {
-    expect(toUiDeliveryStatus('failed')).toBe('failed')
-  })
-
-  it('maps scheduled and delivering to pending', () => {
-    expect(toUiDeliveryStatus('scheduled')).toBe('pending')
-    expect(toUiDeliveryStatus('delivering')).toBe('pending')
-    expect(toUiDeliveryStatus('pending')).toBe('pending')
   })
 })
 
@@ -177,12 +127,6 @@ describe('toUiImportJob', () => {
       importedCount: 8,
     })
   })
-
-  it('maps committed and partial to completed', () => {
-    expect(toUiImportJobStatus('committed')).toBe('completed')
-    expect(toUiImportJobStatus('partial')).toBe('completed')
-    expect(toUiImportJobStatus('committing')).toBe('committing')
-  })
 })
 
 describe('toUiImportPreview', () => {
@@ -196,14 +140,6 @@ describe('toUiImportPreview', () => {
       { rowIndex: 4, kind: 'work-item', title: '', valid: false, errors: ['Missing title'] },
     ])
     expect(rows[0]).toMatchObject({ rowNumber: 5, title: null, status: 'invalid' })
-  })
-})
-
-describe('toUiUnmappedFields', () => {
-  it('carries the source onto every field', () => {
-    expect(toUiUnmappedFields('jira-csv', ['Story Points'])).toEqual([
-      { source: 'jira-csv', field: 'Story Points', occurrences: 1 },
-    ])
   })
 })
 

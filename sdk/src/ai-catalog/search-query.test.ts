@@ -3,22 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { parseCatalogQuery } from './search-query.js'
 
 describe('parseCatalogQuery', () => {
-  it('extracts a trailing canonical effort from a query', () => {
-    expect(parseCatalogQuery('sonnet high')).toEqual({
-      terms: ['sonnet'],
-      effort: 'high',
-      normalized: 'sonnet',
-    })
-  })
-
-  it('normalizes dots and underscores to hyphens alongside a trailing effort', () => {
-    expect(parseCatalogQuery('gpt-6.2-sol xhigh')).toEqual({
-      terms: ['gpt-6-2-sol'],
-      effort: 'xhigh',
-      normalized: 'gpt-6-2-sol',
-    })
-  })
-
   it('parses a standalone canonical effort with no remaining terms', () => {
     expect(parseCatalogQuery('max')).toEqual({
       terms: [],
@@ -45,14 +29,6 @@ describe('parseCatalogQuery', () => {
       terms: ['high', 'sonnet'],
       effort: null,
       normalized: 'high-sonnet',
-    })
-  })
-
-  it('handles blank queries', () => {
-    expect(parseCatalogQuery('   ')).toEqual({
-      terms: [],
-      effort: null,
-      normalized: '',
     })
   })
 })

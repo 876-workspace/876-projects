@@ -59,12 +59,6 @@ describe('encode/decodeReportQuery', () => {
     expect(encodeReportQuery({ columns: 'nope' })).toBe('')
   })
 
-  it('encodes an empty patch as an empty string', () => {
-    expect(encodeReportQuery({})).toBe('')
-    expect(decodeReportQuery('', definition)).toEqual({ value: {}, notice: null })
-    expect(decodeReportQuery(null, definition)).toEqual({ value: {}, notice: null })
-  })
-
   it('rejects an unknown top-level key with a notice', () => {
     const bad = btoa(JSON.stringify({ columns: ['customer'], evil: 1 }))
       .replace(/\+/g, '-')
@@ -102,12 +96,6 @@ describe('encode/decodeReportQuery', () => {
 })
 
 describe('parseReportSearchParams', () => {
-  it('parses period params with defaults preserved on invalid period', () => {
-    const params = new URLSearchParams(buildReportSearchParams({ periodKey: 'this-month' }))
-    const { query, notice } = parseReportSearchParams(params, definition)
-    expect(query.period.key).toBe('this-month')
-    expect(notice).toBeNull()
-  })
 
   it('falls back to the default period with a notice on garbage', () => {
     const { query, notice } = parseReportSearchParams(

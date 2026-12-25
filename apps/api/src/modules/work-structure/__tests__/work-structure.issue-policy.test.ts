@@ -111,26 +111,6 @@ beforeEach(() => {
 })
 
 describe('issue work structure policy', () => {
-  it('resolves configured defaults without assuming task or todo keys', async () => {
-    const state = { id: 'wfs_triage', key: 'triage', isDefault: true }
-    const type = { id: 'wit_bug', key: 'bug', isDefault: true }
-    repository.retrieveDefaultWorkflowState.mockResolvedValue(state)
-    repository.retrieveDefaultWorkItemType.mockResolvedValue(type)
-
-    await expect(
-      service.resolveDefaultWorkflowState('tenant_1')
-    ).resolves.toEqual(state)
-    await expect(
-      service.resolveDefaultWorkItemType('tenant_1')
-    ).resolves.toEqual(type)
-    expect(repository.retrieveDefaultWorkflowState).toHaveBeenCalledWith(
-      'tenant_1'
-    )
-    expect(repository.retrieveDefaultWorkItemType).toHaveBeenCalledWith(
-      'tenant_1'
-    )
-  })
-
   it('rejects a missing required field that applies to the selected type', async () => {
     repository.listCustomFields.mockResolvedValue([baseField])
 

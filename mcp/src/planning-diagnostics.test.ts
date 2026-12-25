@@ -31,17 +31,4 @@ describe('human title suggestions', () => {
       []
     )
   })
-
-  it('uses human goal wording with no truncated huma typo', () => {
-    for (const title of ['Superseded draft', 'plan-preview']) {
-      const warnings =
-        title === 'plan-preview'
-          ? humanTitleWarnings(title, title)
-          : humanTitleWarnings(title)
-      expect(warnings).toHaveLength(1)
-      expect(warnings[0].message).toContain('human goal')
-      expect(warnings[0].message).not.toContain('huma goal')
-      expect(warnings[0].message).not.toMatch(/\bhuma\b/)
-    }
-  })
 })

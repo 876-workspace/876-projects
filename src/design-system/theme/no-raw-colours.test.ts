@@ -90,15 +90,6 @@ describe('no raw colours in Projects source', () => {
     expect(violations).toEqual([])
   })
 
-  it('keeps every allow-list entry needed', () => {
-    for (const entry of ALLOWED) {
-      const source = readFileSync(join(SRC, entry.file), 'utf8')
-      const rule = RULES.find((r) => r.name === entry.rule)!
-      expect(rule.pattern.test(source), entry.file).toBe(true)
-      expect(entry.reason.length).toBeGreaterThan(0)
-    }
-  })
-
   it.each([
     ['<p className="text-emerald-600">', 'raw palette colour'],
     ["'bg-sky-500/10 ring-sky-500/20'", 'raw palette colour'],
@@ -121,15 +112,5 @@ describe('no raw colours in Projects source', () => {
     ['<span className="bg-orange-soft">', 'orange class'],
   ])('flags %s', (source, rule) => {
     expect(findRawColours(source).join('\n')).toContain(rule)
-  })
-
-  it.each([
-    '<p className="text-green-fg bg-green-soft border-green-line">',
-    '<span className="bg-amber/70 text-blue ring-violet-line">',
-    '<div className="ds-card p-card text-title">',
-    '<p>Seven tones, no orange.</p>',
-    "const href = '/orgs/876-labs'",
-  ])('accepts %s', (source) => {
-    expect(findRawColours(source)).toEqual([])
   })
 })

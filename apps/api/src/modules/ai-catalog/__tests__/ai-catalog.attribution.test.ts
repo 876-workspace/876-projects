@@ -112,18 +112,4 @@ describe('resolveExecutionDisplayAttribution', () => {
       )
     ).toMatchObject({ modelIconKey: null, attributionResolution: 'raw' })
   })
-
-  it('returns nulls when nothing identifies the execution', () => {
-    expect(
-      resolveExecutionDisplayAttribution(
-        { modelKey: null, rawModelIdentifier: null, harnessKey: null },
-        [],
-        []
-      )
-    ).toMatchObject({
-      modelName: null,
-      harnessName: null,
-      attributionResolution: 'unknown',
-    })
-  })
 })

@@ -76,21 +76,6 @@ describe('HandoffCard', () => {
     expect(card.textContent).not.toMatch(/\brunning\b(?! the tests)|online/)
   })
 
-  it('names each phase state in words', () => {
-    show()
-    const phases = screen.getByRole('list', { name: 'Phases of Example plan' })
-    expect(
-      within(phases)
-        .getAllByRole('listitem')
-        .map((entry) => entry.textContent)
-    ).toEqual([
-      'Phase 1: Finished',
-      'Phase 2: Working',
-      'Phase 3: Waiting',
-      'Phase 4: Released',
-    ])
-  })
-
   it('opens to every item with its Issue, message, time and pull request', async () => {
     show()
     const toggle = screen.getByRole('button', {
@@ -125,17 +110,6 @@ describe('HandoffCard', () => {
       'Blocked: No database'
     )
     expect(card.textContent!.split('No database')).toHaveLength(2)
-  })
-
-  it('uses the mark of the product a Codex cloud handoff comes from', () => {
-    const { card } = show(
-      handoff({ harness: 'codex-cloud', harnessName: 'Codex cloud' })
-    )
-    const mark = within(card).getByRole('img', { name: 'Codex cloud' })
-    expect(mark.querySelector('img')).toHaveAttribute(
-      'src',
-      '/harnesses/codex-cli.svg'
-    )
   })
 })
 

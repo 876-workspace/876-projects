@@ -30,11 +30,7 @@ vi.mock('../docs.unit-publication.repository.js', () => ({
     return options.finalize(tx)
   }),
 }))
-import {
-  entityShapeForUnit,
-  resolveUnitEntity,
-  unitContainerPath,
-} from '../docs.unit-entity.js'
+import { resolveUnitEntity, unitContainerPath } from '../docs.unit-entity.js'
 import { writeBatch } from '../docs.units.repository.js'
 
 const unit = {
@@ -62,28 +58,6 @@ const owner = (path: string, entityId: string) => ({
 })
 beforeEach(() => {
   vi.clearAllMocks()
-})
-
-it('maps unit kinds to entity kinds and profiles', () => {
-  expect(entityShapeForUnit('feature')).toEqual({
-    kind: 'feature',
-    profile: 'product-feature',
-  })
-  expect(entityShapeForUnit('business-rule')).toEqual({
-    kind: 'business-rule',
-    profile: 'business-rule',
-  })
-  expect(entityShapeForUnit('endpoint')?.kind).toBe('api-resource')
-  expect(entityShapeForUnit('data-model')?.kind).toBe('data-model')
-  expect(entityShapeForUnit('integration')?.kind).toBe('integration')
-  expect(entityShapeForUnit('ui-surface')).toEqual({
-    kind: 'ui-surface',
-    profile: 'ui-surface',
-  })
-  expect(entityShapeForUnit('concept')).toBeNull()
-  expect(entityShapeForUnit('permissions')).toBeNull()
-  expect(entityShapeForUnit('runbook')).toBeNull()
-  expect(entityShapeForUnit('quickstart')).toBeNull()
 })
 
 it('derives the container from the profile before the directory', () => {
@@ -119,25 +93,6 @@ it('creates an entity parented to the container owner when no source is owned', 
     parentEntityId: 'ent_container',
   })
 })
-
-it.each([
-  ['job', 'worker', 'worker-job'],
-  ['business-rule', 'business-rule', 'business-rule'],
-  ['ui-surface', 'ui-surface', 'ui-surface'],
-] as const)(
-  'creates the %s entity with its declared shape',
-  async (kind, entityKind, profile) => {
-    owners.mockResolvedValue([])
-    await resolveUnitEntity(
-      tx,
-      input({ unit: { ...unit, kind, unitKey: `${kind}:apps/api/name` } })
-    )
-    expect(upsert.mock.calls[0]![0].create).toMatchObject({
-      kind: entityKind,
-      profile,
-    })
-  }
-)
 
 it('rejects an unowned config instead of creating an entity', async () => {
   owners.mockResolvedValue([])

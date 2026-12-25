@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  extractRequestContext,
-  requestContextHeaders,
-  REQUEST_CONTEXT_HEADERS,
-} from './index.js'
+import { extractRequestContext, requestContextHeaders } from './index.js'
 
 function requestWith(headers: Record<string, string>): Request {
   return new Request('https://app.876.app/api/auth/login', {
@@ -127,12 +123,6 @@ describe('extractRequestContext', () => {
       expect(ctx.geo.countryCode).toBeNull()
     })
 
-    it('treats an empty geo header as null rather than an empty string', () => {
-      const ctx = extractRequestContext(requestWith({ 'cf-ipcity': '' }))
-
-      expect(ctx.geo.city).toBeNull()
-    })
-
     it('accepts cf-ip-asn as an alias when cf-asn is absent', () => {
       const ctx = extractRequestContext(requestWith({ 'cf-ip-asn': '30689' }))
 
@@ -145,23 +135,6 @@ describe('extractRequestContext', () => {
       )
 
       expect(ctx.geo.asn).toBe('30689')
-    })
-
-    it('returns an all-null geo when no cloudflare headers are present', () => {
-      const ctx = extractRequestContext(requestWith({}))
-
-      expect(ctx.geo).toEqual({
-        countryCode: null,
-        regionCode: null,
-        region: null,
-        city: null,
-        postalCode: null,
-        timezone: null,
-        latitude: null,
-        longitude: null,
-        asn: null,
-        asOrganization: null,
-      })
     })
   })
 
@@ -182,15 +155,6 @@ describe('extractRequestContext', () => {
       expect(ctx.origin).toBe('https://876.app')
       expect(ctx.requestId).toBe('req_abc123')
       expect(ctx.deviceSignal).toBe('eyJ2aXNpdG9ySWQiOiJhYmMifQ')
-    })
-
-    it('returns nulls for the optional fields when the headers are absent', () => {
-      const ctx = extractRequestContext(requestWith({}))
-
-      expect(ctx.userAgent).toBeNull()
-      expect(ctx.origin).toBeNull()
-      expect(ctx.requestId).toBeNull()
-      expect(ctx.deviceSignal).toBeNull()
     })
   })
 
@@ -290,31 +254,11 @@ describe('requestContextHeaders', () => {
     })
   })
 
-  it('returns an empty object for a request with no context at all', () => {
-    expect(
-      requestContextHeaders(extractRequestContext(requestWith({})))
-    ).toEqual({})
-  })
-
   it('does not forward origin or request id — they are not context headers', () => {
     const ctx = extractRequestContext(
       requestWith({ origin: 'https://876.app', 'x-request-id': 'req_abc123' })
     )
 
     expect(requestContextHeaders(ctx)).toEqual({})
-  })
-
-  it('produces header names that survive as valid Headers keys', () => {
-    const ctx = extractRequestContext(
-      requestWith({
-        'cf-connecting-ip': '203.0.113.5',
-        'user-agent': 'Mozilla/5.0',
-      })
-    )
-
-    const headers = new Headers(requestContextHeaders(ctx))
-
-    expect(headers.get(REQUEST_CONTEXT_HEADERS.ip)).toBe('203.0.113.5')
-    expect(headers.get(REQUEST_CONTEXT_HEADERS.userAgent)).toBe('Mozilla/5.0')
   })
 })

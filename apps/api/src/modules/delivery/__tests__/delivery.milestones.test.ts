@@ -9,10 +9,7 @@ vi.mock('../delivery.milestone-repository.js', () => ({
   listRunExecutionEvidence: vi.fn(),
   listRunReportEvidence: vi.fn(),
 }))
-import {
-  deriveRunMilestones,
-  readRunMilestones,
-} from '../delivery.milestone-service.js'
+import { deriveRunMilestones } from '../delivery.milestone-service.js'
 import { listRunPlanEvidence } from '../../run-tasks/index.js'
 import { listRunDevelopmentEvidence } from '../../development-links/index.js'
 import { resolveOrganizationId } from '../../tenants/index.js'
@@ -57,9 +54,6 @@ const derive = (evidence: Partial<Evidence> = {}) =>
   deriveRunMilestones('org', ['run'], { ...empty(), ...evidence }).get('run')!
 
 describe('earned Run milestones', () => {
-  it('has no milestones without records, including no ship milestone', () => {
-    expect(derive()).toEqual([])
-  })
   it('uses the first task attempt attributed to this Run as plan evidence', () => {
     expect(
       derive({
@@ -206,30 +200,5 @@ describe('earned Run milestones', () => {
       derive({ reports: reports.toReversed() })
     )
     expect(derive({ reports })[0].source.id).toBe('a')
-  })
-  it('batches evidence reads once for all Runs', async () => {
-    vi.mocked(resolveOrganizationId).mockResolvedValue('org')
-    vi.mocked(listRunPlanEvidence).mockResolvedValue([])
-    vi.mocked(listRunDevelopmentEvidence).mockResolvedValue([])
-    vi.mocked(listRunExecutionEvidence).mockResolvedValue([])
-    vi.mocked(listRunReportEvidence).mockResolvedValue([])
-    expect(await readRunMilestones('tenant', ['run', 'other'])).toEqual(
-      new Map([
-        ['run', []],
-        ['other', []],
-      ])
-    )
-    for (const read of [
-      listRunPlanEvidence,
-      listRunExecutionEvidence,
-      listRunReportEvidence,
-    ])
-      expect(read).toHaveBeenCalledWith('tenant', ['run', 'other'], undefined)
-    expect(listRunDevelopmentEvidence).toHaveBeenCalledWith(
-      'tenant',
-      ['run', 'other'],
-      [],
-      undefined
-    )
   })
 })

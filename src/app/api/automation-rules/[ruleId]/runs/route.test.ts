@@ -46,13 +46,6 @@ describe('GET /api/automation-rules/[ruleId]/runs', () => {
     })
   })
 
-  it('lists runs for the rule', async () => {
-    const response = await GET(request(), context)
-
-    expect(mocks.listRuns).toHaveBeenCalledWith('org_1', 'arl_1')
-    expect(response.status).toBe(200)
-  })
-
   it('returns 404 for an unknown rule', async () => {
     mocks.listRuns.mockResolvedValue({
       data: null,

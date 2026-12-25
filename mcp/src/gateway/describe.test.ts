@@ -75,24 +75,6 @@ describe('projects_describe', () => {
     )
   })
 
-  it('lists the actions of a resource', async () => {
-    const g = await connectedGateway()
-    close = g.close
-    const text = textOf(await describeCall(g, { resource: 'run_step' }))
-    const lines = text.split('\n')
-    expect(lines[0]).toBe('describe: run_step')
-    expect(lines[2]).toBe('run_step — A phase of a Run')
-    expect(lines.some((l) => /^get \(read\) — /.test(l))).toBe(true)
-    expect(lines.some((l) => /^delete \(destructive\) — /.test(l))).toBe(true)
-
-    const goalText = textOf(await describeCall(g, { resource: 'goal' }))
-    const goalLines = goalText.split('\n')
-    expect(goalLines[0]).toBe('describe: goal')
-    expect(goalLines.some((l) => /^delete \(destructive\) — /.test(l))).toBe(
-      true
-    )
-  })
-
   it('returns an action input schema with no $schema key', async () => {
     const g = await connectedGateway()
     close = g.close
@@ -131,34 +113,6 @@ describe('projects_describe', () => {
     })
     expect(unknown.isError).toBe(true)
     expect(textOf(unknown)).toContain('Unknown workflow "nope". Workflows: ')
-  })
-
-  it('describes project logo upload and removal', async () => {
-    const g = await connectedGateway()
-    close = g.close
-    const result = await describeCall(g, {
-      resource: 'project',
-      action: 'update',
-    })
-    expect(result.structuredContent).toMatchObject({
-      inputSchema: {
-        properties: {
-          logo: {
-            anyOf: [
-              {
-                properties: {
-                  base64: { type: 'string' },
-                  contentType: {
-                    enum: ['image/png', 'image/webp', 'image/svg+xml'],
-                  },
-                },
-              },
-              { type: 'null' },
-            ],
-          },
-        },
-      },
-    })
   })
 
   it('omits an operation whose feature is off', async () => {

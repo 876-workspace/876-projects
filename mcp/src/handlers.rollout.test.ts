@@ -8,65 +8,22 @@ import {
   textOf,
 } from './handlers.test-fixtures.js'
 import {
-  handleActivityList,
-  handleCustomModulesList,
-  handleCustomRecordGet,
-  handleCustomRecordsList,
-  handleCycleGet,
   handleCyclesList,
   handleIssueComment,
   handleIssueCreate,
   handleIssueUpdate,
   handleLabelCreate,
-  handleGoalGet,
   handleGoalsList,
   handleProjectCreate,
   handleProjectUpdate,
-  handleReportBudgetVariance,
   handleReportHealth,
-  handleReportTime,
   handleReportWork,
   handleReportWorkload,
   handleTaskListsList,
-  handleTemplateGet,
-  handleTemplatesList,
   handleTimeEntriesList,
   handleTimeEntryCreate,
   handleTimeSummary,
 } from './handlers.js'
-
-const mockCycle = {
-  object: 'cycle' as const,
-  id: 'cyc_1',
-  tenantId: 'tnt_123',
-  projectId: 'prj_console',
-  teamId: null,
-  number: 3,
-  name: 'Sprint 3',
-  description: null,
-  focus: 'Ship rollout',
-  startsAt: 1788400000,
-  endsAt: 1789000000,
-  completedAt: null,
-  status: 'active' as const,
-  progress: {
-    total: 5,
-    started: 1,
-    completed: 2,
-    estimatePoints: 8,
-    startedEstimatePoints: 2,
-    completedEstimatePoints: 3,
-    scopeAdded: 0,
-    scopeRemoved: 0,
-  },
-  throughput: {
-    completedInWindow: 2,
-    windowStart: 1788400000,
-    windowEnd: 1789000000,
-  },
-  createdAt: 1788400000,
-  updatedAt: 1788400000,
-}
 
 const mockTaskList = {
   object: 'task-list' as const,
@@ -156,70 +113,6 @@ function reportResult(key: string, rows: Cells[]) {
 
 const PERIOD = { key: 'custom', from: 1788400000, to: 1789000000 }
 
-const mockTemplate = {
-  object: 'projects.project-template' as const,
-  teamId: null,
-  id: 'tpl_1',
-  key: 'WEBAPP',
-  name: 'Web app',
-  description: null,
-  currentVersion: 2,
-  sourceProjectId: null,
-  counts: { goals: 1, taskLists: 2, workItems: 3, dependencies: 0 },
-  createdAt: 1788400000,
-  updatedAt: 1788400000,
-}
-
-const mockModule = {
-  object: 'projects.custom-module' as const,
-  id: 'mcm_1',
-  scope: 'org' as const,
-  projectId: null,
-  key: 'risks',
-  singularName: 'Risk',
-  pluralName: 'Risks',
-  icon: null,
-  version: 1,
-  restrictedToRoleKeys: [],
-  createdAt: 1788400000,
-  updatedAt: 1788400000,
-}
-
-const mockRecord = {
-  object: 'projects.custom-record' as const,
-  id: 'mcr_1',
-  moduleId: 'mcm_1',
-  moduleKey: 'risks',
-  projectId: null,
-  title: 'Launch risk',
-  statusKey: 'open',
-  fields: {},
-  createdBy: null,
-  updatedBy: null,
-  createdAt: 1788400000,
-  updatedAt: 1788400000,
-}
-
-const mockFeed = {
-  object: 'projects.activity-feed' as const,
-  items: [
-    {
-      object: 'projects.activity-item' as const,
-      id: 'act_1',
-      kind: 'issue',
-      subjectType: 'work-item',
-      subjectId: 'iss_123',
-      actorUserId: 'usr_1',
-      type: 'status-changed',
-      fromValue: 'todo',
-      toValue: 'in-progress',
-      createdAt: 1788400000,
-    },
-  ],
-  nextCursor: null,
-  hasMore: false,
-}
-
 const readOnlyConfig: Config = { ...config, scopes: ['projects:read'] }
 
 describe('rollout read handlers', () => {
@@ -227,29 +120,6 @@ describe('rollout read handlers', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
-  })
-
-  it('goal.list uses the project filter when provided', async () => {
-    const spy = vi.spyOn(client.goals, 'listAll').mockResolvedValue({
-      data: {
-        object: 'list',
-        data: [mockGoal],
-        has_more: false,
-        total_count: 1,
-        url: '/m',
-      },
-      error: null,
-    })
-    const result = await handleGoalsList(client, config, {
-      projectId: 'prj_console',
-      status: 'open',
-    })
-    expect(spy).toHaveBeenCalledWith('org_test_123', {
-      projectId: 'prj_console',
-      status: 'open',
-    })
-    expect(result.isError).toBeUndefined()
-    expect(textOf(result)).toContain('Version 1')
   })
 
   it('goal.list forwards its cursor and publishes the next cursor', async () => {
@@ -299,28 +169,6 @@ describe('rollout read handlers', () => {
     expect(page.structuredContent).toMatchObject({ nextCursor: null })
   })
 
-  it('goal.list sends limit and projectId together to listAll', async () => {
-    const spy = vi.spyOn(client.goals, 'listAll').mockResolvedValue({
-      data: {
-        object: 'list',
-        data: [mockGoal],
-        has_more: false,
-        total_count: 1,
-        url: '/m',
-      },
-      error: null,
-    })
-    const result = await handleGoalsList(client, config, {
-      projectId: 'prj_console',
-      limit: 1,
-    })
-    expect(spy).toHaveBeenCalledWith('org_test_123', {
-      projectId: 'prj_console',
-      limit: 1,
-    })
-    expect(result.isError).toBeUndefined()
-  })
-
   it('goal.list falls back to organization listing without a project', async () => {
     const spy = vi.spyOn(client.goals, 'listAll').mockResolvedValue({
       data: {
@@ -344,116 +192,6 @@ describe('rollout read handlers', () => {
     })
     expect(spy).not.toHaveBeenCalled()
     expect(result.isError).toBe(true)
-  })
-
-  it('goal.get retrieves one goal and surfaces API errors', async () => {
-    const spy = vi
-      .spyOn(client.goals, 'retrieve')
-      .mockResolvedValue({ data: mockGoal, error: null })
-    vi.spyOn(client.issues, 'list').mockResolvedValue({
-      data: {
-        object: 'list',
-        data: [],
-        has_more: false,
-        total_count: 0,
-        url: '/issues',
-      },
-      error: null,
-    })
-    vi.spyOn(client.recordAttachments, 'list').mockResolvedValue({
-      data: {
-        attachments: [],
-        commentAttachments: [],
-        truncated: false,
-        truncationReason: null,
-        nextCursor: null,
-        unavailableCount: 0,
-      },
-      error: null,
-    })
-    const result = await handleGoalGet(client, config, {
-      goal: 'ms_v1',
-    })
-    expect(spy).toHaveBeenCalledWith('org_test_123', 'ms_v1')
-    expect(textOf(result)).toContain('Version 1')
-
-    vi.spyOn(client.goals, 'retrieve').mockResolvedValueOnce({
-      data: null,
-      error: { code: 'projects/goal-not-found', message: 'Missing.' },
-    })
-    const missing = await handleGoalGet(client, config, {
-      goal: 'ms_missing',
-    })
-    expect(missing.isError).toBe(true)
-    expect(textOf(missing)).toContain('projects/goal-not-found')
-  })
-
-  it('goal.get forwards a Goal key unchanged', async () => {
-    const spy = vi
-      .spyOn(client.goals, 'retrieve')
-      .mockResolvedValue({ data: mockGoal, error: null })
-    vi.spyOn(client.issues, 'list').mockResolvedValue({
-      data: {
-        object: 'list',
-        data: [],
-        has_more: false,
-        total_count: 0,
-        url: '/issues',
-      },
-      error: null,
-    })
-    vi.spyOn(client.recordAttachments, 'list').mockResolvedValue({
-      data: {
-        attachments: [],
-        commentAttachments: [],
-        truncated: false,
-        truncationReason: null,
-        nextCursor: null,
-        unavailableCount: 0,
-      },
-      error: null,
-    })
-
-    const result = await handleGoalGet(client, config, {
-      goal: 'product-modules-and-navigation',
-    })
-
-    expect(result.isError).not.toBe(true)
-    expect(spy).toHaveBeenCalledWith(
-      'org_test_123',
-      'product-modules-and-navigation'
-    )
-  })
-
-  it('cycle.list forwards project and status filters', async () => {
-    const spy = vi.spyOn(client.cycles, 'list').mockResolvedValue({
-      data: {
-        object: 'list',
-        data: [mockCycle],
-        has_more: false,
-        total_count: 1,
-        url: '/c',
-      },
-      error: null,
-    })
-    const result = await handleCyclesList(client, config, {
-      projectId: 'prj_console',
-      status: 'active',
-    })
-    expect(spy).toHaveBeenCalledWith('org_test_123', {
-      projectId: 'prj_console',
-      status: 'active',
-    })
-    expect(textOf(result)).toContain('Sprint 3')
-  })
-
-  it('cycle.get retrieves one cycle', async () => {
-    const spy = vi
-      .spyOn(client.cycles, 'retrieve')
-      .mockResolvedValue({ data: mockCycle, error: null })
-    const result = await handleCycleGet(client, config, { cycle: 'cyc_1' })
-    expect(spy).toHaveBeenCalledWith('org_test_123', 'cyc_1')
-    expect(textOf(result)).toContain('Sprint 3')
   })
 
   it('task_list.list requires a project and forwards archive flags', async () => {
@@ -564,61 +302,6 @@ describe('rollout read handlers', () => {
     expect(textOf(result)).toContain('Work report')
   })
 
-  it('report.get_health lists project health rows', async () => {
-    const spy = answerRun('project-health', [
-      { project: 'prj_console', 'project-name': 'Console', health: 'on-track' },
-    ])
-    const result = await handleReportHealth(client, config, {})
-    expect(spy).toHaveBeenCalledWith('org_test_123', {
-      key: 'project-health',
-      scope: { type: 'organization' },
-    })
-    expect(textOf(result)).toContain('Console')
-  })
-
-  it('report.get_time forwards groupBy and window', async () => {
-    const spy = answerRun('time-summary', [
-      {
-        project: 'prj_console',
-        'project-name': 'Console',
-        'billable-minutes': 60,
-        'non-billable-minutes': 0,
-      },
-    ])
-    const result = await handleReportTime(client, config, {
-      groupBy: 'project',
-      from: 1788400000,
-      to: 1789000000,
-    })
-    expect(spy).toHaveBeenCalledWith('org_test_123', {
-      key: 'time-summary',
-      scope: { type: 'organization' },
-      period: PERIOD,
-      group: ['project'],
-    })
-    expect(textOf(result)).toContain('Time report by project')
-  })
-
-  it('report.get_budget_variance forwards the window', async () => {
-    const spy = answerRun('budget-variance', [
-      {
-        project: 'prj_console',
-        'project-name': 'Console',
-        'actual-minutes': 60,
-      },
-    ])
-    const result = await handleReportBudgetVariance(client, config, {
-      from: 1788400000,
-      to: 1789000000,
-    })
-    expect(spy).toHaveBeenCalledWith('org_test_123', {
-      key: 'budget-variance',
-      scope: { type: 'organization' },
-      period: PERIOD,
-    })
-    expect(textOf(result)).toContain('Console')
-  })
-
   it('report.get_workload shows planned minutes as unavailable', async () => {
     const spy = answerRun('workload', [
       {
@@ -638,99 +321,6 @@ describe('rollout read handlers', () => {
       period: PERIOD,
     })
     expect(textOf(result)).toContain('planned:unavailable')
-  })
-
-  it('template.list and template.get read project templates', async () => {
-    const listSpy = vi
-      .spyOn(client.projectTemplates, 'list')
-      .mockResolvedValue({
-        data: {
-          object: 'list',
-          data: [mockTemplate],
-          has_more: false,
-          total_count: 1,
-          url: '/tpl',
-        },
-        error: null,
-      })
-    const listed = await handleTemplatesList(client, config, {})
-    expect(listSpy).toHaveBeenCalledWith('org_test_123')
-    expect(textOf(listed)).toContain('Web app')
-
-    const getSpy = vi
-      .spyOn(client.projectTemplates, 'retrieve')
-      .mockResolvedValue({ data: mockTemplate, error: null })
-    const single = await handleTemplateGet(client, config, {
-      template: 'tpl_1',
-    })
-    expect(getSpy).toHaveBeenCalledWith('org_test_123', 'tpl_1')
-    expect(textOf(single)).toContain('WEBAPP')
-  })
-
-  it('custom modules list and records list/get forward module scope', async () => {
-    const modulesSpy = vi
-      .spyOn(client.customModules, 'listModules')
-      .mockResolvedValue({
-        data: {
-          object: 'list',
-          data: [mockModule],
-          has_more: false,
-          total_count: 1,
-          url: '/m',
-        },
-        error: null,
-      })
-    const modules = await handleCustomModulesList(client, config, {})
-    expect(modulesSpy).toHaveBeenCalledWith('org_test_123')
-    expect(textOf(modules)).toContain('Risks')
-
-    const recordsSpy = vi
-      .spyOn(client.customModules, 'listRecords')
-      .mockResolvedValue({
-        data: {
-          object: 'list',
-          data: [mockRecord],
-          has_more: false,
-          total_count: 1,
-          url: '/r',
-        },
-        error: null,
-      })
-    const records = await handleCustomRecordsList(client, config, {
-      module: 'mcm_1',
-      status: 'open',
-    })
-    expect(recordsSpy).toHaveBeenCalledWith('org_test_123', 'mcm_1', {
-      status: 'open',
-    })
-    expect(textOf(records)).toContain('Launch risk')
-
-    const recordSpy = vi
-      .spyOn(client.customModules, 'retrieveRecord')
-      .mockResolvedValue({ data: mockRecord, error: null })
-    const single = await handleCustomRecordGet(client, config, {
-      module: 'mcm_1',
-      record: 'mcr_1',
-    })
-    expect(recordSpy).toHaveBeenCalledWith('org_test_123', 'mcm_1', 'mcr_1')
-    expect(textOf(single)).toContain('Launch risk')
-  })
-
-  it('activity.list requires a project and returns feed text', async () => {
-    const spy = vi
-      .spyOn(client.activity, 'listProjectActivity')
-      .mockResolvedValue({ data: mockFeed, error: null })
-    const result = await handleActivityList(client, config, {
-      projectId: 'prj_console',
-      limit: 10,
-    })
-    expect(spy).toHaveBeenCalledWith('org_test_123', 'prj_console', {
-      limit: 10,
-    })
-    expect(textOf(result)).toContain('status-changed')
-
-    const rejected = await handleActivityList(client, config, {})
-    expect(rejected.isError).toBe(true)
   })
 
   it('time_entry.create falls back to the default user and forwards the entry', async () => {

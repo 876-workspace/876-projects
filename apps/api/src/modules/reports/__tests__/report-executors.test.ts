@@ -142,7 +142,7 @@ beforeEach(() => {
     if (!sql?.sql) return []
     const text = flat(sql)
     if (text.includes('min(created_at)')) return [{ at: 1 }]
-    if (text.includes('UNION SELECT d.successor_issue_id'))
+    if (text.includes('d.successor_issue_id AS "issueId"'))
       return [
         { issueId: 'iss_1', identifier: 'ALPHA-9', readable: true },
         { issueId: 'iss_1', identifier: 'SECRET-1', readable: false },
@@ -469,25 +469,22 @@ describe('report executors', () => {
     'harness-usage',
     'provider-usage',
     'route-usage',
-  ])(
-    'labels %s rows and includes token and cost columns',
-    async (key) => {
-      expect(await cells({ key, scope: org })).toMatchObject([
-        {
-          key: 'codex',
-          label: 'Codex CLI',
-          executions: 4,
-          'input-tokens': 120_000,
-          'cached-input-tokens': 40_000,
-          'output-tokens': 15_000,
-          'reasoning-tokens': 5_000,
-          cost: '1.25000000',
-          'unpriced-executions': 1,
-          'cost-basis': 'api-equivalent',
-        },
-      ])
-    }
-  )
+  ])('labels %s rows and includes token and cost columns', async (key) => {
+    expect(await cells({ key, scope: org })).toMatchObject([
+      {
+        key: 'codex',
+        label: 'Codex CLI',
+        executions: 4,
+        'input-tokens': 120_000,
+        'cached-input-tokens': 40_000,
+        'output-tokens': 15_000,
+        'reasoning-tokens': 5_000,
+        cost: '1.25000000',
+        'unpriced-executions': 1,
+        'cost-basis': 'api-equivalent',
+      },
+    ])
+  })
 
   it('passes developer, family, model and effort tree filters to retrieveAiUsage', async () => {
     await run({

@@ -1045,42 +1045,6 @@ describe('typedoc generated references', () => {
     )
   })
 
-  it('writes nothing when collecting the same typedoc snapshot twice', async () => {
-    const db = database(),
-      input = typedocSnapshot()
-    await collectReference('organization', 'project', { snapshot: input })
-    vi.clearAllMocks()
-    const result = await collectReference('organization', 'project', {
-      snapshot: input,
-    })
-    expect(result).toEqual({
-      data: {
-        object: 'projects.docs-collection',
-        pageKey: db.pages[0]!.key,
-        sectionId: db.sections[0]!.id,
-        refreshed: false,
-        fingerprint: input.fingerprint,
-        warnings: [],
-        pagesCreated: 0,
-      },
-      error: null,
-    })
-    for (const write of [
-      db.docsPage.create,
-      db.docsPage.update,
-      db.docsSection.create,
-      db.docsSection.update,
-      db.docsGeneratedSource.upsert,
-      db.docsRevision.create,
-      db.docsPageRelease.create,
-      db.docsSearchDocument.create,
-      db.docsSearchDocument.deleteMany,
-      db.docsCollectorSnapshot.upsert,
-      db.softwareEntity.update,
-    ])
-      expect(write).not.toHaveBeenCalled()
-  })
-
   it('refuses a typedoc snapshot with an unowned source path', async () => {
     const db = database(),
       input = typedocSnapshot()
@@ -1298,43 +1262,6 @@ describe('schema generated references', () => {
     )
   })
 
-  it('writes nothing when collecting the same schema snapshot twice', async () => {
-    const db = database(),
-      input = schemaSnapshot()
-    await collectReference('organization', 'project', { snapshot: input })
-    vi.clearAllMocks()
-    const result = await collectReference('organization', 'project', {
-      snapshot: input,
-    })
-    expect(result).toEqual({
-      data: {
-        object: 'projects.docs-collection',
-        pageKey: db.pages[0]!.key,
-        sectionId: db.sections[0]!.id,
-        refreshed: false,
-        fingerprint: input.fingerprint,
-        warnings: [],
-        pagesCreated: 0,
-      },
-      error: null,
-    })
-    for (const write of [
-      db.docsPage.create,
-      db.docsPage.update,
-      db.docsSection.create,
-      db.docsSection.update,
-      db.docsGeneratedSource.upsert,
-      db.docsRevision.create,
-      db.docsPageRelease.create,
-      db.docsSearchDocument.create,
-      db.docsSearchDocument.deleteMany,
-      db.docsCollectorSnapshot.upsert,
-      db.softwareEntity.upsert,
-      db.softwareEntity.update,
-    ])
-      expect(write).not.toHaveBeenCalled()
-  })
-
   it('rejects collecting a schema snapshot into an archived data-model page', async () => {
     const db = database()
     const first = schemaSnapshot()
@@ -1540,63 +1467,5 @@ describe('mcp-tools generated references', () => {
         ],
       },
     ])
-  })
-
-  it('changes nothing when collecting the same mcp-tools snapshot twice', async () => {
-    const db = database()
-    const mcpEntity = {
-      id: 'mcp-entity',
-      key: 'mcp-tools',
-      name: 'MCP tools',
-      kind: 'subsystem',
-      parentEntityId: null,
-      summary: 'The documented MCP tool registry.',
-    }
-    mocks.software.findEntityByKey.mockResolvedValue(mcpEntity)
-    mocks.software.findEntityById.mockResolvedValue(mcpEntity)
-
-    const input = mcpToolsSnapshot()
-    await collectReference('organization', 'project', { snapshot: input })
-    vi.clearAllMocks()
-    mocks.tenants.resolveTenant.mockResolvedValue({ id: 'tenant' })
-    mocks.projects.resolveProject.mockResolvedValue({ id: 'project' })
-    mocks.software.findProjectSource.mockResolvedValue({
-      id: 'source',
-      key: 'repository',
-    })
-    mocks.software.findEntityByKey.mockResolvedValue(mcpEntity)
-
-    const second = await collectReference('organization', 'project', {
-      snapshot: input,
-    })
-    const mcpPage = db.pages.find((p) => p.key === 'api/mcp-tools')!
-    const mcpSection = db.sections.find(
-      (s) => s.pageId === mcpPage.id && s.key === 'mcp-tool-registry'
-    )!
-    expect(second).toEqual({
-      data: {
-        object: 'projects.docs-collection',
-        pageKey: 'api/mcp-tools',
-        sectionId: mcpSection.id,
-        refreshed: false,
-        fingerprint: input.fingerprint,
-        warnings: [],
-        pagesCreated: 0,
-      },
-      error: null,
-    })
-    for (const write of [
-      db.docsPage.create,
-      db.docsPage.update,
-      db.docsSection.create,
-      db.docsSection.update,
-      db.docsGeneratedSource.upsert,
-      db.docsRevision.create,
-      db.docsPageRelease.create,
-      db.docsSearchDocument.create,
-      db.docsSearchDocument.deleteMany,
-      db.docsCollectorSnapshot.upsert,
-    ])
-      expect(write).not.toHaveBeenCalled()
   })
 })

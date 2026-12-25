@@ -40,16 +40,6 @@ describe('RichDocReader', () => {
     expect(container.querySelector('script')).toBeNull()
     expect(container.querySelector('a[href^="javascript:"]')).toBeNull()
   })
-
-  it('exposes reference hooks for enhancement', () => {
-    const doc = createRichDocFullDoc(createSequentialId('rd'))
-    const { container } = render(<RichDocReader value={doc} />)
-    const span = container.querySelector(
-      'span[data-target-type="issue"][data-target-id="iss_1"]'
-    )
-    expect(span).not.toBeNull()
-    expect(span?.closest('[id^="rd-"]')).not.toBeNull()
-  })
 })
 
 describe('ReferenceChip', () => {

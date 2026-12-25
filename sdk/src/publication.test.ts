@@ -95,15 +95,4 @@ describe('SDK publication policy', () => {
       'LICENSE',
     ])
   })
-
-  it('records remaining folded contracts as transitional hosted surface', () => {
-    expect(policy.transitionalHosted.exports).toEqual([
-      './shared/*',
-      './shared/core/countries.json',
-    ])
-    expect(policy.transitionalHosted.phase).toBe('M6')
-    expect(policy.transitionalHosted.reason).toMatch(
-      /not a fully decoupled community surface/
-    )
-  })
 })

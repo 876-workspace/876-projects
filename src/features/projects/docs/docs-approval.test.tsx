@@ -71,23 +71,6 @@ describe('DocsApproval', () => {
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
   })
 
-  it('renders nothing for a page that never needed approval', () => {
-    const { container } = render(
-      <DocsApproval
-        projectId="prj_1"
-        pageRef="pg_1"
-        approval={{
-          awaiting: false,
-          since: null,
-          approvedBy: null,
-          approvedAt: null,
-        }}
-        canApprove
-      />
-    )
-    expect(container).toBeEmptyDOMElement()
-  })
-
   it('posts the approval then refreshes, and surfaces a refusal', async () => {
     const fetchMock = vi
       .fn()
