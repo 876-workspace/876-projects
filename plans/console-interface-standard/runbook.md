@@ -10,25 +10,25 @@ Since 2026-12-25 00:50 UTC the orchestrator of PROJ-1271 (low-friction agent lau
 
 | Phase | Issue | Worker | Starts after | Status |
 | --- | --- | --- | --- | --- |
-| 1 Colours, sidebar and table look | PROJ-1295 | Orchestrator | None | In review |
-| 2 Adaptive layer sync | PROJ-1296 | Gemini Neon high | 1 | Not started |
-| 3 List view contract and API | PROJ-750 | Codex Sol medium; Sonnet high if Codex is still out | None | Not started |
-| 4 View heading and filters | PROJ-861 | Gemini Neon high | 2, 3 | Not started |
-| 5 Table controls | PROJ-1297 | Codex Sol medium | 2, 3 | Not started |
-| 6 Issue lists | PROJ-753 | Codex Sol medium | 4, 5 | Not started |
-| 7 Planning lists | PROJ-1298 | Codex Sol medium | 6 | Not started |
-| 8 Delivery lists | PROJ-1299 | Codex Sol medium | 6 | Not started |
-| 9 Customer, time and intake lists | PROJ-1300 | Gemini Neon high | 6 | Not started |
-| 10 Settings lists and removals | PROJ-1301 | Gemini Neon high | 7, 8, 9 | Not started |
-| 11 Record pages | PROJ-865 | Codex Sol medium | 6 | Not started |
-| 12 Activity timeline | PROJ-864 | Gemini Neon high | 2 | Not started |
-| 13 Phone shell | PROJ-863 | Gemini Neon high | 10 | Not started |
-| 14 Shared controls | PROJ-1302 | Gemini Neon high | 2 | Not started |
-| 15 Home layout | PROJ-859 | Codex Sol medium | 2 | Not started |
-| 16 Comparison and checks | PROJ-1303 | Sonnet high | 1 to 15 | Not started |
+| 1 Colours, sidebar and table look | PROJ-1295 | Orchestrator | None | Merged |
+| 2 Adaptive layer sync | PROJ-1296 | Claude Duet | 1 | In progress: two of the changes merged |
+| 3 List view contract and API | PROJ-750 | Claude Duet | None | Not started |
+| 4 View heading and filters | PROJ-861 | Claude Duet | 2, 3 | Not started |
+| 5 Table controls | PROJ-1297 | Claude Duet | 2, 3 | Not started |
+| 6 Issue lists | PROJ-753 | Claude Duet | 4, 5 | Not started |
+| 7 Planning lists | PROJ-1298 | Claude Duet | 6 | Not started |
+| 8 Delivery lists | PROJ-1299 | Claude Duet | 6 | Not started |
+| 9 Customer, time and intake lists | PROJ-1300 | Claude Duet | 6 | Not started |
+| 10 Settings lists and removals | PROJ-1301 | Claude Duet | 7, 8, 9 | Not started |
+| 11 Record pages | PROJ-865 | Claude Duet | 6 | Not started |
+| 12 Activity timeline | PROJ-864 | Claude Duet | 2 | Not started |
+| 13 Phone shell | PROJ-863 | Claude Duet | 10 | Not started |
+| 14 Shared controls | PROJ-1302 | Claude Duet | 2 | Not started |
+| 15 Home layout | PROJ-859 | Claude Duet | 2 | Not started |
+| 16 Comparison and checks | PROJ-1303 | Claude Duet | 1 to 15 | Not started |
 | 17 Guides | PROJ-1304 | Gemini Neon | 16 and the merge | Not started |
 
-Worker names are first choices. Read live quota before each launch. One session per Claude account at a time.
+The owner gave Phases 2 to 16 to Claude Duet on 2026-12-25. If a phase goes back to the fleet, read live quota before each launch. One session per Claude account at a time.
 
 ## Branches
 
@@ -49,11 +49,11 @@ A phase starts from the integration branch. If a phase it needs is not merged ye
 
 ## Giving phases to Claude Duet
 
-Duet can take Phases 1 to 16. Phase 17 needs the published docs tools, so it stays with a fleet worker.
+Duet takes Phases 2 to 16. Phase 17 needs the published docs tools, so it stays with a fleet worker.
 
 1. Check the Status table. Do not hand over a phase that a fleet worker holds.
 2. Give the Duet session both repositories: `876-workspace/876-projects` with write access, and `876-workspace/876` with read access. Without the second it cannot copy Console.
-3. Record the handoff: `eight76 handoff create --plan console-interface-standard --briefs 1-16 --agent claude-duet --model <name> --no-key`. This shows Duet as the holder. Change the range if fleet workers have some phases.
+3. Record the handoff: `eight76 handoff create --plan console-interface-standard --briefs 2-16 --agent claude-duet --model <name> --no-key`. This shows Duet as the holder. Change the range if fleet workers have some phases.
 4. Paste the prompt from `tools/duet-prompt.md`, with the same range of phases.
 5. When a pull request arrives, follow "Each phase, on the fleet" from step 4 and import its report.
 

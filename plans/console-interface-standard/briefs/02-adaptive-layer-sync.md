@@ -6,6 +6,19 @@ Issue: PROJ-1296 · Plan: Console interface standard in Projects, Phase 2 · Rep
 
 Bring the Console copy in Projects from `e846551a3` to `d270cc5ed`. Follow D02 and D09.
 
+## Already done
+
+These are on the integration branch and match Console. Keep them.
+
+- Primary buttons readable on hover in dark mode (`theme/bridge.css`)
+- Rows as rounded tiles on hover (`data/list-row.tsx`)
+
+Everything else in this Brief is still to do. `02a-desktop-list-and-sidebar-sync.md` gives a good order for the desktop part, steps 3 to 5. Its notes on machines, worktrees and saving were for a fleet worker; ignore them.
+
+Add the desktop sidebar to the gallery, since Phase 1 changed it and no page without sign-in shows it. Check it light and dark, expanded and collapsed.
+
+Also check the gallery's list section: its table has no card, so the row stripes cannot be seen there. Put it on a card, as real lists are.
+
 ## Requirements
 
 Requires Phase 1.
