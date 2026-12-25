@@ -9,32 +9,16 @@ import type { ServiceResult } from '../../http/result.js'
 import { getLogger } from '../../platform/logger.js'
 import { providers } from '../../providers/index.js'
 import { resolveEnabledTenant } from '../delivery/index.js'
+import { ownerOf, type OwnershipFacts } from './agent-session.owner.js'
 import * as repository from './agent-session.repository.js'
 import { list } from './agent-session.service.js'
 
-type Facts = Awaited<ReturnType<typeof repository.listOwnershipFacts>>[number]
-
 const log = getLogger('agent-sessions')
-
-/**
- * The person a session works for, from the strongest record that names one: its
- * Issue claim, its orchestrator, then the private machine it runs on. A Run's
- * creator is not used: another member can start a session on that Run.
- */
-function ownerOf(facts: Facts, parentOwner: string | null): string | null {
-  const claim = facts.issueClaims.find((item) => item.ownerUserId)
-  const machine = facts.runtimeBinding?.machine
-  return (
-    claim?.ownerUserId ??
-    parentOwner ??
-    (machine?.visibility === 'private' ? machine.ownerUserId : null)
-  )
-}
 
 /** Adds each session's owner and account, which a session list leaves out. */
 function withOwners(
   sessions: readonly AgentSession[],
-  facts: ReadonlyMap<string, Facts>,
+  facts: ReadonlyMap<string, OwnershipFacts>,
   parentOwner: string | null = null
 ): AgentSession[] {
   return sessions.map((session) => {

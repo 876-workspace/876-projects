@@ -44,6 +44,24 @@ export function expirePendingAccessRequests(
   return repository.expirePendingAccessRequests(...args)
 }
 
+export function hasRecentActivity(
+  ...args: Parameters<typeof repository.hasRecentActivity>
+) {
+  return repository.hasRecentActivity(...args)
+}
+
+export function takeOverExecutions(
+  ...args: Parameters<typeof repository.takeOverExecutions>
+) {
+  return repository.takeOverExecutions(...args)
+}
+
+export function withRunTransaction<T>(
+  ...args: Parameters<typeof repository.withRunTransaction<T>>
+) {
+  return repository.withRunTransaction<T>(...args)
+}
+
 export function reconcileExpiredDelegateCommands(
   ...args: Parameters<typeof repository.reconcileExpiredDelegateCommands>
 ) {
