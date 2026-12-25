@@ -17,7 +17,7 @@ Read each Brief in full when you start its phase. A Brief wins over your own ide
 ORDER
 Do the phases in this order: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12.
 Phase 5 needs 1. Phases 6, 7 and 8 need 5. Phase 9 needs 7 and 8. Phase 10 needs 6. Phases 2, 3, 4, 11 and 12 need nothing.
-Phases 13 to 16 are not yours. Others build them at the same time, so keep their changes when you merge.
+Phases 13 to 19 are not yours. Others build them at the same time, so keep their changes when you merge.
 
 FOR EACH PHASE
 1. Create the branch named in runbook.md from origin/feature/low-friction-agent-launches. If a phase it needs is not merged yet, start from that phase's branch and merge in any others it needs.

@@ -3,12 +3,12 @@
 ## Roles
 
 - **Claude Duet** writes Phases 1 to 12 in its own cloud session, from this folder. It does not use 876 Projects, does not delegate, and does not merge.
-- **A local worker** writes each of Phases 14 to 16, in its own worktree. It does not commit.
+- **Local workers** write Phases 14 to 19, each in its own worktree. They do not commit.
 - **The orchestrator** reviews and merges each pull request, updates 876 Projects, releases, and writes Phase 13.
 
 ## Changes to the Briefs
 
-Claude Duet: the Briefs of Phases 1 to 12 are as they were first written. Phases 14 to 16 belong to a local worker, not to you. Its fixes arrive in `feature/low-friction-agent-launches`, so merge that branch into yours before each pull request, and keep them.
+Claude Duet: the Briefs of Phases 1 to 12 are as they were first written. Phases 14 to 19 belong to local workers, not to you. Their fixes arrive in `feature/low-friction-agent-launches`, so merge that branch into yours before each pull request, and keep them.
 
 ## Status
 
@@ -30,6 +30,9 @@ Claude Duet: the Briefs of Phases 1 to 12 are as they were first written. Phases
 | 14 | `feature/low-friction-agent-launches-14-context-and-reports` | | Ready |
 | 15 | `feature/low-friction-agent-launches-15-launch-answers` | | Ready |
 | 16 | `feature/low-friction-agent-launches-16-moved-sessions` | | After Phase 1 |
+| 17 | `feature/low-friction-agent-launches-17-old-fixes` | | Ready |
+| 18 | `feature/low-friction-agent-launches-18-mcp-operations` | | Ready |
+| 19 | `feature/low-friction-agent-launches-19-run-states` | | Ready |
 
 Every pull request goes into `feature/low-friction-agent-launches`.
 

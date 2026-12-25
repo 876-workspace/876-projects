@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1798157869,
+  "importedAt": 1798158052,
   "project": "PROJ",
   "planId": "wpg_01a2aa84287677f99fdbe68f8d25eca6",
   "runId": "imprun_01a2aa7f34f57717a8eb35415d769d26",
@@ -15,7 +15,7 @@
       "action": "updated",
       "base": {
         "title": "Low-friction agent launches",
-        "body": "## Summary\n\nOn 24 December 2026 one delivery lost hours to launches that failed, stopped or landed in the wrong place, and the live view could not say which tool ran many of the sessions. This plan repairs the launch path, the session records and the 876 tools that agents use.\n\nWhat was measured that day:\n\n| Finding | Evidence |\n| --- | --- |\n| Sessions with no harness | 92 of the 206 most recent; 91 are parent sessions that `eight76 run` created by itself |\n| One tool under two names | `grok-build` 56 and `grok` 34; `claude` 15 and `claude-code` 9 |\n| Fleet board updates refused | 177 refusals in one machine's log, 728 in the other's, all `Unrecognized key: \"executionId\"` |\n| Orchestrators told not to commit | `buildWorkerPreamble` is the only launch prompt |\n| Time one 876 call may hold an agent | 50 seconds, on every call |\n\nClaude Duet writes Phases 1 to 12 in the cloud, from this folder alone. It has no access to 876 Projects. The orchestrator reviews, merges, releases and updates the records, and writes Phase 13 after the release.\n\n## Decisions\n\n- [Agent types are the execution roles](decisions/D01-agent-types-are-the-execution-roles.md)\n- [Parent of a launched session](decisions/D02-parent-of-a-launched-session.md)\n- [Commit, merge and deploy rights](decisions/D03-commit-merge-and-deploy-rights.md)\n- [Approval of a delivery](decisions/D04-approval-of-a-delivery.md)\n- [End state of a blocked session](decisions/D05-end-state-of-a-blocked-session.md)\n- [Names of coding tools](decisions/D06-names-of-coding-tools.md)\n- [Behaviour when 876 is unavailable](decisions/D07-behaviour-when-876-is-unavailable.md)\n- [Shape of a batch](decisions/D08-shape-of-a-batch.md)\n\n## Phases\n\n| Phase | Name | Issues | Brief |\n| --- | --- | --- | --- |\n| 1 | Independent orchestrators and their instructions | PROJ-1248, PROJ-1205, PROJ-1258, PROJ-1259, PROJ-1265, PROJ-1250 | briefs/01-independent-orchestrators-and-their-instructions.md |\n| 2 | Harness and activity of every session | PROJ-1272, PROJ-1273, PROJ-1274, PROJ-1276, PROJ-1246, PROJ-1247, PROJ-1217 | briefs/02-harness-and-activity-of-every-session.md |\n| 3 | Calls while 876 is slow or unavailable | PROJ-1275, PROJ-1277 | briefs/03-calls-while-876-is-slow-or-unavailable.md |\n| 4 | Short and consistent record calls | PROJ-1267, PROJ-1268, PROJ-1186 | briefs/04-short-and-consistent-record-calls.md |\n| 5 | Agent types | PROJ-1262, PROJ-1257 | briefs/05-agent-types.md |\n| 6 | One launch check | PROJ-1263, PROJ-1251, PROJ-1143, PROJ-976, PROJ-337, PROJ-1172 | briefs/06-one-launch-check.md |\n| 7 | Start check and true end states | PROJ-1260, PROJ-1269, PROJ-1249, PROJ-1014 | briefs/07-start-check-and-true-end-states.md |\n| 8 | Delivery approval | PROJ-1266 | briefs/08-delivery-approval.md |\n| 9 | Handover to another account | PROJ-1261 | briefs/09-handover-to-another-account.md |\n| 10 | Batch runs | PROJ-1264 | briefs/10-batch-runs.md |\n| 11 | Plan import, finalize and test expectations | PROJ-1212, PROJ-1202, PROJ-1141, PROJ-1270 | briefs/11-plan-import-finalize-and-test-expectations.md |\n| 12 | Local tool and usage checks | PROJ-1236, PROJ-1241 | briefs/12-local-tool-and-usage-checks.md |\n| 13 | Agent types and launch guide | PROJ-1278 | briefs/13-agent-types-and-launch-guide.md |\n| 14 | Agent context, repeated reports and catalog data | PROJ-1281, PROJ-1282, PROJ-1283, PROJ-1284, PROJ-1290, PROJ-1291, PROJ-1292 | briefs/14-agent-context-repeated-reports-and-catalog-data.md |\n| 15 | Launch answers and launch rights | PROJ-1285, PROJ-1286, PROJ-1287, PROJ-1288, PROJ-1289, PROJ-254, PROJ-184 | briefs/15-launch-answers-and-launch-rights.md |\n| 16 | Sessions moved to another parent | PROJ-1279, PROJ-1280 | briefs/16-sessions-moved-to-another-parent.md |\n\nPhase 5 needs Phase 1. Phases 6, 7 and 8 need Phase 5. Phase 9 needs Phases 7 and 8. Phase 10 needs Phase 6. Phase 16 needs Phase 1. Phases 2, 3, 4, 11, 12, 14 and 15 need nothing else.\n\nPhases 14 to 16 were reported after the plan was handed to Claude Duet. A local worker builds them, so that Duet's usage goes to its twelve phases.\n\n## Risks\n\n- **The API must be released before main moves.** Installed command line tools rebuild themselves from main and would send fields the live API refuses. The integration branch merges to main only after the API and its migrations are deployed from it.\n- **Another delivery is removing and repairing tests** in this repository. Each phase merges main in before its pull request opens, and never restores a test that main deleted.\n- **The branch `fix/launch-without-model` is about to merge to main.** It makes a tool start without a named model and repairs saved folders that begin with `~`. It changes `preflight.ts`, `launch-target.ts`, `launch-recipe.ts`, `run-command.ts`, `delegations.ts`, `usage-preflight.ts`, `accounts.ts`, `offline-launch.ts`, `offline-executions.ts`, `native-worker-command.ts` and `cli/src/integration/doctor.ts`. Phases 1, 5, 6, 12 and 15 merge main in first and keep its fixes.\n- **An approval widens what an agent may do.** Only a signed-in person can create one, and Phase 8 tests every agent path against it.\n- **Phase 8 and part of Phase 5 change screens.** They reuse the existing settings and page components, and the owner sees screenshots before the release.\n\n## Verification\n\n- Each phase runs the test files its Brief names and the typecheck of each package it touches.\n- The full typecheck runs once on the integration branch before the main pull request.\n- After the release, on both machines: launch an orchestrator, a worker and an OpenCode session, and read each one back in the live view and on the fleet board.\n"
+        "body": "## Summary\n\nOn 24 December 2026 one delivery lost hours to launches that failed, stopped or landed in the wrong place, and the live view could not say which tool ran many of the sessions. This plan repairs the launch path, the session records and the 876 tools that agents use.\n\nWhat was measured that day:\n\n| Finding | Evidence |\n| --- | --- |\n| Sessions with no harness | 92 of the 206 most recent; 91 are parent sessions that `eight76 run` created by itself |\n| One tool under two names | `grok-build` 56 and `grok` 34; `claude` 15 and `claude-code` 9 |\n| Fleet board updates refused | 177 refusals in one machine's log, 728 in the other's, all `Unrecognized key: \"executionId\"` |\n| Orchestrators told not to commit | `buildWorkerPreamble` is the only launch prompt |\n| Time one 876 call may hold an agent | 50 seconds, on every call |\n\nClaude Duet writes Phases 1 to 12 in the cloud, from this folder alone. It has no access to 876 Projects. The orchestrator reviews, merges, releases and updates the records, and writes Phase 13 after the release.\n\n## Decisions\n\n- [Agent types are the execution roles](decisions/D01-agent-types-are-the-execution-roles.md)\n- [Parent of a launched session](decisions/D02-parent-of-a-launched-session.md)\n- [Commit, merge and deploy rights](decisions/D03-commit-merge-and-deploy-rights.md)\n- [Approval of a delivery](decisions/D04-approval-of-a-delivery.md)\n- [End state of a blocked session](decisions/D05-end-state-of-a-blocked-session.md)\n- [Names of coding tools](decisions/D06-names-of-coding-tools.md)\n- [Behaviour when 876 is unavailable](decisions/D07-behaviour-when-876-is-unavailable.md)\n- [Shape of a batch](decisions/D08-shape-of-a-batch.md)\n\n## Phases\n\n| Phase | Name | Issues | Brief |\n| --- | --- | --- | --- |\n| 1 | Independent orchestrators and their instructions | PROJ-1248, PROJ-1205, PROJ-1258, PROJ-1259, PROJ-1265, PROJ-1250 | briefs/01-independent-orchestrators-and-their-instructions.md |\n| 2 | Harness and activity of every session | PROJ-1272, PROJ-1273, PROJ-1274, PROJ-1276, PROJ-1246, PROJ-1247, PROJ-1217 | briefs/02-harness-and-activity-of-every-session.md |\n| 3 | Calls while 876 is slow or unavailable | PROJ-1275, PROJ-1277 | briefs/03-calls-while-876-is-slow-or-unavailable.md |\n| 4 | Short and consistent record calls | PROJ-1267, PROJ-1268, PROJ-1186 | briefs/04-short-and-consistent-record-calls.md |\n| 5 | Agent types | PROJ-1262, PROJ-1257 | briefs/05-agent-types.md |\n| 6 | One launch check | PROJ-1263, PROJ-1251, PROJ-1143, PROJ-976, PROJ-337, PROJ-1172 | briefs/06-one-launch-check.md |\n| 7 | Start check and true end states | PROJ-1260, PROJ-1269, PROJ-1249, PROJ-1014 | briefs/07-start-check-and-true-end-states.md |\n| 8 | Delivery approval | PROJ-1266 | briefs/08-delivery-approval.md |\n| 9 | Handover to another account | PROJ-1261 | briefs/09-handover-to-another-account.md |\n| 10 | Batch runs | PROJ-1264 | briefs/10-batch-runs.md |\n| 11 | Plan import, finalize and test expectations | PROJ-1212, PROJ-1202, PROJ-1141, PROJ-1270 | briefs/11-plan-import-finalize-and-test-expectations.md |\n| 12 | Local tool and usage checks | PROJ-1236, PROJ-1241 | briefs/12-local-tool-and-usage-checks.md |\n| 13 | Agent types and launch guide | PROJ-1278 | briefs/13-agent-types-and-launch-guide.md |\n| 14 | Agent context, repeated reports and catalog data | PROJ-1281, PROJ-1282, PROJ-1283, PROJ-1284, PROJ-1290, PROJ-1291, PROJ-1292 | briefs/14-agent-context-repeated-reports-and-catalog-data.md |\n| 15 | Launch answers and launch rights | PROJ-1285, PROJ-1286, PROJ-1287, PROJ-1288, PROJ-1289, PROJ-254, PROJ-184 | briefs/15-launch-answers-and-launch-rights.md |\n| 16 | Sessions moved to another parent | PROJ-1279, PROJ-1280 | briefs/16-sessions-moved-to-another-parent.md |\n| 17 | Finished fixes left on old pull requests | PROJ-1293 | briefs/17-finished-fixes-left-on-old-pull-requests.md |\n| 18 | Missing MCP operations | PROJ-462, PROJ-467, PROJ-468, PROJ-469, PROJ-470, PROJ-471, PROJ-472, PROJ-1148, PROJ-1138 | briefs/18-missing-mcp-operations.md |\n| 19 | Run and worker states | PROJ-107, PROJ-266, PROJ-870, PROJ-109, PROJ-351, PROJ-342, PROJ-343, PROJ-258, PROJ-341 | briefs/19-run-and-worker-states.md |\n\nPhase 5 needs Phase 1. Phases 6, 7 and 8 need Phase 5. Phase 9 needs Phases 7 and 8. Phase 10 needs Phase 6. Phase 16 needs Phase 1. Phases 2, 3, 4, 11, 12, 14, 15, 17, 18 and 19 need nothing else.\n\nPhases 14 to 19 were added after the plan was handed to Claude Duet. Local workers build them, so that Duet's usage goes to its twelve phases.\n\n## Risks\n\n- **The API must be released before main moves.** Installed command line tools rebuild themselves from main and would send fields the live API refuses. The integration branch merges to main only after the API and its migrations are deployed from it.\n- **Another delivery is removing and repairing tests** in this repository. Each phase merges main in before its pull request opens, and never restores a test that main deleted.\n- **The branch `fix/launch-without-model` is about to merge to main.** It makes a tool start without a named model and repairs saved folders that begin with `~`. It changes `preflight.ts`, `launch-target.ts`, `launch-recipe.ts`, `run-command.ts`, `delegations.ts`, `usage-preflight.ts`, `accounts.ts`, `offline-launch.ts`, `offline-executions.ts`, `native-worker-command.ts` and `cli/src/integration/doctor.ts`. Phases 1, 5, 6, 12 and 15 merge main in first and keep its fixes.\n- **An approval widens what an agent may do.** Only a signed-in person can create one, and Phase 8 tests every agent path against it.\n- **Phase 8 and part of Phase 5 change screens.** They reuse the existing settings and page components, and the owner sees screenshots before the release.\n\n## Verification\n\n- Each phase runs the test files its Brief names and the typecheck of each package it touches.\n- The full typecheck runs once on the integration branch before the main pull request.\n- After the release, on both machines: launch an orchestrator, a worker and an OpenCode session, and read each one back in the live view and on the fleet board.\n"
       }
     },
     "plan.md#goal": {
@@ -31,7 +31,7 @@
     "briefs/01-independent-orchestrators-and-their-instructions.md": {
       "kind": "brief",
       "id": "impbrf_01a2aa84335c723d923685d469c14c3d",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "Independent orchestrators and their instructions",
         "objective": "A launched orchestrator stands on its own, is told it may commit and push, and receives everything the launcher wrote.",
@@ -54,7 +54,7 @@
     "briefs/02-harness-and-activity-of-every-session.md": {
       "kind": "brief",
       "id": "impbrf_01a2aa8436997392aca61f6bf6f9f40c",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "Harness and activity of every session",
         "objective": "Every session names its tool and model, its activity reaches the live view, and the fleet board counts every worker.",
@@ -109,7 +109,7 @@
     "briefs/04-short-and-consistent-record-calls.md": {
       "kind": "brief",
       "id": "impbrf_01a2aa843d4a7535bcbfdf29e04d4ea1",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "Short and consistent record calls",
         "objective": "An agent that has never used 876 can read and write any record at the first try, and gets a short answer.",
@@ -133,7 +133,7 @@
     "briefs/05-agent-types.md": {
       "kind": "brief",
       "id": "impbrf_01a2aa844aef7382bb873e566bd590b8",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "Agent types",
         "objective": "One definition per agent type decides its instructions, rights, checks and place in the live view, on every surface that launches agents.",
@@ -161,7 +161,7 @@
     "briefs/06-one-launch-check.md": {
       "kind": "brief",
       "id": "impbrf_01a2aa844df27297b069879db73efb85",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "One launch check",
         "objective": "A launch either starts or lists every problem at once, each with the command that fixes it, and leaves nothing behind when it does not start.",
@@ -186,7 +186,7 @@
     "briefs/07-start-check-and-true-end-states.md": {
       "kind": "brief",
       "id": "impbrf_01a2aa8451137485ac1e3e83ba82ca83",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "Start check and true end states",
         "objective": "A session that cannot do its job says so in its first minute, and a session that stopped unfinished is never shown as completed.",
@@ -309,7 +309,7 @@
     "briefs/12-local-tool-and-usage-checks.md": {
       "kind": "brief",
       "id": "impbrf_01a2aa846a907518983afa6bab8567e8",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "Local tool and usage checks",
         "objective": "`eight76 doctor` checks the tools that are in use, and an account without reported limits is shown as that instead of as an error.",
@@ -429,7 +429,7 @@
       "id": "pdoc_01a2aa8489d8759899867b4ba405cee8",
       "action": "unchanged",
       "base": {
-        "body": "# Runbook\n\n## Roles\n\n- **Claude Duet** writes Phases 1 to 12 in its own cloud session, from this folder. It does not use 876 Projects, does not delegate, and does not merge.\n- **A local worker** writes each of Phases 14 to 16, in its own worktree. It does not commit.\n- **The orchestrator** reviews and merges each pull request, updates 876 Projects, releases, and writes Phase 13.\n\n## Changes to the Briefs\n\nClaude Duet: the Briefs of Phases 1 to 12 are as they were first written. Phases 14 to 16 belong to a local worker, not to you. Its fixes arrive in `feature/low-friction-agent-launches`, so merge that branch into yours before each pull request, and keep them.\n\n## Status\n\n| Phase | Branch | Pull request | Status |\n| --- | --- | --- | --- |\n| 1 | `feature/low-friction-agent-launches-01-independent-orchestrators` | | Ready |\n| 2 | `feature/low-friction-agent-launches-02-harness-and-activity` | | Ready |\n| 3 | `feature/low-friction-agent-launches-03-unavailable-876` | | Ready |\n| 4 | `feature/low-friction-agent-launches-04-record-calls` | | Ready |\n| 5 | `feature/low-friction-agent-launches-05-agent-types` | | After Phase 1 |\n| 6 | `feature/low-friction-agent-launches-06-launch-check` | | After Phase 5 |\n| 7 | `feature/low-friction-agent-launches-07-end-states` | | After Phase 5 |\n| 8 | `feature/low-friction-agent-launches-08-delivery-approval` | | After Phase 5 |\n| 9 | `feature/low-friction-agent-launches-09-handover` | | After Phases 7 and 8 |\n| 10 | `feature/low-friction-agent-launches-10-batch-runs` | | After Phase 6 |\n| 11 | `feature/low-friction-agent-launches-11-plan-import-and-finalize` | | Ready |\n| 12 | `feature/low-friction-agent-launches-12-local-checks` | | Ready |\n| 13 | None | | After the release |\n| 14 | `feature/low-friction-agent-launches-14-context-and-reports` | | Ready |\n| 15 | `feature/low-friction-agent-launches-15-launch-answers` | | Ready |\n| 16 | `feature/low-friction-agent-launches-16-moved-sessions` | | After Phase 1 |\n\nEvery pull request goes into `feature/low-friction-agent-launches`.\n\n## Release, by the orchestrator\n\n1. Merge main into the integration branch, and run the full typecheck and the tests of the changed files on powerhouse.\n2. Show the owner the screenshots of Phases 5 and 8.\n3. Back up the database, then deploy the API and its migrations from the integration branch. Check that the command line tools in use still work against it.\n4. Merge the integration branch to main. The machines rebuild their tools from main. Check both with `eight76 doctor`, and run `eight76 setup` for the OpenCode plugin.\n5. Deploy the web app.\n6. Do the checks under Verification in `plan.md`.\n7. Close pull request 574 as merged through this branch, close the Issues, write Phase 13 and finalize the Run.\n"
+        "body": "# Runbook\n\n## Roles\n\n- **Claude Duet** writes Phases 1 to 12 in its own cloud session, from this folder. It does not use 876 Projects, does not delegate, and does not merge.\n- **Local workers** write Phases 14 to 19, each in its own worktree. They do not commit.\n- **The orchestrator** reviews and merges each pull request, updates 876 Projects, releases, and writes Phase 13.\n\n## Changes to the Briefs\n\nClaude Duet: the Briefs of Phases 1 to 12 are as they were first written. Phases 14 to 19 belong to local workers, not to you. Their fixes arrive in `feature/low-friction-agent-launches`, so merge that branch into yours before each pull request, and keep them.\n\n## Status\n\n| Phase | Branch | Pull request | Status |\n| --- | --- | --- | --- |\n| 1 | `feature/low-friction-agent-launches-01-independent-orchestrators` | | Ready |\n| 2 | `feature/low-friction-agent-launches-02-harness-and-activity` | | Ready |\n| 3 | `feature/low-friction-agent-launches-03-unavailable-876` | | Ready |\n| 4 | `feature/low-friction-agent-launches-04-record-calls` | | Ready |\n| 5 | `feature/low-friction-agent-launches-05-agent-types` | | After Phase 1 |\n| 6 | `feature/low-friction-agent-launches-06-launch-check` | | After Phase 5 |\n| 7 | `feature/low-friction-agent-launches-07-end-states` | | After Phase 5 |\n| 8 | `feature/low-friction-agent-launches-08-delivery-approval` | | After Phase 5 |\n| 9 | `feature/low-friction-agent-launches-09-handover` | | After Phases 7 and 8 |\n| 10 | `feature/low-friction-agent-launches-10-batch-runs` | | After Phase 6 |\n| 11 | `feature/low-friction-agent-launches-11-plan-import-and-finalize` | | Ready |\n| 12 | `feature/low-friction-agent-launches-12-local-checks` | | Ready |\n| 13 | None | | After the release |\n| 14 | `feature/low-friction-agent-launches-14-context-and-reports` | | Ready |\n| 15 | `feature/low-friction-agent-launches-15-launch-answers` | | Ready |\n| 16 | `feature/low-friction-agent-launches-16-moved-sessions` | | After Phase 1 |\n| 17 | `feature/low-friction-agent-launches-17-old-fixes` | | Ready |\n| 18 | `feature/low-friction-agent-launches-18-mcp-operations` | | Ready |\n| 19 | `feature/low-friction-agent-launches-19-run-states` | | Ready |\n\nEvery pull request goes into `feature/low-friction-agent-launches`.\n\n## Release, by the orchestrator\n\n1. Merge main into the integration branch, and run the full typecheck and the tests of the changed files on powerhouse.\n2. Show the owner the screenshots of Phases 5 and 8.\n3. Back up the database, then deploy the API and its migrations from the integration branch. Check that the command line tools in use still work against it.\n4. Merge the integration branch to main. The machines rebuild their tools from main. Check both with `eight76 doctor`, and run `eight76 setup` for the OpenCode plugin.\n5. Deploy the web app.\n6. Do the checks under Verification in `plan.md`.\n7. Close pull request 574 as merged through this branch, close the Issues, write Phase 13 and finalize the Run.\n"
       }
     },
     "duet-prompt.txt": {
@@ -440,7 +440,7 @@
     "briefs/14-agent-context-repeated-reports-and-catalog-data.md": {
       "kind": "brief",
       "id": "impbrf_01a2aa8f8abf73529d30196966a1a913",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Agent context, repeated reports and catalog data",
         "objective": "An agent's first context call always answers, fits and names the right Issue; one final report gives one notice; and the catalog tests and sync run again.",
@@ -463,7 +463,7 @@
     "briefs/15-launch-answers-and-launch-rights.md": {
       "kind": "brief",
       "id": "impbrf_01a2aa8f8d7772f5884df38273d31b68",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Launch answers and launch rights",
         "objective": "A launch says truthfully whether it started and why it did not, leaves nothing open when refused, and gives orchestrators and documentation writers the rights they need.",
@@ -486,7 +486,7 @@
     "briefs/16-sessions-moved-to-another-parent.md": {
       "kind": "brief",
       "id": "impbrf_01a2aa8f905072e694a9964eef046150",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Sessions moved to another parent",
         "objective": "A session can move under an orchestrator that works in another project, and every surface shows its new parent.",
@@ -499,6 +499,69 @@
           "apps/api/src/modules/execution-requests/",
           "apps/api/src/modules/delivery/delivery.managed-delegation-service.ts",
           "cli/src/daemon/engine.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/17-finished-fixes-left-on-old-pull-requests.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2aa92546b705d8eb6958d6a1c2769",
+      "action": "created",
+      "base": {
+        "title": "Finished fixes left on old pull requests",
+        "objective": "Six finished fixes that never reached main work on today's code.",
+        "body": "## Objective\n\nSix finished fixes that never reached main work on today's code.\n\n## Scope\n\nThe files that these branches change:\n\n| Order | Pull request | Branch on origin | Fix | Conflicts today |\n| --- | --- | --- | --- | --- |\n| 1 | 516 | `fix/proj-1104-failed-worker-leaves-its-workt` | Remove empty worker worktrees and reuse their branches | `worktree.test.ts` |\n| 2 | 533 | `fix/proj-1112-worker-prompts-passed-on-the-c` | Worker prompts through a private file on stdin, not in the process list | `launch-recipe.ts` and two tests |\n| 3 | 534 | `fix/proj-1114-fleet-board-shows-every-claim` | The real status of each claim on the board | Two tests |\n| 4 | 538 | `fix/proj-1119-codex-sign-in-shared-across-ma` | Detect a Codex sign-in revoked by sharing it across machines | `account-refusal.ts`, `launch/exit.ts`, `usage-command.ts` |\n| 5 | 537 | `fix/proj-1120-worker-checks-miss-tests-for-c` | Related tests for changed code in worker checks | `cli.ts` |\n| 6 | 526 | `fix/proj-1097-codex-usage-readings-disagree` | Explain a reached limit with its reading | `fleet-command.ts` |\n\n## Requirements\n\n- Work through them in this order, one at a time. For each, read the description with `gh pr view <number>` and the diff from its merge base: `git diff origin/main...origin/<branch>`.\n- Bring it into the working tree with `git diff origin/main...origin/<branch> | git apply -3`, and resolve what conflicts. Then unstage, so that all changes are plain working tree changes.\n- Main has changed since 20 December. Where main now does the same in another way, keep main's way and add only what is missing. When nothing is missing, change nothing and say so.\n- Leave out plan folders and reports that came with a branch, and tests that main removed on purpose.\n- Finish one with its tests before you start the next. If usage runs short, the finished ones must stand on their own.\n- The branches named `wip/conflict-pr…` hold unfinished attempts by others. You may read them. Do not change them.\n\n## Constraints\n\n- Do not commit, push, stash, switch branches, merge or start agents. The orchestrator commits after a review.\n- No compatibility paths, second lists or version fields.\n- Follow the testing rules in `.agents/rules/code`. Write only tests that catch a realistic mistake, and never weaken one to make it pass.\n- Claude Duet and other workers change this repository at the same time. Keep each change small and local, and do not reformat or move other code.\n- For 533: the prompt file is readable by its owner only, and is removed after the start, also when the start fails.\n\n## Out of scope\n\nPull requests 506, 509, 510, 513 and 574. Phases 1 and 2 change the same code.\n\n## Verification\n\n- `vitest run` on every test file you change and the existing tests of every file you change. Run packages that do not depend on each other at the same time.\n- Typecheck of each package you touch, with `NODE_OPTIONS=--max-old-space-size=4096`.\n- The report has one row for each pull request: what was taken, what main already had, and the tests that ran.\n\n## Deliverables\n\nThe code, the tests and `plans/low-friction-agent-launches/reports/17-finished-fixes-left-on-old-pull-requests.md`, with Summary, Changes, Changed files, Verification, Deviations and Known limitations.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/18-missing-mcp-operations.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2aa92573a7106890f2b082a37a063",
+      "action": "created",
+      "base": {
+        "title": "Missing MCP operations",
+        "objective": "An agent can manage teams, webhooks, automation rules, budgets, templates and time entries through 876, as a person can on the screens.",
+        "body": "## Objective\n\nAn agent can manage teams, webhooks, automation rules, budgets, templates and time entries through 876, as a person can on the screens.\n\n## Scope\n\n- `mcp/src/operations/catalog.ts`, `mcp/src/tool-policy.ts`, `mcp/src/tool-definitions.ts`, `mcp/src/schemas.ts`, and one new tool file for each group, in the way `mcp/src/goal-tools.ts` is built\n- `sdk/src/resources/`, where a method is missing for a route that exists\n- `cli/src/executions-command.ts`\n- `mcp/src/knowledge-tools.ts` and the tools behind `docs.write`\n- The tests beside these files\n\n## Requirements\n\n### 1. Operations\n\nFirst check what exists, since the list comes from an older audit. The API routes and their permissions stay as they are.\n\n| Resource | Operations |\n| --- | --- |\n| Issue | delete, with `confirm` |\n| Time entry | update, delete with `confirm` |\n| Template, for projects and Issues | create, update, delete with `confirm` |\n| Automation rule | list, get, create, update, enable, disable, delete with `confirm` |\n| Webhook endpoint | list, get, create, update, delete with `confirm`, test, and a list of deliveries |\n| Project budget and rates | get, set |\n| Team | list, get, create, update, retire, and list, add and remove members |\n\n- When the API has no route for an operation, leave it out and name it in the report. Do not add API routes.\n- Every operation has a capability in the tool policy. Reading needs a read right. Changing teams, webhooks, automation rules, budgets, rates or templates needs orchestrator rights. A worker may change only its own time entries.\n- The API still decides with its own permission checks. A test shows that a refusal by the API reaches the agent as a refusal.\n- A webhook's secret is shown once, when the API returns it at creation, and never in a list, a log or an error.\n- Amounts keep the units and precision of the API. Billing owns rates and money: use its existing client and never calculate a price.\n- Each has a short summary, described fields and one example.\n\n### 2. The full report on the command line\n\n`eight76 executions report <id>` prints the last report of an execution: title, result, body, checks and changed files. `--json` gives it as one document. When there is none, it says so and exits with 1.\n\n### 3. Sources of a documentation page\n\n`docs.write` reads source files from the checkout that the MCP server runs in, which may be behind. Read them from the caller's folder, when the caller names one, or from a commit given as `commit`, with `git show`. A path outside the repository is refused, also through a link. A file that is missing is named, with the place where it was looked for.\n\n## Constraints\n\n- Do not commit, push, stash, switch branches, merge or start agents. The orchestrator commits after a review.\n- No compatibility paths, second lists or version fields.\n- Follow the testing rules in `.agents/rules/code`. Write only tests that catch a realistic mistake, and never weaken one to make it pass.\n- Claude Duet and other workers change this repository at the same time. Keep each change small and local, and do not reformat or move other code.\n- Phase 4 renames inputs such as `projectId` to `project` everywhere. Use `project` in everything new.\n\n## Out of scope\n\nNew API routes, screens and permissions.\n\n## Verification\n\n- `vitest run` on every test file you change and the existing tests of every file you change. Run packages that do not depend on each other at the same time.\n- Typecheck of each package you touch, with `NODE_OPTIONS=--max-old-space-size=4096`.\n- The snapshot of the tool surface changes. Explain each added operation in the report.\n- New tests: each operation's rights as a table, and `confirm` on every delete.\n\n## Deliverables\n\nThe code, the tests and `plans/low-friction-agent-launches/reports/18-missing-mcp-operations.md`, with Summary, Changes, Changed files, Verification, Deviations and Known limitations.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "mcp/src/operations/catalog.ts",
+          "mcp/src/tool-policy.ts",
+          "mcp/src/tool-definitions.ts",
+          "mcp/src/schemas.ts",
+          "mcp/src/goal-tools.ts",
+          "sdk/src/resources/",
+          "cli/src/executions-command.ts",
+          "mcp/src/knowledge-tools.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/19-run-and-worker-states.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2aa925a52761aa35bf121cf8f4b29",
+      "action": "created",
+      "base": {
+        "title": "Run and worker states",
+        "objective": "Runs, sessions and Home say what is really running, finished or abandoned.",
+        "body": "## Objective\n\nRuns, sessions and Home say what is really running, finished or abandoned.\n\n## Scope\n\n- `apps/api/src/modules/delivery/` for the state of Runs and executions, `apps/api/src/modules/issues/`, `apps/api/src/modules/agent-sessions/`, `apps/api/src/modules/home-dashboard/`\n- `cli/src/daemon/worker-file-report.ts`, `cli/src/daemon/notices.ts`\n- `src/features/home/`, `src/features/agents/presence/`\n- The tests beside these files\n\n## Requirements\n\nThese were reported between 22 November and 16 December 2026, and the code has changed a lot since. For each one, first look for the cause in today's code and write a test that fails. When it is already repaired, change nothing, and name the commit or the test that shows it.\n\nWork in this order:\n\n1. **Closing an Issue ends live sessions.** Setting an Issue to done ended every execution on its Run, with a live orchestrator and running workers among them. An execution whose process has a live heartbeat is never ended by a change of an Issue. The answer to the change names those that still run.\n2. **A Run completes while its Briefs are ready.** A Run does not complete while a Brief is ready, queued or running. Completing it by hand lists them and needs a reason. An orchestrator can reopen a Run that completed too early.\n3. **Import after a Run that only planned.** After a planning session ended and its Run completed, a new Run that adopted the Plan could not import a change. `delivery.plan-import.ts` has a handover for this. Find the case it misses: the new Run adopted the Plan with `run.update`.\n4. **Sessions of a machine that is gone.** When a machine's heartbeat stops, its executions become lost within 10 minutes. When its daemon starts again, those whose process is gone become lost at once.\n5. **Queued sessions that nobody will start.** An execution that is queued for 24 hours, with no live launcher and no place in a machine's queue, ends as canceled with the reason \"never started\".\n6. **Failed today on Home.** It counts what failed. Cancelled, interrupted by the owner, and out of quota are not failures, and get their own number when they are shown at all.\n7. **Active agents on Home.** It counts sessions that are running or waiting with a live process. Use the function that the live view uses, not a second rule.\n8. **The orchestrator's card shows a finished Issue.** It shows the Issue of the newest live worker or session update, and not one that is done.\n9. **The run context fails on `changedPaths`.** Reading an execution rollup failed with `Unrecognized key: \"changedPaths\"` in `runtimeConfiguration`. Stored keys that the reader does not know are ignored on reading.\n10. **Notice of an ended worker.** It names the execution, Issue and Brief. In a shared folder, files that the worker did not change are not counted as its own. When they cannot be told apart, the notice says \"shared folder\" and gives no number.\n\n## Constraints\n\n- Do not commit, push, stash, switch branches, merge or start agents. The orchestrator commits after a review.\n- No compatibility paths, second lists or version fields.\n- Follow the testing rules in `.agents/rules/code`. Write only tests that catch a realistic mistake, and never weaken one to make it pass.\n- Claude Duet and other workers change this repository at the same time. Keep each change small and local, and do not reformat or move other code.\n- No change of layout, spacing or colour on Home. Only numbers, states and words.\n- Clean-up jobs work in small batches, and a job that runs twice changes nothing the second time.\n- Phase 7 adds the outcome `blocked` and changes when an Issue moves to In review. Do not touch either.\n\n## Out of scope\n\nThe design of Home, and a migration of old records.\n\n## Verification\n\n- `vitest run` on every test file you change and the existing tests of every file you change. Run packages that do not depend on each other at the same time.\n- Typecheck of each package you touch, with `NODE_OPTIONS=--max-old-space-size=4096`.\n- The report has one row for each of the ten: cause, change or proof that it was repaired, and the test.\n- If usage runs short, finish the one you are on, and report the rest as not started.\n\n## Deliverables\n\nThe code, the tests and `plans/low-friction-agent-launches/reports/19-run-and-worker-states.md`, with Summary, Changes, Changed files, Verification, Deviations and Known limitations.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/modules/delivery/",
+          "apps/api/src/modules/issues/",
+          "apps/api/src/modules/agent-sessions/",
+          "apps/api/src/modules/home-dashboard/",
+          "cli/src/daemon/worker-file-report.ts",
+          "cli/src/daemon/notices.ts",
+          "src/features/home/",
+          "src/features/agents/presence/"
         ],
         "forbiddenPaths": []
       }
