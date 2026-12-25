@@ -46,11 +46,13 @@ export const createWorkHandoffSchema = z.strictObject({
   harness: externalWorkerHarnessSchema.describe(
     'Cloud agent that takes the work.'
   ),
+  // TODO(guidance): say which agents may leave the model out.
   model: z
     .string()
     .trim()
     .min(1)
     .max(120)
+    .optional()
     .describe('Model name the cloud agent runs.'),
   title: z
     .string()
@@ -93,7 +95,10 @@ export const workHandoffItemSchema = z.strictObject({
   briefId: z.string(),
   briefKey: z.string(),
   title: z.string(),
+  /** The first of `issueKeys`. */
   issueKey: z.string().nullable(),
+  /** The Issues of the Brief's phase now, else the Issue of its Run. */
+  issueKeys: z.array(z.string()),
   status: workHandoffItemStatusSchema,
   executionId: z.string().nullable(),
   message: z.string().nullable(),
@@ -101,6 +106,8 @@ export const workHandoffItemSchema = z.strictObject({
   startedAt: z.number().int().nullable(),
   finishedAt: z.number().int().nullable(),
   pullRequestUrl: z.string().nullable(),
+  /** The agent reported this finish and the work has not shipped. */
+  awaitingReview: z.boolean(),
 })
 export type WorkHandoffItem = z.infer<typeof workHandoffItemSchema>
 
@@ -113,7 +120,8 @@ export const workHandoffSchema = z.strictObject({
   title: z.string(),
   harness: externalWorkerHarnessSchema,
   harnessName: z.string(),
-  model: z.string(),
+  /** Null for a cloud agent whose model nobody said. */
+  model: z.string().nullable(),
   status: workHandoffStatusSchema,
   closeReason: workHandoffCloseReasonSchema.nullable(),
   /** What identifies the key; the key itself is only in the create and replace answers. */

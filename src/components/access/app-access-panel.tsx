@@ -1,5 +1,6 @@
 'use client'
 
+import { AppMark } from '@/components/ui/components/app-mark'
 import { useEffect, useState } from 'react'
 import { AppError } from '@/components/ui/components/app-error'
 import { Badge } from '@/components/ui/components/badge'
@@ -181,9 +182,14 @@ function AppAccessEntryPanel({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 id={`${current.appId}-heading`} className="font-medium">
-            {current.appName}
-          </h3>
+          <div className="flex items-center gap-2">
+            <span aria-hidden="true" className="flex shrink-0">
+              <AppMark name={current.appName} size="sm" />
+            </span>
+            <h3 id={`${current.appId}-heading`} className="font-medium">
+              {current.appName}
+            </h3>
+          </div>
           <p className="text-muted-foreground mt-0.5 text-sm">
             {current.assigned
               ? `${current.effectivePermissions.length} effective permissions`

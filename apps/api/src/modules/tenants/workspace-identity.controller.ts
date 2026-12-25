@@ -15,7 +15,11 @@ import {
   resolveWorkspaceLink,
 } from './workspace-identity.repository.js'
 
-function verifiedMember(req: Request, res: Response, organizationId: string) {
+export function verifiedMember(
+  req: Request,
+  res: Response,
+  organizationId: string
+) {
   const member = getSessionPrincipal(res)
   return member?.organizationId === organizationId &&
     !isAgentRequest(req, res) &&

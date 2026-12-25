@@ -20,6 +20,7 @@ import {
   Collapse,
   DetailsLink,
   EarlierAgents,
+  executionTree,
   isFinished,
   launchFailureGroups,
   launchFailureLabel,
@@ -115,6 +116,19 @@ export function LiveScopeCard({
   const lead =
     executions.find((execution) => execution.parentId == null) ?? executions[0]
   const children = executions.filter((execution) => execution !== lead)
+  // The Run's other orchestrators, each with its own workers. The lead's plan
+  // map covers only the lead's, so they are listed under it.
+  const peers = executionTree(children)
+  const peerIds = new Set(model.peerIds)
+  const theirs = new Set<string>()
+  for (const { execution } of peers)
+    if (
+      peerIds.has(execution.id) ||
+      (execution.parentId && theirs.has(execution.parentId))
+    )
+      theirs.add(execution.id)
+  const own = children.filter((execution) => !theirs.has(execution.id))
+  const others = children.filter((execution) => theirs.has(execution.id))
   // A replaced attempt is part of its task's row, not an agent of its own,
   // when that row is on this card.
   const childIds = new Set(children.map((execution) => execution.id))
@@ -140,6 +154,9 @@ export function LiveScopeCard({
     .join(' · ')
   const isLive = !idleUnplanned && !terminal && executions.some((execution) => execution.live)
   const { shape } = model
+  const working = grouped.live.filter(
+    (execution) => !peerIds.has(execution.id)
+  ).length
   const orchestrated = shape !== 'solo' && children.length > 0
   const showPlanMap = orchestrated && model.todos.length > 0
   // A chain keeps finished steps on its timeline, so Earlier would repeat them.
@@ -299,6 +316,14 @@ export function LiveScopeCard({
       >
         {titleNode}
       </h3>
+      {model.launchedBy ? (
+        <p
+          data-testid="launched-by"
+          className="text-fg-muted mt-1 min-w-0 text-xs [overflow-wrap:anywhere]"
+        >
+          Launched by {model.launchedBy}
+        </p>
+      ) : null}
 
       <div className="mt-3.5 space-y-3.5">
         {lead ? (
@@ -398,8 +423,8 @@ export function LiveScopeCard({
                     lead?.activity?.text ??
                     activity ??
                     (orchestrated && !terminal
-                      ? grouped.counts.live > 0
-                        ? `Coordinating ${grouped.counts.live} ${grouped.counts.live === 1 ? 'worker' : 'workers'}`
+                      ? working > 0
+                        ? `Coordinating ${working} ${working === 1 ? 'worker' : 'workers'}`
                         : 'Idle'
                       : null)
                   }
@@ -449,14 +474,26 @@ export function LiveScopeCard({
               <LiveTodos todos={model.todos} owner={lead} workers={children} />
             ) : null}
             {showPlanMap ? (
-              <PlanMap
-                todos={model.todos}
-                workers={children}
-                attempts={model.attempts ?? []}
-                now={now}
-                onSelect={onSelect}
-                accessRequests={model.pendingAccessRequests}
-              />
+              <>
+                <PlanMap
+                  todos={model.todos}
+                  workers={own}
+                  attempts={model.attempts ?? []}
+                  now={now}
+                  onSelect={onSelect}
+                  accessRequests={model.pendingAccessRequests}
+                />
+                <LiveWorkers
+                  executions={others}
+                  now={now}
+                  onSelect={onSelect}
+                />
+                <EarlierAgents
+                  executions={others}
+                  now={now}
+                  onSelect={onSelect}
+                />
+              </>
             ) : orchestrated && shape === 'chain' ? (
               <WorkerTimeline
                 executions={children}

@@ -1,5 +1,6 @@
 'use client'
 
+import { UserAvatar } from '@/components/ui/components/user-avatar'
 import type {
   AttendeeResponse,
   CalendarEntry,
@@ -34,8 +35,6 @@ import { Callout } from '@/design-system/data/callout'
 import { FactList, FactRow } from '@/design-system/data/fact-row'
 import { PopoverContent } from '@/design-system/overlays/popover'
 import {
-  Avatar,
-  AvatarFallback,
   AvatarGroup,
   AvatarGroupCount,
 } from '@/design-system/primitives/avatar'
@@ -57,7 +56,6 @@ import {
   eventKindLabel,
   eventKindTone,
   formatEventSchedule,
-  initialsOf,
   relativeStartLabel,
   summarizeAttendees,
   type EventLinkedRecord,
@@ -327,11 +325,7 @@ export function CalendarEventPopoverContent({
                       attendee.userId,
                       'Unknown'
                     )
-                    return (
-                      <Avatar key={attendee.id} size="sm">
-                        <AvatarFallback>{initialsOf(name)}</AvatarFallback>
-                      </Avatar>
-                    )
+                    return <UserAvatar key={attendee.id} name={name} />
                   })}
                   {resolvedAttendees.length > 4 ? (
                     <AvatarGroupCount>
@@ -482,9 +476,7 @@ export function CalendarEventPopoverContent({
                     className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
                   >
                     <span className="flex min-w-0 items-center gap-2">
-                      <Avatar size="sm">
-                        <AvatarFallback>{initialsOf(name)}</AvatarFallback>
-                      </Avatar>
+                      <UserAvatar name={name} />
                       <span className="text-small text-fg truncate">
                         {name}
                       </span>

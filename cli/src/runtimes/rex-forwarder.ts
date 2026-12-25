@@ -1,4 +1,6 @@
 import type { DaemonApi } from '../daemon/api.js'
+import { LAUNCH_SETTLE_MS } from '../daemon/exit-reasons.js'
+import { lastToolMessage } from '../daemon/recovery-report.js'
 import {
   createLaunchTap,
   type LaunchTap,
@@ -137,6 +139,8 @@ export type RexTerminal = {
 }
 
 type Options = {
+  /** A recipe block that ends this soon without a report never started; 0 disables. */
+  failedLaunchMs?: number
   client: Pick<
     RexClient,
     | 'version'
@@ -669,11 +673,50 @@ export class RexForwarder {
       : this.options.api
   }
 
+  /** Why a recipe block that ended at once without a report never started. */
+  private async failedLaunch(
+    ref: string,
+    entry: Tracked,
+    exit: RexExit
+  ): Promise<string | null> {
+    const window = this.options.failedLaunchMs ?? LAUNCH_SETTLE_MS
+    const now = this.options.now?.() ?? Date.now()
+    const api = this.resolveApi()
+    if (
+      !api ||
+      !executionLabel.test(entry.label) ||
+      entry.startedAt === undefined ||
+      now - entry.startedAt >= window ||
+      workerReport(await api.reports(entry.executionId))
+    )
+      return null
+    const decoder = new TextDecoder()
+    let tail = ''
+    try {
+      for await (const output of this.options.client.terminalOutput(
+        ref,
+        AbortSignal.timeout(2000)
+      )) {
+        tail = (tail + decoder.decode(output.bytes, { stream: true })).slice(
+          -16_000
+        )
+        if (output.exitCode !== undefined) break
+      }
+    } catch {
+      // The exit status still says what happened.
+    }
+    return (
+      lastToolMessage(tail) ??
+      exit.error ??
+      `Exited with code ${exit.exit_code}.`
+    )
+  }
+
   private async submitReport(entry: Tracked) {
     const api = this.resolveApi()
-    if (!entry.cwd || !entry.reportPath || !api) return
-    if (workerReport(await api.reports(entry.executionId))) return
-    await submitWorkerFileOnly({
+    if (!entry.cwd || !entry.reportPath || !api) return null
+    if (workerReport(await api.reports(entry.executionId))) return null
+    return submitWorkerFileOnly({
       outbox: this.options.outbox,
       executionId: entry.executionId,
       cwd: entry.cwd,
@@ -727,7 +770,7 @@ export class RexForwarder {
   ) {
     if (entry.terminal) return
     await this.stopLaunchTap(ref, entry, exit)
-    await this.submitReport(entry)
+    const fileReport = await this.submitReport(entry)
     const now = this.options.now?.() ?? Date.now()
     const occurredAt = new Date(now).toISOString()
     const restartDetail = `${detail}; restart with eight76 restart --execution ${entry.executionId}`
@@ -752,10 +795,25 @@ export class RexForwarder {
           `stopped leftover processes for ${entry.executionId}: ${formatLeftoverProcessesList(leftovers)}`
         )
     }
+    const refusal =
+      exit && !stopReason && !fileReport
+        ? await this.failedLaunch(ref, entry, exit)
+        : null
     await this.send(ref, entry, 'terminal', {
       provider: 'rex',
-      runtimeStatus: exit || stopReason ? 'exited' : 'lost',
-      ...(stopReason
+      runtimeStatus: refusal
+        ? 'startup_failed'
+        : exit || stopReason
+          ? 'exited'
+          : 'lost',
+      ...(refusal && exit
+        ? {
+            exitCode: exit.exit_code,
+            endReason: 'startup-failed',
+            endDetail: refusal.slice(0, 300),
+            endClass: 'crash',
+          }
+        : stopReason
         ? { exitedAt: Math.floor(now / 1000), terminationReason: stopReason }
         : exit
           ? {

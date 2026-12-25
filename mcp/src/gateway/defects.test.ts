@@ -162,13 +162,38 @@ describe('gateway live findings', () => {
   })
 
   it.each([
-    ['list', { filter: { ref: 'PROJ-1' } }, 'run.list'],
-    ['get', { refs: ['imprun_1'] }, 'run.get'],
+    [
+      'list',
+      { filter: { issue: 'PROJ-1' } },
+      'run.list',
+      'imprun_1 proposed — PROJ-1 MCP tool surface (done), ',
+    ],
+    [
+      'get',
+      { refs: ['imprun_1'] },
+      'run.get',
+      'imprun_1 — MCP tool surface (proposed)',
+    ],
   ])(
     'answers run %s with the operation line then summary lines',
-    async (action, extraArgs, line) => {
+    async (action, extraArgs, line, summary) => {
       const g = await gateway()
-      vi.spyOn(g.operator.delivery.runs, 'list').mockResolvedValue(list([run]))
+      vi.spyOn(g.operator.delivery.runs, 'listAll').mockResolvedValue(
+        list([
+          {
+            id: 'imprun_1',
+            title: 'MCP tool surface',
+            status: 'proposed',
+            issueKey: 'PROJ-1',
+            issueTitle: 'MCP tool surface',
+            issueStatus: 'done',
+            projectKey: 'PROJ',
+            planId: null,
+            updatedAt: 1,
+            openSessions: 0,
+          },
+        ])
+      )
       vi.spyOn(g.operator.delivery.runs, 'retrieve').mockResolvedValue({
         data: run,
         error: null,
@@ -180,7 +205,7 @@ describe('gateway live findings', () => {
       expect(result.isError, JSON.stringify(result.content)).not.toBe(true)
       const lines = textOf(result).split('\n')
       expect(lines[0]).toMatch(new RegExp(`^${line}: `))
-      expect(textOf(result)).toContain('imprun_1 — MCP tool surface (proposed)')
+      expect(textOf(result)).toContain(summary)
       expect(textOf(result)).not.toContain('{')
     }
   )

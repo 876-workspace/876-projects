@@ -169,6 +169,7 @@ function readerState(
     case 'read':
       return {
         ...base,
+        ...(result.message ? { message: result.message } : {}),
         lastSuccessAt: now,
         authentication: 'authenticated',
         health: 'healthy',
@@ -778,6 +779,7 @@ export async function collectUsageSnapshot(
         observedAt: latest,
         authentication: state?.authentication ?? ('unknown' as const),
         lastError,
+        ...(state?.message ? { message: state.message } : {}),
         lastSuccessAt: lastError ? (state?.lastSuccessAt ?? latest) : null,
         nextRetryAt:
           state?.lastError &&
@@ -873,7 +875,7 @@ export function formatUsageSnapshot(snapshot: Snapshot): string {
   return [
     `Quota snapshot ${snapshot.generatedAt}`,
     ...snapshot.accounts.flatMap((account) => [
-      `${account.account} (${account.harness}) [${account.installs.join(', ') || 'no install'}] · auth ${account.authentication} · quota ${account.quota} · ${account.freshness} · collector ${account.collectorHealth}${account.lastError ? ` · ${describeLastError(account.lastError, account, now)}` : ''}${account.refusal ? ` · refused: ${account.refusal}` : ''}${account.configRequired ? ` · set ${account.configRequired}` : ''}`,
+      `${account.account} (${account.harness}) [${account.installs.join(', ') || 'no install'}] · auth ${account.authentication} · quota ${account.quota} · ${account.freshness} · collector ${account.collectorHealth}${account.lastError ? ` · ${describeLastError(account.lastError, account, now)}` : ''}${account.message ? ` · ${account.message}` : ''}${account.refusal ? ` · refused: ${account.refusal}` : ''}${account.configRequired ? ` · set ${account.configRequired}` : ''}`,
       ...account.windows.map(
         (window) =>
           `  ${window.bucket}/${window.windowKind}: ${describeWindow(account, window)} · ${new Date(window.observedAt * 1000).toISOString()} (${formatResetDuration(window.ageSeconds)} ago, ${formatUsageWindowStatus(window, window.observedAt + window.ageSeconds)})`

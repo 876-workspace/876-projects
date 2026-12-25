@@ -1238,12 +1238,13 @@ export function evaluateReport(
       (h) => h.line > heading.line && h.level <= heading.level
     )
     const body = lines.slice(heading.line + 1, next ? next.line : lines.length)
-    const rows = body.filter(
-      (l) =>
+    // A table's header row and the rule under it are not checks.
+    const rule = /^\s*\|\s*:?-{2,}/
+    const checks = body.filter(
+      (l, index) =>
         /^\s*[-*]\s+\S/.test(l) ||
-        (/^\s*\|/.test(l) && !/^\s*\|\s*:?-{2,}/.test(l))
+        (/^\s*\|/.test(l) && !rule.test(l) && !rule.test(body[index + 1] ?? ''))
     )
-    const checks = rows.filter((l) => !/^\s*\|\s*command\s*\|/i.test(l))
     if (checks.length === 0)
       findings.push({
         code: 'verification-empty',

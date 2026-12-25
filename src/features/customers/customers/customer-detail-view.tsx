@@ -1,11 +1,9 @@
 import type { ReactNode } from 'react'
-import { PageTitle } from '@/design-system/layout/page'
 import type {
   CustomerDetailDto,
   CustomerProjectSummary,
 } from '@876/projects/customers'
 import {
-  customersOrgHref,
   engagementDetailHref,
   engagementsListHref,
   projectClientHref,
@@ -18,7 +16,6 @@ import {
   formatUnixDay,
 } from './constants.js'
 import { relatedRowsHref } from '@/lib/views/related-rows-href'
-import { CustomersTabs } from './customers-tabs.js'
 import {
   CreateEngagementForm,
   CustomerLinkRoleBadge,
@@ -69,26 +66,6 @@ export function CustomerDetailView({
 
   return (
     <div className="space-y-6" data-testid="customer-detail-view">
-      <CustomersTabs />
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-        <div>
-          <div className="text-muted-foreground text-xs">
-            <a
-              href={customersOrgHref()}
-              className="text-primary hover:underline"
-            >
-              Customers
-            </a>{' '}
-            / {customer.name}
-          </div>
-          <PageTitle className="mt-1">{customer.name}</PageTitle>
-        </div>
-        <span className="bg-muted inline-flex items-center rounded px-2.5 py-1 text-xs font-medium">
-          {customer.status}
-        </span>
-      </div>
-
       <dl className="grid gap-3 rounded border p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <dt className="text-muted-foreground text-xs">Organization name</dt>

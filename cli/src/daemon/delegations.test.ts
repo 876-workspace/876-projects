@@ -345,7 +345,7 @@ describe('managed delegations through the daemon', () => {
       `const args = process.argv.slice(2)
 require('node:fs').writeFileSync(
   ${JSON.stringify(join(work, 'launch.json'))},
-  JSON.stringify({ args, env: process.env })
+  JSON.stringify({ args, prompt: require('node:fs').readFileSync(0, 'utf8'), env: process.env })
 )
 if (process.env.TEST_QUOTA === '1') {
   console.error('RESOURCE_EXHAUSTED (429): Individual quota reached for model gpt-5.4. Resets in 160h28m')
@@ -509,6 +509,30 @@ console.log('ran ' + args.join(' '))
     )
   }, 20_000)
 
+  it('ends the execution when the daemon’s start throws', async () => {
+    const fake = fakeApi([initial])
+    fake.launch.issueDelegationToken = async () => {
+      throw new Error('socket hang up')
+    }
+    const client = await startDaemon(fake)
+
+    await expect(
+      client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+    ).rejects.toThrow('socket hang up')
+
+    expect(fake.runtimeUpdates).toContainEqual({
+      id: 'exec_initial',
+      body: {
+        runtimeStatus: 'startup_failed',
+        endReason: 'startup-failed',
+        endDetail: 'socket hang up',
+      },
+    })
+  })
+
   it('records route suspension once and does not stop the retry when startup polling races with exit under slow I/O', async () => {
     await writeFile(
       join(work, 'fake-harness.js'),
@@ -539,10 +563,11 @@ if (process.env.TEST_QUOTA === '1') {
     expect(started).toMatchObject({ ok: true, route: 'fast·gpt-5.4' })
 
     const { event } = await nextEvent(client, 'exec_initial')
+    // It ended at once without a report, so it is a failed launch.
     expect(event).toMatchObject({
       executionId: 'exec_initial',
-      runtimeStatus: 'exited',
-      endReason: 'exited-without-report',
+      runtimeStatus: 'startup_failed',
+      endReason: 'startup-failed',
     })
     expect(fake.upserts).toHaveLength(1)
     expect(fake.created).toHaveLength(0)
@@ -551,8 +576,9 @@ if (process.env.TEST_QUOTA === '1') {
       delivered.some(
         (op) =>
           op.kind === 'runtime-update' &&
-          op.body.runtimeStatus === 'exited' &&
-          op.body.endClass === 'ok'
+          op.body.runtimeStatus === 'startup_failed' &&
+          // The retry was not stopped: it reached its own clean exit.
+          op.body.exitCode === 0
       )
     ).toBe(true)
     await waitFor(
@@ -1142,8 +1168,9 @@ if (process.env.TEST_QUOTA === '1') {
 
     const launched = JSON.parse(
       await readFile(join(work, 'launch.json'), 'utf8')
-    ) as { args: string[] }
-    const prompt = launched.args.at(-1)!
+    ) as { args: string[]; prompt: string }
+    expect(launched.args.join(' ')).not.toContain('Objective:')
+    const prompt = launched.prompt
     expect(prompt).toContain('Objective: Ship the feature using [removed] now.')
     expect(prompt).not.toContain(triggerWord)
     expect(prompt).not.toContain('call create_goal')
@@ -1198,8 +1225,8 @@ if (process.env.TEST_QUOTA === '1') {
       await nextEvent(client, 'exec_initial')
       const launched = JSON.parse(
         await readFile(join(work, 'launch.json'), 'utf8')
-      ) as { args: string[] }
-      expect(launched.args.at(-1)).not.toContain('call create_goal')
+      ) as { args: string[]; prompt: string }
+      expect(launched.prompt).not.toContain('call create_goal')
       expect(goalWarning(result.warnings ?? [])).toBe(false)
     }, 20_000)
 
@@ -1748,7 +1775,11 @@ if (process.env.TEST_QUOTA === '1') {
           INIT_CWD: work,
         })
         // Prompt and Codex MCP env forwarding in the worker command.
-        expect(launched.command.join(' ')).toContain(
+        expect(launched.command.join(' ')).not.toContain(
+          'You are a delegated worker'
+        )
+        const promptFile = launched.command.find((arg) => arg.endsWith('.txt'))!
+        expect(await readFile(promptFile, 'utf8')).toContain(
           'You are a delegated worker'
         )
         expect(launched.command.join(' ')).toContain(
@@ -2120,7 +2151,7 @@ if (process.env.TEST_QUOTA === '1') {
         )
         expect(fake.runtimeUpdates).not.toContainEqual({
           id: 'exec_initial',
-          body: expect.objectContaining({ endReason: 'crashed' }),
+          body: expect.objectContaining({ endReason: 'startup-failed' }),
         })
       } finally {
         await settleDelegation(engine, fake.api, 'exec_initial')
@@ -2169,7 +2200,7 @@ if (process.env.TEST_QUOTA === '1') {
       })
       expect(fake.runtimeUpdates).toContainEqual({
         id: 'exec_initial',
-        body: expect.objectContaining({ endReason: 'crashed' }),
+        body: expect.objectContaining({ endReason: 'startup-failed' }),
       })
     })
 
@@ -2394,7 +2425,7 @@ if (process.env.TEST_QUOTA === '1') {
 
       const launched = JSON.parse(
         await readFile(join(work, 'launch.json'), 'utf8')
-      ) as { args: string[]; env: Record<string, string> }
+      ) as { args: string[]; prompt: string; env: Record<string, string> }
       expect(launched.env.HOME).toBe(agyHome)
       expect(launched.env.PROJECTS_API_URL).toBe(
         'https://projects.example.test'
@@ -2407,7 +2438,7 @@ if (process.env.TEST_QUOTA === '1') {
 
       // With the server now registered the worker reads its Brief through
       // projects_context, so the prompt no longer inlines it.
-      const prompt = launched.args.at(-1)!
+      const prompt = launched.prompt
       expect(prompt).not.toContain(
         'Detailed brief instructions for offline/no-MCP workers.'
       )

@@ -1,5 +1,6 @@
 'use client'
 
+import { UserAvatar } from '@/components/ui/components/user-avatar'
 import type { AttendeeResponse, ProjectEvent } from '@876/projects/contracts'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -11,8 +12,6 @@ import { Card } from '@/design-system/data/card'
 import { FactList, FactRow } from '@/design-system/data/fact-row'
 import { PageBack, PageTitle } from '@/design-system/layout/page'
 import {
-  Avatar,
-  AvatarFallback,
   AvatarGroup,
   AvatarGroupCount,
 } from '@/design-system/primitives/avatar'
@@ -30,7 +29,6 @@ import {
   eventKindLabel,
   eventKindTone,
   formatEventSchedule,
-  initialsOf,
   relativeStartLabel,
   summarizeAttendees,
   type EventLinkedRecord,
@@ -210,11 +208,7 @@ export function EventDetailWorkspace({
                     attendee.userId,
                     'Unknown'
                   )
-                  return (
-                    <Avatar key={attendee.id} size="sm">
-                      <AvatarFallback>{initialsOf(name)}</AvatarFallback>
-                    </Avatar>
-                  )
+                  return <UserAvatar key={attendee.id} name={name} />
                 })}
                 {resolvedAttendees.length > 5 ? (
                   <AvatarGroupCount>

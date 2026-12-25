@@ -1,6 +1,7 @@
 import {
   EXTERNAL_WORKER_LABELS,
   externalWorkerHarnessSchema,
+  externalWorkerModel,
   type CreateWorkHandoffBody,
   type IssuedWorkHandoff,
   type ReplaceWorkHandoffKeyBody,
@@ -56,6 +57,30 @@ type PlacedBrief = repository.HandoffBriefRow & {
   projectId: string
   plan: { id: string; title: string } | null
   issueId: string | null
+}
+
+/** The public shapes, with which of their pull requests are merged. */
+async function present(
+  tenantId: string,
+  rows: repository.WorkHandoffRow[],
+  tx?: Prisma.TransactionClient
+): Promise<WorkHandoff[]> {
+  const merged = await repository.mergedPullRequestKeys(
+    tenantId,
+    rows.flatMap((row) =>
+      row.items.flatMap(({ pullRequestUrl }) => pullRequestUrl ?? [])
+    ),
+    tx
+  )
+  return rows.map((row) => serializeWorkHandoff(row, undefined, merged))
+}
+
+async function presentOne(
+  row: repository.WorkHandoffRow,
+  tx?: Prisma.TransactionClient
+): Promise<WorkHandoff> {
+  const [handoff] = await present(row.tenantId, [row], tx)
+  return handoff!
 }
 
 /** Resolves the project, plan and Issue of a Brief through its phase, else its Run. */
@@ -136,6 +161,9 @@ async function createInTransaction(
     })
   const holder = await repository.findOpenItem(tenantId, input.briefIds, tx)
   if (holder) return takenError(holder)
+  const model = externalWorkerModel(input.harness, input.model)
+  if (model === null)
+    return fail('projects/invalid-request', { param: 'model' })
 
   if (
     input.createdByExecutionId &&
@@ -164,7 +192,7 @@ async function createInTransaction(
       planId: plan?.id ?? null,
       title: input.title ?? plan?.title ?? first.title,
       harnessKey: input.harness,
-      model: input.model,
+      model,
       ...issued?.columns,
       createdByUserId: options.createdByUserId,
       createdByExecutionId: input.createdByExecutionId ?? null,
@@ -197,14 +225,14 @@ async function createInTransaction(
       }),
       metadata: {
         harness: input.harness,
-        model: input.model,
+        model: model || null,
         briefCount: briefs.length,
       },
     },
     tx
   )
   return {
-    data: { handoff: serializeWorkHandoff(row), key: issued?.key ?? null },
+    data: { handoff: await presentOne(row, tx), key: issued?.key ?? null },
     error: null,
   }
 }
@@ -223,7 +251,7 @@ export async function listWorkHandoffs(
   )
   return {
     data: {
-      items: rows.slice(0, query.limit).map((row) => serializeWorkHandoff(row)),
+      items: await present(tenant.data.id, rows.slice(0, query.limit)),
       hasMore: rows.length > query.limit,
     },
     error: null,
@@ -238,7 +266,7 @@ export async function retrieveWorkHandoff(
   if (tenant.error !== null) return tenant
   const row = await repository.retrieveHandoff(tenant.data.id, handoffId)
   return row
-    ? { data: serializeWorkHandoff(row), error: null }
+    ? { data: await presentOne(row), error: null }
     : fail('projects/work-handoff-not-found')
 }
 
@@ -278,7 +306,7 @@ export async function replaceWorkHandoffKey(
         updatedAt: timestamp,
       })
       return {
-        data: { handoff: serializeWorkHandoff(updated), key: issued.key },
+        data: { handoff: await presentOne(updated, tx), key: issued.key },
         error: null,
       }
     }
@@ -298,12 +326,12 @@ export async function revokeWorkHandoffKey(
     handoffId,
     async (tx, row, timestamp) => {
       if (row.keyHash === null || row.keyRevokedAt !== null)
-        return { data: serializeWorkHandoff(row), error: null }
+        return { data: await presentOne(row, tx), error: null }
       const updated = await repository.updateHandoff(tx, row.tenantId, row.id, {
         keyRevokedAt: timestamp,
         updatedAt: timestamp,
       })
-      return { data: serializeWorkHandoff(updated), error: null }
+      return { data: await presentOne(updated, tx), error: null }
     }
   )
 }
@@ -315,7 +343,7 @@ export async function revokeWorkHandoffKey(
 export async function closeLockedHandoff(
   tx: Prisma.TransactionClient,
   row: repository.WorkHandoffRow,
-  closeReason: Exclude<WorkHandoffCloseReason, 'finished'>,
+  closeReason: WorkHandoffCloseReason,
   timestamp: bigint
 ): Promise<repository.WorkHandoffRow> {
   const { tenantId, id } = row
@@ -359,7 +387,7 @@ export async function closeWorkHandoff(
     async (tx, row, timestamp) => {
       if (row.status === 'closed') return fail('projects/work-handoff-closed')
       const closed = await closeLockedHandoff(tx, row, 'closed', timestamp)
-      return { data: serializeWorkHandoff(closed), error: null }
+      return { data: await presentOne(closed, tx), error: null }
     }
   )
 }

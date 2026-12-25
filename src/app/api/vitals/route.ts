@@ -1,6 +1,7 @@
 import { apiError, apiSuccess } from '@876/projects/shared/core/api'
 
 import {
+  MAX_TIMINGS_PER_BATCH,
   MAX_VITALS_PER_BATCH,
   vitalsBatchSchema,
 } from '@/design-system/adaptive/pwa/vitals'
@@ -12,8 +13,8 @@ export const runtime = 'nodejs'
 const MAX_BODY_BYTES = 8 * 1024
 
 /**
- * Field Core Web Vitals from `WebVitalsReporter`, one batch per page view.
- * Logs one structured line per accepted batch; storage and dashboards come
+ * Field Core Web Vitals and page timings from `WebVitalsReporter`, one batch
+ * per page view. Logs one structured line per accepted batch; storage and dashboards come
  * later. The payload holds no user, organization, path values or user agent.
  * Only signed-in sessions report, so nobody outside Projects can fill the logs;
  * a signed-out page's beacon gets 401 and is dropped.
@@ -40,10 +41,18 @@ export async function POST(request: Request): Promise<Response> {
   const parsed = vitalsBatchSchema.safeParse(body)
   if (!parsed.success) return apiError('The vitals batch is not valid.')
 
-  // Rate limit: a batch over the cap is dropped, not partly kept.
-  if (parsed.data.metrics.length > MAX_VITALS_PER_BATCH)
+  const { metrics, timings } = parsed.data
+
+  // Rate limit: a batch over either cap is dropped, not partly kept.
+  if (
+    metrics.length > MAX_VITALS_PER_BATCH ||
+    timings.length > MAX_TIMINGS_PER_BATCH
+  )
     return apiSuccess({ accepted: 0 }, { status: 202 })
 
   console.info(JSON.stringify({ type: 'web-vitals', ...parsed.data }))
-  return apiSuccess({ accepted: parsed.data.metrics.length }, { status: 202 })
+  return apiSuccess(
+    { accepted: metrics.length + timings.length },
+    { status: 202 }
+  )
 }

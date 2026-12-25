@@ -179,7 +179,7 @@ export interface ResourceViewCountsParams extends Pick<
   /** Limits the counts to one record, like the list itself. */
   scope?: IssueListScope
   q?: string
-  /** Standard views to count. */
+  /** Views to count, `system:<id>` or `saved:<id>`; all standard when omitted. */
   views?: string[]
   /** Groupable field: returns the count per group value instead. */
   group?: string

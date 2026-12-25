@@ -1,10 +1,10 @@
+import { UserAvatar } from '@/components/ui/components/user-avatar'
 import Link from 'next/link'
 import type { CustomField, Issue } from '@876/projects/contracts'
 import { Badge } from '@/components/ui/components/badge'
 import { buttonVariants } from '@/components/ui/components/button'
 import { ArrowLeft, Pencil } from '@/components/ui/icons'
 import { Markdown } from '@/components/ui/components/markdown'
-import { Avatar, AvatarFallback } from '@/components/ui/components/avatar'
 import { useId, type ReactNode } from 'react'
 
 import { PageTitle } from '@/design-system/layout/page'
@@ -215,10 +215,7 @@ export function IssueDetailBody({
                 Child work by goal
               </h3>
               {goalGroups.map(([goal, items]) => (
-                <details
-                  key={goal}
-                  className="group min-w-0 border-t py-2"
-                >
+                <details key={goal} className="group min-w-0 border-t py-2">
                   <summary className="flex min-h-10 cursor-pointer items-center justify-between gap-3 text-sm [&::-webkit-details-marker]:hidden">
                     <span className="min-w-0 font-medium break-words">
                       {goal}
@@ -324,17 +321,9 @@ export function IssueMetaRail({
   const assigneeName = userLabel(issue.assigneeUserId, userLabels)
   const assignee = issue.assigneeUserId ? (
     <span className="flex min-w-0 items-center gap-2">
-      <Avatar size="sm" className="size-5">
-        <AvatarFallback className="text-[0.625rem]">
-          {assigneeName
-            .split(/\s+/)
-            .filter(Boolean)
-            .slice(0, 2)
-            .map((part) => part[0])
-            .join('')
-            .toUpperCase()}
-        </AvatarFallback>
-      </Avatar>
+      <span aria-hidden="true" className="flex shrink-0">
+        <UserAvatar name={assigneeName} size="sm" />
+      </span>
       <span className="min-w-0 truncate" title={assigneeName}>
         {assigneeName}
       </span>

@@ -39,6 +39,7 @@ const session = (id: string, userId: string): AgentSession => ({
     model: { value: 'model-1', source: 'reported' },
     reasoningEffort: field,
     role: 'orchestrator',
+    typeName: null,
   },
   runtime: null,
   taskCounts: { done: 0, total: 0 },

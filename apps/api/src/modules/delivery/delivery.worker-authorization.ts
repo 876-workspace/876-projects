@@ -1,4 +1,5 @@
 import {
+  defaultCapabilities,
   isPathWithinBriefScope,
   ROLE_CAPABILITIES,
   type AgentCapability,
@@ -84,25 +85,19 @@ async function canWriteIssue(
   issueRef: string,
   reach: ProjectReach
 ): Promise<boolean> {
-  const seen = new Set<string>()
-  let ref: string | null = issueRef
-  while (ref && !seen.has(ref)) {
-    seen.add(ref)
-    const issue = await retrieveIssue(organizationId, ref)
-    if (issue.error) return false
-    if (issue.data.projectId !== grant.projectId) {
-      // A credential holding a capability beyond its role set reaches every
-      // project its launcher can reach; plain workers stay in the Run project.
-      return issue.data.projectId !== null
-        ? reach(issue.data.projectId, 'write')
-        : false
-    }
-    if (grant.issueIds.includes(issue.data.id)) return true
-    if (grant.scopeRole !== 'orchestrator')
-      return await reach(issue.data.projectId, 'write')
-    ref = issue.data.parentIssueId
+  const issue = await retrieveIssue(organizationId, issueRef)
+  if (issue.error) return false
+  if (issue.data.projectId !== grant.projectId) {
+    // A credential holding a capability beyond its role set reaches every
+    // project its launcher can reach; plain workers stay in the Run project.
+    return issue.data.projectId !== null
+      ? reach(issue.data.projectId, 'write')
+      : false
   }
-  return false
+  // An orchestrator's rights cover its project; a worker's, its own Issues.
+  if (grant.scopeRole === 'orchestrator') return true
+  if (grant.issueIds.includes(issue.data.id)) return true
+  return reach(issue.data.projectId, 'write')
 }
 
 function resolveDelegatedScope(
@@ -177,8 +172,10 @@ async function authorizeGrantedWorkerRequest(
     if (!ceiling.allowed) return false
   }
   const orchestrator = grant.scopeRole === 'orchestrator'
-  const roleCapabilities: readonly string[] =
-    ROLE_CAPABILITIES[orchestrator ? 'orchestrator' : 'worker']
+  const roleCapabilities: readonly string[] = defaultCapabilities(
+    orchestrator ? 'orchestrator' : 'worker',
+    grant.executionRole
+  )
   const capabilities = new Set(grant.capabilities ?? roleCapabilities)
   // A credential holding a capability beyond its role set reaches every
   // project its launcher can reach, capped by the launcher's live authority.
@@ -670,6 +667,8 @@ async function authorizeGrantedWorkerRequest(
     )
     return !target.error && target.data.runId === grant.runId
   }
+  // The route's project scope cuts this list to the grant's own project.
+  if (route === 'GET /delivery/runs') return orchestrator && allowed('run.read')
   if (route === 'GET /delivery/reports')
     return allowed('run.read') && input.query?.runId === grant.runId
   if (route === 'GET /delivery/reports/:reportId') {

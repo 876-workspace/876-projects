@@ -93,6 +93,11 @@ export async function withReportWrite<T>(
         (await tx.executionReport.findFirst({
           where: { ...scope, sourceRef },
         })) as ExecutionReportRow | null,
+      currentFinal: async () =>
+        (await tx.executionReport.findFirst({
+          where: { ...scope, status: 'final' },
+          orderBy: { sequence: 'desc' },
+        })) as ExecutionReportRow | null,
       hasReports: async () =>
         (await tx.executionReport.findFirst({
           where: scope,
@@ -182,6 +187,8 @@ export type ReportWriteStore = {
   run: { id: string; tenantId: string; status: string; projectId: string }
   report(id: string): Promise<ExecutionReportRow | null>
   source(sourceRef: string): Promise<ExecutionReportRow | null>
+  /** The final report that has not been superseded. */
+  currentFinal(): Promise<ExecutionReportRow | null>
   hasReports(): Promise<boolean>
   create(data: ReportInsert): Promise<ExecutionReportRow>
   update(id: string, data: ReportUpdate): Promise<ExecutionReportRow>

@@ -5,6 +5,7 @@ import {
   type BriefSize,
   type ModelSelector,
 } from './preferences/catalog.js'
+import { harnessCatalogKey } from './ai-catalog/seed/harnesses/harness-names.js'
 
 export type ModelIdentity = {
   harnessKey: string | null
@@ -17,7 +18,13 @@ export function selectorMatches(
   selector: ModelSelector,
   id: ModelIdentity
 ): boolean {
-  if (selector.harness && selector.harness !== id.harnessKey) return false
+  // A rule may name a tool by its launch name or its catalog key.
+  if (
+    selector.harness &&
+    (id.harnessKey === null ||
+      harnessCatalogKey(selector.harness) !== harnessCatalogKey(id.harnessKey))
+  )
+    return false
   if (
     selector.model &&
     selector.model !== id.modelKey &&

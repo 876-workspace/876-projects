@@ -208,9 +208,9 @@ describe('client identity discovery', () => {
       },
     })
     expect(discovered).toEqual({
-      observedHarness: 'codex',
+      observedHarness: 'codex-cli',
       observedVersion: '0.99.0',
-      harness: 'codex',
+      harness: 'codex-cli',
       harnessVersion: '0.99.0',
       model: 'gpt-5.4',
       reasoningEffort: 'high',

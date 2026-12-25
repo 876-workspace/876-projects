@@ -1,9 +1,14 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { AiHarnessModel } from '@876/projects/ai-runtime'
+import {
+  findCatalogModel,
+  parseModelId,
+} from '@876/projects/shared/ai-branding/index'
 import { describeApiError, type ApiErrorBody } from './api-error.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from './env.js'
-import { harnessDisplayName, launchHarnessId } from './harness.js'
+import { harnessDisplayName } from './harness.js'
+import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { isValidModelToken } from './model-token.js'
 
 /** How long a fetched catalog is trusted before the next launch refreshes it. */
@@ -51,6 +56,11 @@ export type CatalogApi = {
           organizationId: string,
           query?: { limit?: number; startingAfter?: string; harness?: string }
         ): Promise<CatalogListResult>
+        /** The API's lookup over every catalog model, bound to a tool or not. */
+        model?(
+          organizationId: string,
+          key: string
+        ): Promise<{ data?: object | null; error?: ApiErrorBody | null }>
       }
     }
   }
@@ -282,6 +292,29 @@ function retiredCatalogModel(
   )
 }
 
+/** A prefixed id of a model that some tool's catalog entry already names. */
+function namesCatalogModel(
+  models: readonly CatalogModel[],
+  requested: string
+): boolean {
+  const byKey = new Map<string, string[]>()
+  for (const model of models)
+    byKey.set(model.id, [
+      ...(byKey.get(model.id) ?? []),
+      model.rawModelIdentifier,
+    ])
+  return Boolean(
+    findCatalogModel(
+      requested,
+      [...byKey].map(([key, aliases]) => ({
+        key,
+        aliases,
+        developerOrgKey: parseModelId(key).vendorKey,
+      }))
+    )
+  )
+}
+
 function reportedModels(
   tools: readonly ToolModelList[],
   harness: string
@@ -358,13 +391,18 @@ export function chooseLaunchModel(input: {
         omitModelFlag: false,
       }
     const retired = retiredCatalogModel(input.catalog, harness, requested)
-    const reported = reportedModels(input.tools, harness)
-    return {
-      ok: true,
+    const typed = {
+      ok: true as const,
       harness,
       id: requested,
       rawModelIdentifier: requested,
       omitModelFlag: false,
+    }
+    // A gateway's own id still launches as typed; the catalog has the model.
+    if (!retired && namesCatalogModel(input.catalog, requested)) return typed
+    const reported = reportedModels(input.tools, harness)
+    return {
+      ...typed,
       warning: retired
         ? `Model "${requested}" is retired for harness ${harness}. Launching it as typed. Models ${harness} reports: ${reported}.`
         : `Model "${requested}" is not in the AI catalog or the models ${harness} reports. Launching it as typed. Models ${harness} reports: ${reported}.`,
@@ -596,7 +634,7 @@ export async function resolveCheckedLaunchModel(
       })
     }
   }
-  return chooseLaunchModel({
+  const choice = chooseLaunchModel({
     catalog: loaded.models,
     tools,
     installedTools: installed,
@@ -604,6 +642,23 @@ export async function resolveCheckedLaunchModel(
     ...(harness ? { harness } : {}),
     ...(requested ? { model: requested } : {}),
   })
+  if (
+    !choice.ok ||
+    !choice.warning ||
+    !requested ||
+    !harness ||
+    options.source === 'cache' ||
+    retiredCatalogModel(loaded.models, harness, requested)
+  )
+    return choice
+  // The harness bindings are not the whole catalog, so ask it before warning.
+  const known = await api.projects.delivery.catalog
+    .model?.(api.organizationId, requested)
+    .catch(() => null)
+  if (!known?.data) return choice
+  const quiet = { ...choice }
+  delete quiet.warning
+  return quiet
 }
 
 /**

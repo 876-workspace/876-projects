@@ -613,20 +613,6 @@ html[data-perf='lite'] {
     .ds-page-header {
     padding-inline-end: var(--console-header-float-reserve-timer);
   }
-  html[data-size='compact'] .ds-float-strip {
-    height: auto;
-  }
-  html[data-size='compact'] .ds-float-strip-inner {
-    position: static;
-    padding: 0.25rem 0.75rem;
-    justify-content: flex-end;
-  }
-  html[data-size='compact']
-    :is(main, [data-slot='app-shell-main']):has(> .ds-float-strip)
-    .ds-page-header {
-    padding-inline-end: 0;
-  }
-
   /* The list's controls row (D01): the search first, the chips beside it. */
   .ds-page-header-controls[data-list-controls]:not(:empty) {
     display: flex;
@@ -666,23 +652,6 @@ html[data-perf='lite'] {
   html[data-size='compact'] .ds-topbar-space[data-reserve='bar'] {
     height: var(--console-topbar-reserve);
   }
-  /* A root list with no back button: the actions capsule floats over the
-     title row instead of taking a row of its own. The title is vertically
-     centred on it and stops short of it. Only the outermost title takes the
-     reserve: a page title inside a page header title would take it twice. */
-  html[data-size='compact'] .ds-topbar-space[data-reserve='float'] {
-    height: var(--console-topbar-reserve-none);
-  }
-  html[data-size='compact']
-    :is(main, [data-slot='app-shell-main']):has(
-      > .ds-topbar-space[data-reserve='float']
-    )
-    :is(.ds-page-header-title, [data-slot='page-title']):not(
-      :is(.ds-page-header-title, [data-slot='page-title']) *
-    ) {
-    padding-inline-end: var(--console-topbar-float-reserve);
-  }
-
   /* [‹]  [ title / subtitle ]  [ status │ ⋯ + ] */
   html[data-size='compact'] .ds-topbar {
     position: fixed;
@@ -831,7 +800,38 @@ html[data-perf='lite'] {
   .ds-topbar-status {
     display: inline-flex;
     align-items: center;
+    gap: var(--console-topbar-pad);
     padding-inline: var(--console-topbar-pad);
+  }
+  /* The ring and the timer both render nothing when they have nothing to
+     show, so an empty slot, and a capsule with only that, take no room. */
+  .ds-topbar-status:empty,
+  .ds-topbar-status:empty + .ds-topbar-divider {
+    display: none;
+  }
+  html[data-size='compact'] .ds-topbar-actions:not(:has(a, button)) {
+    display: none;
+  }
+  /* The capsule's buttons are drawn smaller than a finger; their tap area is
+     not. */
+  .ds-topbar-button,
+  .ds-topbar-status > button {
+    position: relative;
+  }
+  .ds-topbar-button::after,
+  .ds-topbar-status > button::after {
+    content: '';
+    position: absolute;
+    inset: calc(
+      (var(--console-topbar-button) - var(--console-touch-target)) / 2
+    );
+  }
+  /* A running timer, marked in the capsule. */
+  .ds-topbar-timer {
+    color: var(--console-accent-fg);
+  }
+  .ds-topbar-timer[data-long] {
+    color: var(--console-warning-fg);
   }
   .ds-topbar-divider {
     width: 1px;

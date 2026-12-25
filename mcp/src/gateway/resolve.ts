@@ -3,7 +3,10 @@ import type {
   ServerContext,
 } from '@modelcontextprotocol/server'
 
+import type { ProjectsOperatorClient } from '@876/projects/operator'
+
 import { classifyFailure, errorCodeOf as codeOf } from '../live-guidance.js'
+import { referenceFields } from '../tool-input.js'
 import type { Operation } from '../operations/index.js'
 import {
   notAuthorized,
@@ -200,3 +203,64 @@ export async function resolveOperation(
 /** The gateway tool that runs an operation (never called for route `cli`). */
 export const toolFor = (op: Operation): string =>
   TOOL_FOR_ROUTE[op.route as OperationKind] ?? 'projects_describe'
+
+/** The id prefix of each kind of record an input can name. */
+const ID_PREFIX: Readonly<Record<string, string>> = {
+  project: 'prj_',
+  issue: 'iss_',
+  goal: 'ms_',
+  run: 'imprun_',
+  brief: 'impbrf_',
+}
+
+/**
+ * Resolves each published reference whose handler wants an id (`projectId`,
+ * `goalId`, `issueId`, `planId`, `runId`, `briefId`) from a key, slug or id.
+ * A Plan is passed as given: the API reads it by key or id within its project.
+ */
+export function createReferenceResolver(
+  client: ProjectsOperatorClient,
+  organizationId: string
+) {
+  const lookups: Record<
+    string,
+    (ref: string) => Promise<{ id: string } | { error: string }>
+  > = {
+    project: async (ref) =>
+      idOf(await client.projects.retrieve(organizationId, ref)),
+    issue: async (ref) => idOf(await client.issues.retrieve(organizationId, ref)),
+    goal: async (ref) => idOf(await client.goals.retrieve(organizationId, ref)),
+    run: async (ref) =>
+      idOf(await client.delivery.runs.retrieve(organizationId, ref)),
+    brief: async (ref) =>
+      idOf(await client.delivery.briefs.retrieve(organizationId, ref)),
+  }
+  return async (op: Operation, input: unknown): Promise<{ value: unknown }> => {
+    const fields = referenceFields(op.inputSchema).filter(
+      (field) => field.internal.endsWith('Id') && lookups[field.published]
+    )
+    if (!fields.length || !input || typeof input !== 'object')
+      return { value: input }
+    const value = { ...(input as Record<string, unknown>) }
+    for (const { published } of fields) {
+      const ref = value[published]
+      if (typeof ref !== 'string' || ref.startsWith(ID_PREFIX[published]!))
+        continue
+      // A reference that cannot be read here goes on as given: the operation
+      // answers for it, and its own checks see text that matches no grant.
+      const found = await lookups[published]!(ref).catch(() => null)
+      if (found && 'id' in found) value[published] = found.id
+    }
+    return { value }
+  }
+}
+
+const idOf = (result: {
+  data: unknown
+  error: { message: string } | null
+}): { id: string } | { error: string } => {
+  const data = result.data as { id?: unknown } | null
+  if (result.error || typeof data?.id !== 'string')
+    return { error: result.error?.message ?? 'Not found.' }
+  return { id: data.id }
+}

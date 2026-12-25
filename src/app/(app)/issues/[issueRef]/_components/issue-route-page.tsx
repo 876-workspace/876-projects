@@ -1,5 +1,4 @@
 import { parseActivityParams } from '@/features/activity/activity-params'
-import { readIssueCollection } from '@/features/projects/issues/issue-collection'
 import { canAccess, canAccessModule } from '@/lib/auth/access-context'
 import {
   requireAppAccess,
@@ -34,11 +33,6 @@ export async function IssueRoutePage({
       orgId={orgId}
       userId={userId}
       canEdit={canAccess(access, 'issues.edit')}
-      canTrackTime={
-        canAccessModule(access, 'time-tracking') &&
-        canAccess(access, 'projects.view') &&
-        canAccess(access, 'projects.edit')
-      }
       canCreateFromSelection={
         canAccess(access, 'issues.create') && canAccess(access, 'issues.edit')
       }
@@ -51,7 +45,6 @@ export async function IssueRoutePage({
       issueRef={issueRef}
       section={section}
       activity={parseActivityParams(query ?? {})}
-      collection={readIssueCollection(query ?? {})}
     />
   )
 }

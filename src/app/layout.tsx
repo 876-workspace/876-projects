@@ -2,9 +2,14 @@ import type { Metadata, Viewport } from 'next'
 import { Geist_Mono, Inter } from 'next/font/google'
 import type { ReactNode } from 'react'
 
+import { FirstPaintStyle } from '@/components/ui/components/first-paint-style'
 import { ServiceWorkerRegistration } from '@/components/ui/components/service-worker-registration'
 import { ThemeProvider } from '@/components/ui/components/theme'
 import { ThemeScript } from '@/components/ui/components/theme-script'
+import {
+  PAGE_BACKGROUND_DARK,
+  PAGE_BACKGROUND_LIGHT,
+} from '@/components/ui/lib/page-background'
 import { EnvironmentScript } from '@/design-system/adaptive/environment/environment-script'
 import { Toaster } from '@/design-system/overlays/sonner'
 import { InstallPromptCapture } from '@/design-system/adaptive/pwa/install-prompt-capture'
@@ -48,8 +53,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f3f5fa' },
-    { media: '(prefers-color-scheme: dark)', color: '#111214' },
+    { media: '(prefers-color-scheme: light)', color: PAGE_BACKGROUND_LIGHT },
+    { media: '(prefers-color-scheme: dark)', color: PAGE_BACKGROUND_DARK },
   ],
 }
 
@@ -61,6 +66,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${inter.variable} ${geistMono.variable}`}
     >
       <head>
+        <FirstPaintStyle
+          light={PAGE_BACKGROUND_LIGHT}
+          dark={PAGE_BACKGROUND_DARK}
+        />
         <ThemeScript />
         <EnvironmentScript />
       </head>

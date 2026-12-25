@@ -15,6 +15,8 @@ type ListContextValue = Pick<
 > & {
   api: ListViewApi
   savedViewsAvailable: boolean
+  /** The record the list is kept inside. */
+  scope: ListSetup['scope']
 }
 
 const ListContext = createContext<ListContextValue | null>(null)
@@ -61,8 +63,9 @@ export function ListViewScope({
       avatars,
       peopleError,
       savedViewsAvailable: views.available,
+      scope,
     }),
-    [api, people, avatars, peopleError, views.available]
+    [api, people, avatars, peopleError, views.available, scope]
   )
   const definition = useMemo(
     () => listResource(resource, canEdit, module),

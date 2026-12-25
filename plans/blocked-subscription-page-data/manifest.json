@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798197543,
+  "project": "PROJ",
+  "planId": "wpg_01a2acecf5cb77fe80d8d22f86b16eff",
+  "runId": "imprun_01a2acecfa3977c78390f948ea3e7a18",
+  "issueId": "iss_01a2accddfeb718290cdf42625ca822d",
+  "issue": "PROJ-1355",
+  "goal": "instant-loading-in-projects",
+  "goalId": "ms_01a2a11ab314732097d6c88c4019c73d",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2acecf5cb77fe80d8d22f86b16eff",
+      "action": "created",
+      "base": {
+        "title": "Page data of an organization with a blocked subscription",
+        "body": "## Summary\n\nOnly the signed-in frame checks the organization's Projects subscription. A page renders beside the frame, so its data can be sent before the frame redirects. The page checks must refuse the same organizations.\n\n## Approach\n\n| Phase | Name | Brief |\n| --- | --- | --- |\n| Phase 1 | Subscription check in the page guards | `briefs/01-subscription-check-in-the-page-guards.md` |\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a2a11ab314732097d6c88c4019c73d",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2accddfeb718290cdf42625ca822d",
+      "action": "updated"
+    },
+    "briefs/01-subscription-check-in-the-page-guards.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2acecff14713fadf1a5bafc690d45",
+      "action": "created",
+      "base": {
+        "title": "Subscription check in the page guards",
+        "objective": "A page never returns an organization's data when the signed-in frame would refuse that organization.",
+        "body": "## Objective\n\nA page never returns an organization's data when the signed-in frame would refuse that organization.\n\n## Current code\n\n`src/app/(app)/_components/signed-in-frame.tsx` checks the subscription:\n\n```ts\nif (accessStatus === 'blocked') redirect('/no-access')\nif (accessStatus !== 'active' && accessStatus !== 'trialing') {\n  if (role === 'super-admin' || role === 'admin') redirect('/onboarding')\n  redirect('/no-access')\n}\n```\n\n`requireProjectsContext` in `src/lib/auth/require-projects-context.ts` does not. `requireAppPermission` and `requireAppAccess` call it, so they don't check either.\n\n## Requirements\n\n- [ ] The rule above lives in one place, and both the frame and `requireProjectsContext` use it. Don't copy it.\n- [ ] `requireProjectsContext` behaves like this:\n\n| `accessStatus` | `role` | Result |\n| --- | --- | --- |\n| `active`, `trialing` | Any | Returns the context |\n| `blocked` | Any | `/no-access` |\n| `none` | `admin`, `super-admin` | `/onboarding` |\n| `none` | Any other | `/no-access` |\n\n- [ ] The checks for signed-out, no organization and unavailable stay as they are and run first.\n- [ ] No redirect loop. `/onboarding`, `/no-access`, `/unavailable`, `/register`, `/auth/complete` and `/w/[key]` must not end up behind the new check. Name how each reads its context in the report.\n- [ ] List every caller of `getProjectsContextResult` and `getCrmContext` under `src` that reads or returns organization data without checking `accessStatus`, including `src/lib/metadata/record-titles.ts`, `src/lib/personalization/list-view.ts`, `src/lib/auth/api-permission.ts`, `src/lib/auth/app-access.ts` and `src/features/*/data/action-client.ts`. Repair those that can send data to a refused organization. A title reader returns its generic title; it does not redirect. Write the whole list in the report, with what you did for each.\n- [ ] No new network read: `accessStatus` is already in the context.\n\n## Tests\n\n- In `src/lib/auth/require-projects-context.test.ts`: the four rows of the table through `requireAppAccess`, with a check that `resolveAccessContext` is not called when the organization is refused. See the cases fail first.\n- The mock context there has no `accessStatus`. Add `accessStatus: 'active'` and a role to mocks that need them. Never weaken an assertion.\n- One case for each other caller you repair.\n\n## Constraints\n\n- Follow `AGENTS.md`. Change nothing the requirements don't name. Change no screen.\n- Don't commit, push, switch branches or start other agents. Leave the changes in the worktree.\n- Port 5432 on this machine is a live database. Never connect to it.\n- If a requirement can't be met as written, stop that part and say why in the report.\n\n## Verification\n\n- `pnpm exec vitest run --config vitest.config.ts src/lib/auth \"src/app/(app)/layout.test.tsx\" src/lib/metadata src/app-host`, plus the tests of each file you changed\n- `NODE_OPTIONS=--max-old-space-size=4096 pnpm exec tsc --noEmit`\n\n## Deliverables\n\nThe uncommitted change, and the report with the list of callers and one row per check: the command and the result you saw.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    }
+  }
+}

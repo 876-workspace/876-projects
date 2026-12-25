@@ -80,6 +80,8 @@ export type ListIssuesOptions = {
   limit: number
   startingAfter?: string
   endingBefore?: string
+  /** The cursor must itself be in the list; otherwise the page is empty. */
+  strictCursor?: boolean
   readableProjectIds?: readonly string[]
   readableTeamIds?: readonly string[]
   allowUnassignedWorkspace?: boolean
@@ -566,7 +568,9 @@ export async function list(
       where = { AND: [where, completedIssueCursorWhere(anchor, backwards)] }
     } else if (
       !(await prisma.issue.findFirst({
-        where: { tenantId, id: cursorId },
+        where: options.strictCursor
+          ? { AND: [where, { id: cursorId }] }
+          : { tenantId, id: cursorId },
         select: { id: true },
       }))
     ) {
@@ -2008,6 +2012,22 @@ export async function findExecutionRunContext(
     runId: execution.runId,
     createdByUserId: execution.run.createdByUserId ?? null,
   }
+}
+
+/** Sessions still running on an Issue's Runs, oldest first. */
+export async function listRunningSessions(tenantId: string, issueId: string) {
+  return prisma.execution.findMany({
+    where: {
+      tenantId,
+      run: { issueId },
+      status: 'running',
+      finishedAt: null,
+      sessionOutcome: null,
+    },
+    select: { id: true, runId: true, role: true, sessionTitle: true },
+    orderBy: { createdAt: 'asc' },
+    take: 50,
+  })
 }
 
 export async function isAutoAssignAgentWorkEnabled(

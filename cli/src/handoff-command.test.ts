@@ -39,6 +39,7 @@ const item = (position: number, overrides: Record<string, unknown> = {}) => ({
   briefKey: `PRJ-B${position}`,
   title: `Work ${position}`,
   issueKey: null,
+  issueKeys: [],
   status: 'waiting',
   executionId: null,
   message: null,
@@ -46,6 +47,7 @@ const item = (position: number, overrides: Record<string, unknown> = {}) => ({
   startedAt: null,
   finishedAt: null,
   pullRequestUrl: null,
+  awaitingReview: false,
   ...overrides,
 })
 
@@ -207,6 +209,23 @@ describe('parsePhaseNumbers', () => {
 })
 
 describe('eight76 handoff create', () => {
+  it.each(['claude-duet', 'cloud-agent'])(
+    'leaves the model to Projects for %s',
+    async (agent) => {
+      const t = setup()
+
+      expect(await t.run('create', '--brief', 'brf_1', '--agent', agent)).toBe(
+        0
+      )
+
+      expect(t.workHandoffs.create).toHaveBeenCalledWith('org_1', {
+        briefIds: ['brf_1'],
+        harness: agent,
+        withKey: true,
+      })
+    }
+  )
+
   it('takes every open Brief, leaves out closed and documentation ones, and prints only the prompt', async () => {
     const t = setup()
     const code = await t.run(
@@ -406,10 +425,11 @@ describe('eight76 handoff create', () => {
     ],
     [
       ['--brief', 'b', '--model', 'm'],
-      '--agent takes codex-cloud or claude-duet',
+      '--agent takes codex-cloud or claude-duet or grok-bot or cloud-agent',
     ],
     [['--brief', 'b', '--agent', 'other', '--model', 'm'], '--agent takes'],
-    [['--brief', 'b', '--agent', 'claude-duet'], '--model needs a value'],
+    [['--brief', 'b', '--agent', 'codex-cloud'], '--model needs a value'],
+    [['--brief', 'b', '--agent', 'grok-bot'], '--model needs a value'],
     [['--brief', '--agent', 'claude-duet'], '--brief needs a value'],
     [['--brief', 'b', ...FOR_AGENT, '--days', '31'], 'from 1 to 30'],
     [['--brief', 'b', ...FOR_AGENT, '--days', '0'], 'from 1 to 30'],

@@ -6,7 +6,10 @@ import { type AgentSession, type FleetStatus } from '@876/projects/contracts'
 import { cn } from '@/lib/utils'
 import { FleetBadge } from '@/features/fleet/fleet-badge'
 import { AgentPresenceCard } from '@/features/agents/agent-presence-card'
-import { isLiveSession } from '@/features/agents/presence/adapter'
+import {
+  groupSessionsByRun,
+  isLiveSession,
+} from '@/features/agents/presence/adapter'
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
 import { fetchFleet, FLEET_REFRESH_MS } from '@/features/fleet/fleet-page'
 import { toPresenceExecution } from './presence/adapter'
@@ -521,38 +524,39 @@ export function AgentsPage({
           <div className="space-y-6 empty:hidden">
             {groupByMachine && roots.length ? (
               <div className="space-y-5">
-                {groupSessionsByMachine(roots, fleet.data?.machines ?? []).map(
-                  (group) => (
-                    <section
-                      key={group.id ?? 'none'}
-                      aria-label={`Sessions on ${group.label}`}
-                      data-testid="machine-group"
-                      className="space-y-1"
-                    >
-                      <h2 className="text-fg-muted flex items-center gap-2 text-xs font-medium">
-                        {group.label}
-                        {group.state ? (
-                          <FleetBadge
-                            tone={group.state === 'Online' ? 'good' : 'warn'}
-                            dot
-                          >
-                            {group.state}
-                          </FleetBadge>
-                        ) : null}
-                      </h2>
-                      <ul className="space-y-3">
-                        {group.sessions.map((session) => (
-                          <AgentSessionRow
-                            key={session.id}
-                            session={session}
-                            now={live.now}
-                            onSelect={selectSession}
-                          />
-                        ))}
-                      </ul>
-                    </section>
-                  )
-                )}
+                {groupSessionsByMachine(
+                  groupSessionsByRun(roots, live.now, viewer.id),
+                  fleet.data?.machines ?? []
+                ).map((group) => (
+                  <section
+                    key={group.id ?? 'none'}
+                    aria-label={`Sessions on ${group.label}`}
+                    data-testid="machine-group"
+                    className="space-y-1"
+                  >
+                    <h2 className="text-fg-muted flex items-center gap-2 text-xs font-medium">
+                      {group.label}
+                      {group.state ? (
+                        <FleetBadge
+                          tone={group.state === 'Online' ? 'good' : 'warn'}
+                          dot
+                        >
+                          {group.state}
+                        </FleetBadge>
+                      ) : null}
+                    </h2>
+                    <ul className="space-y-3">
+                      {group.sessions.map((session) => (
+                        <AgentSessionRow
+                          key={session.id}
+                          session={session}
+                          now={live.now}
+                          onSelect={selectSession}
+                        />
+                      ))}
+                    </ul>
+                  </section>
+                ))}
               </div>
             ) : null}
             {userGroups.filter((user) => user.isMe).map(renderUser)}

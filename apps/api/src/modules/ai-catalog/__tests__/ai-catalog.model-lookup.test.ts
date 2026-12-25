@@ -7,8 +7,8 @@ const { findModelFirst, findAliasUnique } = vi.hoisted(() => ({
 
 vi.mock('../ai-catalog.transaction-repository.js', () => ({
   db: () => ({
-    aiModel: { findFirst: findModelFirst },
-    aiModelAlias: { findUnique: findAliasUnique },
+    aiModel: { findFirst: findModelFirst, findMany: async () => [] },
+    aiModelAlias: { findUnique: findAliasUnique, findMany: async () => [] },
   }),
   withCatalogTransaction: vi.fn(),
 }))
@@ -33,7 +33,11 @@ beforeEach(() => {
 describe('findModel lookup resolution', () => {
   it('resolves aliases and harness-prefixed identifiers to the canonical model and returns null when unmatched', async () => {
     findModelFirst.mockImplementation(
-      async ({ where }: { where: { key?: string; aliases?: { has: string } } }) => {
+      async ({
+        where,
+      }: {
+        where: { key?: string; aliases?: { has: string } }
+      }) => {
         if (where.key === 'claude-sonnet-5-5') return canonicalModel
         if (where.aliases?.has === 'sonnet-5.5') return canonicalModel
         return null

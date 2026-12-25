@@ -2,6 +2,8 @@
 
 import * as React from 'react'
 
+import type { EntityKind } from '@/components/ui/components/entity-label'
+
 import { createChromeSlot } from './chrome-slot'
 import type { TopBarBack, TopBarConfigName } from './top-bar-config'
 
@@ -12,7 +14,14 @@ export type TopBarBackAction = { label: string; onClick: () => void }
 export type PageChromeDeclaration = {
   config?: TopBarConfigName
   title?: string
+  /**
+   * The title names an app, user or organization: the top bar draws that
+   * entity's mark before it (the logo or avatar, else the initials).
+   */
+  titleMark?: { kind: EntityKind; imageUrl?: string | null }
   subtitle?: string
+  /** The subtitle names an app, user or organization; see `titleMark`. */
+  subtitleMark?: { kind: EntityKind; imageUrl?: string | null }
   /** `false`: no back on this screen, whatever the configuration says. */
   back?: TopBarBack | TopBarBackAction | false
   status?: React.ReactNode
@@ -35,7 +44,11 @@ const slot = createChromeSlot<PageChromeDeclaration>(
   (a, b) =>
     a.config === b.config &&
     a.title === b.title &&
+    a.titleMark?.kind === b.titleMark?.kind &&
+    a.titleMark?.imageUrl === b.titleMark?.imageUrl &&
     a.subtitle === b.subtitle &&
+    a.subtitleMark?.kind === b.subtitleMark?.kind &&
+    a.subtitleMark?.imageUrl === b.subtitleMark?.imageUrl &&
     a.status === b.status &&
     sameBack(a.back, b.back)
 )
@@ -78,12 +91,14 @@ function useDeclareChrome(
 export function PageChrome({
   config,
   title,
+  titleMark,
   subtitle,
+  subtitleMark,
   back,
   status,
 }: PageChromeDeclaration) {
   return useDeclareChrome(
-    { config, title, subtitle, back, status },
+    { config, title, titleMark, subtitle, subtitleMark, back, status },
     'page-chrome'
   )
 }

@@ -56,6 +56,10 @@ import {
   type AuthorizationRecord,
 } from '../work-structure.js'
 import { z } from 'zod'
+import {
+  closeFinishedRunsResultSchema,
+  type CloseFinishedRunsInput,
+} from '../run-closure.js'
 import { planDryRunSchema, type PlanDryRun } from '../plans.js'
 import type { IssuePlan } from '../types.js'
 import {
@@ -160,6 +164,8 @@ import {
   issuePlanRevisionListSchema,
   issuePlanSchema,
   runListSchema,
+  runListItemListSchema,
+  type ListRunsParams,
   runPlanAdoptionListSchema,
   runSchema,
   runStepListSchema,
@@ -523,6 +529,27 @@ export function createDeliveryResource(
         runListSchema
       )
     },
+    /** Runs of every project the caller may read, newest change first. */
+    listAll(
+      organizationId: string,
+      params: ListRunsParams = {},
+      options: RequestOptions = {}
+    ) {
+      const { status, ...filters } = params
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/runs`,
+          query: {
+            ...filters,
+            status: Array.isArray(status) ? status.join(',') : status,
+          },
+          signal: options.signal,
+        },
+        runListItemListSchema
+      )
+    },
     create(
       organizationId: string,
       issueRef: string,
@@ -619,6 +646,25 @@ export function createDeliveryResource(
           signal: options.signal,
         },
         runSchema
+      )
+    },
+    closeFinished(
+      organizationId: string,
+      input: CloseFinishedRunsInput = {},
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/runs/close-finished`,
+          body: input,
+          signal: options.signal,
+          timeoutMs: projectsApiLongTimeoutMs(
+            PROJECTS_API_RUN_FINALIZE_TIMEOUT_MS
+          ),
+        },
+        closeFinishedRunsResultSchema
       )
     },
     finalize(
@@ -2275,7 +2321,7 @@ export function createDeliveryResource(
       refresh(
         organizationId: string,
         tokenId: string,
-        input: { parentExecutionId: string; ttlSeconds: number },
+        input: { parentExecutionId?: string; ttlSeconds: number },
         options: RequestOptions = {}
       ) {
         return request(

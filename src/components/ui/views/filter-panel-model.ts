@@ -13,7 +13,13 @@ import { createDefaultCondition, getAllowedOperators } from './filter-utils'
 
 /** A filter row with a stable id, so rows keep their state while they move. */
 export type DraftNode =
-  | { id: string; kind: 'condition'; condition: ViewCondition }
+  | {
+      id: string
+      kind: 'condition'
+      condition: ViewCondition
+      /** A row the panel added and nobody has changed. It does not run. */
+      untouched?: boolean
+    }
   | { id: string; kind: 'group'; logic: ViewGroupLogic; children: DraftNode[] }
 
 export type DraftGroup = Extract<DraftNode, { kind: 'group' }>
@@ -41,12 +47,31 @@ export function toDraft(filter: ViewGroup | undefined): DraftGroup {
   return build(filter ?? { logic: 'and', conditions: [] }, ROOT_ID)
 }
 
-/** The filter tree for a draft, without empty groups; undefined when nothing is left. */
+/** A row holding a field's defaults, which the person has not chosen yet. */
+export function newRow(field: ResourceViewField): DraftNode {
+  const condition = createDefaultCondition(field)
+  return {
+    id: newNodeId(),
+    kind: 'condition',
+    // A list of choices starts with none picked, so the row reads as empty.
+    condition:
+      field.type === 'enum' && condition.value !== undefined
+        ? { ...condition, value: [] }
+        : condition,
+    untouched: true,
+  }
+}
+
+/**
+ * The filter tree for a draft, without untouched rows or empty groups;
+ * undefined when nothing is left.
+ */
 export function fromDraft(root: DraftGroup): ViewGroup | undefined {
   const build = (group: DraftGroup): ViewGroup => ({
     logic: group.logic,
     conditions: group.children.flatMap<ViewFilterNode>((node) => {
-      if (node.kind === 'condition') return [node.condition]
+      if (node.kind === 'condition')
+        return node.untouched ? [] : [node.condition]
       const nested = build(node)
       return nested.conditions.length > 0 ? [nested] : []
     }),
@@ -104,7 +129,7 @@ export function draftErrors(
   const visit = (group: DraftGroup) => {
     for (const node of group.children) {
       if (node.kind === 'group') visit(node)
-      else {
+      else if (!node.untouched) {
         const message = rowError(
           node.condition,
           fieldsById[node.condition.field]
@@ -164,7 +189,7 @@ export function updateCondition(
     ...group,
     children: group.children.map((child) =>
       child.id === id && child.kind === 'condition'
-        ? { ...child, condition }
+        ? { id, kind: 'condition', condition }
         : child
     ),
   }))
@@ -179,11 +204,7 @@ export function addConditionAfter(
   if (countConditions(root) >= VIEW_FILTER_LIMITS.maxConditions) return root
   const found = findParent(root, afterId)
   if (!found) return root
-  const row: DraftNode = {
-    id: newNodeId(),
-    kind: 'condition',
-    condition: createDefaultCondition(field),
-  }
+  const row = newRow(field)
   return mapGroup(root, found.parent.id, (group) => ({
     ...group,
     children: [
@@ -200,11 +221,7 @@ export function addConditionTo(
   field: ResourceViewField
 ): DraftGroup {
   if (countConditions(root) >= VIEW_FILTER_LIMITS.maxConditions) return root
-  const row: DraftNode = {
-    id: newNodeId(),
-    kind: 'condition',
-    condition: createDefaultCondition(field),
-  }
+  const row = newRow(field)
   return mapGroup(root, groupId, (group) => ({
     ...group,
     children: [...group.children, row],
@@ -241,13 +258,7 @@ export function addGroupTo(
     id: newNodeId(),
     kind: 'group',
     logic: 'or',
-    children: [
-      {
-        id: newNodeId(),
-        kind: 'condition',
-        condition: createDefaultCondition(field),
-      },
-    ],
+    children: [newRow(field)],
   }
   return mapGroup(root, groupId, (group) => ({
     ...group,

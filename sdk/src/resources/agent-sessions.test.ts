@@ -26,6 +26,7 @@ const session = {
     model: emptyField,
     reasoningEffort: emptyField,
     role: 'implementer',
+    typeName: 'Implementer',
   },
   taskCounts: { total: 0, done: 0 },
   currentTask: null,

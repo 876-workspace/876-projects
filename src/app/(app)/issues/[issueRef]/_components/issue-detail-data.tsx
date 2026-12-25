@@ -1,63 +1,47 @@
-import { IssueTimerTrigger } from '@/features/time/components/issue-timer-trigger'
-import Link from 'next/link'
-import { IssueArchiveAction } from '@/features/projects/components/issue-archive-action'
 import { ExternalTrackingData } from '@/features/projects/components/external-tracking-data'
 import { LinkedDocumentsData } from '@/features/delivery/components/linked-documents-data'
 import { AiUsageSummary } from '@/features/delivery/components/ai-usage-summary'
-import { formatAgentBrief } from '@876/projects/agent-brief'
-import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
-import { MoreHorizontalIcon } from '@/components/ui/icons'
 import { notFound, redirect } from 'next/navigation'
 import { Suspense } from 'react'
 
 import { ConsolidatedIssueEvidence } from '@/features/projects/components/consolidated-issue-evidence'
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
-import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
-import { SubscribeButton } from '@/features/collaboration/components/subscribe-button'
 import { IssueAcceptanceCriteriaData } from '@/features/projects/components/issue-acceptance-criteria-data'
-import { IssueAgentActions } from '@/features/projects/components/issue-agent-actions'
 import { IssueDevelopmentLinksData } from '@/features/projects/components/issue-development-links-data'
 import { ActivityHistory } from '@/features/activity/activity-history'
-import type { ActivityParams } from '@/features/activity/activity-params'
+import {
+  activityHref,
+  type ActivityParams,
+} from '@/features/activity/activity-params'
 import { fromIssueEvent } from '@/features/activity/activity-sources'
 import { RecentActivity } from '@/features/activity/recent-activity'
 import { toActivityEntries } from '@/features/activity/to-activity-entry'
 import { IssueCommentsLoader } from '@/features/projects/components/issue-comments-loader'
 import { IssueLinksData } from '@/features/projects/components/issue-links-data'
 import { IssuePlannedSchedulePanel } from '@/features/projects/components/issue-planned-schedule-panel'
-import { IssueStatusSelect } from '@/features/projects/components/issue-status-select'
 import { RemindersData } from '@/features/projects/components/reminders-data'
-import { IssueRemindMeData } from '@/features/projects/components/issue-remind-me-data'
 import { IssueTracesToData } from '@/features/projects/traces/issue-traces-to-data'
 import { issueEventExecutionId } from '@/features/projects/activity-agent'
 import { loadActivityAgentMap } from '@/features/projects/load-activity-agents'
-import type { IssueCollection } from '@/features/projects/issues/issue-collection'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
-import { listViewActor } from '@/lib/views/view-api'
-import { getIssueVisibility } from '@/lib/visibility'
+import {
+  loadIssue,
+  loadIssueComments,
+  loadSubIssues,
+  loadWorkflowStates,
+} from '@/lib/records/loaders'
 
-import { IssueFavoriteAction } from '@/features/projects/components/issue-favorites-data'
 import { IssueHandoffData } from './issue-handoff-data.js'
-import { IssueHeader } from './issue-header.js'
-import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import { IssueDeliveryProjectionData } from './issue-delivery-projection-data.js'
 import { IssueImplementationData } from './issue-implementation-data.js'
 import { IssueMetaRail } from './issue-meta-rail.js'
 import { IssueDuplicateNotices } from './issue-duplicate-notices.js'
 import { IssueOverview } from './issue-overview.js'
-import { IssueVisibilityData } from './issue-visibility-data.js'
 import { IssueDetailsRail } from './issue-details-rail.js'
 import { IssueWorkPanel } from './issue-work-panel.js'
-import { IssueTabs } from './issue-tabs.js'
 import type { IssuePageSection } from './issue-route-page.js'
 import { Callout } from '@/design-system/data/callout'
-import { SheetTrigger } from '@/design-system/overlays/sheet'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from '@/design-system/overlays/dropdown-menu'
 import { Skeleton } from '@/design-system/data/skeleton'
 import { Spinner } from '@/components/ui/components/spinner'
 
@@ -65,7 +49,6 @@ export async function IssueDetailData({
   orgId,
   userId,
   canEdit,
-  canTrackTime = false,
   canCreateFromSelection = false,
   canToggleVisibility,
   canViewDelivery,
@@ -73,12 +56,10 @@ export async function IssueDetailData({
   issueRef,
   section,
   activity = { kind: 'all' },
-  collection,
 }: {
   orgId: string
   userId: string
   canEdit: boolean
-  canTrackTime?: boolean
   canCreateFromSelection?: boolean
   canToggleVisibility: boolean
   canViewDelivery: boolean
@@ -86,11 +67,9 @@ export async function IssueDetailData({
   issueRef: string
   section: IssuePageSection
   activity?: ActivityParams
-  /** The list the Issue was opened from. */
-  collection: IssueCollection | null
 }) {
   const decodedIssueRef = decodeURIComponent(issueRef)
-  const issuePromise = projects.issues.retrieve(orgId, decodedIssueRef)
+  const issuePromise = loadIssue(orgId, decodedIssueRef)
   const fieldsPromise = projects.customFields.list(orgId)
   const membersPromise = loadMemberLabels(orgId)
   const issueResult = await issuePromise
@@ -107,21 +86,13 @@ export async function IssueDetailData({
     )
 
   const issue = issueResult.data
-  const statesPromise = projects.workflowStates.list(orgId, {
-    teamId: issue.teamId ?? undefined,
-  })
+  const statesPromise = loadWorkflowStates(orgId, issue.teamId ?? undefined)
   const canUseDelivery = canViewDelivery && issue.projectId !== null
   if (section === 'delivery' && !canUseDelivery)
     redirect(`/issues/${encodeURIComponent(issue.identifier)}`)
 
-  const subIssuesPromise = projects.issues.list(orgId, {
-    parent: issue.id,
-    order: 'manual',
-    limit: 100,
-  })
-  const commentsPromise = projects.comments.list(orgId, issue.id, {
-    limit: 100,
-  })
+  const subIssuesPromise = loadSubIssues(orgId, issue.id)
+  const commentsPromise = loadIssueComments(orgId, issue.id)
   // The overview shows the newest changes; comments have their own thread.
   const recentEventsPromise =
     section === 'overview'
@@ -131,11 +102,8 @@ export async function IssueDetailData({
         })
       : Promise.resolve(null)
   const parentPromise = issue.parentIssueId
-    ? projects.issues.retrieve(orgId, issue.parentIssueId)
+    ? loadIssue(orgId, issue.parentIssueId)
     : Promise.resolve({ data: null, error: null })
-  const visibilityPromise = canToggleVisibility
-    ? getIssueVisibility(orgId, decodedIssueRef)
-    : Promise.resolve(null)
   const typesPromise = projects.workItemTypes.list(orgId)
   const releasesPromise =
     issue.typeKey === 'bug' && issue.projectId
@@ -147,7 +115,6 @@ export async function IssueDetailData({
     subIssuesResult,
     parentResult,
     statesResult,
-    visible,
     commentsResult,
     recentEventsResult,
     releasesResult,
@@ -158,7 +125,6 @@ export async function IssueDetailData({
     subIssuesPromise,
     parentPromise,
     statesPromise,
-    visibilityPromise,
     commentsPromise,
     recentEventsPromise,
     releasesPromise,
@@ -201,138 +167,9 @@ export async function IssueDetailData({
     })),
   }
   const editHref = `/issues/${issue.identifier}/edit`
-  const appOrigin = projectsWebOrigin(process.env)
-  const agentBrief = formatAgentBrief({
-    issue,
-    comments: commentsResult.data?.data,
-    parentIssue: parentResult.data,
-    subIssues: subIssuesResult.data?.data,
-    doneStatusKeys: statesResult.data?.data
-      .filter((state) => state.category === 'completed')
-      .map((state) => state.key),
-    appOrigin,
-    externalWorkItems: issue.externalWorkItems,
-  })
 
   return (
-    <RecordDetail.Root className="w-full" data-issue-view>
-      {issue.archivedAt != null ? (
-        <Callout tone="negative" role="alert" label="This issue is archived">
-          Its status and history are preserved. Restore it to return it to issue
-          lists.
-        </Callout>
-      ) : null}
-      {canEdit ? (
-        <IssueArchiveAction
-          identifier={issue.identifier}
-          archived={issue.archivedAt != null}
-        />
-      ) : null}
-      <DropdownMenu>
-        <IssueHeader
-          issue={issue}
-          parentIssue={parentResult.data}
-          issuesHref={collection?.back ?? '/issues'}
-          canEdit={canEdit}
-          revision={issue.revision}
-          controls={
-            <>
-              {collection?.query ? (
-                <Suspense fallback={null}>
-                  <CollectionLinks
-                    orgId={orgId}
-                    userId={userId}
-                    issueId={issue.id}
-                    query={collection.query}
-                    hrefFor={collection.hrefFor}
-                  />
-                </Suspense>
-              ) : null}
-              {canTrackTime && issue.projectId && issue.archivedAt == null ? (
-                <IssueTimerTrigger
-                  target={{
-                    projectId: issue.projectId,
-                    issueId: issue.id,
-                    issueIdentifier: issue.identifier,
-                  }}
-                />
-              ) : null}
-              <Suspense fallback={null}>
-                <IssueFavoriteAction
-                  orgId={orgId}
-                  userId={userId}
-                  issueId={issue.id}
-                  archived={issue.archivedAt != null}
-                />
-              </Suspense>
-              <IssueVisibilityData
-                issueRef={issue.identifier}
-                className="hidden sm:inline-flex"
-              />
-              <Suspense fallback={null}>
-                <IssueRemindMeData
-                  orgId={orgId}
-                  userId={userId}
-                  issueId={issue.id}
-                />
-              </Suspense>
-              <IssueStatusSelect
-                issueRef={issue.identifier}
-                currentStatus={issue.status}
-                variant="compact"
-                revision={issue.revision}
-                statuses={(statesResult.data?.data ?? []).map((state) => ({
-                  key: state.key,
-                  label: state.name,
-                  category: state.category,
-                }))}
-                canEdit={canEdit}
-                className="w-32"
-              />
-              <IssueAgentActions
-                issueRef={issue.identifier}
-                brief={agentBrief}
-                issueUrl={`${appOrigin}/issues/${encodeURIComponent(issue.identifier)}`}
-                mode="split"
-              />
-              <DropdownMenuTrigger
-                aria-label="More issue actions"
-                title="More issue actions"
-                className={`border-line bg-raised hover:bg-filled inline-flex size-8 cursor-pointer items-center justify-center rounded-[9px] border ${canToggleVisibility ? '' : 'sm:hidden'}`}
-              >
-                <MoreHorizontalIcon aria-hidden="true" className="size-4" />
-              </DropdownMenuTrigger>
-              <SheetTrigger className="focus-visible:outline-info text-fg-muted hover:text-fg ml-auto min-h-8 cursor-pointer px-1 text-xs hover:underline focus-visible:outline-2 min-[901px]:hidden">
-                Details ›
-              </SheetTrigger>
-            </>
-          }
-        />
-        <DropdownMenuContent align="end" className="w-64">
-          <SubscribeButton
-            subjectType="work-item"
-            subjectId={issue.identifier}
-            menuItem
-            className="sm:hidden"
-          />
-          {canToggleVisibility && visible !== null ? (
-            <ClientVisibleToggle
-              endpoint={`/api/issues/${encodeURIComponent(issue.identifier)}/visibility`}
-              initialVisible={visible}
-              label={issue.title}
-              menuItem
-            />
-          ) : null}
-          <IssueAgentActions
-            issueRef={issue.identifier}
-            brief={agentBrief}
-            issueUrl={`${appOrigin}/issues/${encodeURIComponent(issue.identifier)}`}
-            mode="menu-items"
-            menuItemsClassName="sm:hidden"
-          />
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <IssueTabs issueRef={issue.identifier} canViewDelivery={canUseDelivery} />
+    <div className="w-full" data-issue-view>
       {enrichmentError ? (
         <div className="pt-3">
           <Callout
@@ -395,7 +232,10 @@ export async function IssueDetailData({
                 </Suspense>
               ) : null}
               <RecentActivity
-                href={`/issues/${encodeURIComponent(issue.identifier)}/activity`}
+                href={activityHref(
+                  `/issues/${encodeURIComponent(issue.identifier)}/activity`,
+                  { kind: 'all', context: activity.context }
+                )}
                 entries={toActivityEntries(
                   (recentEventsResult?.data?.data ?? []).map((event) =>
                     fromIssueEvent(event, issue.identifier)
@@ -618,7 +458,7 @@ export async function IssueDetailData({
           </Suspense>
         </IssueDetailsRail>
       </div>
-    </RecordDetail.Root>
+    </div>
   )
 }
 
@@ -684,46 +524,5 @@ async function IssueActivityData({
       people={members.memberOptions}
       error={events.error?.message}
     />
-  )
-}
-
-/** The Issues before and after this one in the list it was opened from. */
-async function CollectionLinks({
-  orgId,
-  userId,
-  issueId,
-  query,
-  hrefFor,
-}: {
-  orgId: string
-  userId: string
-  issueId: string
-  query: NonNullable<IssueCollection['query']>
-  hrefFor: IssueCollection['hrefFor']
-}) {
-  // Without an answer the page only misses its next and previous links.
-  const result = await listViewActor(orgId, userId)
-    .then((actor) =>
-      projects.issues.neighbours(orgId, issueId, { ...query, ...actor })
-    )
-    .catch(() => null)
-  if (!result?.data) return null
-  const { previous, next } = result.data
-  return (
-    <>
-      {previous ? (
-        <Link
-          className="text-small underline"
-          href={hrefFor(previous.identifier)}
-        >
-          Previous issue
-        </Link>
-      ) : null}
-      {next ? (
-        <Link className="text-small underline" href={hrefFor(next.identifier)}>
-          Next issue
-        </Link>
-      ) : null}
-    </>
   )
 }

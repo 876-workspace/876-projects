@@ -15,9 +15,15 @@ export {
   listMyWorkTeamScope,
   isActiveTemplateTeamMember,
   canShareProjectSourceWithTemplateScope,
+  listTriageEnabledTeams,
   TeamOperationError,
 } from './teams.service.js'
-export { resolveTeamContext, teamContext, teamEndpoint } from './teams.controller.js'
+export {
+  loadTeamContext,
+  resolveTeamContext,
+  teamContext,
+  teamEndpoint,
+} from './teams.controller.js'
 export {
   importProjectTeamMembership,
   listTeamAccessModes,

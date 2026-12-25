@@ -13,8 +13,6 @@ import {
   PageHeader,
   PageTitle,
 } from '@/design-system/layout/page'
-import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
-import { ProjectTabs } from '../_components/project-tabs.js'
 import {
   ProjectContextView,
   type EntityWithDetail,
@@ -81,8 +79,6 @@ export default async function ProjectContextPage({
 
   return (
     <Page>
-      <ProjectBreadcrumb projectId={projectId} />
-      <ProjectTabs projectId={projectId} />
       <PageHeader>
         <PageTitle>{`${projectResult.data.name} Context`}</PageTitle>
         <PageDescription>

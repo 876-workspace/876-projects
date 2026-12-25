@@ -274,6 +274,8 @@ export function parseCalendarQuery(input: {
 
 export const myWorkQuerySchema = z.strictObject({
   userId: z.string().trim().min(1),
+  /** The person the sections describe. Only the caller is allowed until Teams and roles exist. */
+  subject: z.string().trim().min(1).optional(),
 })
 
 export type MyWorkQuery = z.infer<typeof myWorkQuerySchema>

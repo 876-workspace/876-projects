@@ -170,12 +170,12 @@ describe('metric operations', () => {
       arguments: {
         resource: 'metric',
         refs: ['issues-open'],
-        filter: { scope, windw: 'last-30-days' },
+        filter: { scope, colour: 'red' },
       },
     })
 
     expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain('windw')
+    expect(textOf(result)).toContain('colour')
     expect(query).not.toHaveBeenCalled()
   })
 

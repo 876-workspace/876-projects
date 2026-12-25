@@ -39,9 +39,13 @@ export function handoffStatus(
 ): HandoffStatus {
   if (handoff.status === 'closed') {
     const ago = handoffAgo(handoff.closedAt ?? handoff.createdAt, now)
-    return handoff.closeReason === 'finished'
-      ? { text: `Finished ${ago}, ready for review`, tone: 'positive' }
-      : { text: `Closed ${ago}`, tone: 'neutral' }
+    if (handoff.closeReason !== 'finished')
+      return { text: `Closed ${ago}`, tone: 'neutral' }
+    const review = handoff.items.some((item) => item.awaitingReview)
+    return {
+      text: review ? `Finished ${ago}, ready for review` : `Finished ${ago}`,
+      tone: 'positive',
+    }
   }
   const blocked = handoff.items.find((item) => item.status === 'blocked')
   if (blocked)

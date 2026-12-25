@@ -1,6 +1,5 @@
 import { Suspense } from 'react'
-import Link from 'next/link'
-import { MapIcon } from '@/components/ui/icons'
+import { notFound } from 'next/navigation'
 import { nowUnixSeconds } from '@876/projects/shared/core/lib/timestamps'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import type {
@@ -9,13 +8,9 @@ import type {
   DeliveryRunSources,
 } from '@/types/delivery-run-detail'
 import { startDeliveryRun } from '../lib/load-run-detail.js'
-import { runLabel } from '../lib/run-label'
 import { LinkedDocumentsData } from './linked-documents-data.js'
 import { AuthorizationEvidenceData } from './authorization-evidence-data.js'
 import {
-  DELIVERY_RUN_SECTIONS,
-  RunTabs,
-  resolveRunSection,
   RunOverviewPanel,
   RunPlanPanel,
   RunStepsPanel,
@@ -28,16 +23,13 @@ import {
   RunActivityPanel,
 } from './run-detail-panels.js'
 import { RunTranscriptsPanel } from './run-transcripts-panel.js'
+import { DELIVERY_RUN_SECTIONS, resolveRunSection } from '../lib/run-sections'
 import { RunRuntimeData } from './run-runtime-data.js'
-import { RunFinalization, RetryIssueLifecycle } from './run-finalization.js'
 import { RunBriefTimeline } from './run-brief-timeline.js'
 import { RecordExternalWork } from './record-external-work.js'
 import { TimelineHeader } from './timeline/timeline-header.js'
-import { summarizeUsageTotals } from './timeline/timeline-model.js'
 import { loadRunReviews } from '@/features/reviews/load-review-data'
 import { Callout } from '@/design-system/data/callout'
-import { Badge } from '@/design-system/primitives/badge'
-import { buttonVariants } from '@/design-system/primitives/button'
 import { Skeleton } from '@/design-system/data/skeleton'
 import { Spinner } from '@/components/ui/components/spinner'
 
@@ -357,6 +349,7 @@ export async function RunDetailData({
     canViewTranscripts && query.section === 'transcripts'
   )
   const result = await sources.run
+  if (result.error?.code === 'projects/run-not-found') notFound()
   if (result.error)
     return (
       <div className="flex flex-col gap-4">
@@ -374,15 +367,6 @@ export async function RunDetailData({
     )
   const run = result.data
   const now = nowUnixSeconds()
-  const [issue, executions, usageSummary, taskRollups, finalizationTasks] =
-    await Promise.all([
-      sources.issue,
-      sources.executions,
-      sources.usageSummary,
-      sources.taskRollups,
-      canFinalize ? sources.tasks : Promise.resolve(null),
-    ])
-
   const activeSection = resolveRunSection(query, canViewTranscripts)
   const activeLabel =
     DELIVERY_RUN_SECTIONS.find(
@@ -390,119 +374,8 @@ export async function RunDetailData({
     ) ?? 'Overview'
   const docsAttention =
     run.docsStatus === 'needs-attention' || run.docsStatus === 'failing'
-  const displayStatus = ['completed', 'failed', 'canceled'].includes(run.status)
-    ? (run.result ?? run.status)
-    : run.status
-  const durationSeconds =
-    run.startedAt !== null
-      ? Math.max(0, (run.completedAt ?? now) - run.startedAt)
-      : null
-  const usageTotals = summarizeUsageTotals(
-    usageSummary.error ? null : usageSummary.data,
-    taskRollups.error ? [] : taskRollups.data
-  )
-
-  const canRetryLifecycle =
-    canFinalize &&
-    !run.issueLifecycleResolution &&
-    run.finalization?.issueLifecycle === 'blocked'
-  const canResolveRun =
-    canFinalize && !['completed', 'failed', 'canceled'].includes(run.status)
-
-  const headerActions =
-    canViewDocs || canRetryLifecycle || canResolveRun ? (
-      <>
-        {canViewDocs ? (
-          <Link
-            href={`/projects/${encodeURIComponent(run.projectId)}/change-tours/${encodeURIComponent(run.issueId)}?run=${encodeURIComponent(run.id)}`}
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
-          >
-            <MapIcon aria-hidden="true" className="size-3.5" />
-            Change Tour
-          </Link>
-        ) : null}
-        {canRetryLifecycle ? (
-          <RetryIssueLifecycle
-            runId={run.id}
-            reason={run.finalization?.issueLifecycleReason ?? null}
-          />
-        ) : null}
-        {canResolveRun ? (
-          <RunFinalization
-            runId={run.id}
-            tasks={
-              finalizationTasks && !finalizationTasks.error
-                ? finalizationTasks.data.data
-                    .filter(
-                      (task) =>
-                        task.taskClass !== 'system' &&
-                        !['completed', 'canceled'].includes(
-                          task.runAttempt?.status ?? task.status
-                        )
-                    )
-                    .map((task) => ({ id: task.id, title: task.title }))
-                : []
-            }
-          />
-        ) : null}
-      </>
-    ) : undefined
-
-  const breadcrumbs = [
-    { label: 'Runs', href: '/runs' },
-    ...(issue.data
-      ? [
-          {
-            label: issue.data.identifier,
-            href: `/issues/${encodeURIComponent(issue.data.identifier)}`,
-          },
-        ]
-      : query.issueRef
-        ? [
-            {
-              label: query.issueRef,
-              href: `/issues/${encodeURIComponent(query.issueRef)}/runs`,
-            },
-          ]
-        : []),
-  ]
-
-  const triggerNode = run.sourceRef ? (
-    <span>
-      {run.strategy} ·{' '}
-      <span className="font-mono text-xs">{run.sourceRef}</span>
-    </span>
-  ) : (
-    <span className="capitalize">{run.strategy} run</span>
-  )
-
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <TimelineHeader
-        breadcrumbs={breadcrumbs}
-        title={runLabel({
-          issueIdentifier: issue.data?.identifier,
-          title: run.title,
-          number: run.number,
-        })}
-        status={displayStatus}
-        extraBadges={
-          <Badge variant="outline" tone="neutral">
-            <span className="capitalize">{run.strategy}</span>
-          </Badge>
-        }
-        actions={headerActions}
-        recordId={run.id}
-        trigger={triggerNode}
-        startedAt={run.startedAt ?? run.createdAt}
-        durationSeconds={durationSeconds}
-        agentCount={executions.data?.data.length ?? null}
-        totalTokens={usageTotals.totalTokens}
-        totalCostUsd={usageTotals.totalCostUsd}
-        costCurrency={usageTotals.costCurrency}
-        costBasis={usageTotals.costBasis}
-      />
-
       {canRecordExternal &&
       !['completed', 'canceled', 'failed'].includes(run.status) ? (
         <RecordExternalWork runId={run.id} issueId={run.issueId} />
@@ -531,35 +404,29 @@ export async function RunDetailData({
         </Callout>
       ) : null}
 
-      <RunTabs
-        runId={run.id}
-        query={query}
-        canViewTranscripts={canViewTranscripts}
-      >
-        <section aria-label={activeLabel} className="mt-4">
-          <Suspense
-            fallback={
-              <div role="status" aria-label={`Loading ${activeLabel}`}>
-                <Skeleton className="h-52" />
-              </div>
-            }
-          >
-            <RunPanelData
-              orgId={orgId}
-              section={activeSection}
-              sources={sources}
-              run={run}
-              query={query}
-              now={now}
-              canFinalize={canFinalize}
-              canViewDocs={canViewDocs}
-              canViewTranscripts={canViewTranscripts}
-              canDownloadArchives={canDownloadArchives}
-              canMaintainDocs={canMaintainDocs}
-            />
-          </Suspense>
-        </section>
-      </RunTabs>
+      <section aria-label={activeLabel} className="mt-4">
+        <Suspense
+          fallback={
+            <div role="status" aria-label={`Loading ${activeLabel}`}>
+              <Skeleton className="h-52" />
+            </div>
+          }
+        >
+          <RunPanelData
+            orgId={orgId}
+            section={activeSection}
+            sources={sources}
+            run={run}
+            query={query}
+            now={now}
+            canFinalize={canFinalize}
+            canViewDocs={canViewDocs}
+            canViewTranscripts={canViewTranscripts}
+            canDownloadArchives={canDownloadArchives}
+            canMaintainDocs={canMaintainDocs}
+          />
+        </Suspense>
+      </section>
     </div>
   )
 }

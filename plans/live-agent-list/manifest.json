@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798185990,
+  "project": "PROJ",
+  "planId": "wpg_01a2ac3ca2f771c6afa5cbd03fb3d059",
+  "runId": "imprun_01a2ac3ca78572969c3c80619a5d3cd2",
+  "issueId": "iss_01a29418b24e710f9ad04ce59b778444",
+  "issue": "PROJ-1086",
+  "goal": "agent-and-fleet-defect-repairs",
+  "goalId": "ms_01a29dd74a6d757484ebc5511707214a",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2ac3ca2f771c6afa5cbd03fb3d059",
+      "action": "created",
+      "base": {
+        "title": "Live agent list and compact live view",
+        "body": "Issues: PROJ-1084, PROJ-1086 · Goal: Agent and fleet defect repairs\n\n## Summary\n\nTwo of the ten fixes collected in PROJ-1166 are on no branch that will reach `main`. This plan redoes them on `feature/low-friction-agent-launches`. The branch `fix/agent-and-fleet-repairs` is not merged.\n\n## Current behaviour\n\n- `mapSession` in `apps/api/src/modules/agent-sessions/agent-session.mapper.ts` sends every Run step on a root session. A worker gets a step only when its own `stepId` is set, even if its Brief names one.\n- `list` in `agent-session.service.ts` returns those steps for every session, so the response grows with each session and shows `planned` for delivered phases.\n- No API route, command or MCP operation returns only the running orchestrators with their workers. `session.list` in `mcp/src/agent-session-tools.ts` prints a tree, but reads the full list.\n\n## Approach\n\n| Phase | Name | Brief | Depends on |\n| --- | --- | --- | --- |\n| Phase 1 | Run steps in session reads | `briefs/01-run-steps-in-session-reads.md` | None |\n| Phase 2 | Compact live view | `briefs/02-compact-live-view.md` | Phase 1 |\n| Phase 3 | Live view guide | `briefs/03-live-view-guide.md` | Phase 2, merged |\n\nPhases 1 and 2 change the same service, so they run one after the other in one worktree.\n\n## Out of scope\n\n- The other fixes from `fix/agent-and-fleet-repairs`. Six are on the launches branch, and the review of 25 December found #506 and #510 replaced.\n- The look of the web live view.\n- `replacedBy` on sessions.\n\n## Risks\n\n- Phases 6 to 12 of the launches plan can change the same session files. Merge the launches branch before each phase and again before the pull request.\n\n## Verification\n\nEach Brief lists its tests. The orchestrator runs the API, SDK, CLI and MCP type checks before the pull request.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a29dd74a6d757484ebc5511707214a",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a29418b24e710f9ad04ce59b778444",
+      "action": "updated"
+    },
+    "briefs/01-run-steps-in-session-reads.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2ac3cae5277188476e93eaa3bb3ed",
+      "action": "created",
+      "base": {
+        "title": "Run steps in session reads",
+        "objective": "The session list carries no Run steps. A single worker session carries only its Brief's step, and that step follows the worker.",
+        "body": "## Objective\n\nThe session list carries no Run steps. A single worker session carries only its Brief's step, and that step follows the worker.\n\n## Scope\n\n`apps/api/src/modules/agent-sessions/`, `src/features/agents/presence/`, and any reader of `runSteps` from a list.\n\n## Requirements\n\n- [ ] Merge `origin/feature/low-friction-agent-launches` first.\n- [ ] In `agent-session.mapper.ts`, select `stepId` in the `brief` include and move step selection from `mapSession` to an exported `sessionRunSteps(row, briefId)`:\n\n| Session | Steps returned |\n| --- | --- |\n| Root | All steps of the Run, stored status |\n| Worker without a Brief, or with no step on itself or its Brief | None |\n| Worker, step `completed` or `canceled` | Its step, unchanged |\n| Worker ended `completed` | Its step as `completed` |\n| Worker live, step `planned` or `ready` | Its step as `running` |\n| Any other worker | Its step, unchanged |\n\n- [ ] The step is the session's own `stepId`, else the Brief's `stepId`.\n- [ ] In `agent-session.service.ts`, `list` removes `runSteps` from every session it returns, children included. Single-session reads keep them.\n- [ ] Search the API, SDK, CLI, MCP and web for code that reads `runSteps` from a list result. Make it read the single session or the Run, or remove it if nothing uses it. List each one in the report.\n\nStart from `git show origin/fix/proj-1084-every-session-in-a-run-shows-a`, which has both helpers and their tests. Don't cherry-pick it: four files conflict.\n\n## Constraints\n\n- Follow `AGENTS.md`. No compatibility aliases and no version fields.\n- Keep only tests that catch a realistic mistake.\n- Don't commit, push or start other agents. Leave the changes in the worktree.\n\n## Verification\n\nRun these at the same time:\n\n- `pnpm --filter @876/projects-api exec vitest run src/modules/agent-sessions/`\n- `pnpm exec vitest run --config vitest.config.ts src/features/agents/presence`\n- `pnpm --filter @876/projects-mcp exec vitest run src/agent-session-tools.test.ts`\n\nThen type check the API with 8 GB: `NODE_OPTIONS=--max-old-space-size=8192 pnpm --filter @876/projects-api typecheck`. Report each result as seen, and compare any failure with the launches branch.\n\n## Deliverables\n\nThe uncommitted change and the report.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-compact-live-view.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2ac3cb13b74888537c4ededf6cc80",
+      "action": "created",
+      "base": {
+        "title": "Compact live view",
+        "objective": "One projection returns each running orchestrator with its running workers under it. The API, the command line tool and MCP all return it.",
+        "body": "## Objective\n\nOne projection returns each running orchestrator with its running workers under it. The API, the command line tool and MCP all return it.\n\n## Scope\n\n`sdk/src/live-view.ts`, the agent session resource and types in `sdk/`, `apps/api/src/modules/agent-sessions/`, `cli/src/live-command.ts`, `cli/src/cli.ts`, `mcp/src/agent-session-tools.ts` and the MCP operation catalog and policies.\n\n## Requirements\n\n- [ ] Phase 1's changes are in this worktree. Build on them.\n- [ ] Reuse `sdk/src/live-view.ts`, `cli/src/live-command.ts` and their tests from `git show origin/fix/proj-1086-live-view-as-a-compact-orchest`. Rewrite the service wiring for the current code.\n- [ ] Remove the `replacedBy` check from the projection. Sessions have no such field.\n- [ ] Surfaces:\n\n| Surface | Shape |\n| --- | --- |\n| API | `GET /v1/organizations/:org/delivery/agent-sessions/live?scope=mine\\|team&machine=<id>`, answering `{ object: \"list\", data }`. Register it before the route with a session id |\n| SDK | `agentSessions.live(org, { scope, machine })` |\n| CLI | `eight76 live [--team] [--machine <id>] [--json]` |\n| MCP | `session.live` with `team` and `machine`, compact text |\n\n- [ ] Row: Execution id, role, Issue key, title, harness, model, effort, state, started at, last heartbeat and who started it. Workers add parent id and Brief. No ended session, attempt, step or milestone.\n- [ ] Access:\n\n| Viewer | Scope `mine` | Scope `team` | Machine, account and runtime |\n| --- | --- | --- | --- |\n| Member | Own orchestrators and their workers | Every running agent in readable Projects | Own agents only |\n| Owner or admin | Own orchestrators and their workers | Every running agent in readable Projects | All rows |\n| Service credential | All | All | All rows |\n\n- [ ] An agent with no recorded owner is not the viewer's own: a member doesn't see it in `mine`, and gets no machine, account or runtime for it in `team`. The old branch does the opposite. Test this.\n- [ ] The API removes the hidden fields. Test the API answer, not only the projection.\n- [ ] Apply the readable Projects limit as `list` does.\n- [ ] If `list` cuts off at a limit, running agents must not be lost behind ended ones. Read how `list` orders and limits, and test it.\n\n## Constraints\n\n- No change to the web live view's look. If its adapter can read the projection without a visual change, do that. If not, say why in the report.\n- Follow `AGENTS.md`. No compatibility aliases and no version fields.\n- Don't commit, push or start other agents. Leave the changes in the worktree.\n\n## Verification\n\nRun these at the same time:\n\n- `pnpm --filter @876/projects exec vitest run src/live-view.test.ts`\n- `pnpm --filter @876/projects-api exec vitest run src/modules/agent-sessions/`\n- The CLI tests for `live-command`\n- The MCP tests for agent sessions, the operation catalog and tool policies\n\nThen type check the SDK, API, CLI and MCP one at a time, the API with 8 GB. Report each result as seen, and compare any failure with the launches branch.\n\n## Deliverables\n\nThe uncommitted change and the report.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03-live-view-guide.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2ac3cb43d718ebedec5e1ece73feb",
+      "action": "created",
+      "base": {
+        "title": "Live view guide",
+        "objective": "Document the live view in 876 Projects from the merged code: the API route, `eight76 live`, `session.live`, and who can see which fields.",
+        "body": "## Objective\n\nDocument the live view in 876 Projects from the merged code: the API route, `eight76 live`, `session.live`, and who can see which fields.\n\n## Requirements\n\n- [ ] Start after Phases 1 and 2 are on `main`. Read the merged code first.\n- [ ] Call `projects_context` with the changed paths. Update the pages it lists before creating a new one. `plans/agent-and-fleet-defect-repairs/reports/07-pages/06-live-view.md` on `origin/fix/agent-and-fleet-repairs` is an earlier draft; check each statement against the code.\n- [ ] Publish with the `docs.write` workflow to the PROJ project.\n\n## Constraints\n\nNo files in the repository except the report. Don't start other agents.\n\n## Verification\n\nRun `docs.check` with the changed paths and report its result.\n\n## Deliverables\n\nThe published pages and the report.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-fixes-redone-on-the-launches-branch.md": {
+      "kind": "decision",
+      "id": "impdec_01a2ac3cb6f475688e24a6c27966fe31",
+      "action": "created",
+      "base": {
+        "title": "Fixes redone on the launches branch",
+        "body": "`fix/agent-and-fleet-repairs` holds ten finished fixes. It conflicts with `main` in more than 40 files, and a handoff says not to merge it.\n\nRedo the two missing fixes on `feature/low-friction-agent-launches`, reusing the helpers and tests from pull requests #509 and #513.\n\nThe launches branch already has six of the ten fixes in a newer form. Merging the old branch would bring back the older versions.",
+        "consequences": "The old branch can be deleted after both phases reach `main`."
+      }
+    },
+    "decisions/D02-who-sees-machine-and-account.md": {
+      "kind": "decision",
+      "id": "impdec_01a2ac3cb7e271d1a19f94e09b4a8794",
+      "action": "created",
+      "base": {
+        "title": "Who sees machine and account in the live view",
+        "body": "The team scope shows every running agent in the organization. Machine, account and process details are not for every member.\n\nThose details appear for the viewer's own agents, for organization owners and admins, and for service credentials. An agent whose owner is unknown is not treated as the viewer's own.\n\nPROJ-1086 asks for this limit. Pull request #513 treated an unknown owner as the viewer, which showed those details to any member.",
+        "consequences": "The API removes the details. Clients do not filter them."
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a2ac3ca3b271a2b06dca7d2de5f93b",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook\n\n| Phase | Worktree | Status |\n| --- | --- | --- |\n| Phase 1 | powerhouse `/root/wt/live-agent-list` | Ready |\n| Phase 2 | The same worktree | After Phase 1 |\n| Phase 3 | None | After the merge to `main` |\n\nWorkers run Claude Sonnet at high effort. The orchestrator reviews each diff, commits per phase and opens one pull request into `feature/low-friction-agent-launches`.\n\nAfter the merge, close pull requests #506, #509, #510 and #513 with a link, if the owner agrees.\n"
+      }
+    }
+  }
+}

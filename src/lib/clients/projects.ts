@@ -191,6 +191,9 @@ export const projects = {
   get preferences() {
     return getServiceClient().preferences
   },
+  get appFrame() {
+    return getServiceClient().appFrame
+  },
   get reviews() {
     return getServiceClient().reviews
   },

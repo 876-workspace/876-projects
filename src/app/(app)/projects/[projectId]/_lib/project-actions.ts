@@ -1,6 +1,8 @@
 import { createElement } from 'react'
 
 import {
+  ClipboardList,
+  DocumentTextIcon,
   Duplicate,
   PaintBrush,
   RectangleStackIcon,
@@ -12,6 +14,8 @@ import { PROJECT_APPEARANCE_COMMAND } from '@/features/projects/components/proje
 const APPEARANCE_ICON = createElement(PaintBrush, { 'aria-hidden': true })
 const TEMPLATE_ICON = createElement(RectangleStackIcon, { 'aria-hidden': true })
 const CLONE_ICON = createElement(Duplicate, { 'aria-hidden': true })
+const ISSUES_ICON = createElement(ClipboardList, { 'aria-hidden': true })
+const DOCS_ICON = createElement(DocumentTextIcon, { 'aria-hidden': true })
 
 /**
  * The project record's header actions (D05), for viewers who may edit:
@@ -49,5 +53,33 @@ export function projectRecordActions(project: {
       icon: CLONE_ICON,
       placement: 'overflow',
     },
+  ]
+}
+
+/** The phone's round buttons under the hero: the project's Issues and Docs. */
+export function projectQuickActions(project: {
+  id: string
+  canViewIssues: boolean
+}): PageAction[] {
+  const base = `/projects/${encodeURIComponent(project.id)}`
+  const docs: PageAction = {
+    id: 'project.docs',
+    kind: 'link',
+    href: `${base}/docs`,
+    label: 'Docs',
+    icon: DOCS_ICON,
+    placement: 'secondary',
+  }
+  if (!project.canViewIssues) return [docs]
+  return [
+    {
+      id: 'project.issues',
+      kind: 'link',
+      href: `${base}/issues`,
+      label: 'Issues',
+      icon: ISSUES_ICON,
+      placement: 'secondary',
+    },
+    docs,
   ]
 }

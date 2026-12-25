@@ -9,7 +9,13 @@ import {
   nowUnixSeconds,
   nullableFromDbUnixSeconds,
 } from '../../platform/timestamps.js'
-import type { WorkHandoffRow } from './work-handoffs.repository.js'
+import {
+  issuesDone,
+  itemIssues,
+  pullRequestKey,
+  type WorkHandoffItemRow,
+  type WorkHandoffRow,
+} from './work-handoffs.repository.js'
 
 function serializeKey(row: WorkHandoffRow, now: number): WorkHandoff['key'] {
   if (!row.keyHash || !row.keyLastFour || row.keyExpiresAt === null) return null
@@ -22,10 +28,45 @@ function serializeKey(row: WorkHandoffRow, now: number): WorkHandoff['key'] {
   }
 }
 
-/** The public shape. It never holds the key or its hash. */
+function serializeItem(
+  item: WorkHandoffItemRow,
+  merged: ReadonlySet<string>
+): WorkHandoff['items'][number] {
+  const issues = itemIssues(item)
+  const issueKeys = issues.map(({ identifier }) => identifier)
+  const shipped =
+    issuesDone(issues) ||
+    (item.pullRequestUrl !== null &&
+      merged.has(pullRequestKey(item.pullRequestUrl)))
+  return {
+    position: item.position,
+    briefId: item.briefId,
+    briefKey: item.brief.key,
+    title: item.brief.title,
+    issueKey: issueKeys[0] ?? null,
+    issueKeys,
+    status: item.status as WorkHandoff['items'][number]['status'],
+    executionId: item.executionId,
+    message: item.message,
+    messageAt: nullableFromDbUnixSeconds(item.messageAt),
+    startedAt: nullableFromDbUnixSeconds(item.startedAt),
+    finishedAt: nullableFromDbUnixSeconds(item.finishedAt),
+    pullRequestUrl: item.pullRequestUrl,
+    awaitingReview:
+      item.status === 'finished' &&
+      !!item.execution?.reports.length &&
+      !shipped,
+  }
+}
+
+/**
+ * The public shape. It never holds the key or its hash. `merged` holds the keys
+ * of the items' pull requests that are merged.
+ */
 export function serializeWorkHandoff(
   row: WorkHandoffRow,
-  now: number = nowUnixSeconds()
+  now: number = nowUnixSeconds(),
+  merged: ReadonlySet<string> = new Set()
 ): WorkHandoff {
   const harness = externalWorkerHarnessSchema.parse(row.harnessKey)
   return workHandoffSchema.parse({
@@ -37,7 +78,7 @@ export function serializeWorkHandoff(
     title: row.title,
     harness,
     harnessName: EXTERNAL_WORKER_LABELS[harness],
-    model: row.model,
+    model: row.model || null,
     status: row.status,
     closeReason: row.closeReason,
     key: serializeKey(row, now),
@@ -46,19 +87,6 @@ export function serializeWorkHandoff(
     lastContactAt: nullableFromDbUnixSeconds(row.lastContactAt),
     createdAt: fromDbUnixSeconds(row.createdAt),
     closedAt: nullableFromDbUnixSeconds(row.closedAt),
-    items: row.items.map((item) => ({
-      position: item.position,
-      briefId: item.briefId,
-      briefKey: item.brief.key,
-      title: item.brief.title,
-      issueKey: item.issue?.identifier ?? null,
-      status: item.status,
-      executionId: item.executionId,
-      message: item.message,
-      messageAt: nullableFromDbUnixSeconds(item.messageAt),
-      startedAt: nullableFromDbUnixSeconds(item.startedAt),
-      finishedAt: nullableFromDbUnixSeconds(item.finishedAt),
-      pullRequestUrl: item.pullRequestUrl,
-    })),
+    items: row.items.map((item) => serializeItem(item, merged)),
   })
 }

@@ -35,15 +35,35 @@ vi.mock('@876/agent-runtime', async (importOriginal) => ({
   launchRexRecipe: vi.fn(),
 }))
 
-const recipeFixture = (executionId: string): LaunchRecipe & { expiresAt: number } => ({
+const recipeFixture = (
+  executionId: string
+): LaunchRecipe & { expiresAt: number } => ({
   expiresAt: 1_800_000_000,
-  executionId, label: executionId, machine: 'fixture', runtime: 'rex',
-  cwd: '/checkout', command: ['claude', '--dangerously-skip-permissions'],
-  envFile: '/private/env.json', after: [],
-  route: { harness: 'claude', model: 'claude-sonnet-5-5', effort: 'high', account: 'claude2' },
+  executionId,
+  label: executionId,
+  machine: 'fixture',
+  runtime: 'rex',
+  cwd: '/checkout',
+  command: ['claude', '--dangerously-skip-permissions'],
+  envFile: '/private/env.json',
+  after: [],
+  route: {
+    harness: 'claude',
+    model: 'claude-sonnet-5-5',
+    effort: 'high',
+    account: 'claude2',
+  },
   warnings: [],
   checks: [],
-  advice: { usage: [], machine: { availableMemoryMb: 4000, readAt: '2026-12-19T00:00:00Z', runningWorkers: 0 }, suggestion: null },
+  advice: {
+    usage: [],
+    machine: {
+      availableMemoryMb: 4000,
+      readAt: '2026-12-19T00:00:00Z',
+      runningWorkers: 0,
+    },
+    suggestion: null,
+  },
 })
 
 describe('MCP delegate tools', () => {
@@ -55,7 +75,9 @@ describe('MCP delegate tools', () => {
     daemonSnapshot = snapshotDaemonPids()
     vi.clearAllMocks()
     vi.mocked(buildLaunchRecipe).mockReset()
-    vi.mocked(buildLaunchRecipe).mockImplementation(async ({ executionId }) => recipeFixture(executionId))
+    vi.mocked(buildLaunchRecipe).mockImplementation(async ({ executionId }) =>
+      recipeFixture(executionId)
+    )
     vi.mocked(launchRexRecipe).mockReset()
     vi.mocked(launchRexRecipe).mockResolvedValue({
       blockRef: 'block:01a2908d-0000-0000-0000-000000000001',
@@ -143,7 +165,7 @@ describe('MCP delegate tools', () => {
     try {
       const result = await callOperation(registry, 'delegate.start', {
         task: 'Build the delegate tools for MCP.',
-        role: 'implementer',
+        type: 'implementer',
       })
 
       expect(result.isError).toBeFalsy()
@@ -173,7 +195,10 @@ describe('MCP delegate tools', () => {
           pid: 123,
           machineId: 'fixture-machine',
         },
-        fleetContext: { accounts: expect.any(Array), machines: expect.any(Array) },
+        fleetContext: {
+          accounts: expect.any(Array),
+          machines: expect.any(Array),
+        },
       })
       expect(daemonCallMock).not.toHaveBeenCalled()
     } finally {
@@ -204,7 +229,10 @@ describe('MCP delegate tools', () => {
       error: null,
     } as never)
     vi.mocked(launchRexRecipe).mockRejectedValueOnce(
-      new RexLaunchError('rex-unavailable', 'Rex is unavailable: Rex server is not running.')
+      new RexLaunchError(
+        'rex-unavailable',
+        'Rex is unavailable: Rex server is not running.'
+      )
     )
     const { registry } = buildProjectsMcpServerWithRegistry(
       {
@@ -305,10 +333,11 @@ describe('MCP delegate tools', () => {
       target: { model: 'claude-sonnet-5-5', effort: 'high' },
     })
     expect((result.structuredContent as LaunchRecipe).route).toMatchObject({
-      harness: 'claude', model: 'claude-sonnet-5-5', effort: 'high',
+      harness: 'claude',
+      model: 'claude-sonnet-5-5',
+      effort: 'high',
     })
     expect(daemonCallMock).not.toHaveBeenCalled()
-
   })
 
   it('reports an effort the harness cannot take as a model error, not a silent drop (PROJ-230)', () => {
@@ -376,7 +405,7 @@ describe('MCP delegate tools', () => {
 
     const result = await callOperation(registry, 'delegate.start', {
       brief: 'impbrf_blocked',
-      role: 'implementer',
+      type: 'implementer',
       allowOpenDecisions: true,
     })
 
@@ -389,6 +418,130 @@ describe('MCP delegate tools', () => {
         allowOpenDecisions: true,
       })
     )
+  })
+
+  it('launches an orchestrator at the top level', async () => {
+    const { client: operator } = createClient()
+    process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
+    const createSpy = vi
+      .spyOn(operator.delivery.delegations, 'create')
+      .mockResolvedValue({
+        data: null,
+        error: { code: 'projects/forbidden', message: 'no' },
+      } as never)
+    vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
+    const { registry } = buildProjectsMcpServerWithRegistry(
+      {
+        ...config,
+        principal: {
+          role: 'orchestrator',
+          grant: {
+            executionId: 'agex_parent_123',
+            runId: 'run_123',
+            issueIds: [],
+          },
+          capabilities: null,
+          expiresAt: 9999999999,
+        },
+      },
+      operator,
+      undefined,
+      { getDaemonClient: async () => mockDaemon }
+    )
+
+    await callOperation(registry, 'delegate.start', {
+      brief: 'impbrf_own',
+      type: 'orchestrator',
+    })
+
+    expect(createSpy.mock.calls[0]![1]).toMatchObject({
+      parentExecutionId: 'agex_parent_123',
+      briefId: 'impbrf_own',
+      role: 'orchestrator',
+      independent: true,
+    })
+  })
+
+  it.each([
+    ['orchestrator', 'impbrf_own', true],
+    ['implementer', undefined, false],
+    ['reviewer', undefined, false],
+    ['verifier', undefined, false],
+    ['researcher', undefined, false],
+    ['planner', undefined, false],
+    ['documenter', undefined, false],
+    ['writer', undefined, false],
+  ] as const)(
+    'starts a %s by its definition',
+    async (type, brief, independent) => {
+      const { client: operator } = createClient()
+      process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
+      const createSpy = vi
+        .spyOn(operator.delivery.delegations, 'create')
+        .mockResolvedValue({
+          data: null,
+          error: { code: 'projects/forbidden', message: 'no' },
+        } as never)
+      vi.spyOn(operator.preferences, 'list').mockResolvedValue({
+        data: [],
+        error: null,
+      } as never)
+      vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
+        data: { status: 'running' },
+        error: null,
+      } as never)
+      const { registry } = buildProjectsMcpServerWithRegistry(
+        config,
+        operator,
+        undefined,
+        { getDaemonClient: async () => mockDaemon }
+      )
+
+      await callOperation(registry, 'delegate.start', {
+        ...(brief ? { brief } : { task: 'Do the work.' }),
+        type,
+      })
+
+      expect(createSpy.mock.calls[0]![1]).toMatchObject({
+        parentExecutionId: 'agex_parent_123',
+        role: type,
+      })
+      if (independent)
+        expect(createSpy.mock.calls[0]![1]).toMatchObject({ independent: true })
+      else expect(createSpy.mock.calls[0]![1]).not.toHaveProperty('independent')
+    }
+  )
+
+  it('refuses an unknown type with the list of types', async () => {
+    const { client: operator } = createClient()
+    process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
+    const createSpy = vi.spyOn(operator.delivery.delegations, 'create')
+    vi.spyOn(operator.preferences, 'list').mockResolvedValue({
+      data: [],
+      error: null,
+    } as never)
+    vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
+    const { registry } = buildProjectsMcpServerWithRegistry(
+      config,
+      operator,
+      undefined,
+      { getDaemonClient: async () => mockDaemon }
+    )
+
+    const result = await callOperation(registry, 'delegate.start', {
+      task: 'Do the work.',
+      type: 'tester',
+    })
+
+    expect(result.isError).toBe(true)
+    expect(JSON.stringify(result.content)).toContain('Unknown agent type')
+    expect(createSpy).not.toHaveBeenCalled()
   })
 
   it('returns the same recipe when the daemon is unreachable', async () => {
@@ -489,7 +642,10 @@ describe('MCP delegate tools', () => {
     } as never)
 
     vi.mocked(buildLaunchRecipe).mockRejectedValueOnce(
-      new LaunchRecipeError('workspace-not-installed', '/path/to/repo has a package.json but no node_modules.')
+      new LaunchRecipeError(
+        'workspace-not-installed',
+        '/path/to/repo has a package.json but no node_modules.'
+      )
     )
 
     vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({

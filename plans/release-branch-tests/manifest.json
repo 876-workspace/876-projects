@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798218958,
+  "project": "PROJ",
+  "planId": "wpg_01a2ae1fea79746aba050089292a4378",
+  "runId": "imprun_01a2ae1fef7975128fad9ea115d509bb",
+  "issueId": "iss_01a2ae1f59c7732193d1c2954e553a4e",
+  "issue": "PROJ-1397",
+  "goal": "green-test-suites-on-main",
+  "goalId": "ms_01a2a09207d273a097f11d92cd310c83",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2ae1fea79746aba050089292a4378",
+      "action": "updated",
+      "base": {
+        "title": "Failing tests on the release branch",
+        "body": "## Summary\n\nSome tests on `chore/projects-release-merge` fail for reasons older than the work in it. Each one is repaired at its cause before the release.\n\n## Phases\n\n| Phase | Name | Brief |\n| --- | --- | --- |\n| 1 | Inactivity test of eight76 wait | `briefs/01-wait-inactivity-test.md` |\n| 2 | Delivery database suite | `briefs/02-delivery-database-suite.md` |\n\nTests that the full run finds later get their own Brief here.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a2a09207d273a097f11d92cd310c83",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2ae1f59c7732193d1c2954e553a4e",
+      "action": "updated"
+    },
+    "briefs/01-wait-inactivity-test.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2ae1ff3cc734fa46516ce05b9d2e8",
+      "action": "unchanged",
+      "base": {
+        "title": "Inactivity test of eight76 wait",
+        "objective": "The test \"does not trigger inactivity-timeout while a worker is actively producing output\" in `cli/src/daemon/commands.test.ts` (line 1278) passes because the behaviour is right.",
+        "body": "## Objective\n\nThe test \"does not trigger inactivity-timeout while a worker is actively producing output\" in `cli/src/daemon/commands.test.ts` (line 1278) passes because the behaviour is right.\n\n## Current state\n\nIt fails every time, also alone, with `expected 2 to be 1`: `commandWait` answers 2 for a worker that prints a line every 100 ms for 3 seconds and then exits 0. Exit code 2 means a usage error, a timeout or an inactivity timeout. The test expects 1 with `endReason: 'startup-failed'`.\n\n## Requirements\n\n- [ ] Find which path in `commandWait` (`cli/src/daemon/commands.ts`) answers 2, by printing the JSON line the test already collects. Write that line in the report.\n- [ ] Decide from the code and the comments beside the test whether the product or the test is wrong, and repair that one. If a worker that is printing counts as silent, the product is wrong.\n- [ ] Don't raise a timeout, skip the test or weaken an assertion to make it pass.\n\n## Constraints\n\n- You have a small token budget. Read only `commandWait`, the code it calls to read activity, and this test. Search with `rg -n` and read ranges, not whole files.\n- Change nothing else. Don't commit, push or start other agents.\n- Remove every debug print.\n\n## Verification\n\nIn `cli`, run the test three times, then `npx vitest run --testTimeout=30000 src/daemon/commands.test.ts` once, and `npx tsc --noEmit`.\n\n## Deliverables\n\nThe uncommitted change and a report of at most 25 lines: cause, repair, and the result of each command.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-delivery-database-suite.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2ae33c11d77c1945aa069cc9653a1",
+      "action": "created",
+      "base": {
+        "title": "Delivery database suite",
+        "objective": "`vitest.delivery-db.config.ts` passes on the release branch, and each repair is at the cause.",
+        "body": "## Objective\n\n`vitest.delivery-db.config.ts` passes on the release branch, and each repair is at the cause.\n\n## Current state\n\nThe run of 25 December on `6daa29f62` had 23 failures in 13 files: `/root/wt/.chk/release/db-delivery.log`. About half are timeouts from a loaded machine. The others are assertions, among them three `404` for `200`, `'codex-cli'` for `'codex'`, and `[]` for one item. Nineteen of the names also fail on older branches.\n\n## Requirements\n\n- [ ] Run each failing file alone. List which fail for a reason other than time.\n- [ ] For each of those, find whether the product or the test is wrong. A test of who may read or do something (`delivery.worker-auth`, `work-handoffs.agent-logs`) is a product question first: explain it before you change anything there.\n- [ ] Repair the cause. Don't skip a test, weaken an assertion or raise a timeout to hide slow code. A setup step that is only slow may get a longer hook timeout.\n- [ ] The report has one row per failure: cause, product or test, repair.\n\n## Constraints\n\n- Follow `AGENTS.md`. Change nothing else. Don't touch `cli/`: another worker has it.\n- The test database is `postgresql://postgres@127.0.0.1:55438/delivery_test`. Create your own copy on that server if another run uses it. Port 5432 is a live database: never connect to it.\n- Don't commit, push or start other agents.\n\n## Verification\n\nThe whole delivery database suite once at the end, the unit tests beside each file you changed, and the API type check with `NODE_OPTIONS=--max-old-space-size=12288`.\n\n## Deliverables\n\nThe uncommitted change and the report.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    }
+  }
+}

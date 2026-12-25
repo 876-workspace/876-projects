@@ -1,8 +1,11 @@
+import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
   DOCS_CONTRACT_COVERAGE_STATES,
+  type DocsPageDetail,
+  type DocsSection,
   docsContractCoverageCountsSchema,
   findReferencePublication,
   formatContractCoverage,
@@ -21,6 +24,10 @@ import { lenientSchema } from './lenient.js'
 export const DOCS_REFERENCE_TOOL_TEXT = {
   list: "List the pages of a Project's API or SDK reference as titles, page keys and entity keys only. Read one with docs_reference.get. Works for any Project you can read, not only your own.",
   get: 'Read one endpoint, SDK method, SDK resource, type or error code by entity key: its coverage state, its page text (cut at 6000 characters) and its links to related pages. Works for any Project you can read.',
+  pageGet:
+    'Read one documentation page as Markdown. Pass a page ID or <project>/<page key> as docs_page.search returns it. The summary gives the headings and text length; view detail gives the text in parts of at most 12000 characters, cut at a heading where possible.',
+  pageRef: 'Page ID, or <project>/<page key> from docs_page.search.',
+  section: 'Section key from the page headings; returns only that section.',
   errorList:
     "List a Project's error codes as code, HTTP status and coverage state only. Read one with docs_error.get.",
   errorGet:
@@ -91,6 +98,37 @@ const searchOutput = z.object({
     })
   ),
 })
+const docsPageOutput = z.object({
+  key: z.string(),
+  title: z.string(),
+  kind: z.string(),
+  path: z.string(),
+  status: z.string(),
+  updatedAt: z.number(),
+  draft: z.boolean(),
+  headings: z
+    .array(
+      z.object({
+        key: z.string(),
+        title: z.string(),
+      })
+    )
+    .optional(),
+  textLength: z.number().int().nonnegative(),
+  markdown: z.string(),
+  section: z.object({ key: z.string(), title: z.string() }).optional(),
+  sections: z
+    .record(
+      z.string(),
+      z.object({
+        key: z.string(),
+        title: z.string(),
+        markdown: z.string(),
+        textLength: z.number().int().nonnegative(),
+      })
+    )
+    .optional(),
+})
 const coverageOutput = z.object({
   totals: docsContractCoverageCountsSchema,
   byPublication: z.array(
@@ -100,6 +138,207 @@ const coverageOutput = z.object({
     })
   ),
 })
+
+const DOCS_PAGE_NOT_FOUND_CODE = 'projects/docs-page-not-found'
+const DOCS_PAGE_NOT_FOUND_MESSAGE = 'The Docs page could not be found.'
+const DOCS_PAGE_NOT_FOUND_CODES = new Set([
+  DOCS_PAGE_NOT_FOUND_CODE,
+  'projects/project-not-found',
+  'projects/tenant-not-found',
+  'projects/forbidden',
+  'projects/unauthorized',
+])
+
+function docsPageError(error: { code: string; message: string }) {
+  return DOCS_PAGE_NOT_FOUND_CODES.has(error.code)
+    ? toolError(DOCS_PAGE_NOT_FOUND_CODE, DOCS_PAGE_NOT_FOUND_MESSAGE)
+    : toolError(error)
+}
+
+type DocsPageRead = {
+  data: DocsPageDetail | null
+  error: { code: string; message: string } | null
+  draft: boolean
+}
+
+/** Read a page with pending drafts when allowed, else the published view. */
+async function readDocsPageDetail(
+  client: ProjectsOperatorClient,
+  organizationId: string,
+  projectRef: string,
+  pageRef: string
+): Promise<DocsPageRead> {
+  const withPending = await client.docs.page(
+    organizationId,
+    projectRef,
+    pageRef,
+    { includePending: true }
+  )
+  if (!withPending.error)
+    return {
+      data: withPending.data,
+      error: null,
+      draft: withPending.data.approval.awaiting === true,
+    }
+  if (withPending.error.code !== 'projects/docs-approval-forbidden')
+    return { data: null, error: withPending.error, draft: false }
+  const published = await client.docs.page(organizationId, projectRef, pageRef)
+  return {
+    data: published.data,
+    error: published.error,
+    draft: false,
+  }
+}
+
+function docsPagePath(detail: DocsPageDetail): string {
+  return [...detail.parents.map((parent) => parent.title), detail.page.title]
+    .filter(Boolean)
+    .join(' / ')
+}
+
+function docsSectionMarkdown(section: DocsSection): string {
+  const body = section.bodyMarkdown?.trim()
+  return body ? `## ${section.title}\n\n${body}` : ''
+}
+
+function docsPageMarkdown(sections: readonly DocsSection[]): string {
+  return sections.map(docsSectionMarkdown).filter(Boolean).join('\n\n')
+}
+
+function docsSectionOrder(sections: readonly DocsSection[]): DocsSection[] {
+  return [...sections].sort(
+    (a, b) => a.order - b.order || a.key.localeCompare(b.key)
+  )
+}
+
+type DocsReadSnapshot = {
+  projectId: string
+  projectRef: string
+  unitKey: string
+  pageId: string
+  pageKey: string
+  draft: boolean
+  signature: string
+}
+
+const docsReadSnapshots = new WeakMap<
+  ProjectsOperatorClient,
+  Map<string, DocsReadSnapshot[]>
+>()
+
+function docsPageSignature(detail: DocsPageDetail, draft: boolean): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify({
+        draft,
+        page: {
+          id: detail.page.id,
+          key: detail.page.key,
+          title: detail.page.title,
+          summary: detail.page.summary,
+          unitKey: detail.page.unitKey ?? null,
+          unitKind: detail.page.unitKind ?? null,
+          unitStatus: detail.page.unitStatus ?? null,
+          lifecycle: detail.page.lifecycle,
+          publishedRevisionId: detail.page.publishedRevisionId,
+          structureVersion: detail.page.structureVersion,
+          updatedAt: detail.page.updatedAt,
+        },
+        sections: docsSectionOrder(detail.sections).map((section) => ({
+          key: section.key,
+          title: section.title,
+          order: section.order,
+          version: section.version,
+          updatedAt: section.updatedAt,
+          bodyMarkdown: section.bodyMarkdown,
+        })),
+      })
+    )
+    .digest('hex')
+}
+
+function recordDocsPageRead(
+  client: ProjectsOperatorClient,
+  projectRef: string,
+  detail: DocsPageDetail,
+  draft: boolean
+): void {
+  const unitKey = detail.page.unitKey
+  if (!unitKey) return
+  let byUnit = docsReadSnapshots.get(client)
+  if (!byUnit) {
+    byUnit = new Map()
+    docsReadSnapshots.set(client, byUnit)
+  }
+  const snapshot: DocsReadSnapshot = {
+    projectId: detail.page.projectId,
+    projectRef,
+    unitKey,
+    pageId: detail.page.id,
+    pageKey: detail.page.key,
+    draft,
+    signature: docsPageSignature(detail, draft),
+  }
+  const existing = byUnit.get(unitKey) ?? []
+  byUnit.set(unitKey, [
+    ...existing.filter((entry) => entry.projectId !== snapshot.projectId),
+    snapshot,
+  ])
+}
+
+/** Warn in a docs.write answer when a page changed after the caller read it. */
+export async function staleDocsReadWarnings(
+  client: ProjectsOperatorClient,
+  options: {
+    organizationId: string
+    projectRef: string
+    unitKeys: readonly string[]
+  }
+): Promise<string[]> {
+  const byUnit = docsReadSnapshots.get(client)
+  if (!byUnit) return []
+  const warnings: string[] = []
+  for (const unitKey of new Set(options.unitKeys)) {
+    const snapshots = byUnit.get(unitKey) ?? []
+    let snapshot: DocsReadSnapshot | undefined
+    for (let index = snapshots.length - 1; index >= 0; index--) {
+      const entry = snapshots[index]!
+      if (
+        entry.projectRef === options.projectRef ||
+        entry.projectId === options.projectRef
+      ) {
+        snapshot = entry
+        break
+      }
+    }
+    if (!snapshot) continue
+    try {
+      const current = snapshot.draft
+        ? await client.docs.page(
+            options.organizationId,
+            snapshot.projectRef,
+            snapshot.pageId,
+            { includePending: true }
+          )
+        : await client.docs.page(
+            options.organizationId,
+            snapshot.projectRef,
+            snapshot.pageId
+          )
+      if (current.error || !current.data) continue
+      const draft = snapshot.draft
+        ? current.data.approval.awaiting === true
+        : false
+      if (docsPageSignature(current.data, draft) !== snapshot.signature)
+        warnings.push(
+          `Warning: Docs page ${snapshot.projectRef}/${snapshot.pageKey} changed since you last read it. Read it again with docs_page.get before relying on its text.`
+        )
+    } catch {
+      // The warning is advisory; a failed check must not refuse the write.
+    }
+  }
+  return warnings
+}
 
 /**
  * Bounded reference reads (Phase 13): a list returns titles and keys only,
@@ -308,12 +547,126 @@ export function registerDocsReferenceTools(
         args.query
       )
       if (result.error) return toolError(result.error)
-      return toolSuccess(formatSearchResults(result.data), {
-        matches: result.data.items.map((item) => ({
+      const items = result.data.items.map((item) => ({
+        ...item,
+        pageKey: `${ref}/${item.pageKey}`,
+      }))
+      return toolSuccess(formatSearchResults({ ...result.data, items }), {
+        matches: items.map((item) => ({
           pageKey: item.pageKey,
           pageTitle: item.pageTitle,
           sectionTitle: item.sectionTitle,
         })),
+      })
+    })
+  )
+
+  server.registerTool(
+    'docs_page.get',
+    {
+      outputSchema: docsPageOutput,
+      description: DOCS_REFERENCE_TOOL_TEXT.pageGet,
+      inputSchema: lenientSchema(
+        z.strictObject({
+          project,
+          ref: z
+            .string()
+            .trim()
+            .min(1)
+            .max(500)
+            .describe(DOCS_REFERENCE_TOOL_TEXT.pageRef),
+          section: z
+            .string()
+            .trim()
+            .min(1)
+            .max(200)
+            .optional()
+            .describe(DOCS_REFERENCE_TOOL_TEXT.section),
+        })
+      ),
+      annotations: READ_ONLY,
+    },
+    withToolErrorBoundary(async (args) => {
+      const denial = requireReadCapability(config, 'documentation.read')
+      if (denial) return denial
+      const explicit = args.project?.trim()
+      const rawRef = args.ref.trim()
+      let target = explicit ?? null
+      let pageRef = rawRef
+      if (explicit) {
+        if (rawRef.startsWith(`${explicit}/`))
+          pageRef = rawRef.slice(explicit.length + 1)
+      } else {
+        const slash = rawRef.indexOf('/')
+        if (slash > 0) {
+          target = rawRef.slice(0, slash)
+          pageRef = rawRef.slice(slash + 1)
+        } else {
+          target = process.env.PROJECTS_PROJECT_ID?.trim() || null
+        }
+      }
+      if (!target || !pageRef)
+        return toolError(
+          'projects/invalid-request',
+          'Supply project or set PROJECTS_PROJECT_ID.'
+        )
+      const result = await readDocsPageDetail(
+        client,
+        config.organizationId,
+        target,
+        pageRef
+      )
+      if (result.error || !result.data) return docsPageError(result.error!)
+      const detail = result.data
+      const sections = docsSectionOrder(detail.sections)
+      const headings = sections.map((entry) => ({
+        key: entry.key,
+        title: entry.title,
+      }))
+      const meta = {
+        key: detail.page.key,
+        title: detail.page.title,
+        kind: detail.page.unitKind ?? detail.page.mode,
+        path: docsPagePath(detail),
+        status: detail.page.unitStatus ?? detail.page.lifecycle,
+        updatedAt: detail.page.updatedAt,
+        draft: result.draft,
+      }
+      if (args.section) {
+        const key = args.section.trim()
+        const section = sections.find((entry) => entry.key === key)
+        if (!section)
+          return toolError(
+            'projects/invalid-request',
+            `The Docs page has no section '${key}'. Sections: ${sections.map((entry) => entry.key).join(', ') || 'none'}.`
+          )
+        recordDocsPageRead(client, target, detail, result.draft)
+        const markdown = docsSectionMarkdown(section)
+        const textLength = markdown.length
+        return toolSuccess(markdown, {
+          ...meta,
+          headings,
+          textLength,
+          markdown,
+          section: { key: section.key, title: section.title },
+          sections: {
+            [section.key]: {
+              key: section.key,
+              title: section.title,
+              markdown,
+              textLength,
+            },
+          },
+        })
+      }
+      recordDocsPageRead(client, target, detail, result.draft)
+      const markdown =
+        docsPageMarkdown(sections) || detail.page.summary?.trim() || ''
+      return toolSuccess(markdown, {
+        ...meta,
+        headings,
+        textLength: markdown.length,
+        markdown,
       })
     })
   )

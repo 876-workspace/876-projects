@@ -14,6 +14,7 @@ import { CompleteList } from '@/features/lists/complete-list'
 import { RecordName } from '@/features/lists/list-cells'
 import { ListRowMenu, phoneRowActions } from '@/features/lists/list-row-menu'
 import type { ListRowAction } from '@/features/lists/list-types'
+import { useConfirm } from '@/features/lists/use-confirm'
 import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
 import type { ListLoadError } from '@/design-system/adaptive/resource-list/types'
 import { Callout } from '@/design-system/data/callout'
@@ -73,6 +74,7 @@ export function AutomationRulesManager({
   const [rules, setRules] = useState(initial)
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [error, setError] = useState<ClientAppError | null>(null)
+  const { ask, dialog } = useConfirm()
   const rows = useMemo(() => rules.map(serviceRuleToUi), [rules])
 
   const { columns, href, phoneRow } = useMemo(() => {
@@ -128,7 +130,13 @@ export function AutomationRulesManager({
         label: 'Delete',
         destructive: true,
         disabled: pendingId === rule.id,
-        onSelect: () => void deleteRule(rule),
+        onSelect: () =>
+          ask({
+            title: `Delete ${rule.name}?`,
+            description: 'The rule stops running. This can’t be undone.',
+            submitLabel: 'Delete',
+            run: () => void deleteRule(rule),
+          }),
       },
     ]
 
@@ -183,7 +191,7 @@ export function AutomationRulesManager({
         actions: (row: AutomationRule) => phoneRowActions(actionsOf(row)),
       },
     }
-  }, [hrefBase, pendingId, router])
+  }, [ask, hrefBase, pendingId, router])
 
   return (
     <CompleteList
@@ -206,6 +214,7 @@ export function AutomationRulesManager({
           {error.message}
         </Callout>
       ) : null}
+      {dialog}
     </CompleteList>
   )
 }

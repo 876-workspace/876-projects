@@ -131,7 +131,11 @@ describe('lists on views', () => {
   it('draws Projects as cards and on a timeline', async () => {
     show('projects.projects', { query: '?layout=gallery' })
     const link = await screen.findByRole('link', { name: 'Harbour site' })
-    expect(link).toHaveAttribute('href', '/projects/prj_1')
+    // The list travels with the link, so the record can step through it.
+    expect(link).toHaveAttribute(
+      'href',
+      '/projects/prj_1?c_view=system%3Aactive&c_layout=gallery'
+    )
     expect(screen.getByText('At risk')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     cleanup()
@@ -235,10 +239,34 @@ describe('lists on views', () => {
 
   it('tells an empty list from a filter that matches nothing', async () => {
     server.rows = []
-    show('projects.goals')
-    expect(await screen.findByText('No goals yet')).toBeInTheDocument()
+    show('projects.runs')
+    expect(await screen.findByText('No runs yet')).toBeInTheDocument()
     cleanup()
     show('projects.goals', { query: '?q=nothing' })
     expect(await screen.findByText('No goals match')).toBeInTheDocument()
+  })
+
+  it('does not call a default view that leaves records out empty', async () => {
+    server.rows = []
+    const user = userEvent.setup()
+    show('projects.plans')
+    expect(await screen.findByText('No active plans')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'All plans' }))
+    expect(router.replace.mock.calls.concat(router.push.mock.calls)).toEqual(
+      expect.arrayContaining([
+        expect.arrayContaining([expect.stringContaining('view=system%3Aall')]),
+      ])
+    )
+  })
+
+  it('blames a filter that cannot be read, under the view in the address', async () => {
+    show('projects.goals', { query: '?view=system%3Aall&filter=broken' })
+    expect(
+      await screen.findByText('This filter is not valid')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'All goals, change view' })
+    ).toBeInTheDocument()
+    expect(rowRequests()).toHaveLength(0)
   })
 })

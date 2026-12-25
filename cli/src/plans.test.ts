@@ -1904,6 +1904,42 @@ describe('Planning folder CLI (eight76 plans)', () => {
     })
   })
 
+  describe('an unmatched --goal on eight76 plans import', () => {
+    it('prints the value and the closest Goals from the server and exits 1', async () => {
+      fs.writeFileSync(path.join(tempDir, 'plan.md'), '# Goal Plan\n', 'utf8')
+      const message =
+        'Goal "m2-launch" was not found in this Project. Closest Goals: m1-launch (First launch). To create a Goal, pass a plain-language name.'
+      const create = vi.fn().mockResolvedValue({
+        data: null,
+        error: { code: 'projects/goal-not-found', message },
+      })
+      const api = {
+        organizationId: 'org_1',
+        projects: {
+          projects: {
+            list: vi.fn().mockResolvedValue({
+              data: { data: [{ id: 'prj_1', key: 'TEST' }], has_more: false },
+              error: null,
+            }),
+          },
+          delivery: { planImports: { create } },
+        },
+      } as unknown as DelegationApi
+      const printed: string[] = []
+
+      // A key that reads like a label code: it names a Goal, so the local
+      // writing check for new Goal names must leave it to the server.
+      const code = await plansImportCommand(
+        [tempDir, '--project', 'TEST', '--goal', 'm2-launch'],
+        { cwd: tempDir, api, print: (line: string) => printed.push(line) }
+      )
+
+      expect(code).toBe(1)
+      expect(printed.join('\n')).toContain(message)
+      expect(fs.existsSync(path.join(tempDir, 'manifest.json'))).toBe(false)
+    })
+  })
+
   describe('4. eight76 plans reconcile', () => {
     it('defaults to dryRun, supports --plan/--goal/--apply, and prints changes and warnings', async () => {
       const run = vi

@@ -18,6 +18,7 @@ import type { Delivery, QueuedOp } from './outbox.js'
 import { writeInstalls } from './test-installs.js'
 import { ADMISSION_RECHECK_MS } from './queue.js'
 import { UsageLedger, normalizeLedgerRow } from './usage-ledger.js'
+import { LAUNCH_SETTLE_MS } from './exit-reasons.js'
 import type { HostEnvironment } from '../env.js'
 import { RexClient } from '../runtimes/rex-client.js'
 import { withWholeSession } from './api-fake.js'
@@ -46,6 +47,8 @@ const TIMING = {
   reportWaitMs: 100,
   reportPollMs: 20,
   killGraceMs: 200,
+  // The fake workers here end at once; the short-life rule has its own test.
+  failedLaunchMs: 0,
 }
 
 type FakeApi = DaemonApi & {
@@ -255,6 +258,32 @@ describe('daemon', () => {
     const body = (reports()[0]!.body as { bodyMarkdown: string }).bodyMarkdown
     expect(body).toContain('- Exit: exit code 0')
     expect(body).toContain('done')
+  })
+
+  it('fails the launch of a tool that ends at once, with its own message and no secret', async () => {
+    const tool = join(repo, 'fake-tool')
+    await writeFile(
+      tool,
+      '#!/bin/sh\necho "Not signed in. Key sk-ant-abcdefghijklmnop was rejected." >&2\nexit 0\n',
+      { mode: 0o755 }
+    )
+    const { client } = await start({
+      timing: { ...TIMING, failedLaunchMs: LAUNCH_SETTLE_MS },
+    })
+    await client.call('launch', {
+      executionId: 'agex_short',
+      command: [tool],
+      env: {},
+      cwd: repo,
+      parentExecutionId: 'agex_p',
+    })
+    await until(() => updates('startup_failed').length > 0)
+    expect(updates('startup_failed')[0]!.body).toMatchObject({
+      exitCode: 0,
+      endReason: 'startup-failed',
+      endDetail: 'Not signed in. Key [redacted] was rejected.',
+    })
+    expect(updates('exited')).toHaveLength(0)
   })
 
   it('marks a managed worker that never connected as startup_failed', async () => {

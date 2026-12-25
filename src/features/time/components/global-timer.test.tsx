@@ -116,6 +116,28 @@ describe('global timer', () => {
     expect(mocks.startTimer).not.toHaveBeenCalled()
   })
 
+  it('takes no room on a phone while idle and still opens from an Issue', async () => {
+    const width = window.innerWidth
+    window.innerWidth = 390
+    render(
+      <>
+        <GlobalTimer />
+        <IssueTimerTrigger
+          target={{
+            issueId: 'iss_task',
+            issueIdentifier: 'STU-12',
+            projectId: 'prj_2',
+          }}
+        />
+      </>
+    )
+    await waitFor(() => expect(mocks.currentTimer).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: 'Time tracker' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Track time' }))
+    expect(await screen.findByText('Issue: STU-12')).toBeInTheDocument()
+    window.innerWidth = width
+  })
+
   it('does not offer writes when the current timer cannot be verified', async () => {
     mocks.currentTimer.mockResolvedValue({
       error: { message: 'Time unavailable' },

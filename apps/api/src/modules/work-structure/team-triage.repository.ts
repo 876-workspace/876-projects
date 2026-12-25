@@ -12,7 +12,7 @@ const visibleNow = (now: bigint): Prisma.IssueTriageWhereInput => ({
 
 const inInbox = (
   tenantId: string,
-  teamId: string
+  teamId: string | Prisma.StringFilter
 ): Prisma.IssueTriageWhereInput => ({
   tenantId,
   resolvedAt: null,
@@ -99,6 +99,21 @@ export function listEntries(
 export function countEntries(tenantId: string, teamId: string, now: bigint) {
   return prisma.issueTriage.count({
     where: { AND: [inInbox(tenantId, teamId), visibleNow(now)] },
+  })
+}
+
+/** `countEntries` for several Teams in one query; a Team with nothing is absent. */
+export function countEntriesByTeam(
+  tenantId: string,
+  teamIds: string[],
+  now: bigint
+) {
+  return prisma.issueTriage.groupBy({
+    by: ['teamId'],
+    where: {
+      AND: [inInbox(tenantId, { in: teamIds }), visibleNow(now)],
+    },
+    _count: { _all: true },
   })
 }
 

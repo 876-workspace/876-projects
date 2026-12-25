@@ -34,3 +34,5 @@ export type {
 } from './types.js'
 export { parseModelId } from './model-id.js'
 export type { ParsedModelId } from './model-id.js'
+export { findCatalogModel, namesModelDeveloper } from './model-lookup.js'
+export type { CatalogModelIdentity } from './model-lookup.js'

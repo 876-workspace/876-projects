@@ -1,3 +1,4 @@
+import { AGENT_PROCESS_HEARTBEAT_MS } from '@876/projects'
 import type { Outbox } from './outbox.js'
 import type { Entry } from './state.js'
 
@@ -8,10 +9,11 @@ const USAGE_EVERY_TICKS = 10
 
 /**
  * The machine heartbeat (every tick) shows the daemon is alive. Each running
- * execution only refreshes its own binding every fifth tick: the server treats
- * a binding as live for 15 minutes, so five minutes keeps a three-fold margin.
+ * execution only refreshes its own binding once per AGENT_PROCESS_HEARTBEAT_MS,
+ * and the API reads its process as stale after two missed beats.
  */
-export const SESSION_HEARTBEAT_EVERY_TICKS = 5
+export const SESSION_HEARTBEAT_EVERY_TICKS =
+  AGENT_PROCESS_HEARTBEAT_MS / HEARTBEAT_MS
 
 /** Queues the machine heartbeat and, on every fifth tick, one per live execution. */
 export async function queueHeartbeats(

@@ -9,8 +9,6 @@ import { fromGoalEvent } from '@/features/activity/activity-sources'
 import { toActivityEntries } from '@/features/activity/to-activity-entry'
 import { GoalDetailView } from '@/app/(app)/goals/[goalId]/_components/goal-detail'
 import { goalMetricQuery } from '@/app/(app)/goals/[goalId]/_components/goal-insights'
-import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
-import { FollowData } from '@/features/collaboration/components/follow-data'
 import { PlansData } from '@/features/collaboration/components/plans-data'
 import { AiUsageSummary } from '@/features/delivery/components/ai-usage-summary'
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
@@ -24,7 +22,8 @@ import { loadMemberLabels } from '@/features/projects/member-labels'
 import { loadNextIssues } from '@/features/projects/load-next-issues'
 import { projects } from '@/lib/clients/projects'
 import { GOAL_LOWER } from '@/lib/goal-term'
-import { getGoalVisibility, listGoalCommentVisibility } from '@/lib/visibility'
+import { listGoalCommentVisibility } from '@/lib/visibility'
+import { loadGoal, loadProject } from '@/lib/records/loaders'
 import { Callout } from '@/design-system/data/callout'
 import { Spinner } from '@/components/ui/components/spinner'
 
@@ -34,22 +33,15 @@ export async function GoalDetailData({
   searchParams,
   currentUserId,
   canEdit,
-  canCreate,
 }: {
   orgId: string
   goalId: string
   searchParams: Record<string, string | string[] | undefined>
   currentUserId: string
   canEdit: boolean
-  canCreate: boolean
 }) {
   const goalWord = GOAL_LOWER
-  const workspaceResult = await projects.goals.workspace.retrieve(
-    orgId,
-    goalId,
-    // The section below reads the Issues themselves.
-    { limit: 1 }
-  )
+  const workspaceResult = await loadGoal(orgId, goalId)
 
   if (workspaceResult.error?.code === 'projects/goal-not-found') notFound()
   if (workspaceResult.error || !workspaceResult.data)
@@ -88,7 +80,6 @@ export async function GoalDetailData({
     fields,
     values,
     members,
-    goalVisible,
     commentVisibility,
     metrics,
     projectGoals,
@@ -96,7 +87,7 @@ export async function GoalDetailData({
     linkedTeams,
     issues,
   ] = await Promise.all([
-    projects.projects.retrieve(orgId, goal.projectId),
+    loadProject(orgId, goal.projectId),
     projects.goals.comments.list(orgId, goal.id),
     projects.goals.events.list(orgId, goal.id, {
       kind: activityParams.kind,
@@ -107,7 +98,6 @@ export async function GoalDetailData({
     projects.goals.customFields.list(orgId),
     projects.goals.customFields.values.list(orgId, goal.id),
     loadMemberLabels(orgId),
-    canEdit ? getGoalVisibility(orgId, goal.id) : Promise.resolve(null),
     canEdit
       ? listGoalCommentVisibility(orgId, goal.id)
       : Promise.resolve({} as Readonly<Record<string, boolean>>),
@@ -161,7 +151,6 @@ export async function GoalDetailData({
           'Project unavailable',
           goal.projectId
         )}
-        projectKey={project?.key ?? 'PROJECT'}
         summary={summary}
         issues={
           issues ? (
@@ -198,29 +187,6 @@ export async function GoalDetailData({
         fields={fields.data?.data ?? []}
         fieldValues={values.data?.data ?? []}
         ownerLabels={members.labels}
-        follow={
-          <FollowData
-            orgId={orgId}
-            userId={currentUserId}
-            subjectType="goal"
-            subjectId={goal.id}
-          />
-        }
-        visibilityToggle={
-          canEdit && goalVisible !== null ? (
-            <ClientVisibleToggle
-              endpoint={`/api/goals/${encodeURIComponent(goal.id)}/visibility`}
-              initialVisible={goalVisible}
-              label={goal.name}
-            />
-          ) : undefined
-        }
-        editHref={
-          canEdit ? `/goals/${encodeURIComponent(goal.id)}/edit` : undefined
-        }
-        cloneHref={
-          canCreate ? `/goals/${encodeURIComponent(goal.id)}/clone` : undefined
-        }
         aiUsage={
           <Suspense fallback={null}>
             <AiUsageSummary orgId={orgId} scope={{ goalId: goal.id }} />

@@ -249,9 +249,11 @@ describe('resolveModelLogoKey', () => {
 
 describe('cloud agents', () => {
   it.each([
-    ['claude-duet', 'Claude Duet', 'harnesses/claude-code'],
+    ['claude-duet', 'Claude Duet', 'harnesses/claude-duet'],
     ['codex-cloud', 'Codex cloud', 'harnesses/codex-cli'],
-  ])('shows %s with the mark of its parent product', (key, name, iconKey) => {
+    ['grok-bot', 'Grok Bot', 'harnesses/grok-build'],
+    ['cloud-agent', 'Cloud agent', 'icons/cloud'],
+  ])('shows %s by its own name with its mark', (key, name, iconKey) => {
     expect(resolveAiIdentity({ harness: key }).harness).toEqual({
       key,
       name,

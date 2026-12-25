@@ -53,7 +53,7 @@ describe('connection feature configuration', () => {
     await client.connect(ct)
     const tools = (await client.listTools()).tools
     expect(tools).toHaveLength(6)
-    expect(await describedResources(client)).not.toMatch(/^cycle /m)
+    expect(await describedResources(client)).not.toMatch(/^cycle: /m)
     expect(client.getInstructions()).not.toMatch(
       /\bcycles?\b|transcript|trace/i
     )
@@ -87,14 +87,14 @@ describe('connection feature configuration', () => {
     client.setNotificationHandler('notifications/tools/list_changed', changed)
     await client.connect(ct)
     const before = (await client.listTools()).tools
-    expect(await describedResources(client)).toMatch(/^cycle /m)
+    expect(await describedResources(client)).toMatch(/^cycle: /m)
     await vi.advanceTimersByTimeAsync(60_000)
     expect(retrieve).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(AGENT_CONFIGURATION_TTL_MS - 60_000)
     expect(retrieve).toHaveBeenCalledTimes(2)
     expect(changed).not.toHaveBeenCalled()
     expect((await client.listTools()).tools).toEqual(before)
-    expect(await describedResources(client)).not.toMatch(/^cycle /m)
+    expect(await describedResources(client)).not.toMatch(/^cycle: /m)
     await client.close()
     await server.close()
   })
@@ -111,7 +111,7 @@ describe('connection feature configuration', () => {
     await server.connect(st)
     const client = new Client({ name: 'feature-test', version: '1' })
     await client.connect(ct)
-    expect(await describedResources(client)).toMatch(/^cycle /m)
+    expect(await describedResources(client)).toMatch(/^cycle: /m)
     await vi.advanceTimersByTimeAsync(60_000)
     expect(log).toHaveBeenCalledTimes(1)
     await client.close()

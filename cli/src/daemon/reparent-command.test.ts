@@ -4,11 +4,13 @@ import { commandReparent } from './reparent-command.js'
 
 const env = { homeDir: '/home/dev' } as HostEnvironment
 
-function setup(error: { message: string } | null = null) {
+function setup(
+  answer:
+    | { data: { id: string; parentId: string | null }; error: null }
+    | { data: null; error: { message: string } }
+) {
   const lines: string[] = []
-  const update = vi.fn(async () =>
-    error ? { data: null, error } : { data: { id: 'agex_worker' }, error: null }
-  )
+  const update = vi.fn(async () => answer)
   const api = {
     organizationId: 'org_1',
     projects: { agentSessions: { update } },
@@ -21,31 +23,18 @@ function setup(error: { message: string } | null = null) {
   }
 }
 
-describe('eight76 reparent (PROJ-210)', () => {
-  it('moves the worker under the calling session by default', async () => {
-    const { lines, update, out, api } = setup()
-    const calling = vi.fn(async () => 'agex_orch')
-    expect(
-      await commandReparent(env, out, ['agex_worker'], {
-        api,
-        callingExecutionId: calling,
-      })
-    ).toBe(0)
-    expect(calling).toHaveBeenCalledWith(undefined)
-    expect(update).toHaveBeenCalledWith('org_1', 'agex_worker', {
-      parentId: 'agex_orch',
-    })
-    expect(lines).toEqual(['agex_worker now runs under agex_orch.'])
-  })
+const stored = (parentId: string | null) =>
+  ({ data: { id: 'agex_worker', parentId }, error: null }) as const
 
-  it('passes an explicit --parent and reports JSON', async () => {
-    const { lines, update, out, api } = setup()
+describe('eight76 reparent', () => {
+  it('moves the session under --parent and reports the stored parent as JSON', async () => {
+    const { lines, update, out, api } = setup(stored('agex_p'))
     expect(
       await commandReparent(
         env,
         out,
         ['--parent', 'agex_p', 'agex_worker', '--json'],
-        { api, callingExecutionId: async (explicit) => explicit ?? null }
+        { api }
       )
     ).toBe(0)
     expect(update).toHaveBeenCalledWith('org_1', 'agex_worker', {
@@ -58,27 +47,55 @@ describe('eight76 reparent (PROJ-210)', () => {
     })
   })
 
-  it('reports the API refusal and usage errors', async () => {
-    const { lines, out, api } = setup({ message: 'not allowed' })
+  it('detaches the session with --root', async () => {
+    const { lines, update, out, api } = setup(stored(null))
     expect(
-      await commandReparent(env, out, ['agex_worker'], {
+      await commandReparent(env, out, ['agex_worker', '--root'], { api })
+    ).toBe(0)
+    expect(update).toHaveBeenCalledWith('org_1', 'agex_worker', {
+      parentId: null,
+    })
+    expect(lines).toEqual(['agex_worker now runs at the top level.'])
+  })
+
+  it('fails when the API stored another parent than the one asked for', async () => {
+    const { lines, out, api } = setup(stored('agex_old'))
+    expect(
+      await commandReparent(env, out, ['agex_worker', '--root'], { api })
+    ).toBe(1)
+    expect(lines).toEqual([
+      'The API kept agex_worker under agex_old, not the top level.',
+    ])
+  })
+
+  it.each([
+    [['agex_worker'], []],
+    [['agex_worker', '--parent'], []],
+    [['agex_worker', '--parent', 'agex_p', '--root'], []],
+    [
+      ['agex_worker', '--independent'],
+      ['Unknown option --independent for reparent.'],
+    ],
+  ])('prints the usage and exits with 2 for %j', async (args, before) => {
+    const { lines, update, out, api } = setup(stored(null))
+    expect(await commandReparent(env, out, args, { api })).toBe(2)
+    expect(lines).toEqual([
+      ...before,
+      'Usage: eight76 reparent <executionId> (--parent <executionId> | --root) [--json]',
+    ])
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('reports the API refusal', async () => {
+    const { lines, out, api } = setup({
+      data: null,
+      error: { message: 'not allowed' },
+    })
+    expect(
+      await commandReparent(env, out, ['agex_worker', '--parent', 'agex_p'], {
         api,
-        callingExecutionId: async () => 'agex_orch',
       })
     ).toBe(1)
-    expect(lines.at(-1)).toBe('Error: not allowed')
-    expect(await commandReparent(env, out, [], { api })).toBe(2)
-    expect(
-      await commandReparent(env, out, ['agex_worker'], {
-        api,
-        callingExecutionId: async () => null,
-      })
-    ).toBe(2)
-    expect(
-      await commandReparent(env, out, ['agex_worker'], {
-        api,
-        callingExecutionId: async () => 'agex_worker',
-      })
-    ).toBe(2)
+    expect(lines).toEqual(['Error: not allowed'])
   })
 })

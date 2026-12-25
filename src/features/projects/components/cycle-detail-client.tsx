@@ -2,7 +2,7 @@
 
 import type { Cycle, Issue } from '@876/projects/contracts'
 import { useState } from 'react'
-import { CycleHeader } from '@/features/projects/components/cycle-header'
+import { CycleFacts } from '@/features/projects/components/cycle-header'
 import { CycleIssuePicker } from '@/features/projects/components/cycle-issue-picker'
 import { CycleIssues } from '@/features/projects/components/cycle-issues'
 import type { RecordIssues } from '@/features/projects/issues/record-issues'
@@ -37,7 +37,7 @@ export function CycleDetailClient({
           {error.message}
         </Callout>
       ) : null}
-      <CycleHeader cycle={cycle} projectName={projectName} canEdit={canEdit} />
+      <CycleFacts cycle={cycle} projectName={projectName} />
       {issues ? (
         <CycleIssues
           cycleId={cycle.id}

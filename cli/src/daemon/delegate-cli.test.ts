@@ -222,7 +222,7 @@ describe('eight76 delegate CLI', () => {
     expect(code).toBe(1)
     expect(printed()).toMatchObject({
       ok: false,
-      error: 'Start a Projects session before requesting a recipe.',
+      error: 'No calling session was found, and the launch names no Issue or Brief whose orchestrator could be its parent. Pass --parent <id>, or launch from your home machine with --machine <name>.',
     })
     expectNothingCreated()
   })

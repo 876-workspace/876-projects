@@ -173,7 +173,7 @@ describe('standalone run detail', () => {
       screen.getByRole('link', { name: 'PROJ-1 · Inventory' })
     ).toHaveAttribute('href', '/issues/PROJ-1')
   })
-  it('exposes eleven independent tabs and selects a requested paginated section', async () => {
+  it('selects a requested paginated section and keeps its cursors', async () => {
     mocks.reports.mockResolvedValue({
       data: {
         ...empty.data,
@@ -200,14 +200,6 @@ describe('standalone run detail', () => {
         query={{ section: 'reports', activityCursor: 'event-9' }}
         now={300}
       />
-    )
-    expect(
-      screen.getByRole('navigation', { name: 'Run sections' })
-    ).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: 'Reports' })).toHaveLength(2)
-    expect(screen.getAllByRole('link', { name: 'Reports' })[0]).toHaveAttribute(
-      'href',
-      '/runs/run?section=reports&activityCursor=event-9#reports'
     )
     expect(screen.getByRole('link', { name: 'Report title' })).toHaveAttribute(
       'href',

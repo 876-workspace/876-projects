@@ -3,8 +3,6 @@ import { customersAccess } from '@/features/customers/data/action-client'
 import { canAccess } from '@/lib/auth/access-context'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { projectMetadata } from '@/lib/metadata/record-titles'
-import { ProjectBreadcrumb } from '../../_components/project-breadcrumb'
-import { ProjectTabs } from '../../_components/project-tabs'
 import { ProjectContactAccessData } from './_components/project-contact-access-data'
 import { Page, PageTitle } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
@@ -31,8 +29,6 @@ export default async function ProjectContactAccessPage({
 
   return (
     <Page>
-      <ProjectBreadcrumb projectId={projectId} />
-      <ProjectTabs projectId={projectId} />
       <PageTitle>Client portal access</PageTitle>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <ProjectContactAccessData
