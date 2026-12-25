@@ -539,6 +539,18 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     agentVisible: false,
   }),
   definePreference({
+    key: 'delegation.maxQueuedLaunches',
+    group: 'delegation',
+    label: 'Launches waiting',
+    description:
+      'How many launches of one orchestrator may wait to start, across machines. For many inputs, use eight76 batch run.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.number().int().min(0).max(50),
+    default: 5,
+    enforced: true,
+    agentVisible: false,
+  }),
+  definePreference({
     key: 'delegation.autoFallback',
     group: 'delegation',
     label: 'Automatic fallback',

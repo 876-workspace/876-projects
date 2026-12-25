@@ -38,7 +38,10 @@ import {
   isTerminalRunStatus,
   UNPLANNED_ACTOR_ID,
 } from './delivery.lifecycle.js'
-import { OpenChildLimitReachedError } from './delivery.delegation-errors.js'
+import {
+  OpenChildLimitReachedError,
+  QueuedLaunchLimitReachedError,
+} from './delivery.delegation-errors.js'
 import type { RunRow } from './delivery.serializers.js'
 import * as repository from './delivery.repository.js'
 import { budgetStatus } from './delivery.usage.js'
@@ -869,6 +872,7 @@ export async function createDelegation(
       ...(updateBrief ? { updateBrief } : {}),
       ...(placeBrief ? { placeBrief } : {}),
       maxOpenChildren: rules.maxConcurrentWorkers,
+      maxQueuedLaunches: rules.maxQueuedLaunches,
       execution: {
         id: executionId,
         assignedIssueId: effectiveIssue?.id ?? targetRun.issueId,
@@ -1083,6 +1087,18 @@ export async function createDelegation(
     const placementTxError = mapBriefPlacementTxError(error)
     if (placementTxError !== null) {
       return { data: null, error: placementTxError }
+    }
+    if (error instanceof QueuedLaunchLimitReachedError) {
+      return {
+        data: null,
+        error: getError('projects/delegation-queue-full', {
+          params: {
+            queued: String(error.queued),
+            running: String(error.running),
+            limit: String(error.limit),
+          },
+        }),
+      }
     }
     if (error instanceof OpenChildLimitReachedError) {
       return {

@@ -32,11 +32,15 @@ import { agentTypeForBriefKind } from '@876/projects/agent-types'
 import {
   builtInAgentType,
   requestedAgentType,
+  launchCheckSettings,
 } from './launch/agent-type.js'
 
 import type { HostEnvironment } from '../env.js'
 import { type HarnessId } from '../harness.js'
-import { harnessCatalogKey, launchHarnessId } from '@876/projects/ai-catalog/seed'
+import {
+  harnessCatalogKey,
+  launchHarnessId,
+} from '@876/projects/ai-catalog/seed'
 import { findBinary } from '../harnesses/shared.js'
 import { forwardCodexMcpEnv } from '../harnesses/command.js'
 import {
@@ -48,6 +52,14 @@ import {
 import { resolveCallingExecutionId } from './commands.js'
 import { resolveDelegationApi, type DelegationApi } from './delegations.js'
 import { findIssueOrchestrators, placeLaunch } from './independent.js'
+import {
+  firstWords,
+  formatLaunchChecks,
+  launchProblems,
+  refusedAnswer,
+  runLaunchCheck,
+} from './launch/check.js'
+import { launchCheckDeps, routeCheckFrom } from './launch/check-deps.js'
 import { resolveLaunchCapabilities } from './launch/access.js'
 import { buildLaunchPreamble } from './launch/worker-prompt.js'
 import {
@@ -93,7 +105,7 @@ import { prepareIsolatedWorktree } from './worktree.js'
 const execFileAsync = promisify(execFile)
 
 export const RUN_USAGE =
-  'Usage: eight76 run --name <name> [--model <m>] [--effort <e>] [--access standard|trusted] [--harness <h>] [--account <a>] [--profile <name>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--type <type>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--no-confirm] [--confirm-timeout <duration>] [--json] -- [prompt args]'
+  'Usage: eight76 run --name <name> [--model <m>] [--effort <e>] [--access standard|trusted] [--harness <h>] [--account <a>] [--profile <name>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--type <type>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--no-confirm] [--confirm-timeout <duration>] [--fix] [--again] [--ignore-usage] [--dry-run] [--json] -- [prompt args]'
 
 export type RunArgs = {
   profile?: string
@@ -124,6 +136,14 @@ export type RunArgs = {
   prompt: string
   /** Launch warnings added while resolving the parent; shown in text and --json output. */
   warnings?: string[]
+  /** Repair what the launch check can repair, such as a missing name. */
+  fix?: boolean
+  /** Check the launch and start nothing. */
+  dryRun?: boolean
+  /** Start another attempt on a Brief that already has a live worker. */
+  again?: boolean
+  /** Launch although the account's usage window is used up. */
+  ignoreUsage?: boolean
 }
 
 export type TapProvenance = 'stream' | 'transcript' | 'process'
@@ -172,6 +192,12 @@ export function parseRunArgs(
   const allowOpenDecisions = flags.includes('--allow-open-decisions')
   const worktree = flags.includes('--worktree')
   const join = flags.includes('--join')
+  const checkFlags = {
+    ...(flags.includes('--fix') ? { fix: true } : {}),
+    ...(flags.includes('--dry-run') ? { dryRun: true } : {}),
+    ...(flags.includes('--again') ? { again: true } : {}),
+    ...(flags.includes('--ignore-usage') ? { ignoreUsage: true } : {}),
+  }
   const values: Record<string, string> = {}
   const positional: string[] = []
   for (let index = 0; index < flags.length; index++) {
@@ -182,7 +208,11 @@ export function parseRunArgs(
       flag === '--allow-open-decisions' ||
       flag === '--join' ||
       flag === '--worktree' ||
-      flag === '--no-confirm'
+      flag === '--no-confirm' ||
+      flag === '--fix' ||
+      flag === '--dry-run' ||
+      flag === '--again' ||
+      flag === '--ignore-usage'
     )
       continue
     if ((VALUE_FLAGS as readonly string[]).includes(flag)) {
@@ -198,7 +228,6 @@ export function parseRunArgs(
     return { error: `Unexpected argument ${positional[0]}.` }
   if (values['--profile'] !== undefined && !values['--profile'].trim())
     return { error: '--profile needs a name.' }
-  if (!values['--name']?.trim()) return { error: '--name is required.' }
   if (!attach && !values['--brief'] && !prompt)
     return { error: 'Pass --brief <id> or the prompt after --.' }
   const maxRuntime = values['--max-runtime']
@@ -240,7 +269,8 @@ export function parseRunArgs(
     ...(values['--model'] ? { model: values['--model'] } : {}),
     ...(values['--effort'] ? { effort: values['--effort'] } : {}),
     ...(values['--access'] ? { access: values['--access'] } : {}),
-    name: values['--name'],
+    // A missing name is one problem of the launch check, which --fix repairs.
+    name: values['--name']?.trim() ?? '',
     ...(values['--title']?.trim() ? { title: values['--title'].trim() } : {}),
     cwd: resolve(cwd, values['--cwd'] ?? '.'),
     ...(worktree ? { worktree: true } : {}),
@@ -257,6 +287,7 @@ export function parseRunArgs(
     json,
     confirmTimeoutMs,
     prompt,
+    ...checkFlags,
   }
 }
 
@@ -1275,6 +1306,14 @@ export async function commandRun(
       )
       return 1
     }
+    if (!args.name) {
+      const named = args.fix ? firstWords(args.prompt) || args.brief : ''
+      if (!named) {
+        logError(out, args.json, undefined, '--name is required.')
+        return 2
+      }
+      args.name = named
+    }
     return launchOffline(env, out, {
       id,
       organizationId: api.organizationId,
@@ -1358,11 +1397,15 @@ export async function commandRun(
       findIssueOrchestrators(api, args, projectsRequestDeadline()),
   })
   if (placement.kind === 'outage') return offline(placement.message)
+  // A refused placement is one problem of the launch check below.
+  let placementRefusal: { message: string; candidates: string[] } | null = null
   if (placement.kind === 'refused') {
     const outage = await probeDelegationOutage(api)
     if (outage) return offline(outage.message)
-    logError(out, args.json, undefined, placement.message)
-    return 2
+    placementRefusal = {
+      message: placement.message,
+      candidates: placement.candidates ?? [],
+    }
   }
   const independent = placement.kind === 'independent'
   const launchedBy = independent ? placement.launchedBy : null
@@ -1442,19 +1485,99 @@ export async function commandRun(
         }
       }
     }
-  } else {
-    const installCheck = await checkLocalInstallBeforeLaunch({
-      env,
-      cwd: args.cwd,
-      target,
-      checkBinary: !deps.client,
-      checkAuth: !deps.client,
-    })
-    if (!installCheck.ok) {
-      out.log(installCheck.message ?? 'Preflight failed.')
-      return 1
-    }
   }
+  const checkSettings = await launchCheckSettings(
+    api.projects,
+    api.organizationId
+  )
+  const checkDeps = launchCheckDeps({ api, env, cwd: args.cwd, target })
+  const queueParent = parentExecutionId ?? null
+  const checks = await runLaunchCheck(
+    {
+      name: { value: args.name, required: true },
+      prompt: args.prompt,
+      cwd: args.cwd,
+      machine: { local: true, label: 'this machine' },
+      type: launchType.type,
+      packages: { setting: checkSettings.packageInstall },
+      ...(target.harness ? { harness: target.harness } : {}),
+      ...(target.account ? { account: target.account } : {}),
+      ...(target.model ? { model: target.model } : {}),
+      ...(args.brief ? { brief: args.brief } : {}),
+      ...(args.issue ? { issue: args.issue } : {}),
+      ...(args.join ? { join: true } : {}),
+      ...(args.again ? { again: true } : {}),
+      ...(args.ignoreUsage ? { ignoreUsage: true } : {}),
+      ...(queueParent && !independent
+        ? {
+            queue: {
+              parentExecutionId: queueParent,
+              limit: checkSettings.maxQueuedLaunches,
+            },
+          }
+        : {}),
+      fix: Boolean(args.fix),
+    },
+    {
+      ...checkDeps,
+      // The attached path checked its own route above.
+      checkRoute: async () => {
+        if (args.attach) return null
+        const installCheck = await checkLocalInstallBeforeLaunch({
+          env,
+          cwd: args.cwd,
+          target,
+          checkBinary: !deps.client,
+          checkAuth: !deps.client,
+        })
+        return routeCheckFrom(installCheck, target.harness ?? target.account)
+      },
+      ...(placementRefusal
+        ? {
+            placement: async () => ({
+              ok: false as const,
+              ...placementRefusal!,
+            }),
+          }
+        : {}),
+    }
+  )
+  const named = checks.find((check) => check.code === 'name' && check.value)
+  if (named?.value) args.name = named.value
+  const problems = launchProblems(checks)
+  if (problems.length || args.dryRun) {
+    const answer = problems.length
+      ? refusedAnswer(checks)
+      : {
+          ok: true,
+          state: 'started' as const,
+          executionId: null,
+          reason: null,
+          checks,
+        }
+    if (args.json)
+      out.log(
+        JSON.stringify(
+          { ...answer, ...(args.dryRun ? { dryRun: true } : {}) },
+          null,
+          2
+        )
+      )
+    else {
+      if (problems.length)
+        out.log(
+          `Refused: ${problems.length === 1 ? 'one problem stops' : `${problems.length} problems stop`} this launch. Nothing was started.`
+        )
+      else out.log(`Dry run: ${args.name} would start. Nothing was started.`)
+      for (const line of formatLaunchChecks(checks)) out.log(line)
+    }
+    return problems.length ? 1 : 0
+  }
+  for (const check of checks)
+    if (check.ok && check.notice) {
+      args.warnings = [...(args.warnings ?? []), check.message]
+      if (!args.json) out.log(check.message)
+    }
   const created = await api.projects.delivery.delegations.create(
     api.organizationId,
     {

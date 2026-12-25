@@ -33,7 +33,7 @@ export type LaunchPlacement =
       parentExecutionId: string
       source: 'flag' | 'caller' | 'issue-orchestrator'
     }
-  | { kind: 'refused'; message: string }
+  | { kind: 'refused'; message: string; candidates?: string[] }
   | { kind: 'outage'; message: string }
 
 type IssueOrchestrator = { id: string; title: string }
@@ -90,6 +90,7 @@ export async function placeLaunch(input: {
     }
   return {
     kind: 'refused',
+    candidates: found.sessions.map((session) => session.id),
     message: only
       ? `No calling session was found, and several live orchestrators work on this Issue: ${found.sessions.map((session) => `${session.id} (${session.title})`).join(', ')}. ${PARENT_HINT}`
       : `No calling session was found, and no live orchestrator works on this Issue. ${PARENT_HINT}`,

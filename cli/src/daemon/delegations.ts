@@ -139,6 +139,7 @@ import {
   workerPromptInput,
 } from '../harnesses/worker-prompt-input.js'
 import { buildWorkerEnv, forwardInjectedEnv } from './launch/worker-env.js'
+import { removeUnusedWorktree } from './worktree.js'
 import { prepareWorkspace } from './launch/workspace.js'
 import {
   recheckWorkspaceInstall,
@@ -392,10 +393,19 @@ export async function startDelegation(
   const host = hostEnvironment(options)
   const warnings: string[] = []
 
+  // A worktree made for a launch that then did not start is removed again.
+  let unusedWorktree: Parameters<typeof removeUnusedWorktree>[0] | null = null
   const failStartup = async (
     result: Extract<DelegationStartResult, { ok: false }>,
     endReason: AgentEndReason
   ): Promise<DelegationStartResult> => {
+    if (unusedWorktree) {
+      await removeUnusedWorktree(unusedWorktree, {
+        daemonDir: daemonPaths(options.homeDir, options.env).dir,
+        ...(options.env ? { env: options.env } : {}),
+      })
+      unusedWorktree = null
+    }
     if (options.startupRetry) return result
     const reason = result.reason ?? rejectReasonForStartCode(result.code)
     if (reason) result = { ...result, reason }
@@ -411,7 +421,14 @@ export async function startDelegation(
         : result.error.slice(0, 300)
     // No process ever ran: a startup reason keeps it a failed launch, not
     // unfinished work under its launcher.
-    const recorded = endReason === 'crashed' ? 'startup-failed' : endReason
+    // A tool refusing its sign-in at start: the account is signed out on
+    // this machine, recorded with the tool's own message.
+    const recorded =
+      endReason === 'crashed'
+        ? 'startup-failed'
+        : endReason === 'auth'
+          ? 'account-signed-out'
+          : endReason
     const classification: ExitClassification = {
       outcome: 'failed',
       runtimeStatus: 'startup_failed',
@@ -780,6 +797,7 @@ export async function startDelegation(
     )
   cwd = workspace.cwd
   const createdWorktree = workspace.createdWorktree
+  unusedWorktree = workspace.worktree ?? null
   warnings.push(...workspace.warnings)
   if (preflight.warning) warnings.push(preflight.warning)
   if (goal === 'ask' && route.harness === 'codex') {
@@ -813,6 +831,7 @@ export async function startDelegation(
       api.baseUrl ??
       options.env?.PROJECTS_API_URL ??
       process.env.PROJECTS_API_URL
+    unusedWorktree = null
     const started = await startT3Delegation({
       executionId,
       organizationId,
@@ -1259,6 +1278,8 @@ export async function startDelegation(
       route.harness,
       options.homeDir
     )
+    // From here a worker owns the worktree.
+    unusedWorktree = null
     launched = await engine.launch(
       {
         runId: execution.runId,

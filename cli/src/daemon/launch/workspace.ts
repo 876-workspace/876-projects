@@ -2,7 +2,11 @@ import { resolve } from 'node:path'
 
 import { daemonPaths, type WorktreeSetup } from '@876/projects/agent-daemon'
 
-import { findCheckoutRoot, prepareIsolatedWorktree } from '../worktree.js'
+import {
+  findCheckoutRoot,
+  prepareIsolatedWorktree,
+  type IsolatedWorktreeResult,
+} from '../worktree.js'
 
 export const OVERLAP_WARNING =
   'Another daemon-managed execution is using this checkout. Use --worktree to avoid overlapping edits.'
@@ -23,7 +27,17 @@ export type WorkspaceParams = {
 }
 
 export type PreparedWorkspace =
-  | { ok: true; cwd: string; createdWorktree: boolean; warnings: string[] }
+  | {
+      ok: true
+      cwd: string
+      createdWorktree: boolean
+      /** The worktree this launch created, to remove when it does not start. */
+      worktree?: Pick<
+        IsolatedWorktreeResult,
+        'worktreePath' | 'repoRoot' | 'branch'
+      >
+      warnings: string[]
+    }
   | { ok: false; error: string }
 
 /**
@@ -51,6 +65,11 @@ export async function prepareWorkspace(
         ok: true,
         cwd: prepared.cwd,
         createdWorktree: true,
+        worktree: {
+          worktreePath: prepared.worktreePath,
+          repoRoot: prepared.repoRoot,
+          branch: prepared.branch,
+        },
         warnings: [],
       }
     } catch (error) {

@@ -27,6 +27,12 @@ import {
   type HostEnvironment,
   readSessionState,
   requestedAgentType,
+  launchCheckDeps,
+  launchCheckSettings,
+  formatLaunchChecks,
+  launchProblems,
+  refusedAnswer,
+  runLaunchCheck,
 } from '@876/agent-runtime'
 
 import {
@@ -557,6 +563,18 @@ export function registerDelegateTools(
           .describe(
             "true installs the project's packages first when they are missing, false starts without them; omit it to follow the package install setting."
           ),
+        again: z
+          .boolean()
+          .optional()
+          .describe(
+            'true starts another attempt on a Brief that already has a live worker.'
+          ),
+        ignoreUsage: z
+          .boolean()
+          .optional()
+          .describe(
+            "true launches although a fresh reading says the account's usage window is used up."
+          ),
         clientRequestId: z
           .string()
           .trim()
@@ -608,6 +626,59 @@ export function registerDelegateTools(
       )
       if (!launchType.ok)
         return toolError('projects/invalid-request', launchType.error)
+
+      // Every problem at once, before anything is created; what can be
+      // repaired here is repaired.
+      const launchCwd = input.cwd ?? process.cwd()
+      const checkSettings = await launchCheckSettings(
+        client,
+        config.organizationId
+      )
+      const checkApi = { projects: client, organizationId: config.organizationId }
+      const checks = await runLaunchCheck(
+        {
+          cwd: launchCwd,
+          machine: { local: true, label: 'this machine' },
+          type: launchType.type,
+          packages: {
+            setting: checkSettings.packageInstall,
+            ...(input.install !== undefined ? { flag: input.install } : {}),
+          },
+          ...(input.target?.harness ? { harness: input.target.harness } : {}),
+          ...(input.target?.account ? { account: input.target.account } : {}),
+          ...(input.target?.model ? { model: input.target.model } : {}),
+          ...(input.brief ? { brief: input.brief } : {}),
+          ...(input.issue ? { issue: input.issue } : {}),
+          ...(input.again ? { again: true } : {}),
+          ...(input.ignoreUsage ? { ignoreUsage: true } : {}),
+          ...(launchType.type.parent !== 'none'
+            ? {
+                queue: {
+                  parentExecutionId,
+                  limit: checkSettings.maxQueuedLaunches,
+                },
+              }
+            : {}),
+          fix: true,
+        },
+        launchCheckDeps({
+          api: checkApi as Parameters<typeof launchCheckDeps>[0]['api'],
+          env: host,
+          cwd: launchCwd,
+          target: input.target ?? {},
+        })
+      )
+      if (launchProblems(checks).length) {
+        const answer = refusedAnswer(checks)
+        return toolError({
+          code: 'projects/launch-refused',
+          message: [
+            'Nothing was started.',
+            ...formatLaunchChecks(checks),
+          ].join('\n'),
+          details: answer,
+        })
+      }
 
       const createRes = await client.delivery.delegations.create(
         config.organizationId,
@@ -709,7 +780,11 @@ export function registerDelegateTools(
               .join('\n'),
             {
               ...recipe,
-              state: 'running',
+              ok: true,
+              state: 'started',
+              reason: null,
+              checks,
+              recipeChecks: recipe.checks,
               bindingPending,
               runtimeBinding: {
                 provider: 'rex',

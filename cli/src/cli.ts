@@ -74,7 +74,16 @@ import { agentTypeForBriefKind } from '@876/projects/agent-types'
 import {
   builtInAgentType,
   requestedAgentType,
+  launchCheckSettings,
 } from './daemon/launch/agent-type.js'
+import {
+  formatLaunchChecks,
+  launchProblems,
+  refusedAnswer,
+  runLaunchCheck,
+  type LaunchCheck,
+} from './daemon/launch/check.js'
+import { launchCheckDeps } from './daemon/launch/check-deps.js'
 import {
   isProjectsApiUnavailable,
   isTerminalDaemonCommandStatus,
@@ -684,7 +693,7 @@ function flagValue(args: string[], flag: string): string | undefined {
 }
 
 const DELEGATE_USAGE =
-  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--runtime rex|t3] [--dry-run] [--type <type>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access standard|trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--no-confirm] [--wait [--timeout <ms>]] [--install | --no-install] [--usage] [--json]'
+  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--runtime rex|t3] [--dry-run] [--type <type>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access standard|trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--no-confirm] [--wait [--timeout <ms>]] [--install | --no-install] [--fix] [--again] [--ignore-usage] [--usage] [--json]'
 
 /** Commands `usage` describes nowhere else. */
 const MORE_USAGE = [
@@ -740,6 +749,12 @@ type ParsedDelegateArgs = {
   usage: boolean
   json: boolean
   dryRun: boolean
+  /** Repair what the launch check can repair, then launch. */
+  fix: boolean
+  /** Start another attempt on a Brief that already has a live worker. */
+  again: boolean
+  /** Launch although the account's usage window is nearly used. */
+  ignoreUsage: boolean
 }
 
 function parseDelegateArgs(
@@ -766,6 +781,9 @@ function parseDelegateArgs(
         usage: false,
         json,
         dryRun: false,
+        fix: false,
+        again: false,
+        ignoreUsage: false,
       },
     }
   }
@@ -802,6 +820,9 @@ function parseDelegateArgs(
   let install: boolean | undefined
   let withUsage = false
   let dryRun = false
+  let fix = false
+  let again = false
+  let ignoreUsage = false
 
   const fail = (error: string, code = 2) =>
     ({ ok: false, error, code, json }) as const
@@ -1052,6 +1073,15 @@ function parseDelegateArgs(
       case '--dry-run':
         dryRun = true
         break
+      case '--fix':
+        fix = true
+        break
+      case '--again':
+        again = true
+        break
+      case '--ignore-usage':
+        ignoreUsage = true
+        break
       default:
         return fail(`Unknown option for delegate: ${arg}.`)
     }
@@ -1099,6 +1129,9 @@ function parseDelegateArgs(
       usage: withUsage,
       json,
       dryRun,
+      fix,
+      again,
+      ignoreUsage,
     },
   }
 }
@@ -1125,6 +1158,10 @@ function failDelegate(
       JSON.stringify(
         {
           ok: false,
+          state: 'refused',
+          executionId: null,
+          reason: message,
+          checks: [],
           ...(extra.errorCode ? { code: extra.errorCode } : {}),
           error: message,
           ...(extra.admission ? { admission: extra.admission } : {}),
@@ -1141,6 +1178,28 @@ function failDelegate(
     if (extra.quota) out.log(extra.quota.text)
   }
   return code
+}
+
+/**
+ * A launch the check refused: every problem at once, each with its fix.
+ * Nothing was created, so nothing is left behind.
+ */
+function refuseLaunch(
+  out: CliOutput,
+  json: boolean,
+  checks: LaunchCheck[]
+): number {
+  const answer = refusedAnswer(checks)
+  const problems = launchProblems(checks)
+  const lines = [
+    `Refused: ${problems.length === 1 ? 'one problem stops' : `${problems.length} problems stop`} this launch. Nothing was started.`,
+    ...formatLaunchChecks(checks),
+  ]
+  if (json) {
+    out.log(JSON.stringify({ ...answer, error: answer.reason }, null, 2))
+    emitCliError(out, lines.join('\n'))
+  } else for (const line of lines) out.log(line)
+  return 1
 }
 
 /** One line naming the accounts under ten percent, or null. */
@@ -1249,15 +1308,18 @@ export function delegateLaunchResult(
     LaunchRexRecipeResult,
     'blockRef' | 'pid' | 'machineId' | 'bindingRecorded'
   >,
-  usage: boolean
+  usage: boolean,
+  checks: LaunchCheck[] = []
 ) {
   const quota = recipe.checks.find(
     (check) => check.name === 'quota' && !check.ok
   )?.message
   return {
     ok: true,
-    state: 'running' as const,
+    state: 'started' as const,
     executionId: recipe.executionId,
+    reason: null,
+    checks,
     label: recipe.label,
     machine: recipe.machine,
     machineId: started.machineId,
@@ -1271,7 +1333,9 @@ export function delegateLaunchResult(
       ...recipe.warnings,
       ...(quota && !recipe.warnings.includes(quota) ? [quota] : []),
     ],
-    ...(usage ? { checks: recipe.checks, advice: recipe.advice } : {}),
+    ...(usage
+      ? { usage: { checks: recipe.checks, advice: recipe.advice } }
+      : {}),
   }
 }
 
@@ -1435,7 +1499,78 @@ async function commandRecipeInner(
       issueOrchestrators: () =>
         findIssueOrchestrators(api, options, projectsRequestDeadline()),
     })
-    if (placement.kind === 'refused' || placement.kind === 'outage')
+    if (placement.kind === 'outage')
+      throw new DelegationRejectedError('invalid-config', placement.message)
+    const recipeTarget = {
+      ...(resolvedHarness ? { harness: resolvedHarness } : {}),
+      ...((options.account ?? preset?.account)
+        ? { account: options.account ?? preset?.account }
+        : {}),
+      ...(model ? { model } : {}),
+    }
+    const recipeSettings = await launchCheckSettings(
+      api.projects,
+      api.organizationId
+    )
+    const recipeChecks = await runLaunchCheck(
+      {
+        cwd: options.cwd,
+        machine: { local: true, label: 'this machine' },
+        type: recipeType.type,
+        packages: {
+          setting: recipeSettings.packageInstall,
+          ...(options.install !== undefined ? { flag: options.install } : {}),
+        },
+        ...recipeTarget,
+        ...(options.brief ? { brief: options.brief } : {}),
+        ...(options.issue ? { issue: options.issue } : {}),
+        join: options.join,
+        again: options.again,
+        ignoreUsage: options.ignoreUsage,
+        ...(placement.kind === 'parent' && placement.parentExecutionId
+          ? {
+              queue: {
+                parentExecutionId: placement.parentExecutionId,
+                limit: recipeSettings.maxQueuedLaunches,
+              },
+            }
+          : {}),
+        fix: options.fix,
+      },
+      {
+        ...launchCheckDeps({
+          api,
+          env,
+          cwd: options.cwd,
+          target: recipeTarget,
+        }),
+        ...(placement.kind === 'refused'
+          ? {
+              placement: async () => ({
+                ok: false as const,
+                message: placement.message,
+                candidates: placement.candidates ?? [],
+              }),
+            }
+          : {}),
+      }
+    )
+    if (launchProblems(recipeChecks).length) {
+      const answer = refusedAnswer(recipeChecks)
+      out.log(
+        JSON.stringify(
+          { ...answer, kind: 'launch-refused', error: answer.reason },
+          null,
+          2
+        )
+      )
+      emitCliError(
+        out,
+        ['Nothing was started.', ...formatLaunchChecks(recipeChecks)].join('\n')
+      )
+      return 1
+    }
+    if (placement.kind === 'refused')
       throw new DelegationRejectedError('invalid-config', placement.message)
     const independent = placement.kind === 'independent'
     // For an orchestrator this is only who launched it, and there may be nobody.
@@ -1607,7 +1742,12 @@ async function commandRecipeInner(
           recipe.warnings.push(
             unconfirmedWarning(recipe.executionId, check.waitedMs)
           )
-        const result = delegateLaunchResult(recipe, started, options.usage)
+        const result = delegateLaunchResult(
+          recipe,
+          started,
+          options.usage,
+          recipeChecks
+        )
         out.log(
           JSON.stringify(
             {
@@ -1655,7 +1795,15 @@ function failRecipe(
 ): number {
   out.log(
     JSON.stringify(
-      { ok: false, kind, error, ...(reason ? { reason } : {}) },
+      {
+        ok: false,
+        state: 'refused',
+        executionId: null,
+        kind,
+        error,
+        ...(reason ? { reason } : {}),
+        checks: [],
+      },
       null,
       2
     )
@@ -1715,6 +1863,9 @@ async function commandDelegateInner(
     usage: withUsage,
     json,
     dryRun,
+    fix,
+    again,
+    ignoreUsage,
   } = parsedArgs.value
   let harness =
     parsedArgs.value.harness ??
@@ -1919,9 +2070,13 @@ async function commandDelegateInner(
   )
   if (placement.kind === 'outage')
     return offline(placement.message, localTarget)
+  // A refused placement is one problem of the launch check below.
+  let placementRefusal: { message: string; candidates: string[] } | null = null
   if (placement.kind === 'refused') {
-    if (!dryRun) return failDelegate(out, json, placement.message, 2)
-    launchNotes.push(placement.message)
+    placementRefusal = {
+      message: placement.message,
+      candidates: placement.candidates ?? [],
+    }
     parentExecutionId = null
   } else if (placement.kind === 'independent') {
     independent = true
@@ -2065,33 +2220,69 @@ async function commandDelegateInner(
     if (busy) launchNotes.push(busy)
   }
 
-  if (targetMachine.local && (target?.harness || target?.account)) {
-    const installCheck = await withPhaseDeadline(
-      'checking the local install',
-      () =>
-        checkLocalInstallBeforeLaunch({
-          env,
+  const checkSettings = await launchCheckSettings(
+    api.projects,
+    api.organizationId
+  )
+  const checkDeps = launchCheckDeps({
+    api,
+    env,
+    cwd,
+    target: target ?? {},
+  })
+  const checks = await withPhaseDeadline(
+    'checking the launch',
+    () =>
+      runLaunchCheck(
+        {
           cwd,
-          target,
-          checkBinary: Boolean(target.account),
-          checkAuth: Boolean(target.account),
-          headless: true,
-        })
-    )
-    if (!installCheck.ok) {
-      const code =
-        (installCheck.code && PREFLIGHT_ERROR_CODES[installCheck.code]) ??
-        installCheck.code ??
-        'projects/startup-failed'
-      return failDelegate(
-        out,
-        json,
-        installCheck.message || 'Install check failed.',
-        1,
-        { errorCode: code }
-      )
-    }
-  }
+          machine: {
+            local: targetMachine.local,
+            id: targetMachine.id ?? null,
+            label: targetMachine.label,
+          },
+          type: launchType.type,
+          packages: {
+            setting: checkSettings.packageInstall,
+            ...(install !== undefined ? { flag: install } : {}),
+          },
+          ...(target?.harness ? { harness: target.harness } : {}),
+          ...(target?.account ? { account: target.account } : {}),
+          ...(target?.model ? { model: target.model } : {}),
+          ...(brief ? { brief } : {}),
+          ...(issue ? { issue } : {}),
+          join,
+          again,
+          ignoreUsage,
+          ...(lineageId
+            ? {
+                queue: {
+                  parentExecutionId: lineageId,
+                  limit: checkSettings.maxQueuedLaunches,
+                },
+              }
+            : {}),
+          fix,
+        },
+        {
+          ...checkDeps,
+          readFleet: async () => (await readFleet()) ?? null,
+          ...(placementRefusal
+            ? {
+                placement: async () => ({
+                  ok: false as const,
+                  ...placementRefusal!,
+                }),
+              }
+            : {}),
+        }
+      ),
+    { timeoutMs: 90_000 }
+  )
+  const checkProblems = launchProblems(checks)
+  for (const check of checks)
+    if (check.ok && check.notice) launchNotes.push(check.message)
+  if (checkProblems.length && !dryRun) return refuseLaunch(out, json, checks)
 
   if (dryRun) {
     const [fleet, board] = await Promise.all([readFleet(), readBoard()])
@@ -2233,12 +2424,26 @@ async function commandDelegateInner(
       }),
       ...(dryParent ? [`  ${dryParent}`] : []),
       ...dryWarnings.map((warning) => `  warning: ${warning}`),
+      ...(checkProblems.length
+        ? [
+            `Would be refused: ${checkProblems.length === 1 ? 'one problem' : `${checkProblems.length} problems`}.`,
+            ...formatLaunchChecks(checkProblems),
+          ]
+        : []),
     ].join('\n')
     if (json) {
       out.log(
         JSON.stringify(
           {
-            ok: true,
+            ok: checkProblems.length === 0,
+            state: checkProblems.length
+              ? 'refused'
+              : finalAdmission.decision === 'admitted'
+                ? 'started'
+                : 'queued',
+            executionId: null,
+            reason: checkProblems[0]?.message ?? null,
+            checks,
             dryRun: true,
             status: 'dry-run',
             route: route || 'auto',
@@ -2267,7 +2472,7 @@ async function commandDelegateInner(
     } else {
       out.log(summary)
     }
-    return 0
+    return checkProblems.length ? 1 : 0
   }
 
   const connectDaemon = () =>
@@ -2296,17 +2501,23 @@ async function commandDelegateInner(
     : targetMachine.id
       ? { machineId: targetMachine.id }
       : {}
-  const createdRes = await api.projects.delivery.delegations.create(
-    api.organizationId,
-    {
-      ...request,
-      ...(parentExecutionId ? { parentExecutionId } : {}),
-      clientRequestId: id,
-      ...(join ? { join: true } : {}),
-      ...claim,
-    },
-    projectsRequestDeadline()
-  )
+  // A create that got no answer is sent again with the same clientRequestId,
+  // which the API treats as the same launch.
+  const createDelegation = () =>
+    api.projects.delivery.delegations.create(
+      api.organizationId,
+      {
+        ...request,
+        ...(parentExecutionId ? { parentExecutionId } : {}),
+        clientRequestId: id,
+        ...(join ? { join: true } : {}),
+        ...claim,
+      },
+      projectsRequestDeadline()
+    )
+  let createdRes = await createDelegation()
+  if (createdRes.error && isProjectsApiUnavailable(createdRes.error))
+    createdRes = await createDelegation()
 
   if (createdRes.error) {
     if (isProjectsApiUnavailable(createdRes.error)) {
@@ -2325,10 +2536,22 @@ async function commandDelegateInner(
     return failDelegate(out, json, message, 1)
   }
   const created = createdRes.data
+  // A launch that stops after its record exists ends that record, so no
+  // execution or Issue claim is left behind for a worker that never ran.
+  const failUnstarted = async (message: string, code = 1) => {
+    await api.projects.delivery.delegation
+      .runtimeUpdate(api.organizationId, created.executionId, {
+        ...(lineageId ? { parentExecutionId: lineageId } : {}),
+        runtimeStatus: 'startup_failed',
+        endReason: 'startup-failed',
+        endDetail: message.slice(0, 300),
+        endClass: 'crash',
+      })
+      .catch(() => undefined)
+    return failDelegate(out, json, message, code)
+  }
   if (after.some((depId) => !created.after?.includes(depId))) {
-    return failDelegate(
-      out,
-      json,
+    return await failUnstarted(
       `Projects did not record all --after dependencies for ${created.executionId}. The worker was not started.`,
       1
     )
@@ -2355,9 +2578,7 @@ async function commandDelegateInner(
   if (!targetMachine.local) {
     const commandsApi = api.projects.delivery.daemonCommands
     if (!targetMachine.id || !commandsApi?.submitDelegateStart) {
-      return failDelegate(
-        out,
-        json,
+      return await failUnstarted(
         `Cannot dispatch delegation to ${targetMachine.label}: daemon command channel is unavailable.`,
         1
       )
@@ -2384,9 +2605,7 @@ async function commandDelegateInner(
       projectsRequestDeadline()
     )
     if (submitRes.error || !submitRes.data) {
-      return failDelegate(
-        out,
-        json,
+      return await failUnstarted(
         submitRes.error
           ? describeApiError(submitRes.error)
           : `Could not dispatch delegation to ${targetMachine.label}.`,
@@ -2545,9 +2764,7 @@ async function commandDelegateInner(
 
     if (!localClient) {
       if (worktree) {
-        return failDelegate(
-          out,
-          json,
+        return await failUnstarted(
           'A local 876 daemon is required for isolated worktree setup. No worker was started.',
           1
         )
@@ -2559,9 +2776,7 @@ async function commandDelegateInner(
         authority.capabilities ||
         !parentExecutionId
       ) {
-        return failDelegate(
-          out,
-          json,
+        return await failUnstarted(
           'A local 876 daemon is required to launch with delegation grants.',
           1
         )
@@ -2592,11 +2807,9 @@ async function commandDelegateInner(
         throw error
       })
       if (command instanceof NativeWorkerAccessError)
-        return failDelegate(out, json, command.message, 1)
+        return await failUnstarted(command.message)
       if (!command) {
-        return failDelegate(
-          out,
-          json,
+        return await failUnstarted(
           'No matching local install found on this machine to build a worker command from.',
           1
         )
@@ -2665,9 +2878,7 @@ async function commandDelegateInner(
         DELEGATION_START_TIMEOUT_MS
       )
     } catch (err) {
-      return failDelegate(
-        out,
-        json,
+      return await failUnstarted(
         `Failed to start delegation on daemon: ${err instanceof Error ? err.message : String(err)}`,
         1
       )
@@ -2891,13 +3102,13 @@ async function commandDelegateInner(
       if (effectiveState === 'queued') {
         for (const hold of remoteDaemonHolds) out.log(hold.line)
         out.log(
-          `Queued task ${created.taskId} on Brief ${briefKey} (${targetMachine.label}): ${formatAdmissionHold(admission)}.`
+          `Queued ${created.executionId} on Brief ${briefKey} (${targetMachine.label}): ${formatAdmissionHold(admission)}.`
         )
         const suggestion = formatSuggestedMachines(admission.suggestedMachines)
         if (suggestion) out.log(suggestion)
       } else {
         out.log(
-          `Admitted task ${created.taskId} on ${targetMachine.label}; waiting for completion...`
+          `Started ${created.executionId} on ${targetMachine.label}; waiting for completion...`
         )
       }
     }
@@ -2962,27 +3173,27 @@ async function commandDelegateInner(
   let exitCode = 0
   let baseSummary: string
   if (effectiveState !== 'running') {
-    const queuedLine = `Queued task ${created.taskId}${machineSuffix} on Brief ${briefKey}: ${holdText}. It starts automatically. ${waitHint}`
+    const queuedLine = `Queued ${created.executionId}${machineSuffix} on Brief ${briefKey}: ${holdText}. It starts automatically. ${waitHint}`
     baseSummary =
       remoteDaemonHolds.length > 0
-        ? `${remoteDaemonHolds.map((hold) => hold.line).join('\n')}\n${queuedLine}`
+        ? `${queuedLine}\n${remoteDaemonHolds.map((hold) => hold.line).join('\n')}`
         : queuedLine
   } else if (confirmation.status === 'finished') {
     status = 'running'
-    baseSummary = `Worker ${created.executionId} already ran and filed its report. ${waitHint}`
+    baseSummary = `Started ${created.executionId}: it already ran and filed its report. ${waitHint}`
   } else if (confirmation.status === 'running') {
     status = 'running'
-    baseSummary = `Running ${route} on ${confirmation.machine ?? targetMachine.label}, execution ${created.executionId}. ${waitHint}`
+    baseSummary = `Started ${created.executionId}: ${route} runs on ${confirmation.machine ?? targetMachine.label}. ${waitHint}`
   } else if (confirmation.status === 'failed') {
     status = 'failed'
     exitCode = 1
-    baseSummary = `Worker ${created.executionId} did not start: ${confirmation.reason}.`
+    baseSummary = `Refused ${created.executionId}: the worker did not start: ${confirmation.reason}.`
   } else {
     status = 'unconfirmed'
     baseSummary =
       confirmation.status === 'unconfirmed'
-        ? `Worker ${created.executionId} not confirmed running after ${Math.round(confirmTimeoutMs / 1000)}s; check eight76 children. ${waitHint}`
-        : `Start not checked for worker ${created.executionId}. ${routeName} (${route})${machineSuffix} on Brief ${briefKey}. ${waitHint}`
+        ? `Started ${created.executionId}, not yet confirmed running after ${Math.round(confirmTimeoutMs / 1000)}s; check eight76 children. ${waitHint}`
+        : `Started ${created.executionId}: ${routeName} (${route})${machineSuffix} on Brief ${briefKey}; the start was not checked. ${waitHint}`
   }
   const summary = suggestionText
     ? `${baseSummary}\n${suggestionText}`
@@ -3001,8 +3212,20 @@ async function commandDelegateInner(
     out.log(
       JSON.stringify(
         {
-          status,
+          ok: status !== 'failed',
+          state:
+            status === 'failed'
+              ? 'refused'
+              : status === 'queued'
+                ? 'queued'
+                : 'started',
           executionId,
+          reason:
+            status === 'failed' && confirmation.status === 'failed'
+              ? confirmation.reason
+              : null,
+          checks,
+          status,
           summary,
           ...launchDetails,
           ...(confirmation.status === 'running'
@@ -3034,7 +3257,7 @@ async function commandDelegateInner(
     const launched = parentLine()
     if (launched) out.log(launched)
     for (const warning of allWarnings) out.log(warning)
-    out.log(quota.text)
+    if (withUsage) out.log(quota.text)
   }
   return exitCode
 }

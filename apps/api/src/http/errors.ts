@@ -724,6 +724,11 @@ export const PROJECTS_ERRORS = {
       'This delegation would exceed the project limit: {limit}. Wait for a worker to finish or ask for a higher limit.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/delegation-queue-full': {
+    message:
+      '{queued} launches already wait for this orchestrator and {running} run; the limit is {limit} waiting. Wait for one to start, or use eight76 batch run for many inputs.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/usage-budget-exceeded': {
     message:
       'The {scope} usage budget for {period} is used up ({spent} of {amount} {currency}, estimated). New delegations are blocked until the next period or until an admin raises the budget.',

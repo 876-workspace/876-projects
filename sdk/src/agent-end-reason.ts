@@ -11,6 +11,8 @@ import {
 export const AGENT_END_REASONS = [
   'usage-limit',
   'auth',
+  // A launch whose tool was signed out on its machine when it started.
+  'account-signed-out',
   'permission-denied',
   'startup-timeout',
   'command-not-accepted',
@@ -74,7 +76,9 @@ export function formatEndReason(
   detail?: string | null
 ): string {
   const text =
-    reason === 'usage-limit' || reason === 'auth'
+    reason === 'usage-limit' ||
+    reason === 'auth' ||
+    reason === 'account-signed-out'
       ? sanitizeHarnessRefusal(detail ?? '')
       : sanitizeActivityText(detail ?? '', DETAIL_MAX)
   return text ? `${reason}: ${text}` : reason
@@ -91,7 +95,9 @@ export function parseEndReason(
   return {
     reason,
     detail:
-      reason === 'usage-limit' || reason === 'auth'
+      reason === 'usage-limit' ||
+    reason === 'auth' ||
+    reason === 'account-signed-out'
         ? sanitizeHarnessRefusal(match?.[2] ?? '') || null
         : sanitizeActivityText(match?.[2], DETAIL_MAX),
   }
@@ -129,6 +135,10 @@ export const END_REASON_COPY: Record<
   auth: {
     label: 'Stopped: sign-in required',
     hint: 'The harness could not authenticate. Sign in again, then retry.',
+  },
+  'account-signed-out': {
+    label: 'Did not start: account signed out',
+    hint: 'The tool was signed out on its machine. Sign in there, then launch again.',
   },
   'permission-denied': {
     label: 'Stopped: permission denied',

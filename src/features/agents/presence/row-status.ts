@@ -141,6 +141,7 @@ export function launchFailureCause(
     case 'usage-limit':
       return 'out of quota'
     case 'auth':
+    case 'account-signed-out':
       return CAUSE_WORDS.auth
     case 'permission-denied':
       return 'permission denied'
@@ -392,6 +393,7 @@ export function faceReasonOf(
     case 'max-runtime':
       return 'cancelled'
     case 'auth':
+    case 'account-signed-out':
     case 'startup-timeout':
     case 'no-work':
       return 'never started'

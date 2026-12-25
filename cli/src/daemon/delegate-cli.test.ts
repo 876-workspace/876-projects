@@ -195,7 +195,14 @@ describe('eight76 delegate CLI', () => {
     async (args, message) => {
       const { code, out, printed } = await run(...args)
       expect(code).toBe(2)
-      expect(printed()).toEqual({ ok: false, error: message })
+      expect(printed()).toEqual({
+        ok: false,
+        state: 'refused',
+        executionId: null,
+        reason: message,
+        checks: [],
+        error: message,
+      })
       expect(out.errors.join('\n')).toContain(message)
       expectNothingCreated()
     }

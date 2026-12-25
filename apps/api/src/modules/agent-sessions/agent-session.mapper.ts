@@ -161,6 +161,7 @@ const END_REASON_TO_END_CLASS: Partial<Record<StoredEndReason, EndClass>> = {
   completed: 'ok',
   'usage-limit': 'quota',
   auth: 'auth',
+  'account-signed-out': 'auth',
   'permission-denied': 'auth',
   oom: 'oom',
   canceled: 'killed',

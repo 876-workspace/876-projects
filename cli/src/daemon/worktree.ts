@@ -232,6 +232,24 @@ async function rollbackWorktree(
     .catch(() => undefined)
 }
 
+/**
+ * Removes a worktree this launch created when the launch did not start: no
+ * worker ever ran in it, so its branch and folder go with it.
+ */
+export async function removeUnusedWorktree(
+  worktree: Pick<IsolatedWorktreeResult, 'worktreePath' | 'repoRoot' | 'branch'>,
+  options: { daemonDir: string; env?: Record<string, string | undefined> }
+): Promise<void> {
+  const owned = new OwnedWorktrees(join(options.daemonDir, 'owned-worktrees.json'))
+  await rollbackWorktree(
+    worktree.repoRoot,
+    worktree.worktreePath,
+    worktree.branch,
+    owned,
+    options.env
+  )
+}
+
 const GIT_REF_TOKEN = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,179}$/
 const PLAN_FOLDER = /^plans\/[A-Za-z0-9][A-Za-z0-9_-]{0,173}$/
 

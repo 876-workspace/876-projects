@@ -6,6 +6,18 @@ export class OpenChildLimitReachedError extends Error {
   }
 }
 
+/** Thrown inside the delegation transaction when the launcher already has its maximum queued launches. */
+export class QueuedLaunchLimitReachedError extends Error {
+  constructor(
+    readonly queued: number,
+    readonly running: number,
+    readonly limit: number
+  ) {
+    super('The launcher has reached its queued launch limit.')
+    this.name = 'QueuedLaunchLimitReachedError'
+  }
+}
+
 /** Thrown inside an attempt transaction when a Brief (or a child moving with it) has a live attempt in another Run. */
 export class BriefLiveAttemptInOtherRunError extends Error {
   constructor(readonly briefKey: string) {

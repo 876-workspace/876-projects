@@ -121,3 +121,39 @@ export async function requestedAgentType(
     return { ok: true, type: AGENT_TYPES.implementer, named: true }
   return { ok: false, error: resolved.error }
 }
+
+export const MAX_QUEUED_LAUNCHES_KEY = 'delegation.maxQueuedLaunches'
+const DEFAULT_MAX_QUEUED_LAUNCHES = 5
+
+/** The settings the launch check reads; unreadable settings give the defaults. */
+export async function launchCheckSettings(
+  projects: Pick<ProjectsClient, 'preferences'>,
+  organizationId: string
+): Promise<{ packageInstall: PackageInstallMode; maxQueuedLaunches: number }> {
+  try {
+    const result = await projects.preferences.list(
+      organizationId,
+      { keys: [PACKAGE_INSTALL_KEY, MAX_QUEUED_LAUNCHES_KEY] },
+      { signal: AbortSignal.timeout(4000) }
+    )
+    if (result.error) throw new Error(result.error.message)
+    const limit = result.data.find(
+      (row) => row.key === MAX_QUEUED_LAUNCHES_KEY
+    )?.value
+    return {
+      packageInstall: typePreferences(result.data).packageInstall,
+      maxQueuedLaunches:
+        typeof limit === 'number' &&
+        Number.isInteger(limit) &&
+        limit >= 0 &&
+        limit <= 50
+          ? limit
+          : DEFAULT_MAX_QUEUED_LAUNCHES,
+    }
+  } catch {
+    return {
+      packageInstall: 'install',
+      maxQueuedLaunches: DEFAULT_MAX_QUEUED_LAUNCHES,
+    }
+  }
+}

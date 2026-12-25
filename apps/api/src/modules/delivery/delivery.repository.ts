@@ -15,6 +15,7 @@ import {
   BriefStructureLockedError,
   ExecutionTerminalError,
   OpenChildLimitReachedError,
+  QueuedLaunchLimitReachedError,
 } from './delivery.delegation-errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
@@ -3529,7 +3530,12 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
           params.updatedAt
         )
         // A later session-end request sees the execution as already ended.
-        if (endedStatus === 'canceled' || rexMaxRuntime)
+        // A launch that never started holds its Issue for no one.
+        if (
+          endedStatus === 'canceled' ||
+          rexMaxRuntime ||
+          nextStatus === 'startup_failed'
+        )
           await releaseForExecutions(
             tx,
             params.tenantId,
@@ -5664,6 +5670,8 @@ export async function createManagedDelegation(params: {
   }
   /** Counted again inside the transaction, so parallel delegations cannot pass the limit together. */
   maxOpenChildren: number
+  /** Launches of one launcher that may wait to start, across machines; counted under the launcher's lock. */
+  maxQueuedLaunches: number
   eventId: string
   /** Runs in the creating transaction once the Execution exists; a throw rolls the delegation back (Issue claims). */
   afterCreate?: (tx: Prisma.TransactionClient) => Promise<void>
@@ -5675,9 +5683,23 @@ export async function createManagedDelegation(params: {
       params.execution.parentExecutionId ??
       params.execution.launchedByExecutionId
     if (launcherId) {
-      const openChildren = await tx.execution.count({
+      // One launcher's launches are counted one at a time, whatever their Run.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`launcher:${launcherId}`}, 0))`
+      const open = await tx.execution.groupBy({
+        by: ['status'],
         where: openSlotWhere(params.tenantId, launcherId),
+        _count: { _all: true },
       })
+      const openChildren = open.reduce((sum, row) => sum + row._count._all, 0)
+      const queued =
+        open.find((row) => row.status === 'queued')?._count._all ?? 0
+      // With a limit of 0 a launch may not start while another still waits.
+      if (queued > 0 && queued >= params.maxQueuedLaunches)
+        throw new QueuedLaunchLimitReachedError(
+          queued,
+          openChildren - queued,
+          params.maxQueuedLaunches
+        )
       if (openChildren >= params.maxOpenChildren)
         throw new OpenChildLimitReachedError()
     }

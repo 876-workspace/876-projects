@@ -83,12 +83,15 @@ export const DELEGATION_RULE_KEYS = [
   'delegation.briefSizeLimits',
   'delegation.maxDepth',
   'delegation.maxConcurrentWorkers',
+  'delegation.maxQueuedLaunches',
   'delegation.autoFallback',
 ] as const
 
 export type DelegationRules = ModelPolicyRules & {
   maxDepth: number
   maxConcurrentWorkers: number
+  /** Launches of one orchestrator that may wait to start. */
+  maxQueuedLaunches: number
   autoFallback: 'once' | 'never'
 }
 
@@ -98,6 +101,7 @@ export const EMPTY_DELEGATION_RULES: DelegationRules = {
   sizeLimits: [],
   maxDepth: 5,
   maxConcurrentWorkers: 20,
+  maxQueuedLaunches: 5,
   autoFallback: 'once',
 }
 
@@ -121,6 +125,10 @@ export function delegationRulesFromPreferences(
     .number()
     .int()
     .safeParse(value('delegation.maxConcurrentWorkers'))
+  const maxQueued = z
+    .number()
+    .int()
+    .safeParse(value('delegation.maxQueuedLaunches'))
   return {
     allowed: allowed.success ? allowed.data : [],
     denied: denied.success ? denied.data : [],
@@ -131,6 +139,9 @@ export function delegationRulesFromPreferences(
     maxConcurrentWorkers: maxWorkers.success
       ? maxWorkers.data
       : EMPTY_DELEGATION_RULES.maxConcurrentWorkers,
+    maxQueuedLaunches: maxQueued.success
+      ? maxQueued.data
+      : EMPTY_DELEGATION_RULES.maxQueuedLaunches,
     autoFallback:
       value('delegation.autoFallback') === 'never' ? 'never' : 'once',
   }
