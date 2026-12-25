@@ -1,4 +1,4 @@
-Build Phases 1 to 4 of the plan "More subscriptions in the usage ring" in the repository 876-workspace/876-projects. Everything you need is on the branch feature/more-usage-ring-subscriptions, in the folder plans/more-usage-ring-subscriptions.
+Build Phases 1, 6, 2, 3 and 4 of the plan "More subscriptions in the usage ring" in the repository 876-workspace/876-projects. Everything you need is on the branch feature/more-usage-ring-subscriptions, in the folder plans/more-usage-ring-subscriptions.
 
 BEFORE YOU START
 This plan needs the finished plan "One usage report format". Merge origin/main, and origin/feature/one-usage-report-format if that branch still exists. Then check that sdk/src/ai-report/contract.ts and cli/src/daemon/ai-readers/registry.ts exist. If they do not, stop and say so. Do not build them yourself.
@@ -18,7 +18,7 @@ READ FIRST
 Read each Brief in full when you start its phase. A Brief wins over your own idea of the design. The code on the branch wins over a Brief when a fact in the Brief is wrong: correct for it and note it in the report. For a provider's or tool's format, its official documentation wins over your memory; look it up.
 
 ORDER
-Do the phases in this order: 1, 2, 3, 4. Phase 5 is not yours.
+Do the phases in this order: 1, 6, 2, 3, 4. Phase 5 is not yours.
 
 FOR EACH PHASE
 1. Create the branch named in runbook.md from origin/feature/more-usage-ring-subscriptions. If the phase before it is not merged yet, start from that phase's branch.

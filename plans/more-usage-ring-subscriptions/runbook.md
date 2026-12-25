@@ -2,7 +2,7 @@
 
 ## Roles
 
-- **Claude Duet** writes Phases 1 to 4 in its cloud session, from this folder. It does not use 876 Projects, does not delegate, and does not merge.
+- **Claude Duet** writes Phases 1, 6, 2, 3 and 4 in its cloud session, from this folder. It does not use 876 Projects, does not delegate, and does not merge.
 - **The orchestrator** reviews and merges each pull request, updates 876 Projects, releases, and writes Phase 5.
 
 ## Needed before the start
@@ -17,6 +17,7 @@
 | 2 | `feature/more-usage-ring-subscriptions-02-opencode-go-and-minimax` | 1 | | After Phase 1 |
 | 3 | `feature/more-usage-ring-subscriptions-03-glm-kimi-and-copilot` | 1 | | After Phase 1 |
 | 4 | `feature/more-usage-ring-subscriptions-04-ring-accounts` | 1 | | After Phase 1 |
+| 6 | `feature/more-usage-ring-subscriptions-06-detection` | 1 | | After Phase 1, before Phase 2 |
 | 5 | None | Release | | After the release |
 
 Every pull request goes into `feature/more-usage-ring-subscriptions`. Each branch starts from the one before it when that one is not merged yet.

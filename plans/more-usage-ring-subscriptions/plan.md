@@ -6,7 +6,7 @@ Goal: More AI subscriptions in the usage ring
 
 ## Summary
 
-Anyone in an organization can connect the AI subscriptions they pay for and see what is left of each in their usage ring. This plan adds OpenCode Go, GLM Coding Plan, Kimi Code, MiniMax M Plan and GitHub Copilot to the five that work today. It also lets each person choose which accounts their ring counts.
+Anyone in an organization can connect the AI subscriptions they pay for and see what is left of each in their usage ring. This plan adds OpenCode Go, GLM Coding Plan, Kimi Code, MiniMax M Plan, GitHub Copilot and Command Code to the five that work today. It also finds supported tools by itself, so that most people do not have to connect anything by hand, and lets each person choose which accounts their ring counts. It is made for every user and not for the accounts of one organization: people have other tools, trials and promotions, and these change often.
 
 It builds on the plan "One usage report format": each new subscription is one reader, one plan entry and one recorded answer.
 
@@ -46,8 +46,9 @@ Not added, because the figures can only be read with browser cookies or another 
 | 3 | GLM, Kimi and GitHub Copilot | PROJ-1342, PROJ-1343, PROJ-1344, PROJ-1373 | briefs/03-glm-kimi-and-github-copilot.md |
 | 4 | Accounts that the ring counts | PROJ-1345 | briefs/04-accounts-that-the-ring-counts.md |
 | 5 | Guide for connecting subscriptions | PROJ-1346 | briefs/05-guide-for-connecting-subscriptions.md |
+| 6 | Automatic detection of AI tools | PROJ-1375 | briefs/06-automatic-detection-of-ai-tools.md |
 
-Phase 1 needs the whole plan "One usage report format". Phases 2, 3 and 4 need Phase 1. Claude Duet writes Phases 1 to 4. The orchestrator writes Phase 5.
+Phase 1 needs the whole plan "One usage report format". Phases 2, 3, 4 and 6 need Phase 1. Claude Duet writes Phases 1, 6, 2, 3 and 4, in this order. Phase 6 was added later, so its number does not show its place. The orchestrator writes Phase 5.
 
 ## Risks
 

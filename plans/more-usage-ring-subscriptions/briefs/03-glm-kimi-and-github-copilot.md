@@ -54,11 +54,12 @@ Two shapes exist: counts in `usage` and `limits[]` with `limit`, `remaining`, `r
 
 ### 4. Command Code, unofficial
 
-The host is `https://api.commandcode.ai`, with the person's `user_…` key as `Authorization: Bearer <key>`. Its own tool `cmd` uses the routes below `/alpha/billing/`. [CodexBar's description](https://github.com/steipete/CodexBar/blob/main/docs/command-code.md) and its source name the routes and the fields.
+The host is `https://api.commandcode.ai`, with the person's `user_…` key as `Authorization: Bearer <key>`. Its own command line tool uses `/alpha/billing/credits` and `/alpha/billing/subscriptions`. The fields are in CodexBar's [CommandCodeUsageFetcher.swift](https://github.com/steipete/CodexBar/blob/main/Sources/CodexBarCore/Providers/CommandCode/CommandCodeUsageFetcher.swift); [its description](https://github.com/steipete/CodexBar/blob/main/docs/command-code.md) explains them.
 
 - Limits: `five_hour` and `weekly` as reported, and `monthly` as money in USD from the plan's allowance and what was used.
-- Remaining purchased credits are a balance.
-- Do not open `~/.commandcode/auth.json`. The person enters the key with `accounts connect command-code`.
+- Purchased credits that remain are a balance.
+- Nobody here has a Command Code plan. Test it on answers made from that source, and say so in the report.
+- The key comes from `accounts connect command-code`, or from the tool's own file under the rule in Phase 6.
 
 ### 5. Mark
 
