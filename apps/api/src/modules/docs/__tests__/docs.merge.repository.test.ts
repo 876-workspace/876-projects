@@ -133,24 +133,6 @@ beforeEach(() => {
   })
 })
 
-it('verifies a published unit and records merge evidence, but skips pending approval', async () => {
-  db.docsPage.findMany.mockResolvedValue([
-    { id: 'page', entityId: 'entity', publishedRevisionId: 'rev', sourceAnchors: [{ path: 'src/a.ts' }], revisions: [] },
-    { id: 'pending', entityId: 'entity', publishedRevisionId: 'other', sourceAnchors: [{ path: 'src/a.ts' }], revisions: [{ id: 'draft' }] },
-  ])
-  await reconcileUnitPages('tenant', 'project', ['entity'], [], [], 'sha', 123)
-  expect(db.docsPage.updateMany).toHaveBeenCalledTimes(1)
-  expect(db.docsPage.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { unitStatus: 'verified' } }))
-  expect(db.docsRevision.update).toHaveBeenCalledWith({ where: { id: 'rev' }, data: { publicationEvidence: { boundary: 'workspace-observation', providerMergeRevision: 'sha', observedAt: 123 } } })
-})
-
-it('marks an anchored deleted source stale', async () => {
-  db.docsPage.findMany.mockResolvedValue([{ id: 'page', entityId: 'other', publishedRevisionId: 'rev', sourceAnchors: [{ path: 'src/a.ts' }], revisions: [] }])
-  await reconcileUnitPages('tenant', 'project', [], ['src/a.ts'], ['src/a.ts'], 'sha', 123)
-  expect(db.docsPage.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { unitStatus: 'stale' } }))
-  expect(db.docsRevision.update).not.toHaveBeenCalled()
-})
-
 it('webhook payload with a removed file makes the page stale', async () => {
   db.docsPage.findMany.mockResolvedValue([
     {

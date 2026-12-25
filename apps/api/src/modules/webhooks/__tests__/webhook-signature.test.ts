@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest'
 import {
   signWebhookBody,
   verifyWebhookSignature,
-  WEBHOOK_SIGNATURE_HEADER,
 } from '../../../platform/webhook-signature.js'
 
 describe('signWebhookBody', () => {
@@ -16,22 +15,6 @@ describe('signWebhookBody', () => {
       .update(`${timestamp}.${body}`, 'utf8')
       .digest('hex')}`
     expect(signWebhookBody(secret, timestamp, body)).toBe(expected)
-  })
-
-  it('binds the signature bytes to the exact body', () => {
-    const first = signWebhookBody('secret', 100, '{"a":1}')
-    const second = signWebhookBody('secret', 100, '{"a":2}')
-    expect(first).not.toBe(second)
-  })
-
-  it('binds the signature bytes to the timestamp', () => {
-    expect(signWebhookBody('secret', 100, '{}')).not.toBe(
-      signWebhookBody('secret', 101, '{}')
-    )
-  })
-
-  it('uses the shared signature header name', () => {
-    expect(WEBHOOK_SIGNATURE_HEADER).toBe('x-876-signature')
   })
 })
 

@@ -3,78 +3,85 @@ import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { softwareEntityDetailSchema } from '@876/projects/contracts'
 import { errorHandler } from '../../../http/error-handler.js'
+import { providers, setProvidersForTest } from '../../../providers/index.js'
+import { completeProjectAccessPrisma } from '../../../test/project-access-prisma.js'
 
-const mocks = vi.hoisted(() => ({
-  visibility: new Map<string, string>(),
-  memberRole: new Map<string, string>(),
-  tenants: { resolveTenant: vi.fn() },
-  projects: { resolveProject: vi.fn() },
-  repository: {
-    moduleEnabled: vi.fn(),
-    getById: vi.fn(),
-    getByKey: vi.fn(),
-    createRelation: vi.fn(),
-    removeRelation: vi.fn(),
-    listRelations: vi.fn(),
-    listLinks: vi.fn(),
-    listBindings: vi.fn(),
-    listEntityDocs: vi.fn(),
-    resolveLinkTitles: vi.fn(),
-  },
-}))
+const mocks = vi.hoisted(() => {
+  const visibility = new Map<string, string>()
+  const memberRole = new Map<string, string>()
+  return {
+    visibility,
+    memberRole,
+    tenants: { resolveTenant: vi.fn() },
+    projects: { resolveProject: vi.fn() },
+    repository: {
+      moduleEnabled: vi.fn(),
+      getById: vi.fn(),
+      getByKey: vi.fn(),
+      createRelation: vi.fn(),
+      removeRelation: vi.fn(),
+      listRelations: vi.fn(),
+      listLinks: vi.fn(),
+      listBindings: vi.fn(),
+      listEntityDocs: vi.fn(),
+      resolveLinkTitles: vi.fn(),
+    },
+    prisma: {
+      project: {
+        findFirst: async ({ where }: { where: { id: string } }) => ({
+          id: where.id,
+          tenantId: 'ten_1',
+          visibility: visibility.get(where.id) ?? 'organization',
+        }),
+        findMany: async () =>
+          [...visibility.entries()]
+            .filter(([, vis]) => vis === 'private')
+            .map(([id, vis]) => ({ id, tenantId: 'ten_1', visibility: vis })),
+      },
+      projectMember: {
+        findFirst: async ({
+          where,
+        }: {
+          where: {
+            userId?: string
+            projectId: string
+            OR?: Array<{ userId?: string; membershipId?: string }>
+          }
+        }) => {
+          const userId =
+            where.userId ?? where.OR?.find((clause) => clause.userId)?.userId
+          const role = userId
+            ? memberRole.get(`${where.projectId}:${userId}`)
+            : undefined
+          return role ? { id: 'm', projectId: where.projectId, role } : null
+        },
+        findMany: async ({
+          where,
+        }: {
+          where: {
+            projectId?: string
+            OR?: Array<{ userId?: string; membershipId?: string }>
+          }
+        }) => {
+          const userId = where.OR?.find((clause) => clause.userId)?.userId
+          if (!userId) return []
+          const rows: Array<{ projectId: string; role: string }> = []
+          for (const [key, role] of memberRole.entries()) {
+            const [projectId, uid] = key.split(':')
+            if (!projectId || uid !== userId) continue
+            if (where.projectId && projectId !== where.projectId) continue
+            rows.push({ projectId, role })
+          }
+          return rows
+        },
+      },
+    },
+  }
+})
 
-vi.mock('../../../db/index.js', () => ({
-  prisma: {
-    project: {
-      findFirst: async ({ where }: { where: { id: string } }) => ({
-        id: where.id,
-        tenantId: 'ten_1',
-        visibility: mocks.visibility.get(where.id) ?? 'organization',
-      }),
-      findMany: async () =>
-        [...mocks.visibility.entries()]
-          .filter(([, visibility]) => visibility === 'private')
-          .map(([id, visibility]) => ({ id, tenantId: 'ten_1', visibility })),
-    },
-    projectMember: {
-      findFirst: async ({
-        where,
-      }: {
-        where: {
-          userId?: string
-          projectId: string
-          OR?: Array<{ userId?: string; membershipId?: string }>
-        }
-      }) => {
-        const userId =
-          where.userId ?? where.OR?.find((clause) => clause.userId)?.userId
-        const role = userId
-          ? mocks.memberRole.get(`${where.projectId}:${userId}`)
-          : undefined
-        return role ? { id: 'm', role } : null
-      },
-      findMany: async ({
-        where,
-      }: {
-        where: {
-          OR?: Array<{ userId?: string; membershipId?: string }>
-        }
-      }) => {
-        const userId = where.OR?.find((clause) => clause.userId)?.userId
-        if (!userId) return []
-        const rows: Array<{ projectId: string; role: string }> = []
-        for (const [key, role] of mocks.memberRole.entries()) {
-          const [projectId, uid] = key.split(':')
-          if (uid === userId && projectId) rows.push({ projectId, role })
-        }
-        return rows
-      },
-    },
-  },
-}))
+vi.mock('../../../db/index.js', () => ({ prisma: mocks.prisma }))
 vi.mock('../project-access.js', async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import('../project-access.js')>()
+  const actual = await importOriginal<typeof import('../project-access.js')>()
   const pass = (_req: unknown, _res: unknown, next: () => void) => next()
   return {
     ...actual,
@@ -156,14 +163,18 @@ function fixture() {
   }
   const stored = new Map<string, Relation>()
   mocks.tenants.resolveTenant.mockResolvedValue({ id: 'ten_1' })
-  mocks.projects.resolveProject.mockImplementation(
-    async (tenantId, ref) =>
+  mocks.projects.resolveProject.mockImplementation(async (tenantId, ref) => {
+    const project =
       scopedProjects.find(
-        (project) =>
-          project.tenantId === tenantId &&
-          (project.id === ref || project.key === ref)
+        (row) =>
+          row.tenantId === tenantId && (row.id === ref || row.key === ref)
       ) ?? null
-  )
+    if (!project) return null
+    return {
+      ...project,
+      visibility: mocks.visibility.get(project.id) ?? 'organization',
+    }
+  })
   mocks.repository.moduleEnabled.mockResolvedValue(true)
   mocks.repository.getById.mockImplementation(
     async (tenantId, projectId, id) =>
@@ -226,7 +237,30 @@ function app() {
   return instance
 }
 
-beforeEach(() => vi.resetAllMocks())
+beforeEach(() => {
+  vi.resetAllMocks()
+  completeProjectAccessPrisma(mocks.prisma, {
+    organizationForTenant: (tenantId) =>
+      tenantId === 'ten_1' ? 'org_1' : null,
+  })
+  setProvidersForTest({
+    identity: {
+      ...providers.identity,
+      loadCoreTeamPeople: async (organizationId: string) =>
+        organizationId === 'org_1'
+          ? ['usr_out', 'usr_view', 'usr_in'].map((userId) => ({
+              userId,
+              membershipId: `mem_${userId}`,
+              organizationRole: 'member',
+              memberType: 'member' as const,
+              status: 'active' as const,
+              projectsAccess: true,
+              permissions: ['projects.view', 'docs.maintain'],
+            }))
+          : [],
+    },
+  })
+})
 
 describe('software relations across Projects', () => {
   it.each(['prj_b', 'BILL'])(

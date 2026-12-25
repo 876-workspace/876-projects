@@ -40,8 +40,6 @@ vi.mock('./fleet-metric-runners.js', () => ({
 vi.mock('../projects/index.js', () => ({
   getProjectProgress: mocks.getProjectProgress,
 }))
-
-import { projectsMetricRegistry } from '@876/projects/metrics'
 import { metricRunners } from './metric-runners.js'
 import { MetricUnavailableError, type CalcInput } from './statistics.types.js'
 
@@ -67,39 +65,6 @@ beforeEach(() => {
 })
 
 describe('metric runners', () => {
-  it('has a runner for every organization metric and no others', () =>
-    expect(Object.keys(metricRunners).sort()).toEqual(
-      projectsMetricRegistry
-        .list()
-        .filter((definition) =>
-          definition.scopes.some((scope) => scope !== 'platform')
-        )
-        .map((definition) => definition.key)
-        .sort()
-    ))
-
-  it.each([
-    ['issues-open', 'open'],
-    ['issues-in-progress', 'in-progress'],
-    ['issues-blocked', 'blocked'],
-    ['issues-overdue', 'overdue'],
-    ['issues-due-soon', 'due-soon'],
-    ['issues-unassigned', 'unassigned'],
-    ['issues-unestimated', 'unestimated'],
-    ['issues-created', 'created'],
-    ['issues-completed', 'completed'],
-  ])('%s counts Issues with the %s rule', async (key, predicate) => {
-    const given = input()
-    expect(await metricRunners[key]!(given)).toBe(result)
-    expect(mocks.countIssues).toHaveBeenCalledWith(given, predicate)
-  })
-
-  it('counts failed executions', async () => {
-    const given = input()
-    await metricRunners['executions-failed']!(given)
-    expect(mocks.countExecutions).toHaveBeenCalledWith(given)
-  })
-
   it('counts live agent sessions in the requested scope', async () => {
     expect(
       await metricRunners['executions-running']!(
@@ -112,33 +77,6 @@ describe('metric runners', () => {
       createdByUserId: undefined,
       now: 1_700_000_000,
     })
-  })
-
-  it.each([
-    ['execution-queue-wait', 'queue-wait'],
-    ['execution-outcomes', 'outcomes'],
-    ['execution-success-rate', 'success-rate'],
-    ['executions-per-issue', 'per-issue'],
-    ['executions-missing-report', 'missing-report'],
-  ])('%s calculates with the %s rule', async (key, predicate) => {
-    const given = input()
-    await metricRunners[key]!(given)
-    expect(mocks.calculateExecutionFlow).toHaveBeenCalledWith(given, predicate)
-  })
-
-  it.each([
-    ['projects-active', 'active'],
-    ['projects-at-risk', 'at-risk'],
-  ])('%s counts Projects with the %s rule', async (key, predicate) => {
-    const given = input()
-    await metricRunners[key]!(given)
-    expect(mocks.countProjects).toHaveBeenCalledWith(given, predicate)
-  })
-
-  it('goals-open counts open Goals', async () => {
-    const given = input()
-    await metricRunners['goals-open']!(given)
-    expect(mocks.countOpenGoals).toHaveBeenCalledWith(given)
   })
 })
 

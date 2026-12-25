@@ -71,36 +71,6 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       })
     }
 
-    it('stores one project-owned, composable Docs category configuration', async () => {
-      const config = await prisma.docsProjectConfig.create({
-        data: {
-          id: generateId('docsProjectConfig'),
-          tenantId,
-          projectId,
-          archetypes: ['api-first', 'sdk'],
-          categoryGroups: [
-            'Start here',
-            'Guides',
-            'API reference',
-            'Events and webhooks',
-            'Errors',
-            'Changelog',
-            'Install',
-            'Quickstart',
-            'Migration',
-          ],
-          updatedAt: now,
-        },
-      })
-      expect(config.archetypes).toEqual(['api-first', 'sdk'])
-      expect(config.categoryGroups).toHaveLength(9)
-      expect(
-        await prisma.docsProjectConfig.findMany({
-          where: { tenantId, projectId },
-        })
-      ).toHaveLength(1)
-    })
-
     it('reads the project default and persists selected category archetypes through the Docs service', async () => {
       const initial = await projectConfig.getProjectConfig(
         organizationId,

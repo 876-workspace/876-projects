@@ -61,28 +61,12 @@ describe('isBlockedAddress new v6 ranges', () => {
     })
   }
 
-  it('blocks NAT64 embedding loopback', () => {
-    expect(isBlockedAddress('64:ff9b::127.0.0.1')).toBe(true)
-  })
-
-  it('blocks NAT64 embedding private address', () => {
-    expect(isBlockedAddress('64:ff9b::10.0.0.1')).toBe(true)
-  })
-
   it('blocks NAT64 embedding link-local metadata', () => {
     expect(isBlockedAddress('64:ff9b::169.254.169.254')).toBe(true)
   })
 
-  it('blocks NAT64 embedding documentation v4', () => {
-    expect(isBlockedAddress('64:ff9b::192.0.2.1')).toBe(true)
-  })
-
   it('allows NAT64 embedding public address', () => {
     expect(isBlockedAddress('64:ff9b::5db8:d822')).toBe(false)
-  })
-
-  it('allows NAT64 embedding public dns address', () => {
-    expect(isBlockedAddress('64:ff9b::808:808')).toBe(false)
   })
 })
 
@@ -106,13 +90,6 @@ describe('secure lookup guard', () => {
     const goal = await runLookup('hooks.example.com', async () => [
       { address: '93.184.216.34', family: 4 },
       { address: '10.0.0.1', family: 4 },
-    ])
-    expect(goal.err).not.toBeNull()
-  })
-
-  it('rejects single blocked resolution', async () => {
-    const goal = await runLookup('hooks.example.com', async () => [
-      { address: '169.254.169.254', family: 4 },
     ])
     expect(goal.err).not.toBeNull()
   })

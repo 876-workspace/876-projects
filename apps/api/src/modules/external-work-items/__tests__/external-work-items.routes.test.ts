@@ -2,9 +2,16 @@ import express from 'express'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { providers, setProvidersForTest } from '../../../providers/index.js'
 import { errorHandler, notFoundHandler } from '../../../http/error-handler.js'
+import { completeProjectAccessPrisma } from '../../../test/project-access-prisma.js'
 const mocks = vi.hoisted(() => ({
   verify: vi.fn(),
   access: vi.fn(),
+  prisma: {
+    issue: { findUnique: vi.fn(), findFirst: vi.fn() },
+    issueIdentifierAlias: { findUnique: vi.fn() },
+    project: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn() },
+    projectMember: { findFirst: vi.fn() },
+  } as Record<string, Record<string, unknown>>,
   service: {
     registerInstallation: vi.fn(),
     list: vi.fn(),
@@ -21,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   },
 }))
 vi.mock('../external-work-items.service.js', () => mocks.service)
+vi.mock('../../../db/index.js', () => ({ prisma: mocks.prisma }))
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: vi.fn(async () => ({
     id: 'prjten_test_1',
@@ -57,11 +65,63 @@ async function call(
 }
 beforeEach(() => {
   vi.resetAllMocks()
+  delete mocks.prisma.projectMember.findMany
+  delete mocks.prisma.tenant?.findUnique
+  delete mocks.prisma.execution?.findFirst
+  delete mocks.prisma.projectTeam?.findMany
+  delete mocks.prisma.projectTeam?.findFirst
+  completeProjectAccessPrisma(mocks.prisma, {
+    organizationForTenant: () => 'org1',
+  })
+  const issue = {
+    id: 'iss_1',
+    projectId: 'prj_1',
+    identifier: 'PROJ-1',
+    tenantId: 'prjten_test_1',
+  }
+  ;(
+    mocks.prisma.issue.findUnique as ReturnType<typeof vi.fn>
+  ).mockResolvedValue(issue)
+  ;(mocks.prisma.issue.findFirst as ReturnType<typeof vi.fn>).mockResolvedValue(
+    issue
+  )
+  ;(
+    mocks.prisma.issueIdentifierAlias.findUnique as ReturnType<typeof vi.fn>
+  ).mockResolvedValue(null)
+  const project = {
+    id: 'prj_1',
+    tenantId: 'prjten_test_1',
+    key: 'PROJ',
+    visibility: 'organization',
+  }
+  ;(
+    mocks.prisma.project.findFirst as ReturnType<typeof vi.fn>
+  ).mockResolvedValue(project)
+  ;(
+    mocks.prisma.project.findUnique as ReturnType<typeof vi.fn>
+  ).mockResolvedValue(project)
+  ;(
+    mocks.prisma.project.findMany as ReturnType<typeof vi.fn>
+  ).mockResolvedValue([project])
+  ;(
+    mocks.prisma.projectMember.findFirst as ReturnType<typeof vi.fn>
+  ).mockResolvedValue(null)
   setProvidersForTest({
     identity: {
       ...providers.identity,
       verifySessionToken: mocks.verify,
       resolveSessionAccess: mocks.access,
+      loadCoreTeamPeople: async () => [
+        {
+          membershipId: 'mem_human1',
+          userId: 'human1',
+          organizationRole: 'member',
+          status: 'active',
+          memberType: 'member',
+          projectsAccess: true,
+          permissions: ['issues.view', 'issues.edit'],
+        },
+      ],
     },
     entitlements: {
       resolveModules: async (_organizationId, verified) => [

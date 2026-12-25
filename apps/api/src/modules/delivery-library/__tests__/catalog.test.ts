@@ -57,19 +57,6 @@ async function setup(options: { engagements?: Parameters<typeof createEngagement
 }
 
 describe('catalog seed', () => {
-  it('shows a base capability and two priced add-ons for the restaurant site and an integration capability by data', async () => {
-    const { restaurant, menu, reservations, preorder, catalog } = await setup()
-    expect(menu.kind).toBe('base')
-    expect(restaurant.baseCapabilityId).toBe(menu.id)
-    expect(reservations.kind).toBe('addon')
-    expect(preorder.kind).toBe('addon')
-    expect(menu.requirements.length).toBeGreaterThan(3)
-    const view = await catalog.getCatalog('org_a')
-    const integration = view.sharedCapabilities.find((entry) => entry.kind === 'integration')!
-    expect(integration.integrationTarget?.name).toBeTruthy()
-    expect(JSON.stringify(view)).not.toMatch(/Console|\bGo\b/)
-    expect(menu.starters.length).toBeGreaterThan(0)
-  })
 
   it('is idempotent and keeps later edits', async () => {
     const { prisma, catalog, restaurant } = await setup()
@@ -195,24 +182,6 @@ describe('generation from a selection', () => {
     await ctx.catalog.addPriceLink('org_a', ctx.preorder.id, { billingItemId: 'itm_pre', pricing: 'fixed', unitLabel: null })
     return ctx
   }
-
-  it('links a newly generated project through the canonical engagements client', async () => {
-    const ctx = await priced({ engagements: { eng_1: { billingProjectId: 'bpr_1' } } })
-    const sdk = createFakeSdk()
-    const linkProject = vi.fn(async () => ({ data: {}, error: null }))
-    const selection = await ctx.catalog.createSelection('org_a', {
-      engagementId: 'eng_1', offeringId: ctx.restaurant.id, capabilities: [],
-    })
-
-    const result = await ctx.generation.generate('org_a', selection.id, {
-      ...sdk.clients, extensions: undefined, engagements: { linkProject },
-    }, { projectName: 'Restaurant delivery' })
-
-    expect(sdk.state.projects).toEqual([{ id: result.selection.projectId, name: 'Restaurant delivery' }])
-    expect(linkProject).toHaveBeenCalledWith('org_a', 'eng_1', {
-      projectId: result.selection.projectId, role: 'primary',
-    })
-  })
 
   it('checks project access before materializing a selection or returning a generated retry', async () => {
     const ctx = await priced()

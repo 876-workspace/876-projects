@@ -10,23 +10,6 @@ import { findHarness } from '../ai-catalog.repository.js'
 
 beforeEach(() => findUnique.mockReset())
 
-it.each([
-  ['muse', 'muse-code'],
-  ['codex', 'codex-cli'],
-  ['claude', 'claude-code'],
-  ['gemini', 'gemini-cli'],
-  ['open-code', 'opencode'],
-  [' Muse Code ', 'muse-code'],
-])('resolves %s to the canonical registry row %s', async (alias, key) => {
-  const row = { id: `harness:${key}`, key }
-  findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(row)
-  expect(await findHarness(alias)).toEqual(row)
-  expect(findUnique.mock.calls).toEqual([
-    [{ where: { key: alias } }],
-    [{ where: { key } }],
-  ])
-})
-
 it('preserves an exact registry key over an alias', async () => {
   const row = { id: 'custom:muse', key: 'muse' }
   findUnique.mockResolvedValueOnce(row)

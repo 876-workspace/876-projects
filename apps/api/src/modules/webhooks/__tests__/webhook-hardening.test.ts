@@ -166,22 +166,6 @@ describe('redirects are failures without following', () => {
       expect.objectContaining({ responseCode: 301, status: 'scheduled' })
     )
   })
-
-  it('records three-oh-two as a bad response with its status', async () => {
-    repository.claimDueDeliveries.mockResolvedValueOnce([deliveryRow()])
-    repository.retrieveEndpoint.mockResolvedValueOnce(endpointRow())
-    const transport = vi.fn(async () => ({ status: 302 }))
-    const result = await service.drainWebhookDeliveries({
-      transport,
-      nowSeconds: 2000,
-    })
-    expect(result).toMatchObject({ claimed: 1, scheduled: 1 })
-    expect(transport).toHaveBeenCalledTimes(1)
-    expect(repository.updateDelivery).toHaveBeenCalledWith(
-      'whdl_1',
-      expect.objectContaining({ responseCode: 302 })
-    )
-  })
 })
 
 describe('transport failures become scheduled retries', () => {

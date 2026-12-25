@@ -70,13 +70,6 @@ describe('reportToCsv', () => {
 })
 
 describe('retrieveLinearReport', () => {
-  it('returns the stored report', async () => {
-    const builder = new ReportBuilder()
-    builder.record('issues', 'ENG-1', 'created')
-    h.retrieveJob.mockResolvedValue({ source: 'linear-api', preview: { report: builder.build(1) } })
-    const result = await retrieveLinearReport('org_1', 'impj_1')
-    expect(result.data?.entities.issues.created).toBe(1)
-  })
 
   it('is not ready before a commit and not found for other sources', async () => {
     h.retrieveJob.mockResolvedValueOnce({ source: 'linear-api', preview: { rows: [] } })

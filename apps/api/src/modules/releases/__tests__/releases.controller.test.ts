@@ -15,7 +15,10 @@ vi.mock('../release-units.service.js', () => ({
 vi.mock('../release-changelog.service.js', () => ({
   whatsNew: vi.fn(),
   getPublicChangelog: vi.fn(),
-  parseChangelogTarget: vi.fn((raw: string) => ({ unitKey: raw, format: 'json' })),
+  parseChangelogTarget: vi.fn((raw: string) => ({
+    unitKey: raw,
+    format: 'json',
+  })),
   formatPublicChangelogFeed: vi.fn(),
 }))
 vi.mock('../change-entries.service.js', () => ({}))
@@ -29,6 +32,9 @@ vi.mock('../release-notes.service.js', () => ({
 }))
 vi.mock('../../../http/session-auth.js', () => ({
   getSessionUserId: () => 'usr_1',
+  requireInternalKeyOrSession:
+    () => (_req: unknown, _res: unknown, next: () => void) =>
+      next(),
 }))
 vi.mock('../../../http/result.js', () => ({
   sendProjectsError: sendError,
@@ -64,7 +70,10 @@ describe('release controller permissions', () => {
       ),
       {} as never
     )
-    expect(sendError).toHaveBeenCalledWith(expect.anything(), 'projects/forbidden')
+    expect(sendError).toHaveBeenCalledWith(
+      expect.anything(),
+      'projects/forbidden'
+    )
     expect(deploymentsMock.record).not.toHaveBeenCalled()
   })
 
@@ -95,7 +104,10 @@ describe('release controller permissions', () => {
       ),
       {} as never
     )
-    expect(sendError).toHaveBeenCalledWith(expect.anything(), 'projects/forbidden')
+    expect(sendError).toHaveBeenCalledWith(
+      expect.anything(),
+      'projects/forbidden'
+    )
     expect(serviceMock.update).not.toHaveBeenCalled()
   })
 
@@ -104,12 +116,19 @@ describe('release controller permissions', () => {
       request({ releaseId: 'rel_1', view: 'public' }, {}, 'releases.manage'),
       {} as never
     )
-    expect(sendError).toHaveBeenCalledWith(expect.anything(), 'projects/forbidden')
+    expect(sendError).toHaveBeenCalledWith(
+      expect.anything(),
+      'projects/forbidden'
+    )
   })
 
   it('passes the promote permission to the deployment update', async () => {
     await controller.updateDeployment(
-      request({ deploymentId: 'dep_1' }, { status: 'succeeded' }, 'deployments.record'),
+      request(
+        { deploymentId: 'dep_1' },
+        { status: 'succeeded' },
+        'deployments.record'
+      ),
       {} as never
     )
     expect(deploymentsMock.update).toHaveBeenCalledWith(

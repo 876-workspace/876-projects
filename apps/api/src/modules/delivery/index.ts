@@ -37,5 +37,3 @@ export type {
 export * from './delivery.review-source.js'
 export * from './delivery.run-finalize.js'
 export * from './delivery.status-cascade.js'
-
-export { reconcileExpiredDelegateCommands } from './delivery.repository.js'

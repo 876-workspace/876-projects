@@ -2,7 +2,7 @@ import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as automation from '../automation/index.js'
-import * as projectsRepository from '../projects/projects.repository.js'
+import { retrieveProjectRecord } from '../projects/projects.lookup.js'
 import * as tenants from '../tenants/index.js'
 import * as workStructure from '../work-structure/index.js'
 import { dependencyDateBound } from './issue-dependency-dates.js'
@@ -602,11 +602,13 @@ export async function createDependency(
   let satisfiedWhen = body.satisfiedWhen
   if (satisfiedWhen === undefined) {
     const project = successor.projectId
-      ? await projectsRepository.retrieve(resolved.tenant.id, successor.projectId)
+      ? await retrieveProjectRecord(resolved.tenant.id, successor.projectId)
       : null
     const fallback = project?.defaultDependencySatisfiedWhen
     satisfiedWhen =
-      fallback === 'merged' || fallback === 'deployed' || fallback === 'accepted'
+      fallback === 'merged' ||
+      fallback === 'deployed' ||
+      fallback === 'accepted'
         ? fallback
         : 'completed'
   }
@@ -939,7 +941,10 @@ export async function summarizeLinks(
     ...predecessorIds,
   ])
 
-  const stateCache = new Map<string, { completed: boolean; canceled: boolean }>()
+  const stateCache = new Map<
+    string,
+    { completed: boolean; canceled: boolean }
+  >()
   const stateOf = async (status: string) => {
     const cached = stateCache.get(status)
     if (cached !== undefined) return cached
