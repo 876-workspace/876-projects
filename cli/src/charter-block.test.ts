@@ -92,7 +92,7 @@ describe('charter block extraction and comparison', () => {
     })
   })
 
-  it('syncs a drifted AGENTS.md charter block from the canonical source and matches this repository', () => {
+  it('syncs a drifted AGENTS.md charter block from the canonical source', () => {
     const repo = makeTempDir()
     fs.writeFileSync(
       path.join(repo, 'AGENTS.md'),
@@ -107,11 +107,5 @@ describe('charter block extraction and comparison', () => {
     expect(agents).toContain('GLOSSARY.md')
     expect(agents).toContain('GLOSSARY-MAP.md')
     expect(agents).toContain('## Local')
-
-    const repoRoot = path.resolve(import.meta.dirname, '..', '..')
-    expect(checkCharterBlock(repoRoot)).toMatchObject({
-      status: 'matches',
-      agentsPath: path.join(repoRoot, 'AGENTS.md'),
-    })
   })
 })

@@ -418,6 +418,14 @@ describe('incident replay', () => {
                 },
               }),
           },
+          preferences: {
+            list: async (_organizationId: string, query: { keys?: string[] }) =>
+              ok(
+                (query.keys ?? ['delegation.access.organization']).map(
+                  (key) => ({ key, value: 'trusted' })
+                )
+              ),
+          },
         },
         launch: {
           issueDelegationToken: async () =>
@@ -458,7 +466,9 @@ describe('incident replay', () => {
 
     it('4. a workspace without node_modules fails preflight and starts no process', async () => {
       await installs()
-      const fake = delegationApi([{ ...initial, harnessKey: 'codex', rawModelIdentifier: 'gpt-5.1' }])
+      const fake = delegationApi([
+        { ...initial, harnessKey: 'codex', rawModelIdentifier: 'gpt-5.1' },
+      ])
       const { client } = await start({
         delegationApi: fake.api,
         probes: {
@@ -522,8 +532,16 @@ describe('incident replay', () => {
     it('10. quota exhaustion suspends the account bucket until the parsed reset and retries startup once', async () => {
       await writeInstalls({ homeDir: home } as HostEnvironment, {
         profiles: {
-          fast: { harness: 'codex', account: 'codex-a', env: { TEST_ACCOUNT: 'a' } },
-          slow: { harness: 'codex', account: 'codex-b', env: { TEST_ACCOUNT: 'b' } },
+          fast: {
+            harness: 'codex',
+            account: 'codex-a',
+            env: { TEST_ACCOUNT: 'a' },
+          },
+          slow: {
+            harness: 'codex',
+            account: 'codex-b',
+            env: { TEST_ACCOUNT: 'b' },
+          },
         },
       })
       const bin = join(home, 'bin')
@@ -612,7 +630,8 @@ describe('incident replay', () => {
       timing: { startupWindowMs: 600, startupPollMs: 40 },
     })
     await launchFake(client, 'agex_7', 'never-connect-sleep.mjs', {
-      FAKE_SLEEP_MS: '1500',
+      // Outlives the 600 ms startup window even when a process-table scan slows the daemon poll.
+      FAKE_SLEEP_MS: '8000',
     })
     await until(() =>
       api.delivered.some(
@@ -849,7 +868,9 @@ describe('incident replay', () => {
     ).toMatchObject({
       kind: 'parent',
       source: 'ancestry',
-      parent: { nativeRef: { harness: 'claude-code', nativeSessionId: 'parent' } },
+      parent: {
+        nativeRef: { harness: 'claude-code', nativeSessionId: 'parent' },
+      },
     })
   })
 })

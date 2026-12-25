@@ -42,7 +42,9 @@ describe('worker scopes', () => {
         exists
       )
     ).toBe('user')
-    expect(detectScopeSupport({}, 'linux', 1000, exists)).toBeNull()
+    // SSH often leaves XDG_RUNTIME_DIR unset; /run/user/<uid>/systemd is enough.
+    expect(detectScopeSupport({}, 'linux', 1000, exists)).toBe('user')
+    expect(detectScopeSupport({}, 'linux', 1000, () => false)).toBeNull()
     expect(detectScopeSupport({}, 'darwin', 0, exists)).toBeNull()
   })
 

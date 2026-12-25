@@ -5,10 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { commandUsage } from './usage-command.js'
 import type { FleetStatus } from '@876/projects'
 import { buildRouteHealthScopeKey } from '@876/projects/route-health'
+import { installScope } from './account-refusal.js'
+import { readInstallRoutes, resolveRouteAccount } from './accounts.js'
 import { UsageLedger, normalizeLedgerRow } from './usage-ledger.js'
 import { spawnRunner } from './usage-collector.js'
 import { writeInstalls } from './test-installs.js'
 import type { UsageStepDeps } from './usage-preflight.js'
+import { profileEnvironment } from './usage-snapshot.js'
 
 describe('usage commands', () => {
   let home: string
@@ -34,38 +37,109 @@ describe('usage commands', () => {
   })
 
   it('returns the fleet context with the default usage snapshot', async () => {
-    const fleet: FleetStatus = { object: 'fleet', accounts: [], machines: [], suspendedRoutes: [], protectedRules: [] }
-    expect(await commandUsage(deps.host, out, ['snapshot', '--json'], { readFleet: async () => fleet, now: 1000 })).toBe(0)
-    expect(JSON.parse(out.log.mock.lastCall![0])).toMatchObject({ fleetContext: { generatedAt: '1970-01-01T00:16:40.000Z', accounts: [], machines: [] } })
+    const fleet: FleetStatus = {
+      object: 'fleet',
+      accounts: [],
+      machines: [],
+      suspendedRoutes: [],
+      protectedRules: [],
+    }
+    expect(
+      await commandUsage(deps.host, out, ['snapshot', '--json'], {
+        readFleet: async () => fleet,
+        now: 1000,
+      })
+    ).toBe(0)
+    expect(JSON.parse(out.log.mock.lastCall![0])).toMatchObject({
+      fleetContext: {
+        generatedAt: '1970-01-01T00:16:40.000Z',
+        accounts: [],
+        machines: [],
+      },
+    })
   })
 
   it('publishes recovery from an explicit refresh after an authenticated local read', async () => {
     await writeInstalls(deps.host, {
-      profiles: { agy: { harness: 'agy', account: 'agy1', model: 'gemini', env: { HOME: home } } },
+      profiles: {
+        agy: {
+          harness: 'agy',
+          account: 'agy1',
+          model: 'gemini',
+          env: { HOME: home },
+        },
+      },
     })
+    const route = (await readInstallRoutes(deps.host.homeDir)).agy!
+    const env = profileEnvironment(route, home)
+    const resolved = await resolveRouteAccount(
+      deps.host,
+      { ...route, env },
+      { readOnly: true }
+    )
+    const install = installScope(undefined, route.harness, env, home)
     const writeRouteRemote = vi.fn(async () => true)
     deps.ledger = new UsageLedger({ homeDir: home, writeRouteRemote })
-    const readFleet = vi.fn(async () => ({
-      suspendedRoutes: [{
-        id: 'route_1',
-        scopeKey: buildRouteHealthScopeKey({ harnessKey: 'agy', accountRef: 'agy1', model: null }),
-        harnessKey: 'agy', accountRef: 'agy1', model: null, bucket: null,
-        status: 'suspended', reason: 'auth', detail: 'Not logged in',
-        resetAt: null, observedByExecutionId: 'agex_old', observedAt: 900, createdAt: 900, updatedAt: 900,
-      }],
-    }) as FleetStatus)
+    const readFleet = vi.fn(
+      async () =>
+        ({
+          suspendedRoutes: [
+            {
+              id: 'route_1',
+              scopeKey: buildRouteHealthScopeKey({
+                harnessKey: 'agy',
+                accountRef: resolved.accountRef,
+                model: null,
+                bucket: install,
+              }),
+              harnessKey: 'agy',
+              accountRef: resolved.accountRef,
+              model: null,
+              bucket: install,
+              status: 'suspended',
+              reason: 'auth',
+              detail: 'Not logged in',
+              resetAt: null,
+              observedByExecutionId: 'agex_old',
+              observedAt: 900,
+              createdAt: 900,
+              updatedAt: 900,
+            },
+          ],
+        }) as FleetStatus
+    )
     const reader = vi.fn(async () => ({ status: 'read' as const, rows: [] }))
     const options = { usage: { ...deps, reader }, readFleet, now: 1000 }
 
-    expect(await commandUsage(deps.host, out, ['snapshot', '--local', '--json'], options)).toBe(0)
+    expect(
+      await commandUsage(
+        deps.host,
+        out,
+        ['snapshot', '--local', '--json'],
+        options
+      )
+    ).toBe(0)
     expect(writeRouteRemote).not.toHaveBeenCalled()
     expect(readFleet).not.toHaveBeenCalled()
 
-    expect(await commandUsage(deps.host, out, ['snapshot', '--refresh', '--json'], options)).toBe(0)
+    expect(
+      await commandUsage(
+        deps.host,
+        out,
+        ['snapshot', '--refresh', '--json'],
+        options
+      )
+    ).toBe(0)
     expect(readFleet).toHaveBeenCalledOnce()
-    expect(writeRouteRemote).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      accountRef: 'agy1', status: 'healthy', observedAt: 1000, observedByExecutionId: null,
-    }))
+    expect(writeRouteRemote).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        accountRef: resolved.accountRef,
+        bucket: install,
+        status: 'healthy',
+        observedAt: 1000,
+        observedByExecutionId: null,
+      })
+    )
   })
 
   it('records a fresh exhausted reading as advisory during usage check', async () => {
@@ -82,7 +156,10 @@ describe('usage commands', () => {
       observedAt: 1000,
       resetsAt: 9000,
     })
-    const reader = vi.fn(async () => ({ status: 'read' as const, rows: [fresh] }))
+    const reader = vi.fn(async () => ({
+      status: 'read' as const,
+      rows: [fresh],
+    }))
     expect(
       await commandUsage(
         deps.host,
@@ -247,62 +324,151 @@ describe('usage commands', () => {
       ],
     })
     // A plain view records what it read and marks what it could not.
-    expect(await deps.ledger.cached()).toEqual(expect.arrayContaining([
-      expect.objectContaining({ accountRef: 'claude2', observedAt: 99, unreadableReason: 'reader-failed' }),
-      expect.objectContaining({ accountRef: 'agy2', observedAt: 1000 }),
-      expect.objectContaining({ accountRef: 'codex2', observedAt: 1000 }),
-    ]))
+    expect(await deps.ledger.cached()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          accountRef: 'claude2',
+          observedAt: 99,
+          unreadableReason: 'reader-failed',
+        }),
+        expect.objectContaining({ accountRef: 'agy2', observedAt: 1000 }),
+        expect.objectContaining({ accountRef: 'codex2', observedAt: 1000 }),
+      ])
+    )
   })
 
   it('reads out-of-date accounts before the merged view and shows a failure beside the account', async () => {
     await writeInstalls(deps.host, {
       profiles: {
-        fresh: { harness: 'agy', account: 'agy1', model: 'gemini', env: { HOME: join(home, 'one') } },
-        broken: { harness: 'claude', account: 'claude2', model: 'sonnet', env: { CLAUDE_CONFIG_DIR: '/claude2' } },
+        fresh: {
+          harness: 'agy',
+          account: 'agy1',
+          model: 'gemini',
+          env: { HOME: join(home, 'one') },
+        },
+        broken: {
+          harness: 'claude',
+          account: 'claude2',
+          model: 'sonnet',
+          env: { CLAUDE_CONFIG_DIR: '/claude2' },
+        },
       },
     })
     const reading = normalizeLedgerRow({
-      harnessKey: 'agy', accountRef: 'agy1', bucket: 'gemini', windowKind: 'weekly', windowMinutes: 10080,
-      scopeModel: null, state: 'available', provenance: 'reported', usedPercent: 10, resetsAt: 90_000, observedAt: 900,
+      harnessKey: 'agy',
+      accountRef: 'agy1',
+      bucket: 'gemini',
+      windowKind: 'weekly',
+      windowMinutes: 10080,
+      scopeModel: null,
+      state: 'available',
+      provenance: 'reported',
+      usedPercent: 10,
+      resetsAt: 90_000,
+      observedAt: 900,
     })
-    const spent = { ...reading, harnessKey: 'claude', accountRef: 'claude2', bucket: 'claude', state: 'exhausted' as const, usedPercent: 100, observedAt: 10 }
+    const spent = {
+      ...reading,
+      harnessKey: 'claude',
+      accountRef: 'claude2',
+      bucket: 'claude',
+      state: 'exhausted' as const,
+      usedPercent: 100,
+      observedAt: 10,
+    }
     await deps.ledger.record([reading, spent])
-    const reader = vi.fn(async () => ({ status: 'failed' as const, message: 'boom' }))
-    const account = (label: string, harnessKey: string, row: typeof reading) => ({
-      accountRef: label, label, providerKey: harnessKey, status: 'active', stale: false,
-      installs: [{ harnessKey }], machines: [], windows: [row], readiness: null,
+    const reader = vi.fn(async () => ({
+      status: 'failed' as const,
+      message: 'boom',
+    }))
+    const account = (
+      label: string,
+      harnessKey: string,
+      row: typeof reading
+    ) => ({
+      accountRef: label,
+      label,
+      providerKey: harnessKey,
+      status: 'active',
+      stale: false,
+      installs: [{ harnessKey }],
+      machines: [],
+      windows: [row],
+      readiness: null,
     })
-    const readFleet = vi.fn(async () => ({
-      object: 'fleet', machines: [], suspendedRoutes: [], protectedRules: [],
-      accounts: [
-        account('agy1', 'agy', reading),
-        account('claude2', 'claude', { ...spent, unreadableReason: 'reader-failed', unreadableAt: 1000 } as typeof reading),
-      ],
-    }) as unknown as FleetStatus)
+    const readFleet = vi.fn(
+      async () =>
+        ({
+          object: 'fleet',
+          machines: [],
+          suspendedRoutes: [],
+          protectedRules: [],
+          accounts: [
+            account('agy1', 'agy', reading),
+            account('claude2', 'claude', {
+              ...spent,
+              unreadableReason: 'reader-failed',
+              unreadableAt: 1000,
+            } as typeof reading),
+          ],
+        }) as unknown as FleetStatus
+    )
 
-    expect(await commandUsage(deps.host, out, [], { usage: { ...deps, reader }, readFleet, now: 1000 })).toBe(0)
+    expect(
+      await commandUsage(deps.host, out, [], {
+        usage: { ...deps, reader },
+        readFleet,
+        now: 1000,
+      })
+    ).toBe(0)
 
-    expect(reader.mock.calls).toEqual([[expect.objectContaining({ accountRef: 'claude2' }), expect.anything()]])
+    expect(reader.mock.calls).toEqual([
+      [expect.objectContaining({ accountRef: 'claude2' }), expect.anything()],
+    ])
     expect(readFleet).toHaveBeenCalledTimes(2)
     const text = out.log.mock.lastCall![0] as string
-    expect(text).toContain('claude2 (claude): exhausted, collector failing, reader-failed on this machine: boom')
-    expect(text).toContain('error reader-failed (1970-01-01T00:16:40.000Z); old reading 100% used, 17m old, spent until its reset')
+    expect(text).toContain(
+      'claude2 (claude): exhausted, collector failing, reader-failed on this machine: boom'
+    )
+    expect(text).toContain(
+      'error reader-failed (1970-01-01T00:16:40.000Z); old reading 100% used, 17m old, spent until its reset'
+    )
   })
 
   it('shows how one reader runs, with environment names and no values', async () => {
     await writeInstalls(deps.host, {
-      profiles: { claude2: { harness: 'claude', account: 'claude2', model: 'sonnet', env: { CLAUDE_CONFIG_DIR: '/secret/claude2' } } },
+      profiles: {
+        claude2: {
+          harness: 'claude',
+          account: 'claude2',
+          model: 'sonnet',
+          env: { CLAUDE_CONFIG_DIR: '/secret/claude2' },
+        },
+      },
     })
     const run = vi.fn<typeof deps.run>(async () => ({
-      exitCode: 1, stdout: '', stderr: 'API Error: token=abcdef123456 failed', timedOut: false,
+      exitCode: 1,
+      stdout: '',
+      stderr: 'API Error: token=abcdef123456 failed',
+      timedOut: false,
     }))
 
-    expect(await commandUsage(deps.host, out, ['check', '--harness', 'claude', '--account', 'claude2', '--verbose'], {
-      usage: { ...deps, run }, now: 1000,
-    })).toBe(1)
+    expect(
+      await commandUsage(
+        deps.host,
+        out,
+        ['check', '--harness', 'claude', '--account', 'claude2', '--verbose'],
+        {
+          usage: { ...deps, run },
+          now: 1000,
+        }
+      )
+    ).toBe(1)
 
     const text = out.log.mock.calls.map(([line]) => line).join('\n')
-    expect(text).toContain('argv: ["claude","-p","/usage","--output-format","json"]')
+    expect(text).toContain(
+      'argv: ["claude","-p","/usage","--output-format","json"]'
+    )
     expect(text).toContain(`cwd: ${process.cwd()}`)
     expect(text).toContain('env set by the install: CLAUDE_CONFIG_DIR, HOME')
     expect(text).toMatch(/exit: 1 · \d+ ms · timed out: no · spawn error: none/)
