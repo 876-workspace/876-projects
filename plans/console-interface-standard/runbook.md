@@ -18,17 +18,17 @@ Since 2026-12-25 00:50 UTC the orchestrator of PROJ-1271 (low-friction agent lau
 | 6 Issue lists | PROJ-753 | Claude Duet | 4, 5 | Merged |
 | 7 Planning lists | PROJ-1298 | Claude Duet | 6 | Merged |
 | 8 Delivery lists | PROJ-1299 | Claude Duet | 6 | Merged |
-| 9 Customer, time and intake lists | PROJ-1300 | Claude Duet | 6 | Not started |
-| 10 Settings lists and removals | PROJ-1301 | Claude Duet | 7, 8, 9 | Not started |
-| 11 Record pages | PROJ-865 | Claude Duet | 6 | Not started |
-| 12 Activity timeline | PROJ-864 | Claude Duet | 2 | Not started |
-| 13 Phone shell | PROJ-863 | Claude Duet | 10 | Not started |
-| 14 Shared controls | PROJ-1302 | Claude Duet | 2 | Not started |
-| 15 Home layout | PROJ-859 | Claude Duet | 2 | Not started |
-| 16 Comparison and checks | PROJ-1303 | Claude Duet | 1 to 15 | Not started |
+| 9 Customer, time and intake lists | PROJ-1300 | Claude Duet | 6 | In review, #616 |
+| 10 Settings lists and removals | PROJ-1301 | Claude Sonnet, high | 7, 8, 9 | Taken by the fleet |
+| 11 Record pages | PROJ-865 | Claude Sonnet, high | 6 | Taken by the fleet |
+| 12 Activity timeline | PROJ-864 | Claude Sonnet, high | 2 | Running |
+| 13 Phone shell | PROJ-863 | Claude Sonnet, high | 10 | Taken by the fleet |
+| 14 Shared controls | PROJ-1302 | Claude Sonnet, high | 2 | Taken by the fleet |
+| 15 Home layout | PROJ-859 | Claude Sonnet, high | 2 | Running |
+| 16 Comparison and checks | PROJ-1303 | Claude Sonnet, high | 1 to 15 | Taken by the fleet |
 | 17 Guides | PROJ-1304 | Gemini Neon | 16 and the merge | Not started |
 
-The owner gave Phases 2 to 16 to Claude Duet on 2026-12-25. If a phase goes back to the fleet, read live quota before each launch. One session per Claude account at a time.
+The owner gave Phases 2 to 16 to Claude Duet on 2026-12-25, and moved Phases 10 to 16 back to the fleet at 10:15 UTC the same day. **Claude Duet stops after Phase 9 (#616).** If a phase goes back to the fleet, read live quota before each launch. One session per Claude account at a time.
 
 ## Branches
 
