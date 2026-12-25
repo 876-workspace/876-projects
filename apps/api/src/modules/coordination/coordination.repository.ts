@@ -546,5 +546,12 @@ export async function deleteSubjectRows(
     prisma.savedView.deleteMany({
       where: { tenantId, scopeType: subjectType, scopeId: subjectId },
     }),
+    ...(subjectType === 'project'
+      ? [
+          prisma.projectsListView.deleteMany({
+            where: { tenantId, projectId: subjectId },
+          }),
+        ]
+      : []),
   ])
 }

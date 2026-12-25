@@ -1,3 +1,4 @@
+import { encodeFilterParam } from '@876/projects/views'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { prisma } from '../../../db/index.js'
@@ -54,38 +55,24 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
       })
 
       const result = await service.list(org, {
-        filter: JSON.stringify({
-          v: 1,
-          root: {
-            kind: 'group',
-            op: 'and',
-            children: [
-              {
-                kind: 'group',
-                op: 'or',
-                children: [
-                  {
-                    kind: 'condition',
-                    field: 'priority',
-                    operator: 'is',
-                    value: 'urgent',
-                  },
-                  {
-                    kind: 'condition',
-                    field: 'dueDate',
-                    operator: 'before',
-                    value: now + 7 * 24 * 60 * 60,
-                  },
-                ],
-              },
-              {
-                kind: 'condition',
-                field: 'status',
-                operator: 'isNot',
-                value: 'done',
-              },
-            ],
-          },
+        filter: encodeFilterParam({
+          logic: 'and',
+          conditions: [
+            {
+              logic: 'or',
+              conditions: [
+                { field: 'priority', operator: 'is-any-of', value: ['urgent'] },
+                {
+                  field: 'dueDate',
+                  operator: 'before',
+                  value: new Date(
+                    (now + 7 * 24 * 60 * 60) * 1000
+                  ).toISOString(),
+                },
+              ],
+            },
+            { field: 'status', operator: 'has-none', value: ['done'] },
+          ],
         }),
         limit: 100,
       })
@@ -115,20 +102,9 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
       expect(created.error).toBeNull()
 
       const result = await service.list(org, {
-        filter: JSON.stringify({
-          v: 1,
-          root: {
-            kind: 'group',
-            op: 'and',
-            children: [
-              {
-                kind: 'condition',
-                field: 'blocked',
-                operator: 'is',
-                value: true,
-              },
-            ],
-          },
+        filter: encodeFilterParam({
+          logic: 'and',
+          conditions: [{ field: 'blocked', operator: 'is', value: true }],
         }),
         limit: 100,
       })

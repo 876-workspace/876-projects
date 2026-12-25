@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+import { encodeFilterParam } from '@876/projects/views'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { prisma } from '../../../db/index.js'
@@ -75,15 +76,9 @@ async function blockedBefore(): Promise<string[]> {
 
 async function blockedAfter(): Promise<string[]> {
   const result = await service.list(org, {
-    filter: JSON.stringify({
-      v: 1,
-      root: {
-        kind: 'group',
-        op: 'and',
-        children: [
-          { kind: 'condition', field: 'blocked', operator: 'is', value: true },
-        ],
-      },
+    filter: encodeFilterParam({
+      logic: 'and',
+      conditions: [{ field: 'blocked', operator: 'is', value: true }],
     }),
     limit: 100,
   })

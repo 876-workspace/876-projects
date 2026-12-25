@@ -2,7 +2,6 @@ import type {
   GoalDetail,
   GoalEvent,
   GoalPlanning,
-  GoalIssueSummary,
   GoalSummary,
 } from '@876/projects/contracts'
 import { render, screen, within } from '@testing-library/react'
@@ -12,6 +11,7 @@ import type { Goal } from '@876/projects/contracts'
 import type { MetricResult } from '@876/projects/metrics'
 import type { HeadlineMetrics } from '@/features/projects/headline-metrics'
 
+import { issuesHref } from '@/features/projects/issues/issue-links'
 import { GoalDetailView } from './goal-detail.js'
 import { goalMetricQuery, targetStatus } from './goal-insights.js'
 
@@ -88,7 +88,6 @@ const events: GoalEvent[] = [
     createdAt: 1728604800,
   },
 ]
-const issues: GoalIssueSummary[] = []
 const planning: GoalPlanning = {
   object: 'projects.goal-planning',
   goalId: 'goal-1',
@@ -107,7 +106,6 @@ describe('GoalDetailView', () => {
         projectName="Acme"
         projectKey="ACME"
         summary={summary}
-        issues={issues}
         planning={planning}
         events={events}
         fields={[]}
@@ -134,7 +132,6 @@ describe('GoalDetailView', () => {
         projectName="Acme"
         projectKey="ACME"
         summary={summary}
-        issues={issues}
         planning={planning}
         events={[]}
         fields={[]}
@@ -165,7 +162,9 @@ describe('GoalDetailView', () => {
       screen.getByRole('link', { name: 'Open: 3, show Issues' })
     ).toHaveAttribute(
       'href',
-      expect.stringContaining('/issues?project=project-1')
+      issuesHref('active', {
+        conditions: [{ field: 'goal', operator: 'has-any', value: [goal.id] }],
+      })
     )
     expect(screen.getByText(/\+100% vs last 30 days/)).toBeInTheDocument()
     expect(screen.getByText('5 added')).toBeInTheDocument()

@@ -5,13 +5,9 @@
  */
 import {
   savedViewFilterSchemaFor,
-  type IssueFilter,
-  type IssueFilterCondition,
-  type IssueFilterGroup,
   type InitiativeViewFilter,
   type ProjectViewFilter,
   type SavedPlanViewFilter,
-  type SavedViewSubjectType,
 } from '@876/projects/contracts'
 import {
   RESOURCE_VIEWS,
@@ -22,6 +18,12 @@ import {
   type ViewGroup,
 } from '@876/projects/views'
 import { viewPreferenceMapSchema } from '@876/projects/preferences'
+
+import {
+  issueFilterSchema,
+  type IssueFilterCondition,
+  type IssueFilterGroup,
+} from './stored-issue-filter.js'
 
 /** The subject types that move; reports and dashboards stay where they are. */
 export const CONVERTED_SUBJECT_TYPES = [
@@ -295,11 +297,14 @@ function filterOf(
   subject: ConvertedSubject,
   filters: unknown
 ): ViewGroup | undefined {
-  const parsed = savedViewFilterSchemaFor(
-    subject as SavedViewSubjectType
-  ).safeParse(filters)
+  if (subject === 'issue') {
+    const issue = issueFilterSchema.safeParse(filters)
+    return issue.success
+      ? issueGroup(issue.data.root)
+      : stop('Its stored filter is not valid.')
+  }
+  const parsed = savedViewFilterSchemaFor(subject).safeParse(filters)
   if (!parsed.success) stop('Its stored filter is not valid.')
-  if (subject === 'issue') return issueGroup((parsed.data as IssueFilter).root)
   const nodes =
     subject === 'project'
       ? projectNodes(parsed.data as ProjectViewFilter)
@@ -365,9 +370,18 @@ function displayOf(
     (resource.sortable?.includes(display.orderBy ?? '')
       ? display.orderBy
       : undefined)
-  const columns = display.properties?.filter((id) =>
+  const chosen = display.properties?.filter((id) =>
     resource.columns.some((column) => column.id === id)
   )
+  // The older lists always showed what cannot be hidden, without storing it.
+  const columns = chosen?.length
+    ? [
+        ...resource.columns.flatMap((column) =>
+          column.hideable === false ? [column.id] : []
+        ),
+        ...chosen.filter((id) => resource.columnsById[id]?.hideable !== false),
+      ]
+    : undefined
   const layout = resource.layouts.find((item) => item === display.layout)
   const groupBy =
     display.groupBy === 'none'
@@ -391,7 +405,7 @@ function displayOf(
           ],
         }
       : {}),
-    ...(columns?.length ? { columns } : {}),
+    ...(columns ? { columns } : {}),
     ...(Object.keys(shown).length > 0 ? { display: shown } : {}),
   }
 }

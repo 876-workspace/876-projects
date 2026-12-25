@@ -87,7 +87,6 @@ function renderMenu(overrides: Partial<Issue> = {}) {
   return render(
     <IssueActionsMenu
       issue={makeIssue(overrides)}
-      issuesHref="/issues"
       statuses={STATUSES}
       currentUserId="user_1"
     />

@@ -2,6 +2,7 @@ import { recordDisplayName } from '@/lib/records/display-name'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 
+import { toSearchParams } from '@/components/patterns/filter-href'
 import { GoalDetailView } from '@/app/(app)/goals/[goalId]/_components/goal-detail'
 import { goalMetricQuery } from '@/app/(app)/goals/[goalId]/_components/goal-insights'
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
@@ -13,6 +14,8 @@ import { GoalComments } from '@/features/projects/components/goal-comments'
 import { GoalOwnershipForm } from '@/features/projects/components/goal-ownership-form'
 import { GoalCustomFieldsForm } from '@/features/projects/components/goal-custom-fields-form'
 import { loadHeadlineMetrics } from '@/features/projects/load-headline-metrics'
+import { loadRecordIssues } from '@/features/projects/issues/issue-list-data'
+import { GoalIssuesSection } from '@/features/projects/issues/record-issues'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { loadNextIssues } from '@/features/projects/load-next-issues'
 import { projects } from '@/lib/clients/projects'
@@ -23,14 +26,14 @@ import { Callout } from '@/design-system/data/callout'
 export async function GoalDetailData({
   orgId,
   goalId,
-  issueRef,
+  searchParams,
   currentUserId,
   canEdit,
   canCreate,
 }: {
   orgId: string
   goalId: string
-  issueRef?: string
+  searchParams: Record<string, string | string[] | undefined>
   currentUserId: string
   canEdit: boolean
   canCreate: boolean
@@ -39,7 +42,8 @@ export async function GoalDetailData({
   const workspaceResult = await projects.goals.workspace.retrieve(
     orgId,
     goalId,
-    { limit: 100 }
+    // The section below reads the Issues themselves.
+    { limit: 1 }
   )
 
   if (workspaceResult.error?.code === 'projects/goal-not-found') notFound()
@@ -60,6 +64,10 @@ export async function GoalDetailData({
   // here is stable; the render-purity rule targets client re-renders.
   // eslint-disable-next-line react-hooks/purity -- request-time capture in Server Component
   const now = Math.floor(Date.now() / 1000)
+  const closed = toSearchParams(searchParams)
+  const issueRef = closed.get('issue')
+  closed.delete('issue')
+  const goalPath = `/goals/${encodeURIComponent(goalId)}`
   const previewResult = issueRef
     ? await projects.issues.retrieve(orgId, issueRef)
     : null
@@ -76,6 +84,7 @@ export async function GoalDetailData({
     projectGoals,
     nextIssues,
     linkedTeams,
+    issues,
   ] = await Promise.all([
     projects.projects.retrieve(orgId, goal.projectId),
     projects.goals.comments.list(orgId, goal.id),
@@ -94,6 +103,7 @@ export async function GoalDetailData({
       : Promise.resolve(null),
     loadNextIssues(orgId, { scope: 'goal', id: goal.id }),
     Promise.resolve().then(() => projects.projectTeams.list(orgId, goal.projectId)).catch(() => null),
+    loadRecordIssues({ goalId: goal.id }, searchParams),
   ])
   const childIds = new Set(summary?.childGoals.map((child) => child.id))
   const foundChildren = (projectGoals?.data?.data ?? []).filter((item) =>
@@ -128,10 +138,20 @@ export async function GoalDetailData({
       <GoalDetailView
         goal={goal}
         previewIssue={previewResult?.data ?? null}
+        previewCloseHref={closed.size ? `${goalPath}?${closed}` : goalPath}
         projectName={recordDisplayName(project?.name, 'Project unavailable', goal.projectId)}
         projectKey={project?.key ?? 'PROJECT'}
         summary={summary}
-        issues={workspaceResult.data.issues.items}
+        issues={
+          issues ? (
+            <GoalIssuesSection
+              issues={issues}
+              id="goal-issues"
+              title="Issues"
+              empty={`No issues are assigned to this ${goalWord} yet`}
+            />
+          ) : null
+        }
         planning={planning}
         metrics={metrics}
         nextIssues={nextIssues}

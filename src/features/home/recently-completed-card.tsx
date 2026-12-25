@@ -17,6 +17,7 @@ import {
   RecentlyCompletedTabs,
   useCompletedViewPreference,
 } from '@/features/home/recently-completed-tabs'
+import { issuesHref } from '@/features/projects/issues/issue-links'
 import { request } from '@/lib/client/request'
 import { cn } from '@/lib/utils'
 import { RecentlyCompletedRow } from './recently-completed-row'
@@ -259,7 +260,7 @@ export function RecentlyCompletedCard({
           )}
           <div className="border-line/60 mt-1 border-t px-3 pt-2.5 pb-1">
             <Link
-              href="/issues?status=completed"
+              href={issuesHref('completed')}
               className="text-small text-fg-body font-medium hover:underline"
             >
               View completed activity

@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   preference: vi.fn(), views: vi.fn(), access: vi.fn(),
 }))
 vi.mock('@/lib/clients/projects', () => ({
-  projects: { preferences: { retrieve: mocks.preference }, savedViews: { list: mocks.views } },
+  projects: { preferences: { retrieve: mocks.preference }, listViews: { list: mocks.views } },
 }))
 vi.mock('@/lib/auth/access-context', () => ({
   resolveAccessContext: mocks.access,
@@ -24,9 +24,13 @@ beforeEach(() => {
 describe('sign-in destinations', () => {
   it('records lookup in the authenticated user and tenant scope and validates the saved view', async () => {
     mocks.preference.mockResolvedValue({ data: { value: 'saved:view_1' } })
-    expect(await preferredHomeHref(viewer)).toBe('/issues?view=view_1')
+    expect(await preferredHomeHref(viewer)).toBe('/issues?view=saved%3Aview_1')
     expect(mocks.preference).toHaveBeenCalledWith('org_1', 'navigation.homeDestination', { userId: 'usr_1' }, expect.anything())
-    expect(mocks.views).toHaveBeenCalledWith('org_1', { subjectType: 'issue', scopeType: 'tenant' })
+    expect(mocks.views).toHaveBeenCalledWith('org_1', {
+      resource: 'projects.issues',
+      actorUserId: 'usr_1',
+      actorPermissions: [],
+    })
     mocks.views.mockResolvedValue({ data: { data: [] } })
     expect(await preferredHomeHref(viewer)).toBe('/')
   })

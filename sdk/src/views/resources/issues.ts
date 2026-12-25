@@ -144,6 +144,14 @@ export const issueViews = defineResourceViews({
       width: 112,
     },
     {
+      id: 'title',
+      label: 'Title',
+      field: 'title',
+      defaultVisible: true,
+      hideable: false,
+      width: 320,
+    },
+    {
       id: 'status',
       label: 'Status',
       field: 'status',

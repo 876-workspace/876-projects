@@ -89,7 +89,7 @@ describe('convertSavedView', () => {
           ],
         },
         sort: [{ field: 'priority', direction: 'asc' }],
-        columns: ['identifier', 'status'],
+        columns: ['identifier', 'title', 'status'],
         display: { layout: 'board', groupBy: 'status' },
       },
     })

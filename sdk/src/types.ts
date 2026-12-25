@@ -48,7 +48,6 @@ export {
   type ReportFinding,
 } from './guidance/contracts.js'
 import { externalTrackingReferenceSchema } from './types/external-work-item.js'
-import type { IssueFilter } from './issue-filters.js'
 import {
   projectIdentitySchema,
   type ManualProjectIdentity,
@@ -59,6 +58,7 @@ import { runDocumentationEvidenceSchema } from './documentation-evidence.js'
 import { TAP_LEVELS } from './runtime/tap.js'
 export { runDocumentationEvidenceSchema } from './documentation-evidence.js'
 export type { RunDocumentationEvidence } from './documentation-evidence.js'
+import type { ResourceViewListParams } from './list-views.js'
 import { SOFTWARE_ENTITY_KINDS } from './types/software.js'
 import { DOCS_UNIT_KINDS } from './docs-templates.js'
 import type { ServiceCredential } from './shared/core/service-auth/client.js'
@@ -2163,8 +2163,7 @@ export interface AddProjectMemberInput {
   role?: ProjectMemberRole
 }
 
-export interface ListIssuesQuery {
-  filter?: IssueFilter
+export interface ListIssuesQuery extends ResourceViewListParams {
   statusIds?: string[]
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string

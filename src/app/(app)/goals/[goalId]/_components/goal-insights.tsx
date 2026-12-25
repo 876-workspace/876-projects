@@ -1,6 +1,5 @@
 import Link from 'next/link'
-import { encodeIssueFilterParam } from '@876/projects/contracts'
-import type { Goal, GoalSummary, IssueFilter } from '@876/projects/contracts'
+import type { Goal, GoalSummary } from '@876/projects/contracts'
 import type { MetricQuery, MetricResult } from '@876/projects/metrics'
 
 import {
@@ -16,6 +15,10 @@ import {
 import { HatchBar } from '@/design-system/data/hatch-bar'
 import { Badge } from '@/design-system/primitives/badge'
 import { formatDate } from '@/features/projects/format-date'
+import {
+  headlineIssuesHref,
+  type IssueHeadline,
+} from '@/features/projects/issues/issue-links'
 import {
   headlineMetric,
   metricCount,
@@ -45,58 +48,25 @@ export function goalMetricQuery(goalId: string): MetricQuery {
   }
 }
 
-type IssueView =
-  'all' | 'open' | 'in-progress' | 'blocked' | 'overdue' | 'completed'
-
 /**
  * The Issues list narrowed to the Issues assigned directly to one Goal, plus
  * those of `childGoalIds` when the number being opened rolls them up.
  */
 export function goalIssuesHref(
-  goal: { id: string; projectId: string },
-  view: IssueView,
+  goal: { id: string },
+  view: IssueHeadline | 'all',
   now: number,
   childGoalIds: readonly string[] = []
 ): string {
-  const children: IssueFilter['root']['children'] = [
-    childGoalIds.length
-      ? {
-          kind: 'condition',
-          field: 'goal',
-          operator: 'isAnyOf',
-          value: [goal.id, ...childGoalIds],
-        }
-      : { kind: 'condition', field: 'goal', operator: 'is', value: goal.id },
-  ]
-  if (view === 'blocked')
-    children.push({
-      kind: 'condition',
-      field: 'blocked',
-      operator: 'is',
-      value: true,
-    })
-  if (view === 'overdue')
-    children.push({
-      kind: 'condition',
-      field: 'dueDate',
-      operator: 'before',
-      value: now,
-    })
-  const status =
-    view === 'in-progress'
-      ? 'started'
-      : view === 'completed' || view === 'all'
-        ? view
-        : 'active'
-  const params = new URLSearchParams({
-    project: goal.projectId,
-    status,
-    f: encodeIssueFilterParam({
-      v: 1,
-      root: { kind: 'group', op: 'and', children },
-    }),
+  return headlineIssuesHref(view, now, {
+    conditions: [
+      {
+        field: 'goal',
+        operator: 'has-any',
+        value: [goal.id, ...childGoalIds],
+      },
+    ],
   })
-  return `/issues?${params.toString()}`
 }
 
 /**
@@ -129,7 +99,7 @@ export function GoalProgressTile({
   summary,
   now,
 }: {
-  goal: { id: string; projectId: string }
+  goal: { id: string }
   summary: GoalSummary | null
   now: number
 }) {
@@ -293,7 +263,7 @@ export function GoalHeadlineGrid({
   metrics,
   now,
 }: {
-  goal: { id: string; projectId: string }
+  goal: { id: string }
   metrics: HeadlineMetrics
   now: number
 }) {
@@ -357,7 +327,7 @@ export function GoalAttentionTile({
   childGoals,
   now,
 }: {
-  goal: { id: string; projectId: string }
+  goal: { id: string }
   metrics: HeadlineMetrics
   /** Child Goal records with target dates; null when they could not be loaded. */
   childGoals: readonly Goal[] | null

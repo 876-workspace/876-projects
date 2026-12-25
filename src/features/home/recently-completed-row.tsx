@@ -2,11 +2,7 @@
 
 import Link from 'next/link'
 import { useId, useState, type SVGProps } from 'react'
-import {
-  createIssueFilter,
-  encodeIssueFilterParam,
-  type RecentlyCompleted,
-} from '@876/projects/contracts'
+import type { RecentlyCompleted } from '@876/projects/contracts'
 import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/identity'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { CheckCircleIcon, TagIcon } from '@/components/ui/icons'
@@ -18,6 +14,10 @@ import {
   AvatarImage,
 } from '@/design-system/primitives/avatar'
 import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
+import {
+  issueListPath,
+  issuesHref,
+} from '@/features/projects/issues/issue-links'
 import { cn } from '@/lib/utils'
 import './recently-completed-row.css'
 
@@ -193,23 +193,13 @@ function RowMeta({ row, now }: { row: Row; now: number }) {
 
 /** The Issues list filtered to what the rollup counts: its goal, else project. */
 function completedIssuesHref({ goal, project }: Rollup): string {
-  const params = new URLSearchParams({ status: 'completed' })
   if (goal)
-    params.set(
-      'f',
-      encodeIssueFilterParam(
-        createIssueFilter([
-          {
-            kind: 'condition',
-            field: 'goal',
-            operator: 'is',
-            value: goal.id,
-          },
-        ])
-      )
-    )
-  else if (project) params.set('project', project.key)
-  return `/issues?${params}`
+    return issuesHref('completed', {
+      conditions: [{ field: 'goal', operator: 'has-any', value: [goal.id] }],
+    })
+  return issuesHref('completed', {
+    path: issueListPath(project ? { project: project.id } : {}),
+  })
 }
 
 function RollupContext({ row }: { row: Rollup }) {

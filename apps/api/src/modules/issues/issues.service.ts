@@ -1,18 +1,14 @@
 import { createHash } from 'node:crypto'
 import type { ListViewer } from '../list-views/index.js'
 import { namedIssueOrder } from './issue-view-fields.js'
-import { issueViewParams, resolveIssueView } from './issue-view-query.js'
+import { resolveIssueView } from './issue-view-query.js'
 import { worsensDependencyDates } from './issue-dependency-dates.js'
 import {
   dependencyOrderTransition,
   evaluateDependencyOrder,
 } from './issue-dependency-order.js'
 import { DEFAULT_BRANCH_FORMAT } from '@876/projects/branch-name'
-import {
-  parseIssueFilterJson,
-  type DependencyOrderWarning,
-  type IssueFilter,
-} from '@876/projects/contracts'
+import { type DependencyOrderWarning } from '@876/projects/contracts'
 import { UNPLANNED_ACTOR_ID } from '../delivery/delivery.lifecycle.js'
 import {
   authorizeIssueMutation,
@@ -26,7 +22,6 @@ import {
   type AutomaticAssigneeStatusMove,
   type IssueAutoAssignContext,
 } from './issues.auto-assignee.js'
-import { issueFilterToPrismaWhere } from './issue-filter-query.js'
 import { issueLifecycle } from './issue-lifecycle.js'
 import {
   enforceIssueProjectDates,
@@ -454,27 +449,6 @@ async function resolveChildWorkItemType(
   return { type, error: null }
 }
 
-/**
- * The filter schema already blocks translator-rejected shapes, but a
- * translator failure is still a client filter problem: surface it as a 422
- * instead of an unhandled 500.
- */
-export function issueFilterTranslationError(
-  tenantId: string,
-  filter: IssueFilter
-): ProjectsError | null {
-  try {
-    issueFilterToPrismaWhere(tenantId, filter)
-    return null
-  } catch (error) {
-    getLogger('issues').warn(
-      { error: error instanceof Error ? error.message : String(error) },
-      'issues.filter_translation_failed'
-    )
-    return getError('projects/invalid-issue-filter')
-  }
-}
-
 /** A caller with no identity, limited to the projects the request may read. */
 function anonymousViewer(
   readableProjectIds: readonly string[] | undefined
@@ -512,16 +486,6 @@ export async function list(
     viewer,
   })
   if (view.error !== null) return { data: null, error: view.error }
-  const { legacyFilter } = issueViewParams(query)
-
-  const filter =
-    legacyFilter === undefined ? undefined : parseIssueFilterJson(legacyFilter)
-  if (legacyFilter !== undefined && filter === null)
-    return { data: null, error: getError('projects/invalid-issue-filter') }
-  if (filter) {
-    const translationError = issueFilterTranslationError(tenant.id, filter)
-    if (translationError) return { data: null, error: translationError }
-  }
 
   const limit = Math.min(Math.max(query.limit ?? 25, 1), 100)
   const named = view.data ? namedIssueOrder(view.data.sort) : undefined
@@ -564,7 +528,6 @@ export async function list(
     : undefined
 
   const options: repository.ListIssuesOptions = {
-    ...(filter ? { filter } : {}),
     project: query.project,
     team: query.team ?? query.team_id,
     goalId: query.goalId,
@@ -619,7 +582,6 @@ export async function list(
       : rows.slice(0, limit)
     : rows
   const totalCount = await repository.count(tenant.id, {
-    ...(filter ? { filter } : {}),
     project: query.project,
     team: query.team ?? query.team_id,
     goalId: query.goalId,

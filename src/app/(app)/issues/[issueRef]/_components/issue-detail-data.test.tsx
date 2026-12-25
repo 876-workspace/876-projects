@@ -155,6 +155,7 @@ async function renderDetail(
         canViewDocs,
         issueRef: 'CONSOLE-2',
         section,
+        collection: null,
       })}
     </Sheet>
   )

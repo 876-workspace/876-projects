@@ -19,6 +19,7 @@ import { createSavedViewsApi, type ListViewApi } from '@/lib/client/list-views'
 import { updateViewPreference } from '@/lib/client/view-preferences'
 
 import type { ResourceViewsBootstrap } from './load-resource-views'
+import { listPreferenceKey } from './list-preference-key'
 import { withPins } from './saved-view-hooks'
 
 const NO_PREFERENCE = withPins(EMPTY_VIEW_PREFERENCE)
@@ -38,7 +39,7 @@ export function useProjectsResourceView({
   basePath: string
   bootstrap: ResourceViewsBootstrap
   api: ListViewApi
-  /** Set on a project's own list: new views belong to that project. */
+  /** Set on a project's own list: its views join the workspace's. */
   projectId?: string
 }): ResourceViewController {
   const resourceKey = resource.resource as ListViewResourceKey
@@ -117,6 +118,7 @@ export function useProjectsResourceView({
   return useResourceView({
     resource,
     resourceKey,
+    preferenceKey: listPreferenceKey(resourceKey, projectId),
     projectId,
     basePath,
     initialPreference,

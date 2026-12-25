@@ -186,24 +186,17 @@ describe('saved view validation', () => {
     expect((await views.removeView('org_a', row.id, alice)).error?.code).toBe('projects/saved-view-not-found')
   })
 
-  it('validates issue views with the Issue filter schema', async () => {
-    const bad = await views.createView(
+  it('leaves Issue views to the list views', async () => {
+    const result = await views.createView(
       'org_a',
-      { ...base, subjectType: 'issue', filters: { v: 1, status: ['open'] } },
+      { ...base, subjectType: 'issue', filters: { v: 1 } },
       alice
     )
-    expect(bad.error?.code).toBe('projects/invalid-request')
-    expect(bad.error?.param).toBe('filters')
-    const good = await views.createView(
-      'org_a',
-      {
-        ...base,
-        subjectType: 'issue',
-        filters: { v: 1, root: { kind: 'group', op: 'and', children: [] } },
-      },
-      alice
-    )
-    expect(good.error).toBeNull()
+    expect(result.error).toMatchObject({
+      code: 'projects/invalid-request',
+      param: 'subjectType',
+    })
+    expect(repository.createSavedView).not.toHaveBeenCalled()
   })
 
   it('validates project filters strictly', async () => {

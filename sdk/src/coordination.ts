@@ -2,7 +2,6 @@ import { z } from 'zod'
 
 import { createListSchema } from './list-schema.js'
 import { planKindSchema, planStatusSchema } from './plans.js'
-import { issueFilterSchema } from './issue-filters.js'
 import { reactionsFieldSchema } from './reactions.js'
 import {
   savedDashboardDisplayShapeSchema,
@@ -484,12 +483,16 @@ export const savedViewRecordDisplaySchema = savedViewDisplaySchema.extend({
   ...savedDashboardDisplayShapeSchema.partial().shape,
 })
 
+/** Issue views are list views now; an older Issue row is only copied over. */
+export type WritableSavedViewSubjectType = Exclude<
+  SavedViewSubjectType,
+  'issue'
+>
+
 export function savedViewFilterSchemaFor(
-  subjectType: SavedViewSubjectType
+  subjectType: WritableSavedViewSubjectType
 ): z.ZodType<unknown> {
   switch (subjectType) {
-    case 'issue':
-      return issueFilterSchema
     case 'project':
       return projectViewFilterSchema
     case 'initiative':
@@ -527,7 +530,7 @@ export const savedViewListSchema = createListSchema(savedViewSchema)
 export type SavedViewList = z.infer<typeof savedViewListSchema>
 
 export interface CreateSavedViewInput {
-  subjectType: SavedViewSubjectType
+  subjectType: WritableSavedViewSubjectType
   scopeType: (typeof SAVED_VIEW_SCOPE_TYPES)[number]
   scopeId?: string | null
   name: string

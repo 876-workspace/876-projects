@@ -30,6 +30,9 @@ export type IssueCountsQuery = ListCountsParams & {
   q?: string
   project?: string
   team?: string
+  goalId?: string
+  cycleId?: string
+  label?: string
   include_archived?: 'true' | 'false'
 }
 
@@ -67,6 +70,9 @@ export async function counts(
           q: query.q,
           project: query.project,
           team: query.team,
+          goalId: query.goalId,
+          cycleId: query.cycleId,
+          label: query.label ? [query.label] : undefined,
           includeArchived:
             query.include_archived === 'true' || match.data!.includesArchived,
           viewWhere: match.data!.where,

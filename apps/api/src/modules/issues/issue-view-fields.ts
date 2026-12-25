@@ -1,9 +1,4 @@
-import type {
-  IssueFilterCondition,
-  IssueFilterField,
-  IssueFilterOperator,
-  IssueOrder,
-} from '@876/projects/contracts'
+import type { IssueOrder } from '@876/projects/contracts'
 import type { ViewOperator, ViewSort } from '@876/projects/views'
 
 import type {
@@ -17,6 +12,11 @@ import {
   listCondition,
   ownColumn,
 } from '../../platform/views/list-condition.js'
+import type {
+  IssueFilterCondition,
+  IssueFilterField,
+  IssueFilterOperator,
+} from '../list-views/index.js'
 import { issueConditionWhere } from './issue-filter-query.js'
 
 /** A view's operator, in the words the existing Issue conditions use. */

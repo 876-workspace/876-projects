@@ -14,30 +14,10 @@ import {
 } from '../list-views.js'
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
-import { deletedSchema, type ActorRequestOptions } from '../types.js'
+import { deletedSchema } from '../types.js'
+import { actorHeaders, type ListViewRequestOptions } from './actor-headers.js'
 
-/**
- * Service callers name the acting user and the permissions they hold. Without
- * a user only shared views are readable and none can be created.
- */
-export interface ListViewRequestOptions extends ActorRequestOptions {
-  actorPermissions?: readonly string[]
-}
-
-function actorHeaders({
-  actorUserId,
-  actorPermissions,
-}: ListViewRequestOptions) {
-  if (!actorUserId && !actorPermissions) return {}
-  return {
-    headers: {
-      ...(actorUserId ? { 'x-actor-user-id': actorUserId } : {}),
-      ...(actorPermissions
-        ? { 'x-actor-permissions': actorPermissions.join(',') }
-        : {}),
-    },
-  }
-}
+export type { ListViewRequestOptions }
 
 const organization = (organizationId: string) =>
   `/v1/organizations/${encodeURIComponent(organizationId)}`
@@ -174,6 +154,7 @@ export function createListViewsResource(runtime: Runtime) {
           path: withQuery(
             `${organization(organizationId)}/${LIST_VIEW_PATHS[resource]}/counts`,
             {
+              ...params.scope,
               view,
               filter,
               q: params.q,

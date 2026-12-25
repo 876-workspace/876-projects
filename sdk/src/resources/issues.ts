@@ -5,8 +5,10 @@ import {
   type IssueDraftFields,
 } from '../types/issue-drafts.js'
 import { consolidatedEvidenceSchema, duplicateEvidencePreviewSchema, duplicateEvidenceResultSchema, type DuplicateEvidenceApply } from '../types/duplicate-evidence.js'
+import { encodeResourceViewQuery } from '../list-views.js'
 import { request } from '../request.js'
 import type { TeamRequestOptions } from './teams.js'
+import { actorHeaders, type ListViewRequestOptions } from './actor-headers.js'
 import { issueTracesSchema } from '../project-reads.js'
 import type { Runtime } from '../runtime.js'
 import {
@@ -34,7 +36,8 @@ function root(organizationId: string) {
 function toQueryString(params?: ListIssuesQuery): string {
   if (!params) return ''
   const search = new URLSearchParams()
-  if (params.filter) search.set('filter', JSON.stringify(params.filter))
+  for (const [key, value] of Object.entries(encodeResourceViewQuery(params)))
+    if (value !== undefined) search.set(key, value)
   if (params.github) search.set('github', params.github)
   if (params.project) search.set('project', params.project)
   if (params.teamId) search.set('team_id', params.teamId)
@@ -149,27 +152,42 @@ export function createIssuesResource(runtime: Runtime) {
         deletedSchema
       )
     },
-    collectionQuery(query: ListIssuesQuery): string {
-      return toQueryString(query).slice(1)
-    },
-    neighbours(organizationId: string, anchor: string, collection: string) {
-      const query = new URLSearchParams(collection)
-      query.set('anchor', anchor)
-      query.delete('include_deleted')
+    /** The Issues before and after `issueId` in a list, across its pages. */
+    neighbours(
+      organizationId: string,
+      issueId: string,
+      query: Omit<
+        ListIssuesQuery,
+        'limit' | 'startingAfter' | 'endingBefore'
+      > &
+        ListViewRequestOptions = {}
+    ) {
+      const search = new URLSearchParams(toQueryString(query))
+      search.set('anchor', issueId)
       const record = z.object({ id: z.string(), identifier: z.string() })
       return request(
         runtime,
-        { method: 'GET', path: `${root(organizationId)}/neighbours?${query}` },
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/neighbours?${search}`,
+          signal: query.signal,
+          ...actorHeaders(query),
+        },
         z.object({ previous: record.nullable(), next: record.nullable() })
       )
     },
-    list(organizationId: string, query: ListIssuesQuery & RequestOptions = {}) {
+    /** A view that depends on the caller needs `actorUserId`. */
+    list(
+      organizationId: string,
+      query: ListIssuesQuery & ListViewRequestOptions = {}
+    ) {
       return request(
         runtime,
         {
           method: 'GET',
           path: `${root(organizationId)}${toQueryString(query)}`,
           signal: query.signal,
+          ...actorHeaders(query),
         },
         issueListSchema
       )

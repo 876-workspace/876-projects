@@ -1,46 +1,60 @@
 'use client'
 
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { buildCollectionQuery } from '@876/projects/views'
 
 import type { PhoneListPageResult } from '@/components/ui/phone-list'
 import { useResourceViewContext } from '@/design-system/views'
 import type { ListViewApi } from '@/lib/client/list-views'
 
-import { isRejectedView, useCollectionParams } from './use-projects-view-list'
-
-/** Rows per page on a phone. */
-export const PHONE_PAGE_LIMIT = 30
+import { isRejectedView } from './use-projects-view-list'
+import {
+  PHONE_PAGE_LIMIT,
+  viewListKey,
+  type ServedRows,
+} from './view-list-request'
 
 /**
  * The phone's twin of `useProjectsViewList`: the same request, 30 rows at a
  * time after the last row shown. The cursor is the phone list's own state, not
- * the URL; `resetKey` changes when the query does, which starts the list over.
+ * the URL. `resetKey` changes when the query does, which starts the list over;
+ * `refreshKey` when newer rows may exist, which reads it again in place.
  */
 export function useViewPhoneLoader<Row extends { id: string }>(
-  api: ListViewApi
+  api: ListViewApi,
+  served?: ServedRows<{ data: Row[]; has_more: boolean }>
 ) {
   const view = useResourceViewContext()
-  const q = useCollectionParams().get('q')?.trim() || undefined
-  const query = JSON.stringify({
-    ...buildCollectionQuery(view, q),
+  const q = useSearchParams().get('q')?.trim() || undefined
+  const params = {
+    ...buildCollectionQuery({ ...view, activeGroupBy: null }, q),
     limit: PHONE_PAGE_LIMIT,
-  })
+  }
+  const query = JSON.stringify(params)
+  const first = served?.key === viewListKey(params) ? served.rows : null
   const savedView = view.apiView.startsWith('saved:')
   const { markLoaded, setNeedsRepair } = view
+  // The server reads the list again with the page, after `router.refresh`.
+  const [source, setSource] = useState({ served, version: 0 })
+  if (source.served !== served)
+    setSource({ served, version: source.version + 1 })
 
   const load = useCallback(
     async (
       cursor: string | undefined,
       ctx?: { signal: AbortSignal }
     ): Promise<PhoneListPageResult<Row>> => {
-      const result = await api.list<{ data: Row[]; has_more: boolean }>(
-        {
-          ...JSON.parse(query),
-          ...(cursor ? { startingAfter: cursor } : {}),
-        },
-        { signal: ctx?.signal }
-      )
+      const result =
+        !cursor && first
+          ? await first
+          : await api.list<{ data: Row[]; has_more: boolean }>(
+              {
+                ...JSON.parse(query),
+                ...(cursor ? { startingAfter: cursor } : {}),
+              },
+              { signal: ctx?.signal }
+            )
       if (result.error) {
         const { message, code } = result.error
         if (savedView && isRejectedView(code)) setNeedsRepair(true)
@@ -52,12 +66,13 @@ export function useViewPhoneLoader<Row extends { id: string }>(
         error: null,
       }
     },
-    [api, query, savedView, markLoaded, setNeedsRepair]
+    [api, first, query, savedView, markLoaded, setNeedsRepair]
   )
 
   return {
     load,
-    resetKey: JSON.stringify([query, view.refreshVersion]),
+    resetKey: query,
+    refreshKey: `${source.version}:${view.refreshVersion}`,
     filtered: view.isFiltered,
     clearFilters: () => view.setFilter(undefined, { clearQ: true }),
   }
