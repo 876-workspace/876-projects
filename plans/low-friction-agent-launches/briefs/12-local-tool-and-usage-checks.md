@@ -9,8 +9,6 @@
 - `cli/src/api-version.ts`, `cli/src/local-tools-paths.ts`, `cli/src/integration/doctor.ts`, `mcp/src/doctor.ts`
 - `cli/src/daemon/usage-collector.ts`, `usage-readers.ts`, `quota-parsers.ts`, `usage-reader-state.ts`, `usage-snapshot.ts`
 - `sdk/src/` types of usage readings, `src/features/usage/`
-- `sdk/src/ai-catalog/seed/harness-models.ts` and the bundled model data
-- `apps/api/src/scripts/sync-ai-catalog.ts`
 - The tests beside these files
 
 Read `../plan.md` first.
@@ -42,23 +40,6 @@ Read `../plan.md` first.
 - `not-reported` clears a stored window whose reset time has passed. A window that has not ended stays, marked with its age.
 - An account in this state counts as unknown for launches: it is neither preferred nor refused.
 - Apply the same rule to every reader: a figure from a window that has ended is never shown as current.
-
-### 3. A Grok model that the bundled data lacks
-
-`sdk/src/ai-catalog/seed/harness-models.ts` lists `grok-4.7-build-fast` for Grok Build. The bundled models.dev data does not have it, so `apps/api/src/modules/ai-catalog/__tests__/seed-bindings.test.ts` fails on main. Skip this part when main already has the repair.
-
-- The tool offers this model, as its own model list shows, so the entry stays.
-- Refresh the bundled data when models.dev has the model. Otherwise mark the entry as a model that only the tool offers, in the way `cursorBinding` or `junieAliasBinding` does for such models. Do not invent a price or a limit.
-- Check with a test that a catalog sync accepts the entry.
-- Do not weaken the failing test.
-
-### 4. Database settings of the catalog sync
-
-`pnpm ai-catalog:sync` stops with P1011 and P2021 when the database address lacks parameters, and reads only `PROJECTS_DATABASE_URL`.
-
-- Before it connects, the script checks its settings and names what is missing or wrong, without printing the address.
-- It uses the same function as `apps/api/src/db/index.ts` to build the connection, with the schema and TLS settings the API uses, so an address that works for the API works here.
-- Do not add a second name for the variable. The error says which name is needed.
 
 ## Constraints
 

@@ -3,23 +3,12 @@
 ## Roles
 
 - **Claude Duet** writes Phases 1 to 12 in its own cloud session, from this folder. It does not use 876 Projects, does not delegate, and does not merge.
+- **A local worker** writes each of Phases 14 to 16, in its own worktree. It does not commit.
 - **The orchestrator** reviews and merges each pull request, updates 876 Projects, releases, and writes Phase 13.
 
 ## Changes to the Briefs
 
-Claude Duet: after each pull, read this list. When a phase you have started or finished is named with a later date than your work, reread its Brief and add what is new to that phase's branch and pull request.
-
-| Date (UTC) | Phase | Added |
-| --- | --- | --- |
-| 2026-12-25 00:11 | 1 | Section 6, parent in another project |
-| 2026-12-25 00:11 | 2 | Section 1, the board follows a changed parent |
-| 2026-12-25 00:11 | 4 | Section 2, allowed fields in errors; section 5, context without an Issue |
-| 2026-12-25 00:11 | 7 | Section 5, one notice for one final report |
-| 2026-12-25 00:14 | 12 | Section 3, Grok model missing from the bundled data |
-| 2026-12-25 00:17 | 4 | Section 6, size and Issue of the context |
-| 2026-12-25 00:17 | 5 | Section 2, rights of a launched orchestrator and of the Writer |
-| 2026-12-25 00:17 | 6 | Section 2, refused and short-lived launches; section 6, clear answers |
-| 2026-12-25 00:17 | 12 | Section 4, database settings of the catalog sync |
+Claude Duet: the Briefs of Phases 1 to 12 are as they were first written. Phases 14 to 16 belong to a local worker, not to you. Its fixes arrive in `feature/low-friction-agent-launches`, so merge that branch into yours before each pull request, and keep them.
 
 ## Status
 
@@ -38,6 +27,9 @@ Claude Duet: after each pull, read this list. When a phase you have started or f
 | 11 | `feature/low-friction-agent-launches-11-plan-import-and-finalize` | | Ready |
 | 12 | `feature/low-friction-agent-launches-12-local-checks` | | Ready |
 | 13 | None | | After the release |
+| 14 | `feature/low-friction-agent-launches-14-context-and-reports` | | Ready |
+| 15 | `feature/low-friction-agent-launches-15-launch-answers` | | Ready |
+| 16 | `feature/low-friction-agent-launches-16-moved-sessions` | | After Phase 1 |
 
 Every pull request goes into `feature/low-friction-agent-launches`.
 
