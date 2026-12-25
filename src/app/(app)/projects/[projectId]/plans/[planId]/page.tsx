@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import { projectMetadata } from '@/lib/metadata/record-titles'
-import Link from 'next/link'
 import { Suspense } from 'react'
 import { PlanData } from '@/features/collaboration/components/plans-data'
 import {
@@ -8,9 +7,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
-import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
-import { ProjectTabs } from '../../_components/project-tabs.js'
-import { Page, PageBack } from '@/design-system/layout/page'
+import { Page } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
@@ -33,26 +30,6 @@ export default async function PlanPage({
   const { projectId, planId } = await params
   return (
     <Page>
-      <PageBack
-        href={`/projects/${encodeURIComponent(projectId)}/plans`}
-        label="Plans"
-      />
-      <ProjectBreadcrumb
-        projectId={projectId}
-        section={{
-          label: 'Plans',
-          href: `/projects/${encodeURIComponent(projectId)}/plans`,
-        }}
-      />
-      <ProjectTabs projectId={projectId} />
-      <nav aria-label="Plan views">
-        <Link
-          href={`/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planId)}/phases`}
-          className="text-fg inline-flex min-h-11 items-center underline-offset-2 hover:underline"
-        >
-          Phases
-        </Link>
-      </nav>
       <Suspense
         fallback={
           <div role="status" aria-label="Loading plan">

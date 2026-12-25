@@ -6,6 +6,8 @@ import { customerDetailHref } from '@/features/customers/data/hrefs'
 import { formatContactName } from '@/features/customers/customers/constants'
 import type { ServedRows } from '@/lib/views/view-list-request'
 
+import { CustomerMark } from '@/design-system/primitives/record-mark'
+
 import { NONE, RecordName, StatusCell } from './list-cells'
 import { ListSection } from './list-section'
 import type { ListDefinition, ListPage } from './list-types'
@@ -61,6 +63,7 @@ const definition: ListDefinition<CustomerListRow> = {
           name={customer.name}
           href={customerDetailHref(customer.id)}
           detail={customer.organizationName}
+          mark={<CustomerMark name={customer.name} />}
         />
       ),
     },
@@ -92,6 +95,7 @@ const definition: ListDefinition<CustomerListRow> = {
   }),
   phoneRow: () => ({
     label: ({ name }) => `Open ${name}`,
+    leading: ({ name }) => <CustomerMark name={name} />,
     primary: ({ name }) => name,
     secondary: (customer) => [
       isArchived(customer) ? 'Archived' : null,

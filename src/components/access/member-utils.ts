@@ -8,15 +8,6 @@ export function memberName(member: OrgMember): string {
   )
 }
 
-export function memberInitials(member: OrgMember): string {
-  return memberName(member)
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase()
-}
-
 export function memberRoleLabel(role: string): string {
   return role
     .replace(/[-_]/g, ' ')

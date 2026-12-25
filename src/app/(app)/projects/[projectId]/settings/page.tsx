@@ -13,8 +13,6 @@ import { projectMetadata } from '@/lib/metadata/record-titles'
 import { PreferenceForm } from '@/features/preferences/preference-form'
 import { ProjectDocsPolicySection } from '@/features/docs/settings/project-docs-policy-section'
 
-import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
-import { ProjectTabs } from '../_components/project-tabs.js'
 import { Page, PageTitle } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 import { SectionHeading } from '@/components/patterns/section'
@@ -45,8 +43,6 @@ export default async function ProjectSettingsPage({
 
   return (
     <Page>
-      <ProjectBreadcrumb projectId={projectId} />
-      <ProjectTabs projectId={projectId} />
       <PageTitle>Settings</PageTitle>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <ProjectSettingsData

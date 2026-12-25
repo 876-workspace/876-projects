@@ -24,25 +24,16 @@ import {
 } from './goal-insights'
 import type { ReactNode } from 'react'
 
-import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
-import { goalRecordActions } from '../_lib/goal-actions'
 import { FactList, FactRow } from '@/design-system/data/fact-row'
 import { GOAL_SINGULAR } from '@/lib/goal-term'
 import { Badge } from '@/design-system/primitives/badge'
-import { CheckCircle, FlagIcon, Minus } from '@/components/ui/icons'
-import { IconTile } from '@/design-system/primitives/icon-tile'
+import { CheckCircle, Minus } from '@/components/ui/icons'
 import { IssueOverview } from '@/app/(app)/issues/[issueRef]/_components/issue-overview'
 import { personLabel } from '@/lib/people/display'
 import { buttonVariants } from '@/design-system/primitives/button'
 import { cn } from '@/lib/utils'
 import { Section, SectionHeader } from '@/components/patterns/section'
 import { Card, CardContent } from '@/design-system/data/card'
-
-function statusTone(status: string): 'positive' | 'neutral' | 'info' {
-  if (status === 'completed') return 'positive'
-  if (status === 'canceled') return 'neutral'
-  return 'info'
-}
 
 function valueText(value: GoalCustomFieldValue['value']): string {
   if (value === null || value === '') return 'Not set'
@@ -57,7 +48,6 @@ export function GoalDetailView({
   previewIssue,
   previewCloseHref = `/goals/${encodeURIComponent(goal.id)}`,
   projectName,
-  projectKey,
   summary,
   issues,
   planning,
@@ -69,10 +59,6 @@ export function GoalDetailView({
   fields,
   fieldValues,
   ownerLabels,
-  follow,
-  visibilityToggle,
-  cloneHref,
-  editHref,
   aiUsage,
 }: {
   goal: GoalDetail
@@ -80,7 +66,6 @@ export function GoalDetailView({
   /** The goal as it was before the preview opened. */
   previewCloseHref?: string
   projectName: string
-  projectKey: string
   summary: GoalSummary | null
   /** The section with the goal's Issues. */
   issues?: ReactNode
@@ -93,10 +78,6 @@ export function GoalDetailView({
   fields: readonly GoalCustomField[]
   fieldValues: readonly GoalCustomFieldValue[]
   ownerLabels: Readonly<Record<string, string>>
-  follow?: ReactNode
-  visibilityToggle?: ReactNode
-  cloneHref?: string
-  editHref?: string
   aiUsage?: ReactNode
 }) {
   const goalNoun = GOAL_SINGULAR
@@ -104,39 +85,7 @@ export function GoalDetailView({
   const owner = personLabel(ownerLabels, goal.ownerUserId, 'Unassigned')
 
   return (
-    <RecordDetail.Root className="flex min-w-0 flex-col gap-4">
-      <RecordDetail.Header
-        media={
-          <IconTile tone="blue" variant="solid" size="xl">
-            <FlagIcon aria-hidden="true" />
-          </IconTile>
-        }
-        title={goal.name}
-        subtitle={`${projectKey} · ${goal.key}`}
-        back={{ href: '/goals', label: 'Goals' }}
-        status={{
-          label:
-            goal.status === 'completed'
-              ? 'Completed'
-              : goal.status === 'canceled'
-                ? 'Canceled'
-                : 'Open',
-          tone: statusTone(goal.status),
-        }}
-        meta={[
-          <span key="key" className="font-mono">
-            {projectKey} · {goal.key}
-          </span>,
-          projectName,
-        ]}
-        actions={goalRecordActions({ editHref, cloneHref })}
-      />
-      {follow || visibilityToggle ? (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {follow}
-          {visibilityToggle}
-        </div>
-      ) : null}
+    <div className="flex min-w-0 flex-col gap-4">
       {goal.summary || goal.description ? (
         <div className="space-y-1.5">
           {goal.summary ? (
@@ -362,6 +311,6 @@ export function GoalDetailView({
           </Link>
         </aside>
       ) : null}
-    </RecordDetail.Root>
+    </div>
   )
 }

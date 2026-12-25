@@ -1,14 +1,13 @@
-import Link from 'next/link'
 import type { ReactNode } from 'react'
 
 import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import { Badge } from '@/design-system/primitives/badge'
-import { RouteTabs } from '@/design-system/data/route-tabs'
+import { RecordSectionTabs } from '@/features/records/record-section-tabs'
+import { RecordStepper } from '@/features/records/record-stepper'
 import { memberName, memberRoleLabel } from '../../_lib/member-utils.js'
 import type { OrgMember } from '@/types/users'
 
 import { MemberAvatar } from '../../_components/member-avatar.js'
-import { Card, CardContent } from '@/design-system/data/card'
 
 export function MemberCard({
   membershipId,
@@ -21,25 +20,28 @@ export function MemberCard({
 }) {
   const base = `/settings/users/${encodeURIComponent(membershipId)}`
   return (
-    <section aria-label="User details" className="flex min-w-0 flex-col gap-4">
-      <Link
-        href="/settings/users"
-        className="focus-visible:outline-info text-caption w-fit rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 lg:hidden"
-      >
-        ← Users
-      </Link>
-      <Card>
-        <CardContent>{header}</CardContent>
-      </Card>
-      <RouteTabs
+    <RecordDetail.Root aria-label="User details" className="min-w-0">
+      <RecordStepper
+        recordId={membershipId}
+        basePath="/settings/users"
+        listLabel="Users"
+        noun="user"
+      />
+      {header}
+      <RecordSectionTabs
+        label="User sections"
         tabs={[
-          { label: 'Overview', href: base, exact: true },
-          { label: 'App access', href: `${base}/access` },
-          { label: 'Permissions', href: `${base}/permissions` },
+          { label: 'Overview', href: base, icon: 'overview', exact: true },
+          { label: 'App access', href: `${base}/access`, icon: 'software' },
+          {
+            label: 'Permissions',
+            href: `${base}/permissions`,
+            icon: 'verification',
+          },
         ]}
       />
-      {children}
-    </section>
+      <RecordDetail.Content>{children}</RecordDetail.Content>
+    </RecordDetail.Root>
   )
 }
 
@@ -49,6 +51,7 @@ export function MemberCardHeader({ member }: { member: OrgMember }) {
       <RecordDetail.Header
         media={<MemberAvatar member={member} size="lg" />}
         title={memberName(member)}
+        titleMark={{ kind: 'user', imageUrl: member.avatar }}
         meta={[
           member.status === 'active' ? undefined : (
             <Badge key="status" tone="warning">

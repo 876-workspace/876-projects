@@ -1,9 +1,14 @@
 'use client'
 
 import Link from 'next/link'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/components/avatar'
 import { Badge } from '@/components/ui/components/badge'
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/components/empty'
+import { UserAvatar } from '@/components/ui/components/user-avatar'
+import {
+  Empty,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/components/empty'
 import { Mail, Users } from '@/components/ui/icons'
 import {
   ListPane,
@@ -19,7 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/components/table'
-import { memberInitials, memberName, memberRoleLabel } from './member-utils.js'
+import { memberName, memberRoleLabel } from './member-utils.js'
 import type { OrgMember } from './member-types.js'
 
 type Props = {
@@ -50,11 +55,7 @@ export function MemberRoster({
                 label={`View user ${memberName(member)}`}
                 selected={member.id === selectedId}
                 leading={<MemberAvatar member={member} />}
-                title={
-                  <span className="text-fg">
-                    {memberName(member)}
-                  </span>
-                }
+                title={<span className="text-fg">{memberName(member)}</span>}
                 subtitle={
                   member.email ? (
                     <span className="inline-flex items-center gap-1.5 truncate">
@@ -172,11 +173,12 @@ export function MemberRoster({
 
 function MemberAvatar({ member }: { member: OrgMember }) {
   return (
-    <Avatar className="size-8 shrink-0">
-      <AvatarImage src={member.avatar ?? undefined} alt="" />
-      <AvatarFallback className="text-xs">
-        {memberInitials(member)}
-      </AvatarFallback>
-    </Avatar>
+    <span aria-hidden="true" className="flex shrink-0">
+      <UserAvatar
+        name={[member.first_name, member.last_name].filter(Boolean).join(' ')}
+        email={member.email}
+        imageUrl={member.avatar}
+      />
+    </span>
   )
 }

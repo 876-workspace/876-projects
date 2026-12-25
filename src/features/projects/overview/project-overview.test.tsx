@@ -41,6 +41,7 @@ vi.mock('./project-client.js', () => ({
 }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: mocks.refresh }),
+  usePathname: () => '/projects/prj_1',
 }))
 vi.mock('@/components/ui/components/sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
@@ -51,6 +52,7 @@ vi.mock('@/components/ui/components/markdown', () => ({
 }))
 
 const { ProjectOverview } = await import('./project-overview.js')
+const { ProjectHeader } = await import('./project-header.js')
 
 const NOW = 1_800_000_000
 const PROJECT = {
@@ -137,6 +139,15 @@ function renderOverview(
   )
 }
 
+const renderHeader = () =>
+  render(
+    <ProjectHeader
+      project={PROJECT}
+      canEdit
+      memberLabels={{ u1: 'Ada', u2: 'Grace' }}
+    />
+  )
+
 beforeEach(() => vi.clearAllMocks())
 afterEach(cleanup)
 
@@ -146,7 +157,7 @@ describe('inline edit and revision conflicts', () => {
       data: { ...PROJECT, revision: 4 },
       error: null,
     })
-    renderOverview()
+    renderHeader()
     fireEvent.click(screen.getByRole('button', { name: 'Edit name' }))
     const input = screen.getByRole('textbox', { name: 'Project name' })
     fireEvent.change(input, { target: { value: 'Alpha 2' } })
@@ -164,7 +175,7 @@ describe('inline edit and revision conflicts', () => {
       data: null,
       error: { code: 'projects/project-revision-conflict', message: 'stale' },
     })
-    const view = renderOverview()
+    const view = renderHeader()
     fireEvent.click(screen.getByRole('button', { name: 'Edit name' }))
     const input = screen.getByRole('textbox', { name: 'Project name' })
     fireEvent.change(input, { target: { value: 'My draft' } })
@@ -181,20 +192,10 @@ describe('inline edit and revision conflicts', () => {
 
     // The server refresh delivers the new revision and name.
     view.rerender(
-      <ProjectOverview
+      <ProjectHeader
         project={{ ...PROJECT, name: 'Renamed elsewhere', revision: 5 }}
         canEdit
         memberLabels={{ u1: 'Ada' }}
-        teams={[]}
-        labels={[]}
-        updates={[]}
-        drafts={[]}
-        pins={[]}
-        progress={PROGRESS as never}
-        history={null}
-        recentActivity={[]}
-        activeIssues={[]}
-        now={NOW}
       />
     )
     expect(screen.getByRole('textbox', { name: 'Project name' })).toHaveValue(

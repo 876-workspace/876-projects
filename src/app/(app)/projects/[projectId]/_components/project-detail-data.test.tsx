@@ -59,24 +59,14 @@ vi.mock('@/features/projects/overview/project-overview', () => ({
     drafts: unknown[]
     activeIssues: { identifier: string }[]
     nextIssues: { status: string }
-    tabs?: React.ReactNode
   }) => (
     <div>
       Overview {props.project.name} edit={String(props.canEdit)} drafts=
       {props.drafts.length} active=
       {props.activeIssues.map((issue) => issue.identifier).join(',')} next=
       {props.nextIssues.status}
-      {props.tabs}
     </div>
   ),
-}))
-
-vi.mock('./project-tabs.js', () => ({
-  ProjectTabsData: () => <div>Project tabs</div>,
-}))
-
-vi.mock('@/features/collaboration/components/subscribe-button', () => ({
-  SubscribeButton: () => <div>Subscribe</div>,
 }))
 
 import { ProjectDetailData } from './project-detail-data.js'
@@ -156,7 +146,6 @@ async function render(canEdit: boolean) {
       userId: 'user_1',
       projectId: 'project_1',
       canEdit,
-      roleKeys: [],
     })
   )
 }

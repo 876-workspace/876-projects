@@ -4,7 +4,7 @@ import { RecentlyCompletedCard } from './recently-completed-card.js'
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ProjectMark } from '@/features/projects/project-mark'
+import { ProjectMark } from '@/design-system/primitives/project-mark'
 import { useCallback, type ReactNode } from 'react'
 import type {
   AgentSession,
@@ -179,7 +179,8 @@ const STATUS_CATEGORY_LABEL: Record<MyWorkIssue['statusCategory'], string> = {
 }
 
 function MyWorkBody({ myWork }: { myWork: MyWorkResult }) {
-  if (myWork.error) return <RegionUnavailable>My work is unavailable.</RegionUnavailable>
+  if (myWork.error)
+    return <RegionUnavailable>My work is unavailable.</RegionUnavailable>
   const data = myWork.data
   if (!data.modules.issues)
     return (
@@ -189,9 +190,7 @@ function MyWorkBody({ myWork }: { myWork: MyWorkResult }) {
     )
   const failure = data.sectionErrors.assigned
   if (failure)
-    return (
-      <RegionUnavailable>Assigned work is unavailable.</RegionUnavailable>
-    )
+    return <RegionUnavailable>Assigned work is unavailable.</RegionUnavailable>
   const rows = homeWorkRows(data)
   if (rows.length === 0)
     return (
@@ -447,7 +446,13 @@ export function HomeDashboard({
       </Section>
       <MyWorkSection myWork={myWork} />
       <ActiveProjects projects={projects} active={agents.data} />
-      {recentlyCompleted ? <RecentlyCompletedCard key={recentlyCompleted.scope} initial={recentlyCompleted} now={agents.now} /> : null}
+      {recentlyCompleted ? (
+        <RecentlyCompletedCard
+          key={recentlyCompleted.scope}
+          initial={recentlyCompleted}
+          now={agents.now}
+        />
+      ) : null}
     </div>
   )
 }

@@ -6,6 +6,8 @@ import type { ProjectListRow } from '@876/projects/contracts'
 import { Card } from '@/design-system/data/card'
 import { formatDate } from '@/features/projects/format-date'
 
+import { useRecordLink } from './record-link'
+
 const DAY = 86_400
 
 type Span = { start: number; end: number }
@@ -34,6 +36,7 @@ const MAX_TICKS = 8
 
 /** The page's Projects on one calendar, from start to target date. */
 export function ProjectsTimeline({ rows }: { rows: ProjectListRow[] }) {
+  const linkTo = useRecordLink()
   const spans = rows.map((project) => ({ project, span: spanOf(project) }))
   const dated = spans.flatMap(({ span }) => span ?? [])
   if (!dated.length)
@@ -79,7 +82,7 @@ export function ProjectsTimeline({ rows }: { rows: ProjectListRow[] }) {
               className="border-line flex min-h-11 items-center border-b last:border-b-0"
             >
               <Link
-                href={`/projects/${encodeURIComponent(project.id)}`}
+                href={linkTo(`/projects/${encodeURIComponent(project.id)}`)}
                 className="text-fg w-56 shrink-0 truncate rounded-sm pr-3 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-(--console-focus)"
               >
                 {project.name}

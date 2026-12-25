@@ -471,6 +471,7 @@ export async function list(
     readableProjectIds?: readonly string[]
     allowUnassignedWorkspace?: boolean
     requireTeam?: boolean
+    strictCursor?: boolean
   } = {},
   /** Who reads saved views; without one, only shared views resolve. */
   viewer: ListViewer = anonymousViewer(idScope.readableProjectIds)

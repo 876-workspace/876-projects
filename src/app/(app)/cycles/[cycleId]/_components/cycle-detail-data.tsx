@@ -3,6 +3,7 @@ import { CycleDetailClient } from '@/features/projects/components/cycle-detail-c
 import type { FilterQueryInput } from '@/components/patterns/filter-href'
 import { loadRecordIssues } from '@/features/projects/issues/issue-list-data'
 import { projects } from '@/lib/clients/projects'
+import { loadCycle, loadProject } from '@/lib/records/loaders'
 import { Callout } from '@/design-system/data/callout'
 
 export async function CycleDetailData({
@@ -16,10 +17,7 @@ export async function CycleDetailData({
   canEdit: boolean
   searchParams: FilterQueryInput
 }) {
-  const cycleResult = await projects.cycles.retrieve(
-    orgId,
-    decodeURIComponent(cycleId)
-  )
+  const cycleResult = await loadCycle(orgId, decodeURIComponent(cycleId))
 
   if (cycleResult.error?.code === 'projects/cycle-not-found') notFound()
   if (cycleResult.error || !cycleResult.data)
@@ -36,7 +34,7 @@ export async function CycleDetailData({
   const cycle = cycleResult.data
   const [projectResult, issues, unassignedIssues] = await Promise.all([
     cycle.projectId
-      ? projects.projects.retrieve(orgId, cycle.projectId)
+      ? loadProject(orgId, cycle.projectId)
       : { data: null, error: null },
     loadRecordIssues({ cycleId: cycle.id }, searchParams),
     canEdit

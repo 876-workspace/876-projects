@@ -1,6 +1,4 @@
-import { recordDisplayName } from '@/lib/records/display-name'
 import type { ReactNode } from 'react'
-import { PageTitle } from '@/design-system/layout/page'
 import type {
   ApprovalDto,
   ChangeOrderDto,
@@ -12,8 +10,6 @@ import type {
 import {
   approvalsCentreHref,
   changeOrderDetailHref,
-  customerDetailHref,
-  engagementsListHref,
   projectClientHref,
   requestDetailHref,
   requestsInboxHref,
@@ -36,7 +32,6 @@ import {
   getAllowedTransitions,
   parseAiTriageAssessment,
 } from './constants.js'
-import { CustomersTabs } from './customers-tabs.js'
 import {
   ApprovalDecisionBadge,
   ChangeOrderStatusBadge,
@@ -92,45 +87,7 @@ export function EngagementDetailView({
 
   return (
     <div className="space-y-6" data-testid="engagement-detail-view">
-      <CustomersTabs />
-
       {deliverablesContent}
-
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
-        <div>
-          <div className="text-muted-foreground text-xs">
-            <a
-              href={engagementsListHref()}
-              className="text-primary hover:underline"
-            >
-              Engagements
-            </a>{' '}
-            /{' '}
-            <a
-              href={customerDetailHref(engagement.billingCustomerId)}
-              className="text-primary hover:underline"
-            >
-              {recordDisplayName(engagement.customer?.name, 'Customer unavailable', engagement.billingCustomerId)}
-            </a>{' '}
-            / {engagement.key}
-          </div>
-          <PageTitle className="mt-1">
-            {engagement.key} — {engagement.name}
-          </PageTitle>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="bg-muted inline-flex items-center rounded px-2 py-0.5 text-xs font-medium">
-            {formatEngagementType(engagement.type)}
-          </span>
-          <EngagementStatusBadge status={engagement.status} />
-          {engagement.billingProjectId ? (
-            <span className="text-muted-foreground inline-flex items-center rounded border px-2 py-0.5 text-xs">
-              Billing: {engagement.billingProjectId}
-            </span>
-          ) : null}
-        </div>
-      </div>
 
       <section
         className="space-y-2 rounded border p-4"

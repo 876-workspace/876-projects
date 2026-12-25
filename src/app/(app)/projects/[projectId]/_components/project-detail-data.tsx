@@ -1,9 +1,7 @@
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { isIssueActiveWork } from '@876/projects/issue-state'
 
-import { SubscribeButton } from '@/features/collaboration/components/subscribe-button'
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
 import { ProjectCustomFieldsPanel } from '@/features/projects/components/project-custom-fields-panel'
 import { loadActivityAgentMap } from '@/features/projects/load-activity-agents'
@@ -15,9 +13,6 @@ import type { MetricRequest } from '@876/projects/metrics'
 import type { ProjectMetrics } from '@/features/projects/overview/headline-grid'
 
 import { ProjectInitiativeChips } from '@/features/initiatives/project-initiative-chips'
-import { ProjectTabsData } from './project-tabs.js'
-import { ProjectAppearance } from '@/features/projects/components/project-appearance'
-import { projectRecordActions } from '../_lib/project-actions'
 import { Callout } from '@/design-system/data/callout'
 import { Card, CardContent } from '@/design-system/data/card'
 
@@ -73,13 +68,11 @@ export async function ProjectDetailData({
   userId,
   projectId,
   canEdit,
-  roleKeys,
 }: {
   orgId: string
   userId: string
   projectId: string
   canEdit: boolean
-  roleKeys: readonly string[]
 }) {
   const [
     overviewResult,
@@ -175,15 +168,6 @@ export async function ProjectDetailData({
         </Callout>
       ) : null}
 
-      <nav
-        aria-label="Breadcrumb"
-        className="text-fg-muted text-small hidden items-center gap-1.5 md:flex"
-      >
-        <Link href="/projects" className="hover:text-fg">
-          Projects
-        </Link>
-      </nav>
-
       <ProjectOverview
         project={project}
         canEdit={canEdit}
@@ -202,22 +186,8 @@ export async function ProjectDetailData({
         now={now}
         metrics={metricsResult}
         nextIssues={nextIssues}
-        tabs={
-          <ProjectTabsData
-            projectId={projectId}
-            orgId={orgId}
-            roleKeys={roleKeys}
-          />
-        }
         initiatives={
           <ProjectInitiativeChips orgId={orgId} projectId={projectId} />
-        }
-        actions={projectRecordActions({ id: project.id, canEdit })}
-        controls={
-          <>
-            <SubscribeButton subjectType="project" subjectId={project.id} />
-            {canEdit ? <ProjectAppearance project={project} /> : null}
-          </>
         }
       />
 
