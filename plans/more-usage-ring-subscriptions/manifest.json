@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1798196415,
+  "importedAt": 1798196451,
   "project": "PROJ",
   "planId": "wpg_01a2accb5c52779ba845398804fa567d",
   "runId": "imprun_01a2accb624a75d8b8e52534d68fe456",
@@ -12,7 +12,7 @@
     "plan.md": {
       "kind": "plan",
       "id": "wpg_01a2accb5c52779ba845398804fa567d",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "More subscriptions in the usage ring",
         "body": "## Summary\n\nAnyone in an organization can connect the AI subscriptions they pay for and see what is left of each in their usage ring. This plan adds OpenCode Go, GLM Coding Plan, Kimi Code, MiniMax M Plan, GitHub Copilot and Command Code to the five that work today. It also finds supported tools by itself, so that most people do not have to connect anything by hand, and lets each person choose which accounts their ring counts. It is made for every user and not for the accounts of one organization: people have other tools, trials and promotions, and these change often.\n\nIt builds on the plan \"One usage report format\": each new subscription is one reader, one plan entry and one recorded answer.\n\n## Support after this plan\n\n| Subscription | State | Source of the figures |\n| --- | --- | --- |\n| Claude | Works today | Claude Code's own usage command |\n| Codex, all ChatGPT plans | Works today | Codex's own rate limits |\n| Google Antigravity | Works today | `agy` usage |\n| Grok | Works today | Grok's own billing answer |\n| Vercel Token Pass | Works today | `GET /v1/credits` |\n| Vercel Token Pass Plus | Plan entry added | The same address. It has no five-hour window |\n| OpenCode Go, Go Plus and Go Teams | Added | [Documented address](https://opencode.ai/docs/go/) |\n| MiniMax M Plan | Added | [Documented address](https://platform.minimax.io/docs/m-plan/usage-rules.md) |\n| GitHub Copilot, bought by a person | Added | [Documented billing report](https://docs.github.com/en/rest/billing/usage) |\n| GLM Coding Plan | Added, marked unofficial | An address that Z.ai does not document |\n| Kimi Code | Added, marked unofficial | An address that Moonshot does not document |\n| Command Code | Added, marked unofficial | The address that its own command line tool uses |\n| OpenRouter key limits | Works today | [Documented address](https://openrouter.ai/docs/api/reference/limits) |\n\nNot added, because the figures can only be read with browser cookies or another program's saved session: Cursor, Alibaba Coding Plan, Windsurf, Kiro and Amp. Copilot seats that an organization pays for need an administrator's key and are left out too.\n\n## Decisions\n\n- [Sources that a reader may use](decisions/D01-sources-that-a-reader-may-use.md)\n- [Keys stay on the person's machine](decisions/D02-keys-stay-on-the-persons-machine.md)\n- [Accounts that the ring counts](decisions/D03-accounts-that-the-ring-counts.md)\n- [Plans that sell usage in their own units](decisions/D04-plans-that-sell-usage-in-their-own-units.md)\n\n## Phases\n\n| Phase | Name | Issues | Brief |\n| --- | --- | --- | --- |\n| 1 | Connect an account, and missing plans | PROJ-1339, PROJ-1340, PROJ-1374 | briefs/01-connect-an-account-and-missing-plans.md |\n| 2 | OpenCode Go and MiniMax | PROJ-1341, PROJ-1343 | briefs/02-opencode-go-and-minimax.md |\n| 3 | GLM, Kimi and GitHub Copilot | PROJ-1342, PROJ-1343, PROJ-1344, PROJ-1373 | briefs/03-glm-kimi-and-github-copilot.md |\n| 4 | Accounts that the ring counts | PROJ-1345 | briefs/04-accounts-that-the-ring-counts.md |\n| 5 | Guide for connecting subscriptions | PROJ-1346 | briefs/05-guide-for-connecting-subscriptions.md |\n| 6 | Automatic detection of AI tools | PROJ-1375 | briefs/06-automatic-detection-of-ai-tools.md |\n\nPhase 1 needs the whole plan \"One usage report format\". Phases 2, 3, 4 and 6 need Phase 1. Claude Duet writes Phases 1, 6, 2, 3 and 4, in this order. Phase 6 was added later, so its number does not show its place. The orchestrator writes Phase 5.\n\n## Risks\n\n- **Two sources are not documented.** GLM and Kimi can change without notice. Their readers show \"Unexpected answer\" and never a guess.\n- **Most plans cannot be tested here.** The orchestrator checks OpenCode Go and Token Pass with real accounts. The others are tested on recorded or documented answers, and the guide says so.\n- **More accounts make the ring red more often.** Phase 4 lets each person choose.\n\n## Verification\n\n- Each phase runs the test files its Brief names and the typecheck of the packages it touches.\n- After the release: connect one OpenCode Go account, and compare its three limits with the OpenCode Console.\n"
@@ -31,7 +31,7 @@
     "briefs/01-connect-an-account-and-missing-plans.md": {
       "kind": "brief",
       "id": "impbrf_01a2accb6b827032b713445a19102004",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "Connect an account, and missing plans",
         "objective": "A person connects a subscription with one command, and the catalog knows the plans that the ring shows.",
@@ -68,7 +68,7 @@
     "briefs/03-glm-kimi-and-github-copilot.md": {
       "kind": "brief",
       "id": "impbrf_01a2accb71d8757499ee223643eb80cf",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "GLM, Kimi and GitHub Copilot",
         "objective": "GLM Coding Plan, Kimi Code and personal GitHub Copilot accounts show what is left. Unofficial sources are marked, and fail in a clear way.",
@@ -117,7 +117,7 @@
     "decisions/D01-sources-that-a-reader-may-use.md": {
       "kind": "decision",
       "id": "impdec_01a2accb7ae3703da74c49754e36ef88",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "Sources that a reader may use",
         "body": "Other tools read some subscriptions from browser cookies, a desktop app's storage or copied sessions.\n\nA reader may use, in this order:\n\n1. An address that the provider documents, with a key that the person made for this.\n2. The provider's own command line tool, where the person is signed in.\n3. An address that is not documented, with the person's own key. It is marked \"Unofficial\" on the account and in the guide.\n\nAn API key that the same provider's tool keeps in its own file may be used only when the person turned on `readSignInFiles` on that machine. It is off by default.\n\nA reader never uses browser cookies, a password store, another program's saved session, or a person's password. It never renews a sign-in that belongs to another program.\n\nThis product runs on many people's machines. Copied sessions are a security risk, often break the provider's terms, and stop working without notice.",
@@ -175,7 +175,7 @@
     "briefs/06-automatic-detection-of-ai-tools.md": {
       "kind": "brief",
       "id": "impbrf_01a2acdbc5ef70b99fbf6bedf99b76b7",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Automatic detection of AI tools",
         "objective": "A supported AI tool that is installed and signed in on a machine appears in the fleet by itself, with what is known about its account. A tool from the catalog needs no new code for this.",
