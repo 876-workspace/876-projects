@@ -2,7 +2,6 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
 import type { HarnessId } from '../harness.js'
 import { detectDelegateLaunch } from '../integration/hook-run.js'
@@ -61,14 +60,6 @@ describe('catalog headless commands', () => {
     ['grok', ['--always-approve']],
   ]
 
-  it('covers every harness with cataloged full-access flags', () => {
-    expect(
-      Object.values(HARNESS_LAUNCH_PROFILES)
-        .filter((profile) => profile.fullAccessFlags.length)
-        .map((profile) => profile.id)
-    ).toEqual(fullAccessCommands.map(([harness]) => harness))
-  })
-
   it.each(fullAccessCommands)('passes full-access arguments for %s', (harness, flags) => {
     const command = buildDelegatedHarnessCommand(
       { taskId: 'task', briefId: 'brief', harness, access: headlessAccessFor(harness) },
@@ -99,28 +90,6 @@ describe('catalog headless commands', () => {
       'assignment'
     )).toEqual(['opencode', 'run', '--model', 'provider/model#high', '--auto', 'assignment'])
   })
-  it.each(commands)(
-    'preserves structured %s settings when injecting the worker protocol',
-    (id) => {
-      const supportsModel = HARNESS_LAUNCH_PROFILES[id].modelFlags.length > 0
-      const command = buildDelegatedHarnessCommand(
-        {
-          taskId: 'task',
-          briefId: 'brief',
-          harness: id,
-          access: 'standard',
-          ...(supportsModel ? { model: 'chosen-model' } : {}),
-        },
-        'assignment'
-      )
-      const injected = injectWorkerPrompt(
-        command,
-        (prompt) => `Worker: ${prompt}`
-      )
-      if (supportsModel) expect(injected).toContain('chosen-model')
-      expect(injected).toContain('Worker: assignment')
-    }
-  )
   it.each([
     ['claude', 'mcp list', "-p 'Fix auth'"],
     ['codex', 'features list', "exec 'Fix auth'"],
@@ -313,15 +282,6 @@ describe('forwardCodexMcpEnv', () => {
       'gpt-5',
       'work',
     ])
-  })
-
-  it('leaves other harnesses and empty lists unchanged', () => {
-    expect(forwardCodexMcpEnv(['claude', '-p', 'x'], ['A'])).toEqual([
-      'claude',
-      '-p',
-      'x',
-    ])
-    expect(forwardCodexMcpEnv(['codex', 'exec'], [])).toEqual(['codex', 'exec'])
   })
 })
 

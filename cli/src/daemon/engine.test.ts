@@ -10,7 +10,7 @@ import {
   utimes,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -183,8 +183,8 @@ async function launch(
 }
 
 /** Cancels the worker and waits until the daemon has finished with it. */
-async function stop(engine: Engine) {
-  await engine.cancel('exe_1')
+async function stop(engine: Engine, executionId = 'exe_1') {
+  await engine.cancel(executionId)
   await until(ended)
   await pause(50)
 }
@@ -201,12 +201,15 @@ describe('hasActiveStarts', () => {
       scopeSupport,
     })
     expect(engine.hasActiveStarts()).toBe(false)
-    const launching = launch(engine, outbox, sh('sleep 30'))
+    // A scoped launch creates a real systemd unit named after the Execution,
+    // so a fixed id collides with any other run or a unit left behind.
+    const executionId = `exe_starts_${basename(cwd)}`
+    const launching = launch(engine, outbox, sh('sleep 30'), { executionId })
     expect(engine.hasActiveStarts()).toBe(true)
     await launching
     await until(() => engine.processes()[0]?.phase === 'running')
     await until(() => engine.hasActiveStarts() === busy)
-    await stop(engine)
+    await stop(engine, executionId)
     expect(engine.hasActiveStarts()).toBe(false)
   })
 })

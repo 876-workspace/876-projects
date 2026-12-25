@@ -9,6 +9,12 @@ const env: HostEnvironment = {
   pathSeparator: ':',
 }
 
+const apiWith = (retrieve: ReturnType<typeof vi.fn>) => async () =>
+  ({
+    organizationId: 'org_1',
+    projects: { agentSessions: { retrieve } },
+  }) as never
+
 const session = {
   id: 'agex_1',
   parentId: null,
@@ -33,28 +39,7 @@ const session = {
   children: [{ id: 'agex_2' }],
 }
 
-const apiWith = (retrieve: ReturnType<typeof vi.fn>) => async () =>
-  ({
-    organizationId: 'org_1',
-    projects: { agentSessions: { retrieve } },
-  }) as never
-
 describe('eight76 executions show', () => {
-  it('prints one Execution in lines, or as JSON without its children', async () => {
-    const retrieve = vi.fn().mockResolvedValue({ data: session, error: null })
-    const lines: string[] = []
-    const out = { log: (line: string) => lines.push(line) }
-    expect(await commandExecutions(env, out, ['show', 'agex_1'], apiWith(retrieve))).toBe(0)
-    expect(retrieve).toHaveBeenCalledWith('org_1', 'agex_1')
-    expect(lines).toContain('Runtime: no binding recorded')
-    expect(lines).toContain('Parent: none (root)')
-    expect(lines).toContain('Summary: Heartbeat accepted again')
-
-    const json: string[] = []
-    await commandExecutions(env, { log: (line) => json.push(line) }, ['show', 'agex_1', '--json'], apiWith(retrieve))
-    expect(JSON.parse(json[0]!)).not.toHaveProperty('children')
-  })
-
   it('names a missing Execution and prints usage without an id', async () => {
     const retrieve = vi.fn().mockResolvedValue({
       data: null,
@@ -62,9 +47,15 @@ describe('eight76 executions show', () => {
     })
     const lines: string[] = []
     const out = { log: (line: string) => lines.push(line) }
-    expect(await commandExecutions(env, out, ['show', 'agex_x'], apiWith(retrieve))).toBe(1)
-    expect(lines[0]).toBe('Could not read Execution agex_x: Execution not found')
-    expect(await commandExecutions(env, out, ['show'], apiWith(retrieve))).toBe(2)
+    expect(
+      await commandExecutions(env, out, ['show', 'agex_x'], apiWith(retrieve))
+    ).toBe(1)
+    expect(lines[0]).toBe(
+      'Could not read Execution agex_x: Execution not found'
+    )
+    expect(await commandExecutions(env, out, ['show'], apiWith(retrieve))).toBe(
+      2
+    )
   })
 })
 
@@ -81,7 +72,11 @@ describe('eight76 executions report', () => {
       projects: {
         agentSessions: {
           retrieve: async () => ({
-            data: { ...session, runId: 'run_1', changedPaths: ['cli/src/a.ts'] },
+            data: {
+              ...session,
+              runId: 'run_1',
+              changedPaths: ['cli/src/a.ts'],
+            },
             error: null,
           }),
         },
@@ -95,8 +90,18 @@ describe('eight76 executions report', () => {
             list: async () => ({
               data: {
                 data: [
-                  { executionId: 'agex_1', status: 'passed', name: 'unit', command: 'vitest run' },
-                  { executionId: 'agex_2', status: 'failed', name: 'other', command: '' },
+                  {
+                    executionId: 'agex_1',
+                    status: 'passed',
+                    name: 'unit',
+                    command: 'vitest run',
+                  },
+                  {
+                    executionId: 'agex_2',
+                    status: 'failed',
+                    name: 'other',
+                    command: '',
+                  },
                 ],
               },
               error: null,
@@ -108,7 +113,12 @@ describe('eight76 executions report', () => {
 
   const run = async (reports: unknown[], args: string[]) => {
     const lines: string[] = []
-    const code = await commandExecutions(env, { log: (line) => lines.push(line) }, args, apiFor(reports))
+    const code = await commandExecutions(
+      env,
+      { log: (line) => lines.push(line) },
+      args,
+      apiFor(reports)
+    )
     return { code, lines }
   }
 

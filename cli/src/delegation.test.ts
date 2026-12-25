@@ -152,10 +152,22 @@ describe('delegate launch detection', () => {
         },
       ],
     })
+    const pathCheck = (matcher: string) => ({
+      matcher,
+      hooks: [
+        {
+          type: 'command',
+          command: 'eight76 hook path-check',
+          timeout: 2,
+        },
+      ],
+    })
     // Bash records launch intents; Agent|Task records the sub-agent launch.
     expect(mergeHooks('claude-code', {}, ['eight76']).PreToolUse).toEqual([
       entry('Bash'),
       entry('Agent|Task'),
+      entry('mcp__.*876.*__projects_session'),
+      pathCheck('Edit|MultiEdit|Write|NotebookEdit'),
     ])
   })
 })
