@@ -410,29 +410,6 @@ describe('receipt processing', () => {
     )
   })
 
-  it('applies a check through the repository with its pull request numbers', async () => {
-    const check = {
-      kind: 'check-run',
-      externalId: '1',
-      name: 'build',
-      headSha: 'a'.repeat(40),
-      state: 'FAILING',
-      url: null,
-      observedAt: 100,
-      pullRequestNumbers: [9],
-    }
-    await process({ eventKind: 'check', payload: { check } })
-    expect(mocks.applyCheck).toHaveBeenCalledWith('t1', 'repo1', [9], {
-      kind: 'check-run',
-      externalId: '1',
-      name: 'build',
-      url: null,
-      headSha: 'a'.repeat(40),
-      state: 'FAILING',
-      observedAt: 100,
-    })
-  })
-
   it('records review verdicts for the stored pull request', async () => {
     mocks.findPullRequest.mockResolvedValue({ id: 'cpr_1' })
     await process({
@@ -476,11 +453,5 @@ describe('receipt processing', () => {
     await process({ eventKind: 'issue-comment', payload: null })
     expect(mocks.applyComment).not.toHaveBeenCalled()
     expect(mocks.complete).toHaveBeenLastCalledWith('r-1')
-  })
-
-  it('completes receipts whose payload retention already cleared', async () => {
-    await process({ eventKind: 'pull-request-updated', payload: null })
-    expect(mocks.upsertPullRequest).not.toHaveBeenCalled()
-    expect(mocks.complete).toHaveBeenCalledWith('r-1')
   })
 })

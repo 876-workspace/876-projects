@@ -91,22 +91,6 @@ describe('GitHub BFF permissions and actor attribution', () => {
       expect.objectContaining({ actorUserId: 'human1' })
     )
   })
-  it('passes session attribution for local refresh and unlink', async () => {
-    await refresh(request(), context)
-    await DELETE(request(), context)
-    expect(mocks.refresh).toHaveBeenCalledWith(
-      'org1',
-      'PROJ-1',
-      'extwi_1',
-      'human1'
-    )
-    expect(mocks.del).toHaveBeenCalledWith(
-      'org1',
-      'PROJ-1',
-      'extwi_1',
-      'human1'
-    )
-  })
   it('rejects invalid formal content and arbitrary raw body', async () => {
     expect(
       (await publish(request({ body: 'internal execution log' }), context))

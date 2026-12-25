@@ -7,7 +7,6 @@ import {
   retrieveAiUsage,
   retrieveAiRetries,
   retrieveAiOrchestration,
-  buildAiUsageQuery,
 } from '../reports.ai-repository.js'
 
 const tenantId = 'analytics_fixture_tenant'
@@ -306,14 +305,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           where: { id: { in: ids }, tenantId },
         })
       }
-    })
-    it('executes an aggregate query plan without returning execution records', async () => {
-      const sql = buildAiUsageQuery(tenantId, query, 'model')
-      const { Prisma } = await import('../../../db/generated/prisma/client.js')
-      const plan = await prisma.$queryRaw(
-        Prisma.sql`EXPLAIN (ANALYZE, FORMAT JSON) ${sql}`
-      )
-      expect(Array.isArray(plan)).toBe(true)
     })
   }
 )

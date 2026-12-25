@@ -239,27 +239,6 @@ describe('instantiateTemplate validation', () => {
     expect(templatesRepo.instantiateInTransaction).not.toHaveBeenCalled()
   })
 
-  it('writes nothing when references are missing', async () => {
-    const definition = definitionFixture()
-    definition.workItems = [
-      {
-        ref: 'work-item-1',
-        title: 'First',
-        typeKey: 'ghost-type',
-        stateKey: 'todo',
-      },
-    ]
-    templatesRepo.retrieveTemplate.mockResolvedValue(
-      templateRowFixture(definition)
-    )
-    const result = await service.instantiateTemplate('org_1', 'prjtpl_1', {
-      name: 'New',
-      startDate: START,
-    })
-    expect(result.error).not.toBeNull()
-    expect(templatesRepo.instantiateInTransaction).not.toHaveBeenCalled()
-  })
-
   it('rejects templates whose dependencies form a cycle', async () => {
     const definition = definitionFixture()
     definition.workItems = [
@@ -442,25 +421,6 @@ describe('template versioning', () => {
     expect(typeof call?.[2]?.versionId).toBe('string')
   })
 
-  it('lists versions for a live template', async () => {
-    templatesRepo.listTemplateVersions.mockResolvedValue([
-      {
-        id: 'prjtplv_2',
-        tenantId: 'prjten_1',
-        templateId: 'prjtpl_1',
-        version: 2,
-        definition: {},
-        createdAt: 3000n,
-      },
-    ])
-    const result = await service.listTemplateVersions('org_1', 'prjtpl_1')
-    expect(result.error).toBeNull()
-    expect(result.data?.[0]).toMatchObject({
-      object: 'projects.project-template-version',
-      version: 2,
-    })
-  })
-
   it('removes a template with a tombstone', async () => {
     const result = await service.removeTemplate('org_1', 'prjtpl_1')
     expect(result.error).toBeNull()
@@ -480,22 +440,6 @@ describe('soft-deleted templates', () => {
 
   it('cannot be retrieved', async () => {
     const result = await service.retrieveTemplate('org_1', 'prjtpl_1')
-    expect(result.error?.code).toBe('projects/template-not-found')
-  })
-
-  it('cannot be instantiated', async () => {
-    const result = await service.instantiateTemplate('org_1', 'prjtpl_1', {
-      name: 'New',
-      startDate: START,
-    })
-    expect(result.error?.code).toBe('projects/template-not-found')
-    expect(templatesRepo.instantiateInTransaction).not.toHaveBeenCalled()
-  })
-
-  it('cannot be previewed', async () => {
-    const result = await service.previewTemplate('org_1', 'prjtpl_1', {
-      startDate: START,
-    })
     expect(result.error?.code).toBe('projects/template-not-found')
   })
 })

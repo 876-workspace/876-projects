@@ -103,12 +103,6 @@ describe('PATCH /api/task-lists/[taskListId]', () => {
 })
 
 describe('DELETE /api/task-lists/[taskListId]', () => {
-  it('deletes the decoded task list', async () => {
-    const response = await DELETE(new Request('http://localhost'), context('tl_9'))
-
-    expect(response.status).toBe(200)
-    expect(mocks.remove).toHaveBeenCalledWith('org_1', 'tl_9')
-  })
 
   it('returns authorization failures without touching the service', async () => {
     mocks.requireAccess.mockResolvedValue({

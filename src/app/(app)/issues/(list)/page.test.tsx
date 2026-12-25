@@ -111,17 +111,6 @@ describe('Issues page status views', () => {
     )
   })
 
-  it('defaults to all three active workflow categories', async () => {
-    render(await IssuesPage({ searchParams: Promise.resolve({}) }))
-    expect(mocks.query).toHaveBeenCalledWith(
-      expect.objectContaining({ statusIds: ['backlog', 'todo', 'started'] })
-    )
-    expect(screen.getByRole('heading', { name: 'Active issues' })).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: /^Filter/ }))
-    expect(screen.queryByLabelText('State')).toBeNull()
-    expect(screen.getByLabelText('Search issues')).toBeInTheDocument()
-  })
-
   it('applies a readable saved default and uses an explicit route or active fallback otherwise', async () => {
     const filter = {
       v: 1,

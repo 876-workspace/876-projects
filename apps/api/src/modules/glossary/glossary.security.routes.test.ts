@@ -10,6 +10,7 @@ import {
   createFakeServiceAuthenticator,
   fakePrincipal,
 } from '../../test/fake-service-auth.js'
+import { completeProjectAccessPrisma } from '../../test/project-access-prisma.js'
 
 type RepoRow = {
   id: string
@@ -30,6 +31,7 @@ type ProjectMemberRow = {
   tenantId: string
   projectId: string
   userId: string
+  membershipId?: string
   role: string
 }
 type ProjectTeamRow = {
@@ -105,6 +107,31 @@ type GlossaryTermRow = {
   updatedAt: bigint
 }
 
+function memberMatches(
+  member: ProjectMemberRow,
+  where: Record<string, unknown>
+): boolean {
+  if (where.tenantId && member.tenantId !== where.tenantId) return false
+  if (where.projectId && member.projectId !== where.projectId) return false
+  if (where.userId && member.userId !== where.userId) return false
+  if (where.membershipId && member.membershipId !== where.membershipId)
+    return false
+  if (Array.isArray(where.OR)) {
+    const clauses = where.OR as Array<Record<string, unknown>>
+    if (
+      clauses.length > 0 &&
+      !clauses.some((clause) => {
+        if (clause.userId && member.userId !== clause.userId) return false
+        if (clause.membershipId && member.membershipId !== clause.membershipId)
+          return false
+        return Boolean(clause.userId || clause.membershipId)
+      })
+    )
+      return false
+  }
+  return true
+}
+
 const state = vi.hoisted(() => ({
   tenants: new Map<string, { id: string; organizationId: string }>(),
   projects: [] as ProjectRow[],
@@ -146,15 +173,13 @@ const mocks = vi.hoisted(() => {
           )
         }
       ),
-      findMany: vi.fn(
-        async ({ where }: { where: Record<string, unknown> }) => {
-          return state.repositories.filter((r) => {
-            if (where.tenantId && r.tenantId !== where.tenantId) return false
-            if (where.url && r.url === null) return false
-            return true
-          })
-        }
-      ),
+      findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
+        return state.repositories.filter((r) => {
+          if (where.tenantId && r.tenantId !== where.tenantId) return false
+          if (where.url && r.url === null) return false
+          return true
+        })
+      }),
     },
     project: {
       findFirst: vi.fn(
@@ -216,16 +241,12 @@ const mocks = vi.hoisted(() => {
     },
     projectMember: {
       findFirst: vi.fn(
-        async ({ where }: { where: Record<string, unknown> }) => {
-          return (
-            state.projectMembers.find(
-              (m) =>
-                (!where.tenantId || m.tenantId === where.tenantId) &&
-                (!where.projectId || m.projectId === where.projectId) &&
-                (!where.userId || m.userId === where.userId)
-            ) ?? null
-          )
-        }
+        async ({ where }: { where: Record<string, unknown> }) =>
+          state.projectMembers.find((m) => memberMatches(m, where)) ?? null
+      ),
+      findMany: vi.fn(
+        async ({ where }: { where?: Record<string, unknown> } = {}) =>
+          state.projectMembers.filter((m) => memberMatches(m, where ?? {}))
       ),
     },
     projectTeam: {
@@ -240,50 +261,47 @@ const mocks = vi.hoisted(() => {
       ),
     },
     projectRepository: {
-      findMany: vi.fn(
-        async ({ where }: { where: Record<string, unknown> }) => {
-          return state.projectRepos
-            .filter((link) => {
-              if (where.tenantId && link.tenantId !== where.tenantId)
-                return false
-              if (where.repositoryId) {
-                if (typeof where.repositoryId === 'string') {
-                  if (link.repositoryId !== where.repositoryId) return false
-                } else if (
-                  typeof where.repositoryId === 'object' &&
-                  'in' in (where.repositoryId as Record<string, unknown>)
-                ) {
-                  if (
-                    !(where.repositoryId as { in: string[] }).in.includes(
-                      link.repositoryId
-                    )
+      findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
+        return state.projectRepos
+          .filter((link) => {
+            if (where.tenantId && link.tenantId !== where.tenantId) return false
+            if (where.repositoryId) {
+              if (typeof where.repositoryId === 'string') {
+                if (link.repositoryId !== where.repositoryId) return false
+              } else if (
+                typeof where.repositoryId === 'object' &&
+                'in' in (where.repositoryId as Record<string, unknown>)
+              ) {
+                if (
+                  !(where.repositoryId as { in: string[] }).in.includes(
+                    link.repositoryId
                   )
-                    return false
-                }
+                )
+                  return false
               }
-              if (where.projectId) {
-                if (typeof where.projectId === 'string') {
-                  if (link.projectId !== where.projectId) return false
-                } else if (
-                  typeof where.projectId === 'object' &&
-                  'in' in (where.projectId as Record<string, unknown>)
-                ) {
-                  if (
-                    !(where.projectId as { in: string[] }).in.includes(
-                      link.projectId
-                    )
+            }
+            if (where.projectId) {
+              if (typeof where.projectId === 'string') {
+                if (link.projectId !== where.projectId) return false
+              } else if (
+                typeof where.projectId === 'object' &&
+                'in' in (where.projectId as Record<string, unknown>)
+              ) {
+                if (
+                  !(where.projectId as { in: string[] }).in.includes(
+                    link.projectId
                   )
-                    return false
-                }
+                )
+                  return false
               }
-              return true
-            })
-            .map((link) => ({
-              ...link,
-              project: state.projects.find((p) => p.id === link.projectId)!,
-            }))
-        }
-      ),
+            }
+            return true
+          })
+          .map((link) => ({
+            ...link,
+            project: state.projects.find((p) => p.id === link.projectId)!,
+          }))
+      }),
       findFirst: vi.fn(
         async ({ where }: { where: Record<string, unknown> }) => {
           return (
@@ -306,7 +324,8 @@ const mocks = vi.hoisted(() => {
               (s) =>
                 (!where.id || s.id === where.id) &&
                 (!where.tenantId || s.tenantId === where.tenantId) &&
-                (!where.repositoryId || s.repositoryId === where.repositoryId) &&
+                (!where.repositoryId ||
+                  s.repositoryId === where.repositoryId) &&
                 (!where.path || s.path === where.path) &&
                 (!where.recordType || s.recordType === where.recordType) &&
                 (!where.recordId || s.recordId === where.recordId)
@@ -317,8 +336,7 @@ const mocks = vi.hoisted(() => {
       findUnique: vi.fn(
         async ({ where }: { where: Record<string, unknown> }) => {
           const comp = where.tenantId_repositoryId_path as
-            | { tenantId: string; repositoryId: string; path: string }
-            | undefined
+            { tenantId: string; repositoryId: string; path: string } | undefined
           if (comp) {
             return (
               state.sources.find(
@@ -437,22 +455,19 @@ const mocks = vi.hoisted(() => {
           )
         }
       ),
-      findMany: vi.fn(
-        async ({ where }: { where: Record<string, unknown> }) => {
-          return state.decisions.filter((d) => {
-            if (where.tenantId && d.tenantId !== where.tenantId) return false
-            if (
-              where.id &&
-              typeof where.id === 'object' &&
-              'in' in (where.id as Record<string, unknown>)
-            ) {
-              if (!(where.id as { in: string[] }).in.includes(d.id))
-                return false
-            }
-            return true
-          })
-        }
-      ),
+      findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
+        return state.decisions.filter((d) => {
+          if (where.tenantId && d.tenantId !== where.tenantId) return false
+          if (
+            where.id &&
+            typeof where.id === 'object' &&
+            'in' in (where.id as Record<string, unknown>)
+          ) {
+            if (!(where.id as { in: string[] }).in.includes(d.id)) return false
+          }
+          return true
+        })
+      }),
       aggregate: vi.fn(
         async ({ where }: { where: Record<string, unknown> }) => {
           const nums = state.decisions
@@ -520,7 +535,10 @@ const mocks = vi.hoisted(() => {
             state.terms.find((t) => {
               if (where.id && t.id !== where.id) return false
               if (where.tenantId && t.tenantId !== where.tenantId) return false
-              if (where.projectId !== undefined && t.projectId !== where.projectId)
+              if (
+                where.projectId !== undefined &&
+                t.projectId !== where.projectId
+              )
                 return false
               if (where.context !== undefined && t.context !== where.context)
                 return false
@@ -533,14 +551,16 @@ const mocks = vi.hoisted(() => {
                   'equals' in (where.term as Record<string, unknown>)
                 ) {
                   const target = (where.term as { equals: string }).equals
-                  if (t.term.toLowerCase() !== target.toLowerCase()) return false
+                  if (t.term.toLowerCase() !== target.toLowerCase())
+                    return false
                 }
               }
               return true
             }) ?? null
           if (!row) return null
           const source = row.knowledgeSourceId
-            ? (state.sources.find((s) => s.id === row.knowledgeSourceId) ?? null)
+            ? (state.sources.find((s) => s.id === row.knowledgeSourceId) ??
+              null)
             : null
           return {
             ...row,
@@ -550,32 +570,30 @@ const mocks = vi.hoisted(() => {
           }
         }
       ),
-      findMany: vi.fn(
-        async ({ where }: { where: Record<string, unknown> }) => {
-          return state.terms.filter((t) => {
-            if (where.tenantId && t.tenantId !== where.tenantId) return false
+      findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
+        return state.terms.filter((t) => {
+          if (where.tenantId && t.tenantId !== where.tenantId) return false
+          if (
+            where.knowledgeSourceId &&
+            typeof where.knowledgeSourceId === 'string' &&
+            t.knowledgeSourceId !== where.knowledgeSourceId
+          )
+            return false
+          if (
+            where.knowledgeSourceId &&
+            typeof where.knowledgeSourceId === 'object' &&
+            'in' in (where.knowledgeSourceId as Record<string, unknown>)
+          ) {
             if (
-              where.knowledgeSourceId &&
-              typeof where.knowledgeSourceId === 'string' &&
-              t.knowledgeSourceId !== where.knowledgeSourceId
+              !(where.knowledgeSourceId as { in: string[] }).in.includes(
+                t.knowledgeSourceId ?? ''
+              )
             )
               return false
-            if (
-              where.knowledgeSourceId &&
-              typeof where.knowledgeSourceId === 'object' &&
-              'in' in (where.knowledgeSourceId as Record<string, unknown>)
-            ) {
-              if (
-                !(where.knowledgeSourceId as { in: string[] }).in.includes(
-                  t.knowledgeSourceId ?? ''
-                )
-              )
-                return false
-            }
-            return true
-          })
-        }
-      ),
+          }
+          return true
+        })
+      }),
       create: vi.fn(async ({ data }: { data: GlossaryTermRow }) => {
         if (
           state.terms.some(
@@ -605,9 +623,8 @@ const mocks = vi.hoisted(() => {
         }
       ),
       updateMany: vi.fn(async () => ({ count: 1 })),
-      findUniqueOrThrow: vi.fn(
-        async ({ where }: { where: { id: string } }) =>
-          state.terms.find((t) => t.id === where.id)!
+      findUniqueOrThrow: vi.fn(async ({ where }: { where: { id: string } }) =>
+        state.terms.find((t) => t.id === where.id)!
       ),
     },
     glossaryTermRevision: {
@@ -643,7 +660,9 @@ vi.mock('../module-state/index.js', () => ({
   effectiveModules: mocks.effectiveModules,
 }))
 vi.mock('../tenants/index.js', () => ({
-  resolveTenant: vi.fn(async (orgId: string) => state.tenants.get(orgId) ?? null),
+  resolveTenant: vi.fn(
+    async (orgId: string) => state.tenants.get(orgId) ?? null
+  ),
 }))
 vi.mock('../projects/index.js', () => ({
   resolveProject: vi.fn(async (tenantId: string, ref: string) => {
@@ -766,7 +785,9 @@ function buildApp() {
   return app
 }
 
-function makeDecision(overrides: Partial<DecisionRow> & { id: string }): DecisionRow {
+function makeDecision(
+  overrides: Partial<DecisionRow> & { id: string }
+): DecisionRow {
   return {
     tenantId: TEN_A,
     projectId: PRJ_1,
@@ -842,6 +863,14 @@ function makeTerm(
 
 beforeEach(() => {
   vi.clearAllMocks()
+  completeProjectAccessPrisma(mocks.prisma, {
+    organizationForTenant: (tenantId) => {
+      for (const tenant of state.tenants.values()) {
+        if (tenant.id === tenantId) return tenant.organizationId
+      }
+      return null
+    },
+  })
   state.tenants.clear()
   state.projects = []
   state.projectMembers = []
@@ -1910,9 +1939,9 @@ describe('Phase 4 security route tests', () => {
         ],
       })
     expect(agentParsedOnly.status).toBe(403)
-    expect(
-      state.decisions.find((d) => d.id === personDecision.id)?.title
-    ).toBe('Owner native decision')
+    expect(state.decisions.find((d) => d.id === personDecision.id)?.title).toBe(
+      'Owner native decision'
+    )
 
     // 5b. Sync referencing a KnowledgeSource bound to a native person-owned Decision cannot take it over
     const takeoverAdr = `---\nid: ${badBoundSource.id}\n---\n# Taken over\n\nOverwritten by sync.\n`
@@ -1957,9 +1986,9 @@ describe('Phase 4 security route tests', () => {
     expect(forgedDecIdRes.status).toBe(200)
     expect(forgedDecIdRes.body.data.summary.errors).toBe(1)
     expect(forgedDecIdRes.body.data.summary.created).toBe(0)
-    expect(
-      state.decisions.find((d) => d.id === personDecision.id)?.title
-    ).toBe('Owner native decision')
+    expect(state.decisions.find((d) => d.id === personDecision.id)?.title).toBe(
+      'Owner native decision'
+    )
 
     // 5d. PUT /knowledge-sources cannot bind a native person-owned Decision
     const bindNativeViaPut = await request(app)
@@ -2017,9 +2046,9 @@ describe('Phase 4 security route tests', () => {
     expect(
       state.decisions.find((d) => d.id === legitGitDecision.id)?.title
     ).toBe('Legit Git ADR')
-    expect(
-      state.sources.find((s) => s.id === legitGitSource.id)?.path
-    ).toBe('.agents/adr/0003-legit.md')
+    expect(state.sources.find((s) => s.id === legitGitSource.id)?.path).toBe(
+      '.agents/adr/0003-legit.md'
+    )
   })
 
   it('6. Partial file list: never marks unrelated sources missing (neither in same project without complete:true nor across other projects/shared even with complete:true)', async () => {

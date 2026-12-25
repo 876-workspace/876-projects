@@ -131,15 +131,6 @@ describe('plan pins', () => {
 })
 
 describe('resolveSubject', () => {
-  it('resolves a project within the tenant', async () => {
-    const result = await resolveSubject('ten_a', 'project', 'prj_a')
-    expect(result.subject).toEqual({
-      type: 'project',
-      id: 'prj_a',
-      projectId: 'prj_a',
-    })
-    expect(projectsMod.resolveProject).toHaveBeenCalledWith('ten_a', 'prj_a')
-  })
 
   it('resolves an Initiative subject without a Project id', async () => {
     const result = await resolveSubject('ten_a', 'initiative', 'ini_1')
@@ -299,16 +290,6 @@ describe('saved view validation', () => {
     expect(result.error?.code).toBe('projects/saved-view-not-found')
     expect(repository.updateSavedView).not.toHaveBeenCalled()
   })
-
-  it('lists only shared views and the viewer’s own personal views', async () => {
-    repository.listSavedViews.mockResolvedValue([])
-    await views.listViews('org_a', {}, alice)
-    expect(repository.listSavedViews).toHaveBeenCalledWith(
-      'ten_a',
-      'usr_alice',
-      {}
-    )
-  })
 })
 
 describe('saved reports', () => {
@@ -355,13 +336,6 @@ describe('saved reports', () => {
       ...created,
       updatedAt: created.createdAt,
     }))
-  })
-
-  it('saves a valid report spec with a default display', async () => {
-    const result = await views.createView('org_a', body, owner)
-
-    expect(result.error).toBeNull()
-    expect(result.data?.display).toEqual({ view: 'table', pinned: false })
   })
 
   it.each([

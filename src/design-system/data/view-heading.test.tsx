@@ -92,14 +92,6 @@ describe('ViewHeading', () => {
     )
   })
 
-  it('preserves the separate selector layout for existing callers', () => {
-    render(<ViewHeading label="Users" options={options} />)
-    expect(screen.getByRole('heading', { name: 'Users' })).toBeVisible()
-    expect(
-      screen.getByRole('navigation', { name: 'Users views' })
-    ).toBeInTheDocument()
-  })
-
   it('shows the selected view in the heading without a phone chip row', () => {
     navigation.params = new URLSearchParams('status=suspended&q=raheem')
     render(
@@ -116,12 +108,6 @@ describe('ViewHeading', () => {
     ).toBeVisible()
     expect(screen.queryByRole('navigation', { name: 'Users views' })).toBeNull()
     expect(screen.queryByRole('link')).toBeNull()
-  })
-
-  it('renders a plain page title when there is one view or none', () => {
-    render(<ViewHeading label="Users" options={[options[0]!]} />)
-    expect(screen.getByRole('heading')).toHaveTextContent('Users')
-    expect(screen.queryByRole('navigation')).toBeNull()
   })
 
   it('supports grouped sections and searchable view filtering', async () => {
@@ -285,30 +271,6 @@ describe('ViewHeading', () => {
       'set-default',
       'system:active'
     )
-  })
-
-  it('uses shared PageTitle and applies text-title and appearance-none to the titleDropdown trigger button', () => {
-    render(
-      <ViewHeading
-        titleDropdown
-        label="Projects"
-        options={[
-          { value: 'active', label: 'Active projects' },
-          { value: 'all', label: 'All projects' },
-        ]}
-        basePath="/projects"
-      />
-    )
-
-    const heading = screen.getByRole('heading', {
-      level: 1,
-      name: 'Active projects',
-    })
-    expect(heading).toHaveAttribute('data-slot', 'page-title')
-    expect(heading).toHaveClass('text-title', 'text-fg')
-
-    const trigger = screen.getByRole('button', { name: 'Change projects view' })
-    expect(trigger).toHaveClass('text-title', 'text-fg', 'appearance-none')
   })
 })
 

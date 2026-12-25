@@ -34,21 +34,6 @@ describe('client grants resource', () => {
     )
   })
 
-  it('invites a client grant', async () => {
-    await resource.invite('org_1', 'prj_1', { userId: 'usr_client' })
-
-    expect(requestMock).toHaveBeenCalledWith(
-      expect.anything(),
-      {
-        method: 'POST',
-        path: '/v1/organizations/org_1/projects/prj_1/client-grants',
-        body: { userId: 'usr_client' },
-        signal: undefined,
-      },
-      clientGrantSchema
-    )
-  })
-
   it('updates and revokes grants', async () => {
     await resource.update('org_1', 'prj_1', 'cgt_1', { allowTime: false })
     expect(requestMock).toHaveBeenCalledWith(

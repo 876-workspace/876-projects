@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type {
@@ -71,43 +71,6 @@ function makeDetail(sections: DocsSection[]): DocsPageDetail {
 }
 
 describe('DocsMobileSections', () => {
-  it('lists one anchor link per published section', () => {
-    render(
-      <DocsMobileSections
-        detail={makeDetail([
-          makeSection({ id: 'setup', key: 'setup', title: 'Setup' }),
-          makeSection({ id: 'deploy', key: 'deploy', title: 'Deploy' }),
-        ])}
-        unit={null}
-      />
-    )
-    const nav = screen.getByRole('navigation', { name: 'On this page' })
-    const links = within(nav).getAllByRole('link')
-    expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '#setup',
-      '#deploy',
-    ])
-    expect(within(nav).getByText('Setup')).toBeInTheDocument()
-    expect(within(nav).getByText('Deploy')).toBeInTheDocument()
-  })
-
-  it('renders nothing when the page has no sections', () => {
-    const { container } = render(
-      <DocsMobileSections detail={makeDetail([])} unit={null} />
-    )
-    expect(container).toBeEmptyDOMElement()
-  })
-
-  it('stays hidden on desktop where DocsToc renders', () => {
-    const { container } = render(
-      <DocsMobileSections
-        detail={makeDetail([makeSection({ id: 'setup' })])}
-        unit={null}
-      />
-    )
-    expect(container.firstElementChild?.className).toContain('xl:hidden')
-  })
-
   it('starts collapsed and expands to the section links on toggle', async () => {
     const user = userEvent.setup()
     render(

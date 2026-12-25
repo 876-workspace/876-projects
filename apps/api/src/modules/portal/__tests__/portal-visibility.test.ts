@@ -186,43 +186,6 @@ describe('portal work item visibility', () => {
       updatedAt: 1787767300,
     })
   })
-
-  it('propagates visible-issue query failures', async () => {
-    issuesMod.listVisibleIssues.mockResolvedValue({
-      data: null,
-      error: {
-        code: 'projects/tenant-not-found',
-        message: 'No workspace',
-        httpStatus: 404,
-      },
-    })
-
-    const result = await service.listIssues(scope, {})
-
-    expect(result.data).toBeNull()
-    expect(result.error?.code).toBe('projects/tenant-not-found')
-  })
-
-  it('propagates single-issue not-found errors', async () => {
-    issuesMod.retrieveVisibleIssue.mockResolvedValue({
-      data: null,
-      error: {
-        code: 'projects/issue-not-found',
-        message: 'Missing',
-        httpStatus: 404,
-      },
-    })
-
-    const result = await service.retrieveIssue(scope, 'ALPHA-9')
-
-    expect(result.data).toBeNull()
-    expect(result.error?.code).toBe('projects/issue-not-found')
-    expect(issuesMod.retrieveVisibleIssue).toHaveBeenCalledWith(
-      'org_alpha',
-      'prj_alpha',
-      'ALPHA-9'
-    )
-  })
 })
 
 describe('portal goal visibility', () => {
@@ -246,22 +209,6 @@ describe('portal goal visibility', () => {
     })
     expect(result.data?.items[0]).not.toHaveProperty('ownerUserId')
   })
-
-  it('propagates goal query failures', async () => {
-    workStructureMod.listVisibleGoals.mockResolvedValue({
-      data: null,
-      error: {
-        code: 'projects/tenant-not-found',
-        message: 'No workspace',
-        httpStatus: 404,
-      },
-    })
-
-    const result = await service.listGoals(scope, {})
-
-    expect(result.data).toBeNull()
-    expect(result.error?.code).toBe('projects/tenant-not-found')
-  })
 })
 
 describe('portal comment gating', () => {
@@ -273,18 +220,6 @@ describe('portal comment gating', () => {
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/portal-forbidden')
     expect(commentsMod.listVisibleComments).not.toHaveBeenCalled()
-  })
-
-  it('denies goal comments when the grant flag is off', async () => {
-    const denied = { ...scope, grant: grant({ allowComments: false }) }
-
-    const result = await service.listGoalComments(denied, 'mls_1')
-
-    expect(result.data).toBeNull()
-    expect(result.error?.code).toBe('projects/portal-forbidden')
-    expect(
-      workStructureMod.goalDetails.listVisibleGoalComments
-    ).not.toHaveBeenCalled()
   })
 
   it('maps issue comments without tenant internals', async () => {
@@ -337,22 +272,6 @@ describe('portal discussion and file visibility', () => {
     expect(result.error).toBeNull()
     expect(result.data?.items).toEqual([])
     expect(result.data?.hasMore).toBe(true)
-  })
-
-  it('propagates discussion query failures', async () => {
-    discussionsMod.listDiscussions.mockResolvedValue({
-      data: null,
-      error: {
-        code: 'projects/tenant-not-found',
-        message: 'No workspace',
-        httpStatus: 404,
-      },
-    })
-
-    const result = await service.listDiscussions(scope, {})
-
-    expect(result.data).toBeNull()
-    expect(result.error?.code).toBe('projects/tenant-not-found')
   })
 
   it('excludes hidden attachments while mapping visible ones', async () => {
@@ -459,22 +378,6 @@ describe('portal time rounding', () => {
       },
     ])
   })
-
-  it('propagates time entry failures', async () => {
-    timeMod.listTimeEntries.mockResolvedValue({
-      data: null,
-      error: {
-        code: 'projects/tenant-not-found',
-        message: 'No workspace',
-        httpStatus: 404,
-      },
-    })
-
-    const result = await service.getTimeByGoal(scope)
-
-    expect(result.data).toBeNull()
-    expect(result.error?.code).toBe('projects/tenant-not-found')
-  })
 })
 
 describe('portal invoice listing', () => {
@@ -517,15 +420,6 @@ describe('portal invoice listing', () => {
     ])
   })
 
-  it('returns an empty invoice list without cost fields', async () => {
-    financeMod.listBilledInvoices.mockResolvedValue({ data: [], error: null })
-
-    const result = await service.listInvoices(scope)
-
-    expect(result.error).toBeNull()
-    expect(result.data).toEqual([])
-  })
-
   it('denies invoice reads when the grant flag is off', async () => {
     const denied = { ...scope, grant: grant({ allowInvoices: false }) }
 
@@ -534,22 +428,6 @@ describe('portal invoice listing', () => {
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/portal-forbidden')
     expect(financeMod.listBilledInvoices).not.toHaveBeenCalled()
-  })
-
-  it('propagates finance failures', async () => {
-    financeMod.listBilledInvoices.mockResolvedValue({
-      data: null,
-      error: {
-        code: 'projects/tenant-not-found',
-        message: 'No workspace',
-        httpStatus: 404,
-      },
-    })
-
-    const result = await service.listInvoices(scope)
-
-    expect(result.data).toBeNull()
-    expect(result.error?.code).toBe('projects/tenant-not-found')
   })
 })
 

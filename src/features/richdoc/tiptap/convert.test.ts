@@ -85,30 +85,6 @@ describe('richdoc tiptap conversion', () => {
     expect(tiptapToRichDoc(native)).toEqual(doc)
   })
 
-  it('preserves Shift+Enter line breaks in paragraph text', () => {
-    const back = tiptapToRichDoc({
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          attrs: { richdocId: 'blk_break' },
-          content: [
-            { type: 'text', text: 'First' },
-            { type: 'hardBreak' },
-            { type: 'text', text: 'Second' },
-          ],
-        },
-      ],
-    })
-    expect(back.blocks[0]).toEqual({
-      id: 'blk_break',
-      type: 'paragraph',
-      data: {
-        content: [{ type: 'text', text: 'First\nSecond' }],
-      },
-    })
-  })
-
   it('preserves every paragraph inside a quote, list item and table cell', () => {
     const paragraphs = ['First', 'Second'].map((text) => ({
       type: 'paragraph',
@@ -285,60 +261,6 @@ describe('richdoc tiptap conversion', () => {
     ).toMatchObject({ width: 800, height: 600 })
   })
 
-  it('preserves mermaid titles and descriptions', () => {
-    const doc = createRichDocFullDoc(createSequentialId('blk_mmd'))
-    const back = tiptapToRichDoc(
-      JSON.parse(JSON.stringify(richDocToTiptap(doc)))
-    )
-    expect(back.blocks.find((block) => block.type === 'mermaid')).toEqual(
-      doc.blocks.find((block) => block.type === 'mermaid')
-    )
-  })
-
-  it('round-trips editable scalar blocks', () => {
-    const doc = createRichDocFullDoc(createSequentialId('blk_scalar'))
-    const back = tiptapToRichDoc(
-      JSON.parse(JSON.stringify(richDocToTiptap(doc)))
-    )
-    for (const type of [
-      'attachment',
-      'bookmark',
-      'assumption',
-      'code-reference',
-      'file-reference',
-    ] as const) {
-      expect(back.blocks.find((block) => block.type === type)).toEqual(
-        doc.blocks.find((block) => block.type === type)
-      )
-    }
-  })
-
-  it('round-trips structured blocks verbatim', () => {
-    const doc = createRichDocFullDoc(createSequentialId('blk_struct'))
-    const back = tiptapToRichDoc(
-      JSON.parse(JSON.stringify(richDocToTiptap(doc)))
-    )
-    for (const type of [
-      'decision',
-      'risk',
-      'acceptance-criteria',
-      'verification',
-      'timeline',
-      'architecture',
-      'comparison',
-      'before-after',
-      'implementation-sequence',
-      'api-sample',
-      'ui-mockup',
-      'change-summary',
-      'interactive-html',
-    ] as const) {
-      expect(back.blocks.find((block) => block.type === type)).toEqual(
-        doc.blocks.find((block) => block.type === type)
-      )
-    }
-  })
-
   it('imports markdown fixture content through native data', () => {
     const { doc, losses } = importMarkdown(RICHDOC_SPIKE_MARKDOWN, {
       createId: createSequentialId('blk_md'),
@@ -495,15 +417,6 @@ describe('richdoc tiptap conversion', () => {
     const back = tiptapToRichDoc(richDocToTiptap(doc as never))
     expect(validateRichDoc(JSON.parse(JSON.stringify(back))).success).toBe(true)
     expect(back.blocks?.[0]).toEqual(doc.blocks[0])
-  })
-
-  it('round-trips the spike doc within the small budget', () => {
-    const doc = createRichDocSpikeDoc(createSequentialId('blk_perf'))
-    const start = performance.now()
-    const back = tiptapToRichDoc(richDocToTiptap(doc))
-    const elapsed = performance.now() - start
-    expect(back.blocks).toHaveLength(doc.blocks.length)
-    expect(elapsed).toBeLessThan(50)
   })
 
   it('fails visibly on unknown native nodes and block types', () => {

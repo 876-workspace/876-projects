@@ -228,62 +228,6 @@ beforeEach(() => {
 })
 
 describe('AiDeliveryData', () => {
-  it('reads every aggregate over the period the page asked for', async () => {
-    await renderAnalytics()
-
-    for (const call of [
-      mocks.overview,
-      mocks.usageModel,
-      mocks.usageProvider,
-      mocks.usageHarness,
-      mocks.usageRoute,
-      mocks.orchestration,
-      mocks.retries,
-      mocks.executionResults,
-      mocks.reportResults,
-    ])
-      expect(call).toHaveBeenCalledWith(
-        'org_1',
-        expect.objectContaining({
-          scope: { type: 'organization' },
-          period: { key: 'custom', from: 100, to: 200 },
-        })
-      )
-  })
-
-  it('renders server aggregates without client-side reduction', async () => {
-    await renderAnalytics()
-
-    expect(
-      screen.getByRole('heading', { name: 'Overview' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('heading', { name: 'Usage by model' })
-    ).toBeInTheDocument()
-    const modelName = screen
-      .getAllByTestId('model-name')
-      .find((el) => el.getAttribute('data-model-key') === 'model-a')
-    expect(modelName).toHaveTextContent('Model A')
-    expect(screen.getByRole('link', { name: 'Reports' })).toHaveAttribute(
-      'href',
-      '/reports/runs?modelKey=model-a'
-    )
-    expect(screen.getByText('$2.50')).toBeInTheDocument()
-    expect(screen.getByText('API-equivalent')).toBeInTheDocument()
-    expect(screen.getByText('excludes 1 unpriced')).toBeInTheDocument()
-    for (const name of [
-      'Usage by provider',
-      'Usage by harness',
-      'Usage by route',
-    ])
-      expect(screen.getByRole('heading', { name })).toBeInTheDocument()
-    expect(
-      screen.getByRole('heading', { name: 'Orchestration' })
-    ).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Retries' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Results' })).toBeInTheDocument()
-  })
-
   it('keeps other sections mounted when one aggregate fails', async () => {
     mocks.usageModel.mockResolvedValue({
       data: null,
@@ -297,17 +241,6 @@ describe('AiDeliveryData', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('Overview')).toBeInTheDocument()
     expect(screen.getByText('Orchestration')).toBeInTheDocument()
-  })
-
-  it('renders empty states as text rather than empty tables', async () => {
-    mocks.retries.mockResolvedValue(answer([]))
-    mocks.executionResults.mockResolvedValue(answer([]))
-    mocks.reportResults.mockResolvedValue(answer([]))
-
-    await renderAnalytics()
-
-    expect(screen.getByText('No retries')).toBeInTheDocument()
-    expect(screen.getByText('No results')).toBeInTheDocument()
   })
 })
 

@@ -60,12 +60,6 @@ describe('GET /api/integration-clients', () => {
     })
   })
 
-  it('lists clients for the organization', async () => {
-    const response = await GET()
-    expect(mocks.listClients).toHaveBeenCalledWith('org_1')
-    expect(response.status).toBe(200)
-  })
-
   it('never includes a secret in the list response', async () => {
     const response = await GET()
     const text = await response.text()

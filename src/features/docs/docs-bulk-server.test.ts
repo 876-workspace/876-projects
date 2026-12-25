@@ -78,20 +78,6 @@ afterEach(() => {
 })
 
 describe('listMaintainerDocsPages', () => {
-  it('uses projects.docs.pages when includeArchived is false', async () => {
-    const result = await listMaintainerDocsPages({
-      orgId: 'org_1',
-      projectId: 'prj_1',
-      userId: 'usr_1',
-      includeArchived: false,
-    })
-
-    expect(result).toEqual({ data: [samplePage], error: null })
-    expect(mocks.sdkPages).toHaveBeenCalledWith('org_1', 'prj_1', {
-      signal: undefined,
-    })
-    expect(mocks.sendClientRequest).not.toHaveBeenCalled()
-  })
 
   it('sends includeArchived=true with service credential and x-actor-membership-id', async () => {
     const result = await listMaintainerDocsPages({

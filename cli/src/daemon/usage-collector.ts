@@ -3,28 +3,27 @@ import { mkdir, mkdtemp, open, rm, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { sanitizeActivityText } from '@876/projects/agent-activity'
-import { daemonPaths } from '@876/projects/agent-daemon'
+import { computeAccountRef, daemonPaths } from '@876/projects/agent-daemon'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import type { LimitConfidence } from '@876/projects/usage-ledger'
 
 import type { HostEnvironment } from '../env.js'
 import { readLatestCodexRolloutPlan } from './account-profile.js'
-import {
-  createBucketMap,
-  type BucketMap,
-} from './buckets.js'
+import { readGrokIdentity, rememberGrokIdentity } from './account-state.js'
+import { type BucketMap } from './buckets.js'
+import { expandConfigLocation, grokAuthStamp } from './accounts.js'
+import { readMachineCredential } from './machine-monitor.js'
 import type { DetectedPlan } from './plan-label.js'
 import { parseQuotaReset } from './quota.js'
 import { parseHarnessEnd } from './quota-parsers.js'
+import { normalizeLedgerRow, type LedgerRow } from './usage-ledger.js'
 import {
-  normalizeLedgerRow,
-  type LedgerRow,
-} from './usage-ledger.js'
-import {
+  grokPrincipalId,
   readAgyTier,
   readAgyUsage,
   readClaudeUsage,
   readCodexRollout,
+  readGrokBilling,
   readOptionalAccountUsage,
   readVercelGatewayUsageWithLabel,
   type T3UsageWindowSource,
@@ -39,7 +38,13 @@ export type RunResult = {
 }
 export type RunCommand = (
   command: string[],
-  options: { env: Record<string, string>; timeoutMs: number; stdin?: string; signal?: AbortSignal; cwd?: string }
+  options: {
+    env: Record<string, string>
+    timeoutMs: number
+    stdin?: string
+    signal?: AbortSignal
+    cwd?: string
+  }
 ) => Promise<RunResult>
 
 type CommandOptions = Parameters<RunCommand>[1]
@@ -47,7 +52,12 @@ type CommandOptions = Parameters<RunCommand>[1]
 async function readTail(file: FileHandle, limit: number): Promise<string> {
   const { size } = await file.stat()
   const buffer = Buffer.alloc(Math.min(size, limit))
-  const { bytesRead } = await file.read(buffer, 0, buffer.length, size - buffer.length)
+  const { bytesRead } = await file.read(
+    buffer,
+    0,
+    buffer.length,
+    size - buffer.length
+  )
   return buffer.toString('utf8', 0, bytesRead)
 }
 
@@ -55,7 +65,7 @@ async function runStatusCommand(
   host: HostEnvironment,
   command: string[],
   { signal, timeoutMs, cwd }: CommandOptions,
-  env: NodeJS.ProcessEnv,
+  env: NodeJS.ProcessEnv
 ): Promise<RunResult> {
   const runtime = daemonPaths(host.homeDir, process.env).dir
   await mkdir(runtime, { recursive: true, mode: 0o700 })
@@ -74,7 +84,10 @@ async function runStatusCommand(
         if (!stop.aborted) {
           exitCode = await new Promise<number | null>((resolve) => {
             const child = spawn(command[0]!, command.slice(1), {
-              env, signal: stop, killSignal: 'SIGKILL', cwd,
+              env,
+              signal: stop,
+              killSignal: 'SIGKILL',
+              cwd,
               stdio: ['ignore', stdout.fd, stderr.fd],
             })
             child.on('error', (error) => {
@@ -85,7 +98,8 @@ async function runStatusCommand(
           })
         }
         return {
-          exitCode, timedOut: stop.aborted,
+          exitCode,
+          timedOut: stop.aborted,
           ...(spawnError ? { spawnError } : {}),
           stdout: await readTail(stdout, 200_000),
           stderr: await readTail(stderr, 20_000),
@@ -102,11 +116,16 @@ async function runStatusCommand(
 }
 
 /** The whole environment a reader command runs with. */
-export function runnerEnvironment(host: HostEnvironment, env: Record<string, string>): NodeJS.ProcessEnv {
+export function runnerEnvironment(
+  host: HostEnvironment,
+  env: Record<string, string>
+): NodeJS.ProcessEnv {
   const path = [
     ...host.pathDirs,
     ...(process.env.PATH?.split(host.pathSeparator) ?? []),
-  ].filter(Boolean).join(host.pathSeparator)
+  ]
+    .filter(Boolean)
+    .join(host.pathSeparator)
   const baseEnv = { ...process.env }
   delete baseEnv.CLAUDECODE
   delete baseEnv.CLAUDE_CODE_ENTRYPOINT
@@ -125,9 +144,22 @@ export function spawnRunner(host: HostEnvironment): RunCommand {
       let stderr = ''
       let settled = false
       let timedOut = false
-      const requests = stdin.trim().split('\n')
+      const requests = stdin
+        .trim()
+        .split('\n')
+        .filter((line) => line.length > 0)
+      const pending = new Set<number>()
+      for (const line of requests) {
+        try {
+          const message = JSON.parse(line) as { id?: unknown }
+          if (typeof message.id === 'number') pending.add(message.id)
+        } catch {
+          // A notification has no id and is still written.
+        }
+      }
       let protocolBuffer = ''
       let rpcAnswered = false
+      let sentRest = requests.length <= 1
       let child: ReturnType<typeof spawn>
       let killTimer: ReturnType<typeof setTimeout> | undefined
       const done = (exitCode: number | null) => {
@@ -138,13 +170,34 @@ export function spawnRunner(host: HostEnvironment): RunCommand {
         signal?.removeEventListener('abort', kill)
         resolve({ exitCode, stdout, stderr, timedOut })
       }
-      const kill = () => {
-        if (!rpcAnswered) timedOut = true
+      const signalChild = (sig: NodeJS.Signals) => {
+        const pid = child.pid
+        if (pid && process.platform !== 'win32') {
+          try {
+            process.kill(-pid, sig)
+            return
+          } catch {
+            // The child is not a process-group leader.
+          }
+        }
         try {
-          child.kill('SIGKILL')
+          child.kill(sig)
         } catch {
           // already gone
         }
+      }
+      const kill = () => {
+        if (!rpcAnswered) timedOut = true
+        signalChild('SIGKILL')
+      }
+      const finish = () => {
+        if (rpcAnswered) return
+        rpcAnswered = true
+        clearTimeout(timer)
+        child.stdin?.end()
+        signalChild('SIGTERM')
+        killTimer = setTimeout(kill, 1000)
+        killTimer.unref?.()
       }
       const timer = setTimeout(kill, timeoutMs)
       timer.unref?.()
@@ -156,6 +209,8 @@ export function spawnRunner(host: HostEnvironment): RunCommand {
       try {
         child = spawn(command[0]!, command.slice(1), {
           env: childEnv,
+          // A new process group so the tool and anything it starts are stopped together.
+          detached: process.platform !== 'win32',
           stdio: ['pipe', 'pipe', 'pipe'],
         })
         child.stdin?.on('error', () => {})
@@ -171,17 +226,15 @@ export function spawnRunner(host: HostEnvironment): RunCommand {
         protocolBuffer = lines.pop() ?? ''
         for (const line of lines) {
           try {
-            const event = JSON.parse(line)
-            if (event.id === 1 && event.result)
-              child.stdin?.write(requests.slice(1).join('\n') + '\n')
-            if (event.id === 2 && !rpcAnswered) {
-              rpcAnswered = true
-              clearTimeout(timer)
-              child.stdin?.end()
-              child.kill('SIGTERM')
-              killTimer = setTimeout(kill, 1000)
-              killTimer.unref?.()
+            const event = JSON.parse(line) as { id?: unknown; result?: unknown }
+            if (event.id === 1 && !sentRest) {
+              if (event.result && requests.length > 1)
+                child.stdin?.write(requests.slice(1).join('\n') + '\n')
+              sentRest = true
+              if (!event.result) pending.clear()
             }
+            if (typeof event.id === 'number') pending.delete(event.id)
+            if (sentRest && pending.size === 0) finish()
           } catch {
             // An app-server log line is not a protocol response.
           }
@@ -219,7 +272,14 @@ export const binaryOf = (harness: string): string =>
     ?.binaries[0] ?? harness
 
 export type UsageRead =
-  | { status: 'read'; rows: LedgerRow[]; complete?: false; detectedPlan?: DetectedPlan }
+  | {
+      status: 'read'
+      rows: LedgerRow[]
+      complete?: false
+      detectedPlan?: DetectedPlan
+      /** Set when the read learned who is signed in and the rows belong to that account. */
+      accountRef?: string
+    }
   | { status: 'auth-required' | 'unsupported' }
   /** The provider limited the read itself; `retryAt` is the time it gave. */
   | { status: 'rate-limited'; retryAt: number | null; message?: string }
@@ -232,27 +292,38 @@ export const USAGE_ERROR_MESSAGE_MAX = 200
  * machine, past 15 s under heavy load.
  */
 const READER_TIMEOUT_MS: Record<string, number> = {
-  agy: 15_000, claude: 45_000, codex: 20_000, openrouter: 10_000,
+  agy: 15_000,
+  claude: 45_000,
+  codex: 20_000,
+  grok: 20_000,
+  openrouter: 10_000,
 }
-export const readerTimeoutMs = (harness: string): number => READER_TIMEOUT_MS[harness] ?? 15_000
+export const readerTimeoutMs = (harness: string): number =>
+  READER_TIMEOUT_MS[harness] ?? 15_000
 
 /** Why a reader command gave no usage: timed out, its exit code, unreadable output or a spawn error. */
 export function readerFailureCause(result: RunResult): string {
   if (result.spawnError) return 'spawn error'
   if (result.timedOut) return 'timed out'
   if (result.exitCode === null) return 'spawn error'
-  return result.exitCode === 0 ? 'no rows parsed' : `exit code ${result.exitCode}`
+  return result.exitCode === 0
+    ? 'no rows parsed'
+    : `exit code ${result.exitCode}`
 }
 
 /** What a failed reader said, as one line without URLs or secrets; null when it said nothing. */
 export function usageErrorMessage(...texts: string[]): string | null {
-  const lines = texts.join('\n')
+  const lines = texts
+    .join('\n')
     .replace(/\u001b\[[0-9;]*[a-zA-Z]/g, '')
     .replace(/https?:\/\/\S+/gi, '[url]')
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean)
-  return sanitizeActivityText(lines.slice(0, 3).join(' '), USAGE_ERROR_MESSAGE_MAX)
+  return sanitizeActivityText(
+    lines.slice(0, 3).join(' '),
+    USAGE_ERROR_MESSAGE_MAX
+  )
 }
 
 const READ_LIMITED_RE =
@@ -262,7 +333,8 @@ const QUOTA_SPENT_RE = /quota|usage[ _-]limit|hit your|RESOURCE_EXHAUSTED/i
 
 /** When a `Retry-After` value or a rate-limit message says to read again. */
 function readRetryAt(text: string, now: number): number | null {
-  const seconds = /^\s*(\d+)\s*$/.exec(text) ??
+  const seconds =
+    /^\s*(\d+)\s*$/.exec(text) ??
     /retry-after["']?\s*[:=]\s*["']?(\d+)\b/i.exec(text)
   if (seconds) return now + Number(seconds[1])
   const date = Date.parse(text)
@@ -275,9 +347,12 @@ const read = (rows: LedgerRow[], detectedPlan?: DetectedPlan): UsageRead => ({
   rows,
   ...(detectedPlan ? { detectedPlan } : {}),
 })
-const failed = (message?: string | null): UsageRead =>
-  ({ status: 'failed', ...(message ? { message } : {}) })
-const timedOutMessage = (timeoutMs: number) => `The reader did not finish within ${Math.round(timeoutMs / 1000)}s`
+const failed = (message?: string | null): UsageRead => ({
+  status: 'failed',
+  ...(message ? { message } : {}),
+})
+const timedOutMessage = (timeoutMs: number) =>
+  `The reader did not finish within ${Math.round(timeoutMs / 1000)}s`
 
 /** Reads the provider's quota view using a status command or RPC. */
 export async function readHarnessUsage(
@@ -309,33 +384,51 @@ export async function readHarnessUsage(
       exitCode: result.exitCode,
       signal: null,
       tail: `${result.stdout}\n${result.stderr}`,
-      launch: { harness: subject.harness, account: label, model: subject.model },
+      launch: {
+        harness: subject.harness,
+        account: label,
+        model: subject.model,
+      },
       now: deps.now,
       buckets: deps.buckets,
     })
     if (parsed.class === 'auth') return { status: 'auth-required' }
     const output = `${result.stdout}\n${result.stderr}`
-    const message = usageErrorMessage(result.stderr, result.stdout) ??
-      (result.exitCode === null ? undefined : `The reader exited with code ${result.exitCode}`)
+    const message =
+      usageErrorMessage(result.stderr, result.stdout) ??
+      (result.exitCode === null
+        ? undefined
+        : `The reader exited with code ${result.exitCode}`)
     if (READ_LIMITED_RE.test(output) && !QUOTA_SPENT_RE.test(output))
-      return { status: 'rate-limited', retryAt: readRetryAt(output, deps.now), ...(message ? { message } : {}) }
-    if (parsed.class !== 'quota') return failed(message ?? 'The reader returned no usage')
-    return { status: 'failed', ...(message ? { message } : {}), rows: [
-      normalizeLedgerRow({
-        harnessKey: subject.harness,
-        accountRef: subject.accountRef,
-        bucket: parsed.bucket!,
-        windowKind: parsed.windowInferred ? 'unknown' : parsed.windowKind ?? 'unknown',
-        windowMinutes: null,
-        scopeModel: null,
-        state: 'exhausted',
-        provenance: 'error',
-        confidence,
-        usedPercent: null,
-        resetsAt: parsed.resetsAt ?? null,
-        observedAt: deps.now,
-      }),
-    ] }
+      return {
+        status: 'rate-limited',
+        retryAt: readRetryAt(output, deps.now),
+        ...(message ? { message } : {}),
+      }
+    if (parsed.class !== 'quota')
+      return failed(message ?? 'The reader returned no usage')
+    return {
+      status: 'failed',
+      ...(message ? { message } : {}),
+      rows: [
+        normalizeLedgerRow({
+          harnessKey: subject.harness,
+          accountRef: subject.accountRef,
+          bucket: parsed.bucket!,
+          windowKind: parsed.windowInferred
+            ? 'unknown'
+            : (parsed.windowKind ?? 'unknown'),
+          windowMinutes: null,
+          scopeModel: null,
+          state: 'exhausted',
+          provenance: 'error',
+          confidence,
+          usedPercent: null,
+          resetsAt: parsed.resetsAt ?? null,
+          observedAt: deps.now,
+        }),
+      ],
+    }
   }
   /** A reader that hangs may be waiting at a sign-in prompt, which its output shows. */
   const timedOut = (result: RunResult): UsageRead => {
@@ -353,15 +446,17 @@ export async function readHarnessUsage(
     let limited: { retryAt: number | null } | null = null
     const env = { ...process.env, ...subject.env }
     if (
-      ((subject.harness === 'openrouter' ||
+      (subject.harness === 'openrouter' ||
         subject.usageSource === 'vercel-ai-gateway') &&
-        subject.apiKeyEnv &&
-        !env[subject.apiKeyEnv])
+      subject.apiKeyEnv &&
+      !env[subject.apiKeyEnv]
     )
       return { status: 'auth-required' }
     const fetchWithStatus: typeof fetch = async (url, init) => {
-      const signal = deps.signal && init?.signal
-        ? AbortSignal.any([deps.signal, init.signal]) : deps.signal ?? init?.signal
+      const signal =
+        deps.signal && init?.signal
+          ? AbortSignal.any([deps.signal, init.signal])
+          : (deps.signal ?? init?.signal)
       const response = await fetcher(url, { ...init, signal })
       if (response.status === 401) authRequired = true
       if (response.status === 429) {
@@ -370,19 +465,20 @@ export async function readHarnessUsage(
       }
       return response
     }
-    const gateway = subject.usageSource === 'vercel-ai-gateway'
-      ? await readVercelGatewayUsageWithLabel({
-          machineId: deps.machineId ?? 'local',
-          accountRef: subject.accountRef,
-          harnessKey: subject.harness,
-          confidence,
-          apiKeyEnv: subject.apiKeyEnv!,
-          env,
-          observedAt: deps.now,
-          signal: deps.signal,
-          fetch: fetchWithStatus,
-        })
-      : null
+    const gateway =
+      subject.usageSource === 'vercel-ai-gateway'
+        ? await readVercelGatewayUsageWithLabel({
+            machineId: deps.machineId ?? 'local',
+            accountRef: subject.accountRef,
+            harnessKey: subject.harness,
+            confidence,
+            apiKeyEnv: subject.apiKeyEnv!,
+            env,
+            observedAt: deps.now,
+            signal: deps.signal,
+            fetch: fetchWithStatus,
+          })
+        : null
     const optional = gateway
       ? gateway.rows
       : await readOptionalAccountUsage({
@@ -406,11 +502,12 @@ export async function readHarnessUsage(
     if (!optional.length && !gatewayComplete) {
       if (authRequired) return { status: 'auth-required' }
       const rateLimit = limited as { retryAt: number | null } | null
-      return rateLimit ? { status: 'rate-limited', ...rateLimit } : failed('The usage endpoint returned no readings')
+      return rateLimit
+        ? { status: 'rate-limited', ...rateLimit }
+        : failed('The usage endpoint returned no readings')
     }
     const detectedPlan: DetectedPlan | undefined =
-      subject.usageSource === 'vercel-ai-gateway' &&
-      gateway?.passLabel
+      subject.usageSource === 'vercel-ai-gateway' && gateway?.passLabel
         ? {
             label: gateway.passLabel,
             source: 'vercel-gateway',
@@ -439,9 +536,17 @@ export async function readHarnessUsage(
     if (rows.length) return read(rows, detectedPlan)
     try {
       const groups = JSON.parse(result.stdout).command?.data?.groups
-      if (Array.isArray(groups) && groups.every((group) =>
-        Array.isArray(group.buckets) && group.buckets.every((bucket: { disabled?: boolean }) => bucket.disabled === true)
-      )) return read([], detectedPlan)
+      if (
+        Array.isArray(groups) &&
+        groups.every(
+          (group) =>
+            Array.isArray(group.buckets) &&
+            group.buckets.every(
+              (bucket: { disabled?: boolean }) => bucket.disabled === true
+            )
+        )
+      )
+        return read([], detectedPlan)
     } catch {
       // An unrecognized response cannot clear existing readings.
     }
@@ -457,9 +562,15 @@ export async function readHarnessUsage(
     const rows = readClaudeUsage(result.stdout, ctx)
     if (rows.length) return read(rows)
     // A signed-out claude still exits 0 with a cost summary and no quota.
-    const auth = await deps.run([binaryOf('claude'), 'auth', 'status'], { env: subject.env, timeoutMs, signal: deps.signal })
+    const auth = await deps
+      .run([binaryOf('claude'), 'auth', 'status'], {
+        env: subject.env,
+        timeoutMs,
+        signal: deps.signal,
+      })
       .catch(() => null)
-    if (auth && !auth.timedOut && /"loggedIn"\s*:\s*false/.test(auth.stdout)) return { status: 'auth-required' }
+    if (auth && !auth.timedOut && /"loggedIn"\s*:\s*false/.test(auth.stdout))
+      return { status: 'auth-required' }
     return failure(result)
   }
   if (subject.harness === 'codex') {
@@ -471,11 +582,21 @@ export async function readHarnessUsage(
         env: subject.env,
         timeoutMs,
         signal: deps.signal,
-        stdin: [
-          { id: 1, method: 'initialize', params: { clientInfo: { name: 'eight76-usage', version: '1' }, capabilities: {} } },
-          { method: 'initialized', params: {} },
-          { id: 2, method: 'account/rateLimits/read', params: {} },
-        ].map((event) => JSON.stringify(event)).join('\n') + '\n',
+        stdin:
+          [
+            {
+              id: 1,
+              method: 'initialize',
+              params: {
+                clientInfo: { name: 'eight76-usage', version: '1' },
+                capabilities: {},
+              },
+            },
+            { method: 'initialized', params: {} },
+            { id: 2, method: 'account/rateLimits/read', params: {} },
+          ]
+            .map((event) => JSON.stringify(event))
+            .join('\n') + '\n',
       }
     )
     if (rpc.timedOut) return timedOut(rpc)
@@ -484,36 +605,49 @@ export async function readHarnessUsage(
         const event = JSON.parse(line)
         if (event.id !== 2) continue
         const error = event.error?.message
-        if (typeof error === 'string' && /authentication required|not logged in|unauthori[sz]ed|sign in/i.test(error))
+        if (
+          typeof error === 'string' &&
+          /authentication required|not logged in|unauthori[sz]ed|sign in/i.test(
+            error
+          )
+        )
           return { status: 'auth-required' }
         if (!event.result?.rateLimits) continue
         const limits = event.result.rateLimits
         const rawPlanType = limits.planType ?? limits.plan_type
-        const window = (value: Record<string, unknown> | null) => value && ({
-          used_percent: value.usedPercent,
-          window_minutes: value.windowDurationMins,
-          resets_at: value.resetsAt,
-        })
-        const parsed = readCodexRollout(JSON.stringify({
-          timestamp: new Date(deps.now * 1000).toISOString(),
-          type: 'event_msg',
-          payload: {
-            type: 'token_count',
-            rate_limits: {
-              ...(typeof limits.limitId === 'string' && limits.limitId
-                ? { limit_id: limits.limitId }
-                : {}),
-              ...(typeof rawPlanType === 'string' && rawPlanType
-                ? { plan_type: rawPlanType }
-                : {}),
-              primary: window(limits.primary),
-              secondary: window(limits.secondary),
+        const window = (value: Record<string, unknown> | null) =>
+          value && {
+            used_percent: value.usedPercent,
+            window_minutes: value.windowDurationMins,
+            resets_at: value.resetsAt,
+          }
+        const parsed = readCodexRollout(
+          JSON.stringify({
+            timestamp: new Date(deps.now * 1000).toISOString(),
+            type: 'event_msg',
+            payload: {
+              type: 'token_count',
+              rate_limits: {
+                ...(typeof limits.limitId === 'string' && limits.limitId
+                  ? { limit_id: limits.limitId }
+                  : {}),
+                ...(typeof rawPlanType === 'string' && rawPlanType
+                  ? { plan_type: rawPlanType }
+                  : {}),
+                primary: window(limits.primary),
+                secondary: window(limits.secondary),
+              },
             },
-          },
-        }), {
-          sessionId: 'reader', machineId: deps.machineId ?? 'reader', accountRef: subject.accountRef,
-          fingerprint: 'reader', buckets: deps.buckets, confidence,
-        })
+          }),
+          {
+            sessionId: 'reader',
+            machineId: deps.machineId ?? 'reader',
+            accountRef: subject.accountRef,
+            fingerprint: 'reader',
+            buckets: deps.buckets,
+            confidence,
+          }
+        )
         const codexLabel =
           parsed.planType ??
           (subject.env.CODEX_HOME
@@ -524,7 +658,9 @@ export async function readHarnessUsage(
           : undefined
         if (parsed.limits.length)
           return read(
-            parsed.limits.map(({ observedOnMachineId: _machine, ...row }) => row),
+            parsed.limits.map(
+              ({ observedOnMachineId: _machine, ...row }) => row
+            ),
             detectedPlan
           )
         if (limits.primary === null && limits.secondary === null)
@@ -534,6 +670,94 @@ export async function readHarnessUsage(
       }
     }
     return failure(rpc)
+  }
+  if (subject.harness === 'grok') {
+    // Grok's headless agent answers billing over stdio. Initialize is sent
+    // alone; the runner writes the rest after that answer. No session or prompt.
+    const dir = expandConfigLocation(
+      subject.env.GROK_HOME?.trim() || join(deps.host.homeDir, '.grok'),
+      deps.host.homeDir
+    )
+    const stamp = await grokAuthStamp(dir)
+    const cached = await readGrokIdentity(deps.host.homeDir, dir)
+    const needsIdentity = !cached || !stamp || cached.stamp !== stamp
+    const requests = [
+      {
+        id: 1,
+        method: 'initialize',
+        params: { protocolVersion: 1, clientCapabilities: {} },
+      },
+      { id: 2, method: '_x.ai/billing', params: {} },
+      ...(needsIdentity
+        ? [{ id: 3, method: '_x.ai/auth/info', params: {} }]
+        : []),
+    ]
+    const rpc = await deps.run(
+      [binaryOf('grok'), 'agent', '--no-leader', 'stdio'],
+      {
+        env: subject.env,
+        timeoutMs,
+        signal: deps.signal,
+        stdin: requests.map((event) => JSON.stringify(event)).join('\n') + '\n',
+      }
+    )
+    if (rpc.spawnError) return failed(usageErrorMessage(rpc.spawnError))
+    // Auth answers can carry an email or name. Never pass that output through.
+    if (rpc.timedOut) return failed(timedOutMessage(timeoutMs))
+    const events = new Map<
+      number,
+      { result?: unknown; error?: { message?: unknown } }
+    >()
+    for (const line of rpc.stdout.split('\n')) {
+      try {
+        const event = JSON.parse(line) as {
+          id?: unknown
+          result?: unknown
+          error?: { message?: unknown }
+        }
+        if (typeof event.id === 'number') events.set(event.id, event)
+      } catch {
+        // A notification between answers is not a reading.
+      }
+    }
+    const billing = events.get(2)
+    if (!billing) return failed('The billing read returned no answer')
+    const error =
+      typeof billing.error?.message === 'string' ? billing.error.message : ''
+    if (
+      /not logged in|unauthori[sz]ed|sign in|authentication required|auth required/i.test(
+        error
+      )
+    )
+      return { status: 'auth-required' }
+    if (/method not found|unknown method/i.test(error))
+      return failed('Grok has no billing method')
+    if (billing.error) return failed('The billing read failed')
+    const parsed = readGrokBilling(billing.result, ctx)
+    if (!parsed.ok) return failed(parsed.message)
+    let accountRef = subject.accountRef
+    const principal = grokPrincipalId(events.get(3)?.result)
+    if (principal && stamp) {
+      await rememberGrokIdentity(deps.host.homeDir, dir, principal, stamp)
+      const salt = (await readMachineCredential(deps.host.homeDir))
+        ?.accountRefSalt
+      if (salt)
+        accountRef = computeAccountRef({
+          salt,
+          providerKey: 'xai',
+          identity: principal,
+        })
+    }
+    const row =
+      accountRef === parsed.row.accountRef
+        ? parsed.row
+        : { ...parsed.row, accountRef }
+    return {
+      status: 'read',
+      rows: [row],
+      ...(parsed.plan ? { detectedPlan: parsed.plan } : {}),
+      ...(accountRef !== subject.accountRef ? { accountRef } : {}),
+    }
   }
   return { status: 'unsupported' }
 }

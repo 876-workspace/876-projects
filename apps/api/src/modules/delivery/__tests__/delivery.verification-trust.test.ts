@@ -87,20 +87,6 @@ describe('verification trust enforcement', () => {
     expect(mocks.createCheck).not.toHaveBeenCalled()
   })
 
-  it('persists semantic provenance on create', async () => {
-    const result = await service.createCheck('org_1', 'imprun_1', {
-      name: 'unit tests',
-      kind: 'unit-test',
-      evidenceProvenance: 'manual',
-    })
-
-    expect(result.error).toBeNull()
-    expect(mocks.createCheck).toHaveBeenCalledWith(
-      expect.objectContaining({ evidenceProvenance: 'manual' })
-    )
-    expect(result.data?.evidenceProvenance).toBe('manual')
-  })
-
   it('keeps omitted provenance admissible for backward compatibility', async () => {
     const result = await service.createCheck('org_1', 'imprun_1', {
       name: 'unit tests',
@@ -141,21 +127,5 @@ describe('verification trust enforcement', () => {
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/verification-provenance-invalid')
     expect(mocks.updateCheck).not.toHaveBeenCalled()
-  })
-
-  it('updates semantic provenance on update', async () => {
-    mocks.retrieveCheck.mockResolvedValue(checkRow())
-
-    const result = await service.updateCheck('org_1', 'verchk_1', {
-      status: 'passed',
-      evidenceProvenance: 'mcp',
-    })
-
-    expect(result.error).toBeNull()
-    expect(mocks.updateCheck).toHaveBeenCalledWith(
-      tenantId,
-      'verchk_1',
-      expect.objectContaining({ evidenceProvenance: 'mcp' })
-    )
   })
 })

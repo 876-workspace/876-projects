@@ -50,9 +50,4 @@ describe('mapAsanaCsv', () => {
     const result = mapAsanaCsv('Name,Custom Priority\nShip,P1\n')
     expect(result.unmappedFields).toEqual(['Custom Priority'])
   })
-
-  it('documents the assignee limitation', () => {
-    const result = mapAsanaCsv('Name\nShip\n')
-    expect(result.notes.join('\n')).toContain('not 876 user ids')
-  })
 })

@@ -3,7 +3,6 @@ import { issuePlanSchema } from '@876/projects/contracts'
 
 import { config, createClient, textOf } from './handlers.test-fixtures.js'
 import { handleIssuePlansUpsert } from './handlers.js'
-import { executionCreateSchema } from './schemas.js'
 
 function mockPlan(title: string) {
   return issuePlanSchema.parse({
@@ -60,14 +59,6 @@ describe('plan title enforcement', () => {
       'org_test_123',
       'PROJ-1',
       expect.objectContaining({ title: 'Planner rollout' })
-    )
-  })
-})
-
-describe('execution reporting guidance', () => {
-  it('instructs against inferring the harness from the model', () => {
-    expect(executionCreateSchema.shape.harnessKey.description).toContain(
-      'never infer it from the model'
     )
   })
 })

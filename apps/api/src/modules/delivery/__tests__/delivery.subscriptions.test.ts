@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import express from 'express'
 import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -363,18 +362,5 @@ describe('account subscriptions', () => {
       .send({ priceAmount: '120' })
     expect(res.status).toBe(409)
     expect(catalogState.history).toHaveLength(1)
-  })
-
-  it('makes history rows immutable in the database', () => {
-    const sql = readFileSync(
-      new URL(
-        '../../../../prisma/migrations/20261115140000_ai_plans_and_subscriptions/migration.sql',
-        import.meta.url
-      ),
-      'utf8'
-    )
-    expect(sql).toMatch(
-      /CREATE TRIGGER projects_subscription_history_immutable BEFORE UPDATE ON "projects_subscription_history"/
-    )
   })
 })

@@ -48,6 +48,7 @@ import {
 
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
 import { launchHarnessId } from '../harness.js'
+import { launchModel } from '../model-token.js'
 import {
   buildDelegatedHarnessCommand,
   forwardCodexMcpEnv,
@@ -160,10 +161,7 @@ export async function resolveDelegationApi(
   const credentials = await resolveDaemonCredentials(homeDir)
   if (!credentials) return null
   const { baseUrl, organizationId, userId, credential } = credentials
-  const fetcher = retryRejectedServiceToken(
-    credential,
-    createRetryAfterFetch()
-  )
+  const fetcher = retryRejectedServiceToken(credential, createRetryAfterFetch())
   return {
     baseUrl,
     organizationId,
@@ -474,13 +472,17 @@ export async function startDelegation(
     )
   const brief = loaded.brief
 
+  const namedHarness = execution.harnessKey
+    ? (launchHarnessId(execution.harnessKey) ?? execution.harnessKey)
+    : undefined
+  const namedModel = execution.rawModelIdentifier?.trim() || undefined
   const target: LaunchTarget = {
-    harness: execution.harnessKey
-      ? (launchHarnessId(execution.harnessKey) ?? execution.harnessKey)
-      : undefined,
+    harness: namedHarness,
     account: snapshot?.requestedAccount,
-    model: execution.rawModelIdentifier ?? undefined,
+    model: namedModel,
     effort: execution.rawReasoningEffort ?? undefined,
+    // A named tool with no model starts on the tool's own default.
+    ...(namedHarness && !namedModel ? { omitModelFlag: true } : {}),
   }
   const hasExplicitTarget = Boolean(target.harness || target.model)
   const routing = await projects.agentConfiguration.routing(organizationId)
@@ -626,7 +628,7 @@ export async function startDelegation(
             candidates: candidates.map((candidate) => ({
               key: candidate.name,
               harness: candidate.route.harness,
-              model: candidate.route.model,
+              model: launchModel(candidate.route).record,
               accountRef: candidate.accountRef ?? null,
             })),
           }
@@ -736,6 +738,12 @@ export async function startDelegation(
   }
   const guardPrompt = (rawPrompt: string): string =>
     guardWorkerPrompt(rawPrompt, allowedFeatures, warnings)
+  const recordedModel = launchModel(route).record
+  const boundModel =
+    launchModel({
+      model: target.model ?? route.model,
+      omitModelFlag: route.omitModelFlag,
+    }).record ?? undefined
 
   if (route.runtime === 't3') {
     if (after.length)
@@ -785,7 +793,10 @@ export async function startDelegation(
       ...(machineId ? { machineId } : {}),
       harness: route.harness,
       providerInstanceId: route.providerInstanceId,
-      model: route.model === 'default' ? undefined : route.model,
+      model:
+        recordedModel && recordedModel !== 'default'
+          ? recordedModel
+          : undefined,
       workspaceStrategy: route.workspaceStrategy,
       now: options.now ? () => options.now!() * 1000 : undefined,
       log: options.log,
@@ -848,7 +859,10 @@ export async function startDelegation(
     taskId: execution.taskId ?? executionId,
     briefId: brief.id,
     harness: route.harness,
-    model: target.model ?? route.model,
+    model: route.omitModelFlag
+      ? undefined
+      : (target.model ?? recordedModel ?? undefined),
+    ...(route.omitModelFlag ? { omitModelFlag: true } : {}),
     effort: target.effort ?? route.effort,
     role: execution.role ?? undefined,
     access,
@@ -972,8 +986,7 @@ export async function startDelegation(
     : undefined
   const tapRuntime: LaunchTapRuntime | undefined = tapRegistration
     ? {
-        registerObserver: (input) =>
-          tapRegistration.registerObserver(input),
+        registerObserver: (input) => tapRegistration.registerObserver(input),
         revokeObserverCredential: (id) =>
           tapRegistration.revokeObserverCredential(id),
         observerTokens: options.observerTokens,
@@ -1095,7 +1108,7 @@ export async function startDelegation(
             memoryMb: route.minMemoryMb ?? 1500,
             after,
             join: snapshot?.join === true,
-            model: target.model ?? route.model,
+            model: boundModel,
           }
         )
         const observerId = tapRegistration?.getObserverId()
@@ -1123,7 +1136,7 @@ export async function startDelegation(
         blockRef: started.blockRef,
         pid: started.pid,
         harness: route.harness,
-        model: target.model ?? route.model,
+        model: boundModel,
         retryDelaysMs: options.bindingRetryDelaysMs,
       })
       if (binding.bindingRecorded) {
@@ -1191,7 +1204,7 @@ export async function startDelegation(
         minMemoryMb: route.minMemoryMb,
         route: routeName,
         harness: route.harness,
-        model: route.model,
+        model: recordedModel ?? undefined,
         usageAccount: resolvedAccount.label,
         accountRef: resolvedAccount.accountRef,
         account:
@@ -1237,4 +1250,3 @@ function effectiveRoute(route: InstallRoute): {
     ...(route.effort ? { effort: route.effort } : {}),
   }
 }
-

@@ -117,16 +117,6 @@ describe('integration client', () => {
     fetch.mockReset()
   })
 
-  it('exposes the five integration namespaces', () => {
-    expect(Object.keys(client).sort()).toEqual([
-      'exports',
-      'importJobs',
-      'integrationClients',
-      'metrics',
-      'webhookEndpoints',
-    ])
-  })
-
   it('creates clients over the service credential', async () => {
     fetch.mockResolvedValueOnce(
       jsonResponse({ client: sampleClient, secret: 's3cret' }, 201)

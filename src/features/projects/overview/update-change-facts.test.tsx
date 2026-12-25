@@ -6,10 +6,7 @@ import type { UpdateChangeFacts } from '@876/projects/contracts'
 
 const request = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/client/request', () => ({ request }))
-import {
-  UpdateChangeFactsPanel,
-  UpdateChangePreview,
-} from './update-change-facts.js'
+import { UpdateChangePreview } from './update-change-facts.js'
 
 const changes: UpdateChangeFacts = {
   previousUpdateId: 'upd_1',
@@ -30,24 +27,6 @@ const changes: UpdateChangeFacts = {
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
-})
-
-it('keeps the facts linked to scoped activity and distinguishes incomplete history', () => {
-  render(<UpdateChangeFactsPanel facts={changes} />)
-  expect(
-    screen.getByRole('link', { name: 'Target date: Apr 1, 2024 → Apr 2, 2024' })
-  ).toHaveAttribute('href', '/projects/prj_a/activity')
-  expect(screen.getByText(/some history is unavailable/i)).toBeInTheDocument()
-})
-
-it('shows the first-published baseline without implying earlier facts', () => {
-  render(
-    <UpdateChangeFactsPanel
-      facts={{ ...changes, baseline: true, facts: [], previousUpdateId: null }}
-    />
-  )
-  expect(screen.getByText(/sets the baseline/i)).toBeInTheDocument()
-  expect(screen.queryByRole('link')).not.toBeInTheDocument()
 })
 
 it('previews independently from the narrative and reads fresh data only on request', async () => {

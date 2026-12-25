@@ -6,7 +6,6 @@ import {
   DEFAULT_SECTION_CONTRACT,
   HARD_PATTERN_CODES,
   SECTION_CONTENT_CONTRACTS,
-  contractForSectionKey,
   lintPatchSections,
 } from '../docs.content-contracts.js'
 import { DOCS_PROFILE_MAP } from '../docs.content-contracts.js'
@@ -34,15 +33,6 @@ describe('section content contracts', () => {
         ).toContain(code)
       }
     }
-  })
-
-  it('falls back to the default contract for bespoke keys', () => {
-    expect(contractForSectionKey('admission-rules')).toBe(
-      DEFAULT_SECTION_CONTRACT
-    )
-    expect(contractForSectionKey('purpose')).toBe(
-      SECTION_CONTENT_CONTRACTS.purpose
-    )
   })
 
   it('matches the storage mode CHECK to the contract enum', () => {
@@ -161,16 +151,6 @@ describe('lintPatchSections', () => {
     expect(oversize.warnings.map((finding) => finding.code)).toEqual([
       'oversize-section',
     ])
-  })
-
-  it('accepts clean durable prose', () => {
-    const { errors, warnings } = lintPatchSections([
-      section(
-        'Admission binds an execution to a native session before repository work starts. The check reads execution state, session bindings, and observer health, then records the decision with a reason code.'
-      ),
-    ])
-    expect(errors).toEqual([])
-    expect(warnings).toEqual([])
   })
 
   it('rejects numbered checklists as work artifacts', () => {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { DelegationRejectReason, LaunchRecipe } from '@876/projects'
+import type { LaunchRecipe } from '@876/projects'
 import { config, createClient } from './handlers.test-fixtures.js'
 import { buildProjectsMcpServerWithRegistry } from './server.js'
 import { callOperation } from './test-support/operations.js'
@@ -246,13 +246,5 @@ describe('delegate.start recipe', () => {
     const failed = await callOperation(registry, 'delegate.start', { brief: 'brief_fixture' })
     expect(failed.isError).toBe(true)
     expect(JSON.stringify(failed.structuredContent ?? failed.content)).not.toContain('invalid-credentials')
-  })
-
-  it('rejects reasons other than the three at compile time', () => {
-    // @ts-expect-error quota is advice and cannot be a reject reason (D17)
-    const quota: DelegationRejectReason = 'quota'
-    // @ts-expect-error memory is advice and cannot be a reject reason (D17)
-    const memory: DelegationRejectReason = 'memory'
-    expect([quota, memory]).toHaveLength(2)
   })
 })

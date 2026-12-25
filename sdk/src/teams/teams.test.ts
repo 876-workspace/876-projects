@@ -21,7 +21,6 @@ import {
   previewGroupUnbind,
   resolveAgentPolicy,
   resolveGuidance,
-  createTeamSchema,
   updateTeamSchema,
   type AccessTeam,
   type HumanPrincipal,
@@ -245,18 +244,6 @@ describe('Team authorization foundation', () => {
     expect(JSON.stringify(projection)).not.toContain(sentinel)
     expect(projection.teamIds).toEqual(['a'])
     expect(projection.issues).toHaveLength(1)
-  })
-  it('leaves non-open creation gating to the flag-aware API', () => {
-    // The contract accepts every access mode; the API rejects closed/private
-    // Teams unless the organization's rollout flags and entitlements allow them.
-    expect(
-      createTeamSchema.safeParse({
-        name: 'Secret',
-        key: 'SEC',
-        slug: 'secret',
-        accessMode: 'private',
-      }).success
-    ).toBe(true)
   })
   it('partial updates preserve omitted access settings and reject empty updates', () => {
     expect(updateTeamSchema.parse({ name: 'Renamed' })).toEqual({

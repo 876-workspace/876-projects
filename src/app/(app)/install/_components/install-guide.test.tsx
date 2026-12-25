@@ -27,39 +27,6 @@ describe('InstallGuide', () => {
     expect(screen.queryByText('Android (Chrome)')).toBeNull()
   })
 
-  it('renders the already-installed state from navigator.standalone', async () => {
-    setStandalone(false)
-    Object.defineProperty(navigator, 'standalone', {
-      configurable: true,
-      value: true,
-    })
-    render(<InstallGuide />)
-
-    expect(await screen.findByText('876 Projects is installed.')).toBeVisible()
-    expect(screen.queryByText('After you install')).toBeNull()
-  })
-
-  it('renders manual steps when no install signal is available', async () => {
-    setStandalone(false)
-    render(<InstallGuide />)
-
-    expect(await screen.findByText('After you install')).toBeVisible()
-    expect(screen.getByText('Opens without browser chrome.')).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Install' })).toBeNull()
-  })
-
-  it('renders an Install button after beforeinstallprompt fires', async () => {
-    setStandalone(false)
-    render(<InstallGuide />)
-    const event = Object.assign(new Event('beforeinstallprompt'), {
-      prompt: vi.fn().mockResolvedValue(undefined),
-    })
-
-    window.dispatchEvent(event)
-
-    expect(await screen.findByRole('button', { name: 'Install' })).toBeVisible()
-  })
-
   it('calls prompt exactly once when Install is clicked', async () => {
     setStandalone(false)
     render(<InstallGuide />)

@@ -96,7 +96,12 @@ export async function readLegacyLaunchProfile(
   env: HostEnvironment,
   name: string
 ): Promise<
-  | { ok: true; profile: z.infer<typeof launchProfileSchema> }
+  | {
+      ok: true
+      profile: z.infer<typeof launchProfileSchema>
+      /** Set when env names a secret. The value is never returned or used. */
+      warning?: string
+    }
   | { ok: false; error: string }
 > {
   let contents: unknown
@@ -121,9 +126,11 @@ export async function readLegacyLaunchProfile(
       error: 'Invalid launch profiles file at ~/.876/profiles.json.',
     }
   if (!Object.hasOwn(index.data.profiles, name))
-    return { ok: false, error: 'Unknown launch profile; check ~/.876/profiles.json.' }
+    return {
+      ok: false,
+      error: 'Unknown launch profile; check ~/.876/profiles.json.',
+    }
   const secrets = profileSecretKeys(index.data.profiles[name])
-  if (secrets.length) return { ok: false, error: secretRefusal(name, secrets) }
   const result = launchProfileSchema.safeParse(index.data.profiles[name])
   if (
     !result.success ||
@@ -132,7 +139,14 @@ export async function readLegacyLaunchProfile(
   )
     return { ok: false, error: 'The selected launch profile is invalid.' }
   const { harness, model, effort, account } = result.data
-  return { ok: true, profile: { harness: harness.trim(), model, effort, account } }
+  const warning = secrets.length
+    ? `Launch profile ${name} names ${secrets.join(', ')} in env. That value is not used. The launch uses harness, model, effort and account.`
+    : undefined
+  return {
+    ok: true,
+    profile: { harness: harness.trim(), model, effort, account },
+    ...(warning ? { warning } : {}),
+  }
 }
 
 /** Every launch profile's harness and model, skipping entries that do not parse. */
@@ -146,7 +160,13 @@ export async function listLaunchProfileModels(
     return Object.entries(index.profiles).flatMap(([name, value]) => {
       const parsed = launchProfileSchema.safeParse(value)
       return parsed.success
-        ? [{ name, harness: parsed.data.harness.trim(), model: parsed.data.model }]
+        ? [
+            {
+              name,
+              harness: parsed.data.harness.trim(),
+              model: parsed.data.model,
+            },
+          ]
         : []
     })
   } catch {

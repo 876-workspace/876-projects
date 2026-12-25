@@ -9,6 +9,7 @@ import {
   createFakeServiceAuthenticator,
   fakePrincipal,
 } from '../../../test/fake-service-auth.js'
+import { completeProjectAccessPrisma } from '../../../test/project-access-prisma.js'
 
 const mocks = vi.hoisted(() => ({
   verifySessionToken: vi.fn(),
@@ -113,6 +114,10 @@ function stubPerson(userId: string, permissions: string[], orgId = ORG_1) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  completeProjectAccessPrisma(mocks.prisma, {
+    organizationForTenant: (tenantId) =>
+      tenantId === TEN_1 ? ORG_1 : tenantId === TEN_2 ? ORG_2 : null,
+  })
   setServiceAuthenticatorForTests(
     createFakeServiceAuthenticator({
       [SERVICE_TOKEN]: fakePrincipal({ scopes: ['projects.platform.manage'] }),
@@ -147,13 +152,33 @@ beforeEach(() => {
   mocks.resolveProject.mockImplementation(
     async (tenantId: string, ref: string) => {
       if (tenantId === TEN_1 && ref === PRJ_1)
-        return { id: PRJ_1, tenantId: TEN_1, key: 'PROJ', visibility: 'organization' }
+        return {
+          id: PRJ_1,
+          tenantId: TEN_1,
+          key: 'PROJ',
+          visibility: 'organization',
+        }
       if (tenantId === TEN_1 && ref === PRJ_2)
-        return { id: PRJ_2, tenantId: TEN_1, key: 'OTHER', visibility: 'organization' }
+        return {
+          id: PRJ_2,
+          tenantId: TEN_1,
+          key: 'OTHER',
+          visibility: 'organization',
+        }
       if (tenantId === TEN_1 && ref === PRJ_PRIV)
-        return { id: PRJ_PRIV, tenantId: TEN_1, key: 'PRIV', visibility: 'private' }
+        return {
+          id: PRJ_PRIV,
+          tenantId: TEN_1,
+          key: 'PRIV',
+          visibility: 'private',
+        }
       if (tenantId === TEN_2 && ref === PRJ_1)
-        return { id: PRJ_1, tenantId: TEN_2, key: 'ORG2', visibility: 'organization' }
+        return {
+          id: PRJ_1,
+          tenantId: TEN_2,
+          key: 'ORG2',
+          visibility: 'organization',
+        }
       return null
     }
   )
@@ -258,7 +283,9 @@ describe('Docs page-read routes', () => {
     expect(
       (
         await request(app)
-          .post(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/docs/pages/dpg_1/reads`)
+          .post(
+            `/v1/organizations/${ORG_1}/projects/${PRJ_1}/docs/pages/dpg_1/reads`
+          )
           .set('authorization', `Bearer ${PERSON_TOKEN}`)
       ).status
     ).toBe(403)
@@ -276,14 +303,18 @@ describe('Docs page-read routes', () => {
     expect(
       (
         await request(app)
-          .post(`/v1/organizations/${ORG_1}/projects/${PRJ_PRIV}/docs/pages/dpg_1/reads`)
+          .post(
+            `/v1/organizations/${ORG_1}/projects/${PRJ_PRIV}/docs/pages/dpg_1/reads`
+          )
           .set('authorization', `Bearer ${PERSON_TOKEN}`)
       ).status
     ).toBe(404)
     expect(
       (
         await request(app)
-          .get(`/v1/organizations/${ORG_1}/projects/${PRJ_PRIV}/docs/page-reads`)
+          .get(
+            `/v1/organizations/${ORG_1}/projects/${PRJ_PRIV}/docs/page-reads`
+          )
           .set('authorization', `Bearer ${PERSON_TOKEN}`)
       ).status
     ).toBe(404)
@@ -295,7 +326,9 @@ describe('Docs page-read routes', () => {
       role: 'viewer',
     })
     const recorded = await request(app)
-      .post(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/docs/pages/dpg_1/reads`)
+      .post(
+        `/v1/organizations/${ORG_1}/projects/${PRJ_1}/docs/pages/dpg_1/reads`
+      )
       .set('authorization', `Bearer ${PERSON_TOKEN}`)
     expect(recorded.status).toBe(201)
     expect(recorded.body.data).toMatchObject({
@@ -305,7 +338,9 @@ describe('Docs page-read routes', () => {
     })
 
     const summary = await request(app)
-      .get(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/docs/page-reads?days=60`)
+      .get(
+        `/v1/organizations/${ORG_1}/projects/${PRJ_1}/docs/page-reads?days=60`
+      )
       .set('authorization', `Bearer ${PERSON_TOKEN}`)
     expect(summary.status).toBe(200)
     expect(summary.body.data).toMatchObject({
@@ -328,14 +363,18 @@ describe('Docs page-read routes', () => {
       expect(
         (
           await request(app)
-            .post(`/v1/organizations/${ORG_1}/projects/${project}/docs/pages/dpg_1/reads`)
+            .post(
+              `/v1/organizations/${ORG_1}/projects/${project}/docs/pages/dpg_1/reads`
+            )
             .set('authorization', `Bearer ${WORKER_TOKEN}`)
         ).status
       ).toBe(403)
       expect(
         (
           await request(app)
-            .get(`/v1/organizations/${ORG_1}/projects/${project}/docs/page-reads`)
+            .get(
+              `/v1/organizations/${ORG_1}/projects/${project}/docs/page-reads`
+            )
             .set('authorization', `Bearer ${WORKER_TOKEN}`)
         ).status
       ).toBe(403)
@@ -344,11 +383,15 @@ describe('Docs page-read routes', () => {
     // Service key: POST refused (person-only, ignores forged x-actor-user-id), GET allowed
     mocks.resolveTeamFlags.mockResolvedValue(new Set())
     const servicePost = await request(app)
-      .post(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/docs/pages/dpg_1/reads`)
+      .post(
+        `/v1/organizations/${ORG_1}/projects/${PRJ_1}/docs/pages/dpg_1/reads`
+      )
       .set('x-876-service-token', SERVICE_TOKEN)
       .set('x-actor-user-id', 'usr_forged')
     expect(servicePost.status).toBe(403)
-    expect(servicePost.body.error.code).toBe('projects/knowledge-person-required')
+    expect(servicePost.body.error.code).toBe(
+      'projects/knowledge-person-required'
+    )
 
     const serviceGet = await request(app)
       .get(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/docs/page-reads`)
@@ -359,7 +402,9 @@ describe('Docs page-read routes', () => {
     mocks.resolveTeamFlags.mockResolvedValue(new Set())
     stubPerson('usr_org2', ['projects.view'], ORG_2)
     const org2Post = await request(app)
-      .post(`/v1/organizations/${ORG_2}/projects/${PRJ_1}/docs/pages/dpg_1/reads`)
+      .post(
+        `/v1/organizations/${ORG_2}/projects/${PRJ_1}/docs/pages/dpg_1/reads`
+      )
       .set('authorization', `Bearer ${PERSON_TOKEN}`)
     expect(org2Post.status).toBe(404)
     expect(org2Post.body.error.code).toBe('projects/docs-page-not-found')

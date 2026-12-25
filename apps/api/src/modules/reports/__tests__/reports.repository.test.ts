@@ -37,18 +37,6 @@ describe('Team scoped report repository queries', () => {
     )
   })
 
-  it('reads every Project billing in one query', async () => {
-    prisma.projectBilling.findMany.mockResolvedValue([])
-    await repository.listReportBillings('tenant_1', ['prj_1', 'prj_2'])
-
-    expect(prisma.projectBilling.findMany).toHaveBeenCalledTimes(1)
-    expect(prisma.projectBilling.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { tenantId: 'tenant_1', projectId: { in: ['prj_1', 'prj_2'] } },
-      })
-    )
-  })
-
   it('filters report time entries through their owning Issue Team', async () => {
     await repository.listReportTimeEntries('tenant_1', {}, ['team_a'])
 

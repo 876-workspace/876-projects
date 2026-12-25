@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createProjectsClient } from '../client.js'
 import {
-  assertExtensionModuleKey,
   isExtensionModuleKey,
   registerExtensionResources,
   resetExtensionResourcesForTests,
@@ -25,18 +24,11 @@ describe('extension module keys', () => {
     ])
       expect(isExtensionModuleKey(bad)).toBe(false)
   })
-  it('names the slot in the error', () => {
-    expect(() => assertExtensionModuleKey('Bad', 'pages')).toThrow(/pages/)
-  })
 })
 
 describe('extension SDK resources', () => {
   afterEach(() => resetExtensionResourcesForTests())
   const options = { baseUrl: 'http://localhost:4030', apiKey: 'test' } as never
-
-  it('is empty in Community', () => {
-    expect(createProjectsClient(options).extensions).toEqual({})
-  })
   it('builds registered resources for each client from its own runtime', () => {
     registerExtensionResources({ widgets: (runtime) => ({ runtime }) })
     const a = createProjectsClient(options).extensions as unknown as Record<

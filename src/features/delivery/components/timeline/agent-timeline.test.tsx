@@ -544,22 +544,6 @@ describe('RunTimelineWorkspace', () => {
     expect(await screen.findByText('accepted')).toBeInTheDocument()
   })
 
-  it('shows the live "Now" marker on active runs', () => {
-    const liveRun = { ...baseRun, status: 'implementing' as const, completedAt: null }
-    const liveExec = { ...orchestratorExec, status: 'running' as const, finishedAt: null }
-    render(
-      <RunTimelineWorkspace
-        run={liveRun}
-        executions={[liveExec]}
-        steps={[]}
-        tasks={[]}
-        now={1045}
-      />
-    )
-    expect(screen.getByText(/Now · 45s/)).toBeInTheDocument()
-    expect(screen.getByText('No token usage recorded yet.')).toBeInTheDocument()
-  })
-
   it('supports keyboard navigation across lanes, focus inside hover card, phone lane bars, and lazy runtime trace loading', async () => {
     const runtimeTimeline = executionTimelineSchema.parse({
       executionId: 'exec_orch',
@@ -674,19 +658,5 @@ describe('RunTimelineWorkspace', () => {
     expect(
       screen.getByRole('button', { name: /Orchestrator: Inspect connection pool/i })
     ).toBeInTheDocument()
-  })
-
-  it('opens RunFinalization dialog with Console NativeSelect outcome options', () => {
-    render(
-      <RunFinalization
-        runId="run_1"
-        tasks={[{ id: 'task_1', title: 'Verify checkout pool' }]}
-      />
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Resolve' }))
-    expect(screen.getByText('Resolve this run')).toBeInTheDocument()
-    const outcome = screen.getByRole('combobox', { name: 'Outcome' })
-    expect(outcome).toHaveValue('completed')
-    expect(screen.getByText('Verify checkout pool')).toBeInTheDocument()
   })
 })

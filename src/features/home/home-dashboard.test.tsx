@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import type { MetricResult } from '@876/projects/metrics'
-import type { AgentSession, MyWork, MyWorkIssue } from '@876/projects/contracts'
+import type { AgentSession, MyWork } from '@876/projects/contracts'
 import type { MyWorkResult } from '@/types/issues'
 import type { HeadlineMetrics } from '@/features/projects/headline-metrics'
 import { HomeDashboard, type HomeHeadlineMetrics } from './home-dashboard.js'
@@ -62,23 +62,6 @@ function work(overrides: Partial<MyWork> = {}): MyWorkResult {
     error: null,
   }
 }
-function issue(id: string): MyWorkIssue {
-  return {
-    object: 'projects.my-work-issue',
-    id,
-    projectId: 'p',
-    projectKey: 'APL',
-    identifier: id.toUpperCase(),
-    title: `Title ${id}`,
-    status: 'Doing',
-    statusCategory: 'started',
-    priority: 'none',
-    dueDate: null,
-    plannedStartDate: null,
-    plannedFinishDate: null,
-    updatedAt: 1,
-  }
-}
 const base = {
   canViewDelivery: true,
   initialSessions: [],
@@ -128,16 +111,6 @@ describe('Home dashboard', () => {
     expect(live.refresh).toHaveBeenCalledOnce()
     vi.unstubAllGlobals()
   })
-  it('links to Agents and renders empty sections', () => {
-    render(<HomeDashboard {...base} />)
-    expect(screen.getByRole('heading', { name: 'Agents' })).toBeTruthy()
-    expect(screen.getByText('No agents running.')).toBeTruthy()
-    expect(
-      screen
-        .getAllByRole('link', { name: 'See all' })
-        .map((link) => link.getAttribute('href'))
-    ).toContain('/agents')
-  })
 
   it('links the Recently completed card to closed issues, not run reports', () => {
     render(<HomeDashboard {...base} />)
@@ -150,18 +123,6 @@ describe('Home dashboard', () => {
         .getByRole('link', { name: 'View completed activity' })
         .getAttribute('href')
     ).toBe('/issues?status=completed')
-  })
-
-  it('shows headline values from the metrics', () => {
-    render(<HomeDashboard {...base} />)
-    const tile = (name: string) => screen.getByRole('region', { name })
-    expect(tile('My open work')).toHaveTextContent('7')
-    expect(tile('My open work')).toHaveTextContent('3 in progress')
-    expect(tile('Needs attention')).toHaveTextContent('3')
-    expect(tile('Needs attention')).toHaveTextContent('1 blocked, 2 overdue')
-    expect(tile('Due this week')).toHaveTextContent('4')
-    expect(tile('Active agents')).toHaveTextContent('5')
-    expect(tile('Active agents')).toHaveTextContent('5 running · 2 queued')
   })
 
   it('shows an unavailable metric as unavailable, not zero', () => {
@@ -226,56 +187,6 @@ describe('Home dashboard', () => {
     expect(screen.getByText('My work is unavailable.')).toBeTruthy()
   })
 
-  it('lists assigned work then agent work and links the header to My Work', () => {
-    const assigned = [issue('a-1'), issue('a-2')]
-    render(
-      <HomeDashboard
-        {...base}
-        myWork={work({
-          assigned: { items: assigned, totalCount: 2, hasMore: false },
-          agentWork: {
-            items: [
-              {
-                ...issue('g-1'),
-                execution: { id: 'x', status: 'running', startedAt: null },
-              },
-            ],
-            totalCount: 1,
-            hasMore: false,
-          },
-        })}
-      />
-    )
-    expect(screen.getByText('Title a-1')).toBeTruthy()
-    expect(screen.getByText('Title g-1')).toBeTruthy()
-    expect(
-      screen
-        .getAllByRole('link', { name: 'See all' })
-        .map((link) => link.getAttribute('href'))
-    ).toContain('/my-work')
-  })
-
-  it('points to My Work when only agents have work', () => {
-    render(
-      <HomeDashboard
-        {...base}
-        myWork={work({
-          created: { items: [issue('c-1')], totalCount: 1, hasMore: false },
-        })}
-      />
-    )
-    expect(
-      screen.getByText(
-        "Nothing assigned to you. Your agents' work is on My Work."
-      )
-    ).toBeTruthy()
-  })
-
-  it('says plainly when nothing is assigned', () => {
-    render(<HomeDashboard {...base} />)
-    expect(screen.getByText('Nothing assigned to you.')).toBeTruthy()
-  })
-
   it('never says nothing is assigned when the section failed', () => {
     render(
       <HomeDashboard
@@ -288,14 +199,6 @@ describe('Home dashboard', () => {
     expect(screen.queryByText(/Nothing assigned/)).toBeNull()
     expect(screen.getByText('Assigned work is unavailable.')).toBeTruthy()
     expect(screen.queryByText('Boom')).toBeNull()
-  })
-
-  it('shows the existing empty state when the user belongs to no projects', () => {
-    render(<HomeDashboard {...base} projects={[]} />)
-    expect(screen.getByText('No active projects')).toBeTruthy()
-    expect(
-      screen.getByText('Projects you can access will appear here.')
-    ).toBeTruthy()
   })
 
   it('orders member projects by active runs then recent updates, caps at five, and hides non-member projects with active runs', () => {

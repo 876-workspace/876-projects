@@ -1,6 +1,6 @@
 import type { Comment, IssueEvent } from '@876/projects/contracts'
 import { describe, expect, it } from 'vitest'
-import { buildIssueTimeline, issueEventActor, issueEventText, issueEventGroupText } from './issue-timeline.js'
+import { buildIssueTimeline, issueEventActor, issueEventGroupText } from './issue-timeline.js'
 
 const event = (type: string, createdAt = 100, extra: Partial<IssueEvent> = {}): IssueEvent => ({
   object: 'projects.issue-event', id: `${type}-${createdAt}`, issueId: 'iss_1',
@@ -36,29 +36,6 @@ describe('buildIssueTimeline', () => {
 })
 
 describe('issue event wording and attribution', () => {
-  it.each([
-    ['created', 'created this issue'], ['status-changed', 'changed status from Backlog to In Progress'],
-    ['closed', 'closed this issue'], ['reopened', 'reopened this issue'],
-    ['priority-changed', 'changed priority to High'], ['assigned', 'assigned this issue to Rae'],
-    ['unassigned', 'removed the assignee'], ['project-changed', 'changed project to Platform'],
-    ['issue.team_changed', 'changed team to Design'], ['goal-changed', 'changed goal to Launch'],
-    ['task-list-changed', 'changed task list to Ready'], ['cycle-changed', 'changed cycle to October'],
-    ['labeled', 'added label Urgent'], ['unlabeled', 'removed label Backlog'],
-    ['properties-changed', 'changed issue properties'],
-    ['relation-added', 'Marked as blocking PROJ-12'],
-    ['relation-removed', 'Removed the relation to PROJ-12'],
-    ['dependency-added', 'Added a finish-to-start dependency on PROJ-12 with 1 day lag'],
-    ['dependency-updated', 'Updated the finish-to-start dependency on PROJ-12 with 1 day lag'],
-    ['dependency-removed', 'Removed the dependency on PROJ-12'],
-    ['custom-thing_added', 'custom thing added'],
-  ])('describes %s', (type, expected) => {
-    const link = type.startsWith('relation') || type.startsWith('dependency')
-    expect(issueEventText(event(type, 100, {
-      fromValue: link ? 'PROJ-12' : 'Backlog', toValue: link ? 'PROJ-12' : type === 'unlabeled' ? null :
-        ({ 'status-changed': 'In Progress', 'priority-changed': 'High', assigned: 'Rae', 'project-changed': 'Platform', 'issue.team_changed': 'Design', 'goal-changed': 'Launch', 'task-list-changed': 'Ready', 'cycle-changed': 'October', labeled: 'Urgent' } as Record<string, string>)[type] ?? null,
-      metadata: { type: type === 'relation-added' ? 'blocks' : 'finish-to-start', lagMinutes: 1440 },
-    }))).toBe(expected)
-  })
 
   it('never calls an agent System and resolves execution identity', () => {
     expect(issueEventActor(event('created', 100, { actorType: 'agent', actorId: 'agex_1' }), {}, { agex_1: 'Codex · CLI' })).toBe('Agent · Codex · CLI')

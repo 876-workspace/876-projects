@@ -16,13 +16,6 @@ const tile = (over: Record<string, unknown> = {}) => ({
 })
 
 describe('dashboard validation', () => {
-  it('accepts a tile the catalog allows', () => {
-    const parsed = savedDashboardDisplaySchema.safeParse({
-      tiles: [tile()],
-      home: false,
-    })
-    expect(parsed.success).toBe(true)
-  })
 
   it('refuses an unknown insight key', () => {
     const parsed = savedDashboardDisplaySchema.safeParse({

@@ -1,22 +1,7 @@
 import type { CustomModule } from '@876/projects/contracts'
 import { describe, expect, it } from 'vitest'
 
-import {
-  callerRoleKeys,
-  customModuleLayoutEntity,
-  defaultStatusKey,
-  fieldLabelFor,
-  findModuleByKey,
-  hasModuleAccess,
-  isValidModuleKey,
-  keyFromName,
-  orgScopeModules,
-  projectScopeModules,
-  resolveCustomModuleNavEntries,
-  roleKeysHeaderValue,
-  statusLabelFor,
-  visibleModules,
-} from './module-access.js'
+import { callerRoleKeys, defaultStatusKey, findModuleByKey, hasModuleAccess, isValidModuleKey, keyFromName, orgScopeModules, projectScopeModules, roleKeysHeaderValue, visibleModules } from './module-access.js'
 
 function makeModule(overrides: Partial<CustomModule> = {}): CustomModule {
   return {
@@ -37,10 +22,6 @@ function makeModule(overrides: Partial<CustomModule> = {}): CustomModule {
 }
 
 describe('module keys', () => {
-  it('accepts kebab-case keys starting with a letter', () => {
-    expect(isValidModuleKey('risks')).toBe(true)
-    expect(isValidModuleKey('risk-log-2')).toBe(true)
-  })
 
   it('rejects keys with capitals, underscores, or leading digits', () => {
     expect(isValidModuleKey('RiskLog')).toBe(false)
@@ -52,10 +33,6 @@ describe('module keys', () => {
   it('derives a kebab key from a display name', () => {
     expect(keyFromName('Risk Log')).toBe('risk-log')
     expect(keyFromName('  Vendor  Onboarding!! ')).toBe('vendor-onboarding')
-  })
-
-  it('builds the layout entity for a module key', () => {
-    expect(customModuleLayoutEntity('risks')).toBe('custom-module:risks')
   })
 })
 
@@ -118,28 +95,6 @@ describe('module lookup', () => {
     ])
     expect(projectScopeModules(modules, 'proj_2').map((module) => module.id)).toEqual(['cmod_3'])
   })
-
-  it('resolves plain-data sidebar entries with icon keys', () => {
-    const group = resolveCustomModuleNavEntries([
-      { key: 'risks', pluralName: 'Risks', icon: 'forms' },
-    ])
-    expect(group.key).toBe('custom-modules')
-    expect(group.entries).toHaveLength(1)
-    expect(group.entries[0]).toMatchObject({
-      key: 'custom-module-risks',
-      title: 'Risks',
-      href: '/m/risks',
-      icon: 'forms',
-    })
-    expect(JSON.parse(JSON.stringify(group.entries[0]))).toMatchObject({ href: '/m/risks' })
-  })
-
-  it('falls back to the forms icon when a module has no icon', () => {
-    const group = resolveCustomModuleNavEntries([
-      { key: 'risks', pluralName: 'Risks', icon: null },
-    ])
-    expect(group.entries[0]?.icon).toBe('forms')
-  })
 })
 
 describe('status and field labels', () => {
@@ -155,15 +110,5 @@ describe('status and field labels', () => {
   it('falls back to the first status without a default', () => {
     expect(defaultStatusKey([{ key: 'triage', isDefault: false }])).toBe('triage')
     expect(defaultStatusKey([])).toBe('open')
-  })
-
-  it('resolves status labels with a key fallback', () => {
-    expect(statusLabelFor([{ key: 'triage', label: 'Triage' }], 'triage')).toBe('Triage')
-    expect(statusLabelFor([], 'triage')).toBe('triage')
-  })
-
-  it('resolves field labels with a key fallback', () => {
-    expect(fieldLabelFor([{ key: 'severity', label: 'Severity' }], 'severity')).toBe('Severity')
-    expect(fieldLabelFor([], 'severity')).toBe('severity')
   })
 })

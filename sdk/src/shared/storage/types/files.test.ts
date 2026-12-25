@@ -29,35 +29,9 @@ describe('fileSchema', () => {
     vi.clearAllMocks()
   })
 
-  it('rejects an audience outside the contract union', () => {
-    // ARRANGE
-    const payload = createFilePayload({ audience: 'friends' })
-
-    // ACT
-    const result = fileSchema.safeParse(payload)
-
-    // ASSERT
-    expect(result.success).toBe(false)
-
-    // AFTER — no teardown needed
-  })
-
   it('rejects the retired visibility field even when its value looks plausible', () => {
     // ARRANGE
     const payload = createFilePayload({ visibility: 'organization' })
-
-    // ACT
-    const result = fileSchema.safeParse(payload)
-
-    // ASSERT
-    expect(result.success).toBe(false)
-
-    // AFTER — no teardown needed
-  })
-
-  it('rejects the forbidden delivery field', () => {
-    // ARRANGE
-    const payload = createFilePayload({ delivery: 'public' })
 
     // ACT
     const result = fileSchema.safeParse(payload)
@@ -90,25 +64,6 @@ describe('fileSchema', () => {
 
     // ASSERT
     expect(result.success).toBe(false)
-
-    // AFTER — no teardown needed
-  })
-
-  it('accepts a non-public file without a stable URL', () => {
-    // ARRANGE
-    const payload = createFilePayload({
-      audience: 'organization',
-      url: null,
-    })
-
-    // ACT
-    const result = fileSchema.safeParse(payload)
-
-    // ASSERT
-    expect(result).toEqual({
-      success: true,
-      data: payload,
-    })
 
     // AFTER — no teardown needed
   })

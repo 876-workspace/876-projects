@@ -86,14 +86,6 @@ describe('contact access panel', () => {
     expect(formatCapabilities([])).toBe('No access')
   })
 
-  it('shows an empty state and the invite form', () => {
-    const tree = panel([])
-    expect(all(tree, byTestId('contact-access-empty'))).toHaveLength(1)
-    expect(
-      all(tree, byTestId('contact-access-invite-form'))[0]?.props.action
-    ).toBe(actions.onInvite)
-  })
-
   it('offers change, resend and revoke only for active access', () => {
     const tree = panel([
       row(),

@@ -467,7 +467,7 @@ export function registerDelegateTools(
               .max(200)
               .optional()
               .describe(
-                'Model key or family alias (sol, terra, sonnet) from the AI catalog. List the valid choices with `eight76 models`; never guess an id. An unknown or retired model is refused before launch.'
+                'Model key or family alias (sol, terra, sonnet). List choices with `eight76 models`. A model neither the catalog nor the tool lists is passed to the tool unchanged, with a warning.'
               ),
             effort: z
               .string()
@@ -788,7 +788,8 @@ export function registerDelegateTools(
 
       const items = listRes.data?.data ?? []
       if (input.taskId) {
-        const record = items.find((item) => item.taskId === input.taskId) ?? items[0]
+        const record =
+          items.find((item) => item.taskId === input.taskId) ?? items[0]
         if (!record)
           return toolError(
             'projects/execution-not-found',

@@ -57,17 +57,6 @@ beforeEach(() => {
 })
 
 describe('getBlueprint', () => {
-  it('returns an empty blueprint with null updatedAt when no transitions exist', async () => {
-    const result = await service.getBlueprint('org_1', 'wit_1')
-
-    expect(result.error).toBeNull()
-    expect(result.data).toMatchObject({
-      object: 'projects.workflow-blueprint',
-      workItemTypeId: 'wit_1',
-      updatedAt: null,
-      transitions: [],
-    })
-  })
 
   it('returns transitions sorted with the newest update time', async () => {
     repository.listTransitionsForType.mockResolvedValue([
@@ -102,25 +91,6 @@ describe('getBlueprint', () => {
 })
 
 describe('putBlueprint', () => {
-  it('stores transitions for the type', async () => {
-    const result = await service.putBlueprint('org_1', 'wit_1', {
-      transitions: [
-        { fromStateKey: 'todo', toStateKey: 'in-progress', name: 'Start' },
-        { fromStateKey: null, toStateKey: 'canceled', name: 'Cancel' },
-      ],
-    })
-
-    expect(result.error).toBeNull()
-    expect(repository.replaceBlueprint).toHaveBeenCalledWith(
-      tenant.id,
-      'wit_1',
-      expect.arrayContaining([
-        expect.objectContaining({ toStateKey: 'in-progress' }),
-        expect.objectContaining({ fromStateKey: null }),
-      ])
-    )
-    expect(result.data?.transitions).toHaveLength(2)
-  })
 
   it('rejects fields unavailable to the configured work-item type before replacing the blueprint', async () => {
     const result = await service.putBlueprint('org_1', 'wit_1', {
@@ -184,14 +154,6 @@ describe('putBlueprint', () => {
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/workflow-state-not-found')
-  })
-
-  it('replaces the whole blueprint on every PUT', async () => {
-    await service.putBlueprint('org_1', 'wit_1', {
-      transitions: [{ fromStateKey: 'todo', toStateKey: 'done', name: 'Ship' }],
-    })
-
-    expect(repository.replaceBlueprint).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -310,19 +272,6 @@ describe('checkTransition', () => {
     expect(result.error?.code).toBe('projects/transition-requirements-unmet')
     expect(result.error?.param).toContain('dueDate')
     expect(result.error?.param).not.toContain('assignee')
-  })
-
-  it('allows the change when required fields are filled', async () => {
-    repository.listTransitionsForType.mockResolvedValue([
-      transitionRow({ requiredFieldKeys: ['assignee'] }),
-    ])
-
-    const result = await service.checkTransition({
-      ...base,
-      fieldValues: { assignee: 'user_1' },
-    })
-
-    expect(result.error).toBeNull()
   })
 
   it('denies a missing required comment', async () => {

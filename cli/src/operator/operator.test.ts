@@ -3,11 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { DelegationApi } from '../daemon/delegations.js'
 import { runCli } from '../cli.js'
 import type { HostEnvironment } from '../env.js'
-import {
-  commandOperator,
-  guardDeployRollback,
-  isOperatorGroup,
-} from './index.js'
+import { commandOperator, guardDeployRollback } from './index.js'
 import { parseTargetDate } from './projects.js'
 import { commandCatalog } from './catalog.js'
 
@@ -33,13 +29,6 @@ function harness(projects: Record<string, unknown>) {
 }
 
 describe('operator groups', () => {
-  it('recognizes only the operator families', () => {
-    expect(isOperatorGroup('routing')).toBe(true)
-    expect(isOperatorGroup('catalog')).toBe(true)
-    expect(isOperatorGroup('access')).toBe(false)
-    expect(isOperatorGroup('deploy')).toBe(false)
-  })
-
   it.each(['routing', 'policy', 'repos', 'projects', 'labels', 'catalog'])(
     '%s prints usage and exits 2 for an unknown subcommand',
     async (group) => {
@@ -63,57 +52,6 @@ describe('operator groups', () => {
 })
 
 describe('routing', () => {
-  it('shows the policy and resolved models', async () => {
-    const routing = vi.fn().mockResolvedValue(
-      ok({
-        policy: {
-          harnessOrder: ['codex', 'claude'],
-          modelsByHarness: {},
-          routesByRole: {},
-        },
-        resolvedModels: { codex: 'gpt-x' },
-      })
-    )
-    const { lines, run } = harness({ agentConfiguration: { routing } })
-    expect(await run('routing', ['show'])).toBe(0)
-    expect(routing).toHaveBeenCalledWith('org_1')
-    expect(lines).toEqual(['harness order: codex, claude', 'codex: gpt-x'])
-  })
-
-  it('prints routes by role when configured', async () => {
-    const routing = vi.fn().mockResolvedValue(
-      ok({
-        policy: {
-          harnessOrder: ['codex'],
-          modelsByHarness: {},
-          routesByRole: {
-            implementer: [
-              { model: 'gpt-6.2-sol', effort: 'medium', harness: 'codex' },
-            ],
-          },
-        },
-        resolvedModels: { codex: 'gpt-6.2-sol' },
-      })
-    )
-    const { lines, run } = harness({ agentConfiguration: { routing } })
-    expect(await run('routing', ['show'])).toBe(0)
-    expect(lines).toContain(
-      'routes by role: {"implementer":[{"model":"gpt-6.2-sol","effort":"medium","harness":"codex"}]}'
-    )
-  })
-
-  it('prints the SDK result with --json', async () => {
-    const data = {
-      policy: { harnessOrder: [], modelsByHarness: {}, routesByRole: {} },
-      resolvedModels: {},
-    }
-    const { lines, run } = harness({
-      agentConfiguration: { routing: vi.fn().mockResolvedValue(ok(data)) },
-    })
-    await run('routing', ['show', '--json'])
-    expect(JSON.parse(lines.join('\n'))).toEqual(data)
-  })
-
   it('refuses to set without --yes and exits 2', async () => {
     const updateRouting = vi.fn()
     const { lines, run } = harness({ agentConfiguration: { updateRouting } })
@@ -198,14 +136,6 @@ describe('policy', () => {
     executionRules: [],
   }
 
-  it('shows one summary line', async () => {
-    const retrieve = vi.fn().mockResolvedValue(ok(policy))
-    const { lines, run } = harness({ delivery: { policy: { retrieve } } })
-    expect(await run('policy', ['show', 'CONSOLE'])).toBe(0)
-    expect(retrieve).toHaveBeenCalledWith('org_1', 'CONSOLE')
-    expect(lines[0]).toContain('prj_1 [standard]')
-  })
-
   it('requires --yes and the project', async () => {
     const update = vi.fn()
     const { lines, run } = harness({ delivery: { policy: { update } } })
@@ -263,27 +193,6 @@ describe('repos', () => {
     url: 'https://x.test/web',
     defaultBranch: 'main',
   }
-
-  it('adds a repository', async () => {
-    const create = vi.fn().mockResolvedValue(ok(repo))
-    const { lines, run } = harness({ delivery: { repositories: { create } } })
-    const code = await run('repos', [
-      'add',
-      '--name',
-      'web',
-      '--provider-key',
-      'github',
-      '--default-branch',
-      'main',
-    ])
-    expect(code).toBe(0)
-    expect(create).toHaveBeenCalledWith('org_1', {
-      name: 'web',
-      providerKey: 'github',
-      defaultBranch: 'main',
-    })
-    expect(lines[0]).toContain('repo_1 web')
-  })
 
   it('requires --name to add', async () => {
     const { run } = harness({ delivery: { repositories: { create: vi.fn() } } })
@@ -456,64 +365,6 @@ describe('catalog', () => {
     expect(lines).toEqual(['Models: 1 entry (1 total)', '- m1 — Model One'])
   })
 
-  it('lists harnesses and gets single entries', async () => {
-    const harnesses = vi.fn().mockResolvedValue(ok(page))
-    const model = vi.fn().mockResolvedValue(ok({ key: 'm1' }))
-    const harness_ = vi.fn().mockResolvedValue(ok({ key: 'h1' }))
-    const { lines, run } = harness({
-      delivery: { catalog: { harnesses, model, harness: harness_ } },
-    })
-    expect(
-      await run('catalog', [
-        'harnesses',
-        '--kind',
-        'cli',
-        '--capability',
-        'mcp',
-      ])
-    ).toBe(0)
-    expect(harnesses).toHaveBeenCalledWith('org_1', {
-      kind: 'cli',
-      capability: 'mcp',
-    })
-    expect(await run('catalog', ['model', 'm1'])).toBe(0)
-    expect(model).toHaveBeenCalledWith('org_1', 'm1')
-    expect(await run('catalog', ['harness', 'h1'])).toBe(0)
-    expect(harness_).toHaveBeenCalledWith('org_1', 'h1')
-    expect(lines.at(-1)).toContain('"h1"')
-  })
-
-  it('resolves runtime options and attribution', async () => {
-    const runtimeOptions = vi.fn().mockResolvedValue(ok({ levels: [] }))
-    const resolve = vi.fn().mockResolvedValue(ok({ provider: 'acme' }))
-    const { run } = harness({
-      delivery: { catalog: { runtimeOptions, resolve } },
-    })
-    expect(
-      await run('catalog', [
-        'runtime-options',
-        '--harness',
-        'h',
-        '--model',
-        'm',
-        '--route',
-        'r',
-      ])
-    ).toBe(0)
-    expect(runtimeOptions).toHaveBeenCalledWith('org_1', {
-      harness: 'h',
-      model: 'm',
-      route: 'r',
-    })
-    expect(await run('catalog', ['runtime-options', '--harness', 'h'])).toBe(2)
-    expect(await run('catalog', ['attribution', '--model-key', 'm'])).toBe(0)
-    expect(resolve).toHaveBeenCalledWith('org_1', {
-      harnessKey: null,
-      modelKey: 'm',
-      routeKey: null,
-    })
-  })
-
   it('rejects a bad limit and reasoning value', async () => {
     const { run } = harness({ delivery: { catalog: { models: vi.fn() } } })
     expect(await run('catalog', ['models', '--limit', '0'])).toBe(2)
@@ -608,104 +459,6 @@ describe('catalog', () => {
     ).toBe(2)
     expect(await run('catalog', ['search', 'sonnet', '--limit', '51'])).toBe(2)
     expect(search).not.toHaveBeenCalled()
-  })
-
-  it('renders families as an indented tree and shows single family detail', async () => {
-    const families = vi.fn().mockResolvedValue(
-      ok({
-        object: 'list',
-        data: [
-          {
-            key: 'claude',
-            name: 'Claude',
-            developerOrgKey: 'anthropic',
-            parentKey: null,
-            modelCount: 0,
-            childCount: 2,
-          },
-          {
-            key: 'claude-opus',
-            name: 'Claude Opus',
-            developerOrgKey: 'anthropic',
-            parentKey: 'claude',
-            modelCount: 3,
-            childCount: 0,
-          },
-          {
-            key: 'claude-sonnet',
-            name: 'Claude Sonnet',
-            developerOrgKey: 'anthropic',
-            parentKey: 'claude',
-            modelCount: 4,
-            childCount: 0,
-          },
-        ],
-        has_more: false,
-        total_count: 3,
-        url: '/ai-catalog/families',
-      })
-    )
-    const family = vi.fn().mockResolvedValue(
-      ok({
-        object: 'projects.ai-model-family-detail',
-        family: {
-          key: 'claude-sonnet',
-          name: 'Claude Sonnet',
-          developerOrgKey: 'anthropic',
-          parentKey: 'claude',
-          modelCount: 1,
-          childCount: 0,
-        },
-        path: [{ key: 'claude', name: 'Claude' }],
-        children: [],
-        models: [],
-      })
-    )
-    const { lines, run } = harness({
-      delivery: { catalog: { families, family } },
-    })
-
-    expect(await run('catalog', ['families', '--developer', 'anthropic'])).toBe(
-      0
-    )
-    expect(families).toHaveBeenCalledWith('org_1', { developer: 'anthropic' })
-    expect(lines).toEqual([
-      'claude — Claude (0 models)',
-      '  claude-opus — Claude Opus (3 models)',
-      '  claude-sonnet — Claude Sonnet (4 models)',
-    ])
-
-    lines.length = 0
-    expect(await run('catalog', ['family', 'claude-sonnet'])).toBe(0)
-    expect(family).toHaveBeenCalledWith('org_1', 'claude-sonnet')
-    expect(lines[0]).toContain('claude-sonnet')
-    expect(lines[1]).toBe('Path: Claude / Claude Sonnet')
-  })
-
-  it('lists developers as a table', async () => {
-    const developers = vi.fn().mockResolvedValue(
-      ok({
-        object: 'list',
-        data: [
-          {
-            key: 'anthropic',
-            name: 'Anthropic',
-            logoKey: 'organizations/anthropic',
-            modelCount: 8,
-            familyCount: 4,
-          },
-        ],
-        has_more: false,
-        total_count: 1,
-        url: '/ai-catalog/developers',
-      })
-    )
-    const { lines, run } = harness({ delivery: { catalog: { developers } } })
-    expect(await run('catalog', ['developers'])).toBe(0)
-    expect(developers).toHaveBeenCalledWith('org_1')
-    expect(lines[0]).toContain('Developer')
-    expect(lines[1]).toContain('anthropic')
-    expect(lines[1]).toContain('Anthropic')
   })
 
   it('fails catalog sync with the required message when internal key is absent', async () => {

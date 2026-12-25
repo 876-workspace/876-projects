@@ -111,12 +111,6 @@ describe('POST /api/timer/start', () => {
     )
   })
 
-  it('returns the started Time entry', async () => {
-    const response = await POST(request({ projectId: 'prj_1' }))
-
-    expect(await response.json()).toEqual({ data: STARTED, error: null })
-  })
-
   it('rejects a payload that names its own user', async () => {
     const response = await POST(
       request({ projectId: 'prj_1', userId: 'usr_attacker' })

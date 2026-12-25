@@ -84,6 +84,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../db/index.js', () => ({
   prisma: {
+    $queryRaw: vi.fn(async () => [
+      { counts: { issues: 0, agents: 0, people: 0 }, issues: [] },
+    ]),
     tenant: { findUnique: mocks.tenantFindUnique },
     project: {
       findMany: mocks.projectFindMany,
@@ -220,6 +223,10 @@ vi.mock('../../modules/teams/index.js', () => ({
   canReadTeamIssue: mocks.canReadTeamIssue,
   canEditTeamIssue: mocks.canEditTeamIssue,
   listReadableTeamIds: mocks.listReadableTeamIds,
+  listMyWorkTeamScope: vi.fn(async () => ({
+    readable: ['team_open'],
+    member: [],
+  })),
   TeamOperationError: class extends Error {
     constructor(public code: string) {
       super(code)

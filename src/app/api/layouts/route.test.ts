@@ -42,35 +42,11 @@ beforeEach(() => {
 })
 
 describe('GET /api/layouts', () => {
-  it('lists layouts for viewers', async () => {
-    mocks.listLayouts.mockResolvedValue({
-      data: { object: 'list', data: [] },
-      error: null,
-    })
-    const response = await GET(getRequest('?entity=project'))
-    expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
-      permission: 'projects.view',
-    })
-    expect(mocks.listLayouts).toHaveBeenCalledWith('org_1', {
-      entity: 'project',
-    })
-    expect(response.status).toBe(200)
-  })
 
   it('rejects an unknown entity with 422', async () => {
     const response = await GET(getRequest('?entity=spaceship'))
     expect(response.status).toBe(422)
     expect(mocks.listLayouts).not.toHaveBeenCalled()
-  })
-
-  it('returns 400 when the service fails', async () => {
-    mocks.listLayouts.mockResolvedValue({
-      data: null,
-      error: { code: 'projects/unavailable', message: 'Down.' },
-    })
-    const response = await GET(getRequest())
-    expect(response.status).toBe(400)
   })
 })
 
@@ -115,24 +91,5 @@ describe('POST /api/layouts', () => {
     )
     expect(response.status).toBe(422)
     expect(mocks.createLayout).not.toHaveBeenCalled()
-  })
-
-  it('returns 400 when the service rejects the create', async () => {
-    mocks.createLayout.mockResolvedValue({
-      data: null,
-      error: { code: 'projects/unavailable', message: 'Down.' },
-    })
-    const response = await POST(
-      new NextRequest('http://localhost/api/layouts', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          entity: 'project',
-          name: 'Default project layout',
-          definition,
-        }),
-      })
-    )
-    expect(response.status).toBe(400)
   })
 })

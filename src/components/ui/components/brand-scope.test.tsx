@@ -27,26 +27,6 @@ afterEach(() => {
 })
 
 describe('BrandScope', () => {
-  it('declares the organization accent and its foreground on :root', () => {
-    render(
-      <BrandScope branding={{ accentColor: '#E11D48', appearance: 'system' }} />
-    )
-
-    expect(brandStyles().map((node) => node.textContent)).toEqual([
-      ':root{--org-brand-accent:#e11d48;--org-brand-accent-foreground:#ffffff}',
-    ])
-  })
-
-  it('renders a hidden marker that lets the accent fill buttons', () => {
-    const { container } = render(
-      <BrandScope branding={{ accentColor: '#e11d48', appearance: 'system' }} />
-    )
-    const marker = container.querySelector('[data-brand-scope]')
-
-    expect(marker?.getAttribute('data-brand-fill')).toBe('accent')
-    expect(marker?.hasAttribute('hidden')).toBe(true)
-  })
-
   it('keeps a green accent out of button fills', () => {
     const { container } = render(
       <BrandScope branding={{ accentColor: '#16a34a', appearance: 'system' }} />

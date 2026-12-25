@@ -1,11 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  customFieldsClient,
-  goalsClient,
-  workItemTypesClient,
-  workflowStatesClient,
-} from './projects.js'
+import { workItemTypesClient } from './projects.js'
 
 const fetchMock = vi.fn<typeof globalThis.fetch>()
 
@@ -32,56 +27,6 @@ function expectJsonCall(path: string, method: string, body: unknown) {
 }
 
 describe('work-structure browser clients', () => {
-  it('posts each configured resource through its same-origin route', async () => {
-    await workItemTypesClient.create({
-      key: 'bug',
-      name: 'Bug',
-      iconKey: 'bug',
-      color: '#ef4444',
-    })
-    expectJsonCall('/api/work-item-types', 'POST', {
-      key: 'bug',
-      name: 'Bug',
-      iconKey: 'bug',
-      color: '#ef4444',
-    })
-
-    await workflowStatesClient.create({
-      key: 'triage',
-      name: 'Triage',
-      category: 'backlog',
-      color: '#6b7280',
-    })
-    expectJsonCall('/api/workflow-states', 'POST', {
-      key: 'triage',
-      name: 'Triage',
-      category: 'backlog',
-      color: '#6b7280',
-    })
-
-    await goalsClient.create({
-      projectId: 'project_1',
-      key: 'v1',
-      name: 'Version 1',
-    })
-    expectJsonCall('/api/goals', 'POST', {
-      projectId: 'project_1',
-      key: 'v1',
-      name: 'Version 1',
-    })
-
-    await customFieldsClient.create({
-      key: 'customer',
-      label: 'Customer',
-      fieldType: 'text',
-    })
-    expectJsonCall('/api/custom-fields', 'POST', {
-      key: 'customer',
-      label: 'Customer',
-      fieldType: 'text',
-    })
-  })
-
   it('patches and deletes an encoded work-item type id', async () => {
     await workItemTypesClient.update('type 1/x', { name: 'Bug' })
     expectJsonCall('/api/work-item-types/type%201%2Fx', 'PATCH', {

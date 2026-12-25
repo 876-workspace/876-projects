@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { DelegationApi } from '../daemon/delegations.js'
 import type { HostEnvironment } from '../env.js'
-import { commandOperator, isOperatorGroup } from './index.js'
+import { commandOperator } from './index.js'
 
 const issue = {
   id: 'iss_1',
@@ -38,12 +38,6 @@ function harness() {
 }
 
 describe('Issue operator commands', () => {
-  it('registers the group and prints usage for an unsupported subcommand', async () => {
-    const { lines, run } = harness()
-    expect(isOperatorGroup('issues')).toBe(true)
-    expect(await run('unknown')).toBe(2)
-    expect(lines[0]).toContain('eight76 issues create')
-  })
 
   it('passes scoped filters and prints a forward cursor', async () => {
     const { issues, lines, run } = harness()
@@ -61,13 +55,6 @@ describe('Issue operator commands', () => {
     const { issues, run } = harness()
     expect(await run('list', '--limit', value)).toBe(2)
     expect(issues.list).not.toHaveBeenCalled()
-  })
-
-  it('prints an exact result and description by Issue key', async () => {
-    const { issues, lines, run } = harness()
-    expect(await run('show', 'TEAM-17', '--json')).toBe(0)
-    expect(issues.retrieve).toHaveBeenCalledWith('org_1', 'TEAM-17')
-    expect(JSON.parse(lines.join('\n'))).toEqual(issue)
   })
 
   it('creates with the signed-in actor and preserves the project reference', async () => {

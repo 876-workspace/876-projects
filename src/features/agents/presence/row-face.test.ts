@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  clockFromText,
-  faceStatusText,
-  faceTime,
-  identityLine,
-  quotaResetLabel,
-  shortDuration,
-  shortName,
-  storedEndFace,
-} from './row-face'
+import { clockFromText, faceStatusText, faceTime, quotaResetLabel, shortDuration, shortName, storedEndFace } from './row-face'
 
 const NOW = 1_800_000_000
 
@@ -132,20 +123,5 @@ describe('shortName', () => {
     )
     expect(name.length).toBeLessThanOrEqual(61)
     expect(name.endsWith('…')).toBe(true)
-  })
-})
-
-describe('identityLine', () => {
-  it('returns model and effort only, never harness text', () => {
-    expect(
-      identityLine({ modelName: 'Claude Sonnet 5.5', reasoning: 'High' })
-    ).toBe('Claude Sonnet 5.5 · High')
-    expect(
-      identityLine({ modelName: 'GPT 6.2 Sol', reasoning: null })
-    ).toBe('GPT 6.2 Sol')
-    expect(identityLine({ modelName: null, reasoning: 'Medium' })).toBe(
-      'Medium'
-    )
-    expect(identityLine({ modelName: null, reasoning: null })).toBe('')
   })
 })

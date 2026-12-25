@@ -21,12 +21,15 @@ import {
 import { headlessInstallEnv, ROOT_SANDBOX_ENV } from './root-sandbox.js'
 import { findBinary } from '../harnesses/shared.js'
 import { launchHarnessId } from '../harness.js'
-import { ACCOUNT_CONFIG_VARIABLES, readAccountsForLaunch } from './accounts.js'
+import { resolveCheckedLaunchModel } from '../model-catalog.js'
+import { installConfigEnv, readAccountsForLaunch } from './accounts.js'
+import { launchModel } from '../model-token.js'
 import {
   mapResolvedLaunch,
   resolveLaunchTarget,
   withRequestedEffort,
   type InstallRoute,
+  type LaunchTarget,
 } from './launch-target.js'
 import { buildChildEnv, OFFLINE_EXECUTION_ENV } from './child-env.js'
 import { nonInteractiveGitEnv } from './git-env.js'
@@ -38,6 +41,7 @@ import {
 } from './offline-executions.js'
 import {
   checkLocalInstallBeforeLaunch,
+  missingToolMessage,
   resolveHarnessModels,
   runWorkspaceInstall,
 } from './preflight.js'
@@ -107,10 +111,7 @@ export async function launchOffline(
     for (const instance of Object.values(accounts.instances)) {
       const harness = launchHarnessId(instance.harness)
       if (!harness) continue
-      const variable = ACCOUNT_CONFIG_VARIABLES[harness]
-      const installEnv = { ...instance.env }
-      if (variable && instance.configDir && !installEnv[variable])
-        installEnv[variable] = instance.configDir
+      const installEnv = installConfigEnv(harness, instance, env.homeDir)
       const models = await resolveHarnessModels(
         harness,
         instance.accountKey,
@@ -131,13 +132,68 @@ export async function launchOffline(
         )
       )
     ).filter((harness): harness is string => harness !== null)
+    const instances = Object.values(accounts.instances)
+    const namedAccount = request.target?.account
+    const savedAccount = namedAccount
+      ? (instances.find((instance) => instance.id === namedAccount) ??
+        instances.find((instance) => instance.accountKey === namedAccount))
+      : undefined
+    const accountTool =
+      namedAccount && !savedAccount ? launchHarnessId(namedAccount) : undefined
+    const harnessForCheck =
+      request.target?.harness ??
+      (savedAccount ? launchHarnessId(savedAccount.harness) : undefined) ??
+      accountTool
+    let target: LaunchTarget | undefined = request.target
+    if (target?.model || target?.harness || harnessForCheck) {
+      const decision = await resolveCheckedLaunchModel(
+        env.homeDir,
+        {
+          organizationId: options.organizationId,
+          projects: {
+            delivery: {
+              catalog: {
+                harnessModels: async () => {
+                  throw new Error('offline')
+                },
+              },
+            },
+          },
+        },
+        {
+          ...(harnessForCheck ? { harness: harnessForCheck } : {}),
+          ...(target?.model ? { model: target.model } : {}),
+        },
+        { env, source: 'cache' }
+      )
+      if (!decision.ok) throw new Error(decision.error)
+      if (decision.warning) warn(`Warning: ${decision.warning}`)
+      if (decision.note) warn(decision.note)
+      const inferredHarness =
+        !target?.harness && (!namedAccount || accountTool)
+          ? decision.harness
+          : target?.harness
+      target = {
+        ...target,
+        ...(inferredHarness ? { harness: inferredHarness } : {}),
+        ...(decision.omitModelFlag
+          ? {
+              omitModelFlag: true,
+              ...(decision.id ? { model: decision.id } : { model: undefined }),
+            }
+          : decision.id
+            ? { model: decision.id }
+            : {}),
+      }
+    }
     const resolved = mapResolvedLaunch(
       resolveLaunchTarget({
-        target: request.target,
+        target,
         role: request.role,
         accounts,
         localModels,
         availableHarnesses,
+        homeDir: env.homeDir,
       })
     )
     for (const warning of resolved.warnings) warn(`Warning: ${warning}`)
@@ -172,9 +228,7 @@ export async function launchOffline(
     // route's own profile says, and stop when neither is set.
     const access = profileAccess(withEffort, options.access)
     if (!access)
-      throw new Error(
-        unverifiedAccessMessage(options.outage, routeName, true)
-      )
+      throw new Error(unverifiedAccessMessage(options.outage, routeName, true))
     const route = clampDelegatedRoute({ ...withEffort, access }, access)
     if (!route)
       throw new Error(
@@ -197,7 +251,11 @@ export async function launchOffline(
       throw new Error(installCheck.message ?? 'Install preflight failed.')
     }
     const paths = daemonPaths(env.homeDir, process.env)
-    if (options.worktree || options.worktreeSetup || route.workspaceStrategy === 'worktree') {
+    if (
+      options.worktree ||
+      options.worktreeSetup ||
+      route.workspaceStrategy === 'worktree'
+    ) {
       const prepared = await prepareIsolatedWorktree({
         repoCwd: cwd,
         ...options.worktreeSetup,
@@ -212,10 +270,7 @@ export async function launchOffline(
       ? { ...env, pathDirs: route.env.PATH.split(env.pathSeparator) }
       : env
     const binary = await findBinary(searchEnv, launchProfile.binaries)
-    if (!binary)
-      throw new Error(
-        `Harness binary not found for ${route.harness}: ${launchProfile.binaries.join(', ')}`
-      )
+    if (!binary) throw new Error(missingToolMessage(route.harness))
     const parent = await offlineParentHint(
       env.homeDir,
       options.parentExecutionId
@@ -275,14 +330,17 @@ export async function launchOffline(
       `Warning: Worker preferences cannot be verified offline; using ${access} access ${options.access ? 'as requested with --access' : `from ${routeName} in ~/.876/accounts.json`}.`
     )
     const accessWarning =
-      route.access === 'standard' ? undefined : headlessAccessWarning(route.harness)
+      route.access === 'standard'
+        ? undefined
+        : headlessAccessWarning(route.harness)
     if (accessWarning) warn(`Warning: ${accessWarning}`)
     let command = options.attach
       ? [binary]
       : buildDelegatedHarnessCommand(
           {
             harness: route.harness,
-            model: route.model,
+            model: route.omitModelFlag ? undefined : route.model,
+            omitModelFlag: route.omitModelFlag,
             effort: route.effort,
             access:
               route.access === 'standard'
@@ -326,6 +384,7 @@ export async function launchOffline(
           inheritEnv: false,
         })
     const launched = attached ?? spawned!
+    const recorded = launchModel(route).record
     const pidStartTime =
       launched.startTime === undefined
         ? await processStartTime(launched.pid)
@@ -343,14 +402,14 @@ export async function launchOffline(
             : {}),
           target: {
             harness: route.harness,
-            model: route.model,
+            ...(recorded ? { model: recorded } : {}),
             ...(route.account ? { account: route.account } : {}),
             ...(route.effort ? { effort: route.effort } : {}),
           },
         },
         parent,
         harness: route.harness,
-        model: route.model,
+        model: recorded ?? '',
         effort: route.effort ?? null,
         ...(route.account ? { account: route.account } : {}),
         cwd,
@@ -375,7 +434,7 @@ export async function launchOffline(
       )
     else
       out.log(
-        `Started ${route.harness} (${route.model}) as ${id}, pid ${launched.pid}.${attached ? ` Attach with: tmux attach -t ${options.sessionName}` : ` Output: ${logFile}`}`
+        `Started ${route.harness} (${route.model || 'its default'}) as ${id}, pid ${launched.pid}.${attached ? ` Attach with: tmux attach -t ${options.sessionName}` : ` Output: ${logFile}`}`
       )
     if (!spawned || options.waitMs === undefined) return 0
     const waitMs = Math.min(options.waitMs, maxRuntimeMs ?? Infinity)

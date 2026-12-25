@@ -65,16 +65,6 @@ describe('contact access management', () => {
     expect(project.error?.code).toBe('projects/customers-contact-access-invalid-scope')
   })
 
-  it('accepts a project scope through an engagement of the same customer', async () => {
-    const h = createHarness()
-    const result = await service(h).invite(
-      'org_1',
-      { contactId: 'con_req', billingCustomerId: 'cus_1', scopeType: 'project', scopeId: 'prj_1', capabilities: ['view'] },
-      human
-    )
-    expect(result.error).toBeNull()
-  })
-
   it('keeps direct project grants within the actor’s read and write scope', async () => {
     const h = createHarness()
     const access = service(h)

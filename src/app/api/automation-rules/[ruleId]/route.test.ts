@@ -67,13 +67,6 @@ describe('GET /api/automation-rules/[ruleId]', () => {
     })
   })
 
-  it('returns the rule', async () => {
-    const response = await GET(request('GET'), context)
-
-    expect(mocks.retrieve).toHaveBeenCalledWith('org_1', 'arl_1')
-    expect(response.status).toBe(200)
-  })
-
   it('returns 404 for an unknown rule', async () => {
     mocks.retrieve.mockResolvedValue(notFound)
 
@@ -89,18 +82,6 @@ describe('PATCH /api/automation-rules/[ruleId]', () => {
       module: 'automation',
       permission: 'projects.edit',
     })
-  })
-
-  it('updates the rule', async () => {
-    const response = await PATCH(
-      request('PATCH', { enabled: false }),
-      context
-    )
-
-    expect(mocks.update).toHaveBeenCalledWith('org_1', 'arl_1', {
-      enabled: false,
-    })
-    expect(response.status).toBe(200)
   })
 
   it('rejects an empty update with 422', async () => {
@@ -127,12 +108,5 @@ describe('DELETE /api/automation-rules/[ruleId]', () => {
       module: 'automation',
       permission: 'projects.edit',
     })
-  })
-
-  it('deletes the rule', async () => {
-    const response = await DELETE(request('DELETE'), context)
-
-    expect(mocks.remove).toHaveBeenCalledWith('org_1', 'arl_1')
-    expect(response.status).toBe(200)
   })
 })

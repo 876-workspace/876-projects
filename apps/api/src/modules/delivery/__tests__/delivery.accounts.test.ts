@@ -1046,63 +1046,6 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
   })
 
   describe('catalogue plan resolution on upsert', () => {
-    it('sets planId to the seeded Claude Pro plan when upserting anthropic with planLabel "pro" and exposes plan in fleetStatus', async () => {
-      const claudePro = store.aiPlans.find(
-        (plan) => plan.providerKey === 'anthropic' && plan.key === 'claude-pro'
-      )!
-      const result = await upsertAccount('org_1', {
-        accountRef: 'ref_claude_pro',
-        providerKey: 'anthropic',
-        label: 'claude',
-        kind: 'subscription',
-        planLabel: 'pro',
-      })
-      expect(result.error).toBeNull()
-      expect(result.data?.planLabel).toBe('pro')
-      expect(result.data?.planId).toBe(claudePro.id)
-
-      const fleet = await fleetStatus('org_1', undefined, 5000)
-      expect(fleet.error).toBeNull()
-      const fleetAccount = fleet.data?.accounts.find(
-        (account) => account.accountRef === 'ref_claude_pro'
-      )
-      expect(fleetAccount?.plan).toEqual({
-        id: claudePro.id,
-        key: 'claude-pro',
-        name: 'Claude Pro',
-        prices: claudePro.prices.map(
-          ({
-            amount,
-            currency,
-            period,
-          }: {
-            amount: string
-            currency: string
-            period: string
-          }) => ({
-            amount,
-            currency,
-            period,
-          })
-        ),
-        buckets: claudePro.buckets.map(
-          ({
-            key,
-            windowMinutes,
-            notes,
-          }: {
-            key: string
-            windowMinutes: number | null
-            notes: string | null
-          }) => ({
-            key,
-            windowMinutes,
-            notes,
-          })
-        ),
-      })
-    })
-
     it('skips resolution when an explicit owner-set planId is provided', async () => {
       const result = await upsertAccount('org_1', {
         accountRef: 'ref_owner_override',

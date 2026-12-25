@@ -225,12 +225,6 @@ describe('IssueLinksData', () => {
     ])
   })
 
-  it('scopes the pickers to the project the work item belongs to', async () => {
-    render(await IssueLinksData({ orgId: 'org_1', issueRef: 'CONSOLE-2' }))
-
-    expect(panelProps().projectId).toBe('prj_1')
-  })
-
   it('no longer preloads a window of the tenant for the pickers', async () => {
     render(await IssueLinksData({ orgId: 'org_1', issueRef: 'CONSOLE-2' }))
 

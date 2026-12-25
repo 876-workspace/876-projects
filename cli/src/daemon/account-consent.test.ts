@@ -7,7 +7,12 @@ import {
   syncAccountsToApi,
   writeAccountsConfig,
 } from './accounts.js'
-import { mergeDetectedPlans, readAccountState } from './account-state.js'
+import {
+  mergeDetectedPlans,
+  readAccountState,
+  readGrokIdentity,
+  rememberGrokIdentity,
+} from './account-state.js'
 
 describe('account names consent and Codex reference', () => {
   let home: string
@@ -52,7 +57,13 @@ describe('account names consent and Codex reference', () => {
   const sync = async (flags: {
     readSignInFiles?: boolean
     showAccountNames?: boolean
-    detectedPlans?: Record<string, { label: string; source: 'claude-profile' | 'codex-rollout' | 'agy-quota' }>
+    detectedPlans?: Record<
+      string,
+      {
+        label: string
+        source: 'claude-profile' | 'codex-rollout' | 'agy-quota'
+      }
+    >
   }) => {
     const upsertAccount = vi.fn(async (input) => ({ ...input }) as never)
     await syncAccountsToApi({
@@ -78,7 +89,7 @@ describe('account names consent and Codex reference', () => {
     expect(sent.planLabel).toBe('max')
   })
 
-  it('lets an owner-set planLabel in accounts.json win over detected plan', async () => {
+  it('lets a detected plan win over an owner-set planLabel, which is the fallback', async () => {
     await writeAccountsConfig(home, {
       accounts: {
         claude: {
@@ -101,7 +112,36 @@ describe('account names consent and Codex reference', () => {
       },
     })
     const sent = await sync({ readSignInFiles: false, showAccountNames: false })
-    expect(sent.planLabel).toBe('ultra')
+    expect(sent.planLabel).toBe('max')
+
+    const empty = join(home, 'empty-profile')
+    await mkdir(empty, { recursive: true })
+    await writeAccountsConfig(home, {
+      accounts: {
+        claude: {
+          accountKey: 'claude',
+          label: 'Claude',
+          providerKey: 'anthropic',
+          kind: 'subscription',
+          providerAccountId: 'synth-claude',
+          planLabel: 'ultra',
+        },
+      },
+      instances: {
+        c1: {
+          id: 'c1',
+          harness: 'claude',
+          accountKey: 'claude',
+          configDir: empty,
+          confidence: 'high',
+        },
+      },
+    })
+    const fallback = await sync({
+      readSignInFiles: false,
+      showAccountNames: false,
+    })
+    expect(fallback.planLabel).toBe('ultra')
   })
 
   it('forwards persisted detected plans from usage collection for agy and codex accounts', async () => {
@@ -112,7 +152,7 @@ describe('account names consent and Codex reference', () => {
           label: 'Antigravity 1',
           providerKey: 'google',
           kind: 'subscription',
-          accountRef: 'ref_agy_1',
+          accountRef: 'ab'.repeat(32),
         },
       },
       instances: {
@@ -126,11 +166,49 @@ describe('account names consent and Codex reference', () => {
       },
     })
     await mergeDetectedPlans(home, {
-      ref_agy_1: { label: 'pro', source: 'agy-quota' },
+      ['ab'.repeat(32)]: { label: 'pro', source: 'agy-quota' },
     })
     const sent = await sync({ readSignInFiles: false, showAccountNames: false })
     expect(sent.planLabel).toBe('pro')
     expect(sent).not.toHaveProperty('displayName')
+  })
+
+  it('persists a Grok tier and drops a plan its source may not store', async () => {
+    expect(
+      await mergeDetectedPlans(home, {
+        ref_grok: { label: 'SuperGrok', source: 'grok-billing' },
+        ref_pass: { label: 'Token Pass', source: 'vercel-gateway' },
+      })
+    ).toBe(true)
+    expect((await readAccountState(home)).detectedPlans).toEqual({
+      ref_grok: { label: 'SuperGrok', source: 'grok-billing' },
+    })
+    await rememberGrokIdentity(
+      home,
+      join(home, '.grok'),
+      'hidden@example.com',
+      '9:1'
+    )
+    await rememberGrokIdentity(
+      home,
+      join(home, '.grok'),
+      'principal-1',
+      'not-a-stamp'
+    )
+    expect(await readGrokIdentity(home, join(home, '.grok'))).toBeNull()
+    await rememberGrokIdentity(
+      home,
+      join(home, '.grok'),
+      'principal-1',
+      '12:1700000000000'
+    )
+    expect(await readGrokIdentity(home, join(home, '.grok'))).toEqual({
+      id: 'principal-1',
+      stamp: '12:1700000000000',
+    })
+    expect(JSON.stringify(await readAccountState(home))).not.toContain(
+      'hidden@example.com'
+    )
   })
 
   it('sends a masked name when both settings are on', async () => {

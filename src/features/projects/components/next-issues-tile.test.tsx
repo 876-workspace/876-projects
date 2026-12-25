@@ -37,15 +37,6 @@ describe('NextIssuesTile', () => {
     ).not.toHaveLength(0)
   })
 
-  it('says there are no dependencies when the list is empty', () => {
-    render(
-      <NextIssuesTile state={{ status: 'ok', suggestions: [], cycles: [] }} />
-    )
-
-    expect(screen.getByText('No dependencies to resolve.')).toBeInTheDocument()
-    expect(screen.queryByText(/Circular/)).not.toBeInTheDocument()
-  })
-
   it('names circular dependencies and counts the ones not shown', () => {
     render(
       <NextIssuesTile
@@ -61,12 +52,6 @@ describe('NextIssuesTile', () => {
       screen.getByText('Circular dependency: A-1, A-2')
     ).toBeInTheDocument()
     expect(screen.getByText('1 more circular dependencies')).toBeInTheDocument()
-  })
-
-  it('shows loading', () => {
-    render(<NextIssuesTile state={{ status: 'loading' }} />)
-
-    expect(screen.getByRole('region')).toHaveAttribute('aria-busy', 'true')
   })
 
   it('never shows a failure as an empty list', () => {

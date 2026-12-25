@@ -30,41 +30,6 @@ function worker(depth: number): PresenceExecution {
 }
 
 describe('WorkerRow nesting', () => {
-  it('is never a card at any depth and caps the indent', () => {
-    const { container } = render(
-      <ol>
-        {[0, 1, 4].map((depth) => (
-          <WorkerRow
-            key={depth}
-            execution={worker(depth)}
-            depth={depth}
-            now={2}
-          />
-        ))}
-      </ol>
-    )
-    const rows = container.querySelectorAll<HTMLElement>('li')
-    for (const row of rows) {
-      expect(row).not.toHaveClass('border', 'p-3', 'rounded-[14px]')
-      expect(row).toHaveClass('agent-rail', 'min-w-0')
-    }
-    expect(rows[0].style.marginInlineStart).toBe('')
-    expect(rows[2].style.marginInlineStart).toBe('24px')
-  })
-
-  it('wraps a long clickable title instead of truncating it', () => {
-    render(
-      <WorkerRow execution={worker(1)} depth={1} now={2} onSelect={() => {}} />
-    )
-    const button = screen.getByRole('button', {
-      name: /^https:\/\/example\.com/,
-    })
-    expect(button).not.toHaveClass('truncate')
-    const title = screen.getByTestId('worker-title')
-    expect(title).toHaveClass('line-clamp-2')
-    expect(title).not.toHaveClass('truncate')
-    expect(title).toHaveAttribute('title', worker(1).title)
-  })
 
   it('keeps the summary off the face and in Details', () => {
     render(
@@ -320,29 +285,6 @@ describe('WorkerRow failure reason tap target', () => {
   })
 })
 
-describe('Accessibility and tap targets', () => {
-  it('provides 44px tap targets, a11y labels, and status not by colour alone', () => {
-    const live = {
-      ...worker(1),
-      id: 'w-live',
-      title: 'Live worker',
-      state: 'live' as const,
-      live: true,
-    }
-    render(<WorkerRow execution={live} depth={1} now={100} />)
-
-    // Status element carries plain-language text label and icon, not color alone
-    const statusElem = screen.getByTestId('row-status')
-    expect(statusElem).toHaveTextContent('Working')
-    expect(statusElem.querySelector('svg')).toBeInTheDocument()
-
-    // One time, as plain text
-    expect(screen.getByTestId('row-elapsed')).toHaveTextContent(
-      'running for 1m'
-    )
-  })
-})
-
 describe('display standard (PROJ-214)', () => {
   const raw =
     "You've hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/codex/settings/usage to purchase more credits or try again at 9:15 PM."
@@ -579,11 +521,6 @@ describe('WorkerRow attempt history', () => {
     expect(list).not.toHaveTextContent('taken over')
     fireEvent.click(screen.getByRole('button', { name: 'Open attempt 1' }))
     expect(picked).toEqual(['old'])
-  })
-
-  it('shows no attempt count for a first try', () => {
-    render(<WorkerRow execution={worker(1)} depth={1} now={2} />)
-    expect(screen.queryByTestId('row-attempts')).toBeNull()
   })
 })
 

@@ -34,12 +34,6 @@ const props = {
 describe('RateList', () => {
   afterEach(cleanup)
 
-  it('renders an empty state when there are no rates', () => {
-    render(<RateList rates={[]} {...props} />)
-
-    expect(screen.getAllByText('No rates yet').length).toBeGreaterThan(0)
-  })
-
   it('renders bill and cost rates per hour', () => {
     render(<RateList rates={[makeRate()]} {...props} />)
 

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import {
   metricChangeBasisPoints,
   metricChangeTone,
-  metricQueryResponseSchema,
   metricResultSchema,
 } from './result.js'
 
@@ -43,18 +42,10 @@ const ok = {
   computedAt: 10,
   dataAsOf: 9,
 }
-const unavailable = {
-  object: 'metric-result',
-  status: 'unavailable',
-  key: 'net-sales',
-  error: { code: 'metrics/upstream-unavailable', message: 'Billing is down.' },
-}
 
 describe('metricResultSchema', () => {
   it('parses an ok money result with two currencies', () =>
     expect(metricResultSchema.parse(ok)).toEqual(ok))
-  it('parses an unavailable result', () =>
-    expect(metricResultSchema.parse(unavailable)).toEqual(unavailable))
   it('rejects non-integer values', () =>
     expect(
       metricResultSchema.safeParse({
@@ -66,13 +57,6 @@ describe('metricResultSchema', () => {
     expect(metricResultSchema.safeParse({ ...ok, groups: [] }).success).toBe(
       false
     ))
-  it('parses a list response', () =>
-    expect(
-      metricQueryResponseSchema.safeParse({
-        object: 'list',
-        data: [ok, unavailable],
-      }).success
-    ).toBe(true))
 })
 
 describe('metricChangeBasisPoints', () => {

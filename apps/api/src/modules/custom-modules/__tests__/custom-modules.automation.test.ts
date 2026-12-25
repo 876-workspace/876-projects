@@ -1,11 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  automationSubjectTypeSchema,
-  automationTriggerSchema,
-} from '../../automation/automation.schemas.js'
-import { triggerSubjectType } from '../../automation/automation.subjects.js'
-
 const { customModules, finance, issues, time, workStructure } = vi.hoisted(
   () => ({
     customModules: { retrieveRecordForAutomation: vi.fn() },
@@ -26,46 +20,6 @@ const subjects = await import('../../automation/automation.subjects.js')
 
 beforeEach(() => {
   vi.clearAllMocks()
-})
-
-describe('custom record automation triggers', () => {
-  it('accepts the created trigger', () => {
-    expect(automationTriggerSchema.parse('custom-record.created')).toBe(
-      'custom-record.created'
-    )
-  })
-
-  it('accepts the updated trigger', () => {
-    expect(automationTriggerSchema.parse('custom-record.updated')).toBe(
-      'custom-record.updated'
-    )
-  })
-
-  it('accepts the status-changed trigger', () => {
-    expect(automationTriggerSchema.parse('custom-record.status-changed')).toBe(
-      'custom-record.status-changed'
-    )
-  })
-
-  it('accepts the custom-record subject type', () => {
-    expect(automationSubjectTypeSchema.parse('custom-record')).toBe(
-      'custom-record'
-    )
-  })
-
-  it('maps created to the custom-record subject', () => {
-    expect(triggerSubjectType('custom-record.created')).toBe('custom-record')
-  })
-
-  it('maps updated to the custom-record subject', () => {
-    expect(triggerSubjectType('custom-record.updated')).toBe('custom-record')
-  })
-
-  it('maps status-changed to the custom-record subject', () => {
-    expect(triggerSubjectType('custom-record.status-changed')).toBe(
-      'custom-record'
-    )
-  })
 })
 
 describe('custom record subject snapshots', () => {

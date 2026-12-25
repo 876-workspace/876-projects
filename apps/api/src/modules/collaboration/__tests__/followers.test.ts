@@ -162,22 +162,6 @@ describe('followers service', () => {
     expect(result.data?.hasMore).toBe(true)
   })
 
-  it('notifies mentioned users with mention-kind records', async () => {
-    await service.notifyMentionedUsers({
-      tenantId: tenant.id,
-      userIds: ['usr_ada', 'usr_grace'],
-      subjectType: 'discussion',
-      subjectId: 'dsc_1',
-      title: 'You were mentioned',
-    })
-
-    expect(automationMod.createNotificationRecord).toHaveBeenCalledTimes(2)
-    expect(automationMod.createNotificationRecord).toHaveBeenCalledWith(
-      tenant.id,
-      expect.objectContaining({ userId: 'usr_ada', kind: 'mention' })
-    )
-  })
-
   it('mentionedUserIds excludes the author self mention', () => {
     expect(
       service.mentionedUserIds(

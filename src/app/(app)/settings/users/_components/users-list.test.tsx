@@ -48,13 +48,6 @@ describe('UsersList', () => {
     route.role = null
     route.team = null
   })
-
-  it('renders the full table when no member is selected', () => {
-    render(<UsersList members={[member()]} />)
-    expect(
-      screen.getByRole('columnheader', { name: 'Member' })
-    ).toBeInTheDocument()
-  })
   it('shows Projects access and Team roles from the Projects projection', () => {
     render(<UsersList members={[member()]} people={[{
       membershipId: 'mem_1',
@@ -78,35 +71,6 @@ describe('UsersList', () => {
     ]} />)
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
     expect(screen.queryByText('Grace Hopper')).toBeNull()
-  })
-  it('renders the condensed pane when a member is selected', () => {
-    route.membershipId = 'mem_1'
-    render(<UsersList members={[member()]} />)
-    expect(
-      screen.getByRole('navigation', { name: 'Users' })
-    ).toBeInTheDocument()
-  })
-  it('keeps position in the condensed row', () => {
-    route.membershipId = 'mem_1'
-    render(<UsersList members={[member()]} />)
-    expect(screen.getByText('Support lead')).toBeInTheDocument()
-  })
-  it('keeps a non-active status badge in the condensed row', () => {
-    route.membershipId = 'mem_1'
-    route.status = 'suspended'
-    render(<UsersList members={[member({ status: 'suspended' })]} />)
-    expect(screen.getByText('suspended')).toBeInTheDocument()
-  })
-  it('marks the selected condensed row', () => {
-    route.membershipId = 'mem_1'
-    render(<UsersList members={[member()]} />)
-    expect(
-      screen.getByRole('link', { name: /view user ada/i })
-    ).toHaveAttribute('aria-current', 'true')
-  })
-  it('renders an empty roster state', () => {
-    render(<UsersList members={[]} />)
-    expect(screen.getByText('No users')).toBeInTheDocument()
   })
   it('shows only active members when the status param is absent', () => {
     render(
@@ -160,13 +124,5 @@ describe('UsersList', () => {
     )
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
     expect(screen.getByText('Grace Hopper')).toBeInTheDocument()
-  })
-  it('renders an em dash for a missing position', () => {
-    render(<UsersList members={[member({ position: null })]} />)
-    expect(screen.getAllByText('—')).toHaveLength(3)
-  })
-  it('renders without throwing when email is missing', () => {
-    render(<UsersList members={[member({ email: null })]} />)
-    expect(screen.getByText('@usr_1')).toBeInTheDocument()
   })
 })

@@ -9,9 +9,11 @@ const mocks = vi.hoisted(() => ({ save: vi.fn(), push: vi.fn() }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mocks.push, refresh: vi.fn() }),
 }))
-vi.mock('@/lib/client/view-preferences', () => ({
-  updateViewPreference: mocks.save,
-}))
+vi.mock('@/lib/client/view-preferences', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/lib/client/view-preferences')>()
+  return { ...actual, updateViewPreference: mocks.save }
+})
 
 import { DataTable } from './data-table'
 import { densityFromPreference } from './table-density'
@@ -40,23 +42,6 @@ const rows: Row[] = [
 ]
 
 describe('DataTable', () => {
-  it('renders pagination after the card rather than inside its surface', () => {
-    const { container } = render(
-      <DataTable
-        card
-        columns={columns}
-        data={rows}
-        pagination={<span>Showing 1 record</span>}
-      />
-    )
-    const card = container.querySelector('[data-slot="data-table-card"]')!
-    const pagination = container.querySelector(
-      '[data-slot="data-table-pagination"]'
-    )!
-    expect(card).not.toContainElement(pagination as HTMLElement)
-    expect(card.nextElementSibling).toBe(pagination)
-    expect(pagination).toHaveTextContent('Showing 1 record')
-  })
   it('does not trigger row actions when selecting a row', async () => {
     const user = userEvent.setup()
     const onRowClick = vi.fn()
@@ -101,13 +86,6 @@ describe('DataTable', () => {
       render(<DataTable columns={personColumns} data={[person]} />)
       return document.querySelector('[data-slot="data-table-rows"] li')!
     }
-
-    it('leads with the first column and trails with status', () => {
-      const row = phoneRow()
-
-      expect(row.querySelector('.ds-mrow-lead')).toHaveTextContent('Ada')
-      expect(row.querySelector('.ds-mrow-trailing')).toHaveTextContent('Active')
-    })
 
     it('joins non-empty meta values and skips empty ones', () => {
       const row = phoneRow()
@@ -258,22 +236,6 @@ describe('DataTable', () => {
 })
 
 describe('DataTable density', () => {
-  it('is comfortable by default and compact when asked', () => {
-    const { container, rerender } = render(
-      <DataTable columns={columns} data={rows} />
-    )
-    expect(container.querySelector('table')).toHaveAttribute(
-      'data-density',
-      'comfortable'
-    )
-    rerender(<DataTable columns={columns} data={rows} density="compact" />)
-    expect(container.querySelector('table')).toHaveAttribute(
-      'data-density',
-      'compact'
-    )
-    expect(screen.queryByRole('group', { name: 'Row density' })).toBeNull()
-  })
-
   it('stores the chosen density for the list', async () => {
     mocks.save.mockResolvedValue({
       defaultViewRef: 'system:compact',

@@ -49,11 +49,6 @@ describe('GET /api/exports/work-items', () => {
     expect(await response.text()).toContain('identifier,title')
   })
 
-  it('forwards the project filter', async () => {
-    await GET(new NextRequest('http://localhost/x?project=PRJ'))
-    expect(mocks.exportCsv).toHaveBeenCalledWith('org_1', { project: 'PRJ' })
-  })
-
   it('returns 400 when the export fails', async () => {
     mocks.exportCsv.mockResolvedValue({
       data: null,

@@ -1,6 +1,11 @@
 export type DetectedPlan = {
   label: string
-  source: 'claude-profile' | 'codex-rollout' | 'agy-quota' | 'vercel-gateway'
+  source:
+    | 'claude-profile'
+    | 'codex-rollout'
+    | 'agy-quota'
+    | 'vercel-gateway'
+    | 'grok-billing'
 }
 
 const CLAUDE_PLAN_BY_ORG_TYPE: Record<string, string> = {
@@ -51,7 +56,11 @@ const DETECTED_PLAN_SOURCES = new Set<DetectedPlan['source']>([
   'codex-rollout',
   'agy-quota',
   'vercel-gateway',
+  'grok-billing',
 ])
+
+/** A Grok tier such as `SuperGrok`, shown as the provider spells it. */
+const GROK_PLAN_RE = /^[A-Za-z][A-Za-z0-9]{0,40}$/
 
 export function isKnownPlanLabel(value: unknown): value is string {
   return typeof value === 'string' && KNOWN_PLAN_LABELS.has(value)
@@ -93,4 +102,21 @@ export function normalizeAgyTier(tier: unknown): string | null {
   if (typeof tier !== 'string') return null
   const normalized = tier.trim().toLowerCase()
   return AGY_TIER_SET.has(normalized) ? normalized : null
+}
+
+export function normalizeGrokPlan(tier: unknown): string | null {
+  if (typeof tier !== 'string') return null
+  const label = tier.trim()
+  return GROK_PLAN_RE.test(label) ? label : null
+}
+
+/** A plan label this source is allowed to store. Grok keeps the tier spelling. */
+export function isStorablePlan(plan: {
+  label: unknown
+  source: unknown
+}): boolean {
+  if (!isDetectedPlanSource(plan.source)) return false
+  if (plan.source === 'grok-billing')
+    return normalizeGrokPlan(plan.label) === plan.label
+  return isKnownPlanLabel(plan.label)
 }

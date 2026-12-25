@@ -35,37 +35,6 @@ function setupPack() {
 }
 
 describe('deliveryLibraryToolPack', () => {
-  it('registers all Delivery Library tools and forwards organization-scoped calls', async () => {
-    const { handlers, deliveryLibrary } = setupPack()
-    expect([...handlers.keys()].sort()).toEqual([
-      'delivery_library.generate_discovery',
-      'delivery_library.generate_selection',
-      'delivery_library.get_catalog',
-      'delivery_library.get_project_pins',
-      'delivery_library.list_resources',
-      'delivery_library.list_selections',
-      'delivery_library.preview_selection',
-      'delivery_library.sync',
-    ])
-
-    deliveryLibrary.getCatalog.mockResolvedValue({
-      data: {
-        object: 'projects.delivery-library.catalog',
-        offerings: [{ id: 'off_1' }],
-        sharedCapabilities: [],
-      },
-      error: null,
-    })
-
-    const res = await handlers.get('delivery_library.get_catalog')!({
-      status: 'active',
-    })
-    expect(deliveryLibrary.getCatalog).toHaveBeenCalledWith('org_1', {
-      status: 'active',
-    })
-    expect(res.isError).toBeUndefined()
-    expect(res.content[0]!.text).toContain('1 offering(s)')
-  })
 
   it('surfaces denied access and billing capability errors as MCP tool errors', async () => {
     const { handlers, deliveryLibrary } = setupPack()

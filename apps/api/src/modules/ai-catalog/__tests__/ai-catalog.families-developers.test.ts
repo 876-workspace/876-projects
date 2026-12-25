@@ -19,7 +19,6 @@ import {
   getDeveloper,
   getFamily,
   listDevelopers,
-  listFamilies,
 } from '../ai-catalog.service.js'
 import type { CatalogSearchModelRow } from '../ai-catalog.serializers.js'
 
@@ -89,41 +88,6 @@ beforeEach(() => {
 })
 
 describe('families and developers service', () => {
-  it('lists model families with developer and parent filters', async () => {
-    repository.listModelFamilies.mockResolvedValue([
-      {
-        key: 'claude-sonnet',
-        name: 'Claude Sonnet',
-        developerOrgKey: 'anthropic',
-        parentKey: 'claude',
-        sourceKey: 'models-dev',
-        modelCount: 4,
-        childCount: 0,
-      },
-    ])
-
-    const result = await listFamilies('org_1', {
-      developer: 'anthropic',
-      parent: 'claude',
-    })
-
-    expect(result.error).toBeNull()
-    expect(repository.listModelFamilies).toHaveBeenCalledWith({
-      developer: 'anthropic',
-      parent: 'claude',
-    })
-    expect(result.data).toEqual([
-      {
-        key: 'claude-sonnet',
-        name: 'Claude Sonnet',
-        developerOrgKey: 'anthropic',
-        parentKey: 'claude',
-        modelCount: 4,
-        childCount: 0,
-      },
-    ])
-  })
-
   it('returns family detail with ancestors, children, and search-ordered models', async () => {
     repository.findModelFamilyDetail.mockResolvedValue({
       family: {

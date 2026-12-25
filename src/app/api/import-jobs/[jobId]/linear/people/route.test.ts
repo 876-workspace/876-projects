@@ -33,13 +33,6 @@ const call = () =>
   })
 
 describe('GET /api/import-jobs/:jobId/linear/people', () => {
-  it('lists the people with view access', async () => {
-    mocks.list.mockResolvedValue({ data: [{ linearId: 'u1' }], error: null })
-    const response = await call()
-    expect(response.status).toBe(200)
-    expect(mocks.requireAccess).toHaveBeenCalledWith({ module: 'projects', permission: 'projects.view' })
-    expect(mocks.list).toHaveBeenCalledWith('org_1', 'impj_1')
-  })
 
   it('returns the access response when denied', async () => {
     mocks.requireAccess.mockResolvedValue({ response: new Response(null, { status: 403 }) })

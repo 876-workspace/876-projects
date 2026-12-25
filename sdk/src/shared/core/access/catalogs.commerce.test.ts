@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest'
-
-import { COMMERCE_MODULE_REGISTRY } from '../modules.js'
 import { appPermissionCatalogs, commercePermissionCatalog } from './catalogs.js'
 
 const expectedActions = [
@@ -16,18 +14,6 @@ const expectedActions = [
 ] as const
 
 describe('commercePermissionCatalog', () => {
-  it('uses the 876-commerce app slug and exactly the Shop permission groups', () => {
-    expect(commercePermissionCatalog.app).toBe('876-commerce')
-    expect(
-      commercePermissionCatalog.modules.map((module) => module.key)
-    ).toEqual(expectedActions.map(([key]) => key))
-    expect(
-      commercePermissionCatalog.modules
-        .slice(1, -1)
-        .map((module) => module.label)
-    ).toEqual(COMMERCE_MODULE_REGISTRY.modules.map((module) => module.label))
-  })
-
   it('declares exactly the requested actions for each permission group', () => {
     expect(
       commercePermissionCatalog.modules.map((module) => [

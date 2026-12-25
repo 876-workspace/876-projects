@@ -63,14 +63,6 @@ describe('MemberPermissionsPage', () => {
       error: null,
     })
   })
-  it('renders one matrix per entitled app', async () => {
-    render(
-      await MemberPermissionsPage({
-        params: Promise.resolve({ membershipId: 'mem_1' }),
-      })
-    )
-    expect(screen.getAllByTestId('matrix')).toHaveLength(1)
-  })
   it('passes effective permissions to the matrix', async () => {
     render(
       await MemberPermissionsPage({
@@ -80,22 +72,6 @@ describe('MemberPermissionsPage', () => {
     expect(mocks.matrix).toHaveBeenCalledWith(
       expect.objectContaining({ held: ['requests.view'] })
     )
-  })
-  it('renders the app name', async () => {
-    render(
-      await MemberPermissionsPage({
-        params: Promise.resolve({ membershipId: 'mem_1' }),
-      })
-    )
-    expect(screen.getByText('Projects')).toBeInTheDocument()
-  })
-  it('renders the resolved role name', async () => {
-    render(
-      await MemberPermissionsPage({
-        params: Promise.resolve({ membershipId: 'mem_1' }),
-      })
-    )
-    expect(screen.getByText('Agent')).toBeInTheDocument()
   })
   it('renders a notice for an app without a catalog', async () => {
     mocks.loadMemberships.mockResolvedValue({

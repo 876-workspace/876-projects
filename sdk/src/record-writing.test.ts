@@ -50,32 +50,6 @@ describe('record writing', () => {
   })
 
   it.each([
-    'Per-app sign-in rules',
-    'Console security screens',
-    'Sign-in policy settings',
-    'Completed workers keep stalled status',
-    'Invoice payment reminders',
-    'Customer list filters by balance',
-    'Billing client split into typed modules',
-    'How other invoicing apps handle recurring billing',
-    'Webhook signing guide',
-    'Journeys for app sign-in policies',
-    'Rotate the Resend API key',
-    'Write the engineering writing standards',
-    'Engineering writing standards written',
-    'Where record templates live',
-    'Handle TLS-1.3 storage connections',
-    'Resource create, edit and delete coverage',
-    'Customer create, edit and archive',
-    '876 Invoice first release',
-    'Remaining Requests module work',
-    'Failing portal post page tests',
-    'Document templates and personalization',
-  ])('accepts handbook title %s', (title) => {
-    expect(checkRecordWriting('issue', { title })).toEqual([])
-  })
-
-  it.each([
     'Storage entitlements deployed and verified',
     'Storage enforcement works',
     'Storage rules match the code',

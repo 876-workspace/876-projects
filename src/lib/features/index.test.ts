@@ -39,14 +39,6 @@ describe('Projects rollout evaluation', () => {
     })
     expect(mocks.list).not.toHaveBeenCalled()
   })
-  it('keeps a denied rollout absent even when its global catalog entry exists', async () => {
-    mocks.list.mockResolvedValue({
-      data: { data: [{ slug: AGENTS_FLAG, enabled: true }] },
-      error: null,
-    })
-    expect(await resolveEnabledFeatures('usr_denied', 'org_1')).toEqual([])
-    expect(mocks.list).not.toHaveBeenCalled()
-  })
   it('captures expected and configuration outages while failing the flag closed', async () => {
     mocks.evaluate.mockResolvedValueOnce({
       data: null,

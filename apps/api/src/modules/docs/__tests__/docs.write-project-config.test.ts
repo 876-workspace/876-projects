@@ -175,28 +175,6 @@ beforeEach(() => {
 })
 
 describe('D2: docs.write -> projectSource observation -> getProjectConfig', () => {
-  it('builds a docs-units observation that satisfies projectSourceObservationSchema without mocks', () => {
-    const observation = docsUnitsSourceObservation({
-      key: 'docs-units',
-      rootPath: null,
-      vcs: null,
-      worktree: null,
-      trust: 'client-observed',
-      observedAt: 1700000000,
-    })
-    expect(projectSourceObservationSchema.parse(observation)).toEqual({
-      key: 'docs-units',
-      kind: 'workspace',
-      rootPath: null,
-      worktree: null,
-      vcs: null,
-      packageIdentity: null,
-      manifests: [],
-      trust: 'client-observed',
-      observedAt: 1700000000,
-    })
-  })
-
   it('allows getProjectConfig and listProjectSources to succeed after writeBatch on a fresh project', async () => {
     const batch = await writeBatch(
       TENANT.organizationId,

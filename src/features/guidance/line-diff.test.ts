@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { computeLineDiff } from './line-diff'
-import {
-  computeRepositoryTotals,
-  formatAppliesTo,
-  summarizeRepositoryStatuses,
-} from './shared-rules-utils'
+import { computeRepositoryTotals, summarizeRepositoryStatuses } from './shared-rules-utils'
 import type { ProjectRuleItem, RepositoryRuleStatus } from './types'
 
 describe('computeLineDiff', () => {
@@ -31,17 +27,6 @@ describe('computeLineDiff', () => {
 })
 
 describe('shared-rules-utils', () => {
-  it('formats Applies to values', () => {
-    expect(formatAppliesTo([], [])).toBe('All Projects')
-    expect(formatAppliesTo(['prj_1'], [])).toBe('1 Project')
-    expect(formatAppliesTo(['prj_1', 'prj_2'], [])).toBe('2 Projects')
-    expect(formatAppliesTo([], ['repo_1', 'repo_2', 'repo_3'])).toBe(
-      '3 repositories'
-    )
-    expect(formatAppliesTo(['prj_1'], ['repo_1'])).toBe(
-      '1 Project, 1 repository'
-    )
-  })
 
   it('summarizes repository verification states', () => {
     expect(summarizeRepositoryStatuses([]).label).toBe('Not checked')

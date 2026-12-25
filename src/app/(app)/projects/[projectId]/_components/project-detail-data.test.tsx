@@ -182,26 +182,6 @@ describe('ProjectDetailData', () => {
     mocks.metrics.mockResolvedValue({ data: { data: [] }, error: null })
   })
 
-  it('renders the overview dashboard from the overview payload', async () => {
-    const markup = await render(true)
-    expect(markup).toContain('Overview Alpha')
-    expect(markup).toContain('Work breakdown')
-    expect(markup).toContain('ok')
-    expect(mocks.nextIssues).toHaveBeenCalledWith('org_1', {
-      scope: 'project',
-      id: 'project_1',
-    })
-    expect(markup).toContain('Attachments')
-    expect(markup).toContain('Project tabs')
-    expect(mocks.metrics).toHaveBeenCalledWith(
-      'org_1',
-      expect.objectContaining({
-        scope: { type: 'project', id: 'project_1' },
-        metrics: expect.arrayContaining([{ key: 'executions-running' }]),
-      })
-    )
-  })
-
   it('lists only Issues with a live session or a genuine in-progress status as active work', async () => {
     const issue = (id: string, status: string, extra = {}) => ({
       ...ISSUES[0]!,

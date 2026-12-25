@@ -9,12 +9,7 @@ import {
 } from '@876/projects'
 import { daemonPaths, type WorktreeSetup } from '@876/projects/agent-daemon'
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
-import {
-  loadCatalog,
-  launchableModels,
-  matchModel,
-  unknownModelMessage,
-} from '../model-catalog.js'
+import { resolveCheckedLaunchModel } from '../model-catalog.js'
 import {
   buildDelegatedHarnessCommand,
   forwardCodexMcpEnv,
@@ -28,12 +23,9 @@ import {
   clampDelegatedRoute,
 } from './delegation-access.js'
 import { getHarnessAuthCheckCommand, runPreflight } from './preflight.js'
-import {
-  detectAccounts,
-  readAccountsConfig,
-  resolveRouteAccount,
-} from './accounts.js'
+import { detectAccounts, resolveRouteAccount } from './accounts.js'
 import { launchHarnessId } from '../harness.js'
+import { launchModel } from '../model-token.js'
 import { buildChildEnv } from './child-env.js'
 import { headlessInstallEnv } from './root-sandbox.js'
 import { nonInteractiveGitEnv } from './git-env.js'
@@ -69,47 +61,21 @@ export async function resolveRecipeModel(
   api: DelegationApi,
   homeDir: string,
   harness: string | undefined,
-  model: string
+  model?: string
 ) {
-  const { models } = await loadCatalog(homeDir, api, { refresh: true })
-  if (harness) {
-    const canonicalHarness = launchHarnessId(harness) ?? harness
-    const hit = matchModel(models, canonicalHarness, model)
-    if (!hit)
-      throw new LaunchRecipeError(
-        'invalid-model',
-        unknownModelMessage(models, canonicalHarness, model),
-        'invalid-config'
-      )
-    return hit
-  }
-  const harnesses = [...new Set(models.map((entry) => entry.harness))]
-  const matches = harnesses.flatMap((id) => {
-    const hit = matchModel(models, id, model)
-    return hit ? [hit] : []
-  })
-  if (!matches.length) {
-    const valid = [
-      ...new Set(
-        harnesses.flatMap((id) =>
-          launchableModels(models, id).map((entry) => entry.id)
-        )
-      ),
-    ]
+  const decision = await resolveCheckedLaunchModel(
+    homeDir,
+    api,
+    { ...(harness ? { harness } : {}), ...(model ? { model } : {}) },
+    { refresh: true }
+  )
+  if (!decision.ok)
     throw new LaunchRecipeError(
       'invalid-model',
-      `Unknown or retired model "${model}". Valid models: ${valid.join(', ')}.`,
+      decision.error,
       'invalid-config'
     )
-  }
-  const accounts = await readAccountsConfig(homeDir)
-  return (
-    matches.find((hit) =>
-      Object.values(accounts.instances).some(
-        (instance) => launchHarnessId(instance.harness) === hit.harness
-      )
-    ) ?? matches[0]!
-  )
+  return decision
 }
 
 /** A built recipe, with when the worker credential in its env file expires (Unix seconds). */
@@ -190,15 +156,35 @@ export async function buildLaunchRecipe(input: {
     effort: execution.rawReasoningEffort ?? undefined,
     account: snapshot.requestedAccount ?? undefined,
   }
-  if (target.model) {
+  const warnings: string[] = []
+  let recordedModel = ''
+  const accountTool =
+    !target.harness && target.account
+      ? launchHarnessId(target.account)
+      : undefined
+  if (target.model || target.harness || accountTool) {
     const requested = await resolveRecipeModel(
       api,
       host.homeDir,
-      target.harness,
+      target.harness ?? accountTool,
       target.model
     )
-    target.model = requested.id
-    if (!target.harness && !target.account) target.harness = requested.harness
+    if (requested.warning) warnings.push(requested.warning)
+    if (requested.omitModelFlag) {
+      target.omitModelFlag = true
+      recordedModel = requested.id
+      if (requested.id) target.model = requested.id
+      else target.model = undefined
+    } else if (requested.id) {
+      target.model = requested.id
+      recordedModel = requested.id
+    }
+    if (
+      !target.harness &&
+      requested.harness &&
+      (!target.account || accountTool)
+    )
+      target.harness = requested.harness
   }
   const selected = await resolveLaunchWithSdk(host, projects, organizationId, {
     target,
@@ -218,12 +204,32 @@ export async function buildLaunchRecipe(input: {
       `${route.harness} has no full-access launch flag in the catalog.`,
       'invalid-config'
     )
-  const model = await resolveRecipeModel(
-    api,
-    host.homeDir,
-    route.harness,
-    route.model
-  )
+  const followUp = route.model
+    ? await resolveRecipeModel(api, host.homeDir, route.harness, route.model)
+    : {
+        ok: true as const,
+        harness: route.harness,
+        id: recordedModel,
+        rawModelIdentifier: recordedModel,
+        omitModelFlag: true,
+      }
+  // The first check already accepted this model. Keep its decision to omit the
+  // flag when the person named a tool and no model, even if the recorded
+  // default is a catalog id the second check would otherwise pass through.
+  const model = target.omitModelFlag
+    ? {
+        ...followUp,
+        omitModelFlag: true as const,
+        id: followUp.id || recordedModel,
+        rawModelIdentifier: followUp.rawModelIdentifier || recordedModel,
+      }
+    : followUp
+  if (model.warning && !warnings.includes(model.warning))
+    warnings.push(model.warning)
+  const recordedLaunch = launchModel({
+    model: model.id || recordedModel,
+    omitModelFlag: model.omitModelFlag,
+  }).record
   const account = await resolveRouteAccount(host, route)
   const eligible = await projects.delivery.executions.policyEligibility(
     organizationId,
@@ -233,7 +239,7 @@ export async function buildLaunchRecipe(input: {
         {
           key: selected.routeName,
           harness: route.harness,
-          model: model.id,
+          model: recordedLaunch,
           accountRef: account.accountRef ?? null,
         },
       ],
@@ -248,7 +254,6 @@ export async function buildLaunchRecipe(input: {
   // Live memory is advice (D17): it warns and never refuses. The OS limit on
   // the worker itself (D06) is applied below through scopedWorkerCommand.
   const memory = await availableMemoryMb()
-  const warnings: string[] = []
   if (memory < DEFAULT_MIN_MEMORY_MB)
     warnings.push(
       `Live memory is ${Math.round(memory)} MB, below ${DEFAULT_MIN_MEMORY_MB} MB.`
@@ -275,7 +280,12 @@ export async function buildLaunchRecipe(input: {
       )
   }
   const preflight = await runPreflight({
-    route: { ...route, model: model.id, authCheck },
+    route: {
+      ...route,
+      model: recordedLaunch ?? '',
+      authCheck,
+      ...(model.omitModelFlag ? { omitModelFlag: true } : {}),
+    },
     routeName: selected.routeName,
     cwd,
     env: host,
@@ -306,7 +316,8 @@ export async function buildLaunchRecipe(input: {
     throw new LaunchRecipeError(
       preflight.code ?? 'invalid-request',
       (preflight.message ?? 'Worker preflight failed.') + instruction,
-      preflight.code === 'auth-required' || preflight.code === 'auth-check-failed'
+      preflight.code === 'auth-required' ||
+        preflight.code === 'auth-check-failed'
         ? 'invalid-credentials'
         : 'invalid-config'
     )
@@ -327,7 +338,9 @@ export async function buildLaunchRecipe(input: {
     .retrieve(organizationId)
     .catch((error: unknown) => ({
       data: null,
-      error: { message: error instanceof Error ? error.message : String(error) },
+      error: {
+        message: error instanceof Error ? error.message : String(error),
+      },
     }))
   if (fleetResult.error || !fleetResult.data)
     warnings.push(
@@ -349,28 +362,28 @@ export async function buildLaunchRecipe(input: {
   const labelFor = (ref: string) =>
     fleet.accounts?.find((item) => item.accountRef === ref)?.label ?? ref
   const selectedAccount = labelFor(account.accountRef)
-  const usage: LaunchRecipe['advice']['usage'] = (await ledger.read().catch(() => [])).map(
-    (row) => {
-      const stale = now - row.observedAt * 1000 > 300_000
-      return {
-        account: labelFor(row.accountRef),
-        window: row.windowKind,
-        usedPercent: row.usedPercent,
-        state:
-          stale ||
-          row.unreadableReason ||
-          (row.resetsAt !== null && row.resetsAt * 1000 <= now)
-            ? 'unknown'
-            : row.state === 'exhausted'
-              ? 'exhausted'
-              : (row.usedPercent ?? 0) >= 80
-                ? 'low'
-                : 'available',
-        readAt: new Date(row.observedAt * 1000).toISOString(),
-        stale,
-      }
+  const usage: LaunchRecipe['advice']['usage'] = (
+    await ledger.read().catch(() => [])
+  ).map((row) => {
+    const stale = now - row.observedAt * 1000 > 300_000
+    return {
+      account: labelFor(row.accountRef),
+      window: row.windowKind,
+      usedPercent: row.usedPercent,
+      state:
+        stale ||
+        row.unreadableReason ||
+        (row.resetsAt !== null && row.resetsAt * 1000 <= now)
+          ? 'unknown'
+          : row.state === 'exhausted'
+            ? 'exhausted'
+            : (row.usedPercent ?? 0) >= 80
+              ? 'low'
+              : 'available',
+      readAt: new Date(row.observedAt * 1000).toISOString(),
+      stale,
     }
-  )
+  })
   for (const label of new Set([
     selectedAccount,
     ...(fleet.accounts ?? []).map((item) => item.label),
@@ -438,7 +451,8 @@ export async function buildLaunchRecipe(input: {
             taskId: execution.taskId ?? executionId,
             briefId: execution.briefId,
             harness: route.harness,
-            model: model.rawModelIdentifier,
+            model: model.omitModelFlag ? undefined : model.rawModelIdentifier,
+            omitModelFlag: model.omitModelFlag,
             effort: route.effort,
             access: 'trusted',
             cwd,
@@ -474,7 +488,7 @@ export async function buildLaunchRecipe(input: {
       envFile: recipeEnvFile,
       route: {
         harness: route.harness,
-        model: model.id,
+        model: recordedLaunch ?? '',
         effort: route.effort ?? null,
         account: route.account ?? account.accountRef ?? route.harness,
       },
@@ -485,7 +499,8 @@ export async function buildLaunchRecipe(input: {
         {
           name: 'memory',
           ok: memory >= DEFAULT_MIN_MEMORY_MB,
-          message: warnings.find((item) => item.startsWith('Live memory')) ?? null,
+          message:
+            warnings.find((item) => item.startsWith('Live memory')) ?? null,
         },
         { name: 'quota', ok: !exhausted, message: suggestion },
       ],
