@@ -1388,17 +1388,37 @@ export const agyHomeOf = (dir: string): string =>
   basename(dir) === '.gemini' ? dirname(dir) : dir
 
 /**
+ * Env that points a launch at one saved install. A saved `~` config directory
+ * is expanded when `homeDir` is known, so the tool never creates a literal
+ * `~` directory in the working directory.
+ */
+export function installConfigEnv(
+  harness: string,
+  instance:
+    | { configDir?: string | null; env?: Record<string, string> | null }
+    | undefined,
+  homeDir?: string
+): Record<string, string> {
+  const env = { ...(instance?.env ?? {}) }
+  const variable = ACCOUNT_CONFIG_VARIABLES[harness]
+  if (!variable || !instance?.configDir || env[variable]) return env
+  const location =
+    homeDir === undefined
+      ? instance.configDir
+      : expandConfigLocation(instance.configDir, homeDir)
+  env[variable] = harness === 'agy' ? agyHomeOf(location) : location
+  return env
+}
+
+/**
  * The route an install gives a launch: its harness, account, environment and
  * per-install settings. Model and effort come from the request, so none is set.
  */
-export function installRouteOf(instance: LocalInstanceEntry): InstallRoute {
-  const variable = ACCOUNT_CONFIG_VARIABLES[instance.harness]
-  const env = { ...(instance.env ?? {}) }
-  if (variable && instance.configDir && !env[variable])
-    env[variable] =
-      instance.harness === 'agy'
-        ? agyHomeOf(instance.configDir)
-        : instance.configDir
+export function installRouteOf(
+  instance: LocalInstanceEntry,
+  homeDir: string
+): InstallRoute {
+  const env = installConfigEnv(instance.harness, instance, homeDir)
   return {
     harness: instance.harness as InstallRoute['harness'],
     account: instance.accountKey,
@@ -1434,7 +1454,7 @@ export async function readInstallRoutes(
   return Object.fromEntries(
     Object.values(config.instances).map((instance) => [
       instance.id,
-      installRouteOf(instance),
+      installRouteOf(instance, homeDir),
     ])
   )
 }

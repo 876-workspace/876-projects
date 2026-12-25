@@ -89,6 +89,7 @@ export async function buildNativeWorkerCommand(
       target: { ...requested, ...(harness ? { harness } : {}) },
       accounts: await readAccountsConfig(input.env.homeDir),
       availableHarnesses,
+      homeDir: input.env.homeDir,
     })
     for (const warning of resolved.warnings) input.onWarning?.(warning)
     route = resolved.route
