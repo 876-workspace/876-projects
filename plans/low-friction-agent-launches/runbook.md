@@ -5,6 +5,22 @@
 - **Claude Duet** writes Phases 1 to 12 in its own cloud session, from this folder. It does not use 876 Projects, does not delegate, and does not merge.
 - **The orchestrator** reviews and merges each pull request, updates 876 Projects, releases, and writes Phase 13.
 
+## Changes to the Briefs
+
+Claude Duet: after each pull, read this list. When a phase you have started or finished is named with a later date than your work, reread its Brief and add what is new to that phase's branch and pull request.
+
+| Date (UTC) | Phase | Added |
+| --- | --- | --- |
+| 2026-12-25 00:11 | 1 | Section 6, parent in another project |
+| 2026-12-25 00:11 | 2 | Section 1, the board follows a changed parent |
+| 2026-12-25 00:11 | 4 | Section 2, allowed fields in errors; section 5, context without an Issue |
+| 2026-12-25 00:11 | 7 | Section 5, one notice for one final report |
+| 2026-12-25 00:14 | 12 | Section 3, Grok model missing from the bundled data |
+| 2026-12-25 00:17 | 4 | Section 6, size and Issue of the context |
+| 2026-12-25 00:17 | 5 | Section 2, rights of a launched orchestrator and of the Writer |
+| 2026-12-25 00:17 | 6 | Section 2, refused and short-lived launches; section 6, clear answers |
+| 2026-12-25 00:17 | 12 | Section 4, database settings of the catalog sync |
+
 ## Status
 
 | Phase | Branch | Pull request | Status |

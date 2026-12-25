@@ -11,7 +11,7 @@ READ FIRST
 1. AGENTS.md, for the code rules
 2. plans/low-friction-agent-launches/plan.md
 3. every file in plans/low-friction-agent-launches/decisions
-4. plans/low-friction-agent-launches/runbook.md, for the branch names
+4. plans/low-friction-agent-launches/runbook.md, for the branch names and the list of changes to the Briefs
 Read each Brief in full when you start its phase. A Brief wins over your own idea of the design. The code on the branch wins over a Brief when a fact in the Brief is wrong: correct for it and note it in the report.
 
 ORDER
@@ -20,6 +20,7 @@ Phase 5 needs 1. Phases 6, 7 and 8 need 5. Phase 9 needs 7 and 8. Phase 10 needs
 Phase 13 is not yours.
 
 FOR EACH PHASE
+0. Fetch origin/feature/low-friction-agent-launches and read the list "Changes to the Briefs" in runbook.md. If a phase you already did is listed with something new, add it to that phase's branch and pull request first.
 1. Create the branch named in runbook.md from origin/feature/low-friction-agent-launches. If a phase it needs is not merged yet, start from that phase's branch and merge in any others it needs.
 2. Merge origin/main into it. Other people are changing the launch code, and removing low-value tests. Keep their fixes, and never bring back a test that main deleted.
 3. Build everything in the Brief. No parts left for later, no stubs, no compatibility code, no version fields.

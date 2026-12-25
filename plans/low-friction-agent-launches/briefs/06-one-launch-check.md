@@ -51,6 +51,9 @@ An older usage reading stays a warning, because wrong readings must not stop wor
 - `projectsRequestDeadline` gives each request 5 seconds and one try. Reads in the check retry as in the table. Creating the delegation retries with the same `clientRequestId`, which the API already treats as one launch.
 - `eight76 delegate` tells first whether the worker started, is queued or was refused, with its execution id. Usage figures follow only with `--usage`.
 
+- A refused launch ends its execution as failed with the reason, also when the API or the daemon refused it. It never appears among the unfinished children of its launcher. A test covers each step after the execution is created.
+- A worker that ends within 15 seconds of its start, without a report, is a failed launch: `ok: false`, `state: refused`, and the tool's own last message as the reason, without secrets. Today `eight76 run --json` answers `ok: true` with state `exited`. The command waits for that check, unless `--no-confirm` is given. `delegate` already has `--confirm-timeout`: use one mechanism for both.
+
 ### 3. Queue limit
 
 - A new preference `delegation.maxQueuedLaunches` for organization, team and project: 0 to 50, default 5.
@@ -64,6 +67,13 @@ An older usage reading stays a warning, because wrong readings must not stop wor
 ### 5. Options of delegate
 
 `--wait`, `--timeout` and `--install` were reported as ignored on 22 December 2026. The current code reads them. Follow each to its effect with a test; repair what is still ignored. When all work, say so in the report.
+
+### 6. Clear answers
+
+- `projects/delegation-capability-invalid` comes from four places in `delivery.delegation-service.ts`. Each names what is out of scope: the missing rights by name, or the Issue that the launcher's session does not cover, and the option that fixes it. Never name an Issue that the caller may not read.
+- When the Brief's Issue differs from the Issue of the calling session, the launch uses the Brief's Issue if the caller's rights cover it. Launching from a session on another Issue of the same delivery works without `--issue`.
+- `--help` and `-h` work on every command and subcommand of `eight76`, print its usage and exit with 0. Test it in a loop over the command table.
+- A free-text launch names its Brief after `--title`, else the first sentence of the task, else the Issue. `deriveTaskBriefTitle` takes the Issue's title first today, so a Run lists many equal Briefs.
 
 ## Constraints
 

@@ -40,6 +40,10 @@ Each definition has these fields and a short instruction text. `executionFunctio
 - The parent rule, instructions, workspace check and package step read the definition. Remove the `role === 'orchestrator'` checks it replaces. Keep the permission checks in the API and MCP server.
 - A type that does not edit files starts with the tool's read-only mode when its launch profile has one. Otherwise the instructions are the only guard, and the launch says so in one line.
 
+- An orchestrator launched by a person, or by a session with orchestrator rights, gets a token with orchestrator scope. Today it gets a worker's token: creating a Goal, an Issue or a comment on another Issue of the delivery is refused. `delivery.delegation-service.ts` and `resolveLaunchCapabilities` already know both scopes; find where the role is lost. Its rights cover the project of its Goal or Plan. A session with a worker's token still cannot launch one.
+- The Writer may publish documentation. `docs.write` needs `documentation.manage`, which workers do not have. Give that one right to the Writer type, for the project of its Issue only. The launcher must hold it too, as for every right.
+- The launch output lists the rights that go beyond a plain worker's.
+
 ### 3. Changing types
 
 - A new preference `delegation.agentTypes`, for organization and project, holds changes per type: extra instructions of up to 2,000 characters, default model route, and whether packages are needed. It also holds custom types: a key, a name, a base type and the same fields.
@@ -77,7 +81,7 @@ Delivery approvals (Phase 8), and new permissions.
 
 - `vitest run` on every test file you change and the existing tests of every file you change.
 - Typecheck of `sdk`, `cli`, `mcp`, `apps/api` and the web app.
-- New tests: every row of the definition table through `run`, `delegate` and `delegate.start`; every cell of the package table; a custom type that tries to widen its base.
+- New tests: every row of the definition table through `run`, `delegate` and `delegate.start`; every cell of the package table; a custom type that tries to widen its base; an orchestrator launched by a person, by an orchestrator and by a worker; and a Writer that publishes in its own and in another project.
 - Screenshots of the settings section on desktop and phone, in the pull request. If you cannot run the app, say so.
 
 ## Deliverables

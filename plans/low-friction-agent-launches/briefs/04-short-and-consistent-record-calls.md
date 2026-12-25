@@ -58,6 +58,11 @@ The first `projects_context` of a session that a hook had started, with `include
 - When an answer does not match its schema, log the path of the wrong field, without its value, and return the rest of the context.
 - Test the assignment section for a session with no Issue, with an Issue only, with a Brief, and for one that has ended.
 
+### 6. Size and Issue of the context
+
+- `projects_context` with `view: "detail"` returned 111,000 characters for one Brief. Give the detail view limits too: 40,000 characters in total, the Brief's own text first and never cut below 25,000. A section that is cut ends with the call that reads the rest. `projects_read` of a Brief can return a long body in parts.
+- The context of a Brief names the Issue of its phase. Today a Brief of a later phase shows the main Issue of the plan. Find where the assignment takes the Issue from the Run, and use the phase's Issue, then the Brief's, then the Run's. The execution's `assignedIssueId`, claims and status changes of a launch with that Brief use the same order, through one function. A phase with several Issues lists all of them, and the first is the assigned one.
+
 ## Constraints
 
 - Do not weaken an existing rule to make a call pass.

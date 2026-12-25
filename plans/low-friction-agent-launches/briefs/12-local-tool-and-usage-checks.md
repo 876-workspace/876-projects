@@ -10,6 +10,7 @@
 - `cli/src/daemon/usage-collector.ts`, `usage-readers.ts`, `quota-parsers.ts`, `usage-reader-state.ts`, `usage-snapshot.ts`
 - `sdk/src/` types of usage readings, `src/features/usage/`
 - `sdk/src/ai-catalog/seed/harness-models.ts` and the bundled model data
+- `apps/api/src/scripts/sync-ai-catalog.ts`
 - The tests beside these files
 
 Read `../plan.md` first.
@@ -50,6 +51,14 @@ Read `../plan.md` first.
 - Refresh the bundled data when models.dev has the model. Otherwise mark the entry as a model that only the tool offers, in the way `cursorBinding` or `junieAliasBinding` does for such models. Do not invent a price or a limit.
 - Check with a test that a catalog sync accepts the entry.
 - Do not weaken the failing test.
+
+### 4. Database settings of the catalog sync
+
+`pnpm ai-catalog:sync` stops with P1011 and P2021 when the database address lacks parameters, and reads only `PROJECTS_DATABASE_URL`.
+
+- Before it connects, the script checks its settings and names what is missing or wrong, without printing the address.
+- It uses the same function as `apps/api/src/db/index.ts` to build the connection, with the schema and TLS settings the API uses, so an address that works for the API works here.
+- Do not add a second name for the variable. The error says which name is needed.
 
 ## Constraints
 
