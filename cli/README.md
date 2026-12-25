@@ -205,6 +205,7 @@ Related commands:
 - `eight76 handoff`: Give Briefs to a cloud agent that cannot run `eight76`, and follow its work.
 - `eight76 wait`: Block asynchronously on the next terminal child event.
 - `eight76 children`: List child executions and their runtime status.
+- `eight76 live [--team] [--machine <id>] [--json]`: List running orchestrators with their running workers. `--team` shows every running agent in the Projects you can read.
 - `eight76 executions show|report <id> [--json]`: One execution, or its last report with checks and changed files.
 - `eight76 cancel`: Cancel a managed execution.
 - `eight76 daemon`: Manage the background daemon service.

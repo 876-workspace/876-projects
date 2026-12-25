@@ -237,6 +237,7 @@ describe('operation registry', () => {
         'project_budget.set',
         'project_rate.get',
         'project_rate.set',
+        'session.live',
         'setting.get',
         'setting.list',
         'setting.update',

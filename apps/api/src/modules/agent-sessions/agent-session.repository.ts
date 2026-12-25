@@ -1099,3 +1099,26 @@ export async function startLookups(
   ])
   return { project, goal, issue, state, type }
 }
+
+/**
+ * The stored facts that say whose each Execution is, and the account it runs
+ * on. A session row has no owner of its own.
+ */
+export function listOwnershipFacts(tenantId: string, ids: readonly string[]) {
+  return prisma.execution.findMany({
+    where: { tenantId, id: { in: [...ids] } },
+    select: {
+      id: true,
+      runtimeBinding: {
+        select: {
+          account: true,
+          machine: { select: { ownerUserId: true, visibility: true } },
+        },
+      },
+      issueClaims: {
+        select: { ownerUserId: true, ownerName: true, accountLabel: true },
+        orderBy: { createdAt: 'desc' },
+      },
+    },
+  })
+}
