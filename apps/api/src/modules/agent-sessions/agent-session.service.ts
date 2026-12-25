@@ -762,7 +762,6 @@ export function treeWithReports(
     histories,
     runtimeInputs
   )
-  await nameLaunchers(tx, tenantId, tree, rows)
   const terminalExecutionIds = new Set<string>()
   for (const row of rows) {
     if (
@@ -921,19 +920,20 @@ async function treesOf(
     chosen,
     digesting
   )
-  const tree = treeWithReports(
-    chosen.outlines.map(({ row }) => details.rows.get(row.id) ?? row),
-    {
+  const rows = chosen.outlines.map(
+    ({ row }) => details.rows.get(row.id) ?? row
+  )
+  const tree = treeWithReports(rows, {
       ...details,
       milestones: deriveRunMilestones(
         organizationId,
         runIds,
         evidence.milestones
       ),
-      attempts: deriveRunAttempts(runIds, evidence.attempts),
-      at: chosen.at,
-    }
-  )
+    attempts: deriveRunAttempts(runIds, evidence.attempts),
+    at: chosen.at,
+  })
+  await nameLaunchers(tx, tenantId, tree, rows)
   const numbers = briefAttemptNumbers(chosen.attempts)
   for (const session of flatten(tree))
     session.attempt = numbers.get(session.id) ?? null
