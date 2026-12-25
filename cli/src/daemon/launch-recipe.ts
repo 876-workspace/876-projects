@@ -22,6 +22,7 @@ import {
 import type { DelegationApi } from './delegations.js'
 import { delegationReader } from './independent.js'
 import { buildLaunchPreamble } from './launch/worker-prompt.js'
+import { rightsLine } from './launch-confirmation.js'
 import { resolveLaunchWithSdk, type LaunchTarget } from './launch-target.js'
 import {
   readDelegationAccess,
@@ -423,6 +424,8 @@ export async function buildLaunchRecipe(input: {
       'Projects could not issue the worker credential.',
       'invalid-credentials'
     )
+  const rights = rightsLine(issued.data.extraCapabilities)
+  if (rights) warnings.push(rights)
   let envFile: string | undefined
   let command: string[] | undefined
   try {

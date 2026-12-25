@@ -15,7 +15,6 @@ const SSL_MODES = new Set([
 export type DatabasePoolConfig = {
   connectionString: string
   schema?: string
-  options?: string
 }
 
 function isLocalHost(hostname: string): boolean {
@@ -62,28 +61,16 @@ export function databaseProblems(url: string | undefined): string[] {
 }
 
 /**
- * Schema and TLS for a pg pool. `sslmode=require` and `prefer` are libpq
- * modes: without `uselibpqcompat=true`, current pg treats them as verify-full.
+ * The pool settings of the API and the catalog sync. The address is passed on
+ * unchanged: `uselibpqcompat` would stop `sslmode=require` from checking the
+ * certificate, and a pooled database refuses a `search_path` startup option.
  */
 export function databasePoolConfig(
   connectionString: string
 ): DatabasePoolConfig {
-  const url = new URL(connectionString)
-  const schemaParam = url.searchParams.get('schema')
-  const schema =
-    schemaParam && IDENTIFIER.test(schemaParam) ? schemaParam : undefined
-  const sslmode = url.searchParams.get('sslmode')
-  const needsLibpq =
-    (sslmode === 'prefer' ||
-      sslmode === 'require' ||
-      sslmode === 'verify-ca') &&
-    !url.searchParams.has('uselibpqcompat') &&
-    (sslmode !== 'verify-ca' || url.searchParams.has('sslrootcert'))
-  const joiner = connectionString.includes('?') ? '&' : '?'
+  const schema = new URL(connectionString).searchParams.get('schema')
   return {
-    connectionString: needsLibpq
-      ? `${connectionString}${joiner}uselibpqcompat=true`
-      : connectionString,
-    ...(schema ? { schema, options: `-c search_path=${schema}` } : {}),
+    connectionString,
+    ...(schema && IDENTIFIER.test(schema) ? { schema } : {}),
   }
 }

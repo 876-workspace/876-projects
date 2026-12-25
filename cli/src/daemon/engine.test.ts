@@ -45,6 +45,8 @@ const TIMING = {
   heartbeatMs: 60_000,
   admissionMs: 60_000,
   startupWindowMs: 60_000,
+  // The fake workers here end within a second; the short-life rule has its own test.
+  failedLaunchMs: 0,
   startupPollMs: 60_000,
   reportWaitMs: 20,
   reportPollMs: 5,

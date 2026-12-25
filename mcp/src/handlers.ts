@@ -4461,7 +4461,8 @@ export async function handleExecutionContext(
         execution.data.parentExecutionId
       )
     : null
-  if (parent?.error) return toolError(parent.error)
+  // A parent may be on a project this session cannot read; that costs only the
+  // parent's details.
   const context = {
     execution: execution.data,
     run: run.data,
@@ -4493,7 +4494,9 @@ export async function handleExecutionContext(
     step?.data ? `Step: ${step.data.title}` : 'Step: none assigned',
     parent?.data
       ? `Parent: ${parent.data.id} (${parent.data.role})`
-      : 'Parent: none (root execution)',
+      : execution.data.parentExecutionId
+        ? `Parent: ${execution.data.parentExecutionId} (could not be read)`
+        : 'Parent: none (root execution)',
     `Capabilities: ${context.allowedCapabilities.length} granted`,
   ]
   return toolSuccess(lines.join('\n'), { context })

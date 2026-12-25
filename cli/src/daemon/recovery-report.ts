@@ -74,6 +74,18 @@ export function finalHarnessFailure(output: string | null): string | null {
   return result
 }
 
+/** The tool's own last words: its structured error, else its last plain line. */
+export function lastToolMessage(output: string | null): string | null {
+  const terminal = finalHarnessFailure(output)
+  if (terminal) return terminal
+  const plain = (output ?? '')
+    .split(/\r?\n/u)
+    .filter((line) => line.trim() && !line.trimStart().startsWith('{'))
+    .join('\n')
+  const last = redactSecrets(plain).split('\n').at(-1)?.trim()
+  return last ? last.slice(0, 300) : null
+}
+
 /** Limit early streamed failures to diagnostics, leaving ordinary output local. */
 export function earlyHarnessError(output: string | null): string | null {
   const terminal = finalHarnessFailure(output)

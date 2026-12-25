@@ -68,22 +68,12 @@ describe('databasePoolConfig', () => {
     expect(databasePoolConfig(url)).toEqual({ connectionString: url })
   })
 
-  it('applies schema search_path and libpq TLS for require', () => {
+  it('passes a remote address on unchanged, so require still verifies', () => {
     const url = `${REMOTE}?schema=app&sslmode=require`
-    const built = databasePoolConfig(url)
-    expect(built.schema).toBe('app')
-    expect(built.options).toBe('-c search_path=app')
-    expect(built.connectionString).toBe(`${url}&uselibpqcompat=true`)
-  })
-
-  it('does not add a second uselibpqcompat or rewrite verify-full', () => {
-    const compat = `${REMOTE}?schema=app&sslmode=require&uselibpqcompat=true`
-    expect(databasePoolConfig(compat).connectionString).toBe(compat)
-    const full = `${REMOTE}?schema=app&sslmode=verify-full`
-    expect(databasePoolConfig(full).connectionString).toBe(full)
-    expect(
-      databasePoolConfig(`${REMOTE}?sslmode=disable`).connectionString
-    ).toBe(`${REMOTE}?sslmode=disable`)
+    expect(databasePoolConfig(url)).toEqual({
+      connectionString: url,
+      schema: 'app',
+    })
   })
 })
 

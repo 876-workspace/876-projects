@@ -218,22 +218,23 @@ export async function openOrFindRunForIssue(
 }
 
 /**
- * A worker title is never prompt text: the named Issue's title when there is
- * one, else a short first sentence with parentheticals dropped.
+ * A free-text launch is named after its task: a short first sentence with
+ * parentheticals dropped, else the Issue's title.
  */
 export function deriveTaskBriefTitle(
   task: string,
   issueTitle?: string | null
 ): string {
-  const fromIssue = issueTitle?.trim().replace(/\s+/g, ' ')
-  if (fromIssue) return fromIssue.slice(0, 120)
   const cleaned = firstSentenceOfTask(task)
     .replace(/\([^)]*\)?/g, ' ')
     .replace(/\s+([.!?,;:])/g, '$1')
     .replace(/[.!?:;,]+$/, '')
     .replace(/\s+/g, ' ')
     .trim()
-  if (!cleaned) return 'Delegated task'
+  if (!cleaned)
+    return (
+      issueTitle?.trim().replace(/\s+/g, ' ').slice(0, 120) || 'Delegated task'
+    )
   if (cleaned.length <= 80) return cleaned
   const cut = cleaned.slice(0, 80)
   const space = cut.lastIndexOf(' ')
@@ -615,8 +616,8 @@ export async function createDelegation(
       const issueRun = await openOrFindRunForIssue(
         tenantId,
         effectiveIssue,
-        body.title?.trim() ||
-          deriveTaskBriefTitle(taskText, effectiveIssue.title),
+        // A Run is named after its Issue; only the Brief is named by task.
+        body.title?.trim() || effectiveIssue.title.slice(0, 120),
         createdByUserId,
         timestamp
       )
@@ -640,8 +641,7 @@ export async function createDelegation(
             const issueRun = await openOrFindRunForIssue(
               tenantId,
               taskIssue,
-              body.title?.trim() ||
-                deriveTaskBriefTitle(taskText, taskIssue.title),
+              body.title?.trim() || taskIssue.title.slice(0, 120),
               createdByUserId,
               timestamp
             )

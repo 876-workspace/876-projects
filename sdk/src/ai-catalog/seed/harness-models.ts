@@ -150,14 +150,13 @@ function antigravityBindings(
 
 function grokBuildBinding(
   modelKey: string,
-  efforts: readonly string[],
-  rawModelIdentifier = modelKey
+  efforts: readonly string[]
 ): SeedHarnessModel {
   return {
     harnessKey: 'grok-build',
     modelKey,
     routeKey: 'native',
-    rawModelIdentifier,
+    rawModelIdentifier: modelKey,
     sourceKey: 'xai',
     lastVerifiedAt: V,
     optionDescriptors: [effortDescriptor('effort', efforts, 'high')],

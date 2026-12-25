@@ -1,5 +1,21 @@
+import type { DelegationApi } from './delegations.js'
+import { LAUNCH_SETTLE_MS } from './exit-reasons.js'
+import { projectsRequestDeadline } from './offline-executions.js'
+import { redactSecrets } from './redact.js'
+import { parseWaitDurationMs } from './wait-health.js'
+
 export const DEFAULT_CONFIRM_TIMEOUT_MS = 30_000
 export const CONFIRM_POLL_MS = 500
+
+/** `--confirm-timeout` of `run` and `delegate`; null when it does not parse. */
+export function parseConfirmTimeout(
+  value: string | null | undefined
+): number | null {
+  return value ? parseWaitDurationMs(value) : null
+}
+
+export const CONFIRM_TIMEOUT_USAGE =
+  '--confirm-timeout needs a duration such as 30s or 2m, or 0 to turn the check off.'
 
 const FAILED_STATUSES = new Set([
   'startup_failed',
@@ -15,6 +31,8 @@ export type LaunchConfirmation =
       machine: string | null
       confirmedAt: string
     }
+  /** It ended at once, after filing its own report. */
+  | { status: 'finished' }
   | { status: 'failed'; reason: string }
   | { status: 'unconfirmed'; waitedMs: number }
   | { status: 'skipped' }
@@ -25,6 +43,7 @@ type SessionLike = {
   launchFailed?: boolean
   processStatus?: string | null
   runtime?: { pid?: number | null; machineId?: string | null } | null
+  report?: { synthetic?: boolean } | null
   summary?: string | null
   title?: string
 }
@@ -58,12 +77,15 @@ function pidExists(pid: number): boolean {
 
 /**
  * Polls the execution (read-only) until its process is running, it failed to
- * start, or `timeoutMs` passes. `timeoutMs` 0 turns the check off.
+ * start, or `timeoutMs` passes. With `settleMs` a running worker is watched
+ * that much longer, so one that ends at once without a report counts as
+ * failed. `timeoutMs` 0 turns the check off.
  */
 export async function confirmLaunch(options: {
   retrieve: RetrieveSession
   timeoutMs: number
   local: boolean
+  settleMs?: number
   pollMs?: number
   now?: () => number
   sleep?: (ms: number) => Promise<void>
@@ -76,7 +98,12 @@ export async function confirmLaunch(options: {
     ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   const alive = options.pidAlive ?? pidExists
   const pollMs = options.pollMs ?? CONFIRM_POLL_MS
+  const settleMs = options.settleMs ?? 0
   const started = now()
+  let running: Extract<LaunchConfirmation, { status: 'running' }> | null = null
+  let runningAt = 0
+  const stillAlive = () =>
+    running !== null && (!options.local || alive(running.pid))
   for (;;) {
     let result: Awaited<ReturnType<RetrieveSession>> = null
     try {
@@ -93,22 +120,102 @@ export async function confirmLaunch(options: {
         (status && FAILED_STATUSES.has(status)) ||
         session.state === 'ended'
       ) {
-        return { status: 'failed', reason: failureReason(session) }
+        if (session.report && !session.report.synthetic)
+          return running ?? { status: 'finished' }
+        return {
+          status: 'failed',
+          reason: redactSecrets(failureReason(session)),
+        }
       }
       const hasStarted = status === 'running' || status === 'connected'
       if (hasStarted && pid && (!options.local || alive(pid))) {
-        return {
-          status: 'running',
-          pid,
-          machine: session.runtime?.machineId ?? null,
-          confirmedAt: new Date(now()).toISOString(),
+        if (!running) {
+          runningAt = now()
+          running = {
+            status: 'running',
+            pid,
+            machine: session.runtime?.machineId ?? null,
+            confirmedAt: new Date(runningAt).toISOString(),
+          }
         }
+        if (now() - runningAt >= settleMs) return running
       }
     }
     const elapsed = now() - started
-    if (elapsed + pollMs > options.timeoutMs) {
-      return { status: 'unconfirmed', waitedMs: elapsed }
+    const limit = options.timeoutMs + (running ? settleMs : 0)
+    if (elapsed + pollMs > limit) {
+      return running && stillAlive()
+        ? running
+        : { status: 'unconfirmed', waitedMs: elapsed }
     }
     await sleep(pollMs)
   }
+}
+
+export type ConfirmClock = Pick<
+  Parameters<typeof confirmLaunch>[0],
+  'now' | 'sleep' | 'pidAlive' | 'pollMs'
+>
+
+/** The one start check of `run` and `delegate`, read from the launch's session. */
+export async function checkLaunch(input: {
+  api: DelegationApi
+  executionId: string
+  local: boolean
+  timeoutMs: number
+  clock?: ConfirmClock
+}): Promise<LaunchConfirmation> {
+  const sessions = input.api.projects?.agentSessions
+  if (typeof sessions?.retrieve !== 'function') return { status: 'skipped' }
+  return confirmLaunch({
+    ...input.clock,
+    local: input.local,
+    timeoutMs: input.timeoutMs,
+    settleMs: LAUNCH_SETTLE_MS,
+    retrieve: () =>
+      sessions.retrieve(
+        input.api.organizationId,
+        input.executionId,
+        projectsRequestDeadline()
+      ),
+  })
+}
+
+export function unconfirmedWarning(
+  executionId: string,
+  waitedMs: number
+): string {
+  return `Start of ${executionId} not confirmed after ${Math.round(waitedMs / 1000)}s; check eight76 children.`
+}
+
+/** The rights a launch holds beyond a plain worker's, as one output line. */
+export function rightsLine(
+  extraCapabilities: readonly string[] | undefined
+): string | null {
+  return extraCapabilities?.length
+    ? `Rights beyond a plain worker: ${extraCapabilities.join(', ')}.`
+    : null
+}
+
+/**
+ * Ends the execution of a launch that was refused after it was created, so it
+ * never stays open under its launcher. A reason the daemon recorded first stays.
+ */
+export async function markLaunchFailed(
+  api: DelegationApi,
+  executionId: string,
+  /** Absent for an independent launch. */
+  parentExecutionId: string | null | undefined,
+  detail: string
+): Promise<void> {
+  await api.projects?.delivery?.delegation
+    ?.runtimeUpdate?.(api.organizationId, executionId, {
+      ...(parentExecutionId
+        ? { parentExecutionId, status: 'failed' as const }
+        : {}),
+      runtimeStatus: 'startup_failed',
+      endReason: 'startup-failed',
+      endDetail: redactSecrets(detail).slice(0, 300),
+    })
+    .catch(() => undefined)
 }

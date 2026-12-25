@@ -1001,7 +1001,11 @@ export function mapSession(
       outcome: row.sessionOutcome as AgentSessionOutcome | null,
       reason: endReason?.reason ?? null,
       hasServerActivity: row.lastServerActivityAt !== null,
-      hasWork: Boolean(row.sessionActivityText || tasks.length > 0 || report),
+      hasWork: Boolean(
+        row.sessionActivityText ||
+          tasks.length > 0 ||
+          (report && !report.synthetic)
+      ),
     }),
     summary: row.reportSummary,
     note: row.sessionNote,

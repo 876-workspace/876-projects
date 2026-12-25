@@ -755,6 +755,7 @@ export function treeWithReports(
           // A synthetic recovery report speaks for 876, not the worker: its
           // summary is never the session's subtitle (PROJ-214).
           summary: report.kind === 'recovery' ? null : (report.summary ?? null),
+          ...(report.kind === 'recovery' ? { synthetic: true } : {}),
           submittedAt: new Date(
             Number(report.submittedAt) * 1000
           ).toISOString(),

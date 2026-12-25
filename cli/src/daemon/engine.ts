@@ -108,8 +108,10 @@ import {
 import {
   buildRecoveryReport,
   earlyHarnessError,
+  lastToolMessage,
   recoverySourceRef,
 } from './recovery-report.js'
+import { LAUNCH_SETTLE_MS } from './exit-reasons.js'
 import {
   readWorkerFileReport,
   workerFileReport,
@@ -164,6 +166,8 @@ export type EngineTiming = {
   /** Advisory delay after queue entry or spawn; 0 disables notices. */
   startupNoticeMs: number
   startupWindowMs: number
+  /** A managed worker that ends this soon without a report never started; 0 disables. */
+  failedLaunchMs: number
   startupPollMs: number
   /** How often a connected managed worker checks the API for server-side cancellation. */
   sessionPollMs: number
@@ -190,6 +194,7 @@ export const DEFAULT_TIMING: EngineTiming = {
   admissionMs: ADMISSION_RECHECK_MS,
   startupNoticeMs: DEFAULT_STARTUP_NOTICE_MS,
   startupWindowMs: 240_000,
+  failedLaunchMs: LAUNCH_SETTLE_MS,
   startupPollMs: 30_000,
   // A backstop only: a cancel arrives on the command channel and the harness
   // log and tap already show activity and quota refusals.
@@ -3972,6 +3977,12 @@ export class Engine {
           )
         : false
     await this.stopTap(entry, exit, outputTail, oomKilled)
+    const endedAtOnce =
+      entry.managed &&
+      exit.cause === 'exit' &&
+      exit.known &&
+      exit.at - (entry.spawnedAt ?? entry.registeredAt) <
+        this.timing.failedLaunchMs
     const cancelledBeforeSpawn =
       exit.cause === 'cancelled' &&
       entry.spawnedAt === null &&
@@ -3980,6 +3991,8 @@ export class Engine {
     const existingReport =
       executionId && owesReport
         ? earlyFailure ||
+          // It filed its report before it exited, or never.
+          endedAtOnce ||
           exit.cause === 'lost' ||
           this.liveEvidence.has(entry.id)
           ? workerReport((await api?.reports(executionId)) ?? null)
@@ -4116,6 +4129,29 @@ export class Engine {
           ? 'The worker process failed to start.'
           : `Exited with code ${exit.code}.`
     }
+    if (
+      endedAtOnce &&
+      !existingReport &&
+      !fileReport &&
+      !reportReady &&
+      !entry.reportReadyAt
+    ) {
+      classification.outcome = 'failed'
+      classification.runtimeStatus = 'startup_failed'
+      if (classification.endClass === 'ok') classification.endClass = 'crash'
+      // A cause that says what to fix stays, with its evidence: it also
+      // drives retries and waits.
+      if (
+        classification.endReason !== 'auth' &&
+        classification.endReason !== 'usage-limit' &&
+        classification.endReason !== 'oom' &&
+        !classification.modelError
+      ) {
+        classification.endReason = 'startup-failed'
+        classification.endDetail =
+          lastToolMessage(outputTail) ?? classification.endDetail
+      }
+    }
     if (classification.endClass === 'ok' && !classification.modelError) {
       await this.recordModelStarted(entry)
     }
@@ -4159,8 +4195,8 @@ export class Engine {
           // Streamed output stays local; early failures may carry a bounded diagnostic.
           outputTail:
             entry.launch?.tap &&
-            !startupFailure &&
-            classification.endReason !== 'no-work'
+            (endedAtOnce ||
+              (!startupFailure && classification.endReason !== 'no-work'))
               ? ((exit.cause === 'exit' &&
                 exit.known &&
                 exit.code !== null &&
@@ -4168,6 +4204,7 @@ export class Engine {
                 exit.at - (entry.spawnedAt ?? entry.registeredAt) <= 90_000
                   ? earlyHarnessError(outputTail)
                   : null) ??
+                (endedAtOnce ? lastToolMessage(outputTail) : null) ??
                 'Harness output stays on the machine; live capture sends metadata only.')
               : outputTail,
           ...(startupFailure

@@ -947,6 +947,36 @@ describe('delivery handlers', () => {
     }
   )
 
+  it('answers when the parent is on a project the session cannot read', async () => {
+    const retrieve = vi.spyOn(client.delivery.executions, 'retrieve')
+    retrieve.mockResolvedValueOnce({
+      data: {
+        ...mockExecution,
+        briefId: null,
+        stepId: null,
+        parentExecutionId: 'agex_hidden',
+      },
+      error: null,
+    })
+    retrieve.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'projects/execution-not-found', message: 'Not found.' },
+    } as Awaited<ReturnType<typeof client.delivery.executions.retrieve>>)
+    vi.spyOn(client.delivery.runs, 'retrieve').mockResolvedValue({
+      data: mockRun,
+      error: null,
+    })
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    const result = await handleExecutionContext(client, config, {
+      execution: mockExecution.id,
+    })
+    expect(result.isError).toBeFalsy()
+    expect(textOf(result)).toContain('Parent: agex_hidden (could not be read)')
+  })
+
   it('context.assignment output stays within 12000 chars for a large fixture', async () => {
     const filler = 'x'.repeat(5000)
     const markdown = formatBrief({

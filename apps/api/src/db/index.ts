@@ -21,7 +21,6 @@ export const pool = new ObservedPool({
   // wait: a waiting caller would get a connection opened inside the request
   // that released one, and Workers cancels that request as hung. Hyperdrive
   // keeps the real database connections, so opening one here is cheap.
-  ...(database.options ? { options: database.options } : {}),
   ...(isWorkers ? { maxUses: 1, max: 1000 } : {}),
 })
 export const prisma = isolateQueryBatching(
