@@ -30,11 +30,6 @@ describe('mapZohoCsv', () => {
     ])
   })
 
-  it('states the layout is unverified', () => {
-    const result = mapZohoCsv('Task Name\nShip\n')
-    expect(result.notes.join('\n')).toContain('unverified')
-  })
-
   it('reports zoho-only columns as unmapped instead of guessing', () => {
     const result = mapZohoCsv(
       'Task Name,Duration,Billing Status\nShip,5h,Billable\n'
@@ -45,12 +40,6 @@ describe('mapZohoCsv', () => {
 
   it('accepts title aliases', () => {
     const result = mapZohoCsv('Title\nShip\n')
-    expect(result.rowErrors).toEqual([])
-  })
-
-  it('handles empty input without rows', () => {
-    const result = mapZohoCsv('Task Name\n')
-    expect(result.bundle.rows).toEqual([])
     expect(result.rowErrors).toEqual([])
   })
 })

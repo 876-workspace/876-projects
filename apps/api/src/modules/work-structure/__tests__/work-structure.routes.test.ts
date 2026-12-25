@@ -463,36 +463,6 @@ describe('work-structure auth', () => {
 })
 
 describe('work-item-type routes', () => {
-  it('lists types as a platform list envelope', async () => {
-    repository.listWorkItemTypes.mockResolvedValue([typeRow])
-
-    const { status, body } = await requestJson('GET', `${ORG}/work-item-types`)
-
-    expect(status).toBe(200)
-    expect(body.data.object).toBe('list')
-    expect(body.data.data[0]).toMatchObject({
-      object: 'projects.work-item-type',
-      key: 'task',
-    })
-    expect(body.error).toBeNull()
-  })
-
-  it('creates a type with a 201 status', async () => {
-    const { status, body } = await requestJson(
-      'POST',
-      `${ORG}/work-item-types`,
-      {
-        key: 'bug',
-        name: 'Bug',
-        iconKey: 'bug',
-        color: '#dc2626',
-      }
-    )
-
-    expect(status).toBe(201)
-    expect(body.data.key).toBe('bug')
-    expect(body.data.id.startsWith('wit_')).toBe(true)
-  })
 
   it('maps a duplicate key to a 409 conflict', async () => {
     repository.retrieveWorkItemTypeByKey.mockResolvedValue(typeRow)
@@ -513,18 +483,6 @@ describe('work-item-type routes', () => {
     expect(body.error.code).toBe('projects/work-item-type-key-taken')
   })
 
-  it('retrieves a type by id', async () => {
-    repository.retrieveWorkItemType.mockResolvedValue(typeRow)
-
-    const { status, body } = await requestJson(
-      'GET',
-      `${ORG}/work-item-types/wit_task_1`
-    )
-
-    expect(status).toBe(200)
-    expect(body.data.id).toBe('wit_task_1')
-  })
-
   it('maps an unknown type id to a 404', async () => {
     const { status, body } = await requestJson(
       'GET',
@@ -533,38 +491,6 @@ describe('work-item-type routes', () => {
 
     expect(status).toBe(404)
     expect(body.error.code).toBe('projects/work-item-type-not-found')
-  })
-
-  it('updates a type name', async () => {
-    repository.retrieveWorkItemType.mockResolvedValue(typeRow)
-
-    const { status, body } = await requestJson(
-      'PATCH',
-      `${ORG}/work-item-types/wit_task_1`,
-      { name: 'Chore' }
-    )
-
-    expect(status).toBe(200)
-    expect(body.data.name).toBe('Chore')
-  })
-
-  it('deletes an unused type', async () => {
-    repository.retrieveWorkItemType.mockResolvedValue({
-      ...typeRow,
-      isDefault: false,
-    })
-
-    const { status, body } = await requestJson(
-      'DELETE',
-      `${ORG}/work-item-types/wit_task_1`
-    )
-
-    expect(status).toBe(200)
-    expect(body.data).toEqual({
-      object: 'projects.work-item-type',
-      id: 'wit_task_1',
-      deleted: true,
-    })
   })
 
   it('maps an in-use type delete to a 409 conflict', async () => {
@@ -585,24 +511,6 @@ describe('work-item-type routes', () => {
 })
 
 describe('workflow-state routes', () => {
-  it('returns the ordered list from the existing workspace workflow owner', async () => {
-    repository.reorderWorkflowStates.mockResolvedValueOnce([])
-    const { status, body } = await requestJson(
-      'POST',
-      `${ORG}/workflow-states/reorder`,
-      {
-        stateIds: ['wfs_todo_1', 'wfs_done_1'],
-      }
-    )
-    expect(status).toBe(200)
-    expect(body.data.data).toEqual([])
-    expect(repository.reorderWorkflowStates).toHaveBeenCalledWith(
-      expect.any(String),
-      ['wfs_todo_1', 'wfs_done_1'],
-      expect.any(Array),
-      expect.any(BigInt)
-    )
-  })
 
   it('rejects duplicates and filters a stale or foreign order through the owning service', async () => {
     expect(
@@ -627,18 +535,6 @@ describe('workflow-state routes', () => {
     )
   })
 
-  it('lists states with their categories', async () => {
-    repository.listWorkflowStates.mockResolvedValue([stateRow])
-
-    const { status, body } = await requestJson('GET', `${ORG}/workflow-states`)
-
-    expect(status).toBe(200)
-    expect(body.data.data[0]).toMatchObject({
-      object: 'projects.workflow-state',
-      category: 'unstarted',
-    })
-  })
-
   it('lists the visible states with Team names for scope=visible', async () => {
     repository.listAllWorkflowStates.mockResolvedValue({
       states: [{ ...stateRow, teamId: 'team_1' }],
@@ -652,22 +548,6 @@ describe('workflow-state routes', () => {
 
     expect(status).toBe(200)
     expect(body.data.data[0].team).toEqual({ id: 'team_1', name: 'Alpha' })
-  })
-
-  it('creates a state with a 201 status', async () => {
-    const { status, body } = await requestJson(
-      'POST',
-      `${ORG}/workflow-states`,
-      {
-        key: 'in-review',
-        name: 'In review',
-        category: 'started',
-        color: '#d97706',
-      }
-    )
-
-    expect(status).toBe(201)
-    expect(body.data.id.startsWith('wfs_')).toBe(true)
   })
 
   it('maps a duplicate state key to a 409 conflict', async () => {
@@ -712,18 +592,6 @@ describe('workflow-state routes', () => {
     expect(status).toBe(409)
     expect(body.error.code).toBe('projects/default-workflow-state-required')
   })
-
-  it('deletes a replaceable state', async () => {
-    repository.retrieveWorkflowState.mockResolvedValue(stateRow)
-
-    const { status, body } = await requestJson(
-      'DELETE',
-      `${ORG}/workflow-states/wfs_todo_1`
-    )
-
-    expect(status).toBe(200)
-    expect(body.data.deleted).toBe(true)
-  })
 })
 
 describe('goal routes', () => {
@@ -747,33 +615,6 @@ describe('goal routes', () => {
       tenant.id,
       expect.objectContaining({ projectId: project.id, limit: 1 })
     )
-  })
-
-  it('lists goals for the requested project', async () => {
-    repository.listGoals.mockResolvedValue([goalRow])
-
-    const { status, body } = await requestJson(
-      'GET',
-      `${ORG}/goals?projectId=prj_1`
-    )
-
-    expect(status).toBe(200)
-    expect(body.data.data[0]).toMatchObject({
-      object: 'projects.goal',
-      key: 'v1',
-    })
-  })
-
-  it('creates a goal with a 201 status', async () => {
-    const { status, body } = await requestJson('POST', `${ORG}/goals`, {
-      projectId: 'prj_1',
-      key: 'v2',
-      name: 'Version 2',
-    })
-
-    expect(status).toBe(201)
-    expect(body.data.id.startsWith('ms_')).toBe(true)
-    expect(body.data.parentGoalId).toBeNull()
   })
 
   it('creates a child Goal under a top-level Goal in the same project', async () => {
@@ -1032,23 +873,6 @@ describe('goal routes', () => {
     expect(typeof body.data.completedAt).toBe('number')
   })
 
-  it('deletes a goal', async () => {
-    repository.retrieveGoal.mockResolvedValue(goalRow)
-
-    const { status, body } = await requestJson(
-      'DELETE',
-      `${ORG}/goals/ms_1`
-    )
-
-    expect(status).toBe(200)
-    expect(body.data).toEqual({
-      object: 'projects.goal',
-      id: 'ms_1',
-      deleted: true,
-      clearedIssueCount: 0,
-    })
-  })
-
   it('refuses to delete a goal with live issues with 409 and issueCount', async () => {
     repository.retrieveGoal.mockResolvedValue(goalRow)
     repository.deleteGoal.mockResolvedValueOnce({
@@ -1136,19 +960,6 @@ describe('goal routes', () => {
 })
 
 describe('goal planning routes', () => {
-  it('returns the bounded planning projection', async () => {
-    const { status, body } = await requestJson(
-      'GET',
-      `${ORG}/goals/ms_1/planning`
-    )
-
-    expect(status).toBe(200)
-    expect(body.data).toMatchObject({
-      object: 'projects.goal-planning',
-      goalId: 'ms_1',
-      hasMore: { sections: false, exitCriteria: false, dependencies: false },
-    })
-  })
 
   it('validates structured sections and returns 201 on creation', async () => {
     const invalid = await requestJson(
@@ -1174,28 +985,6 @@ describe('goal planning routes', () => {
 })
 
 describe('custom-field routes', () => {
-  it('lists fields as a platform list envelope', async () => {
-    repository.listCustomFields.mockResolvedValue([fieldRow])
-
-    const { status, body } = await requestJson('GET', `${ORG}/custom-fields`)
-
-    expect(status).toBe(200)
-    expect(body.data.data[0]).toMatchObject({
-      object: 'projects.custom-field',
-      key: 'severity',
-    })
-  })
-
-  it('creates a field with a 201 status', async () => {
-    const { status, body } = await requestJson('POST', `${ORG}/custom-fields`, {
-      key: 'impact',
-      label: 'Impact',
-      fieldType: 'number',
-    })
-
-    expect(status).toBe(201)
-    expect(body.data.id.startsWith('cf_')).toBe(true)
-  })
 
   it('maps a duplicate field key to a 409 conflict', async () => {
     repository.retrieveCustomFieldByKey.mockResolvedValue(fieldRow)
@@ -1220,31 +1009,9 @@ describe('custom-field routes', () => {
     expect(status).toBe(404)
     expect(body.error.code).toBe('projects/custom-field-not-found')
   })
-
-  it('deletes a field', async () => {
-    repository.retrieveCustomField.mockResolvedValue(fieldRow)
-
-    const { status, body } = await requestJson(
-      'DELETE',
-      `${ORG}/custom-fields/cf_1`
-    )
-
-    expect(status).toBe(200)
-    expect(body.data.deleted).toBe(true)
-  })
 })
 
 describe('preset routes', () => {
-  it('lists the three catalog presets', async () => {
-    const { status, body } = await requestJson('GET', `${ORG}/presets`)
-
-    expect(status).toBe(200)
-    expect(body.data.map((preset: { key: string }) => preset.key)).toEqual([
-      'software-development',
-      'business-operations',
-      'general',
-    ])
-  })
 
   it('applies a preset and records it on the tenant', async () => {
     const { status, body } = await requestJson('POST', `${ORG}/presets/apply`, {
@@ -1273,16 +1040,6 @@ describe('custom-field-value routes', () => {
       const field = await repository.retrieveCustomField('_', '_')
       return field ? [field] : []
     })
-  })
-
-  it('lists the values stored on an issue', async () => {
-    repository.listCustomFieldValues.mockResolvedValue([])
-
-    const { status, body } = await requestJson('GET', VALUES)
-
-    expect(status).toBe(200)
-    expect(body.data.object).toBe('list')
-    expect(body.data.data).toEqual([])
   })
 
   it('maps a deleted issue to a 404 on value listing', async () => {

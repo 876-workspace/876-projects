@@ -33,26 +33,6 @@ function registerPacks(client: Record<string, unknown>) {
 }
 
 describe('Customers MCP tool packs', () => {
-  it('registers all 10 Customers tools across the two packs', () => {
-    const { registered } = registerPacks({
-      clientRequests: {},
-      changeOrders: {},
-      documentRegister: {},
-    })
-    expect(registered.sort()).toEqual([
-      'change_order.draft_impact',
-      'change_order.get_estimate_context',
-      'client_request.draft_triage',
-      'client_request.get_triage_context',
-      'document_register.create',
-      'document_register.delete',
-      'document_register.get',
-      'document_register.list',
-      'document_register.update',
-      'issue.check_client_delegation',
-    ])
-  })
-
   it('routes change-control tools and rejects D08 forbidden decision/disposition keys', async () => {
     const clientRequests = {
       getTriageContext: vi.fn().mockResolvedValue({

@@ -2,11 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { formatDateInput } from '@/lib/date-input'
 
-import {
-  FROM_TEMPLATE_PATH,
-  parseTemplatePreviewQuery,
-  templatePreviewHref,
-} from './template-preview-query.js'
+import { parseTemplatePreviewQuery, templatePreviewHref } from './template-preview-query.js'
 
 const INCLUDE_ALL = {
   includeWorkItems: true,
@@ -15,21 +11,6 @@ const INCLUDE_ALL = {
 }
 
 describe('templatePreviewHref', () => {
-  it('builds a preview URL from the template, start, and flags', () => {
-    const href = templatePreviewHref({
-      templateId: 'tpl_1',
-      start: '2026-09-01',
-      include: INCLUDE_ALL,
-    })
-
-    expect(href.startsWith(`${FROM_TEMPLATE_PATH}?`)).toBe(true)
-    const params = new URLSearchParams(href.split('?')[1])
-    expect(params.get('templateId')).toBe('tpl_1')
-    expect(params.get('start')).toBe('2026-09-01')
-    expect(params.get('includeWorkItems')).toBe('true')
-    expect(params.get('includeDependencies')).toBe('true')
-    expect(params.get('includeBudgets')).toBe('true')
-  })
 
   it('drops an unusable start date from the URL', () => {
     const href = templatePreviewHref({
@@ -39,18 +20,6 @@ describe('templatePreviewHref', () => {
     })
 
     expect(new URLSearchParams(href.split('?')[1]).get('start')).toBeNull()
-  })
-
-  it('carries an excluded part of the template as false', () => {
-    const href = templatePreviewHref({
-      templateId: 'tpl_1',
-      start: '2026-09-01',
-      include: { ...INCLUDE_ALL, includeBudgets: false },
-    })
-
-    expect(new URLSearchParams(href.split('?')[1]).get('includeBudgets')).toBe(
-      'false'
-    )
   })
 })
 

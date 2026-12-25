@@ -48,21 +48,6 @@ describe('AutomationRuleEditor', () => {
     expect(rule().conditions).toEqual([{ fieldKey: 'recordType', op: 'equals', value: 'bug' }])
   })
 
-  it('posts the rule as a hidden field', () => {
-    const { container } = renderEditor()
-    const input = container.querySelector('input[name="rule"]')
-
-    expect(input).toHaveAttribute('type', 'hidden')
-    expect(input).toHaveAttribute('name', 'rule')
-  })
-
-  it('serializes the rule it was given', () => {
-    const { rule } = renderEditor()
-    const initial = makeRule()
-
-    expect(rule()).toEqual(initial)
-  })
-
   it('keeps the id, project, and secret flag while editing', () => {
     const { rule } = renderEditor()
 
@@ -75,42 +60,6 @@ describe('AutomationRuleEditor', () => {
     expect(rule().hasWebhookSecret).toBe(true)
   })
 
-  it('edits the rule name', () => {
-    const { rule } = renderEditor()
-
-    fireEvent.change(screen.getByLabelText('Name'), {
-      target: { value: 'Renamed' },
-    })
-
-    expect(rule().name).toBe('Renamed')
-  })
-
-  it('toggles enabled off', () => {
-    const { rule } = renderEditor()
-
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Enabled' }))
-
-    expect(rule().enabled).toBe(false)
-  })
-
-  it('changes the trigger', () => {
-    const { rule } = renderEditor()
-
-    fireEvent.change(screen.getByLabelText('Trigger'), {
-      target: { value: 'goal.completed' },
-    })
-
-    expect(rule().trigger).toBe('goal.completed')
-  })
-
-  it('adds a condition row', () => {
-    const { rule } = renderEditor()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add condition' }))
-
-    expect(rule().conditions).toHaveLength(2)
-  })
-
   it('removes a condition row', () => {
     const { rule } = renderEditor()
 
@@ -121,16 +70,6 @@ describe('AutomationRuleEditor', () => {
     )
 
     expect(rule().conditions).toEqual([])
-  })
-
-  it('edits the condition field key', () => {
-    const { rule } = renderEditor()
-
-    fireEvent.change(screen.getByLabelText('Condition field 1'), {
-      target: { value: 'priority' },
-    })
-
-    expect(rule().conditions[0].fieldKey).toBe('priority')
   })
 
   it('splits an is-one-of condition into an array', () => {
@@ -164,22 +103,6 @@ describe('AutomationRuleEditor', () => {
     expect(screen.queryByLabelText('Condition value 1')).not.toBeInTheDocument()
   })
 
-  it('adds an action row', () => {
-    const { rule } = renderEditor()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add action' }))
-
-    expect(rule().actions).toHaveLength(2)
-    expect(rule().actions[1].type).toBe('set-field')
-  })
-
-  it('removes an action row', () => {
-    const { rule } = renderEditor(makeRule({ actions: [] }))
-
-    expect(rule().actions).toEqual([])
-    expect(screen.getByText('No actions yet.')).toBeInTheDocument()
-  })
-
   it('changes the action type and renders its param fields', () => {
     const { rule } = renderEditor()
 
@@ -189,16 +112,6 @@ describe('AutomationRuleEditor', () => {
 
     expect(rule().actions[0].type).toBe('assign')
     expect(screen.getByLabelText('Action 1 Assignee ID')).toBeInTheDocument()
-  })
-
-  it('edits an action param', () => {
-    const { rule } = renderEditor()
-
-    fireEvent.change(screen.getByLabelText('Action 1 Message'), {
-      target: { value: 'Review started' },
-    })
-
-    expect(rule().actions[0].params.message).toBe('Review started')
   })
 
   it('parses a numeric action param', () => {

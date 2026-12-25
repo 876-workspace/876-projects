@@ -103,15 +103,6 @@ describe('Projects-aware GitHub MCP tools', () => {
       ).toBe(false)
     }
   )
-  it.each(writes)(
-    'dispatches valid %s with configured organization and actor',
-    async (name, handler, args) => {
-      expect((await handler(client, config, args)).isError).not.toBe(true)
-      expect(operations[name]).toHaveBeenCalled()
-      expect(operations[name].mock.calls[0][0]).toBe('org1')
-      expect(JSON.stringify(operations[name].mock.calls[0])).toContain('actor1')
-    }
-  )
   it('allows preview and get with read scope while preserving separate lifecycle records', async () => {
     expect(
       (

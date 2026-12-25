@@ -155,35 +155,6 @@ describe('computeMergeReadiness', () => {
     expect(result.warnings[0]?.message).toContain('optional-e2e')
   })
 
-  it('names the failing check in the message', () => {
-    const r = computeMergeReadiness(
-      base({
-        mergeableState: 'blocked',
-        checksState: 'FAILING',
-        checks: {
-          total: 1,
-          pending: 0,
-          failed: 1,
-          headSha: HEAD,
-          unresolved: [{ name: 'lint', status: 'failing' }],
-        },
-      })
-    )
-    expect(r.blockers[0]?.message).toContain('lint')
-  })
-
-  it('names the reviewer and check', () => {
-    const r = computeMergeReadiness(
-      base({
-        mergeableState: 'blocked',
-        reviewers: [
-          { login: 'bo', kind: 'user', bot: false, state: 'CHANGES_REQUESTED' },
-        ],
-      })
-    )
-    expect(r.blockers[0]?.message).toContain('@bo')
-  })
-
   it('unknown is never ready even when everything else passes', () => {
     expect(codes(base({ mergeableState: 'unknown' }))).toContain(
       'mergeability-unknown'

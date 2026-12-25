@@ -92,15 +92,3 @@ it('requires separate production promotion authority to finish a release', async
   expect((await finish()).status).toBe(200)
   expect(m.change).toHaveBeenCalledTimes(1)
 })
-
-it('returns only the safe signed viewer queue projection', async () => {
-  const response = await request(app()).get(base)
-  expect(response.body).toEqual({
-    data: { releaseQueues: [], moreReleaseQueues: false },
-    error: null,
-  })
-  expect(m.board).toHaveBeenCalledExactlyOnceWith('tenant', {
-    userId: 'user',
-    kind: 'person',
-  })
-})

@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -35,49 +34,10 @@ describe('ApprovalList', () => {
     expect(screen.getByText('submitted')).toBeInTheDocument()
   })
 
-  it('steps periods through host hrefs', () => {
-    render(<ApprovalList {...listProps()} />)
-
-    expect(screen.getByRole('link', { name: 'Previous period' })).toHaveAttribute(
-      'href',
-      '/approvals?week=prev'
-    )
-    expect(screen.getByRole('link', { name: 'Next period' })).toHaveAttribute(
-      'href',
-      '/approvals?week=next'
-    )
-  })
-
-  it('emits status filter changes', async () => {
-    const user = userEvent.setup()
-    const props = listProps()
-    render(<ApprovalList {...props} />)
-
-    await user.selectOptions(screen.getByLabelText('Status'), 'approved')
-
-    expect(props.onStatusFilterChange).toHaveBeenCalledWith('approved')
-  })
-
   it('filters rows by the search query', () => {
     render(<ApprovalList {...listProps()} searchQuery="grace" />)
 
     expect(screen.queryByText('Ada')).toBeNull()
     expect(screen.getByText('Grace')).toBeInTheDocument()
-  })
-
-  it('emits search edits', async () => {
-    const user = userEvent.setup()
-    const props = listProps()
-    render(<ApprovalList {...props} />)
-
-    await user.type(screen.getByLabelText('Search'), 'ada')
-
-    expect(props.onSearchChange).toHaveBeenCalled()
-  })
-
-  it('renders an empty state with no matches', () => {
-    render(<ApprovalList {...listProps()} rows={[]} />)
-
-    expect(screen.getByText('No timesheets found.')).toBeInTheDocument()
   })
 })

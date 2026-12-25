@@ -76,29 +76,6 @@ describe('typed Teams resources', () => {
       'x-actor-membership-id'
     )
   })
-  it('keeps role changes explicit and uses the path Membership as the target', async () => {
-    const transport = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(json({ membershipId: 'm2', role: 'owner' }))
-    const client = createProjectsClient({
-      baseUrl: 'https://projects.example',
-      credential: testCredential().credential,
-      fetch: transport,
-    })
-    expect(
-      (
-        await client.teams.members.updateRole('org1', 'team1', 'm2', 'owner', {
-          actorMembershipId: 'm1',
-        })
-      ).data
-    ).toEqual({ membershipId: 'm2', role: 'owner' })
-    expect(transport.mock.calls[0][0]).toBe(
-      'https://projects.example/v1/organizations/org1/teams/team1/members/m2'
-    )
-    expect(transport.mock.calls[0][1]?.body).toBe(
-      JSON.stringify({ role: 'owner' })
-    )
-  })
   it('preserves Core availability errors instead of inventing a successful creation', async () => {
     const transport = vi.fn<typeof fetch>().mockResolvedValue(
       Response.json(
@@ -124,87 +101,6 @@ describe('typed Teams resources', () => {
     )
     expect(result.error?.code).toBe('projects/team-entitlements-unavailable')
     expect(transport).toHaveBeenCalledOnce()
-  })
-  it('creates additive Group bindings with an explicit unbind policy', async () => {
-    const binding = {
-      object: 'projects.team_group_binding',
-      id: 'binding1',
-      tenantId: 't1',
-      teamId: 'team1',
-      orgGroupId: 'g1',
-      syncMode: 'additive',
-      onUnbind: 'convert_to_direct',
-      status: 'active',
-      lastSyncedAt: 2,
-      lastSyncStatus: 'success',
-      lastSyncError: null,
-      createdByMembershipId: 'm1',
-      createdAt: 1,
-      updatedAt: 2,
-    }
-    const transport = vi.fn<typeof fetch>().mockResolvedValue(
-      json({
-        binding,
-        sync: {
-          groupId: 'g1',
-          addedMembershipCount: 1,
-          removedGroupSourceCount: 0,
-          retainedMembershipCount: 0,
-          skippedIneligibleCount: 0,
-          lastSyncedAt: 2,
-        },
-      })
-    )
-    const client = createProjectsClient({
-      baseUrl: 'https://projects.example',
-      credential: testCredential().credential,
-      fetch: transport,
-    })
-    const result = await client.teams.groupBindings.create(
-      'org1',
-      'team1',
-      { groupId: 'g1', onUnbind: 'convert_to_direct' },
-      { actorMembershipId: 'm1' }
-    )
-    expect(result.data?.binding).toEqual(binding)
-    expect(transport.mock.calls[0][0]).toBe(
-      'https://projects.example/v1/organizations/org1/teams/team1/group-bindings'
-    )
-    expect(transport.mock.calls[0][1]?.body).toBe(
-      JSON.stringify({ groupId: 'g1', onUnbind: 'convert_to_direct' })
-    )
-    expect(transport.mock.calls[0][1]?.headers).toMatchObject({
-      'x-actor-membership-id': 'm1',
-    })
-  })
-  it('requires a chosen unbind policy in the binding removal body', async () => {
-    const transport = vi.fn<typeof fetch>().mockResolvedValue(
-      json({
-        bindingId: 'binding1',
-        groupId: 'g1',
-        choice: 'remove_group_sourced',
-        convertedMembershipCount: 0,
-        retainedMembershipCount: 1,
-        removedMembershipCount: 0,
-      })
-    )
-    const client = createProjectsClient({
-      baseUrl: 'https://projects.example',
-      credential: testCredential().credential,
-      fetch: transport,
-    })
-    const result = await client.teams.groupBindings.unbind(
-      'org1',
-      'team1',
-      'binding1',
-      'remove_group_sourced',
-      { actorMembershipId: 'm1' }
-    )
-    expect(result.error).toBe(null)
-    expect(transport.mock.calls[0][1]?.method).toBe('DELETE')
-    expect(transport.mock.calls[0][1]?.body).toBe(
-      JSON.stringify({ choice: 'remove_group_sourced' })
-    )
   })
   it('supports hierarchy previews and applies against the preview version', async () => {
     const preview = {

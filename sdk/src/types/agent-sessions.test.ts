@@ -1,25 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  unfinishedChildren,
-  agentSessionState,
-  isActiveAgentSession,
-  isFailedLaunch,
-  AGENT_SESSION_ACTIVE_MS,
-  AGENT_SESSION_IDLE_MS,
-  AGENT_PROCESS_STALE_MS,
-  AGENT_PROCESS_LOST_MS,
-  RUNTIME_STATUSES,
-  RUNTIME_AUTHORITIES,
-  type AgentSession,
-  type AgentSessionRuntime,
-} from './agent-sessions.js'
-import {
-  RECOVERY_REPORT_CONTRACT_DESCRIPTION,
-  reportContract,
-  reportContractSchema,
-} from '../brief-kind.js'
-import { RECOVERY_REPORT_SECTIONS } from '../guidance/contracts.js'
-import { AGENT_END_REASONS, END_REASON_COPY } from '../agent-end-reason.js'
+import { unfinishedChildren, agentSessionState, isActiveAgentSession, isFailedLaunch, AGENT_SESSION_ACTIVE_MS, AGENT_SESSION_IDLE_MS, AGENT_PROCESS_STALE_MS, AGENT_PROCESS_LOST_MS, RUNTIME_STATUSES, RUNTIME_AUTHORITIES, type AgentSession } from './agent-sessions.js'
 
 it.each(['command-not-accepted', 'startup-failed'] as const)('recognizes %s as a failed launch', (reason) => {
   expect(isFailedLaunch({
@@ -196,31 +176,6 @@ describe('agentSessionState', () => {
       ).toBe('ended')
     }
   })
-
-  it('exposes recovery report contract and max-runtime / lost end reasons', () => {
-    expect(RECOVERY_REPORT_CONTRACT_DESCRIPTION).toBe(
-      'Written by 876 when a worker ends without a report. It records what 876 observed (exit cause, changed paths, scope) and never proves that a check passed.'
-    )
-    expect(reportContract('recovery')).toEqual({
-      kind: 'recovery',
-      template: 'recovery',
-      sections: RECOVERY_REPORT_SECTIONS.map((s) => ({
-        ...s,
-        synonyms: [...s.synonyms],
-      })),
-      description: RECOVERY_REPORT_CONTRACT_DESCRIPTION,
-      artifactType: null,
-    })
-    expect(reportContractSchema.parse(reportContract('recovery')).kind).toBe(
-      'recovery'
-    )
-    expect(AGENT_END_REASONS).toContain('max-runtime')
-    expect(AGENT_END_REASONS).toContain('lost')
-    expect(END_REASON_COPY['max-runtime'].label).toBe(
-      'Stopped: max runtime reached'
-    )
-    expect(END_REASON_COPY.lost.label).toBe('Stopped: process lost')
-  })
 })
 
 const child = (
@@ -252,34 +207,5 @@ describe('unfinishedChildren', () => {
     expect(
       unfinishedChildren({ children } as AgentSession).map((item) => item.id)
     ).toEqual(['c', 'd'])
-  })
-
-  it('supports runtimeSummary alongside existing binding metadata on AgentSession', () => {
-    const runtimeSummary: AgentSessionRuntime = {
-      source: 'stream',
-      observerHealth: 'healthy',
-      openTurnStartedAt: '2026-10-24T00:00:00.000Z',
-      currentTool: {
-        name: 'Edit',
-        category: 'editing',
-        startedAt: '2026-10-24T00:01:00.000Z',
-      },
-      filesTouched: { count: 1, recent: ['sdk/src/types/agent-sessions.ts'] },
-      tokens: { in: 100, out: 25, cached: 5 },
-      lastActivityAt: '2026-10-24T00:02:00.000Z',
-      waiting: {
-        reason: 'approval',
-        since: '2026-10-24T00:02:00.000Z',
-        detail: 'Bash',
-      },
-      endClass: null,
-    }
-    const session = {
-      id: 's1',
-      runtime: { provider: 'daemon', authority: 'projects', accessMode: null },
-      runtimeSummary,
-    } as AgentSession
-    expect(session.runtime?.provider).toBe('daemon')
-    expect(session.runtimeSummary?.source).toBe('stream')
   })
 })

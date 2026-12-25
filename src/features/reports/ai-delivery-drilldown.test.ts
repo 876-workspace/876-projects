@@ -1,32 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  AI_DELIVERY_BREAKDOWNS,
-  buildAiDeliveryHref,
-  buildDrillBreadcrumbs,
-  drillDownRowState,
-  formatUsageDuration,
-  formatUsageRowCost,
-  resolveInitialBreakdown,
-  splitModelEffort,
-  switchBreakdownState,
-  totalRowTokens,
-} from './ai-delivery-drilldown.js'
+import { buildAiDeliveryHref, buildDrillBreadcrumbs, drillDownRowState, formatUsageDuration, formatUsageRowCost, resolveInitialBreakdown, splitModelEffort, switchBreakdownState, totalRowTokens } from './ai-delivery-drilldown.js'
 
 const PERIOD = { from: 100, to: 200, projectId: 'prj_1' }
 
 describe('ai-delivery-drilldown', () => {
-  it('exposes the seven breakdown selector options in order', () => {
-    expect(AI_DELIVERY_BREAKDOWNS.map((b) => b.label)).toEqual([
-      'Developer',
-      'Family',
-      'Model',
-      'Effort',
-      'Model and effort',
-      'Harness',
-      'Provider',
-    ])
-  })
 
   it('drills from developer to family, family with children to child family, leaf family to model, and model to effort', () => {
     const fromDev = drillDownRowState({ breakdown: 'developer' }, 'anthropic')

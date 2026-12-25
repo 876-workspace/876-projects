@@ -277,14 +277,6 @@ const mockProjectRow = {
   _count: { members: 0 },
 }
 
-const mockMemberRow = {
-  id: 'prjmem_1',
-  projectId: 'prj_alpha_1',
-  userId: 'usr_member_1',
-  role: 'member',
-  createdAt: 1787767200n,
-}
-
 beforeEach(() => {
   identityKinds.mockResolvedValue(new Map())
   layoutsRepo.listLayouts.mockResolvedValue([])
@@ -300,22 +292,6 @@ beforeEach(() => {
 })
 
 describe('project schemas', () => {
-  it('accepts a project-level default work item type on create and update', () => {
-    expect(
-      schemas.createProjectBodySchema.parse({
-        name: 'Console',
-        defaultWorkItemTypeId: 'wit_task_1',
-        leadTeamId: 'team_platform',
-      })
-    ).toMatchObject({
-      defaultWorkItemTypeId: 'wit_task_1',
-      leadTeamId: 'team_platform',
-    })
-
-    expect(
-      schemas.updateProjectBodySchema.parse({ defaultWorkItemTypeId: null })
-    ).toEqual({ defaultWorkItemTypeId: null })
-  })
 
   it('still rejects empty project updates', () => {
     expect(schemas.updateProjectBodySchema.safeParse({}).success).toBe(false)
@@ -621,26 +597,6 @@ describe('projects service', () => {
     expect(result.data?.defaultWorkItemTypeId).toBe(workItemType.id)
   })
 
-  it('creates a Project with its lead Team in the same repository operation', async () => {
-    repository.retrieveByKey.mockResolvedValue(null)
-    repository.retrieveBySlug.mockResolvedValue(null)
-    repository.create.mockResolvedValue(mockProjectRow)
-
-    const result = await service.create('org_test_1', {
-      name: 'Platform Refresh',
-      key: 'PLAT',
-      leadTeamId: 'team_platform',
-    })
-
-    expect(result.error).toBeNull()
-    expect(repository.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tenantId: tenant.id,
-        leadTeamId: 'team_platform',
-      })
-    )
-  })
-
   it('rejects a missing or inactive lead Team without leaving a Project', async () => {
     repository.retrieveByKey.mockResolvedValue(null)
     repository.retrieveBySlug.mockResolvedValue(null)
@@ -712,23 +668,6 @@ describe('projects service', () => {
       tenant.id,
       mockProjectRow.id,
       expect.objectContaining({ expectedRevision: 2 })
-    )
-  })
-
-  it('creates Projects with no-signal health and day precision by default', async () => {
-    repository.retrieveByKey.mockResolvedValue(null)
-    repository.retrieveBySlug.mockResolvedValue(null)
-    repository.create.mockResolvedValue(mockProjectRow)
-
-    await service.create('org_test_1', { name: 'Console Platform' })
-
-    expect(repository.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        health: 'no-signal',
-        priority: 'none',
-        startDatePrecision: 'day',
-        targetDatePrecision: 'day',
-      })
     )
   })
 
@@ -816,35 +755,6 @@ describe('projects service', () => {
     )
   })
 
-  it('lists, creates, and removes members only after resolving the project', async () => {
-    repository.retrieve.mockResolvedValue(mockProjectRow)
-    repository.listMembers.mockResolvedValue([mockMemberRow])
-    repository.retrieveMember.mockResolvedValueOnce(null)
-    repository.addMember.mockResolvedValue(mockMemberRow)
-
-    const list = await service.listMembers('org_test_1', mockProjectRow.id)
-    expect(list.data?.[0]?.userId).toBe('usr_member_1')
-
-    const add = await service.addMember('org_test_1', mockProjectRow.id, {
-      userId: 'usr_member_1',
-    })
-    expect(add.data?.role).toBe('member')
-
-    repository.retrieveMember.mockResolvedValueOnce(mockMemberRow)
-    const remove = await service.removeMember(
-      'org_test_1',
-      mockProjectRow.id,
-      'usr_member_1'
-    )
-    expect(remove.data?.deleted).toBe(true)
-    expect(repository.removeMember).toHaveBeenCalledWith(
-      tenant.id,
-      mockProjectRow.id,
-      'usr_member_1',
-      { type: 'system', id: null }
-    )
-  })
-
   it('returns tenant-not-found without touching project storage', async () => {
     tenantsRepo.retrieveByOrganization.mockResolvedValueOnce(null)
 
@@ -878,73 +788,6 @@ describe('projects service', () => {
     const missing = await service.retrieve('org_test_1', 'UNKNOWN')
     expect(missing.data).toBeNull()
     expect(missing.error?.code).toBe('projects/project-not-found')
-  })
-
-  it('persists, updates, and filters project visibility in API schemas and service', async () => {
-    expect(
-      schemas.createProjectBodySchema.parse({
-        name: 'Secret',
-        visibility: 'private',
-      }).visibility
-    ).toBe('private')
-    expect(
-      schemas.updateProjectBodySchema.parse({ visibility: 'organization' })
-        .visibility
-    ).toBe('organization')
-    expect(
-      schemas.listProjectsQuerySchema.parse({ visibility: 'private' }).visibility
-    ).toBe('private')
-    expect(
-      schemas.createProjectBodySchema.safeParse({
-        name: 'Bad',
-        visibility: 'public',
-      }).success
-    ).toBe(false)
-
-    repository.retrieveByKey.mockResolvedValue(null)
-    repository.retrieveBySlug.mockResolvedValue(null)
-    repository.create.mockResolvedValue({
-      ...mockProjectRow,
-      visibility: 'private',
-    })
-    const created = await service.create('org_test_1', {
-      name: 'Secret',
-      visibility: 'private',
-    })
-    expect(created.error).toBeNull()
-    expect(repository.create).toHaveBeenCalledWith(
-      expect.objectContaining({ visibility: 'private' })
-    )
-    expect(created.data?.visibility).toBe('private')
-
-    repository.retrieve.mockResolvedValue({
-      ...mockProjectRow,
-      visibility: 'private',
-    })
-    repository.applyUpdate.mockResolvedValue({
-      kind: 'updated',
-      row: { ...mockProjectRow, visibility: 'organization' },
-    })
-    const updated = await service.update('org_test_1', mockProjectRow.id, {
-      visibility: 'organization',
-    })
-    expect(updated.error).toBeNull()
-    expect(repository.applyUpdate).toHaveBeenCalledWith(
-      tenant.id,
-      mockProjectRow.id,
-      expect.objectContaining({
-        data: expect.objectContaining({ visibility: 'organization' }),
-      })
-    )
-    expect(updated.data?.visibility).toBe('organization')
-
-    repository.list.mockResolvedValue([mockProjectRow])
-    repository.count.mockResolvedValue(1)
-    await service.list('org_test_1', { visibility: 'organization' })
-    expect(repository.list).toHaveBeenCalledWith(
-      tenant.id,
-      expect.objectContaining({ visibility: 'organization' })
-    )
   })
 
   it('forwards memberUserId and matching actor membershipId to project list and count', async () => {

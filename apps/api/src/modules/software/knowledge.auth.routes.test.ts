@@ -10,6 +10,7 @@ import {
   createFakeServiceAuthenticator,
   fakePrincipal,
 } from '../../test/fake-service-auth.js'
+import { completeProjectAccessPrisma } from '../../test/project-access-prisma.js'
 
 const mocks = vi.hoisted(() => ({
   verifySessionToken: vi.fn(),
@@ -26,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   resolveTeamFlags: vi.fn(),
   prisma: {
     project: { findFirst: vi.fn(), findMany: vi.fn() },
+    organizationModule: { findMany: vi.fn() },
     projectMember: { findFirst: vi.fn(), findMany: vi.fn() },
     projectTeam: { findMany: vi.fn() },
     projectRepository: { findFirst: vi.fn(), findMany: vi.fn() },
@@ -265,6 +267,9 @@ const baseTermRow = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  completeProjectAccessPrisma(mocks.prisma, {
+    organizationForTenant: (tenantId) => (tenantId === TENANT ? ORG : null),
+  })
   mocks.prisma.$transaction.mockImplementation(
     async (fn: (tx: typeof mocks.prisma) => Promise<unknown>) =>
       fn(mocks.prisma)
@@ -273,7 +278,11 @@ beforeEach(() => {
   mocks.resolveProject.mockImplementation(
     async (_tenantId: string, ref: string) =>
       ref === PROJECT || ref === OTHER_PROJECT || ref === PRIVATE_PROJECT
-        ? { id: ref, key: ref.toUpperCase() }
+        ? {
+            id: ref,
+            key: ref.toUpperCase(),
+            visibility: ref === PRIVATE_PROJECT ? 'private' : 'organization',
+          }
         : null
   )
   mocks.retrieveProject.mockImplementation(
@@ -289,6 +298,9 @@ beforeEach(() => {
       visibility: where.id === PRIVATE_PROJECT ? 'private' : 'organization',
     })
   )
+  mocks.prisma.organizationModule.findMany.mockResolvedValue([
+    { isEnabled: true },
+  ])
   mocks.prisma.project.findMany.mockResolvedValue([
     { id: PROJECT, tenantId: TENANT, visibility: 'organization' },
     { id: OTHER_PROJECT, tenantId: TENANT, visibility: 'organization' },
@@ -1111,7 +1123,7 @@ describe('knowledge restricted-person rule over HTTP', () => {
       },
     })
     mocks.prisma.projectMember.findFirst.mockResolvedValue(null)
-  mocks.prisma.projectMember.findMany.mockResolvedValue([])
+    mocks.prisma.projectMember.findMany.mockResolvedValue([])
     expect(
       (await request(app).get(privateStmtBase).set(personHeaders)).status
     ).toBe(404)
@@ -1432,7 +1444,7 @@ describe('knowledge restricted-person rule over HTTP', () => {
       updatedAt: NOW,
     })
     mocks.prisma.projectMember.findFirst.mockResolvedValue(null)
-  mocks.prisma.projectMember.findMany.mockResolvedValue([])
+    mocks.prisma.projectMember.findMany.mockResolvedValue([])
     expect(
       (await request(app).get(`${sourceBase}/ksrc_priv`).set(personHeaders))
         .status
@@ -1950,7 +1962,7 @@ describe('software-entities routes enforce private-project access (fix-01-03 ite
     expect(viewerRead.status).not.toBe(404)
 
     mocks.prisma.projectMember.findFirst.mockResolvedValue(null)
-  mocks.prisma.projectMember.findMany.mockResolvedValue([])
+    mocks.prisma.projectMember.findMany.mockResolvedValue([])
     const service = await request(app)
       .get(entitiesBase(PRIVATE_PROJECT))
       .set(serviceHeaders)

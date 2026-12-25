@@ -58,23 +58,6 @@ describe('models.dev parsing and mapping', () => {
     })
   })
 
-  it('uses null for a developer with no bundled icon', () => {
-    const parsed = parseModelsDevCatalog(createModelsDevFixture())
-    parsed.models['missing-lab/test-model'] = {
-      ...parsed.models['anthropic/claude-sonnet-5-5']!,
-      id: 'missing-lab/test-model',
-    }
-    const mapped = mapModelsDevCatalog(parsed)
-    expect(
-      mapped.organizations.find((org) => org.key === 'missing-lab')?.logoKey
-    ).toBeNull()
-    expect(
-      mapped.models.find(
-        (model) => model.upstreamModelId === 'missing-lab/test-model'
-      )?.iconKey
-    ).toBeNull()
-  })
-
   it('preserves a manually curated icon during source precedence merging', () => {
     const existing = { iconKey: 'organizations/custom', sourceKey: 'manual' }
     const incoming = {

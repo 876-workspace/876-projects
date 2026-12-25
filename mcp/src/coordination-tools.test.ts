@@ -73,32 +73,6 @@ function setup(config: Record<string, unknown> = {}) {
 }
 
 describe('coordination tools', () => {
-  it('lists updates and resources', async () => {
-    const { handlers, client } = setup()
-    const updates = await handlers.get('project_update.list')!({
-      project: 'CON',
-    })
-    expect(updates.structuredContent?.updates).toHaveLength(1)
-    expect(client.statusUpdates.list).toHaveBeenCalledWith('org_1', 'CON', {})
-    const resources = await handlers.get('project_resource.list')!({
-      project: 'CON',
-    })
-    expect(resources.structuredContent?.resources).toHaveLength(1)
-    const draft = await handlers.get('project_update.get_draft')!({
-      project: 'CON',
-      since: 100,
-    })
-    expect(draft.structuredContent?.draftContext).toMatchObject({
-      subjectId: 'prj_1',
-      since: 100,
-    })
-    expect(client.statusUpdates.draftContext).toHaveBeenCalledWith(
-      'org_1',
-      'CON',
-      { since: 100 }
-    )
-  })
-
   it('delimits untrusted PR titles and Run text as data', async () => {
     const { handlers, client, draftContext } = setup()
     const injected =

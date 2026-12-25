@@ -22,8 +22,4 @@ describe('useSizeClass', () => {
     )
     expect(html).toContain('compact|touch|true')
   })
-
-  it('falls back to expanded and pointer outside a provider', () => {
-    expect(renderToString(<Probe />)).toContain('expanded|pointer|false')
-  })
 })

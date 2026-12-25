@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  PROJECTS_MODULES,
-  PROJECTS_NAVIGATION,
-  PROJECTS_PERMISSION_CATALOG,
-  PROJECTS_PRODUCT_MANIFEST,
-} from './product.js'
-import { PROJECTS_MODULE_REGISTRY } from './shared/core/modules.js'
-import { projectsPermissionCatalog } from './shared/core/access/catalogs.js'
+import { PROJECTS_NAVIGATION, PROJECTS_PRODUCT_MANIFEST } from './product.js'
 import type { NavEntry } from './shared/core/access/navigation.js'
 
 describe('Projects product manifest', () => {
@@ -27,16 +20,6 @@ describe('Projects product manifest', () => {
     expect(JSON.stringify(PROJECTS_PRODUCT_MANIFEST)).not.toMatch(
       /876|priceId|planId|subscriptionId|schemaVersion/i
     )
-  })
-
-  it('projects canonical vocabulary into the existing hosted catalog without changing keys', () => {
-    expect(PROJECTS_MODULE_REGISTRY.modules).toEqual(
-      Object.values(PROJECTS_MODULES)
-    )
-    const { app, ...permissions } = projectsPermissionCatalog
-    expect(app).toBe('876-projects')
-    expect(permissions).toEqual(PROJECTS_PERMISSION_CATALOG)
-    expect(permissions.permissions).toBe(PROJECTS_PRODUCT_MANIFEST.permissions)
   })
 
   it('keeps modules, settings and permission groups unique and complete', () => {

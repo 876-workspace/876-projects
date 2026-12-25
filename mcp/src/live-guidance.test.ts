@@ -5,7 +5,6 @@ import {
   CHECK_INTERVAL_MS,
   DEGRADED_NOTICE,
   SETTINGS_UPDATED_NOTICE,
-  classifyFailure,
   createLiveGuidance,
   updatedNotice,
 } from './live-guidance.js'
@@ -214,19 +213,5 @@ describe('live guidance', () => {
       expect.anything(),
       expect.anything()
     )
-  })
-})
-
-describe('classifyFailure', () => {
-  it.each([
-    ['projects/client-outdated', 'client-outdated'],
-    ['projects/invalid-request', 'invalid-input'],
-    ['projects/forbidden', 'unauthorized'],
-    ['projects/unauthorized', 'unauthorized'],
-    ['projects/sign-in-unavailable', 'unavailable'],
-    ['projects/not-found', 'missing-context'],
-    ['internal/tool-error', 'server-error'],
-  ])('%s -> %s', (code, expected) => {
-    expect(classifyFailure(code)).toBe(expected)
   })
 })

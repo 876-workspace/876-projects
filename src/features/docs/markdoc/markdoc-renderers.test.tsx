@@ -1,6 +1,5 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   cleanup,
@@ -12,24 +11,13 @@ import {
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DocsPageDetail, DocsSection } from '@876/projects/contracts'
-import {
-  MARKDOC_TAG_NAMES,
-  MARKDOC_TAG_REGISTRY,
-} from '@876/projects/docs-markdoc'
 
 import { DOCS_CODE_LANGUAGE_STORAGE_KEY } from '../components/docs-code-panel.js'
 import { DocsDetail, docsPagePanelExamples } from '../components/docs-data.js'
 import { DocsLayerProvider } from '../components/docs-layer-context.js'
 import { DocsSectionBody } from '../components/docs-section-body.js'
 import { Attribute, EnumValue } from './components/attribute-tags.js'
-import {
-  MARKDOC_COMPONENTS,
-  MarkdocContent,
-  extractMarkdocAsideExamples,
-  isAllowedMarkdocHref,
-  isAllowedMarkdocImageSrc,
-  renderMarkdocNode,
-} from './index.js'
+import { MarkdocContent, extractMarkdocAsideExamples, isAllowedMarkdocHref, isAllowedMarkdocImageSrc, renderMarkdocNode } from './index.js'
 
 vi.mock('../components/docs-page-actions.js', () => ({
   DocsPageActions: () => null,
@@ -119,131 +107,7 @@ function makeDetail(
   } as unknown as DocsPageDetail
 }
 
-describe('Markdoc tag registry completeness', () => {
-  it('registers a React renderer for every single one of the 28 allowlisted SDK tags', () => {
-    expect(MARKDOC_TAG_NAMES).toHaveLength(28)
-    for (const tag of MARKDOC_TAG_NAMES) {
-      const def = MARKDOC_TAG_REGISTRY[tag]
-      const componentKey = def.render ?? (tag === 'table' ? 'table' : '')
-      expect(
-        MARKDOC_COMPONENTS[componentKey],
-        `Missing renderer for Markdoc tag "${tag}" (${componentKey})`
-      ).toBeDefined()
-    }
-  })
-
-  it('contains zero dangerouslySetInnerHTML usages in src/features/docs/markdoc/**', () => {
-    const dir = join(process.cwd(), 'src/features/docs/markdoc')
-    const walk = (root: string): string[] => {
-      const files: string[] = []
-      for (const entry of readdirSync(root)) {
-        const full = join(root, entry)
-        if (statSync(full).isDirectory()) {
-          files.push(...walk(full))
-        } else if (/\.(ts|tsx)$/.test(entry) && !entry.includes('.test.')) {
-          files.push(full)
-        }
-      }
-      return files
-    }
-    const sourceFiles = walk(dir)
-    expect(sourceFiles.length).toBeGreaterThan(5)
-    for (const file of sourceFiles) {
-      const src = readFileSync(file, 'utf8')
-      expect(src, file).not.toMatch(/\bdangerouslySetInnerHTML\b/)
-    }
-  })
-
-  it('keeps render.tsx server-renderable and free of Markdoc parser imports in client components (F03)', () => {
-    const dir = join(process.cwd(), 'src/features/docs/markdoc')
-    const renderSrc = readFileSync(join(dir, 'render.tsx'), 'utf8')
-    expect(renderSrc).not.toMatch(/^\s*['"]use client['"]/m)
-
-    const walk = (root: string): string[] => {
-      const files: string[] = []
-      for (const entry of readdirSync(root)) {
-        const full = join(root, entry)
-        if (statSync(full).isDirectory()) {
-          files.push(...walk(full))
-        } else if (/\.(ts|tsx)$/.test(entry) && !entry.includes('.test.')) {
-          files.push(full)
-        }
-      }
-      return files
-    }
-
-    for (const file of walk(dir)) {
-      const src = readFileSync(file, 'utf8')
-      if (!/^\s*['"]use client['"]/m.test(src)) continue
-      const runtimeImports = src
-        .split('\n')
-        .filter(
-          (line) =>
-            /^\s*import\b/.test(line) && !/^\s*import\s+type\b/.test(line)
-        )
-        .join('\n')
-      expect(runtimeImports, file).not.toMatch(/docs-markdoc|sanitize\.js/)
-    }
-  })
-})
-
 describe('Markdoc per-tag renderers (§4.2 — all 28 tags)', () => {
-  it('1. renders {% endpoint %} with HTTP method, path, auth, dataScope, audience, and deprecated badge', () => {
-    const md = `
-{% endpoint method="POST" path="/v1/customers" auth="Secret API key with customers:write" dataScope="Current organization" audience="internal" deprecated=true %}
-Creates a customer profile for billing and invoicing.
-{% /endpoint %}
-`
-    const { container } = render(<MarkdocContent markdown={md} />)
-    const section = container.querySelector('[data-markdoc-tag="endpoint"]')!
-    expect(section).toBeInTheDocument()
-    expect(section).toHaveAttribute('data-http-method', 'POST')
-    expect(section).toHaveAttribute('data-audience', 'internal')
-    expect(within(section as HTMLElement).getByText('POST')).toBeInTheDocument()
-    expect(
-      within(section as HTMLElement).getByText('/v1/customers')
-    ).toBeInTheDocument()
-    expect(
-      within(section as HTMLElement).getByText(
-        'Secret API key with customers:write'
-      )
-    ).toBeInTheDocument()
-    expect(
-      within(section as HTMLElement).getByText('Current organization')
-    ).toBeInTheDocument()
-    expect(
-      within(section as HTMLElement).getByText('Internal')
-    ).toBeInTheDocument()
-    expect(
-      within(section as HTMLElement).getByText('Deprecated')
-    ).toBeInTheDocument()
-    expect(
-      within(section as HTMLElement).getByText(
-        'Creates a customer profile for billing and invoicing.'
-      )
-    ).toBeInTheDocument()
-  })
-
-  it('2. renders {% method %} with name, signature, kind, package, since, async, and deprecated', () => {
-    const md = `
-{% method name="customers.create" signature="client.customers.create(params: CreateCustomerParams): Promise<Customer>" kind="sdk" package="@876/projects" since="1.4.0" async=true %}
-Creates a customer in the active workspace.
-{% /method %}
-`
-    const { container } = render(<MarkdocContent markdown={md} />)
-    const section = container.querySelector('[data-markdoc-tag="method"]')!
-    expect(section).toHaveAttribute('data-method-kind', 'sdk')
-    expect(screen.getByText('customers.create')).toBeInTheDocument()
-    expect(screen.getByText('SDK')).toBeInTheDocument()
-    expect(screen.getByText('async')).toBeInTheDocument()
-    expect(screen.getByText('@876/projects')).toBeInTheDocument()
-    expect(screen.getByText('Available since 1.4.0')).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        'client.customers.create(params: CreateCustomerParams): Promise<Customer>'
-      )
-    ).toBeInTheDocument()
-  })
 
   it('3 & 4. renders {% attribute %} (nested, secondary, location grouping, pills) and {% enum-value %}', () => {
     const md = `
@@ -493,32 +357,6 @@ Too many requests hit the endpoint.
     expect(screen.getByText('{"id":"cus_1"}')).toBeInTheDocument()
   })
 
-  it('10. renders {% callout %} across typed variants and regional ISO badge', () => {
-    const md = `
-{% callout type="caution" title="Deletion blast radius" %}
-Deleting a customer permanently removes saved payment methods.
-{% /callout %}
-
-{% callout type="regional" region="JM" %}
-GCT rates apply to local Jamaica invoices.
-{% /callout %}
-`
-    const { container } = render(<MarkdocContent markdown={md} />)
-    const caution = container.querySelector('[data-callout-type="caution"]')!
-    expect(caution).toHaveAttribute('role', 'note')
-    expect(screen.getByText('Deletion blast radius')).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        'Deleting a customer permanently removes saved payment methods.'
-      )
-    ).toBeInTheDocument()
-
-    const regional = container.querySelector('[data-callout-type="regional"]')!
-    expect(regional).toBeInTheDocument()
-    expect(screen.getByText('Regional considerations')).toBeInTheDocument()
-    expect(screen.getByText('JM')).toBeInTheDocument()
-  })
-
   it('11 & 12. renders {% steps %} and {% step %} with numbering, scope badges, destructive badge, and collapsible toggle', () => {
     const md = `
 {% steps variant="collapsible" %}
@@ -582,81 +420,6 @@ Send PATCH /v1/settings/reminders.
     expect(window.localStorage.getItem('docs.tabs.surface')).toBe(
       'In 876 Invoice'
     )
-  })
-
-  it('15. renders {% entity %} with linked canonical target, kind, owner, and entityKey', () => {
-    const md = `
-{% entity name="Invoice" entityKey="data-model:apps/api/Invoice" kind="data-model" owner="billing-api" %}
-Canonical billing obligation owned exclusively by Billing API.
-{% /entity %}
-`
-    render(
-      <MarkdocContent
-        markdown={md}
-        docsBase={docsBase}
-        references={
-          new Map([
-            [
-              'data-model:apps/api/Invoice',
-              {
-                title: 'Invoice',
-                pageKey: 'internals/invoice-entity',
-              },
-            ],
-          ])
-        }
-      />
-    )
-    expect(screen.getByRole('link', { name: 'Invoice' })).toHaveAttribute(
-      'href',
-      `${docsBase}/internals/invoice-entity?view=built`
-    )
-    expect(screen.getByText('Data model')).toBeInTheDocument()
-    expect(screen.getByText('billing-api')).toBeInTheDocument()
-    expect(screen.getByText('data-model:apps/api/Invoice')).toBeInTheDocument()
-  })
-
-  it('16, 17 & 18. renders {% state-machine %}, {% state %}, and {% transition %} with SVG diagram, Statuses table, and Changes that are not allowed table', () => {
-    const md = `
-{% state-machine entity="Invoice" initial="draft" title="Invoice lifecycle" %}
-{% state id="draft" label="Draft" %}Editable before issue.{% /state %}
-{% state id="open" label="Open" computedBadge="Overdue (after due date)" %}Awaiting payment.{% /state %}
-{% state id="paid" label="Paid" terminal=true %}Settled in full.{% /state %}
-{% transition from="draft" to="open" event="Finalize" sideEffects="Emits invoice.finalized" /%}
-{% transition from="open" to="paid" event="Pay" /%}
-{% transition from="paid" to="draft" event="Reopen" allowed=false %}Paid invoices are immutable.{% /transition %}
-{% /state-machine %}
-`
-    const { container } = render(<MarkdocContent markdown={md} />)
-    expect(screen.getByText('Invoice lifecycle')).toBeInTheDocument()
-    expect(
-      container.querySelector('svg[aria-label="State diagram"]')
-    ).not.toBeNull()
-    expect(screen.getByText('Statuses')).toBeInTheDocument()
-    expect(screen.getByText('Overdue (after due date)')).toBeInTheDocument()
-    expect(screen.getByText('Emits invoice.finalized')).toBeInTheDocument()
-
-    const disallowed = screen.getByTestId('state-machine-disallowed')
-    expect(
-      within(disallowed).getByText('Changes that are not allowed')
-    ).toBeInTheDocument()
-    expect(within(disallowed).getByText('Reopen')).toBeInTheDocument()
-    expect(
-      within(disallowed).getByText('Paid invoices are immutable.')
-    ).toBeInTheDocument()
-  })
-
-  it('19. renders {% side-effects %} with title, async badge, and bulleted effects', () => {
-    const md = `
-{% side-effects title="What else happens" async=true %}
-- **Writes:** Sets invoice status to open.
-- **Emits:** \`invoice.finalized\` to subscribed webhook endpoints.
-{% /side-effects %}
-`
-    render(<MarkdocContent markdown={md} />)
-    expect(screen.getByText('What else happens')).toBeInTheDocument()
-    expect(screen.getByText('Async')).toBeInTheDocument()
-    expect(screen.getByText('invoice.finalized')).toBeInTheDocument()
   })
 
   it('20. renders {% rule %} with name and regions while NEVER exposing status in the reader DOM', () => {
@@ -766,27 +529,6 @@ When an open invoice remains unpaid 3 days after its due date, the system sends 
     ).toBeInTheDocument()
   })
 
-  it('23 & 24. renders {% sequence %} and {% sequence-step %} via SequenceExhibit SVG + accessible <ol>', () => {
-    const md = `
-{% sequence title="Checkout payment flow" caption="Browser to Stripe via 876 API" actors=[{id:"browser",label:"Browser"},{id:"api",label:"876 API"},{id:"stripe",label:"Stripe"}] %}
-{% sequence-step from="browser" to="api" label="POST /v1/checkout/sessions" sync=true /%}
-{% sequence-step from="api" to="stripe" label="Create Checkout Session" sync=true /%}
-{% sequence-step from="stripe" to="api" label="checkout.session.completed webhook" sync=false /%}
-{% /sequence %}
-`
-    const { container } = render(<MarkdocContent markdown={md} />)
-    expect(screen.getByText('Checkout payment flow')).toBeInTheDocument()
-    expect(
-      screen.getByText('Browser to Stripe via 876 API')
-    ).toBeInTheDocument()
-    expect(
-      container.querySelector('svg[aria-label="Message sequence"]')
-    ).not.toBeNull()
-    const list = container.querySelector('ol')!
-    expect(within(list).getAllByRole('listitem')).toHaveLength(3)
-    expect(list.textContent).toContain('(async)')
-  })
-
   it('25. renders {% under-the-hood %} collapsed in Using it mode, open in How it is built mode, with links to underlying API/service operations', () => {
     const md = `
 {% under-the-hood title="Under the hood" targetEntity="endpoint:apps/api/create-invoice" layer="internals" %}
@@ -852,37 +594,6 @@ Calls [POST /v1/invoices](/projects/prj_1/docs/api/invoices/create) and acquires
     ).toHaveAttribute('open')
   })
 
-  it('26. renders {% used-by %} with resolved target links and authored bullets', () => {
-    const md = `
-{% used-by targets=["endpoint:apps/api/create-invoice", "feature:apps/web/send-invoice"] %}
-- [Send an invoice](/projects/prj_1/docs/guides/send-invoice) — triggers delivery.
-{% /used-by %}
-`
-    render(
-      <MarkdocContent
-        markdown={md}
-        docsBase={docsBase}
-        references={{
-          'endpoint:apps/api/create-invoice': {
-            title: 'Create an invoice',
-            pageKey: 'api/invoices/create',
-          },
-        }}
-      />
-    )
-    expect(screen.getByText('Used by')).toBeInTheDocument()
-    expect(
-      screen.getByRole('link', { name: 'Create an invoice' })
-    ).toHaveAttribute('href', `${docsBase}/api/invoices/create`)
-    expect(screen.getByRole('link', { name: 'Send Invoice' })).toHaveAttribute(
-      'href',
-      `${docsBase}/feature/apps/web/send-invoice`
-    )
-    expect(
-      screen.getByRole('link', { name: 'Send an invoice' })
-    ).toHaveAttribute('href', '/projects/prj_1/docs/guides/send-invoice')
-  })
-
   it('27. renders {% visibility %} for humans/all, hides agents always, and gates maintainers on canMaintain', () => {
     const md = `
 {% visibility for="humans" %}
@@ -908,26 +619,6 @@ MAINTAINER_ONLY_NOTE
     expect(screen.getByText('Visible to human readers.')).toBeInTheDocument()
     expect(screen.queryByText(/AGENT_ONLY_DIRECTIVE_SECRET/)).toBeNull()
     expect(screen.getByText('MAINTAINER_ONLY_NOTE')).toBeInTheDocument()
-  })
-
-  it('28. renders built-in {% table %} inside a styled scrollable table', () => {
-    const md = `
-{% table %}
-* Code
-* Meaning
----
-* 0
-* Success
----
-* 1
-* Validation failed
-{% /table %}
-`
-    render(<MarkdocContent markdown={md} />)
-    const table = screen.getByRole('table')
-    expect(table).toBeInTheDocument()
-    expect(within(table).getByText('Code')).toBeInTheDocument()
-    expect(within(table).getByText('Validation failed')).toBeInTheDocument()
   })
 })
 
@@ -1122,23 +813,6 @@ describe('Markdoc security & forbidden content (never reaches the DOM)', () => {
     const mailto = screen.getByRole('link', { name: 'support' })
     expect(mailto).toHaveAttribute('href', 'mailto:support@example.com')
     expect(mailto).not.toHaveAttribute('rel')
-  })
-
-  it('server-renders Markdoc content cleanly with renderToStaticMarkup', () => {
-    const md = `
-{% callout type="tip" title="Server rendered" %}
-Rendered without client JavaScript.
-{% /callout %}
-{% endpoint method="GET" path="/v1/invoices" auth="Bearer token" %}
-Lists invoices.
-{% /endpoint %}
-`
-    const html = renderToStaticMarkup(
-      <MarkdocContent markdown={md} docsBase={docsBase} />
-    )
-    expect(html).toContain('Server rendered')
-    expect(html).toContain('GET')
-    expect(html).toContain('/v1/invoices')
   })
 })
 

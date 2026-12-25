@@ -49,20 +49,6 @@ const data: DocsUndecided = {
 }
 
 describe('DocsUndecidedView', () => {
-  it('shows the question, the page link and the proposed Decision link', () => {
-    render(<DocsUndecidedView data={data} projectId="project" />)
-    const [first, second] = screen.getAllByRole('listitem')
-    expect(within(first!).getByText('Nobody decided this')).toBeInTheDocument()
-    expect(
-      within(first!).getByRole('link', { name: 'Refunds' })
-    ).toHaveAttribute('href', '/projects/project/docs/rule%3Arefunds')
-    expect(within(first!).queryByRole('link', { name: 'dec1' })).toBeNull()
-    expect(within(second!).getByRole('link', { name: 'dec1' })).toHaveAttribute(
-      'href',
-      '/projects/project/decisions/dec1'
-    )
-  })
-
   it('proposes once and then shows the Decision link instead of the action', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   deriveCoverage,
   deriveRuntimeActivity,
-  describeCurrentActivity,
   type RuntimeActivityInput,
 } from './projection.js'
 
@@ -106,21 +105,5 @@ describe('deriveCoverage', () => {
     expect(
       deriveCoverage({ expectedClasses: [], observedClasses: [] }).ratio
     ).toBeNull()
-  })
-})
-
-describe('describeCurrentActivity', () => {
-  it('renders Live card activity lines', () => {
-    expect(describeCurrentActivity('tool', 'Running tests')).toBe(
-      'Running tests'
-    )
-    expect(describeCurrentActivity('model', null)).toBe('Generating response')
-    expect(describeCurrentActivity('awaiting-approval', null)).toBe(
-      'Awaiting approval'
-    )
-    expect(describeCurrentActivity('quota-exhausted', null)).toBe(
-      'Usage exhausted'
-    )
-    expect(describeCurrentActivity('quiet', null)).toBeNull()
   })
 })

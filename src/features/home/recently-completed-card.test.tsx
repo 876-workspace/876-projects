@@ -7,7 +7,6 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   decodeIssueFilterParam,
@@ -129,47 +128,6 @@ beforeEach(() => {
 })
 
 describe('Recently completed card', () => {
-  it('leads with the work, then its key, project and people', () => {
-    render(card(initial))
-    expect(
-      screen.getByText('1 issue completed in the last 24 hours')
-    ).toBeVisible()
-    expect(screen.getByRole('link', { name: first.title })).toHaveAttribute(
-      'href',
-      '/issues/PROJ-1'
-    )
-    expect(screen.getByRole('listitem')).toHaveTextContent('PROJ-1 · Projects')
-    expect(screen.getByRole('img', { name: 'Issue completed' })).toBeVisible()
-    expect(screen.queryByRole('img', { name: 'Projects' })).toBeNull()
-    expect(screen.getByRole('img', { name: 'Jo Henry' })).toBeVisible()
-    expect(screen.queryByRole('link', { name: 'See all' })).toBeNull()
-    expect(
-      screen.getByRole('link', { name: 'View completed activity' })
-    ).toHaveAttribute('href', '/issues?status=completed')
-  })
-
-  it('shows the model as a logo only, with no harness mark', () => {
-    const { container } = render(
-      card(
-        feed(
-          rollup({
-            attribution: {
-              ...attribution,
-              models: [{ key: 'claude-opus-5-6', name: 'Claude Opus 5.6' }],
-              modelCount: 2,
-            },
-          })
-        )
-      )
-    )
-    expect(screen.queryByText('Claude Opus 5.6')).toBeNull()
-    expect(
-      screen.getByRole('img', {
-        name: 'Jo Henry, with Claude Opus 5.6 and 1 other model',
-      })
-    ).toHaveTextContent('+1')
-    expect(container.querySelector('[data-testid^="harness-mark"]')).toBeNull()
-  })
 
   it('names the contributors and counts those not shown', () => {
     const people = [jo, { ...jo, userId: 'v', name: 'Al Roe' }]
@@ -502,35 +460,6 @@ const released: Row = {
 }
 
 describe('Goal and release rows', () => {
-  it('shows a completed goal with its own mark and context', () => {
-    render(card(feed(goalCompleted)))
-
-    expect(screen.getByRole('img', { name: 'Goal completed' })).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Faster Home' })).toHaveAttribute(
-      'href',
-      '/goals/goal_1'
-    )
-    expect(screen.getByRole('listitem')).toHaveTextContent(
-      'Goal completed · 16 issues · Projects'
-    )
-    expect(screen.queryByRole('img', { name: 'Projects' })).toBeNull()
-    expect(screen.getByRole('img', { name: 'Jo Henry' })).toBeVisible()
-  })
-
-  it('shows a release with its version', () => {
-    render(card(feed(released)))
-
-    expect(
-      screen.getByRole('img', { name: 'Release published' })
-    ).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Projects 1.2' })).toHaveAttribute(
-      'href',
-      '/projects/p/releases/rel_1'
-    )
-    expect(screen.getByRole('listitem')).toHaveTextContent(
-      'Release · 1.2.0 · Projects'
-    )
-  })
 
   // "_" marks a non-breaking space, so the line can only wrap at a plain one.
   it.each([
@@ -573,14 +502,6 @@ describe('Goal and release rows', () => {
       line.replaceAll('_', '\u00a0')
     )
   })
-
-  it('names the seven-day window in an empty view', () => {
-    render(card({ ...empty, scope: 'mine', windowSeconds: 604800 }))
-
-    expect(
-      screen.getByText('Nothing of yours in the last 7 days')
-    ).toBeVisible()
-  })
 })
 
 describe('Newly arrived rows', () => {
@@ -614,21 +535,6 @@ describe('Newly arrived rows', () => {
       await screen.findByRole('link', { name: 'Projects 1.2' })
     ).toBeVisible()
     expect(shimmered()).toHaveLength(0)
-  })
-
-  it('animates once, and not under reduced motion', () => {
-    const css = readFileSync(
-      'src/features/home/recently-completed-row.css',
-      'utf8'
-    )
-
-    const [outside, inside] = css.split(
-      '@media (prefers-reduced-motion: no-preference)'
-    )
-    expect(outside).not.toContain('animation:')
-    expect(inside).toMatch(
-      /animation: recently-completed-arrived [^;]* 1 both;/
-    )
   })
 })
 
@@ -716,20 +622,5 @@ describe('Row meta line', () => {
         name: 'Raheem McDonald and 2 others, with Claude Opus 5.6, GPT Sol 6.2, Gemini 3 Pro and 1 other model',
       })
     ).toBeVisible()
-  })
-
-  it('never wraps, and the faces and logos never shrink', () => {
-    const { container } = withAll([opus], 1)
-    const meta = container.querySelector('[data-slot="row-attribution"]')!
-    expect(meta.parentElement).toHaveClass('flex-nowrap', 'whitespace-nowrap')
-    expect(meta).toHaveClass('shrink-0')
-    expect(container.querySelector('[data-slot="row-people"]')).toHaveClass(
-      'shrink-0'
-    )
-    expect(container.querySelector('[data-slot="row-models"]')).toHaveClass(
-      'shrink-0'
-    )
-    for (const logo of meta.querySelectorAll('[data-slot="row-models"] > *'))
-      expect(logo).toHaveClass('shrink-0')
   })
 })

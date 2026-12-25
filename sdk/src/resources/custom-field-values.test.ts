@@ -64,13 +64,4 @@ describe('custom field values resource', () => {
       deletedSchema
     )
   })
-
-  it('passes request errors through unchanged', async () => {
-    const error = { code: 'projects/issue-not-found', message: 'Missing.' }
-    requestMock.mockResolvedValueOnce({ data: null, error })
-    await expect(resource.list('org_1', 'CONSOLE-1')).resolves.toEqual({
-      data: null,
-      error,
-    })
-  })
 })

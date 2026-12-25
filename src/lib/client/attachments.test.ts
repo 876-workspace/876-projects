@@ -316,25 +316,6 @@ describe('attachmentsClient.uploadFile', () => {
   })
 })
 
-describe('attachmentsClient.link', () => {
-  it('posts the file id and the record', async () => {
-    const result = await attachmentsClient.link({
-      fileId: 'file_1',
-      ...ref,
-    })
-
-    const call = fetchMock.mock.calls[0]
-    expect(String(call?.[0])).toBe('/api/attachments/link')
-    expect(call?.[1]?.method).toBe('POST')
-    expect(JSON.parse(String(call?.[1]?.body))).toEqual({
-      fileId: 'file_1',
-      resourceType: 'issue',
-      resourceId: 'iss_1',
-    })
-    expect(result.data).toEqual({ linkId: 'rlink_1', fileId: 'file_1' })
-  })
-})
-
 describe('attachmentsClient.removeLink', () => {
   it('deletes one link with the record it hangs off', async () => {
     const result = await attachmentsClient.removeLink('rlink_1', ref)

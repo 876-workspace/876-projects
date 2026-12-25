@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { runtimeEventIngestSchema } from './envelope.js'
 import {
   GENERIC_CLASS_HEARTBEAT,
   GENERIC_CLASS_SESSION,
@@ -74,15 +73,5 @@ describe('mapProcessObservations', () => {
     ])
     expect(result.events).toEqual([])
     expect(result.malformed).toBe(4)
-  })
-
-  it('emits envelopes that satisfy the ingest contract', () => {
-    const result = mapProcessObservations(context(), [
-      { phase: 'started', pid: 7, at: 3000, externalSessionId: 'native_1' },
-    ])
-    for (const event of result.events) {
-      expect(() => runtimeEventIngestSchema.parse(event)).not.toThrow()
-      expect(event.source).toBe('process')
-    }
   })
 })

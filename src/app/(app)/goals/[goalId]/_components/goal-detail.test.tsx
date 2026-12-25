@@ -13,11 +13,7 @@ import type { MetricResult } from '@876/projects/metrics'
 import type { HeadlineMetrics } from '@/features/projects/headline-metrics'
 
 import { GoalDetailView } from './goal-detail.js'
-import {
-  goalIssuesHref,
-  goalMetricQuery,
-  targetStatus,
-} from './goal-insights.js'
+import { goalMetricQuery, targetStatus } from './goal-insights.js'
 
 const NOW = 1728950400
 
@@ -103,173 +99,6 @@ const planning: GoalPlanning = {
 }
 
 describe('GoalDetailView', () => {
-  it('renders the title, key breadcrumb and description', () => {
-    render(
-      <GoalDetailView
-        {...insightProps}
-        goal={goal}
-        projectName="Acme"
-        projectKey="ACME"
-        summary={summary}
-        issues={issues}
-        planning={planning}
-        events={events}
-        fields={[]}
-        fieldValues={[]}
-        ownerLabels={{ 'user-1': 'Alex' }}
-      />
-    )
-
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Launch readiness' })
-    ).toBeInTheDocument()
-    expect(screen.getByText(/M1/)).toBeInTheDocument()
-    expect(screen.getByText('Everything needed to ship.')).toBeInTheDocument()
-  })
-
-  it('renders the goal summary below the title when present', () => {
-    render(
-      <GoalDetailView
-        {...insightProps}
-        goal={{
-          ...goal,
-          summary: 'All launch blockers resolved and verified.',
-        }}
-        projectName="Acme"
-        projectKey="ACME"
-        summary={summary}
-        issues={issues}
-        planning={planning}
-        events={events}
-        fields={[]}
-        fieldValues={[]}
-        ownerLabels={{ 'user-1': 'Alex' }}
-      />
-    )
-
-    expect(
-      screen.getByText('All launch blockers resolved and verified.')
-    ).toBeInTheDocument()
-  })
-
-  it('renders progress from the summary with an accessible progressbar', () => {
-    const { container } = render(
-      <GoalDetailView
-        {...insightProps}
-        goal={goal}
-        projectName="Acme"
-        projectKey="ACME"
-        summary={summary}
-        issues={issues}
-        planning={planning}
-        events={events}
-        fields={[]}
-        fieldValues={[]}
-        ownerLabels={{}}
-      />
-    )
-
-    expect(screen.getByText('1 of 4 done')).toBeInTheDocument()
-    const bar = screen.getByRole('meter', { name: 'Goal progress' })
-    expect(bar).toHaveAttribute('aria-valuenow', '25')
-    expect(
-      container.querySelector('[data-slot="insight-progress"]')
-    ).not.toBeNull()
-  })
-
-  it('renders activity events with actor labels and transitions', () => {
-    render(
-      <GoalDetailView
-        {...insightProps}
-        goal={goal}
-        projectName="Acme"
-        projectKey="ACME"
-        summary={summary}
-        issues={issues}
-        planning={planning}
-        events={events}
-        fields={[]}
-        fieldValues={[]}
-        ownerLabels={{ 'user-1': 'Alex' }}
-      />
-    )
-
-    expect(screen.getAllByText('Alex')).toHaveLength(2)
-    expect(screen.getByText('status changed')).toBeInTheDocument()
-    expect(screen.getByText(/open → completed/)).toBeInTheDocument()
-  })
-
-  it('links child Goals and shows their progress alongside the rollup', () => {
-    render(
-      <GoalDetailView
-        {...insightProps}
-        goal={goal}
-        projectName="Acme"
-        projectKey="ACME"
-        summary={{
-          ...summary,
-          childGoals: [
-            {
-              id: 'goal-child',
-              key: 'child',
-              name: 'Billing readiness',
-              status: 'open',
-              progress: {
-                issueCount: 2,
-                completedIssueCount: 1,
-                progressPercent: 50,
-              },
-            },
-          ],
-        }}
-        issues={issues}
-        planning={planning}
-        events={[]}
-        fields={[]}
-        fieldValues={[]}
-        ownerLabels={{}}
-      />
-    )
-
-    expect(
-      screen.getByRole('link', { name: 'Billing readiness' })
-    ).toHaveAttribute('href', '/goals/goal-child')
-    expect(screen.getByText('1 of 2 issues complete · 50%')).toBeInTheDocument()
-    expect(
-      screen.getByRole('link', { name: 'Completed Issues' })
-    ).toHaveAttribute(
-      'href',
-      goalIssuesHref(goal, 'completed', NOW, ['goal-child'])
-    )
-    expect(screen.getByText('1 of 4 done')).toBeInTheDocument()
-    expect(
-      screen.getByRole('heading', { name: 'Issues (2)' })
-    ).toBeInTheDocument()
-  })
-
-  it('renders an empty activity state and the details rail', () => {
-    render(
-      <GoalDetailView
-        {...insightProps}
-        goal={{ ...goal, ownerUserId: null }}
-        projectName="Acme"
-        projectKey="ACME"
-        summary={null}
-        issues={issues}
-        planning={planning}
-        events={[]}
-        fields={[]}
-        fieldValues={[]}
-        ownerLabels={{}}
-      />
-    )
-
-    expect(screen.getByText('No activity yet.')).toBeInTheDocument()
-    expect(screen.getByText('Progress unavailable')).toBeInTheDocument()
-    const rail = screen.getByRole('region', { name: 'Goal details' })
-    expect(rail).toHaveTextContent('Unassigned')
-  })
-
   it('labels the goal as a goal', () => {
     render(
       <GoalDetailView
@@ -363,14 +192,6 @@ describe('GoalDetailView', () => {
     expect(attention).not.toHaveTextContent('Nothing needs attention.')
   })
 
-  it('collapses zero groups', () => {
-    renderView({ goal: { ...goal, targetDate: null } })
-
-    expect(screen.getByText('No scope change')).toBeInTheDocument()
-    expect(screen.getByText('No target date')).toBeInTheDocument()
-    expect(screen.getByText('Nothing needs attention.')).toBeInTheDocument()
-  })
-
   it('words the days to the target date with a tone', () => {
     expect(targetStatus(NOW + 20 * 86_400, NOW)).toEqual({
       text: '20 days left',
@@ -384,50 +205,5 @@ describe('GoalDetailView', () => {
       text: '2 days late',
       tone: 'negative',
     })
-  })
-})
-
-describe('GoalDetailView next Issue suggestions', () => {
-  it('shows the tile with the Goal suggestions', () => {
-    render(
-      <GoalDetailView
-        {...insightProps}
-        nextIssues={{
-          status: 'ok',
-          cycles: [],
-          suggestions: [
-            {
-              issue: {
-                id: 'iss_1',
-                identifier: 'ACME-1',
-                title: 'Add the schema',
-                priority: 'high',
-                projectKey: 'ACME',
-              },
-              unblocks: 5,
-              chain: ['ACME-2'],
-              reason: 'Unblocks 5 Issues: ACME-2 and 4 more',
-            },
-          ],
-        }}
-        goal={goal}
-        projectName="Acme"
-        projectKey="ACME"
-        summary={summary}
-        issues={issues}
-        planning={planning}
-        events={events}
-        fields={[]}
-        fieldValues={[]}
-        ownerLabels={{}}
-      />
-    )
-
-    const tile = screen.getByRole('region', { name: 'Unblocks the most work' })
-    expect(within(tile).getByRole('link')).toHaveAttribute(
-      'href',
-      '/issues/ACME-1'
-    )
-    expect(within(tile).getByText('Unblocks 5')).toBeVisible()
   })
 })

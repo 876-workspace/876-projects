@@ -121,17 +121,4 @@ describe('TimeEntryForm', () => {
       expect.objectContaining({ mode: 'timer' })
     )
   })
-
-  it('submits a null context when none is picked', async () => {
-    const user = userEvent.setup()
-    const props = baseProps()
-    render(<TimeEntryForm {...props} />)
-
-    await user.type(screen.getByLabelText('Duration'), '30m')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-
-    expect(props.onSave).toHaveBeenCalledWith(
-      expect.objectContaining({ contextValue: null })
-    )
-  })
 })

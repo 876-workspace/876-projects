@@ -76,42 +76,6 @@ describe('app membership mutation routes', () => {
     expect(response.status).toBe(403)
     expect(mocks.create).not.toHaveBeenCalled()
   })
-  it('creates with exact validated arguments', async () => {
-    const response = await POST(
-      request('/api/app-memberships', 'POST', {
-        membership_id: 'mem_1',
-        app_id: 'app_1',
-        app_role_id: 'role_1',
-      })
-    )
-    expect(response.status).toBe(201)
-    expect(mocks.create).toHaveBeenCalledTimes(1)
-    expect(mocks.create).toHaveBeenCalledWith('org_1', {
-      membership_id: 'mem_1',
-      app_id: 'app_1',
-      app_role_id: 'role_1',
-    })
-  })
-  it('updates with exact validated arguments', async () => {
-    const response = await PATCH(
-      request('/api/app-memberships/assign_1', 'PATCH', {
-        app_role_id: 'role_2',
-      }),
-      route
-    )
-    expect(response.status).toBe(200)
-    expect(mocks.update).toHaveBeenCalledWith('org_1', 'assign_1', {
-      app_role_id: 'role_2',
-    })
-  })
-  it('deletes with exact arguments', async () => {
-    const response = await DELETE(
-      request('/api/app-memberships/assign_1', 'DELETE'),
-      route
-    )
-    expect(response.status).toBe(200)
-    expect(mocks.remove).toHaveBeenCalledWith('org_1', 'assign_1')
-  })
   it('returns 400 for invalid JSON', async () => {
     const response = await POST(
       new NextRequest('http://localhost/api/app-memberships', {

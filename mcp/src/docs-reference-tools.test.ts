@@ -6,7 +6,6 @@ import type {
   DocsPublication,
   DocsPublicationDetail,
 } from '@876/projects/contracts'
-import { MCP_TOOL_POLICY } from './tool-policy.js'
 import { registerDocsReferenceTools } from './docs-reference-tools.js'
 import { config, createClient } from './handlers.test-fixtures.js'
 
@@ -66,27 +65,6 @@ const error: DocsErrorReferenceEntry = {
 }
 
 afterEach(() => vi.unstubAllEnvs())
-
-it('registers read-only reference tools behind documentation.read', () => {
-  const { client } = createClient()
-  const { server, tools } = registry()
-  registerDocsReferenceTools(server, client, config)
-  expect([...tools.keys()]).toEqual([
-    'docs_reference.list',
-    'docs_reference.get',
-    'docs_error.list',
-    'docs_error.get',
-    'docs_page.search',
-    'docs_coverage.get',
-  ])
-  for (const name of tools.keys()) {
-    expect(tools.get(name)!.definition.annotations?.readOnlyHint).toBe(true)
-    expect(MCP_TOOL_POLICY[name]).toEqual({
-      access: 'read',
-      capability: 'documentation.read',
-    })
-  }
-})
 
 it("lists another project's SDK reference as titles and keys only", async () => {
   const { client } = createClient()

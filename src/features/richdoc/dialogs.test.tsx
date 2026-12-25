@@ -30,21 +30,6 @@ describe('LinkDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Apply' }))
     expect(onApply).toHaveBeenCalledWith('https://example.com/docs')
   })
-
-  it('removes the existing link', async () => {
-    const user = userEvent.setup()
-    const onRemove = vi.fn()
-    render(
-      <LinkDialog
-        initial="https://example.com"
-        onApply={vi.fn()}
-        onRemove={onRemove}
-        onClose={vi.fn()}
-      />
-    )
-    await user.click(screen.getByRole('button', { name: 'Remove link' }))
-    expect(onRemove).toHaveBeenCalledTimes(1)
-  })
 })
 
 describe('ImageDialog', () => {

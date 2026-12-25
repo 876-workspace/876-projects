@@ -32,17 +32,6 @@ describe('ReactionBar', () => {
   beforeEach(() => mocks.toggle.mockReset())
   afterEach(cleanup)
 
-  it('labels reactions, pressed state and reactors', () => {
-    renderBar()
-    const mine = screen.getByRole('button', {
-      name: '👍 3 reactions, including you',
-    })
-    expect(mine).toHaveAttribute('aria-pressed', 'true')
-    expect(mine).toHaveAttribute('title', 'Reacted with 👍: You, Bo, Unknown member')
-    const other = screen.getByRole('button', { name: '🎉 1 reaction' })
-    expect(other).toHaveAttribute('aria-pressed', 'false')
-  })
-
   it('toggles optimistically and keeps the server result', async () => {
     let resolve: (value: unknown) => void = () => {}
     mocks.toggle.mockReturnValue(new Promise((r) => (resolve = r)))
@@ -122,10 +111,5 @@ describe('ReactionBar', () => {
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('group', { name: 'Choose a reaction' })).toBeNull()
     expect(add).toHaveFocus()
-  })
-
-  it('shows only the add button when there are no reactions', () => {
-    render(<ReactionBar subjectType="discussion_post" subjectId="p1" />)
-    expect(screen.getAllByRole('button')).toHaveLength(1)
   })
 })

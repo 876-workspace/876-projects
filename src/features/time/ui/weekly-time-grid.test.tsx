@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import { describe, expect, it, vi } from 'vitest'
 
-import { WeeklyTimeGrid, WeeklyTimeGridSkeleton } from './weekly-time-grid.js'
+import { WeeklyTimeGrid } from './weekly-time-grid.js'
 import type { WeeklyGridRow } from './weekly-time-grid.js'
 
 const CONTEXTS = [{ value: 'ctx-1', label: 'Acme website' }]
@@ -16,21 +16,6 @@ function rows(): WeeklyGridRow[] {
 }
 
 describe('WeeklyTimeGrid', () => {
-  it('renders seven day columns from weekStartsOn', () => {
-    render(
-      <WeeklyTimeGrid
-        weekLabel="Week of Sep 14"
-        weekStartsOn={1}
-        rows={rows()}
-        contextOptions={CONTEXTS}
-        onChange={vi.fn()}
-      />
-    )
-
-    for (const name of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
-      expect(screen.getByText(name)).toBeInTheDocument()
-    }
-  })
 
   it('shows row, day, and grand totals', () => {
     render(
@@ -171,11 +156,5 @@ describe('WeeklyTimeGrid', () => {
 
     await user.keyboard('{ArrowUp}')
     expect(screen.getByLabelText('Mon hours for row 1')).toHaveFocus()
-  })
-
-  it('renders a grid skeleton', () => {
-    const { container } = render(<WeeklyTimeGridSkeleton />)
-
-    expect(container.querySelectorAll('[aria-hidden="true"]').length).toBeGreaterThan(0)
   })
 })

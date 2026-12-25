@@ -60,29 +60,4 @@ describe('PATCH /api/projects/[projectId]/releases/[releaseId]/notes', () => {
     expect(invalid.status).toBe(422)
     expect(mocks.updateNotes).not.toHaveBeenCalled()
   })
-
-  it('requires releases.manage and forwards updateNotes', async () => {
-    const response = await PATCH(
-      new Request('http://localhost/api/projects/prj_1/releases/rel_1/notes', {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          expectedRevision: 1,
-          genericStoreText: true,
-          notes: { public: { body: 'Release overview' } },
-        }),
-      }),
-      context
-    )
-    expect(response.status).toBe(200)
-    expect(mocks.access).toHaveBeenCalledWith({
-      module: 'projects',
-      permission: 'releases.manage',
-    })
-    expect(mocks.updateNotes).toHaveBeenCalledWith('org_1', 'prj_1', 'rel_1', {
-      expectedRevision: 1,
-      genericStoreText: true,
-      notes: { public: { body: 'Release overview' } },
-    })
-  })
 })

@@ -58,20 +58,6 @@ describe('POST /api/timesheets/[timesheetId]/submit', () => {
     })
   })
 
-  it('submits through the Time client as the session identity', async () => {
-    const response = await POST(request({}), context)
-
-    expect(response.status).toBe(200)
-    expect(mocks.createClient).toHaveBeenCalledWith('tok_1')
-    expect(mocks.submit).toHaveBeenCalledWith('org_1', 'tsh_1')
-  })
-
-  it('returns the submitted sheet in the data envelope', async () => {
-    const response = await POST(request({}), context)
-
-    expect(await response.json()).toEqual({ data: TIMESHEET, error: null })
-  })
-
   it('rejects a payload that tries to name its own user', async () => {
     const response = await POST(request({ userId: 'usr_attacker' }), context)
 

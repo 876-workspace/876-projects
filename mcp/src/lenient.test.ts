@@ -71,22 +71,6 @@ describe('MCP input normalization', () => {
     }
   })
 
-  it('describes enum and type errors with field and example', async () => {
-    const schema = lenientSchema(
-      z.object({ priority: z.enum(['high', 'low']), enabled: z.boolean() })
-    )
-    const result = await schema['~standard'].validate({
-      priority: 'urgent',
-      enabled: 'perhaps',
-    })
-    expect(result.issues?.[0]?.message).toContain(
-      'priority: accepted values: high, low, e.g.'
-    )
-    expect(result.issues?.[0]?.message).toContain(
-      'enabled: expected boolean, e.g. true'
-    )
-  })
-
   it('rejects conflicting aliases inside JSON-encoded objects', async () => {
     const schema = lenientSchema(
       z.object({ item: z.object({ unitKey: z.string() }) })

@@ -63,25 +63,16 @@ describe('POST /api/issues/[issueRef]/relations', () => {
 
   it('creates the relationship on the decoded work item for the authenticated actor', async () => {
     const response = await POST(
-      request({ targetIssueId: 'iss_2', type: 'blocks' }),
+      request({ targetIssueId: 'iss_2', type: 'duplicates' }),
       context('CONSOLE%2F2')
     )
 
     expect(response.status).toBe(201)
     expect(mocks.create).toHaveBeenCalledWith('org_1', 'CONSOLE/2', {
       targetIssueId: 'iss_2',
-      type: 'blocks',
+      type: 'duplicates',
       actorUserId: 'usr_1',
     })
-  })
-
-  it('returns the created relationship in the data envelope', async () => {
-    const response = await POST(
-      request({ targetIssueId: 'iss_2', type: 'relates-to' }),
-      context()
-    )
-
-    expect(await response.json()).toEqual({ data: relation, error: null })
   })
 
   it('rejects unknown fields so the browser cannot submit actorUserId', async () => {

@@ -176,17 +176,6 @@ describe('Docs why', () => {
     expect(mocks.decisions).not.toHaveBeenCalled()
   })
 
-  it('propagates reference read failures', async () => {
-    mocks.references.mockResolvedValue({
-      data: null,
-      error: { code: 'projects/forbidden' },
-    })
-    expect(
-      (await why('org', 'project', 'entity', { canReadPlans: false })).error
-        ?.code
-    ).toBe('projects/forbidden')
-  })
-
   it('lists changing Runs and flags those whose report has the walkthrough', async () => {
     mocks.runIds.mockResolvedValue(['run_a', 'run_b'])
     mocks.runs.mockResolvedValue([

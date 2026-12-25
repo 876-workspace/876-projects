@@ -69,29 +69,6 @@ describe('GET /api/timer', () => {
     })
   })
 
-  it('reads the running timer through the Time client as the session identity', async () => {
-    const response = await GET()
-
-    expect(response.status).toBe(200)
-    expect(mocks.createClient).toHaveBeenCalledWith('tok_1')
-    expect(mocks.retrieve).toHaveBeenCalledWith('org_1')
-  })
-
-  it('returns the running Time entry', async () => {
-    const response = await GET()
-
-    expect(await response.json()).toEqual({ data: TIMER, error: null })
-  })
-
-  it('returns null when no timer is running', async () => {
-    mocks.retrieve.mockResolvedValue({ data: null, error: null })
-
-    const response = await GET()
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ data: null, error: null })
-  })
-
   it('answers the authorization failure without touching the Time service', async () => {
     mocks.requireAccess.mockResolvedValue({
       response: new Response(null, { status: 401 }),

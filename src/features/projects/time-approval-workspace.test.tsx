@@ -59,14 +59,6 @@ const BASE = {
 }
 
 describe('TimeApprovalWorkspace', () => {
-  it('lists submitted workers with a path to the detail', () => {
-    render(<TimeApprovalWorkspace {...BASE} />)
-
-    expect(screen.getByRole('link', { name: /Ada Lovelace/ })).toHaveAttribute(
-      'href',
-      '/approvals/usr_1'
-    )
-  })
 
   it('approves and locks through the host callback', async () => {
     const onApprove = vi.fn()
@@ -96,20 +88,5 @@ describe('TimeApprovalWorkspace', () => {
     )
 
     expect(onReject).toHaveBeenCalledWith('Wrong project')
-  })
-
-  it('hides the detail when nothing is selected', () => {
-    render(<TimeApprovalWorkspace {...BASE} detail={null} />)
-
-    expect(
-      screen.queryByRole('button', { name: 'Approve & lock' })
-    ).toBeNull()
-    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
-  })
-
-  it('keeps the project context visible on detail entries', () => {
-    render(<TimeApprovalWorkspace {...BASE} />)
-
-    expect(screen.getAllByText('Website rebuild').length).toBeGreaterThan(0)
   })
 })

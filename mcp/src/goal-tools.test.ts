@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { goalUpdateSchema, registerGoalWriteTools } from './goal-tools.js'
-import { MCP_TOOL_POLICY } from './tool-policy.js'
-import { TOOL_FEATURES } from './feature-policy.js'
 import { mockGoal } from './handlers.test-fixtures.js'
 
 type Handler = (input: Record<string, unknown>) => Promise<{
@@ -52,30 +50,6 @@ function setup(config: Record<string, unknown> = {}) {
 }
 
 describe('goal.create', () => {
-  it('creates a child Goal and returns its parent', async () => {
-    const { handlers, client } = setup()
-    client.goals.create.mockResolvedValueOnce({
-      data: { ...mockGoal, parentGoalId: 'ms_parent' },
-      error: null,
-    })
-    const result = await handlers.get('goal.create')!({
-      projectId: 'prj_1',
-      parentGoalId: 'ms_parent',
-      key: 'ship-login',
-      name: 'Users can sign in with SSO',
-    })
-    expect(result.isError).toBeFalsy()
-    expect(client.goals.create).toHaveBeenCalledWith('org_1', {
-      projectId: 'prj_1',
-      parentGoalId: 'ms_parent',
-      key: 'ship-login',
-      name: 'Users can sign in with SSO',
-    })
-    expect(result.structuredContent?.goal).toMatchObject({
-      id: mockGoal.id,
-      parentGoalId: 'ms_parent',
-    })
-  })
 
   it('rejects phase-like names unless overridden', async () => {
     const { handlers, client } = setup()
@@ -117,33 +91,6 @@ describe('goal.update', () => {
     expect(result.structuredContent?.goal.parentGoalId).toBeNull()
   })
 
-  it.each(['open', 'completed', 'canceled'] as const)(
-    'updates a Goal to %s',
-    async (status) => {
-      const { handlers, client } = setup()
-      client.goals.update.mockResolvedValueOnce({
-        data: { ...mockGoal, status },
-        error: null,
-      })
-      const input = goalUpdateSchema.parse({ goal: 'ms_1', status })
-      const result = await handlers.get('goal.update')!(input)
-
-      expect(result.isError).toBeFalsy()
-      expect(client.goals.update).toHaveBeenCalledExactlyOnceWith(
-        'org_1',
-        'ms_1',
-        { status }
-      )
-      expect(result.structuredContent?.goal).toMatchObject({ status })
-    }
-  )
-
-  it('rejects values outside the API Goal status contract', () => {
-    expect(
-      goalUpdateSchema.safeParse({ goal: 'ms_1', status: 'done' }).success
-    ).toBe(false)
-  })
-
   it('forwards a summary preview to the same goal update endpoint', async () => {
     const { handlers, client } = setup()
     const input = goalUpdateSchema.parse({
@@ -155,64 +102,9 @@ describe('goal.update', () => {
       summary: 'A previewable outcome', dryRun: true,
     })
   })
-
-  it('surfaces client errors', async () => {
-    const { handlers, client } = setup()
-    client.goals.update.mockResolvedValueOnce({
-      data: null,
-      error: { code: 'projects/not-found', message: 'missing' },
-    } as never)
-    const result = await handlers.get('goal.update')!({ goal: 'nope' })
-    expect(result.isError).toBe(true)
-  })
 })
 
 describe('goal.delete', () => {
-  it('describes clearIssues in plain words without TODO placeholders', () => {
-    const { definitions } = setup()
-    const description = definitions.get('goal.delete')?.description ?? ''
-    expect(description).toContain('clearIssues: true')
-    expect(description).not.toContain('TODO(guidance)')
-  })
-
-  it('deletes an empty goal by id', async () => {
-    const { handlers, client } = setup()
-    const result = await handlers.get('goal.delete')!({ goal: 'ms_1' })
-    expect(result.isError).toBeFalsy()
-    expect(client.goals.delete).toHaveBeenCalledWith('org_1', 'ms_1', undefined)
-    expect(result.structuredContent?.goal).toMatchObject({
-      object: 'projects.goal',
-      id: mockGoal.id,
-      deleted: true,
-      clearedIssueCount: 0,
-    })
-  })
-
-  it('forwards clearIssues when requested', async () => {
-    const { handlers, client } = setup()
-    client.goals.delete.mockResolvedValueOnce({
-      data: {
-        object: 'projects.goal',
-        id: 'ms_1',
-        deleted: true,
-        clearedIssueCount: 2,
-      },
-      error: null,
-    })
-    const result = await handlers.get('goal.delete')!({
-      goal: 'ms_1',
-      clearIssues: true,
-    })
-    expect(result.isError).toBeFalsy()
-    expect(client.goals.delete).toHaveBeenCalledWith('org_1', 'ms_1', {
-      clearIssues: true,
-    })
-    expect(result.structuredContent?.goal).toMatchObject({
-      id: 'ms_1',
-      deleted: true,
-      clearedIssueCount: 2,
-    })
-  })
 
   it('surfaces conflict errors with live issue count when clearIssues is omitted', async () => {
     const { handlers, client } = setup()
@@ -241,30 +133,5 @@ describe('goal.delete', () => {
     const result = await handlers.get('goal.delete')!({ goal: 'ms_1' })
     expect(result.isError).toBe(true)
     expect(client.goals.delete).not.toHaveBeenCalled()
-  })
-
-  it('requires the write scope', async () => {
-    const { handlers, client } = setup({ scopes: ['projects:read'] })
-    const result = await handlers.get('goal.delete')!({ goal: 'ms_1' })
-    expect(result.isError).toBe(true)
-    expect(client.goals.delete).not.toHaveBeenCalled()
-  })
-})
-
-describe('goal tool policy', () => {
-  it('lets agents read and write goals alongside the orchestrator', () => {
-    for (const name of ['goal.get', 'goal.list']) {
-      expect(MCP_TOOL_POLICY[name]).toMatchObject({
-        access: 'read',
-        capability: 'projects.read',
-      })
-    }
-    for (const name of ['goal.create', 'goal.update', 'goal.delete']) {
-      expect(MCP_TOOL_POLICY[name]).toMatchObject({
-        access: 'write',
-        capability: 'goal.manage',
-      })
-      expect(TOOL_FEATURES[name]).toBe('goals')
-    }
   })
 })

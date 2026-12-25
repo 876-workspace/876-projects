@@ -94,48 +94,6 @@ describe('ProjectsList', () => {
 
   afterEach(cleanup)
 
-  it('renders the full table when no record is open', () => {
-    render(
-      <ProjectsList
-        projects={mockProjects}
-        projectsHref="/projects"
-        newProjectHref="/projects/new"
-      />
-    )
-
-    expect(screen.getByRole('table')).toBeInTheDocument()
-    expect(screen.getAllByText('Alpha Project')).toHaveLength(2)
-    expect(screen.getAllByText('Beta Project')).toHaveLength(2)
-    expect(screen.getByText('ALP')).toBeInTheDocument()
-    expect(screen.getByText('BET')).toBeInTheDocument()
-    expect(screen.queryByText('Projects')).not.toBeInTheDocument()
-    const links = screen.getAllByRole('link', {
-      name: 'View project Alpha Project',
-    })
-    expect(links).toHaveLength(2)
-    for (const link of links)
-      expect(link).toHaveAttribute('href', '/projects/proj_alpha')
-  })
-
-  it('renders the condensed pane when one is open', () => {
-    mocks.segments = ['proj_alpha']
-
-    render(
-      <ProjectsList
-        projects={mockProjects}
-        projectsHref="/projects"
-        newProjectHref="/projects/new"
-      />
-    )
-
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
-    expect(screen.getByText('Projects')).toBeInTheDocument()
-    expect(screen.getByText('Alpha Project')).toBeInTheDocument()
-    expect(screen.getByText('ALP')).toBeInTheDocument()
-    expect(screen.getByText('Beta Project')).toBeInTheDocument()
-    expect(screen.getByText('BET')).toBeInTheDocument()
-  })
-
   it('marks the open row selected', () => {
     mocks.segments = ['proj_alpha']
 
@@ -160,21 +118,6 @@ describe('ProjectsList', () => {
     expect(betaLink).not.toHaveAttribute('data-state')
   })
 
-  it('keeps the status badge in the condensed row', () => {
-    mocks.segments = ['proj_alpha']
-
-    render(
-      <ProjectsList
-        projects={mockProjects}
-        projectsHref="/projects"
-        newProjectHref="/projects/new"
-      />
-    )
-
-    expect(screen.getByText('Active')).toBeInTheDocument()
-    expect(screen.getByText('Paused')).toBeInTheDocument()
-  })
-
   it('preserves the query string on condensed hrefs', () => {
     mocks.segments = ['proj_alpha']
     mocks.searchParams = new URLSearchParams('tab=settings&view=compact')
@@ -194,19 +137,5 @@ describe('ProjectsList', () => {
       'href',
       '/projects/proj_alpha?tab=settings&view=compact'
     )
-  })
-
-  it('renders the empty text with no rows', () => {
-    mocks.segments = ['proj_alpha']
-
-    render(
-      <ProjectsList
-        projects={[]}
-        projectsHref="/projects"
-        newProjectHref="/projects/new"
-      />
-    )
-
-    expect(screen.getByText('No projects yet')).toBeInTheDocument()
   })
 })

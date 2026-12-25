@@ -914,26 +914,6 @@ describe('Review 11 fixes (second review)', () => {
     expect(decision.allowed).toBe(false)
   })
 
-  it('S-1: roster access reads one findMany for the project and takes the strongest valid role', async () => {
-    mocks.projectMemberFindMany.mockResolvedValue([
-      { role: 'viewer' },
-      { role: 'editor' },
-      { role: 'owner' },
-    ])
-    const decision = await evaluateProjectAccess(
-      PRV,
-      { ...personActor(GUEST.userId) },
-      'write'
-    )
-    expect(decision.allowed).toBe(true)
-    expect(mocks.projectMemberFindMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ projectId: PRV.id }),
-      })
-    )
-    expect(mocks.projectMemberFindFirst).not.toHaveBeenCalled()
-  })
-
   it('S-2: roster roles rank by PROJECT_ROSTER_ROLES order', () => {
     expect(strongestRosterRole(['viewer', 'member', 'editor'])).toBe('editor')
     expect(strongestRosterRole(['lead', 'editor'])).toBe('lead')

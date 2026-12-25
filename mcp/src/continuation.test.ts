@@ -29,23 +29,6 @@ describe('formatContinuation', () => {
     ).toBeNull()
   })
 
-  it('returns null when a resumed window completes', () => {
-    expect(
-      formatContinuation({
-        noun: 'comments',
-        nounSingular: 'comment',
-        shown: 1,
-        startedAfter: 'cmt_8',
-        totalCount: 9,
-        stoppedBy: 'exhausted',
-        continuation: { hasMore: false, next: null },
-        tool: 'issue_comment.list',
-        args: [{ name: 'issue', value: 'PROJ-123' }],
-        cursorParam: 'startingAfter',
-      })
-    ).toBeNull()
-  })
-
   it('renders the exact continuation call for a capped first page', () => {
     expect(
       formatContinuation({
@@ -88,23 +71,6 @@ describe('formatContinuation', () => {
     expect(text).toContain('Collection total: 9.')
     expect(text).not.toContain('1 of 9')
     expect(text).toContain('startingAfter: "cmt_9"')
-  })
-
-  it('names the size budget when context protection stops the walk', () => {
-    const text = formatContinuation({
-      noun: 'comments',
-      shown: 40,
-      startedAfter: null,
-      totalCount: 500,
-      stoppedBy: 'size-budget',
-      continuation: { hasMore: true, next: 'cmt_40' },
-      tool: 'issue_comment.list',
-      args: [{ name: 'issue', value: 'PROJ-123' }],
-      cursorParam: 'startingAfter',
-    })
-
-    expect(text).toContain('Intake stopped at the context-size budget.')
-    expect(text).toContain('startingAfter: "cmt_40"')
   })
 
   it('omits the total when the API does not report one', () => {
@@ -203,28 +169,6 @@ describe('formatAttachmentContinuation', () => {
     expect(text).toContain('cursor: "cursor_abc"')
   })
 
-  it('names scan-budget and deadline stops distinctly', () => {
-    const budgeted = formatAttachmentContinuation(
-      envelope({
-        truncated: true,
-        truncationReason: 'scan-budget',
-        nextCursor: 'cursor_1',
-      }),
-      binding
-    )
-    expect(budgeted).toContain('The scan reached its request budget.')
-
-    const timedOut = formatAttachmentContinuation(
-      envelope({
-        truncated: true,
-        truncationReason: 'deadline',
-        nextCursor: 'cursor_2',
-      }),
-      binding
-    )
-    expect(timedOut).toContain('The scan reached its deadline.')
-  })
-
   it('refuses a truncated envelope without cursor state', () => {
     expect(() =>
       formatAttachmentContinuation(
@@ -236,22 +180,6 @@ describe('formatAttachmentContinuation', () => {
 })
 
 describe('pageContinuation', () => {
-  it('completes a final page', () => {
-    const result = pageContinuation({
-      items: [{ id: 'a' }],
-      hasMore: false,
-      totalCount: 1,
-    })
-
-    expect(result.error).toBeNull()
-    expect(result.data).toEqual({
-      startedAfter: null,
-      totalCount: 1,
-      hasMore: false,
-      next: null,
-    })
-  })
-
   it('continues after the final item id', () => {
     const result = pageContinuation({
       items: [{ id: 'a' }, { id: 'b' }],

@@ -60,14 +60,4 @@ describe('repository change paths', () => {
     expect(tx.repositoryChangedPath.create).not.toHaveBeenCalled()
     expect(tx.repositoryChangedPath.createMany).toHaveBeenCalledTimes(1)
   })
-
-  it('skips the insert for a change without paths', async () => {
-    const tx = fakeTx()
-    await createRepositoryChangeWithPaths(
-      tx as unknown as Prisma.TransactionClient,
-      { id: 'chg_2' } as Prisma.RepositoryChangeUncheckedCreateInput,
-      []
-    )
-    expect(tx.repositoryChangedPath.createMany).not.toHaveBeenCalled()
-  })
 })

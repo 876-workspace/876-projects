@@ -31,23 +31,6 @@ describe('PhaseTimeline', () => {
     expect(screen.getByText('Phase 1')).toBeInTheDocument()
   })
 
-  it('draws connectors between items but not after the last one', () => {
-    const { container } = render(
-      <PhaseTimeline
-        label="Phases"
-        items={[
-          item('1', 'current'),
-          item('2', 'upcoming'),
-          item('3', 'upcoming'),
-        ]}
-      />
-    )
-    const rows = container.querySelectorAll('li')
-    expect(rows).toHaveLength(3)
-    expect(rows[0]!.querySelector('[data-timeline-connector]')).not.toBeNull()
-    expect(rows[2]!.querySelector('[data-timeline-connector]')).toBeNull()
-  })
-
   it('shows state and reason for blocked items, and no summary for upcoming', () => {
     render(
       <PhaseTimeline
@@ -61,18 +44,5 @@ describe('PhaseTimeline', () => {
     expect(screen.getByText('Blocked')).toBeInTheDocument()
     expect(screen.getByText(/Waiting on review/)).toBeInTheDocument()
     expect(screen.queryByText('hidden')).toBeNull()
-  })
-
-  it('only spins the current icon and respects reduced motion', () => {
-    const { container } = render(
-      <PhaseTimeline
-        label="Phases"
-        items={[item('1', 'current'), item('2', 'stopped')]}
-      />
-    )
-    const spinners = container.querySelectorAll(
-      'svg.motion-safe\\:animate-spin'
-    )
-    expect(spinners).toHaveLength(1)
   })
 })

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { providers, setProvidersForTest } from '../../providers/index.js'
 
 type RepoRow = {
   id: string
@@ -131,22 +132,24 @@ const fakePrisma = vi.hoisted(() => {
       fn(tx)
     ),
     repository: {
-      findFirst: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
-        return (
-          state.repositories.find((r) => {
-            if (where.tenantId && r.tenantId !== where.tenantId) return false
-            if (where.id && r.id !== where.id) return false
-            if (Array.isArray(where.OR)) {
-              return (where.OR as Array<Record<string, unknown>>).some(
-                (cond) =>
-                  (cond.id && r.id === cond.id) ||
-                  (cond.name && r.name === cond.name)
-              )
-            }
-            return true
-          }) ?? null
-        )
-      }),
+      findFirst: vi.fn(
+        async ({ where }: { where: Record<string, unknown> }) => {
+          return (
+            state.repositories.find((r) => {
+              if (where.tenantId && r.tenantId !== where.tenantId) return false
+              if (where.id && r.id !== where.id) return false
+              if (Array.isArray(where.OR)) {
+                return (where.OR as Array<Record<string, unknown>>).some(
+                  (cond) =>
+                    (cond.id && r.id === cond.id) ||
+                    (cond.name && r.name === cond.name)
+                )
+              }
+              return true
+            }) ?? null
+          )
+        }
+      ),
       findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
         return state.repositories.filter((r) => {
           if (where.tenantId && r.tenantId !== where.tenantId) return false
@@ -155,16 +158,37 @@ const fakePrisma = vi.hoisted(() => {
         })
       }),
     },
+    tenant: {
+      findUnique: vi.fn(
+        async ({
+          where,
+        }: {
+          where?: { id?: string; organizationId?: string }
+        }) => {
+          for (const tenant of state.tenants.values()) {
+            if (where?.id && tenant.id === where.id) return tenant
+            if (
+              where?.organizationId &&
+              tenant.organizationId === where.organizationId
+            )
+              return tenant
+          }
+          return null
+        }
+      ),
+    },
     project: {
-      findFirst: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
-        return (
-          state.projects.find(
-            (p) =>
-              (!where.tenantId || p.tenantId === where.tenantId) &&
-              (!where.id || p.id === where.id)
-          ) ?? null
-        )
-      }),
+      findFirst: vi.fn(
+        async ({ where }: { where: Record<string, unknown> }) => {
+          return (
+            state.projects.find(
+              (p) =>
+                (!where.tenantId || p.tenantId === where.tenantId) &&
+                (!where.id || p.id === where.id)
+            ) ?? null
+          )
+        }
+      ),
       findMany: vi.fn(async () => []),
       update: vi.fn(
         async ({
@@ -189,6 +213,10 @@ const fakePrisma = vi.hoisted(() => {
     },
     projectMember: {
       findFirst: vi.fn(async () => null),
+      findMany: vi.fn(async () => []),
+    },
+    projectTeam: {
+      findMany: vi.fn(async () => []),
     },
     projectRepository: {
       findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
@@ -203,44 +231,49 @@ const fakePrisma = vi.hoisted(() => {
             project: state.projects.find((p) => p.id === link.projectId)!,
           }))
       }),
-      findFirst: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
-        return (
-          state.projectRepos.find(
-            (link) =>
-              (!where.tenantId || link.tenantId === where.tenantId) &&
-              (!where.repositoryId || link.repositoryId === where.repositoryId) &&
-              (!where.projectId || link.projectId === where.projectId)
-          ) ?? null
-        )
-      }),
+      findFirst: vi.fn(
+        async ({ where }: { where: Record<string, unknown> }) => {
+          return (
+            state.projectRepos.find(
+              (link) =>
+                (!where.tenantId || link.tenantId === where.tenantId) &&
+                (!where.repositoryId ||
+                  link.repositoryId === where.repositoryId) &&
+                (!where.projectId || link.projectId === where.projectId)
+            ) ?? null
+          )
+        }
+      ),
     },
     knowledgeSource: {
-      findFirst: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
-        return (
-          state.sources.find((s) => {
-            if (where.id && s.id !== where.id) return false
-            if (where.tenantId && s.tenantId !== where.tenantId) return false
-            if (where.repositoryId && s.repositoryId !== where.repositoryId)
-              return false
-            if (where.recordType && s.recordType !== where.recordType)
-              return false
-            if (where.recordId && s.recordId !== where.recordId) return false
-            if (where.path) {
-              if (typeof where.path === 'string' && s.path !== where.path)
+      findFirst: vi.fn(
+        async ({ where }: { where: Record<string, unknown> }) => {
+          return (
+            state.sources.find((s) => {
+              if (where.id && s.id !== where.id) return false
+              if (where.tenantId && s.tenantId !== where.tenantId) return false
+              if (where.repositoryId && s.repositoryId !== where.repositoryId)
                 return false
-              if (
-                typeof where.path === 'object' &&
-                'startsWith' in (where.path as Record<string, unknown>) &&
-                !s.path.startsWith(
-                  (where.path as { startsWith: string }).startsWith
+              if (where.recordType && s.recordType !== where.recordType)
+                return false
+              if (where.recordId && s.recordId !== where.recordId) return false
+              if (where.path) {
+                if (typeof where.path === 'string' && s.path !== where.path)
+                  return false
+                if (
+                  typeof where.path === 'object' &&
+                  'startsWith' in (where.path as Record<string, unknown>) &&
+                  !s.path.startsWith(
+                    (where.path as { startsWith: string }).startsWith
+                  )
                 )
-              )
-                return false
-            }
-            return true
-          }) ?? null
-        )
-      }),
+                  return false
+              }
+              return true
+            }) ?? null
+          )
+        }
+      ),
       findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
         return state.sources.filter((s) => {
           if (where.tenantId && s.tenantId !== where.tenantId) return false
@@ -304,28 +337,32 @@ const fakePrisma = vi.hoisted(() => {
           (d) => d.tenantId === where.tenantId && ids.includes(d.id)
         )
       }),
-      findFirst: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
-        return (
-          state.decisions.find(
-            (d) =>
-              (!where.id || d.id === where.id) &&
-              (!where.tenantId || d.tenantId === where.tenantId) &&
-              (!where.projectId || d.projectId === where.projectId)
-          ) ?? null
-        )
-      }),
-      aggregate: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
-        const nums = state.decisions
-          .filter(
-            (d) =>
-              d.tenantId === where.tenantId &&
-              d.projectId === where.projectId &&
-              d.planId === null &&
-              d.number !== null
+      findFirst: vi.fn(
+        async ({ where }: { where: Record<string, unknown> }) => {
+          return (
+            state.decisions.find(
+              (d) =>
+                (!where.id || d.id === where.id) &&
+                (!where.tenantId || d.tenantId === where.tenantId) &&
+                (!where.projectId || d.projectId === where.projectId)
+            ) ?? null
           )
-          .map((d) => d.number!)
-        return { _max: { number: nums.length ? Math.max(...nums) : null } }
-      }),
+        }
+      ),
+      aggregate: vi.fn(
+        async ({ where }: { where: Record<string, unknown> }) => {
+          const nums = state.decisions
+            .filter(
+              (d) =>
+                d.tenantId === where.tenantId &&
+                d.projectId === where.projectId &&
+                d.planId === null &&
+                d.number !== null
+            )
+            .map((d) => d.number!)
+          return { _max: { number: nums.length ? Math.max(...nums) : null } }
+        }
+      ),
       create: vi.fn(async ({ data }: { data: DecisionRow }) => {
         const row = { ...data, supersededById: data.supersededById ?? null }
         state.decisions.push(row)
@@ -373,30 +410,33 @@ const fakePrisma = vi.hoisted(() => {
       }),
     },
     glossaryTerm: {
-      findFirst: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
-        const row =
-          state.terms.find(
-            (t) =>
-              (!where.id || t.id === where.id) &&
-              (!where.tenantId || t.tenantId === where.tenantId) &&
-              (where.projectId === undefined ||
-                t.projectId === where.projectId) &&
-              (where.context === undefined || t.context === where.context) &&
-              (where.term === undefined ||
-                t.term.toLowerCase() ===
-                  (where.term as { equals: string }).equals.toLowerCase())
-          ) ?? null
-        if (!row) return null
-        const source = row.knowledgeSourceId
-          ? (state.sources.find((s) => s.id === row.knowledgeSourceId) ?? null)
-          : null
-        return {
-          ...row,
-          knowledgeSource: source
-            ? { path: source.path, state: source.state }
-            : null,
+      findFirst: vi.fn(
+        async ({ where }: { where: Record<string, unknown> }) => {
+          const row =
+            state.terms.find(
+              (t) =>
+                (!where.id || t.id === where.id) &&
+                (!where.tenantId || t.tenantId === where.tenantId) &&
+                (where.projectId === undefined ||
+                  t.projectId === where.projectId) &&
+                (where.context === undefined || t.context === where.context) &&
+                (where.term === undefined ||
+                  t.term.toLowerCase() ===
+                    (where.term as { equals: string }).equals.toLowerCase())
+            ) ?? null
+          if (!row) return null
+          const source = row.knowledgeSourceId
+            ? (state.sources.find((s) => s.id === row.knowledgeSourceId) ??
+              null)
+            : null
+          return {
+            ...row,
+            knowledgeSource: source
+              ? { path: source.path, state: source.state }
+              : null,
+          }
         }
-      }),
+      ),
       findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
         return state.terms.filter(
           (t) =>
@@ -446,7 +486,9 @@ const fakePrisma = vi.hoisted(() => {
 
 vi.mock('../../db/index.js', () => ({ prisma: fakePrisma }))
 vi.mock('../tenants/index.js', () => ({
-  resolveTenant: vi.fn(async (orgId: string) => state.tenants.get(orgId) ?? null),
+  resolveTenant: vi.fn(
+    async (orgId: string) => state.tenants.get(orgId) ?? null
+  ),
 }))
 vi.mock('../projects/index.js', () => ({
   resolveProject: vi.fn(async (tenantId: string, ref: string) => {
@@ -458,6 +500,29 @@ vi.mock('../projects/index.js', () => ({
   }),
 }))
 vi.mock('../delivery/delivery.service.js', () => ({
+  allocateDecisionNumber: vi.fn(
+    async (
+      tx: {
+        project: {
+          update: (args: {
+            where: { tenantId_id: { tenantId: string; id: string } }
+            data: { nextDecisionNumber?: { increment: number } }
+            select: { nextDecisionNumber: true }
+          }) => Promise<{ nextDecisionNumber: number }>
+        }
+      },
+      tenantId: string,
+      projectId: string
+    ) => {
+      const { nextDecisionNumber } = await tx.project.update({
+        where: { tenantId_id: { tenantId, id: projectId } },
+        data: { nextDecisionNumber: { increment: 1 } },
+        select: { nextDecisionNumber: true },
+      })
+      return nextDecisionNumber - 1
+    }
+  ),
+  flagDecisionDependentsForReview: vi.fn(async () => undefined),
   assertRunMutable: vi.fn(() => null),
   resolveEnabledTenant: vi.fn(async (orgId: string) => {
     const t = state.tenants.get(orgId)
@@ -553,8 +618,28 @@ Work tracking and delivery coordination across repositories.
 _Avoid_: prompt, chunk, sub-brief.
 `
 
+afterEach(() => {
+  setProvidersForTest()
+})
+
 beforeEach(() => {
   vi.clearAllMocks()
+  setProvidersForTest({
+    identity: {
+      ...providers.identity,
+      loadCoreTeamPeople: async () => [
+        {
+          membershipId: 'mem_owner',
+          userId: 'user_owner',
+          organizationRole: 'member',
+          status: 'active',
+          memberType: 'member',
+          projectsAccess: true,
+          permissions: [],
+        },
+      ],
+    },
+  })
   state.tenants.clear()
   state.projects = []
   state.repositories = []
@@ -571,7 +656,12 @@ beforeEach(() => {
 
   state.projects.push(
     { id: 'prj_a', tenantId: 'ten_a', key: 'PROJ', visibility: 'organization' },
-    { id: 'prj_inv', tenantId: 'ten_a', key: 'INV', visibility: 'organization' },
+    {
+      id: 'prj_inv',
+      tenantId: 'ten_a',
+      key: 'INV',
+      visibility: 'organization',
+    },
     { id: 'prj_b', tenantId: 'ten_b', key: 'OTHER', visibility: 'organization' }
   )
   state.repositories.push(
@@ -705,7 +795,9 @@ describe('Phase 4 knowledge sync, lifecycle fixtures, read-only enforcement, and
     })
     expect(init.error).toBeNull()
     const adrSourceId = state.sources.find((s) => s.kind === 'adr')!.id
-    const glossarySourceId = state.sources.find((s) => s.kind === 'glossary')!.id
+    const glossarySourceId = state.sources.find(
+      (s) => s.kind === 'glossary'
+    )!.id
     const decisionId = state.decisions[0]!.id
     const briefTermId = state.terms.find((t) => t.term === 'Brief')!.id
 
@@ -864,9 +956,9 @@ describe('Phase 4 knowledge sync, lifecycle fixtures, read-only enforcement, and
     )!
     expect(movedGlossarySource.repositoryId).toBe('repo_split')
     expect(movedGlossarySource.path).toBe('GLOSSARY.md')
-    expect(state.terms.find((t) => t.id === briefTermId)?.knowledgeSourceId).toBe(
-      glossarySourceId
-    )
+    expect(
+      state.terms.find((t) => t.id === briefTermId)?.knowledgeSourceId
+    ).toBe(glossarySourceId)
     expect(state.termRevisions).toHaveLength(2)
 
     // Direct PATCH rebind on ADR source also moves repository while preserving decision & history
@@ -1169,9 +1261,9 @@ describe('Phase 4 knowledge sync, lifecycle fixtures, read-only enforcement, and
     const newDec = state.decisions.find(
       (d) => d.sourceRef === '.agents/adr/0006-new.md'
     )!
-    expect(state.decisions.find((d) => d.id === oldDec.id)?.supersededById).toBe(
-      newDec.id
-    )
+    expect(
+      state.decisions.find((d) => d.id === oldDec.id)?.supersededById
+    ).toBe(newDec.id)
 
     // 7. Pass-2 hash-rename never matches or reveals another project's deleted source.
     const secretAdr = `---\nstatus: accepted\ncategory: architecture\n---\n# Invoice secret\n\nUnique invoice secret body.\n`

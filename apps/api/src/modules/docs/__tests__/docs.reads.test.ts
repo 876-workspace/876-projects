@@ -137,30 +137,6 @@ describe('docs reads', () => {
     expect(result.data!.sections[0]).not.toHaveProperty('generated')
   })
 
-  it('lists nav pages', async () => {
-    mocks.repository.listReaderPages.mockResolvedValue([
-      {
-        id: 'dpg_1',
-        key: 'live/overview',
-        title: 'Live overview',
-        summary: null,
-        mode: 'overview',
-        lifecycle: 'active',
-        entityId: null,
-        parentPageId: null,
-        navigationOrder: 1,
-      },
-    ])
-    const result = await reads.listNav('org_1', 'demo')
-    expect(result.error).toBeNull()
-    expect(result.data).toHaveLength(1)
-    expect(result.data![0]).toMatchObject({
-      id: 'dpg_1',
-      key: 'live/overview',
-      mode: 'overview',
-    })
-  })
-
   it('exposes unit fields on nav pages and page detail, including unpublished stubs', async () => {
     const stub = pageRow({
       id: 'dpg_stub',

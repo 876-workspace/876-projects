@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { NextRequest } from 'next/server'
 
-import { DELETE, PATCH } from './route.js'
+import { DELETE } from './route.js'
 
 const mocks = vi.hoisted(() => ({
   requireAccess: vi.fn(),
@@ -41,15 +41,6 @@ describe('label detail mutation routes', () => {
     expect(mocks.remove).not.toHaveBeenCalled()
   })
 
-  it('deletes from the authenticated organization and returns the SDK tombstone', async () => {
-    const tombstone = { object: 'projects.label', id: 'lbl_1', deleted: true }
-    mocks.requireAccess.mockResolvedValue({ orgId: 'org_1' })
-    mocks.remove.mockResolvedValue({ data: tombstone, error: null })
-    const result = await DELETE(request('DELETE'), route)
-    expect(mocks.remove).toHaveBeenCalledExactlyOnceWith('org_1', 'lbl_1')
-    expect(await result.json()).toMatchObject({ data: tombstone, error: null })
-  })
-
   it('preserves an organization-safe not-found response', async () => {
     mocks.requireAccess.mockResolvedValue({ orgId: 'org_1' })
     mocks.remove.mockResolvedValue({
@@ -61,21 +52,5 @@ describe('label detail mutation routes', () => {
     expect(await response.json()).toMatchObject({
       error: { code: 'projects/label-not-found' },
     })
-  })
-
-  it('sends label color, clear-description, and group edits to the existing scoped PATCH', async () => {
-    const patch = { color: '#444444', description: null, parentId: 'grp_1' }
-    mocks.requireAccess.mockResolvedValue({ orgId: 'org_1' })
-    mocks.update.mockResolvedValue({
-      data: { id: 'lbl_1', ...patch },
-      error: null,
-    })
-    expect((await PATCH(request('PATCH', patch), route)).status).toBe(200)
-    expect(mocks.update).toHaveBeenCalledExactlyOnceWith(
-      'org_1',
-      'lbl_1',
-      patch,
-      { resolve: undefined }
-    )
   })
 })

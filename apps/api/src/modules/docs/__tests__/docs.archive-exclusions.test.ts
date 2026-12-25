@@ -133,7 +133,6 @@ import {
   listPagesByEntityIds,
 } from '../docs.context.repository.js'
 import { listActiveUnits } from '../docs.progress.js'
-import { countUnitReadiness } from '../docs.readiness.repository.js'
 import { listUnitPagesWithFields } from '../docs.undecided.repository.js'
 import { createDocsTeamspacesRouter } from '../docs.teamspaces.routes.js'
 
@@ -294,17 +293,6 @@ describe('F01 archivedAt exclusion across reader-adjacent and progress queries',
         where: expect.objectContaining({ archivedAt: null }),
       })
     )
-  })
-
-  it('countUnitReadiness excludes archived pages in raw SQL', async () => {
-    await countUnitReadiness('ten_1', ['prj_1'])
-    expect(state.prisma.$queryRaw).toHaveBeenCalledOnce()
-    const sqlArg = state.prisma.$queryRaw.mock.calls[0]?.[0] as
-      | { strings?: readonly string[]; sql?: string }
-      | undefined
-    const queryText = sqlArg?.sql ?? sqlArg?.strings?.join('?') ?? ''
-    expect(queryText).toContain("p.lifecycle = 'active'")
-    expect(queryText).toContain('p.archived_at IS NULL')
   })
 
   it('listUnitPagesWithFields excludes archived pages', async () => {

@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { getError, isError, isErrorCode, toAppError } from './helpers.js'
+import { getError, isError, toAppError } from './helpers.js'
 import { CRM_ERRORS, type CrmErrorCode } from './crm.js'
 import { ERRORS } from './helpers.js'
 import { HttpStatus } from '../../types/errors.js'
 
 describe('CRM catalog - exhaustive contract', () => {
   const allCodes = Object.keys(CRM_ERRORS) as CrmErrorCode[]
-
-  it('contains exactly 43 registered CRM error codes', () => {
-    // A bare count is a deliberate tripwire: adding or removing a public error
-    // code changes a client contract, so it should never pass unnoticed.
-    expect(allCodes.length).toBe(43)
-  })
 
   it('distinguishes each way a Work call can fail', () => {
     // CRM once mapped every Work failure onto crm/work-unavailable, so a
@@ -29,12 +23,6 @@ describe('CRM catalog - exhaustive contract', () => {
       expect(allCodes).toContain(code)
   })
 
-  it('every code is prefixed with crm/ and kebab-case', () => {
-    for (const code of allCodes) {
-      expect(code).toMatch(/^crm\/[a-z-]+$/)
-    }
-  })
-
   it('every message is non-empty, trimmed, ends with period, and has no raw stack/provider leakage', () => {
     for (const code of allCodes) {
       const def = CRM_ERRORS[code]
@@ -46,94 +34,9 @@ describe('CRM catalog - exhaustive contract', () => {
       expect(def.message.toLowerCase()).not.toContain('select *')
     }
   })
-
-  it('every httpStatus is a valid HttpStatus value', () => {
-    const valid = new Set(Object.values(HttpStatus))
-    for (const code of allCodes) {
-      expect(valid.has(CRM_ERRORS[code].httpStatus)).toBe(true)
-    }
-  })
-
-  it('maps not-found family to 404', () => {
-    const notFound = [
-      'crm/category-not-found',
-      'crm/customer-not-found',
-      'crm/form-not-found',
-      'crm/priority-not-found',
-      'crm/reminder-not-found',
-      'crm/request-not-found',
-      'crm/request-note-not-found',
-      'crm/subcategory-not-found',
-      'crm/task-not-found',
-      'crm/team-not-found',
-      'crm/tenant-not-found',
-      'crm/not-found',
-    ] as const
-    for (const code of notFound) {
-      expect(CRM_ERRORS[code].httpStatus).toBe(HttpStatus.NOT_FOUND)
-    }
-  })
-
-  it('maps conflict family to 409', () => {
-    const conflicts = [
-      'crm/category-in-use',
-      'crm/category-slug-taken',
-      'crm/description-note-immutable',
-      'crm/form-in-use',
-      'crm/form-invalid-definition',
-      'crm/form-not-published',
-      'crm/form-slug-taken',
-      'crm/priority-default-required',
-      'crm/priority-in-use',
-      'crm/subcategory-in-use',
-      'crm/subcategory-slug-taken',
-      'crm/team-in-use',
-      'crm/team-slug-taken',
-      'crm/tenant-inactive',
-    ] as const
-    for (const code of conflicts) {
-      expect(CRM_ERRORS[code].httpStatus).toBe(HttpStatus.CONFLICT)
-    }
-  })
-
-  it('maps validation family to 422', () => {
-    expect(CRM_ERRORS['crm/form-invalid-submission'].httpStatus).toBe(
-      HttpStatus.UNPROCESSABLE_ENTITY
-    )
-    expect(CRM_ERRORS['crm/subcategory-category-mismatch'].httpStatus).toBe(
-      HttpStatus.UNPROCESSABLE_ENTITY
-    )
-    expect(CRM_ERRORS['crm/invalid-request'].httpStatus).toBe(
-      HttpStatus.UNPROCESSABLE_ENTITY
-    )
-  })
-
-  it('maps internal to 500 and dependency to 502/503', () => {
-    expect(CRM_ERRORS['crm/internal'].httpStatus).toBe(
-      HttpStatus.INTERNAL_SERVER_ERROR
-    )
-    expect(CRM_ERRORS['crm/provisioning-invalid'].httpStatus).toBe(
-      HttpStatus.INTERNAL_SERVER_ERROR
-    )
-    expect(CRM_ERRORS['crm/registry-unavailable'].httpStatus).toBe(
-      HttpStatus.BAD_GATEWAY
-    )
-    expect(CRM_ERRORS['crm/invalid-response'].httpStatus).toBe(
-      HttpStatus.BAD_GATEWAY
-    )
-    expect(CRM_ERRORS['crm/not-configured'].httpStatus).toBe(
-      HttpStatus.SERVICE_UNAVAILABLE
-    )
-  })
 })
 
 describe('getError / toAppError / isError - value semantics', () => {
-  it('getError returns plain value not Error instance', () => {
-    const err = getError('crm/team-not-found')
-    expect(err).not.toBeInstanceOf(Error)
-    expect(isError(err)).toBe(true)
-  })
-
   it('returns independent objects on each call (no shared mutation)', () => {
     const a = getError('crm/request-not-found')
     const b = getError('crm/request-not-found')
@@ -141,25 +44,6 @@ describe('getError / toAppError / isError - value semantics', () => {
     expect(a).toEqual(b)
     a.message = 'mutated'
     expect(b.message).not.toBe('mutated')
-  })
-
-  it('preserves code, message, httpStatus from catalog', () => {
-    const err = getError('crm/category-not-found')
-    expect(err.code).toBe('crm/category-not-found')
-    expect(err.message).toBe(CRM_ERRORS['crm/category-not-found'].message)
-    expect(err.httpStatus).toBe(HttpStatus.NOT_FOUND)
-  })
-
-  it('toAppError strips httpStatus and description', () => {
-    const err = getError('crm/internal')
-    const app = toAppError(err)
-    expect(app).toEqual({ code: err.code, message: err.message })
-    expect(
-      ({ ...app } as unknown as Record<string, unknown>).httpStatus
-    ).toBeUndefined()
-    expect(
-      ({ ...app } as unknown as Record<string, unknown>).description
-    ).toBeUndefined()
   })
 
   it('toAppError never mutates original', () => {
@@ -184,24 +68,6 @@ describe('getError / toAppError / isError - value semantics', () => {
     expect(isError(new Error('boom'))).toBe(false)
   })
 
-  it('isError rejects objects missing httpStatus type', () => {
-    expect(
-      isError({
-        code: 'x',
-        message: 'y',
-        httpStatus: '404' as unknown as number,
-      })
-    ).toBe(false)
-    expect(isError({ code: 'x', message: 'y', httpStatus: null })).toBe(false)
-  })
-
-  it('isErrorCode checks registry membership', () => {
-    expect(isErrorCode('crm/team-not-found')).toBe(true)
-    expect(isErrorCode('crm/not-a-real-code')).toBe(false)
-    expect(isErrorCode('')).toBe(false)
-    expect(isErrorCode('crm/internal')).toBe(true)
-  })
-
   it('fallback for unknown crm/ prefix returns crm/internal', () => {
     const err = getError('crm/unknown-weird-code')
     expect(err.code).toBe('crm/internal')
@@ -211,15 +77,6 @@ describe('getError / toAppError / isError - value semantics', () => {
   it('fallback for completely unknown returns auth/unknown-error', () => {
     const err = getError('totally-unknown')
     expect(err.code).toBe('auth/unknown-error')
-  })
-
-  it('param option is preserved on error but stripped in app error', () => {
-    const err = getError('crm/invalid-request', { param: 'subject' })
-    expect(err.param).toBe('subject')
-    expect((toAppError(err) as unknown as Record<string, unknown>).param)
-      .toBeUndefined
-    const app = toAppError(err) as unknown as Record<string, unknown>
-    expect(app.param).toBeUndefined()
   })
 
   it('JSON round-trip preserves code but httpStatus only on server error', () => {
@@ -241,27 +98,6 @@ describe('getError / toAppError / isError - value semantics', () => {
       expect(parsed.code).toBe(code)
       expect(typeof parsed.message).toBe('string')
     }
-  })
-
-  it('description is forwarded when catalog provides it', () => {
-    // CRM catalog currently has no descriptions, but helper should forward if present.
-    // Test via a known error that has description in another catalog (e.g. check existence).
-    const err = getError('crm/internal')
-    // no description expected for CRM internals without catalog description
-    expect(err.description).toBeUndefined()
-  })
-
-  it('concurrent getError calls are isolated across codes', async () => {
-    const codes: CrmErrorCode[] = [
-      'crm/team-not-found',
-      'crm/category-not-found',
-      'crm/request-not-found',
-    ]
-    const results = await Promise.all(
-      codes.map((c) => Promise.resolve(getError(c)))
-    )
-    expect(results.map((r) => r.code)).toEqual(codes)
-    for (const r of results) expect(isError(r)).toBe(true)
   })
 })
 

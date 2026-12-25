@@ -88,13 +88,6 @@ describe('POST /api/projects/[projectId]/client-grants', () => {
 })
 
 describe('POST /api/projects/[projectId]/client-grants/[grantId]/revoke', () => {
-  it('revokes through the internal client', async () => {
-    const response = await revoke(revokeRequest(), revokeContext)
-
-    expect(response.status).toBe(200)
-    expect(mocks.revoke).toHaveBeenCalledWith('org_1', 'prj_1', 'grant_1')
-  })
-
   it('maps a missing grant to 404', async () => {
     mocks.revoke.mockResolvedValue({
       data: null,

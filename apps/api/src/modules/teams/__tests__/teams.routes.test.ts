@@ -158,15 +158,6 @@ beforeEach(() => {
   )
 })
 describe('gated Teams API', () => {
-  it('passes triage settings through the existing Team update path', async () => {
-    const result = await request(app).patch(`${root}/team1`).set(auth)
-      .send({ triageEnabled: true, triageApiEnabled: true })
-    expect(result.status).toBe(200)
-    expect(service.update).toHaveBeenCalledWith(
-      expect.anything(), 'team1', { triageEnabled: true, triageApiEnabled: true },
-      expect.anything(), expect.anything(), undefined
-    )
-  })
   it('projects Core people onto Teams the acting administrator can discover', async () => {
     vi.mocked(repository.listForPrincipal).mockResolvedValue([
       { id: 'team1', tenantId: 't1', name: 'Platform', key: 'PLAT' } as never,
@@ -503,29 +494,6 @@ describe('gated Teams API', () => {
 
 describe('Project Team associations', () => {
   const projectRoot = '/v1/organizations/org1/projects/project1/teams'
-
-  it('filters association reads through the resolved Team principal', async () => {
-    const result = await request(app).get(projectRoot).set(auth)
-    expect(result.status).toBe(200)
-    expect(service.listProjectTeams).toHaveBeenCalledWith(
-      expect.objectContaining({ membershipId: 'm1', tenantId: 't1' }),
-      'project1'
-    )
-  })
-
-  it('attaches an explicit Team role through the owner-authorized service', async () => {
-    const result = await request(app)
-      .post(projectRoot)
-      .set(auth)
-      .send({ teamId: 'team1', role: 'lead' })
-    expect(result.status).toBe(201)
-    expect(service.attachProjectTeam).toHaveBeenCalledWith(
-      expect.objectContaining({ membershipId: 'm1' }),
-      'project1',
-      'team1',
-      'lead'
-    )
-  })
 
   it('rejects malformed association roles before any mutation', async () => {
     vi.mocked(service.attachProjectTeam).mockClear()

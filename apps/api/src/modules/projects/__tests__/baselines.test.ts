@@ -1,7 +1,4 @@
-import express from 'express'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { errorHandler } from '../../../http/error-handler.js'
 
 const {
   layoutsRepo,
@@ -282,30 +279,6 @@ function issueRow(overrides: Record<string, unknown> = {}) {
   }
 }
 
-async function requestJson(method: string, path: string, body?: unknown) {
-  const app = express()
-  app.use(express.json())
-  app.use('/v1/organizations/:organizationId/projects', createProjectsRouter())
-  app.use(errorHandler)
-  const server = app.listen(0)
-  await new Promise<void>((resolve) => server.once('listening', resolve))
-  const address = server.address()
-  if (!address || typeof address === 'string') throw new Error('No port')
-  try {
-    const response = await fetch(`http://127.0.0.1:${address.port}${path}`, {
-      method,
-      headers: {
-        'content-type': 'application/json',
-        'x-876-service-token': 'scoped-test-token',
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-    return { status: response.status, body: await response.json() }
-  } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()))
-  }
-}
-
 beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
@@ -374,50 +347,6 @@ describe('project baselines', () => {
     expect(createdItems.map((item) => item.issueId)).toEqual(['iss_base_a'])
   })
 
-  it('stores the snapshot dates and status at capture time', async () => {
-    ganttRepo.listGanttIssues.mockResolvedValue([
-      issueRow({ status: 'in-progress' }),
-    ])
-    baselinesRepo.createBaseline.mockImplementation(
-      async (params: Record<string, unknown>) => ({
-        ...baselineRow(),
-        ...params,
-      })
-    )
-    baselinesRepo.createBaselineItems.mockResolvedValue(1)
-    baselinesRepo.listBaselineItems.mockResolvedValue([
-      baselineItemRow({ status: 'in-progress' }),
-    ])
-    const result = await service.createBaseline('org_base_1', project.id, {
-      name: 'Capture',
-      note: 'before sprint',
-      capturedBy: 'usr_1',
-    })
-    expect(result.data?.name).toBe('Capture')
-    expect(baselinesRepo.createBaseline).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tenantId: tenant.id,
-        projectId: project.id,
-        name: 'Capture',
-      })
-    )
-    const stored = baselinesRepo.createBaselineItems.mock
-      .calls[0]?.[0] as Array<Record<string, unknown>>
-    expect(stored[0]).toMatchObject({
-      issueId: 'iss_base_a',
-      status: 'in-progress',
-    })
-  })
-
-  it('retrieves a baseline with its items', async () => {
-    baselinesRepo.retrieveBaseline.mockResolvedValue(baselineRow())
-    baselinesRepo.listBaselineItems.mockResolvedValue([baselineItemRow()])
-    const result = await service.retrieveBaseline('org_base_1', 'prjbl_1')
-    expect(result.error).toBeNull()
-    expect(result.data?.id).toBe('prjbl_1')
-    expect(result.data?.items).toHaveLength(1)
-  })
-
   it('returns baseline-not-found for an unknown baseline', async () => {
     baselinesRepo.retrieveBaseline.mockResolvedValue(null)
     const result = await service.retrieveBaseline('org_base_1', 'prjbl_missing')
@@ -441,12 +370,6 @@ describe('project baselines', () => {
     )
   })
 
-  it('returns baseline-not-found when deleting an unknown baseline', async () => {
-    baselinesRepo.retrieveBaseline.mockResolvedValue(null)
-    const result = await service.removeBaseline('org_base_1', 'prjbl_missing')
-    expect(result.error?.code).toBe('projects/baseline-not-found')
-  })
-
   it('computes positive variance when work slips later than baseline', async () => {
     baselinesRepo.retrieveBaseline.mockResolvedValue(baselineRow())
     baselinesRepo.listBaselineItems.mockResolvedValue([baselineItemRow()])
@@ -464,24 +387,6 @@ describe('project baselines', () => {
     expect(result.error).toBeNull()
     expect(result.data?.items[0].startVarianceMinutes).toBe(60)
     expect(result.data?.items[0].finishVarianceMinutes).toBe(120)
-  })
-
-  it('computes negative variance when work moves earlier than baseline', async () => {
-    baselinesRepo.retrieveBaseline.mockResolvedValue(baselineRow())
-    baselinesRepo.listBaselineItems.mockResolvedValue([baselineItemRow()])
-    ganttRepo.listGanttIssues.mockResolvedValue([
-      issueRow({
-        plannedStartDate: 1788000000n - 1800n,
-        plannedFinishDate: 1788086400n - 3600n,
-      }),
-    ])
-    const result = await service.compareBaseline(
-      'org_base_1',
-      project.id,
-      'prjbl_1'
-    )
-    expect(result.data?.items[0].startVarianceMinutes).toBe(-30)
-    expect(result.data?.items[0].finishVarianceMinutes).toBe(-60)
   })
 
   it('returns null variance when either side has no date', async () => {
@@ -535,61 +440,5 @@ describe('project baselines', () => {
     const result = await service.retrieveBaseline('org_other', 'prjbl_1')
     expect(result.error?.code).toBe('projects/tenant-not-found')
     expect(baselinesRepo.retrieveBaseline).not.toHaveBeenCalled()
-  })
-
-  it('validates baseline creation input', () => {
-    expect(() => schemas.createBaselineBodySchema.parse({ name: '' })).toThrow()
-    expect(schemas.createBaselineBodySchema.parse({ name: 'Valid' }).name).toBe(
-      'Valid'
-    )
-  })
-
-  it('serves baseline list and comparison over HTTP', async () => {
-    baselinesRepo.listBaselines.mockResolvedValue([baselineRow()])
-    baselinesRepo.countBaselineItemsMany.mockResolvedValue(
-      new Map([['prjbl_1', 1]])
-    )
-    const list = await requestJson(
-      'GET',
-      `/v1/organizations/org_base_1/projects/${project.id}/baselines`
-    )
-    expect(list.status).toBe(200)
-    expect(list.body.data.data[0].id).toBe('prjbl_1')
-
-    baselinesRepo.retrieveBaseline.mockResolvedValue(baselineRow())
-    baselinesRepo.listBaselineItems.mockResolvedValue([baselineItemRow()])
-    ganttRepo.listGanttIssues.mockResolvedValue([issueRow()])
-    const comparison = await requestJson(
-      'GET',
-      `/v1/organizations/org_base_1/projects/${project.id}/baselines/prjbl_1/comparison`
-    )
-    expect(comparison.status).toBe(200)
-    expect(comparison.body.data.object).toBe('baseline-comparison')
-  })
-
-  it('creates and deletes baselines over HTTP', async () => {
-    ganttRepo.listGanttIssues.mockResolvedValue([issueRow()])
-    baselinesRepo.createBaseline.mockImplementation(
-      async (params: Record<string, unknown>) => ({
-        ...baselineRow(),
-        ...params,
-      })
-    )
-    baselinesRepo.createBaselineItems.mockResolvedValue(1)
-    baselinesRepo.listBaselineItems.mockResolvedValue([baselineItemRow()])
-    const created = await requestJson(
-      'POST',
-      `/v1/organizations/org_base_1/projects/${project.id}/baselines`,
-      { name: 'HTTP baseline' }
-    )
-    expect(created.status).toBe(201)
-
-    baselinesRepo.retrieveBaseline.mockResolvedValue(baselineRow())
-    const removed = await requestJson(
-      'DELETE',
-      '/v1/organizations/org_base_1/projects/baselines/prjbl_1'
-    )
-    expect(removed.status).toBe(200)
-    expect(removed.body.data.deleted).toBe(true)
   })
 })

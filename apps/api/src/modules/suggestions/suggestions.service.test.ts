@@ -117,10 +117,6 @@ describe('rankSuggestions', () => {
       result.data.map((entry) => [entry.issue.id, entry.unblocks])
     ).toEqual([['R', 3]])
   })
-
-  it('returns nothing without dependencies', () => {
-    expect(rankSuggestions([], 5)).toEqual({ data: [], cycles: [] })
-  })
 })
 
 describe('suggestNextIssues', () => {

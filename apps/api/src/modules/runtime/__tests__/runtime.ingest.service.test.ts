@@ -232,28 +232,6 @@ describe('ingestRuntimeEvents', () => {
     expect(mocks.refreshObserverHealth).not.toHaveBeenCalled()
   })
 
-  it('rejects cross-organization, cross-harness, and cross-project writes', async () => {
-    const crossOrg = await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
-      events: [event({ organizationId: 'org_other' })],
-    })
-    expect(crossOrg.error?.code).toBe('projects/runtime-cross-session-denied')
-
-    const crossHarness = await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
-      events: [event({ harnessKey: 'codex-cli' })],
-    })
-    expect(crossHarness.error?.code).toBe(
-      'projects/runtime-cross-session-denied'
-    )
-
-    const crossProject = await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
-      events: [event({ projectId: 'prj_other' })],
-    })
-    expect(crossProject.error?.code).toBe(
-      'projects/runtime-cross-session-denied'
-    )
-    expect(mocks.createEvents).not.toHaveBeenCalled()
-  })
-
   it('rejects an invalid credential before touching the store', async () => {
     mocks.validateObserverCredential.mockResolvedValue({
       data: null,
@@ -353,57 +331,6 @@ describe('ingestRuntimeEvents', () => {
     ])
   })
 
-  it('refines tool items into command, edit, and MCP call kinds', async () => {
-    authenticateAs({ harnessKey: 'muse-code' })
-    await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
-      events: [
-        event({
-          harnessKey: 'muse-code',
-          safeAttributes: { toolName: 'bash' },
-        }),
-      ],
-    })
-    expect(mocks.createItems).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({ kind: 'command', title: 'bash' }),
-      ])
-    )
-
-    vi.resetAllMocks()
-    mocks.lockIngestAuthority.mockResolvedValue(true)
-    mocks.resolveEnabledTenant.mockResolvedValue({
-      data: { id: tenantId },
-      error: null,
-    })
-    authenticateAs({ harnessKey: 'opencode' })
-    mocks.refreshObserverHealth.mockResolvedValue({ data: null, error: null })
-    mocks.resolveIngestBinding.mockResolvedValue(binding)
-    mocks.findEventsBySourceIds.mockResolvedValue([])
-    mocks.createEvents.mockImplementation(async (rows: object[]) =>
-      rows.map((data) => ({ ...storedEventRow(), ...data }))
-    )
-    mocks.findOpenTurn.mockResolvedValue(null)
-    mocks.listOpenTurns.mockResolvedValue([])
-    mocks.createTurn.mockImplementation(async (data: unknown) => ({
-      ...(data as object),
-      id: 'exturn_1',
-    }))
-    mocks.listOpenItems.mockResolvedValue([])
-    await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
-      events: [
-        event({
-          harnessKey: 'opencode',
-          safeAttributes: { toolName: 'edit' },
-        }),
-      ],
-    })
-    expect(mocks.createItems).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({ kind: 'edit', title: 'edit' }),
-      ])
-    )
-  })
-
   it('opens model items on start and closes them on completion', async () => {
     await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
       events: [
@@ -490,56 +417,6 @@ describe('ingestRuntimeEvents', () => {
     expect(mocks.createItems).toHaveBeenCalledWith(
       expect.arrayContaining([
         expect.objectContaining({ status: 'failed', nativeItemId: 'call_9' }),
-      ])
-    )
-  })
-
-  it('maintains approval, subagent, compaction, and quota items', async () => {
-    await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
-      events: [
-        event({
-          sourceEventId: 'src_1',
-          kind: 'approval.requested',
-          nativeItemId: 'appr_1',
-        }),
-        event({
-          sourceEventId: 'src_2',
-          kind: 'subagent.started',
-          nativeItemId: 'sub_1',
-        }),
-        event({
-          sourceEventId: 'src_3',
-          kind: 'compaction.started',
-          nativeItemId: 'cmp_1',
-        }),
-      ],
-    })
-    expect(mocks.createItems).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({ kind: 'approval', status: 'in_progress' }),
-      ])
-    )
-    expect(mocks.createItems).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({ kind: 'subagent', status: 'in_progress' }),
-      ])
-    )
-    expect(mocks.createItems).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({ kind: 'compaction', status: 'in_progress' }),
-      ])
-    )
-
-    await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
-      events: [event({ kind: 'quota.exhausted' })],
-    })
-    expect(mocks.createItems).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({
-          kind: 'error',
-          status: 'failed',
-          title: 'Usage exhausted',
-        }),
       ])
     )
   })

@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -158,7 +158,7 @@ describe('DocsMaintainPage', () => {
     expect(mocks.docsBulkData).not.toHaveBeenCalled()
   })
 
-  it('consolidates review_state into the single Filter menu and drops pagination cursors', async () => {
+  it('shows review state on the filter chip and drops pagination cursors when that chip is removed', async () => {
     mocks.search =
       'q=auth&kind=feature&review_state=proposed&starting_after=ent_50&includeArchived=true'
     render(
@@ -181,13 +181,10 @@ describe('DocsMaintainPage', () => {
       '/projects/prj_1/docs/maintain?q=auth&kind=feature&includeArchived=true'
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
-    const select = await screen.findByLabelText('Review state')
-    fireEvent.change(select, {
-      target: { value: 'accepted' },
-    })
-    expect(mocks.push).toHaveBeenCalledWith(
-      '/projects/prj_1/docs/maintain?q=auth&kind=feature&review_state=accepted&includeArchived=true'
-    )
+    const filter = screen.getByRole('button', { name: /Filter/ })
+    expect(filter).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(
+      screen.queryByRole('combobox', { name: 'Review state' })
+    ).not.toBeInTheDocument()
   })
 })

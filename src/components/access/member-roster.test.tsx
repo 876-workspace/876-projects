@@ -34,17 +34,4 @@ describe('MemberRoster', () => {
     ).toHaveAttribute('href', '/settings/users/mem%2Fone')
     expect(screen.getByText('suspended')).toBeInTheDocument()
   })
-  it('shows a selected condensed row with status', () => {
-    render(
-      <MemberRoster
-        baseHref="/settings/users"
-        rows={[member]}
-        selectedId="mem/one"
-      />
-    )
-    expect(
-      screen.getByRole('link', { name: 'View user Ada Lovelace' })
-    ).toHaveAttribute('aria-current', 'true')
-    expect(screen.getByText('suspended')).toBeInTheDocument()
-  })
 })

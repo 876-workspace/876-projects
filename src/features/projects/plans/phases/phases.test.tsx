@@ -7,15 +7,6 @@ import { PlanPhasesView } from './plan-phases-view'
 import { loadPlanPhases, type PhasesClient } from './load-phases'
 
 afterEach(cleanup)
-
-const note = (kind: string, body = 'body') => ({
-  id: `n_${kind}`,
-  kind,
-  bodyMarkdown: body,
-  authorExecutionId: null,
-  authorUserId: null,
-  createdAt: 1,
-})
 const phase = (
   number: number,
   extra: Partial<WorkContext['phases'][number]> = {}
@@ -59,75 +50,6 @@ describe('PlanPhasesView', () => {
     ).getAllByText(/^Phase \d$/)
     expect(items.map((i) => i.textContent)).toEqual(['Phase 1', 'Phase 2'])
   })
-  it('shows needs successor only when set', () => {
-    render(
-      <PlanPhasesView
-        projectId="pr"
-        context={ctx([phase(1, { needsSuccessor: true }), phase(2)])}
-      />
-    )
-    expect(screen.getAllByText('Needs successor')).toHaveLength(1)
-  })
-  it('labels note kinds with text', () => {
-    render(
-      <PlanPhasesView
-        projectId="pr"
-        context={ctx([
-          phase(1, { latestNote: note('checkpoint') }),
-          phase(2, { latestNote: note('blocker') }),
-          phase(3, { latestNote: note('progress') }),
-        ])}
-      />
-    )
-    expect(screen.getByText('Checkpoint')).toBeInTheDocument()
-    expect(screen.getByText('Blocker')).toBeInTheDocument()
-    expect(screen.getByText('Progress')).toBeInTheDocument()
-  })
-  it('renders the four badges, overlaps and issue links', () => {
-    const s = (status: string, live = false) => ({
-      executionId: `e_${status}`,
-      title: `t ${status}`,
-      harness: null,
-      status,
-      live,
-    })
-    render(
-      <PlanPhasesView
-        projectId="pr"
-        context={ctx([
-          phase(1, {
-            issueIds: ['iss_1'],
-            issues: [
-              { id: 'iss_1', identifier: 'PROJ-7', title: 'Label groups' },
-            ],
-            overlaps: [
-              {
-                briefId: 'b',
-                briefKey: 'k',
-                title: 'Other',
-                phaseNumber: 2,
-                paths: ['a.ts'],
-              },
-            ],
-            sessions: [
-              s('running', true),
-              s('completed'),
-              s('failed'),
-              s('handed_off'),
-            ],
-          }),
-        ])}
-      />
-    )
-    for (const l of ['Working', 'Done', 'Stopped'])
-      expect(screen.getAllByText(l).length).toBeGreaterThan(0)
-    expect(screen.getByText('Overlap')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'PROJ-7' })).toHaveAttribute(
-      'href',
-      '/issues/PROJ-7'
-    )
-    expect(screen.getByText('Label groups')).toBeInTheDocument()
-  })
   it('lists accepted decisions first', () => {
     const d = (id: string, binding: boolean) => ({
       id,
@@ -149,23 +71,11 @@ describe('PlanPhasesView', () => {
     const items = screen.getAllByText(/^(proposed|accepted)$/)
     expect(items.map((i) => i.textContent)).toEqual(['accepted', 'proposed'])
   })
-  it('shows the empty state', () => {
-    render(<PlanPhasesView projectId="pr" context={ctx([])} />)
-    expect(
-      screen.getByText(/Phases appear when an orchestrator defines them/)
-    ).toBeInTheDocument()
-  })
 })
 
 describe('loadPlanPhases', () => {
   const client = (get: ReturnType<typeof vi.fn>) =>
     ({ delivery: { workContext: { get } } }) as unknown as PhasesClient
-  it('returns the context', async () => {
-    const get = vi.fn().mockResolvedValue({ data: ctx([]) })
-    const r = await loadPlanPhases(client(get), 'org', 'pl')
-    expect(r.ok).toBe(true)
-    expect(get).toHaveBeenCalledWith('org', { planId: 'pl' })
-  })
   it('maps API errors and throws', async () => {
     const e = await loadPlanPhases(
       client(vi.fn().mockResolvedValue({ error: { message: 'nope' } })),

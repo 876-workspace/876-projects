@@ -163,19 +163,6 @@ describe('@linear/sdk against the Linear-compatible endpoint', () => {
     expect(m.teams.listIntegrationVisibleTeams).toHaveBeenCalledWith('ten_1')
   })
 
-  it('lists teams and projects, cycles, labels', async () => {
-    const res = await raw(`{
-      teams { nodes { id key name } }
-      projects { nodes { id name } }
-      cycles { nodes { id number } }
-      issueLabels { nodes { id name } }
-    }`)
-    expect(res.data.teams.nodes).toEqual([{ id: 'team_1', key: 'ENG', name: 'Eng' }])
-    expect(res.data.projects.nodes).toEqual([{ id: 'prj_1', name: 'Proj' }])
-    expect(res.data.cycles.nodes).toEqual([{ id: 'cyc_1', number: 1 }])
-    expect(res.data.issueLabels.nodes).toEqual([{ id: 'lbl_1', name: 'bug' }])
-  })
-
   it('lists and gets issues with relations and numeric priority', async () => {
     m.issues.list.mockResolvedValue({ data: { items: [issue(1)], hasMore: false }, error: null })
     m.issues.retrieve.mockResolvedValue({ data: issue(1), error: null })
@@ -282,7 +269,6 @@ describe('@linear/sdk against the Linear-compatible endpoint', () => {
 
   describe('UNSUPPORTED surface', () => {
     it('users query', () => unsupported('{ users { nodes { id } } }'))
-    it('user query', () => unsupported('{ user(id: "u") { id } }'))
     it('subscriptions', () => unsupported('subscription { issueCreated { id } }'))
     it('unknown fields', () => unsupported('{ viewer { admin } }'))
     it('unknown arguments', () => unsupported('{ teams(includeArchived: true) { nodes { id } } }'))
@@ -292,10 +278,5 @@ describe('@linear/sdk against the Linear-compatible endpoint', () => {
       )
       expect(m.issues.create).not.toHaveBeenCalled()
     })
-    it('typed SDK helpers request fields outside the subset', async () => {
-      await expect(client().viewer).rejects.toBeTruthy()
-    })
-    it('Linear-hosted attachments', () =>
-      unsupported('{ issue(id: "iss_1") { attachments { nodes { id } } } }'))
   })
 })

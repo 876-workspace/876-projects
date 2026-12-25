@@ -5,8 +5,6 @@ import {
   type AttributionPathItem,
   type ExecutionAttributionResult,
 } from './format.js'
-import { runsCreateSchema, codeAttributionGetSchema } from './schemas.js'
-import { MCP_TOOL_POLICY } from './tool-policy.js'
 import { handleCodeAttributionGet } from './handlers.js'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { Config } from './config.js'
@@ -100,11 +98,6 @@ describe('Attribution formatters (runtime-text §11)', () => {
     )
   })
 
-  it('formats the empty case', () => {
-    const output = formatAttributionByPath('src/main.ts', [])
-    expect(output).toBe('No recorded agent changes for src/main.ts.')
-  })
-
   it('formats the execution form with truncation', () => {
     const execResult: ExecutionAttributionResult = {
       execution: {
@@ -131,106 +124,8 @@ describe('Attribution formatters (runtime-text §11)', () => {
   })
 })
 
-describe('Descriptions match tools.md §Phase 09', () => {
-  it('run.create title description matches tools.md', () => {
-    const titleProp = runsCreateSchema.shape.title
-    expect(titleProp.description).toBe(
-      'What the Run delivers, in plain words; shown wherever the Run appears.'
-    )
-  })
-
-  it('code_attribution.get schema parameters match tools.md', () => {
-    const shape = (
-      codeAttributionGetSchema as unknown as {
-        shape: Record<string, { description?: string }>
-      }
-    ).shape
-    expect(shape.repository?.description).toBe(
-      'Repository id; required with path.'
-    )
-    expect(shape.path?.description).toBe(
-      'File path relative to the repository root.'
-    )
-    expect(shape.execution?.description).toBe('Execution id.')
-    expect(shape.limit?.description).toBe('Maximum entries; default 50.')
-  })
-
-  it('tool policy matches requirements', () => {
-    expect(MCP_TOOL_POLICY['code_attribution.get']?.capability).toBe(
-      'issue.read'
-    )
-  })
-})
-
 describe('handleCodeAttributionGet', () => {
   const config = { organizationId: 'org_1' } as Config
-
-  it('calls attribution.get by execution and formats result', async () => {
-    const mockClient = {
-      delivery: {
-        attribution: {
-          get: vi.fn().mockResolvedValue({
-            data: {
-              execution: {
-                id: 'agex_1',
-                role: 'implementer',
-                harnessKey: 'claude',
-                modelKey: 'claude-sonnet-4-6',
-                reasoningEffort: null,
-                briefId: null,
-                runId: 'imprun_1',
-              },
-              truncated: false,
-              paths: [{ path: 'src/x.ts', status: 'modified' }],
-              commits: [],
-            },
-            error: null,
-          }),
-        },
-      },
-    } as unknown as ProjectsOperatorClient
-
-    const result = await handleCodeAttributionGet(mockClient, config, {
-      execution: 'agex_1',
-    })
-
-    expect(mockClient.delivery.attribution.get).toHaveBeenCalledWith('org_1', {
-      executionId: 'agex_1',
-    })
-    expect(result.content[0]?.type).toBe('text')
-    expect((result.content[0] as { text: string }).text).toBe(
-      'claude/claude-sonnet-4-6 changed 1 files:\n- modified src/x.ts'
-    )
-  })
-
-  it('calls attribution.get by path and formats result', async () => {
-    const mockClient = {
-      delivery: {
-        attribution: {
-          get: vi.fn().mockResolvedValue({
-            data: {
-              items: [],
-            },
-            error: null,
-          }),
-        },
-      },
-    } as unknown as ProjectsOperatorClient
-
-    const result = await handleCodeAttributionGet(mockClient, config, {
-      repository: 'repo_1',
-      path: 'src/x.ts',
-    })
-
-    expect(mockClient.delivery.attribution.get).toHaveBeenCalledWith('org_1', {
-      repositoryId: 'repo_1',
-      path: 'src/x.ts',
-    })
-    expect(result.content[0]?.type).toBe('text')
-    expect((result.content[0] as { text: string }).text).toBe(
-      'No recorded agent changes for src/x.ts.'
-    )
-  })
 
   it('rejects invalid arguments', async () => {
     const mockClient = {

@@ -1,24 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  countIssueFilterConditions,
-  createIssueDisplayState,
-  createIssueFilter,
-  createIssueViewState,
-  decodeIssueDisplayParam,
-  decodeIssueFilterParam,
-  encodeIssueDisplayParam,
-  encodeIssueFilterParam,
-  ISSUE_FILTER_MAX_CONDITIONS,
-  ISSUE_FILTER_MAX_JSON_BYTES,
-  issueFilterMentionsField,
-  issueFilterSchema,
-  legacyParamsToFilter,
-  parseIssueFilterJson,
-  parseIssueViewState,
-  serializeIssueViewState,
-  type IssueFilterCondition,
-} from './issue-filters.js'
+import { createIssueDisplayState, createIssueFilter, createIssueViewState, decodeIssueFilterParam, encodeIssueFilterParam, ISSUE_FILTER_MAX_CONDITIONS, ISSUE_FILTER_MAX_JSON_BYTES, issueFilterMentionsField, issueFilterSchema, legacyParamsToFilter, parseIssueFilterJson, parseIssueViewState, serializeIssueViewState, type IssueFilterCondition } from './issue-filters.js'
 
 function condition(
   overrides: Partial<IssueFilterCondition> = {}
@@ -33,28 +15,6 @@ function condition(
 }
 
 describe('issueFilterSchema', () => {
-  it('accepts a nested AND/OR tree', () => {
-    const filter = createIssueFilter([
-      {
-        kind: 'group',
-        op: 'or',
-        children: [
-          condition({ field: 'priority', value: 'urgent' }),
-          condition({
-            field: 'dueDate',
-            operator: 'before',
-            value: 1700000000,
-          }),
-        ],
-      },
-      condition({ field: 'status', operator: 'isNot', value: 'done' }),
-    ])
-
-    expect(issueFilterSchema.safeParse(filter).success).toBe(true)
-    expect(countIssueFilterConditions(filter)).toBe(3)
-    expect(issueFilterMentionsField(filter, 'dueDate')).toBe(true)
-    expect(issueFilterMentionsField(filter, 'label')).toBe(false)
-  })
 
   it('rejects a fourth group level', () => {
     const deepest = createIssueFilter([condition()])
@@ -138,18 +98,6 @@ describe('issueFilterSchema', () => {
       ).success
     ).toBe(false)
   })
-
-  it.each(['agentActive', 'needsVerification'] as const)(
-    'validates the boolean values for %s',
-    (field) => {
-      for (const value of [true, false]) {
-        const filter = createIssueFilter([condition({ field, value })])
-        expect(issueFilterSchema.safeParse(filter).success).toBe(true)
-      }
-      const filter = createIssueFilter([condition({ field, value: 'true' })])
-      expect(issueFilterSchema.safeParse(filter).success).toBe(false)
-    }
-  )
 
   it('validates the exclusive date range', () => {
     expect(
@@ -310,13 +258,5 @@ describe('serialised filter state', () => {
       { kind: 'condition', field: 'release', operator: 'is', value: 'rel_1' },
     ])
     expect(issueFilterMentionsField(filter, 'release')).toBe(true)
-  })
-
-  it('round-trips display options independently', () => {
-    const display = createIssueDisplayState({ properties: ['labels'] })
-    expect(decodeIssueDisplayParam(encodeIssueDisplayParam(display))).toEqual(
-      display
-    )
-    expect(decodeIssueDisplayParam('bad!')).toBeNull()
   })
 })

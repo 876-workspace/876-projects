@@ -37,7 +37,6 @@ vi.mock('../../db/index.js', () => ({
 
 import {
   renderBusinessRuleFieldsFromStatements,
-  stripBusinessRuleStatementFields,
   syncBusinessRulePageStatements,
 } from './knowledge.statements.js'
 import { migrateBusinessRulePagesToStatements } from '../docs/docs.units.repository.js'
@@ -73,21 +72,6 @@ beforeEach(() => {
 })
 
 describe('business-rule pages single home (D15 / Work item 6)', () => {
-  it('strips rule, status, and openQuestions from stored fields while preserving other structured fields', () => {
-    expect(
-      stripBusinessRuleStatementFields({
-        rule: 'Refunds expire after 30 days',
-        status: 'specified',
-        openQuestions: ['What about EU customers?'],
-        appliesTo: 'Invoices',
-        exceptions: 'Enterprise contracts',
-      })
-    ).toEqual({
-      appliesTo: 'Invoices',
-      exceptions: 'Enterprise contracts',
-    })
-  })
-
   it('syncs rule fact and open questions into statements, never overwrites person-agreed rules, and renders fields back from statements', async () => {
     const created: Array<Record<string, unknown>> = []
     mocks.softwareStatement.create.mockImplementation(

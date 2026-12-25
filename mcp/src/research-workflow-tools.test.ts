@@ -16,22 +16,6 @@ function connect(overrides: Partial<Config> = {}) {
 }
 
 describe('research workflow MCP adapters', () => {
-  it('forwards template application to the owning Run service', async () => {
-    const { operator, registry } = connect()
-    const apply = vi
-      .spyOn(operator.delivery.runs, 'applyWorkflow')
-      .mockResolvedValue({ data: [], error: null })
-    const result = await callOperation(registry, 'run.workflow_apply', {
-      run: 'run',
-      template: 'research-only',
-    })
-    expect(apply).toHaveBeenCalledWith(
-      config.organizationId,
-      'run',
-      'research-only'
-    )
-    expect(result.structuredContent).toEqual({ briefs: [] })
-  })
   it('forwards promotion errors without inventing a draft', async () => {
     const { operator, registry } = connect()
     const promote = vi

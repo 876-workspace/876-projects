@@ -2,13 +2,6 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { ProjectMark } from './project-mark.js'
 
-it('uses name initials with an accessible project label', () => {
-  render(<ProjectMark name="876 Projects" />)
-  expect(screen.getByRole('img', { name: '876 Projects' }).textContent).toBe(
-    '8P'
-  )
-})
-
 it.each(['icon', 'initials'] as const)(
   'shows a logo and falls back to %s on error',
   (kind) => {

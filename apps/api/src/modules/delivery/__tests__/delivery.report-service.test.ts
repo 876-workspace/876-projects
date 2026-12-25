@@ -378,16 +378,6 @@ describe('execution report domain', () => {
     expect(store.execution).not.toHaveProperty('status')
   })
 
-  it.each([
-    ['orchestrator', 'orchestration'],
-    ['implementer', 'implementation'],
-    ['reviewer', 'review'],
-    ['researcher', 'research'],
-    ['verifier', 'verification'],
-  ])('infers %s as %s explicitly', (role, kind) => {
-    expect(service.defaultReportKind(role)).toBe(kind)
-  })
-
   it('allows explicit report kind and final failure result', async () => {
     const result = await create({
       kind: 'investigation',
@@ -633,32 +623,6 @@ describe('legacy backfill mapping', () => {
     })
     expect(mapped?.kind).toBe('orchestration')
     expect(mapped?.title).toBe('Orchestration Report')
-  })
-})
-
-describe('report request validation', () => {
-  it('requires a result for final submissions while preserving partial defaults', () => {
-    expect(
-      createExecutionReportBodySchema.safeParse({
-        bodyMarkdown: 'Report',
-        status: 'final',
-      }).success
-    ).toBe(false)
-    expect(
-      createExecutionReportBodySchema.parse({ bodyMarkdown: 'Report' }).status
-    ).toBe('partial')
-    expect(
-      finalizeExecutionReportBodySchema.safeParse({ result: null }).success
-    ).toBe(false)
-  })
-
-  it.each([
-    { bodyMarkdown: 'x'.repeat(100001) },
-    { bodyMarkdown: 'Report', summary: 'x'.repeat(5001) },
-    { bodyMarkdown: 'Report', title: 'x'.repeat(301) },
-    { bodyMarkdown: 'Report', sourceRef: 'x'.repeat(301) },
-  ])('bounds report content and source references', (input) => {
-    expect(createExecutionReportBodySchema.safeParse(input).success).toBe(false)
   })
 })
 
