@@ -13,12 +13,19 @@ export interface DataTableColumnControls {
   onOrderChange: (columns: string[]) => void
 }
 
-export type SizedColumn = { id: string; size?: number }
+export type SizedColumn = {
+  id: string
+  size?: number
+  /** Names the record, so it takes the card's spare width. */
+  grow?: boolean
+}
 
 export const SELECT_COLUMN_WIDTH = 36
 export const SETTINGS_COLUMN_WIDTH = 32
 /** A column without a size of its own. */
 const DEFAULT_WIDTH = 160
+/** The least a name column is given before the table scrolls instead. */
+const NAME_MIN_WIDTH = 200
 const MIN_WIDTH = 56
 const MAX_WIDTH = 960
 /** One arrow key press on the resize handle. */
@@ -56,9 +63,10 @@ export function reorderColumns(
 
 /**
  * Widths and pinned offsets for a table whose columns the person controls.
- * Until a column is resized the columns share the card's spare width; after
- * that each keeps its own width and an empty last cell takes the rest. Widths
- * follow a drag as it moves and are reported once, when it ends.
+ * Columns keep their own width and the name column takes the card's spare
+ * width. Once the name column is resized it keeps its width too, and an empty
+ * last cell takes the rest. Widths follow a drag as it moves and are reported
+ * once, when it ends.
  */
 export function useColumnWidths(
   columns: readonly SizedColumn[],
@@ -80,36 +88,46 @@ export function useColumnWidths(
       : (widths[id] ??
         columns.find((column) => column.id === id)?.size ??
         DEFAULT_WIDTH)
-  const total = columns.reduce((sum, column) => sum + widthOf(column.id), 0)
-  const shared = !draft && Object.keys(widths).length === 0 && total > 0
-
-  /** A width in px, or its share of the card when that is wider. */
-  const length = (width: number) =>
-    shared
-      ? `max(${width}px, (100cqw - ${fixed}px) * ${width / total})`
-      : `${width}px`
+  const grower = columns.find(
+    (column) =>
+      column.grow && widths[column.id] === undefined && draft?.id !== column.id
+  )
+  const growMin = grower ? Math.min(widthOf(grower.id), NAME_MIN_WIDTH) : 0
+  const others = columns.reduce(
+    (sum, column) => sum + (column === grower ? 0 : widthOf(column.id)),
+    0
+  )
+  const spare = `max(${growMin}px, 100cqw - ${fixed + others}px)`
   const set = (id: string, width: number) =>
     onWidthsChange({ ...widths, [id]: clamp(width) })
+  /** The width on screen, which for the name column is more than its own. */
+  const shownWidth = (handle: HTMLElement, id: string) =>
+    Math.round(handle.parentElement?.getBoundingClientRect().width ?? 0) ||
+    widthOf(id)
 
   return {
-    shared,
+    grows: Boolean(grower),
     widthOf,
-    tableWidth: total + fixed,
+    tableWidth: fixed + others + growMin,
     style: (id: string): React.CSSProperties => ({
-      width: length(widthOf(id)),
+      width: id === grower?.id ? spare : `${widthOf(id)}px`,
     }),
     /** Left offset of a pinned column, or undefined when it is not pinned. */
     offset(id: string): string | undefined {
       if (!pinned.includes(id)) return undefined
       let before = 0
+      let afterName = false
       for (const column of columns) {
         if (column.id === id) break
-        before += widthOf(column.id)
+        if (column === grower) afterName = true
+        else before += widthOf(column.id)
       }
+      if (afterName) return `calc(${lead + before}px + ${spare})`
       if (before === 0) return `${lead}px`
-      return lead === 0 ? length(before) : `calc(${lead}px + ${length(before)})`
+      return lead === 0 ? `${before}px` : `calc(${lead}px + ${before}px)`
     },
-    nudge: (id: string, change: number) => set(id, widthOf(id) + change),
+    nudge: (handle: HTMLElement, id: string, change: number) =>
+      set(id, shownWidth(handle, id) + change),
     reset(id: string) {
       const rest = Object.entries(widths).filter(([column]) => column !== id)
       onWidthsChange(Object.fromEntries(rest))
@@ -120,7 +138,7 @@ export function useColumnWidths(
       event.stopPropagation()
       const handle = event.currentTarget
       const startX = event.clientX
-      const startWidth = widthOf(id)
+      const startWidth = shownWidth(handle, id)
       let width = startWidth
       handle.setPointerCapture?.(event.pointerId)
       const move = (moved: PointerEvent) => {

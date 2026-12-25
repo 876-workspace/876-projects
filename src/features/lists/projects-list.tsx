@@ -6,7 +6,7 @@ import type { PageAction } from '@/design-system/adaptive/actions/types'
 import { useResourceViewContext } from '@/design-system/views'
 import { Badge } from '@/design-system/primitives/badge'
 import { formatDate } from '@/features/projects/format-date'
-import { ProjectMark } from '@/features/projects/project-mark'
+import { ProjectMark } from '@/design-system/primitives/project-mark'
 import {
   formatProjectHealth,
   formatProjectStatus,
@@ -89,6 +89,7 @@ const definition: ListDefinition<ProjectListRow> = {
     error: { title: 'Projects could not be loaded' },
   },
   searchPlaceholder: 'Search projects by name or key…',
+  recordPath: '/projects',
   href: projectHref,
   columns: (context) => ({
     name: {

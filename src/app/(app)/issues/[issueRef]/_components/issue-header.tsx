@@ -24,7 +24,6 @@ export type IssueHeaderProps = {
   /** Inline controls under the header: status, favourite, reminders, agents. */
   controls?: ReactNode
   parentIssue?: Issue | null
-  issuesHref?: string
   canEdit?: boolean
   revision?: number
 }
@@ -38,7 +37,6 @@ export function IssueHeader({
   issue,
   controls,
   parentIssue,
-  issuesHref = '/issues',
   canEdit = false,
   revision = issue.revision,
 }: IssueHeaderProps) {
@@ -60,10 +58,6 @@ export function IssueHeader({
         }
         name={issue.title}
         subtitle={issue.identifier}
-        back={{
-          href: issuesHref,
-          label: issuesHref.startsWith('/issues') ? 'Issues' : 'Back',
-        }}
         status={
           issue.state?.name
             ? {

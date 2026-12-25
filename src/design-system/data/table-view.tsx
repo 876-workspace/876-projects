@@ -180,6 +180,7 @@ function viewColumn<Row extends RowData>(
   const meta: ViewColumnMeta<Row> = {
     label: definition?.label ?? id,
     align: definition?.align,
+    grow: definition?.grow,
     cellClassName,
     icon,
     actions,

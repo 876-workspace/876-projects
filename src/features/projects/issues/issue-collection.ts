@@ -1,15 +1,6 @@
-import type { ListIssuesQuery } from '@876/projects/contracts'
 import type { IssueListScope } from '@876/projects/list-views'
-import { decodeViewState } from '@876/projects/views'
 
-import { toSearchParams, type SearchParamsInput } from '@/lib/search-params'
-import {
-  RECORD_COLLECTION_VIEW,
-  recordCollectionParams,
-  withRecordCollectionParams,
-} from '@/components/ui/lib/collection-params'
-
-import { issueListPath } from './issue-links'
+import { withRecordCollectionParams } from '@/components/ui/lib/collection-params'
 
 const SCOPE_PARAMS = [
   ['project', 'c_project'],
@@ -44,45 +35,4 @@ export function issueInListHref(
     if (value) search.set(param, value)
   }
   return search.size ? `${path}?${search}` : href
-}
-
-/** The list an Issue's page was opened from. */
-export type IssueCollection = {
-  /**
-   * The list's own query, or null when its filter did not travel in the
-   * address: then there is no next Issue rather than a wrong one.
-   */
-  query: ListIssuesQuery | null
-  back: string
-  hrefFor: (identifier: string) => string
-}
-
-export function readIssueCollection(
-  input: SearchParamsInput
-): IssueCollection | null {
-  const search = toSearchParams(input)
-  if (!search.has(RECORD_COLLECTION_VIEW)) return null
-  const params = recordCollectionParams(search)
-  const scope: IssueListScope = {}
-  for (const [key, param] of SCOPE_PARAMS) {
-    const value = search.get(param)
-    if (value) scope[key] = value
-  }
-  const decoded = decodeViewState(params, undefined)
-  const { team, ...rest } = scope
-  return {
-    query:
-      decoded.state && !params.has('ctx')
-        ? {
-            view: decoded.state.view,
-            filter: decoded.state.filter,
-            sort: decoded.state.sort,
-            q: params.get('q') ?? undefined,
-            ...rest,
-            ...(team ? { teamId: team } : {}),
-          }
-        : null,
-    back: `${issueListPath(scope)}?${params}`,
-    hrefFor: (identifier) => issueInListHref(identifier, { params, scope }),
-  }
 }

@@ -122,7 +122,7 @@ export async function Shell({
                     quickCreateEnabled={canCreateIssue}
                     favorites={
                       canReadIssues ? (
-                        <Suspense fallback={null}>
+                        <Suspense key="favorites" fallback={null}>
                           <IssueFavoritesSidebar
                             orgId={orgId}
                             userId={userId}
@@ -131,7 +131,10 @@ export async function Shell({
                       ) : undefined
                     }
                     headerActions={
-                      <HostedExtensions location="workspace-header-actions" />
+                      <HostedExtensions
+                        key="header-actions"
+                        location="workspace-header-actions"
+                      />
                     }
                   />
                 </AppShellSidebarArea>
@@ -151,11 +154,6 @@ export async function Shell({
                         inspector. */}
                       <DockHost>
                         <AppShellMain>
-                          <FrameFloatStrip
-                            navigation={navigation}
-                            viewer={viewer}
-                            canTrackTime={canTrackTime}
-                          />
                           {/* The phone shell: the top bar and its in-flow
                             reserve, the dock and More. */}
                           <FramePhoneShell
@@ -166,6 +164,13 @@ export async function Shell({
                             globalAdd={uiFeatures.globalAdd}
                             quickCreateEnabled={canCreateIssue}
                             showSearch={uiFeatures.searchBar}
+                          />
+                          {/* After the phone shell, so on a phone it starts
+                            below the top bar's reserve. */}
+                          <FrameFloatStrip
+                            navigation={navigation}
+                            viewer={viewer}
+                            canTrackTime={canTrackTime}
                           />
                           <OfflineBanner />
                           {children}

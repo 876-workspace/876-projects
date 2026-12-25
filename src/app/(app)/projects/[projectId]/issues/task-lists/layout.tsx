@@ -7,8 +7,6 @@ import { PlanningListLayout } from '@/features/lists/planning-list-layout'
 import { loadProjectOfIssues } from '@/features/projects/issues/issue-list-data'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 
-import { ProjectTabs } from '../../_components/project-tabs.js'
-
 /** A project's task lists, on its Work tab beside its Issues. */
 export default async function ProjectTaskListsLayout({
   params,
@@ -35,7 +33,6 @@ export default async function ProjectTaskListsLayout({
   const { id } = project.data
   return (
     <Page className="gap-3 md:gap-4">
-      <ProjectTabs projectId={id} />
       <PlanningListLayout
         resource="projects.task-lists"
         basePath={`/projects/${encodeURIComponent(id)}/issues/task-lists`}

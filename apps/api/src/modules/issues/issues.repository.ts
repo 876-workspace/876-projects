@@ -80,6 +80,8 @@ export type ListIssuesOptions = {
   limit: number
   startingAfter?: string
   endingBefore?: string
+  /** The cursor must itself be in the list; otherwise the page is empty. */
+  strictCursor?: boolean
   readableProjectIds?: readonly string[]
   readableTeamIds?: readonly string[]
   allowUnassignedWorkspace?: boolean
@@ -566,7 +568,9 @@ export async function list(
       where = { AND: [where, completedIssueCursorWhere(anchor, backwards)] }
     } else if (
       !(await prisma.issue.findFirst({
-        where: { tenantId, id: cursorId },
+        where: options.strictCursor
+          ? { AND: [where, { id: cursorId }] }
+          : { tenantId, id: cursorId },
         select: { id: true },
       }))
     ) {

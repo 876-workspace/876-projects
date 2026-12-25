@@ -10,6 +10,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -22,6 +23,8 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   setLabels: vi.fn(),
   labelsList: vi.fn(),
+  segments: [] as string[],
+  query: '',
 }))
 
 vi.mock('./project-client.js', () => ({
@@ -41,7 +44,10 @@ vi.mock('./project-client.js', () => ({
 }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: mocks.refresh }),
+  usePathname: () => '/projects/prj_1',
   useParams: () => ({ projectId: 'prj_1' }),
+  useSelectedLayoutSegments: () => mocks.segments,
+  useSearchParams: () => new URLSearchParams(mocks.query),
 }))
 vi.mock('@/components/ui/components/sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
@@ -52,6 +58,7 @@ vi.mock('@/components/ui/components/markdown', () => ({
 }))
 
 const { ProjectOverview } = await import('./project-overview.js')
+const { ProjectHeader } = await import('./project-header.js')
 
 const NOW = 1_800_000_000
 const PROJECT = {
@@ -138,6 +145,15 @@ function renderOverview(
   )
 }
 
+const renderHeader = () =>
+  render(
+    <ProjectHeader
+      project={PROJECT}
+      canEdit
+      memberLabels={{ u1: 'Ada', u2: 'Grace' }}
+    />
+  )
+
 beforeEach(() => vi.clearAllMocks())
 afterEach(cleanup)
 
@@ -147,7 +163,7 @@ describe('inline edit and revision conflicts', () => {
       data: { ...PROJECT, revision: 4 },
       error: null,
     })
-    renderOverview()
+    renderHeader()
     fireEvent.click(screen.getByRole('button', { name: 'Edit name' }))
     const input = screen.getByRole('textbox', { name: 'Project name' })
     fireEvent.change(input, { target: { value: 'Alpha 2' } })
@@ -165,7 +181,7 @@ describe('inline edit and revision conflicts', () => {
       data: null,
       error: { code: 'projects/project-revision-conflict', message: 'stale' },
     })
-    const view = renderOverview()
+    const view = renderHeader()
     fireEvent.click(screen.getByRole('button', { name: 'Edit name' }))
     const input = screen.getByRole('textbox', { name: 'Project name' })
     fireEvent.change(input, { target: { value: 'My draft' } })
@@ -182,20 +198,10 @@ describe('inline edit and revision conflicts', () => {
 
     // The server refresh delivers the new revision and name.
     view.rerender(
-      <ProjectOverview
+      <ProjectHeader
         project={{ ...PROJECT, name: 'Renamed elsewhere', revision: 5 }}
         canEdit
         memberLabels={{ u1: 'Ada' }}
-        teams={[]}
-        labels={[]}
-        updates={[]}
-        drafts={[]}
-        pins={[]}
-        progress={PROGRESS as never}
-        history={null}
-        recentActivity={[]}
-        activeIssues={[]}
-        now={NOW}
       />
     )
     expect(screen.getByRole('textbox', { name: 'Project name' })).toHaveValue(
@@ -231,6 +237,27 @@ describe('permission gating', () => {
     expect(
       screen.queryByRole('button', { name: 'Complete Project anyway' })
     ).toBeNull()
+  })
+})
+
+describe('the Customize action', () => {
+  it.each([
+    ['on the overview', [], '', true],
+    ['not while the layout is being edited', [], 'customize=1', false],
+    ['not on another tab', ['issues'], '', false],
+  ])('is offered %s', async (_, segments, query, expected) => {
+    mocks.segments = segments
+    mocks.query = query
+    window.innerWidth = 1280
+    renderHeader()
+    const more = screen.queryByRole('button', { name: 'More actions' })
+    if (more) {
+      await userEvent.setup().click(more)
+      await screen.findByRole('menu')
+    }
+    expect(screen.queryByText('Customize') !== null).toBe(expected)
+    mocks.segments = []
+    mocks.query = ''
   })
 })
 

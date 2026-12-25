@@ -97,6 +97,18 @@ export function routePattern(
   return `/${out.join('/')}`
 }
 
+/** Routes a page asked to report under another pattern. */
+const scrubbed = new Map<string, string>()
+
+/** Reports `route` as `pattern`, so its address never leaves the browser. */
+export function scrubVitalsRoute(route: string, pattern: string): void {
+  scrubbed.set(route, pattern)
+}
+
+export function reportedRoute(route: string): string {
+  return scrubbed.get(route) ?? route
+}
+
 function decodeSafe(segment: string): string {
   try {
     return decodeURIComponent(segment)

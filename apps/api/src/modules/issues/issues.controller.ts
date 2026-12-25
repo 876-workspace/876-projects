@@ -8,7 +8,10 @@ import {
   sendProjectsList,
   sendProjectsResult,
 } from '../../http/result.js'
-import { getSessionPrincipal, getSessionUserId } from '../../http/session-auth.js'
+import {
+  getSessionPrincipal,
+  getSessionUserId,
+} from '../../http/session-auth.js'
 import { loadCoreTeamPeople } from '../../platform/team-identity.js'
 import * as viewReads from './issue-view-reads.js'
 import { viewerFrom } from '../coordination/coordination.controller.js'
@@ -54,12 +57,17 @@ function issueListViewer(
   }
 }
 
-async function readIssueCollection(req: Request, res: Response, listQuery: unknown = req.query) {
+async function readIssueCollection(
+  req: Request,
+  res: Response,
+  listQuery: unknown = req.query,
+  /** Answer nothing for a cursor the list itself doesn't hold. */
+  strictCursor = false
+) {
   const { organizationId } = organizationParamsSchema.parse(req.params)
   const query = listIssuesQuerySchema.parse(listQuery)
   const scope = (res.locals as Record<string, unknown>).issueTeamAccess as
-    | IssueTeamAccessContext
-    | undefined
+    IssueTeamAccessContext | undefined
   const result = await service.list(
     organizationId,
     query,
@@ -75,8 +83,9 @@ async function readIssueCollection(req: Request, res: Response, listQuery: unkno
           ...(scope.requireTeam !== undefined
             ? { requireTeam: scope.requireTeam }
             : {}),
+          strictCursor,
         }
-      : {},
+      : { strictCursor },
     issueListViewer(req, res, scope)
   )
   return { organizationId, result }
@@ -84,7 +93,11 @@ async function readIssueCollection(req: Request, res: Response, listQuery: unkno
 
 export async function list(req: Request, res: Response) {
   const { organizationId, result } = await readIssueCollection(req, res)
-  return sendProjectsList(res, result, `/v1/organizations/${organizationId}/issues`)
+  return sendProjectsList(
+    res,
+    result,
+    `/v1/organizations/${organizationId}/issues`
+  )
 }
 
 const issueAccess = (res: Response) =>
@@ -118,11 +131,12 @@ export async function neighbours(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await readIssueNeighbours(anchor, async (cursor) => {
-      const { result } = await readIssueCollection(req, res, {
-        ...list,
-        ...cursor,
-        limit: 1,
-      })
+      const { result } = await readIssueCollection(
+        req,
+        res,
+        { ...list, ...cursor, limit: 1 },
+        true
+      )
       return result
     })
   )
@@ -139,13 +153,10 @@ export function mutationContext(
   const attestedType = req.header('x-issue-actor-type')?.trim().toLowerCase()
   const attestedId = req.header('x-issue-actor-id')?.trim()
   const delegated = res.locals.projectsDelegation as
-    | { executionId?: string; claims?: { runId?: string } }
-    | undefined
+    { executionId?: string; claims?: { runId?: string } } | undefined
   const auth = res.locals.projectsAuth as
-    | { userId?: string | null; role?: string }
-    | undefined
-  const headerSessionId =
-    req.header('x-876-agent-session')?.trim() || undefined
+    { userId?: string | null; role?: string } | undefined
+  const headerSessionId = req.header('x-876-agent-session')?.trim() || undefined
   const sessionId = userId
     ? undefined
     : (delegated?.executionId ??
@@ -167,7 +178,7 @@ export function mutationContext(
     : (authOperatorUserId ?? attestedActorUserId)
   const actor: IssueMutationContext['actor'] = userId
     ? { type: 'user' as const, id: userId }
-    : (delegated?.executionId || attestedType === 'agent')
+    : delegated?.executionId || attestedType === 'agent'
       ? { type: 'agent' as const, id: sessionId ?? attestedId }
       : attestedType === 'system'
         ? { type: 'system' as const, id: attestedId }
@@ -186,14 +197,20 @@ export function mutationContext(
         ? undefined
         : ('api' as const)
   const membershipId = identity?.principal?.membershipId
-  const resolveMembershipId = userId && organizationId && !membershipId
-    ? async () => {
-        const people = await loadCoreTeamPeople(organizationId)
-        const matches = people.filter((person) => person.userId === userId && person.status === 'active' && person.projectsAccess)
-        if (matches.length !== 1) throw new SessionIdentityUnavailable()
-        return matches[0].membershipId
-      }
-    : undefined
+  const resolveMembershipId =
+    userId && organizationId && !membershipId
+      ? async () => {
+          const people = await loadCoreTeamPeople(organizationId)
+          const matches = people.filter(
+            (person) =>
+              person.userId === userId &&
+              person.status === 'active' &&
+              person.projectsAccess
+          )
+          if (matches.length !== 1) throw new SessionIdentityUnavailable()
+          return matches[0].membershipId
+        }
+      : undefined
   const autoContext: Pick<
     IssueMutationContext,
     'sessionId' | 'runId' | 'tokenOwnerUserId'
@@ -231,7 +248,8 @@ export function mutationContext(
       : undefined,
     draftPublisherTeamId: res.locals.issueDraftAuthorizedTeamId,
     draftPublisherCanRead: Boolean(
-      res.locals.issueDraftCanPublish && getSessionPrincipal(res)?.permissions.includes('issues.view')
+      res.locals.issueDraftCanPublish &&
+      getSessionPrincipal(res)?.permissions.includes('issues.view')
     ),
     ...autoContext,
   }

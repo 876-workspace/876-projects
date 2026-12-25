@@ -8,7 +8,7 @@ import {
 } from '@/lib/auth/require-projects-context'
 import type { DeliveryRunQuery } from '@/types/delivery-run-detail'
 import { canAccess, canAccessModule } from '@/lib/auth/access-context'
-import { Page, PageBack } from '@/design-system/layout/page'
+import { Page } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Run' }
@@ -26,14 +26,8 @@ export default async function DeliveryRunPage({
   })
   const { orgId } = await requireProjectsContext()
   const query = await searchParams
-  const returnHref = query.issueRef
-    ? `/issues/${encodeURIComponent(query.issueRef)}/runs`
-    : '/runs'
-  const returnLabel = query.issueRef ? `${query.issueRef} delivery` : 'Runs'
-
   return (
     <Page>
-      <PageBack href={returnHref} label={returnLabel} />
       <Suspense
         fallback={
           <div

@@ -1,5 +1,6 @@
 import { recordDisplayName } from '@/lib/records/display-name'
 import type { ReactNode } from 'react'
+import { notFound } from 'next/navigation'
 import type { HostedPageProps } from '@/app-host/extension-types'
 import { ClientChangelogView } from '../customers/client-changelog-view.js'
 import { CloseEngagementPanel } from '../customers/close-engagement-panel.js'
@@ -18,11 +19,49 @@ import {
   isModuleDisabledCode,
 } from '../customers/module-gate.js'
 import { RequestDetailView } from '../customers/request-detail-view.js'
-import { createDeliverable, createChangeOrder, createChangeOrderQuote, createEngagement, createScopeBaseline, acceptDeliverable, decideClientRequestDisposition, inviteContactAccess, linkChangeOrderIssues, linkEngagementProject, linkProjectCustomer, promoteChangeOrderToBaseline, requestApproval, revokeContactAccess, runChangeOrderEstimate, sendContactLink, runClientRequestTriage, transitionChangeOrder, transitionDeliverable, transitionEngagement, unlinkEngagementProject, unlinkProjectCustomer, updateChangeOrder, updateClientRequest, updateContactAccess, updateEngagement, updateProjectCustomerLink } from '../data/actions.js'
+import {
+  createDeliverable,
+  createChangeOrder,
+  createChangeOrderQuote,
+  createEngagement,
+  createScopeBaseline,
+  acceptDeliverable,
+  decideClientRequestDisposition,
+  inviteContactAccess,
+  linkChangeOrderIssues,
+  linkEngagementProject,
+  linkProjectCustomer,
+  promoteChangeOrderToBaseline,
+  requestApproval,
+  revokeContactAccess,
+  runChangeOrderEstimate,
+  sendContactLink,
+  runClientRequestTriage,
+  transitionChangeOrder,
+  transitionDeliverable,
+  transitionEngagement,
+  unlinkEngagementProject,
+  unlinkProjectCustomer,
+  updateChangeOrder,
+  updateClientRequest,
+  updateContactAccess,
+  updateEngagement,
+  updateProjectCustomerLink,
+} from '../data/actions.js'
 import { type ActionIds, runPageAction } from '../data/finish.js'
 import { resolveActionClient } from '../data/action-client.js'
+import {
+  isMissingRecord,
+  loadCustomerRecord,
+  loadEngagementRecord,
+} from '../data/record-loaders.js'
 import { customerErrorMessage } from '../data/loaders.js'
-import { changeOrderDetailHref, customerDetailHref, engagementDetailHref, requestDetailHref } from '../data/hrefs.js'
+import {
+  changeOrderDetailHref,
+  customerDetailHref,
+  engagementDetailHref,
+  requestDetailHref,
+} from '../data/hrefs.js'
 import {
   closeEngagementAction,
   createHandoverItemAction,
@@ -32,8 +71,29 @@ import {
   requestHandoverApprovalAction,
   updateHandoverItemAction,
 } from '../data/actions.js'
-import { loadEngagementChangelog, loadEngagementCloseReadiness, loadEngagementRenewals, loadHandoverChecklist } from '../data/loaders.js'
-import { checkIssuesDelegation, type CustomersLoaded, loadApprovals, loadEngagementDeliverables, loadChangeOrderDetail, loadChangeOrderEstimateContext, loadContactAccess, loadCustomerDetail, loadEngagementBaselines, loadEngagementChangeOrders, loadEngagementDetail, loadEngagementRequests, loadEngagements, loadProjectOptions, loadRequestDetail, loadRequestTriageContext } from '../data/loaders.js'
+import {
+  loadEngagementChangelog,
+  loadEngagementCloseReadiness,
+  loadEngagementRenewals,
+  loadHandoverChecklist,
+} from '../data/loaders.js'
+import {
+  checkIssuesDelegation,
+  type CustomersLoaded,
+  loadApprovals,
+  loadEngagementDeliverables,
+  loadChangeOrderDetail,
+  loadChangeOrderEstimateContext,
+  loadContactAccess,
+  loadEngagementBaselines,
+  loadEngagementChangeOrders,
+  loadEngagementDetail,
+  loadEngagementRequests,
+  loadEngagements,
+  loadProjectOptions,
+  loadRequestDetail,
+  loadRequestTriageContext,
+} from '../data/loaders.js'
 import { LoadError } from '../data/notice.js'
 import { firstParam } from '../data/period.js'
 
@@ -128,7 +188,8 @@ export default async function CustomersOrgPage(
 
   // The lists of this section have routes of their own.
   const [section, id] = props.path
-  if (props.path.length === 1 && section) return customerDetailPage(props, section)
+  if (props.path.length === 1 && section)
+    return customerDetailPage(props, section)
   if (props.path.length === 2 && id) {
     if (section === 'engagements') return engagementDetailPage(props, id)
     if (section === 'requests') return requestDetailPage(props, id)
@@ -146,12 +207,13 @@ async function customerDetailPage(
   customerId: string
 ): Promise<ReactNode> {
   const [customerRes, projectOptions, accessRes] = await Promise.all([
-    loadCustomerDetail(props, customerId),
+    loadCustomerRecord(customerId),
     loadProjectOptions(props),
     loadContactAccess(props, { billingCustomerId: customerId }),
   ])
 
   if (customerRes.status === 'error') {
+    if (isMissingRecord(customerRes.code)) notFound()
     return renderFailure(props, customerRes)
   }
 
@@ -306,7 +368,7 @@ async function engagementDetailPage(
     engagementRenewalsRes,
     changelogRes,
   ] = await Promise.all([
-    loadEngagementDetail(props, engagementId),
+    loadEngagementRecord(engagementId),
     loadProjectOptions(props),
     loadEngagementBaselines(props, engagementId),
     loadEngagementChangeOrders(props, engagementId),
@@ -320,6 +382,7 @@ async function engagementDetailPage(
   ])
 
   if (engagementRes.status === 'error') {
+    if (isMissingRecord(engagementRes.code)) notFound()
     return renderFailure(props, engagementRes)
   }
   if (

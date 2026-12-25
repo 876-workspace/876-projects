@@ -3,7 +3,7 @@
 import { RecentlyCompletedCard } from './recently-completed-card.js'
 
 import Link from 'next/link'
-import { ProjectMark } from '@/features/projects/project-mark'
+import { ProjectMark } from '@/design-system/primitives/project-mark'
 import type { ReactNode } from 'react'
 import type {
   MyWork,
@@ -12,11 +12,7 @@ import type {
   RecentlyCompleted,
   HomeDashboardProjectSummary,
 } from '@876/projects/contracts'
-import {
-  FolderIcon,
-  RefreshCw,
-  SignalIcon,
-} from '@/components/ui/icons'
+import { FolderIcon, RefreshCw, SignalIcon } from '@/components/ui/icons'
 import { Badge } from '@/design-system/primitives/badge'
 import { formatDate } from '@876/projects/shared/core/lib/timestamps'
 import { InsightGrid } from '@/design-system/insights'
@@ -161,7 +157,8 @@ const STATUS_CATEGORY_LABEL: Record<MyWorkIssue['statusCategory'], string> = {
 }
 
 function MyWorkBody({ myWork }: { myWork: MyWorkResult }) {
-  if (myWork.error) return <RegionUnavailable>My work is unavailable.</RegionUnavailable>
+  if (myWork.error)
+    return <RegionUnavailable>My work is unavailable.</RegionUnavailable>
   const data = myWork.data
   if (!data.modules.issues)
     return (
@@ -171,9 +168,7 @@ function MyWorkBody({ myWork }: { myWork: MyWorkResult }) {
     )
   const failure = data.sectionErrors.assigned
   if (failure)
-    return (
-      <RegionUnavailable>Assigned work is unavailable.</RegionUnavailable>
-    )
+    return <RegionUnavailable>Assigned work is unavailable.</RegionUnavailable>
   const rows = homeWorkRows(data)
   if (rows.length === 0)
     return (

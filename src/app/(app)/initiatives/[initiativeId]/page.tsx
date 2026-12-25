@@ -4,7 +4,7 @@ import { InitiativeDetailData } from '@/features/initiatives/initiative-detail-d
 import { canAccess } from '@/lib/auth/access-context'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { Card, CardContent } from '@/design-system/data/card'
-import { Page, PageBack } from '@/design-system/layout/page'
+import { Page } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'Initiative' }
 
@@ -19,7 +19,6 @@ export default async function InitiativeDetailPage({ params }: Props) {
 
   return (
     <Page>
-      <PageBack href="/initiatives" label="Initiatives" />
       <Suspense
         fallback={
           <Card>

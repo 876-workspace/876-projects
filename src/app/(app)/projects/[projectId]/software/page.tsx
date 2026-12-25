@@ -11,8 +11,6 @@ import { Callout } from '@/design-system/data/callout'
 import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { Skeleton } from '@/design-system/data/skeleton'
 import { Page, PageTitle } from '@/design-system/layout/page'
-import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
-import { ProjectTabs } from '../_components/project-tabs.js'
 import { SoftwareTree } from '@/features/software/components/software-tree'
 
 export async function generateMetadata({
@@ -52,8 +50,6 @@ async function SoftwareHeader({
   if (result.error?.code === 'projects/project-not-found') notFound()
   return (
     <>
-      <ProjectBreadcrumb projectId={projectId} />
-      <ProjectTabs projectId={projectId} />
       <div className="mt-4">
         <PageHeader.Root>
           <PageHeader.Title>

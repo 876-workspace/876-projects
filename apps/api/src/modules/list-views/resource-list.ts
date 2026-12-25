@@ -6,7 +6,12 @@ import type {
   Router,
 } from 'express'
 import { z, type ZodType } from 'zod'
-import type { ResourceViewsDefinition, ViewGroup } from '@876/projects/views'
+import {
+  findCollectionNeighbours,
+  type CollectionNeighbours,
+  type ResourceViewsDefinition,
+  type ViewGroup,
+} from '@876/projects/views'
 
 import { getError } from '../../http/errors.js'
 import {
@@ -123,6 +128,13 @@ export const countsSchema = {
   group: text(100),
 }
 
+/** What a request for the records beside one may ask. */
+const neighbourSchema = {
+  ...viewSchema,
+  sort: text(200),
+  anchor: z.string().trim().min(1).max(160),
+}
+
 /** True when a list request selects a view, not an older set of fields. */
 export const asksForView = (req: Request) =>
   selectsView(req.query as ListViewParams)
@@ -184,7 +196,22 @@ export async function resolveListView(
   return view.error !== null ? view : { data: view.data!, error: null }
 }
 
-/** The three endpoints of a list on views. */
+/** The records before and after `id` in a list read in full, in its order. */
+function neighboursIn(
+  ids: readonly string[],
+  id: string
+): CollectionNeighbours {
+  const at = ids.indexOf(id)
+  return {
+    previousId: at > 0 ? ids[at - 1]! : null,
+    nextId: at < 0 ? null : (ids[at + 1] ?? null),
+    position: at < 0 ? null : at + 1,
+    total: ids.length,
+    stillInView: at >= 0,
+  }
+}
+
+/** The endpoints of a list on views. */
 export function resourceListHandlers<
   Scope extends object,
   Item extends { id: string },
@@ -346,6 +373,46 @@ export function resourceListHandlers<
       )
     },
 
+    /**
+     * The records before and after one in the list it was opened from. A record
+     * the view no longer matches, or the caller can't see, has neither.
+     */
+    async neighbours(req: Request, res: Response) {
+      const { anchor, ...query } = z
+        .strictObject({ ...scope, ...neighbourSchema })
+        .parse(req.query)
+      const opened = await openListRequest(req, res)
+      if (opened.error !== null) return sendProjectsResult(res, opened)
+      const request = opened.data
+      const [view, rows] = await Promise.all([
+        resolve(request, query as ListViewParams),
+        list.where(request, query as unknown as Scope & { q?: string }),
+      ])
+      if (view.error !== null) return sendProjectsResult(res, view)
+      if (rows.error !== null) return sendProjectsResult(res, rows)
+      const where = { AND: [rows.data, view.data.where] }
+      // A list read in full may sort by a column with no value, which a
+      // database cursor can't step across, so it is stepped here instead.
+      const data = list.long
+        ? await findCollectionNeighbours({
+            where,
+            orderBy: [...view.data.orderBy, { id: 'asc' }] as never,
+            id: anchor,
+            count: async (args) =>
+              (await list.model().count(args as never)) as number,
+            first: async (args) => {
+              const found = (await list.model().findMany({
+                ...args,
+                take: 1,
+                select: { id: true },
+              } as never)) as Array<{ id: string }>
+              return found[0] ?? null
+            },
+          })
+        : neighboursIn(await readIds(where, view.data.orderBy), anchor)
+      return sendProjectsResult(res, { data, error: null })
+    },
+
     async viewFields(req: Request, res: Response) {
       const query = z.strictObject(scope).parse(req.query)
       const opened = await openListRequest(req, res)
@@ -359,7 +426,11 @@ export function resourceListHandlers<
   }
 }
 
-export type ResourceListHandlers = ReturnType<typeof resourceListHandlers>
+/** What every list answers, whether or not its records step. */
+export type ResourceListHandlers = Pick<
+  ReturnType<typeof resourceListHandlers>,
+  'list' | 'counts' | 'viewFields'
+>
 
 /** Serves a list's rows, counts and fields at one path, behind one guard. */
 export function routeResourceList(

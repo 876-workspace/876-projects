@@ -619,6 +619,8 @@ export interface ResourceViewColumn {
   align?: 'left' | 'right'
   /** Usual width in px, shared by the table and its loading rows. */
   width?: number
+  /** Names the record, so a table gives it the spare width. */
+  grow?: boolean
 }
 
 /** Which view features a resource enables. */

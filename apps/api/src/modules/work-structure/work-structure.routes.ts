@@ -1,5 +1,11 @@
 import { requireModules } from '../../http/module-access.js'
-import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express'
+import {
+  Router,
+  type NextFunction,
+  type Request,
+  type RequestHandler,
+  type Response,
+} from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
@@ -16,10 +22,7 @@ import {
   resolveProjectScope,
   sendAccessFailure,
 } from '../software/project-access.js'
-import {
-  canEditTeamIssue,
-  canReadTeamIssue,
-} from '../teams/index.js'
+import { canEditTeamIssue, canReadTeamIssue } from '../teams/index.js'
 import { routeResourceList, viewOr } from '../list-views/resource-list.js'
 import * as tenants from '../tenants/index.js'
 import { cycleList } from './cycle-view.js'
@@ -73,7 +76,9 @@ const guardOptionalBodyProjectWrite: RequestHandler = async (
 ) => {
   try {
     const projectId =
-      req.body && typeof req.body === 'object' && typeof req.body.projectId === 'string'
+      req.body &&
+      typeof req.body === 'object' &&
+      typeof req.body.projectId === 'string'
         ? req.body.projectId.trim()
         : ''
     if (!projectId) return next()
@@ -105,11 +110,7 @@ const guardCycle: RequestHandler = async (
     if (!tenant) return next()
     const actor = await resolveProjectActor(req, res, tenant.id)
     if (isPlainService(actor)) {
-      if (
-        actor.operatorRead &&
-        req.method !== 'GET' &&
-        req.method !== 'HEAD'
-      ) {
+      if (actor.operatorRead && req.method !== 'GET' && req.method !== 'HEAD') {
         return sendProjectsError(res, 'projects/forbidden')
       }
       return next()
@@ -237,13 +238,22 @@ export function createWorkStructureRouter(): Router {
     goalList.viewFields
   )
   router.get(
+    '/goals/all/neighbours',
+    [requireInternalKey, requireModules('goals'), orgScope],
+    goalList.neighbours
+  )
+  router.get(
     '/goals/all',
     [requireInternalKey, requireModules('goals'), orgScope],
     viewOr(goalList.list, listOrganizationGoalsController)
   )
   router.post(
     '/goals',
-    [requireInternalKey, requireModules('goals'), guardOptionalBodyProjectWrite],
+    [
+      requireInternalKey,
+      requireModules('goals'),
+      guardOptionalBodyProjectWrite,
+    ],
     goalDetails.createGoal
   )
   router.get(
@@ -414,22 +424,38 @@ export function createWorkStructureRouter(): Router {
 
   router.get(
     '/projects/:projectId/task-lists',
-    [requireInternalKey, requireModules('projects'), requireProjectAccessByMethod],
+    [
+      requireInternalKey,
+      requireModules('projects'),
+      requireProjectAccessByMethod,
+    ],
     taskLists.listTaskLists
   )
   router.post(
     '/projects/:projectId/task-lists',
-    [requireInternalKey, requireModules('projects'), requireProjectAccessByMethod],
+    [
+      requireInternalKey,
+      requireModules('projects'),
+      requireProjectAccessByMethod,
+    ],
     taskLists.createTaskList
   )
   router.put(
     '/projects/:projectId/task-lists/order',
-    [requireInternalKey, requireModules('projects'), requireProjectAccessByMethod],
+    [
+      requireInternalKey,
+      requireModules('projects'),
+      requireProjectAccessByMethod,
+    ],
     taskLists.reorderTaskLists
   )
   router.get(
     '/projects/:projectId/work-breakdown',
-    [requireInternalKey, requireModules('projects'), requireProjectAccessByMethod],
+    [
+      requireInternalKey,
+      requireModules('projects'),
+      requireProjectAccessByMethod,
+    ],
     taskLists.workBreakdown
   )
   for (const [path, handler] of [
@@ -504,7 +530,11 @@ export function createWorkStructureRouter(): Router {
   )
   router.post(
     '/cycles',
-    [requireInternalKey, requireModules('cycles'), guardOptionalBodyProjectWrite],
+    [
+      requireInternalKey,
+      requireModules('cycles'),
+      guardOptionalBodyProjectWrite,
+    ],
     cycles.createCycle
   )
   router.get(

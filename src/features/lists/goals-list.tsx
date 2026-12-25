@@ -45,6 +45,7 @@ const definition: ListDefinition<GoalListRow> = {
     error: { title: 'Goals could not be loaded' },
   },
   searchPlaceholder: 'Search goals by name or key…',
+  recordPath: '/goals',
   href: goalHref,
   columns: (context) => ({
     goal: {

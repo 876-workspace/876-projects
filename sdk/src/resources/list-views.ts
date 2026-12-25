@@ -10,6 +10,7 @@ import {
   type ListScope,
   type ListViewResourceKey,
   type ResourceViewCountsParams,
+  type ResourceViewListParams,
   type ResourceViewPageParams,
   type UpdateListView,
   type ViewOptionsParams,
@@ -19,6 +20,7 @@ import { createListSchema } from '../list-schema.js'
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
 import { deletedSchema, timeTotalsSchema } from '../types.js'
+import { collectionNeighboursSchema } from '../views/collection-query.js'
 import { RESOURCE_VIEWS } from '../views/resources/index.js'
 import { actorHeaders, type ListViewRequestOptions } from './actor-headers.js'
 
@@ -200,7 +202,7 @@ export function createListViewsResource(runtime: Runtime) {
         })
       )
     },
-    /** Counts for a list's standard views, or per group value. */
+    /** Counts for a list's views, or per group value. */
     counts(
       organizationId: string,
       resource: ListViewResourceKey,
@@ -227,6 +229,39 @@ export function createListViewsResource(runtime: Runtime) {
           ...actorHeaders(options),
         },
         resourceCountsSchema
+      )
+    },
+    /**
+     * The records before and after `recordId` in a list, across its pages.
+     * Projects, goals and runs answer this; Issues have `issues.neighbours`.
+     */
+    neighbours(
+      organizationId: string,
+      resource: ListViewResourceKey,
+      recordId: string,
+      params: ResourceViewListParams & { q?: string; scope?: ListScope } = {},
+      options: ListViewRequestOptions = {}
+    ) {
+      const { view, filter, sort } = encodeResourceViewQuery(params)
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: withQuery(
+            `${organization(organizationId)}/${listViewPath(resource)}/neighbours`,
+            {
+              ...params.scope,
+              view,
+              filter,
+              sort,
+              q: params.q,
+              anchor: recordId,
+            }
+          ),
+          signal: options.signal,
+          ...actorHeaders(options),
+        },
+        collectionNeighboursSchema
       )
     },
     /** Searches the records a relation filter can name. */

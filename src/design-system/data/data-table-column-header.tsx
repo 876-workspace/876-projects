@@ -90,7 +90,7 @@ function DataTableColumnHeader<TData extends RowData, TValue>({
     <div
       data-console-ds
       className={cn(
-        'flex min-w-0 items-center gap-1',
+        'relative flex min-w-0 items-center gap-1',
         right && 'justify-end',
         className
       )}
@@ -127,7 +127,7 @@ function DataTableColumnHeader<TData extends RowData, TValue>({
           {label}
         </span>
       )}
-      {view ? <ColumnMenu title={title} view={view} /> : null}
+      {view ? <ColumnMenu title={title} view={view} right={right} /> : null}
     </div>
   )
 }
@@ -135,15 +135,22 @@ function DataTableColumnHeader<TData extends RowData, TValue>({
 function ColumnMenu({
   title,
   view,
+  right,
 }: {
   title: string
   view: ViewColumnActions
+  right: boolean
 }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`${title} column menu`}
-        className="text-fg-muted hover:bg-hover hover:text-fg rounded-control inline-flex size-7 shrink-0 items-center justify-center opacity-0 transition-opacity duration-150 outline-none group-hover/table-column:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-(--console-focus) data-popup-open:opacity-100 [@media(hover:none)]:opacity-100"
+        // It floats over the header's edge until it is wanted, so a column is
+        // only as wide as its name. Touch has no hover, so it keeps its place.
+        className={cn(
+          'text-fg-muted bg-panel hover:bg-hover hover:text-fg rounded-control absolute top-1/2 inline-flex size-7 shrink-0 -translate-y-1/2 items-center justify-center opacity-0 transition-opacity duration-150 outline-none group-hover/table-column:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-(--console-focus) data-popup-open:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100',
+          right ? '-left-2' : '-right-2'
+        )}
       >
         <ChevronDown aria-hidden="true" className="size-3.5" />
       </DropdownMenuTrigger>
