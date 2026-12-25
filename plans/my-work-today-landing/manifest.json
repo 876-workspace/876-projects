@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798195225,
+  "project": "PROJ",
+  "planId": "wpg_01a2acc7ee9276b5ac0c7ed52213bbed",
+  "runId": "imprun_01a2acc7f0f8724fb7d8d5794692f427",
+  "issueId": "iss_01a27aa2eb56756c9832d02f07d78378",
+  "issue": "PROJ-875",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2acc7ee9276b5ac0c7ed52213bbed",
+      "action": "unchanged",
+      "base": {
+        "title": "My Work data for Today",
+        "body": "## Summary\n\nPull request #454 adds the data behind the Today sections of My Work. It has waited since 15 December. It changes no screen.\n\n## Approach\n\n| Phase | Name | Brief |\n| --- | --- | --- |\n| Phase 1 | Today sections on current main | `briefs/01-today-sections-on-main.md` |\n"
+      }
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a27aa2eb56756c9832d02f07d78378",
+      "action": "unchanged"
+    },
+    "briefs/01-today-sections-on-main.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2acc7f48477f3946de57c00ef0178",
+      "action": "unchanged",
+      "base": {
+        "title": "Today sections on current main",
+        "objective": "The change in pull request #454 (`origin/feat/my-work-today-sections`) works on current `main`.",
+        "body": "## Objective\n\nThe change in pull request #454 (`origin/feat/my-work-today-sections`) works on current `main`.\n\n## Requirements\n\n- [ ] Run `git merge --no-commit --no-ff origin/feat/my-work-today-sections`.\n- [ ] Two test files conflict: `calendar.test.ts` and `sdk/src/resources/my-work.test.ts`. `main` removed many tests on purpose. Keep `main`'s version of each file and add only the cases that cover this change.\n- [ ] Compare the merged files with the pull request. Nothing of its code may be lost: `sectionStates`, `completedToday` and `resolveAgentWorkState` must all exist and be used.\n- [ ] Every query must keep the tenant filter and the limit to readable projects. Name each query and its filters in the report.\n- [ ] Change no screen.\n\n## Verification\n\n- `pnpm --filter @876/projects-api run generate`, then `pnpm --filter @876/projects-api exec vitest run src/modules/calendar src/modules/agent-sessions`\n- `pnpm --filter @876/projects exec vitest run src/resources/my-work.test.ts`\n- `pnpm exec vitest run --config vitest.config.ts src/features/home src/features/my-work`\n- `pnpm --filter @876/projects typecheck`, then `NODE_OPTIONS=--max-old-space-size=8192 pnpm --filter @876/projects-api typecheck`\n\n## Constraints\n\n- Follow `AGENTS.md`. Change nothing the requirements don't name.\n- Don't commit, push or start other agents. Leave the changes in the worktree. If you merge, leave the merge uncommitted (`git merge --no-commit`).\n- Port 5432 on this machine is a live database. Never connect to it, and never run a migration against any database.\n- If a requirement can't be met as written, stop that part and say why in the report.\n\n## Deliverables\n\nThe uncommitted change, and the report with one row per check: the command and the result you saw.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    }
+  }
+}

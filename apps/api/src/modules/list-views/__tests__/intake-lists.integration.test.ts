@@ -197,6 +197,9 @@ describe.skipIf(process.env.PROJECTS_PROJECT_DB_TESTS !== '1')(
             subjectId: 'prj_il_secret',
           },
           { id: 'ntf_admin', userId: ADMIN },
+          // Neither is in the Inbox: one is done, one is still snoozed.
+          { id: 'ntf_done', archivedAt: NOW },
+          { id: 'ntf_snoozed', snoozedUntil: NOW + 4_000_000_000 },
         ].map((row, index) => ({
           tenantId: TENANT,
           userId: ME,

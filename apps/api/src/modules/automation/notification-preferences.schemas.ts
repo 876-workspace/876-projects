@@ -14,6 +14,11 @@ export const NOTIFICATION_KINDS = [
   'automation',
   'triage',
   'daily_review',
+  'agent.needs-input',
+  'agent.needs-approval',
+  'agent.failed',
+  'agent.stale',
+  'agent.ready-for-review',
 ] as const
 
 export const notificationKindSchema = z.enum(NOTIFICATION_KINDS)

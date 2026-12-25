@@ -7,10 +7,11 @@ export function createMyWorkResource(runtime: Runtime) {
     retrieve(
       organizationId: string,
       userId: string,
-      options: RequestOptions = {}
+      options: RequestOptions & { subject?: string } = {}
     ) {
       const search = new URLSearchParams()
       search.set('userId', userId)
+      if (options.subject) search.set('subject', options.subject)
       return request(
         runtime,
         {
