@@ -14,3 +14,6 @@ export const listWorkHandoffsSchema = z.object({
   limit: z.coerce.number().int().min(1).max(WORK_HANDOFF_LIST_MAX).default(50),
 })
 export type ListWorkHandoffsInput = z.output<typeof listWorkHandoffsSchema>
+export const listOutsidePullRequestsSchema = z.object({
+  projectId: z.string().trim().min(1).max(200).optional(),
+})

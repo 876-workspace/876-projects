@@ -7,6 +7,7 @@ import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { listProjectGoals } from '@/lib/work-structure-data'
 import { Callout } from '@/design-system/data/callout'
+import { Spinner } from '@/components/ui/components/spinner'
 
 export async function EditTaskListData({
   orgId,
@@ -68,7 +69,9 @@ export async function EditTaskListData({
       />
       <Suspense
         fallback={
-          <div className="text-fg-muted text-small">Loading attachments…</div>
+          <div className="text-fg-muted text-small">
+            <Spinner aria-label="Loading attachments" />
+          </div>
         }
       >
         <AttachmentsData

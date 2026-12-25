@@ -10,6 +10,14 @@ import type {
   PortalInvoice,
   PortalRequest,
 } from '@876/projects/customers'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
 import { ApprovalDecisionForm } from './approval-decision-form.js'
 import {
   CLIENT_REQUEST_KINDS,
@@ -18,6 +26,7 @@ import {
   portalEngagementHref,
 } from './constants.js'
 import { PortalEmpty } from './portal-states.js'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 type FormAction = (formData: FormData) => Promise<void>
 
@@ -307,7 +316,7 @@ export function RequestsView({
 }): ReactNode {
   return (
     <div className="space-y-6" data-testid="portal-requests">
-      <form
+      <GuardedForm
         action={onSubmit}
         className="space-y-3 rounded border p-4"
         data-testid="portal-request-form"
@@ -353,7 +362,7 @@ export function RequestsView({
         >
           Send request
         </button>
-      </form>
+      </GuardedForm>
       <section className="space-y-3" aria-labelledby="portal-requests-heading">
         <h2 id="portal-requests-heading" className="text-base font-semibold">
           Your requests
@@ -433,44 +442,40 @@ export function InvoicesView({
       />
     )
   return (
-    <div className="overflow-x-auto rounded border">
-      <table className="w-full text-left text-sm" data-testid="portal-invoices">
-        <thead className="bg-muted/40 text-muted-foreground border-b text-xs uppercase">
-          <tr>
-            <th className="px-3 py-2">Invoice</th>
-            <th className="px-3 py-2">Status</th>
-            <th className="px-3 py-2">Due</th>
-            <th className="px-3 py-2 text-right">Total</th>
-            <th className="px-3 py-2 text-right">Amount due</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {invoices.map((invoice) => (
-            <tr key={invoice.id}>
-              <td className="px-3 py-2 font-medium">
-                {invoice.number}
-                {invoice.subject ? (
-                  <span className="text-muted-foreground block text-xs font-normal">
-                    {invoice.subject}
-                  </span>
-                ) : null}
-              </td>
-              <td className="px-3 py-2">
-                {formatPortalStatus(invoice.status)}
-              </td>
-              <td className="px-3 py-2">{formatPortalDay(invoice.dueAt)}</td>
-              {/* Amounts are Billing's decimal strings, shown as received. */}
-              <td className="px-3 py-2 text-right tabular-nums">
-                {invoice.totalAmount} {invoice.currency}
-              </td>
-              <td className="px-3 py-2 text-right tabular-nums">
-                {invoice.amountDue} {invoice.currency}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <Table data-testid="portal-invoices">
+      <TableHeader>
+        <TableRow>
+          <TableHead>Invoice</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead>Due</TableHead>
+          <TableHead className="text-right">Total</TableHead>
+          <TableHead className="text-right">Amount due</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {invoices.map((invoice) => (
+          <TableRow key={invoice.id}>
+            <TableCell className="font-medium">
+              {invoice.number}
+              {invoice.subject ? (
+                <span className="text-fg-muted text-caption block font-normal">
+                  {invoice.subject}
+                </span>
+              ) : null}
+            </TableCell>
+            <TableCell>{formatPortalStatus(invoice.status)}</TableCell>
+            <TableCell>{formatPortalDay(invoice.dueAt)}</TableCell>
+            {/* Amounts are Billing's decimal strings, shown as received. */}
+            <TableCell className="text-right tabular-nums">
+              {invoice.totalAmount} {invoice.currency}
+            </TableCell>
+            <TableCell className="text-right tabular-nums">
+              {invoice.amountDue} {invoice.currency}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   )
 }
 

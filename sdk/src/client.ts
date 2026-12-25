@@ -14,6 +14,7 @@ import { createProjectCollaboratorsResource } from './resources/project-collabor
 import { createDocsTeamspacesResource } from './resources/docs-teamspaces.js'
 import { createGuidanceResource } from './resources/guidance.js'
 import { createPreferencesResource } from './resources/preferences.js'
+import { createAppFrameResource } from './resources/app-frame.js'
 import { createReviewsResource } from './resources/reviews.js'
 import { createCodeResource } from './resources/code.js'
 import { createExternalWorkItemsResource } from './resources/external-work-items.js'
@@ -67,6 +68,7 @@ import { createActivityResource } from './resources/activity.js'
 import { createClientGrantsResource } from './resources/client-grants.js'
 import { createDiscussionsResource } from './resources/discussions.js'
 import { createResourcePinsResource } from './resources/resource-pins.js'
+import { createListViewsResource } from './resources/list-views.js'
 import { createSavedViewsResource } from './resources/saved-views.js'
 import { createInitiativesResource } from './resources/initiatives.js'
 import { createStatusUpdatesResource } from './resources/status-updates.js'
@@ -75,6 +77,7 @@ import { createReactionsResource } from './resources/reactions.js'
 import { createNotificationsResource } from './resources/notifications.js'
 import { createWorkflowStatesResource } from './resources/workflow-states.js'
 import { createHomeDashboardResource } from './resources/home-dashboard.js'
+import { createDashboardLayoutsResource } from './resources/dashboard-layouts.js'
 import { createMetricsResource } from './resources/metrics.js'
 import { createSuggestionsResource } from './resources/suggestions.js'
 import { createWorkflowsResource } from './resources/workflows.js'
@@ -105,6 +108,7 @@ function createBaseProjectsClient(runtime: Runtime) {
     workspaceAnnouncements: createWorkspaceAnnouncementsResource(runtime),
     guidance: createGuidanceResource(runtime),
     preferences: createPreferencesResource(runtime),
+    appFrame: createAppFrameResource(runtime),
     reviews: createReviewsResource(runtime),
     tenants: createTenantsResource(runtime),
     projects: createProjectsResource(runtime),
@@ -138,6 +142,7 @@ function createBaseProjectsClientMiddle(runtime: Runtime) {
     workItemTypes: createWorkItemTypesResource(runtime),
     workflowStates: createWorkflowStatesResource(runtime),
     homeDashboard: createHomeDashboardResource(runtime),
+    dashboardLayouts: createDashboardLayoutsResource(runtime),
     metrics: createMetricsResource(runtime),
     suggestions: createSuggestionsResource(runtime),
     workflows: createWorkflowsResource(runtime),
@@ -151,6 +156,7 @@ function createBaseProjectsClientMiddle(runtime: Runtime) {
     statusUpdates: createStatusUpdatesResource(runtime),
     resourcePins: createResourcePinsResource(runtime),
     savedViews: createSavedViewsResource(runtime),
+    listViews: createListViewsResource(runtime),
     plans: createPlansResource(runtime),
     planArtifacts: createPlanArtifactsResource(runtime),
     recordAttachments: createRecordAttachmentsResource(runtime),

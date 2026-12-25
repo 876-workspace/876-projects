@@ -91,7 +91,6 @@ export function CycleHeader({
           </IconTile>
         }
         title={cycle.name}
-        back={{ href: '/cycles', label: 'Cycles' }}
         status={{
           label: cycle.status.charAt(0).toUpperCase() + cycle.status.slice(1),
           tone:
@@ -134,43 +133,55 @@ export function CycleHeader({
           ) : null}
         </Overlay>
       ) : null}
-      <Card>
-        <CardContent>
-          <dl className="text-small grid gap-4 sm:grid-cols-2">
-            <div>
-              <dt className="text-fg-muted text-caption">Focus</dt>
-              <dd className="text-fg">{cycle.focus ?? '—'}</dd>
-            </div>
-            <div>
-              <dt className="text-fg-muted text-caption">Project</dt>
-              <dd>{projectName ?? '—'}</dd>
-            </div>
-            <div>
-              <dt className="text-fg-muted text-caption">Dates</dt>
-              <dd>
-                {formatDate(cycle.startsAt)} → {formatDate(cycle.endsAt)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-fg-muted text-caption">Progress</dt>
-              <dd>
-                {cycle.progress.completed}/{cycle.progress.total} ·{' '}
-                {cycle.progress.completedEstimatePoints}/
-                {cycle.progress.estimatePoints} points
-              </dd>
-            </div>
-            <div>
-              <dt className="text-fg-muted text-caption">Throughput</dt>
-              <dd>{cycle.throughput.completedInWindow} completed in window</dd>
-            </div>
-          </dl>
-          {cycle.description ? (
-            <div className="text-fg-muted text-small mt-4">
-              {cycle.description}
-            </div>
-          ) : null}
-        </CardContent>
-      </Card>
     </div>
+  )
+}
+
+/** The cycle's dates and counts, under its header. */
+export function CycleFacts({
+  cycle,
+  projectName,
+}: {
+  cycle: Cycle
+  projectName: string | null
+}) {
+  return (
+    <Card>
+      <CardContent>
+        <dl className="text-small grid gap-4 sm:grid-cols-2">
+          <div>
+            <dt className="text-fg-muted text-caption">Focus</dt>
+            <dd className="text-fg">{cycle.focus ?? '—'}</dd>
+          </div>
+          <div>
+            <dt className="text-fg-muted text-caption">Project</dt>
+            <dd>{projectName ?? '—'}</dd>
+          </div>
+          <div>
+            <dt className="text-fg-muted text-caption">Dates</dt>
+            <dd>
+              {formatDate(cycle.startsAt)} → {formatDate(cycle.endsAt)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-fg-muted text-caption">Progress</dt>
+            <dd>
+              {cycle.progress.completed}/{cycle.progress.total} ·{' '}
+              {cycle.progress.completedEstimatePoints}/
+              {cycle.progress.estimatePoints} points
+            </dd>
+          </div>
+          <div>
+            <dt className="text-fg-muted text-caption">Throughput</dt>
+            <dd>{cycle.throughput.completedInWindow} completed in window</dd>
+          </div>
+        </dl>
+        {cycle.description ? (
+          <div className="text-fg-muted text-small mt-4">
+            {cycle.description}
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
   )
 }

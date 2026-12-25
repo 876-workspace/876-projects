@@ -3,20 +3,20 @@
 import { useRouter } from 'next/navigation'
 import { useTransition } from 'react'
 
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 
 export function RetryButton() {
   const router = useRouter()
   const [pending, start] = useTransition()
   return (
-    <Button
+    <ActionButton
       variant="outline"
       size="sm"
       className="w-fit"
-      disabled={pending}
+      busy={pending}
       onClick={() => start(() => router.refresh())}
     >
       Retry
-    </Button>
+    </ActionButton>
   )
 }

@@ -10,24 +10,30 @@ import { withPhaseDeadline } from './daemon/phase-deadline.js'
 import type { PreparedLaunchRecipe } from './daemon/launch-recipe.js'
 import type { LaunchRexRecipeResult } from './daemon/rex-recipe-launcher.js'
 import {
+  checkLaunch,
+  CONFIRM_TIMEOUT_USAGE,
   confirmLaunch,
   DEFAULT_CONFIRM_TIMEOUT_MS,
+  markLaunchFailed,
+  parseConfirmTimeout,
+  unconfirmedWarning,
   type LaunchConfirmation,
 } from './daemon/launch-confirmation.js'
+import { commandUsage, helpRequested } from './help.js'
 import { busyAccountWarning } from './daemon/account-launch-feedback.js'
-import { parseWaitDurationMs } from './daemon/wait-health.js'
 import { inspectMcpBuildCurrency } from './api-version.js'
 import { findStaleMcpServers, formatStaleMcpServers } from './mcp-processes.js'
 import { agentToolsBuildCommand } from './build-currency.js'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import type { HostEnvironment } from './env.js'
+import { discardWorkerPrompt } from './harnesses/worker-prompt-input.js'
 import { discoverHarnesses } from './harnesses/index.js'
 import {
   probeMcpLoadingAccounts,
   type McpLoadAccount,
 } from './integration/mcp-loading.js'
 import type { HarnessDetection, HarnessId, HarnessMcpState } from './harness.js'
-import { launchHarnessId } from './harness.js'
+import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { readCredentials } from './integration/credentials.js'
 import {
   syncAllHarnesses,
@@ -64,11 +70,16 @@ import {
   type DelegationStartResult,
   type LaunchAdmission,
 } from '@876/projects/agent-daemon'
+import { agentTypeForBriefKind } from '@876/projects/agent-types'
+import {
+  builtInAgentType,
+  requestedAgentType,
+} from './daemon/launch/agent-type.js'
 import {
   isProjectsApiUnavailable,
   isTerminalDaemonCommandStatus,
   quotaCheckIn,
-  delegationRoleSchema,
+  agentTypeNameSchema,
   DelegationRejectedError,
   type DelegationRejectReason,
   type ExecutionBoard,
@@ -112,6 +123,7 @@ import { commandRestart } from './daemon/restart-command.js'
 import { connectT3 } from './daemon/runtimes/t3-connect.js'
 import { resolveDelegationApi } from './daemon/delegations.js'
 import { resolveLaunchCapabilities } from './daemon/launch/access.js'
+import { findIssueOrchestrators, placeLaunch } from './daemon/independent.js'
 import { launchOffline } from './daemon/offline-launch.js'
 import { resolveLaunchModel } from './model-catalog.js'
 import {
@@ -142,7 +154,7 @@ import {
   plansReconcileCommand,
 } from './plans.js'
 import { commandFleet } from './daemon/fleet-command.js'
-import { commandHeavy } from './heavy.js'
+import { commandHeavy, HEAVY_USAGE } from './heavy.js'
 import { commandRelease } from './release.js'
 import { commandDeploy } from './deploy.js'
 import {
@@ -520,7 +532,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|models|recipe|delegate|handoff|run|usage|resume|restart|t3|guidance|knowledge|software|docs|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog|executions>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|live|reparent|cancel|accounts|models|recipe|delegate|handoff|run|usage|resume|restart|t3|guidance|knowledge|software|docs|commits|plans|release|deploy|check|routing|policy|repos|projects|labels|catalog|executions>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>] [--url <origin>]')
@@ -534,10 +546,7 @@ function usage(out: CliOutput): number {
   out.log(
     '       eight76 daemon <run|start|stop|restart|status|install|uninstall>'
   )
-  out.log(
-    '       eight76 heavy [--class check|test|build|deploy|migrate] [--memory <size>] [--key <key>] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…'
-  )
-  out.log('       eight76 heavy queue [--json]')
+  for (const line of HEAVY_USAGE) out.log(line)
   out.log(
     '       eight76 wait <executionId> | --any | --issue <key> | --fleet [--on claim|execution|account|machine] [--timeout <ms>] [--inactivity-timeout <ms>] [--json]'
   )
@@ -551,7 +560,10 @@ function usage(out: CliOutput): number {
     '       eight76 claim --fingerprint-from <command|test id|error text> --title <text> --finding <owned-defect|operational|unverified> [--scope <glob>…] [--evidence <text>] [--project <key>] [--join] [--json]'
   )
   out.log('       eight76 children [--parent <id>] [--json]')
-  out.log('       eight76 reparent <executionId> [--parent <id>] [--json]')
+  out.log('       eight76 live [--team] [--machine <machineId>] [--json]')
+  out.log(
+    '       eight76 reparent <executionId> (--parent <id> | --root) [--json]'
+  )
   out.log('       eight76 cancel <executionId> [--reason <text>]')
   out.log('       eight76 restart --execution <id> [--reason <text>] [--json]')
   out.log('       eight76 accounts <list|add|map|detect|set-window>')
@@ -563,12 +575,14 @@ function usage(out: CliOutput): number {
     '       eight76 t3 connect --url <environment url> --pairing-code <code>'
   )
   out.log(`       ${DELEGATE_USAGE}`)
+  for (const line of MORE_USAGE) out.log(line)
   out.log(
-    '       eight76 run --name <name> [--model <m>] [--effort <e>] [--harness <h>] [--account <a>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
+    '       eight76 run --name <name> [--model <m>] [--effort <e>] [--harness <h>] [--account <a>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--type <type>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
   )
   out.log(
     '       eight76 run finalize [--run <id>] [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run]'
   )
+  out.log('       eight76 runs close-finished [--dry-run] [--limit <n>]')
   out.log(
     '       guidance sync [--channel canary]          Write the shared rules and skills that apply to this repository'
   )
@@ -672,7 +686,21 @@ function flagValue(args: string[], flag: string): string | undefined {
 }
 
 const DELEGATE_USAGE =
-  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--runtime rex|t3] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access standard|trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--usage] [--json]'
+  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--runtime rex|t3] [--dry-run] [--type <type>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access standard|trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--no-confirm] [--wait [--timeout <ms>]] [--install | --no-install] [--usage] [--json]'
+
+/** Commands `usage` describes nowhere else. */
+const MORE_USAGE = [
+  '       eight76 setup [--dry-run] [--yes|-y | --harness <id> ...] [--local [--repo <path>]]',
+  '       eight76 doctor [--json]',
+  '       eight76 hook <event> [--harness <id>]',
+  '       eight76 recipe --brief <id> [--harness <name>] [--model <model>] [--account <name>] [--cwd <dir>] [--after <id>] [--runtime rex|t3]',
+  '       eight76 handoff <create|list|show|key|revoke|close|identify>',
+  '       eight76 executions show <executionId> [--json]',
+  '       eight76 models [--harness <h>] [--refresh] [--json]',
+  '       eight76 usage [snapshot [--local|--refresh] [--json]] | check|classify|show --harness <h> --account <a> --model <m>',
+  '       eight76 resume <executionId> [--print]',
+  '       eight76 fleet status [--local] [--json]',
+]
 
 const REMOTE_DISPATCH_WAIT_MS = 15_000
 const REMOTE_POLL_DELAYS_MS = [25, 100, 250] as const
@@ -684,7 +712,8 @@ type ParsedDelegateArgs = {
   issue?: string
   parent?: string
   machine?: string
-  role?: ReturnType<typeof delegationRoleSchema.parse>
+  /** The agent type name; the API resolves it. */
+  type?: string
   grants?: string[]
   profile?: string
   harness?: string
@@ -707,7 +736,8 @@ type ParsedDelegateArgs = {
   timeoutMs: number
   inactivityRaw?: string
   confirmTimeoutMs: number
-  install: boolean
+  /** Install packages first (`--install`) or never (`--no-install`); else the setting decides. */
+  install?: boolean
   /** Include the fleet usage detail in the result; otherwise only a short warning. */
   usage: boolean
   json: boolean
@@ -735,7 +765,6 @@ function parseDelegateArgs(
         wait: false,
         timeoutMs: 600000,
         confirmTimeoutMs: DEFAULT_CONFIRM_TIMEOUT_MS,
-        install: false,
         usage: false,
         json,
         dryRun: false,
@@ -748,7 +777,7 @@ function parseDelegateArgs(
   let issue: string | undefined
   let parent: string | undefined
   let machine: string | undefined
-  let role: ParsedDelegateArgs['role']
+  let type: string | undefined
   let grants: string[] | undefined
   let profile: string | undefined
   let harness: string | undefined
@@ -771,7 +800,8 @@ function parseDelegateArgs(
   let timeoutMs = 600000
   let inactivityRaw: string | undefined
   let confirmTimeoutMs = DEFAULT_CONFIRM_TIMEOUT_MS
-  let install = false
+  let noConfirm = false
+  let install: boolean | undefined
   let withUsage = false
   let dryRun = false
 
@@ -827,11 +857,11 @@ function parseDelegateArgs(
         i++
         break
       }
-      case '--role': {
+      case '--type': {
         const value = takeValue(i)
-        const parsedRole = delegationRoleSchema.safeParse(value)
-        if (!value || !parsedRole.success) return fail('Invalid --role.')
-        role = parsedRole.data
+        const parsedType = agentTypeNameSchema.safeParse(value)
+        if (!value || !parsedType.success) return fail('Invalid --type.')
+        type = parsedType.data
         i++
         break
       }
@@ -966,12 +996,8 @@ function parseDelegateArgs(
         break
       }
       case '--confirm-timeout': {
-        const value = takeValue(i)
-        const parsed = value ? parseWaitDurationMs(value) : null
-        if (!value || parsed === null)
-          return fail(
-            '--confirm-timeout needs a duration such as 30s or 2m, or 0 to turn the check off.'
-          )
+        const parsed = parseConfirmTimeout(takeValue(i))
+        if (parsed === null) return fail(CONFIRM_TIMEOUT_USAGE)
         confirmTimeoutMs = parsed
         i++
         break
@@ -1002,6 +1028,9 @@ function parseDelegateArgs(
         i++
         break
       }
+      case '--no-confirm':
+        noConfirm = true
+        break
       case '--allow-open-decisions':
         allowOpenDecisions = true
         break
@@ -1013,6 +1042,9 @@ function parseDelegateArgs(
         break
       case '--install':
         install = true
+        break
+      case '--no-install':
+        install = false
         break
       case '--json':
         break
@@ -1042,7 +1074,7 @@ function parseDelegateArgs(
       issue,
       parent,
       machine,
-      role,
+      type,
       grants,
       profile,
       harness,
@@ -1064,8 +1096,8 @@ function parseDelegateArgs(
       maxWaitMs,
       timeoutMs,
       inactivityRaw,
-      confirmTimeoutMs,
-      install,
+      confirmTimeoutMs: noConfirm ? 0 : confirmTimeoutMs,
+      ...(install !== undefined ? { install } : {}),
       usage: withUsage,
       json,
       dryRun,
@@ -1323,6 +1355,8 @@ async function commandRecipeInner(
     )
     return 0
   }
+  // Ends the execution once one exists, whatever refuses the launch after it.
+  let endRefused: ((detail: string) => Promise<void>) | null = null
   try {
     if (options.access === 'standard')
       throw new DelegationRejectedError(
@@ -1372,28 +1406,70 @@ async function commandRecipeInner(
     const model = resolved?.omitModelFlag
       ? undefined
       : (resolved?.id ?? requestedModel)
-    const parentExecutionId =
-      options.parent ?? (await resolveCallingExecutionId(env.homeDir))
-    if (!parentExecutionId)
-      throw new DelegationRejectedError(
-        'invalid-credentials',
-        'Start a Projects session before requesting a recipe.'
-      )
-    const authority = await resolveLaunchCapabilities(
-      api,
-      parentExecutionId,
-      options.role === 'orchestrator',
-      options.grants
+    // The calling session; a conversation that names itself but has no
+    // record yet gets its own.
+    const recipeCaller = async (): Promise<string | null> => {
+      const known = await resolveCallingExecutionId(env.homeDir)
+      if (known) return known
+      const opened = await startCallingSession(api, {
+        brief: options.brief,
+        issue: options.issue,
+        cwd: options.cwd,
+        title: options.task ?? 'Orchestrator',
+      })
+      if ('outage' in opened)
+        throw new DelegationRejectedError('invalid-config', opened.outage)
+      return opened.executionId
+    }
+    const recipeType = await requestedAgentType(
+      api.projects,
+      api.organizationId,
+      options.type
     )
+    if (!recipeType.ok)
+      throw new DelegationRejectedError('invalid-config', recipeType.error)
+    const placement = await placeLaunch({
+      type: recipeType.type,
+      parent: options.parent,
+      callerId: options.parent ? null : await recipeCaller(),
+      brief: options.brief,
+      issue: options.issue,
+      issueOrchestrators: () =>
+        findIssueOrchestrators(api, options, projectsRequestDeadline()),
+    })
+    if (placement.kind === 'refused' || placement.kind === 'outage')
+      throw new DelegationRejectedError('invalid-config', placement.message)
+    const independent = placement.kind === 'independent'
+    // For an orchestrator this is only who launched it, and there may be nobody.
+    const callerId =
+      placement.kind === 'independent'
+        ? placement.launchedBy
+        : placement.parentExecutionId
+    // An independent launch takes none of the caller's ceiling; the API
+    // refuses it to a delegated worker token.
+    const authority =
+      callerId && !independent
+        ? await resolveLaunchCapabilities(
+            api,
+            callerId,
+            recipeType.type.authority === 'orchestrator',
+            options.grants
+          )
+        : {}
     if (authority.error)
       throw new DelegationRejectedError('unauthorized', authority.error)
     const created = await api.projects.delivery.delegations.create(
       api.organizationId,
       {
-        parentExecutionId: authority.parentExecutionId ?? parentExecutionId,
-        briefId: options.brief,
-        task: options.task,
-        role: options.role,
+        ...(callerId
+          ? { parentExecutionId: authority.parentExecutionId ?? callerId }
+          : {}),
+        ...(independent ? { independent: true } : {}),
+        // With a Brief, the task text is this launch's own instructions.
+        ...(options.brief
+          ? { briefId: options.brief, continuationNote: options.task }
+          : { task: options.task }),
+        ...(options.type ? { role: options.type } : {}),
         issue: options.issue,
         target: {
           harness:
@@ -1421,6 +1497,8 @@ async function commandRecipeInner(
       )
         ? new DelegationRejectedError('unauthorized', created.error.message)
         : new Error(created.error.message)
+    endRefused = (detail) =>
+      markLaunchFailed(api, created.data.executionId, null, detail)
     const recipe = await buildLaunchRecipe({
       api,
       executionId: created.data.executionId,
@@ -1432,7 +1510,10 @@ async function commandRecipeInner(
       maxRuntimeMs: options.maxRuntimeMs,
       grants: options.grants,
       capabilities: authority.capabilities,
+      ...(options.install !== undefined ? { install: options.install } : {}),
     }).catch(async (error: unknown) => {
+      // Recorded here with its class; the outer catch must not write it again.
+      endRefused = null
       const detail = error instanceof Error ? error.message : String(error)
       await api.projects.delivery.delegation
         .runtimeUpdate(api.organizationId, created.data.executionId, {
@@ -1449,13 +1530,34 @@ async function commandRecipeInner(
       !recipe.warnings.includes(selectedProfile.warning)
     )
       recipe.warnings.push(selectedProfile.warning)
+    // What the launch says about where it sits, beside the recipe's own warnings.
+    const notes =
+      placement.kind === 'parent' && placement.source === 'issue-orchestrator'
+        ? [
+            `No calling session was found; this launch runs under ${placement.parentExecutionId}, the live orchestrator on its Issue.`,
+          ]
+        : []
+    const launchedBy =
+      independent && callerId ? { launchedBy: { id: callerId } } : {}
     if (!launch) {
-      out.log(JSON.stringify({ ...recipe, state: 'prepared' }, null, 2))
+      out.log(
+        JSON.stringify(
+          {
+            ...recipe,
+            warnings: [...notes, ...recipe.warnings],
+            ...launchedBy,
+            state: 'prepared',
+          },
+          null,
+          2
+        )
+      )
       return 0
     }
     const { unlink } = await import('node:fs/promises')
     const refuse = async (message: string) => {
       await unlink(recipe.envFile).catch(() => undefined)
+      await discardWorkerPrompt(recipe.command)
       await api.projects.delivery.delegation
         .runtimeUpdate(api.organizationId, recipe.executionId, {
           runtimeStatus: 'startup_failed',
@@ -1481,9 +1583,56 @@ async function commandRecipeInner(
           envFile: recipe.envFile,
           after: recipe.after,
         })
+        const check = await checkLaunch({
+          api,
+          executionId: recipe.executionId,
+          local: true,
+          timeoutMs: options.confirmTimeoutMs,
+        })
+        if (check.status === 'failed') {
+          out.log(
+            JSON.stringify(
+              {
+                ok: false,
+                executionId: recipe.executionId,
+                state: 'refused',
+                error: check.reason,
+              },
+              null,
+              2
+            )
+          )
+          emitCliError(out, check.reason)
+          return 1
+        }
+        if (check.status === 'unconfirmed')
+          recipe.warnings.push(
+            unconfirmedWarning(recipe.executionId, check.waitedMs)
+          )
+        const result = delegateLaunchResult(recipe, started, options.usage)
+        const warnings = [...notes, ...result.warnings]
+        if (options.wait)
+          return commandWait(
+            env,
+            out,
+            [
+              recipe.executionId,
+              '--timeout',
+              String(options.timeoutMs),
+              ...(options.inactivityRaw !== undefined
+                ? ['--inactivity-timeout', options.inactivityRaw]
+                : []),
+              ...(options.json ? ['--json'] : []),
+            ],
+            { warnings }
+          )
         out.log(
           JSON.stringify(
-            delegateLaunchResult(recipe, started, options.usage),
+            {
+              ...result,
+              warnings,
+              ...launchedBy,
+            },
             null,
             2
           )
@@ -1498,6 +1647,7 @@ async function commandRecipeInner(
       }
     }
   } catch (error) {
+    await endRefused?.(error instanceof Error ? error.message : String(error))
     const { RexLaunchError } = await import('./runtimes/rex-runner.js')
     const { LaunchRecipeError } = await import('./daemon/launch-recipe.js')
     if (error instanceof RexLaunchError)
@@ -1558,7 +1708,7 @@ async function commandDelegateInner(
     issue,
     parent,
     machine: requestedMachine,
-    role,
+    type,
     grants,
     account = preset?.account,
     model: requestedModel = preset?.model,
@@ -1599,6 +1749,11 @@ async function commandDelegateInner(
       1
     )
   }
+  const launchType = await withPhaseDeadline('reading agent types', () =>
+    requestedAgentType(api.projects, api.organizationId, type)
+  )
+  if (!launchType.ok) return failDelegate(out, json, launchType.error, 2)
+  const orchestratorType = launchType.type.authority === 'orchestrator'
 
   // Warnings about the launch and where the parent came from; both reach the output.
   const launchNotes: string[] = []
@@ -1618,6 +1773,8 @@ async function commandDelegateInner(
   if (resolvedModel.note) launchNotes.push(resolvedModel.note)
   let parentSource: DelegateParentSource = 'environment'
   let parentExecutionId: string | null = null
+  // Decided by the type once the caller is known (D02).
+  let independent = false
   if (parent) {
     const flagged = await readSessionState(
       api.projects.agentSessions,
@@ -1673,10 +1830,11 @@ async function commandDelegateInner(
       : undefined
 
   const buildRequest = (target: typeof rawTarget) => ({
-    task,
-    briefId: brief,
+    // With a Brief, the task text is this launch's own instructions.
+    ...(brief ? { briefId: brief, continuationNote: task } : { task }),
     ...(issue ? { issue } : {}),
-    role,
+    ...(independent ? { independent: true } : {}),
+    ...(type ? { role: type } : {}),
     target,
     scopePaths: scopePaths.length ? scopePaths : undefined,
     forbiddenPaths: forbiddenPaths.length ? forbiddenPaths : undefined,
@@ -1693,11 +1851,7 @@ async function commandDelegateInner(
         1
       )
     }
-    if (
-      grants ||
-      role === 'orchestrator' ||
-      process.env.PROJECTS_DELEGATION_TOKEN
-    ) {
+    if (grants || orchestratorType || process.env.PROJECTS_DELEGATION_TOKEN) {
       return failDelegate(
         out,
         json,
@@ -1714,7 +1868,7 @@ async function commandDelegateInner(
       ...(access ? { access } : {}),
       request: buildRequest(target),
       json,
-      install,
+      ...(install !== undefined ? { install } : {}),
       worktree,
       worktreeSetup,
       maxRuntimeMs,
@@ -1747,8 +1901,9 @@ async function commandDelegateInner(
       }
     }
   }
+  // A conversation that names itself but has no record yet gets its own.
   if (!parentExecutionId && !dryRun) {
-    const started = await withPhaseDeadline('starting a calling session', () =>
+    const started = await withPhaseDeadline('opening the calling session', () =>
       startCallingSession(api, {
         brief,
         issue,
@@ -1757,33 +1912,55 @@ async function commandDelegateInner(
       })
     )
     if ('outage' in started) return offline(started.outage, localTarget)
-    if (!started.executionId) {
-      return failDelegate(
-        out,
-        json,
-        'No calling session could be started: pass --issue <key> or --brief <id>, or --parent <executionId>.',
-        2
+    if (started.executionId) {
+      parentExecutionId = started.executionId
+      parentSource = 'started'
+      launchNotes.push(
+        `Bound this launch to your session ${parentExecutionId}.`
       )
     }
-    parentExecutionId = started.executionId
-    parentSource = 'started'
   }
-  if (parentSource === 'started')
+  const placement = await withPhaseDeadline('placing the launch', () =>
+    placeLaunch({
+      type: launchType.type,
+      parent,
+      callerId: parent ? null : parentExecutionId,
+      brief,
+      issue,
+      issueOrchestrators: () =>
+        findIssueOrchestrators(
+          api,
+          { brief, issue },
+          projectsRequestDeadline()
+        ),
+    })
+  )
+  if (placement.kind === 'outage')
+    return offline(placement.message, localTarget)
+  if (placement.kind === 'refused') {
+    if (!dryRun) return failDelegate(out, json, placement.message, 2)
+    launchNotes.push(placement.message)
+    parentExecutionId = null
+  } else if (placement.kind === 'independent') {
+    independent = true
+    // The API records the launcher; the launch has no parent.
+    parentExecutionId = placement.launchedBy
+  } else if (placement.source === 'issue-orchestrator') {
+    parentExecutionId = placement.parentExecutionId
+    parentSource = 'issue-orchestrator'
     launchNotes.push(
-      `No calling session; started ${parentExecutionId} for this launch.`
+      `No calling session was found; this launch runs under ${parentExecutionId}, the live orchestrator on its Issue.`
     )
+  }
   let authority: Awaited<ReturnType<typeof resolveLaunchCapabilities>> = {}
-  if (parentExecutionId) {
+  // An independent launch takes none of the caller's ceiling; the API refuses
+  // it to a delegated worker token.
+  if (parentExecutionId && !independent) {
     const claimedParent = parentExecutionId
     authority = await withPhaseDeadline(
       'verifying the launcher credential',
       () =>
-        resolveLaunchCapabilities(
-          api,
-          claimedParent,
-          role === 'orchestrator',
-          grants
-        )
+        resolveLaunchCapabilities(api, claimedParent, orchestratorType, grants)
     )
     if (authority.error) {
       return failDelegate(out, json, authority.error, 1)
@@ -1796,6 +1973,16 @@ async function commandDelegateInner(
       parentSource = 'environment'
     }
   }
+
+  // What the launch nests under. An independent launch nests under nothing:
+  // the session found above is only who launched it.
+  const lineageId = independent ? undefined : (parentExecutionId ?? undefined)
+  const launcherJson = () =>
+    !parentExecutionId
+      ? {}
+      : independent
+        ? { launchedBy: { id: parentExecutionId } }
+        : { parent: { id: parentExecutionId, source: parentSource } }
 
   let fleetCache: FleetStatus | null | undefined
   let fleetFailureReason: string | null = null
@@ -1838,7 +2025,11 @@ async function commandDelegateInner(
     }
   }
   const parentLine = () =>
-    parentExecutionId ? `Parent: ${parentExecutionId} (${parentSource}).` : null
+    !parentExecutionId
+      ? null
+      : independent
+        ? `Launched by ${parentExecutionId}.`
+        : `Parent: ${parentExecutionId} (${parentSource}).`
   const lowQuotaNote = lowQuotaWarning
   const readQuota = async () => {
     const fleet = await readFleet()
@@ -1949,7 +2140,7 @@ async function commandDelegateInner(
             .call(
               'admission.preview',
               {
-                parentExecutionId: parentExecutionId ?? undefined,
+                parentExecutionId: lineageId,
                 after: after.length ? after : undefined,
                 minMemoryMb: DEFAULT_MIN_MEMORY_MB,
               },
@@ -1964,7 +2155,7 @@ async function commandDelegateInner(
         if (targetMachine.machine) {
           admission = evaluateMachineAdmission(targetMachine.machine, board, {
             requiredMb: DEFAULT_MIN_MEMORY_MB,
-            parentExecutionId,
+            parentExecutionId: lineageId ?? null,
             after,
           })
         } else {
@@ -2007,7 +2198,7 @@ async function commandDelegateInner(
     } else if (targetMachine.machine) {
       admission = evaluateMachineAdmission(targetMachine.machine, board, {
         requiredMb: DEFAULT_MIN_MEMORY_MB,
-        parentExecutionId,
+        parentExecutionId: lineageId ?? null,
         after,
       })
     } else {
@@ -2025,7 +2216,7 @@ async function commandDelegateInner(
         ? suggestMachinesWithRoom(fleet, board, {
             excludeMachineId: targetMachine.id,
             excludeMachineLabel: targetMachine.label,
-            parentExecutionId,
+            parentExecutionId: lineageId ?? null,
           })
         : []
     const finalAdmission: LaunchAdmission = {
@@ -2083,9 +2274,7 @@ async function commandDelegateInner(
                 : {}),
             },
             admission: finalAdmission,
-            ...(parentExecutionId
-              ? { parent: { id: parentExecutionId, source: parentSource } }
-              : {}),
+            ...launcherJson(),
             ...(dryWarnings.length ? { warnings: dryWarnings } : {}),
             summary,
           },
@@ -2097,9 +2286,6 @@ async function commandDelegateInner(
       out.log(summary)
     }
     return 0
-  }
-  if (!parentExecutionId) {
-    return failDelegate(out, json, 'No calling session could be resolved.', 2)
   }
 
   const connectDaemon = () =>
@@ -2132,7 +2318,7 @@ async function commandDelegateInner(
     api.organizationId,
     {
       ...request,
-      parentExecutionId,
+      ...(parentExecutionId ? { parentExecutionId } : {}),
       clientRequestId: id,
       ...(join ? { join: true } : {}),
       ...claim,
@@ -2201,7 +2387,7 @@ async function commandDelegateInner(
         executionId: created.executionId,
         ...(created.runId ? { runId: created.runId } : {}),
         cwd,
-        ...(install ? { install: true } : {}),
+        ...(install !== undefined ? { install } : {}),
         ...(worktree ? { worktree: true } : {}),
         ...(worktreeSetup ? { worktreeSetup } : {}),
         ...(maxRuntimeMs ? { maxRuntimeMs } : {}),
@@ -2209,7 +2395,9 @@ async function commandDelegateInner(
         ...(authority.capabilities
           ? { capabilities: authority.capabilities }
           : {}),
-        requestedByExecutionId: parentExecutionId,
+        ...(parentExecutionId
+          ? { requestedByExecutionId: parentExecutionId }
+          : {}),
       },
       projectsRequestDeadline()
     )
@@ -2257,7 +2445,7 @@ async function commandDelegateInner(
     if (notAccepted) {
       await api.projects.delivery.delegation
         .runtimeUpdate(api.organizationId, created.executionId, {
-          parentExecutionId,
+          parentExecutionId: lineageId,
           runtimeStatus: 'startup_failed',
           endReason: 'command-not-accepted',
           endDetail: notAccepted.slice(0, 300),
@@ -2314,7 +2502,7 @@ async function commandDelegateInner(
         if (cmd.status !== 'cancelled')
           await api.projects.delivery.delegation
             .runtimeUpdate(api.organizationId, created.executionId, {
-              parentExecutionId,
+              parentExecutionId: lineageId,
               runtimeStatus: 'startup_failed',
               endReason: 'startup-failed',
               endDetail: detail.slice(0, 300),
@@ -2331,7 +2519,7 @@ async function commandDelegateInner(
       const predicted = targetMachine.machine
         ? evaluateMachineAdmission(targetMachine.machine, await readBoard(), {
             requiredMb: DEFAULT_MIN_MEMORY_MB,
-            parentExecutionId,
+            parentExecutionId: lineageId ?? null,
             after,
           })
         : undefined
@@ -2382,7 +2570,13 @@ async function commandDelegateInner(
           1
         )
       }
-      if (grants || role === 'orchestrator' || authority.capabilities) {
+      // An independent launch is an orchestrator, so it stops here too.
+      if (
+        grants ||
+        orchestratorType ||
+        authority.capabilities ||
+        !parentExecutionId
+      ) {
         return failDelegate(
           out,
           json,
@@ -2402,6 +2596,9 @@ async function commandDelegateInner(
           forbiddenPaths: briefRecord?.forbiddenPaths ?? forbiddenPaths,
         },
         cwd,
+        type: launchType.named
+          ? launchType.type
+          : builtInAgentType(agentTypeForBriefKind(briefRecord?.kind)),
         parentExecutionId,
         taskId: created.taskId,
         target,
@@ -2629,13 +2826,13 @@ async function commandDelegateInner(
     const suggested = suggestMachinesWithRoom(fleet, board, {
       excludeMachineId: targetMachine.id,
       excludeMachineLabel: targetMachine.label,
-      parentExecutionId,
+      parentExecutionId: lineageId ?? null,
     })
     const fallbackNumbers =
       !startResult.admission?.numbers && targetMachine.machine
         ? evaluateMachineAdmission(targetMachine.machine, board, {
             requiredMb: DEFAULT_MIN_MEMORY_MB,
-            parentExecutionId,
+            parentExecutionId: lineageId ?? null,
             after,
           }).numbers
         : undefined
@@ -2788,6 +2985,9 @@ async function commandDelegateInner(
       remoteDaemonHolds.length > 0
         ? `${remoteDaemonHolds.map((hold) => hold.line).join('\n')}\n${queuedLine}`
         : queuedLine
+  } else if (confirmation.status === 'finished') {
+    status = 'running'
+    baseSummary = `Worker ${created.executionId} already ran and filed its report. ${waitHint}`
   } else if (confirmation.status === 'running') {
     status = 'running'
     baseSummary = `Running ${route} on ${confirmation.machine ?? targetMachine.label}, execution ${created.executionId}. ${waitHint}`
@@ -2827,7 +3027,7 @@ async function commandDelegateInner(
             ? { pid: confirmation.pid, confirmedAt: confirmation.confirmedAt }
             : {}),
           waitCommand,
-          parent: { id: parentExecutionId, source: parentSource },
+          ...launcherJson(),
           route: routeName,
           machine: {
             id: targetMachine.id,
@@ -2849,7 +3049,8 @@ async function commandDelegateInner(
     )
   } else {
     out.log(summary)
-    out.log(parentLine()!)
+    const launched = parentLine()
+    if (launched) out.log(launched)
     for (const warning of allWarnings) out.log(warning)
     out.log(quota.text)
   }
@@ -2880,6 +3081,16 @@ export async function runCli(
     out.log(`${name}@${version} (commit ${commit})`)
     return 0
   }
+  // Answered here for every command, before it needs credentials or a daemon.
+  if (helpRequested(argv)) {
+    const lines: string[] = []
+    usage({ log: (line) => lines.push(line) })
+    const help = commandUsage(argv, lines)
+    if (help) {
+      for (const line of help) out.log(line)
+      return 0
+    }
+  }
   const sync = (parentOverride?: { id: string; executionId: string }) =>
     syncOfflineExecutions(
       env.homeDir,
@@ -2892,6 +3103,10 @@ export async function runCli(
       )
       return false
     })
+  if (group === 'check') {
+    const { commandCheck } = await import('./check.js')
+    return commandCheck(argv.slice(1), out)
+  }
   if (group === 'offline') {
     const parent = flagValue(rest, '--parent')
     const id = rest[0]
@@ -2985,6 +3200,14 @@ export async function runCli(
         ? commandChildren(env, out, args)
         : commandCancel(env, out, args)
   }
+  if (group === 'live') {
+    const { commandLive } = await import('./live-command.js')
+    return commandLive(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined)
+    )
+  }
   if (group === 'reparent')
     return commandReparent(
       env,
@@ -3048,6 +3271,14 @@ export async function runCli(
       env,
       out,
       [command, ...rest].filter((a): a is string => a !== undefined)
+    )
+  }
+  if (group === 'runs') {
+    const { commandRuns } = await import('./runs-command.js')
+    return commandRuns(
+      env,
+      out,
+      [command, ...rest].filter((v): v is string => typeof v === 'string')
     )
   }
   if (group === 'executions') {

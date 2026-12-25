@@ -2,6 +2,9 @@ import type { AgentEndReason } from '@876/projects/agent-end-reason'
 
 import type { ExitClassification } from './classify.js'
 
+/** A worker that ends this soon after its start, without a report, never started. */
+export const LAUNCH_SETTLE_MS = 15_000
+
 /** The end reasons an orchestrator sees. They group the stored reasons. */
 export type WorkerEndReason =
   | 'completed'

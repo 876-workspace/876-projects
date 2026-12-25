@@ -9,6 +9,7 @@ import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as behaviour from '../behaviour/index.js'
 import * as issues from '../issues/index.js'
+import { reconcileAgentNotifications } from './delivery.agent-notifications.js'
 import * as repository from './delivery.repository.js'
 import {
   docsAssessmentWarning,
@@ -19,6 +20,8 @@ import {
 } from './delivery.completion.js'
 import {
   canTransitionRun,
+  completionRefusal,
+  completionSteps,
   isTerminalRunStatus,
   runLifecycleCapabilities,
 } from './delivery.lifecycle.js'
@@ -46,7 +49,9 @@ export async function completeRun(
   transaction?: Prisma.TransactionClient,
   // Server-side completion (e.g. run.finalize after a merged PR) with no human
   // or execution actor: recorded as actorType system, never as a user.
-  systemActor = false
+  systemActor = false,
+  /** A session off this Run that closed it; recorded as who did. */
+  closedByExecutionId: string | null = null
 ): Promise<ServiceResult<SerializedRun>> {
   if (body.result === 'interrupted' && !humanUserId && !systemInterruption)
     return {
@@ -168,15 +173,27 @@ export async function completeRun(
           }
       } else if (systemInterruption)
         return { data: null, error: getError('projects/invalid-request') }
+      // A successful completion of a ready or implementing Run enters
+      // verifying itself. Every check below judges the Run as verifying, and
+      // the steps are written only once all of them have passed.
+      const status = runStatusSchema.parse(store.run.status)
+      const steps =
+        (body.result ?? 'completed') === 'completed'
+          ? completionSteps(status)
+          : []
+      const reached = steps.at(-1) ?? status
       if (
         (body.result ?? 'completed') === 'completed' &&
-        !canTransitionRun(runStatusSchema.parse(store.run.status), 'completed')
+        !canTransitionRun(reached, 'completed')
       )
         return {
           data: null,
-          error: getError('projects/invalid-run-transition'),
+          error: getError('projects/invalid-run-transition', {
+            description: completionRefusal(status),
+          }),
         }
       const completionState = await store.state('tracking')
+      completionState.run.status = reached
       if (body.cancelChildren && body.result === 'completed')
         return {
           data: null,
@@ -309,10 +326,14 @@ export async function completeRun(
         body.result ?? 'completed',
         finalizerId
       )
-      const effectiveBlockers =
-        body.result === 'interrupted'
-          ? blockers.filter((blocker) => blocker.kind !== 'executions')
-          : blockers
+      const openBriefs = body.openBriefsReason
+        ? blockers.find((blocker) => blocker.kind === 'briefs')
+        : undefined
+      const effectiveBlockers = blockers.filter(
+        (blocker) =>
+          blocker !== openBriefs &&
+          !(body.result === 'interrupted' && blocker.kind === 'executions')
+      )
       if (effectiveBlockers.length)
         return {
           data: null,
@@ -322,25 +343,27 @@ export async function completeRun(
               resolve:
                 blocker.kind === 'tasks'
                   ? 'Provide final taskResolutions or use a non-success result.'
-                  : blocker.kind === 'executions'
-                    ? 'Finish child Executions before finalizing the shared Run.'
-                    : blocker.kind === 'checks'
-                      ? 'Record a passing result or provide a permitted waiver.'
-                      : blocker.kind === 'criteria'
-                        ? 'Pass or explicitly waive required acceptance criteria.'
-                        : blocker.kind === 'run-transition'
-                          ? 'Enter verifying before claiming successful completion.'
-                          : blocker.kind === 'docs-gate-contracts'
-                            ? DOCS_MESSAGES.contractBlocker.replace(
-                                '{n}',
-                                String(blocker.ids.length)
-                              )
-                            : blocker.kind === 'docs-gate-all'
-                              ? DOCS_MESSAGES.gateAll.replace(
+                  : blocker.kind === 'briefs'
+                    ? 'Finish these Briefs, or give openBriefsReason to complete the Run without them.'
+                    : blocker.kind === 'executions'
+                      ? 'Finish child Executions before finalizing the shared Run.'
+                      : blocker.kind === 'checks'
+                        ? 'Record a passing result or provide a permitted waiver.'
+                        : blocker.kind === 'criteria'
+                          ? 'Pass or explicitly waive required acceptance criteria.'
+                          : blocker.kind === 'run-transition'
+                            ? 'Enter verifying before claiming successful completion.'
+                            : blocker.kind === 'docs-gate-contracts'
+                              ? DOCS_MESSAGES.contractBlocker.replace(
                                   '{n}',
                                   String(blocker.ids.length)
                                 )
-                              : 'Resolve the semantic requirement or record a non-success result.',
+                              : blocker.kind === 'docs-gate-all'
+                                ? DOCS_MESSAGES.gateAll.replace(
+                                    '{n}',
+                                    String(blocker.ids.length)
+                                  )
+                                : 'Resolve the semantic requirement or record a non-success result.',
             })),
           }),
         }
@@ -429,10 +452,14 @@ export async function completeRun(
         }
       }
       const row = await store.complete(now(), {
+        steps,
         result: body.result ?? undefined,
-        completionSummary: body.completionSummary ?? undefined,
+        completionSummary: openBriefs
+          ? `${body.completionSummary}\n\nCompleted with unfinished Briefs (${openBriefs.ids.join(', ')}): ${body.openBriefsReason}`
+          : (body.completionSummary ?? undefined),
         finalizingExecutionId: finalizerId,
         requestedFinalizerId: body.finalizingExecutionId ?? null,
+        closedByExecutionId,
         humanUserId,
         taskResolutions: [...taskResolutions.values()],
         waivers: body.waivers,
@@ -504,11 +531,11 @@ export async function completeRun(
             delegatedProjectId: null,
             organizationId,
           }
-        : body.finalizingExecutionId
+        : (body.finalizingExecutionId ?? closedByExecutionId)
           ? {
               kind: 'agent' as const,
               userId: null,
-              executionId: body.finalizingExecutionId,
+              executionId: body.finalizingExecutionId ?? closedByExecutionId,
               delegatedProjectId: result.data.projectId,
               organizationId,
             }
@@ -552,6 +579,19 @@ export async function completeRun(
         skipIssueTransition: true,
         cascadeGoal: result.data.finalization?.issueLifecycle === 'completed',
       })
+      await reconcileAgentNotifications(resolved.data.id, result.data.id)
+    }
+    // This completion closed the Issue, which other Runs may also name.
+    if (
+      !transaction &&
+      result.data.finalization &&
+      !result.data.finalization.idempotentReplay &&
+      result.data.finalization.previousIssueState !==
+        result.data.finalization.finalIssueState
+    ) {
+      const { closeRunsForIssuesSafely } =
+        await import('./delivery.run-auto-close.js')
+      await closeRunsForIssuesSafely(organizationId, [result.data.issueId])
     }
   }
   return (
@@ -625,6 +665,14 @@ export async function retryIssueLifecycle(
     await cascadeGoalStatusForIssueSafely(tenant.data.id, run.issueId, {
       organizationId,
     })
+    const { settleHandoffsSafely } = await import('../work-handoffs/index.js')
+    await settleHandoffsSafely({
+      tenantId: tenant.data.id,
+      issueIds: [run.issueId],
+    })
+    const { closeRunsForIssuesSafely } =
+      await import('./delivery.run-auto-close.js')
+    await closeRunsForIssuesSafely(organizationId, [run.issueId])
   }
   return result ?? { data: null, error: getError('projects/run-not-found') }
 }

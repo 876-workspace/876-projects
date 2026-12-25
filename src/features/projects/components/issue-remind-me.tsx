@@ -8,7 +8,7 @@ import {
   reminderQuickTime,
   type ReminderQuickOption,
 } from '@/features/projects/reminder-quick-times'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 
 export function IssueRemindMe({
   issueId,
@@ -79,17 +79,20 @@ export function IssueRemindMe({
       </summary>
       <div className="bg-raised border-line absolute right-0 z-30 mt-1 w-56 space-y-1 rounded-xl border p-2 shadow-lg">
         {options.map((option) => (
-          <button
+          <ActionButton
+            variant={null}
+            size={null}
+            busy={busy}
             key={option.key}
             type="button"
-            disabled={busy}
+
             onClick={() =>
               void create(reminderQuickTime(option.key, new Date()))
             }
             className="text-fg hover:bg-filled block w-full rounded-lg px-2 py-1.5 text-left text-xs"
           >
             {option.label}
-          </button>
+          </ActionButton>
         ))}
         <label
           className="text-fg-muted block px-2 pt-1 text-xs"
@@ -105,25 +108,29 @@ export function IssueRemindMe({
           onChange={(event) => setCustom(event.target.value)}
           className="border-line w-full rounded-lg border p-1 text-xs"
         />
-        <Button
+        <ActionButton
           type="button"
           size="sm"
-          disabled={busy || !custom}
+          busy={busy}
+          disabled={!custom}
           onClick={() =>
             void create(Math.floor(new Date(custom).getTime() / 1000))
           }
         >
           Set reminder
-        </Button>
+        </ActionButton>
         {items.length > 0 ? (
-          <button
+          <ActionButton
+            variant={null}
+            size={null}
+            busy={busy}
             type="button"
-            disabled={busy}
+
             onClick={() => void remove()}
             className="text-bad block w-full px-2 py-1.5 text-left text-xs"
           >
             Remove reminder
-          </button>
+          </ActionButton>
         ) : null}
         {error ? (
           <p role="alert" className="text-bad px-2 text-xs">

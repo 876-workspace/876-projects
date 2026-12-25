@@ -32,8 +32,10 @@ const SIZE_LABELS: Record<InsightSize, string> = {
   wide: 'Wide',
 }
 
+type TileMenuSpec = Pick<InsightSpec, 'name' | 'scopes' | 'sizes' | 'periods'>
+
 /** Every scope the insight accepts, as the choices of one radio group. */
-function scopeChoices(spec: InsightSpec, options: ScopeOptions) {
+function scopeChoices(spec: TileMenuSpec, options: ScopeOptions) {
   return spec.scopes.flatMap<{ scope: DashboardScope; label: string }>(
     (type) =>
       type === 'user' || type === 'organization'
@@ -58,7 +60,7 @@ export function TileMenu({
   onRemove,
 }: {
   tile: DashboardTile
-  spec: InsightSpec
+  spec: TileMenuSpec
   options: ScopeOptions
   first: boolean
   last: boolean
@@ -101,29 +103,31 @@ export function TileMenu({
             </DropdownMenuRadioGroup>
           </DropdownMenuSubContent>
         </DropdownMenuSub>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>Scope</DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="max-h-80 overflow-y-auto">
-            <DropdownMenuRadioGroup
-              value={scopeKey(tile.scope)}
-              onValueChange={(value) => {
-                const choice = scopes.find(
-                  (entry) => scopeKey(entry.scope) === value
-                )
-                if (choice) onScope(choice.scope)
-              }}
-            >
-              {scopes.map((entry) => (
-                <DropdownMenuRadioItem
-                  key={scopeKey(entry.scope)}
-                  value={scopeKey(entry.scope)}
-                >
-                  {entry.label}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
+        {scopes.length > 1 ? (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>Scope</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="max-h-80 overflow-y-auto">
+              <DropdownMenuRadioGroup
+                value={scopeKey(tile.scope)}
+                onValueChange={(value) => {
+                  const choice = scopes.find(
+                    (entry) => scopeKey(entry.scope) === value
+                  )
+                  if (choice) onScope(choice.scope)
+                }}
+              >
+                {scopes.map((entry) => (
+                  <DropdownMenuRadioItem
+                    key={scopeKey(entry.scope)}
+                    value={scopeKey(entry.scope)}
+                  >
+                    {entry.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        ) : null}
         {spec.periods ? (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>Period</DropdownMenuSubTrigger>

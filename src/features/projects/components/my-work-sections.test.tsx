@@ -146,7 +146,7 @@ describe('MyWorkAssigned', () => {
     expect(screen.getByText('Showing 50 of 73')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'View all' })).toHaveAttribute(
       'href',
-      '/issues?view=mine'
+      '/issues?view=system%3Amine'
     )
   })
 

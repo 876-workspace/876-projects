@@ -25,6 +25,8 @@ import { NativeSelect } from '@/design-system/forms/native-select'
 import { Input } from '@/design-system/forms/input'
 import { Textarea } from '@/design-system/forms/textarea'
 import { Button } from '@/design-system/primitives/button'
+import { RecordSelect } from '@/features/pickers/record-select'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type Props =
   | { mode: 'create'; options: EventFormOptions; event?: never }
@@ -35,6 +37,7 @@ type Props =
  * with a link and attendees, not a second kind of thing to maintain.
  */
 export function EventForm(props: Props) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const editing = props.mode === 'edit'
   const event = editing ? props.event : null
@@ -173,6 +176,7 @@ export function EventForm(props: Props) {
       }
 
       setPending(false)
+      unsaved.markClean()
       router.push(`/calendar/events/${encodeURIComponent(props.event.id)}`)
       return
     }
@@ -199,15 +203,18 @@ export function EventForm(props: Props) {
     }
 
     setPending(false)
+    unsaved.markClean()
     router.push(`/calendar/events/${encodeURIComponent(created.data.id)}`)
   }
 
   return (
     <form
+      {...unsaved.formProps}
       onSubmit={onSubmit}
       className="max-w-3xl space-y-5"
       aria-label={editing ? 'Edit event' : 'New event'}
     >
+      {unsaved.prompt}
       {error ? (
         <Callout
           tone="negative"
@@ -235,24 +242,22 @@ export function EventForm(props: Props) {
           </NativeSelect>
         </FormRow>
         <FormRow label="Project" htmlFor="event-project" required>
-          <NativeSelect
+          <RecordSelect
+            kind="project"
             id="event-project"
+            disabled={editing}
             value={projectId}
-            onChange={(selectEvent) => {
-              setProjectId(selectEvent.target.value)
+            onValueChange={(next) => {
+              setProjectId(next)
               setGoalId('')
               setWorkItemId('')
             }}
-            disabled={editing}
-            className="w-full"
-          >
-            <option value="">Select a project</option>
-            {options.projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </NativeSelect>
+            options={options.projects.map((item) => ({
+              value: item.id,
+              name: item.name,
+            }))}
+            placeholder="Select a project"
+          />
         </FormRow>
       </div>
 
@@ -277,19 +282,16 @@ export function EventForm(props: Props) {
 
       <div className="grid gap-5 sm:grid-cols-2">
         <FormRow label="Goal" htmlFor="event-goal">
-          <NativeSelect
+          <RecordSelect
+            kind="goal"
             id="event-goal"
             value={goalId}
-            onChange={(selectEvent) => setGoalId(selectEvent.target.value)}
-            className="w-full"
-          >
-            <option value="">No goal</option>
-            {goals.map((goal) => (
-              <option key={goal.id} value={goal.id}>
-                {goal.name}
-              </option>
-            ))}
-          </NativeSelect>
+            onValueChange={(next) => setGoalId(next)}
+            options={goals.map((item) => ({ value: item.id, name: item.name }))}
+            placeholder="No goal"
+            clearLabel="No goal"
+            projectId={projectId || undefined}
+          />
         </FormRow>
         <FormRow label="Work item" htmlFor="event-work-item">
           <NativeSelect
@@ -395,21 +397,18 @@ export function EventForm(props: Props) {
 
         <div className="flex flex-wrap items-end gap-3">
           <FormRow label="Member" htmlFor="event-attendee">
-            <NativeSelect
+            <RecordSelect
+              kind="person"
               id="event-attendee"
               value={attendeeToAdd}
-              onChange={(selectEvent) =>
-                setAttendeeToAdd(selectEvent.target.value)
-              }
-              className="min-w-48"
-            >
-              <option value="">Select a member</option>
-              {selectableMembers.map((member) => (
-                <option key={member.userId} value={member.userId}>
-                  {member.name}
-                </option>
-              ))}
-            </NativeSelect>
+              onValueChange={(next) => setAttendeeToAdd(next)}
+              options={selectableMembers.map((item) => ({
+                value: item.userId,
+                name: item.name,
+              }))}
+              placeholder="Select a member"
+              offers={(id) => !attendeeIds.includes(id)}
+            />
           </FormRow>
           <Button
             type="button"
@@ -565,13 +564,17 @@ export function EventForm(props: Props) {
         <Button
           type="button"
           variant="secondary"
-          onClick={() => router.back()}
+          onClick={() => unsaved.requestLeave(() => router.back())}
           disabled={pending}
         >
           Cancel
         </Button>
-        <Button type="submit" disabled={!title.trim() || !startsAt || pending}>
-          {pending ? 'Saving…' : editing ? 'Save' : 'Add'}
+        <Button
+          type="submit"
+          loading={pending}
+          disabled={!title.trim() || !startsAt}
+        >
+          {editing ? 'Save' : 'Add'}
         </Button>
       </div>
     </form>

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ProjectDependenciesPanel } from './project-dependencies-panel'
+import { pickRecord } from '@/test/pick-record'
 
 describe('ProjectDependenciesPanel', () => {
   it('allows adding and removing dependencies when canEdit is true with 44px controls', async () => {
@@ -40,7 +41,7 @@ describe('ProjectDependenciesPanel', () => {
 
     const select = screen.getByLabelText('Depends on project')
     expect(select.className).toContain('min-h-11')
-    fireEvent.change(select, { target: { value: 'prj_infra' } })
+    await pickRecord('Depends on project', /Infrastructure/)
 
     const noteInput = screen.getByLabelText('Dependency note')
     expect(noteInput.className).toContain('min-h-11')

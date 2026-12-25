@@ -37,7 +37,7 @@ const GROUPS: MoreGroup[] = [
 ]
 
 describe('splitMoreGroups', () => {
-  it('moves Settings and Help under the divider and keeps the group order', () => {
+  it('moves Settings and Help to a card of their own and keeps the group order', () => {
     const { primary, secondary } = splitMoreGroups(GROUPS)
     expect(
       primary.map((group) => group.entries.map((item) => item.key))

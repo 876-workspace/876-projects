@@ -1,11 +1,9 @@
 import type { ReactNode } from 'react'
-import { PageTitle } from '@/design-system/layout/page'
 import type {
   CustomerDetailDto,
   CustomerProjectSummary,
 } from '@876/projects/customers'
 import {
-  customersOrgHref,
   engagementDetailHref,
   engagementsListHref,
   projectClientHref,
@@ -17,10 +15,10 @@ import {
   formatEngagementType,
   formatUnixDay,
 } from './constants.js'
+import { relatedRowsHref } from '@/lib/views/related-rows-href'
 import {
   CreateEngagementForm,
   CustomerLinkRoleBadge,
-  CustomersSubnav,
   DESTRUCTIVE_BUTTON_CLASS,
   EngagementStatusBadge,
   type FormAction,
@@ -29,6 +27,15 @@ import {
   ProjectSelectField,
   SECONDARY_BUTTON_CLASS,
 } from './shared.js'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export type CustomerDetailViewProps = {
   customer: CustomerDetailDto
@@ -59,26 +66,6 @@ export function CustomerDetailView({
 
   return (
     <div className="space-y-6" data-testid="customer-detail-view">
-      <CustomersSubnav active="customers" />
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-        <div>
-          <div className="text-muted-foreground text-xs">
-            <a
-              href={customersOrgHref()}
-              className="text-primary hover:underline"
-            >
-              Customers
-            </a>{' '}
-            / {customer.name}
-          </div>
-          <PageTitle className="mt-1">{customer.name}</PageTitle>
-        </div>
-        <span className="bg-muted inline-flex items-center rounded px-2.5 py-1 text-xs font-medium">
-          {customer.status}
-        </span>
-      </div>
-
       <dl className="grid gap-3 rounded border p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <dt className="text-muted-foreground text-xs">Organization name</dt>
@@ -125,22 +112,19 @@ export function CustomerDetailView({
           </p>
         ) : (
           <div className="overflow-x-auto rounded border">
-            <table
-              className="w-full text-left text-sm"
-              data-testid="customer-links-table"
-            >
-              <thead>
-                <tr className="text-muted-foreground border-b text-xs">
-                  <th className="px-3 py-2 font-medium">Project</th>
-                  <th className="px-3 py-2 font-medium">Role</th>
-                  <th className="px-3 py-2 font-medium">Linked</th>
-                  <th className="px-3 py-2 text-right font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table data-testid="customer-links-table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Project</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead>Linked</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {customer.projectLinks.map((link) => (
-                  <tr key={link.id} className="border-b last:border-b-0">
-                    <td className="px-3 py-2">
+                  <TableRow key={link.id}>
+                    <TableCell className="whitespace-normal">
                       <a
                         href={projectClientHref(link.projectId)}
                         className="text-primary font-medium hover:underline"
@@ -149,19 +133,19 @@ export function CustomerDetailView({
                           ? `${link.project.key} — ${link.project.name}`
                           : link.projectId}
                       </a>
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
                       <CustomerLinkRoleBadge
                         role={link.role}
                         isPrimary={link.isPrimary}
                       />
-                    </td>
-                    <td className="text-muted-foreground px-3 py-2 text-xs">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-xs whitespace-normal">
                       {formatUnixDay(link.createdAt)}
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
                       <div className="flex flex-wrap items-center justify-end gap-2">
-                        <form
+                        <GuardedForm
                           action={onUpdateLink}
                           data-testid={`update-customer-link-form-${link.id}`}
                           className="flex items-center gap-1.5"
@@ -198,7 +182,7 @@ export function CustomerDetailView({
                           >
                             Update
                           </button>
-                        </form>
+                        </GuardedForm>
                         <form
                           action={onUnlinkProject}
                           data-testid={`unlink-customer-link-form-${link.id}`}
@@ -217,15 +201,15 @@ export function CustomerDetailView({
                           </button>
                         </form>
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
 
-        <form
+        <GuardedForm
           action={onLinkProject}
           data-testid="link-customer-project-form"
           className="flex flex-wrap items-end gap-2 rounded border p-3"
@@ -234,6 +218,7 @@ export function CustomerDetailView({
             Project
             <ProjectSelectField
               projects={unlinkedProjects}
+              excluded={[...linkedProjectIds]}
               name="projectId"
               required
             />
@@ -262,7 +247,7 @@ export function CustomerDetailView({
           <button type="submit" className={PRIMARY_BUTTON_CLASS}>
             Link project
           </button>
-        </form>
+        </GuardedForm>
       </section>
 
       <section
@@ -277,7 +262,11 @@ export function CustomerDetailView({
             Engagements ({customer.engagements.length})
           </h3>
           <a
-            href={`${engagementsListHref()}?billingCustomerId=${encodeURIComponent(customer.id)}`}
+            href={relatedRowsHref(
+              engagementsListHref(),
+              'customer',
+              customer.id
+            )}
             className="text-primary text-xs hover:underline"
           >
             Filter in engagements list
@@ -293,50 +282,47 @@ export function CustomerDetailView({
           </p>
         ) : (
           <div className="overflow-x-auto rounded border">
-            <table
-              className="w-full text-left text-sm"
-              data-testid="customer-engagements-table"
-            >
-              <thead>
-                <tr className="text-muted-foreground border-b text-xs">
-                  <th className="px-3 py-2 font-medium">Engagement</th>
-                  <th className="px-3 py-2 font-medium">Type</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
-                  <th className="px-3 py-2 font-medium">Target</th>
-                  <th className="px-3 py-2 font-medium">Warranty</th>
-                  <th className="px-3 py-2 text-right font-medium">Projects</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table data-testid="customer-engagements-table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Engagement</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Target</TableHead>
+                  <TableHead>Warranty</TableHead>
+                  <TableHead className="text-right">Projects</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {customer.engagements.map((engagement) => (
-                  <tr key={engagement.id} className="border-b last:border-b-0">
-                    <td className="px-3 py-2">
+                  <TableRow key={engagement.id}>
+                    <TableCell className="whitespace-normal">
                       <a
                         href={engagementDetailHref(engagement.id)}
                         className="text-primary font-medium hover:underline"
                       >
                         {engagement.key} — {engagement.name}
                       </a>
-                    </td>
-                    <td className="text-muted-foreground px-3 py-2 text-xs">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-xs whitespace-normal">
                       {formatEngagementType(engagement.type)}
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
                       <EngagementStatusBadge status={engagement.status} />
-                    </td>
-                    <td className="text-muted-foreground px-3 py-2 text-xs">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-xs whitespace-normal">
                       {formatUnixDay(engagement.targetEndAt)}
-                    </td>
-                    <td className="text-muted-foreground px-3 py-2 text-xs">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-xs whitespace-normal">
                       {formatUnixDay(engagement.warrantyEndsAt)}
-                    </td>
-                    <td className="px-3 py-2 text-right">
+                    </TableCell>
+                    <TableCell className="text-right whitespace-normal">
                       {engagement.projects.length}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
 

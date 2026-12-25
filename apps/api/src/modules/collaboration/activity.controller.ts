@@ -1,3 +1,8 @@
+import {
+  readableTeamIdsFor,
+  recordNameAccess,
+  resolveProjectActor,
+} from '../software/project-access.js'
 import type { Request, Response } from 'express'
 
 import { sendProjectsResult } from '../../http/result.js'
@@ -12,7 +17,13 @@ export async function listProjectActivity(req: Request, res: Response) {
     await service.listProjectActivity(
       params.organizationId,
       params.projectId,
-      query
+      query,
+      {
+        readableTeamIds: await readableTeamIdsFor(
+          await resolveProjectActor(req, res)
+        ),
+        names: recordNameAccess(req, res, params.organizationId),
+      }
     )
   )
 }

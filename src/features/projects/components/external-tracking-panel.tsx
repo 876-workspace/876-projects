@@ -4,6 +4,7 @@ import { ZodError } from 'zod'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { MoreHorizontalIcon } from '@/components/ui/icons'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 import { Badge } from '@/design-system/primitives/badge'
 import {
   formalIssueDocumentSchema,
@@ -34,6 +35,7 @@ import { Label } from '@/design-system/forms/label'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Input } from '@/design-system/forms/input'
 import { Textarea } from '@/design-system/forms/textarea'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 
 const fieldLabels: Record<string, string> = {
@@ -168,6 +170,12 @@ export function ExternalTrackingPanel({
     changed: boolean
   } | null>(null)
   const [overwrite, setOverwrite] = useState(false)
+  const unsaved = useUnsavedChanges()
+  const close = () =>
+    unsaved.requestLeave(() => {
+      unsaved.markClean()
+      setMode(null)
+    })
   const disabled = config.publicationPolicy === 'disabled'
   const changed = () => {
     setPreview(null)
@@ -288,6 +296,7 @@ export function ExternalTrackingPanel({
         }
         setNotice(result.data.warnings.join(' ') || 'GitHub issue published.')
       } else return
+      unsaved.markClean()
       setMode(null)
       router.refresh()
     })
@@ -421,7 +430,7 @@ export function ExternalTrackingPanel({
       <Dialog
         open={mode !== null}
         onOpenChange={(open) => {
-          if (!open) setMode(null)
+          if (!open) close()
         }}
       >
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
@@ -438,234 +447,241 @@ export function ExternalTrackingPanel({
               Delivery records remain in Projects.
             </DialogDescription>
           </DialogHeader>
-          {error && (
-            <p role="alert" className="text-bad text-small">
-              {error}
-            </p>
-          )}
-          {mode !== 'update' && (
-            <label className="grid gap-1.5">
-              <Label>Repository</Label>
-              <NativeSelect
-                value={repositoryId}
-                onChange={(event) => {
-                  setRepositoryId(event.target.value)
-                  changed()
-                }}
-                className="w-full"
-              >
-                <option value="">Select repository</option>
-                {repositories.map((repository) => (
-                  <option key={repository.id} value={repository.id}>
-                    {repository.name}
-                  </option>
-                ))}
-              </NativeSelect>
-            </label>
-          )}
-          {mode === 'link' ? (
-            <label className="grid gap-1.5">
-              <Label>GitHub issue number</Label>
-              <Input
-                type="number"
-                min={1}
-                value={number}
-                onChange={(event) => setNumber(event.target.value)}
-              />
-            </label>
-          ) : (
-            <>
+          {unsaved.prompt}
+          {/* Any edit in here is an unsaved change; `contents` keeps the layout. */}
+          <div
+            className="contents"
+            onInput={unsaved.formProps.onInput}
+            onChange={unsaved.formProps.onChange}
+          >
+            {error && (
+              <p role="alert" className="text-bad text-small">
+                {error}
+              </p>
+            )}
+            {mode !== 'update' && (
               <label className="grid gap-1.5">
-                <Label>GitHub issue type</Label>
+                <Label>Repository</Label>
                 <NativeSelect
-                  value={type}
+                  value={repositoryId}
                   onChange={(event) => {
-                    setType(resolveGitHubType(event.target.value))
+                    setRepositoryId(event.target.value)
                     changed()
                   }}
                   className="w-full"
                 >
-                  <option value="">Select a type</option>
-                  {['Bug', 'Feature', 'Task'].map((value) => (
-                    <option key={value}>{value}</option>
+                  <option value="">Select repository</option>
+                  {repositories.map((repository) => (
+                    <option key={repository.id} value={repository.id}>
+                      {repository.name}
+                    </option>
                   ))}
                 </NativeSelect>
               </label>
+            )}
+            {mode === 'link' ? (
               <label className="grid gap-1.5">
-                <Label>Title</Label>
+                <Label>GitHub issue number</Label>
                 <Input
-                  value={formalTitle}
-                  onChange={(event) => {
-                    setFormalTitle(event.target.value)
-                    changed()
-                  }}
+                  type="number"
+                  min={1}
+                  value={number}
+                  onChange={(event) => setNumber(event.target.value)}
                 />
               </label>
-              {type ? (
-                fields[type].map((key) => (
-                  <label className="grid gap-1.5" key={key}>
-                    <Label>{fieldLabels[key]}</Label>
-                    {listKeys.has(key) && (
-                      <span className="text-fg-muted text-caption">
-                        One result or item per line
-                      </span>
-                    )}
-                    <Textarea
-                      value={values[key] ?? ''}
-                      onChange={(event) => {
-                        setValues({ ...values, [key]: event.target.value })
-                        changed()
-                      }}
-                    />
-                  </label>
-                ))
-              ) : (
-                <p className="text-fg-muted text-small">
-                  Choose a mapped or explicit GitHub type to edit the formal
-                  sections.
-                </p>
-              )}
-            </>
-          )}
-          {mode === 'publish' && (
-            <Button
-              variant="secondary"
-              disabled={busy || !repositoryId || !type}
-              onClick={() =>
-                void run(async () => {
-                  if (!type) {
-                    setError('Select the GitHub issue type before previewing.')
-                    return
-                  }
-                  const result = await client.externalWorkItems.preview(
-                    issueRef,
-                    {
-                      repositoryId,
-                      githubType: type,
-                      document: formalDocument(type, formalTitle, values),
-                    }
-                  )
-                  if (result.error) setError(result.error.message)
-                  else {
-                    setPreview(result.data)
-                    setAllowDuplicates(false)
-                  }
-                })
-              }
-            >
-              Review publication preview
-            </Button>
-          )}
-          {preview && mode === 'publish' && (
-            <div className="space-y-3">
-              <p className="text-fg text-small font-medium">
-                {preview.repository.name} · {preview.githubType}
-              </p>
-              <pre className="bg-filled text-fg text-caption rounded-[9px] p-3 whitespace-pre-wrap">
-                {preview.body}
-              </pre>
-              <p className="text-fg-muted text-caption">
-                {preview.publicationRecommendation?.recommendation ??
-                  'needs-review'}
-                :{' '}
-                {preview.publicationRecommendation?.reasons.join(' ') ??
-                  'Confirm independently meaningful repository work.'}
-              </p>
-              <p className="text-fg-muted text-caption">
-                Labels: {preview.labels.join(', ') || 'None'}
-              </p>
-              <p className="text-fg-muted text-caption">
-                Mapped fields:{' '}
-                {preview.fields.length
-                  ? preview.fields
-                      .map((field) => `${field.id}: ${field.value}`)
-                      .join(', ')
-                  : 'None'}
-              </p>
-              {preview.warnings.map((warning) => (
-                <p
-                  key={warning}
-                  role="status"
-                  className="text-fg-muted text-caption"
-                >
-                  {warning}
-                </p>
-              ))}
-              {!!preview.potentialDuplicates.length && (
-                <div>
-                  <h3 className="text-fg text-small font-medium">
-                    Possible duplicates (open and closed)
-                  </h3>
-                  {preview.potentialDuplicates.map((candidate) => (
-                    <div key={candidate.externalId}>
-                      <a
-                        href={candidate.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-fg underline underline-offset-2"
-                      >
-                        #{candidate.number} {candidate.title} ({candidate.state}
-                        )
-                      </a>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => {
-                          setNumber(String(candidate.number))
-                          setMode('link')
+            ) : (
+              <>
+                <label className="grid gap-1.5">
+                  <Label>GitHub issue type</Label>
+                  <NativeSelect
+                    value={type}
+                    onChange={(event) => {
+                      setType(resolveGitHubType(event.target.value))
+                      changed()
+                    }}
+                    className="w-full"
+                  >
+                    <option value="">Select a type</option>
+                    {['Bug', 'Feature', 'Task'].map((value) => (
+                      <option key={value}>{value}</option>
+                    ))}
+                  </NativeSelect>
+                </label>
+                <label className="grid gap-1.5">
+                  <Label>Title</Label>
+                  <Input
+                    value={formalTitle}
+                    onChange={(event) => {
+                      setFormalTitle(event.target.value)
+                      changed()
+                    }}
+                  />
+                </label>
+                {type ? (
+                  fields[type].map((key) => (
+                    <label className="grid gap-1.5" key={key}>
+                      <Label>{fieldLabels[key]}</Label>
+                      {listKeys.has(key) && (
+                        <span className="text-fg-muted text-caption">
+                          One result or item per line
+                        </span>
+                      )}
+                      <Textarea
+                        value={values[key] ?? ''}
+                        onChange={(event) => {
+                          setValues({ ...values, [key]: event.target.value })
+                          changed()
                         }}
-                      >
-                        Link this issue
-                      </Button>
-                    </div>
-                  ))}
+                      />
+                    </label>
+                  ))
+                ) : (
+                  <p className="text-fg-muted text-small">
+                    Choose a mapped or explicit GitHub type to edit the formal
+                    sections.
+                  </p>
+                )}
+              </>
+            )}
+            {mode === 'publish' && (
+              <ActionButton
+                variant="secondary"
+                busy={busy}
+                disabled={!repositoryId || !type}
+                onClick={() =>
+                  void run(async () => {
+                    if (!type) {
+                      setError(
+                        'Select the GitHub issue type before previewing.'
+                      )
+                      return
+                    }
+                    const result = await client.externalWorkItems.preview(
+                      issueRef,
+                      {
+                        repositoryId,
+                        githubType: type,
+                        document: formalDocument(type, formalTitle, values),
+                      }
+                    )
+                    if (result.error) setError(result.error.message)
+                    else {
+                      setPreview(result.data)
+                      setAllowDuplicates(false)
+                    }
+                  })
+                }
+              >
+                Review publication preview
+              </ActionButton>
+            )}
+            {preview && mode === 'publish' && (
+              <div className="space-y-3">
+                <p className="text-fg text-small font-medium">
+                  {preview.repository.name} · {preview.githubType}
+                </p>
+                <pre className="bg-filled text-fg text-caption rounded-[9px] p-3 whitespace-pre-wrap">
+                  {preview.body}
+                </pre>
+                <p className="text-fg-muted text-caption">
+                  {preview.publicationRecommendation?.recommendation ??
+                    'needs-review'}
+                  :{' '}
+                  {preview.publicationRecommendation?.reasons.join(' ') ??
+                    'Confirm independently meaningful repository work.'}
+                </p>
+                <p className="text-fg-muted text-caption">
+                  Labels: {preview.labels.join(', ') || 'None'}
+                </p>
+                <p className="text-fg-muted text-caption">
+                  Mapped fields:{' '}
+                  {preview.fields.length
+                    ? preview.fields
+                        .map((field) => `${field.id}: ${field.value}`)
+                        .join(', ')
+                    : 'None'}
+                </p>
+                {preview.warnings.map((warning) => (
+                  <p
+                    key={warning}
+                    role="status"
+                    className="text-fg-muted text-caption"
+                  >
+                    {warning}
+                  </p>
+                ))}
+                {!!preview.potentialDuplicates.length && (
+                  <div>
+                    <h3 className="text-fg text-small font-medium">
+                      Possible duplicates (open and closed)
+                    </h3>
+                    {preview.potentialDuplicates.map((candidate) => (
+                      <div key={candidate.externalId}>
+                        <a
+                          href={candidate.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-fg underline underline-offset-2"
+                        >
+                          #{candidate.number} {candidate.title} (
+                          {candidate.state})
+                        </a>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setNumber(String(candidate.number))
+                            setMode('link')
+                          }}
+                        >
+                          Link this issue
+                        </Button>
+                      </div>
+                    ))}
+                    <label className="text-fg-muted text-caption flex gap-2">
+                      <input
+                        type="checkbox"
+                        checked={allowDuplicates}
+                        onChange={(event) =>
+                          setAllowDuplicates(event.target.checked)
+                        }
+                      />
+                      I reviewed these candidates and want to create a separate
+                      issue.
+                    </label>
+                  </div>
+                )}
+              </div>
+            )}
+            {mode === 'update' && editing && (
+              <div>
+                <h3 className="text-fg text-small mb-2 font-medium">
+                  Current GitHub body
+                </h3>
+                <pre className="bg-filled text-fg text-caption rounded-[9px] p-3 whitespace-pre-wrap">
+                  {editing.remoteBody}
+                </pre>
+                {editing.changed && (
                   <label className="text-fg-muted text-caption flex gap-2">
                     <input
                       type="checkbox"
-                      checked={allowDuplicates}
-                      onChange={(event) =>
-                        setAllowDuplicates(event.target.checked)
-                      }
+                      checked={overwrite}
+                      onChange={(event) => setOverwrite(event.target.checked)}
                     />
-                    I reviewed these candidates and want to create a separate
-                    issue.
+                    GitHub has independent content. I reviewed it and explicitly
+                    approve replacement with these formal sections.
                   </label>
-                </div>
-              )}
-            </div>
-          )}
-          {mode === 'update' && editing && (
-            <div>
-              <h3 className="text-fg text-small mb-2 font-medium">
-                Current GitHub body
-              </h3>
-              <pre className="bg-filled text-fg text-caption rounded-[9px] p-3 whitespace-pre-wrap">
-                {editing.remoteBody}
-              </pre>
-              {editing.changed && (
-                <label className="text-fg-muted text-caption flex gap-2">
-                  <input
-                    type="checkbox"
-                    checked={overwrite}
-                    onChange={(event) => setOverwrite(event.target.checked)}
-                  />
-                  GitHub has independent content. I reviewed it and explicitly
-                  approve replacement with these formal sections.
-                </label>
-              )}
-            </div>
-          )}
+                )}
+              </div>
+            )}
+          </div>
           <DialogFooter>
-            <Button
-              variant="secondary"
-              disabled={busy}
-              onClick={() => setMode(null)}
-            >
+            <Button variant="secondary" disabled={busy} onClick={close}>
               Cancel
             </Button>
             <Button
+              loading={busy}
               disabled={
-                busy ||
                 (mode === 'publish' &&
                   (!type ||
                     !preview ||
@@ -680,13 +696,11 @@ export function ExternalTrackingPanel({
               }
               onClick={() => void save()}
             >
-              {busy
-                ? 'Working…'
-                : mode === 'link'
-                  ? 'Link issue'
-                  : mode === 'update'
-                    ? 'Update GitHub issue'
-                    : 'Publish'}
+              {mode === 'link'
+                ? 'Link issue'
+                : mode === 'update'
+                  ? 'Update GitHub issue'
+                  : 'Publish'}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -215,7 +215,9 @@ function resolveEffectiveRates(
   const baseInput = price.inputPerMillion as Prisma.Decimal
   const baseOutput = price.outputPerMillion as Prisma.Decimal
   const inputRate =
-    matchedRule?.input != null ? new Prisma.Decimal(matchedRule.input) : baseInput
+    matchedRule?.input != null
+      ? new Prisma.Decimal(matchedRule.input)
+      : baseInput
   const outputRate =
     matchedRule?.output != null
       ? new Prisma.Decimal(matchedRule.output)
@@ -516,6 +518,7 @@ async function buildObservationRows(
       rawModelIdentifier: raw,
       harnessKey: execution.harnessKey,
       recordObservation: false,
+      matchPrefixedId: false,
     })
     models.set(raw, catalog.canonicalModelKey)
   }
@@ -623,8 +626,7 @@ export async function recordClientUsage(
       cachedInputTokens: cachedReadsInput ?? existing?.cachedInputTokens ?? 0,
       cacheWriteTokens: usage.cacheWrites ?? existing?.cacheWriteTokens ?? 0,
       outputTokens: usage.outputTokens ?? existing?.outputTokens ?? 0,
-      reasoningTokens:
-        usage.reasoningTokens ?? existing?.reasoningTokens ?? 0,
+      reasoningTokens: usage.reasoningTokens ?? existing?.reasoningTokens ?? 0,
       reportedCost:
         usage.reportedCost !== undefined
           ? baseRow.reportedCost
@@ -660,15 +662,17 @@ export async function recordLimitSnapshots(
       scope: snapshot.scope ?? 'account',
       rawId: snapshot.rawId ?? null,
       unit: snapshot.unit ?? null,
-      used: snapshot.cleared ? null : snapshot.used ?? null,
-      limit: snapshot.cleared ? null : snapshot.limit ?? null,
+      used: snapshot.cleared ? null : (snapshot.used ?? null),
+      limit: snapshot.cleared ? null : (snapshot.limit ?? null),
       state: snapshot.state,
       cleared: snapshot.cleared ?? false,
       provenance: snapshot.provenance,
       usedPercent: snapshot.cleared ? null : snapshot.usedPercent,
       confidence: snapshot.confidence ?? 'medium',
       resetsAt:
-        snapshot.cleared || snapshot.resetsAt === null ? null : toDbUnixSeconds(snapshot.resetsAt),
+        snapshot.cleared || snapshot.resetsAt === null
+          ? null
+          : toDbUnixSeconds(snapshot.resetsAt),
       observedAt: toDbUnixSeconds(snapshot.observedAt),
       receivedAt: toDbUnixSeconds(nowUnixSeconds()),
       unreadableReason: snapshot.unreadableReason ?? null,
@@ -702,8 +706,14 @@ export async function recordLimitSnapshots(
       },
     })
     // An older reading (another session on the same account) never replaces a newer one.
-    if (existing && (existing.observedAt > values.observedAt ||
-      (existing.observedAt === values.observedAt && existing.cleared && !values.cleared))) continue
+    if (
+      existing &&
+      (existing.observedAt > values.observedAt ||
+        (existing.observedAt === values.observedAt &&
+          existing.cleared &&
+          !values.cleared))
+    )
+      continue
     // One machine's failed read says nothing about a reading another machine took
     // while that reading is fresh: it neither marks it nor replaces its percentage.
     if (
@@ -720,7 +730,8 @@ export async function recordLimitSnapshots(
       existing &&
       existing.observedAt === values.observedAt &&
       values.unreadableAt !== null &&
-      (existing.unreadableAt === null || existing.unreadableAt < values.unreadableAt)
+      (existing.unreadableAt === null ||
+        existing.unreadableAt < values.unreadableAt)
     ) {
       await prisma.agentLimitSnapshot.updateMany({
         where: { id: existing.id, tenantId, observedAt: values.observedAt },
@@ -731,12 +742,14 @@ export async function recordLimitSnapshots(
       })
       continue
     }
-    const observed = values.cleared ? { observedAt: { lte: values.observedAt } } : {
-      OR: [
-        { observedAt: { lt: values.observedAt } },
-        { observedAt: values.observedAt, cleared: false },
-      ],
-    }
+    const observed = values.cleared
+      ? { observedAt: { lte: values.observedAt } }
+      : {
+          OR: [
+            { observedAt: { lt: values.observedAt } },
+            { observedAt: values.observedAt, cleared: false },
+          ],
+        }
     // The same reading delivered again, or the same value read again: only the time moves.
     const unchanged =
       existing &&
@@ -844,6 +857,8 @@ async function aggregateUsage(
     projectId?: string
     projectIds?: string[]
     runId?: string
+    /** Only what was recorded for these Runs themselves. */
+    runIds?: string[]
     issueId?: string
     goalId?: string
   }
@@ -876,6 +891,7 @@ async function aggregateUsage(
         gte: dayStartSeconds(query.since),
         lt: dayStartSeconds(query.until) + 86400n,
       },
+      ...(query.runIds ? { runId: { in: query.runIds } } : {}),
       ...(executionIdFilter
         ? executionIdFilter
         : query.projectIds !== undefined
@@ -951,7 +967,9 @@ async function aggregateUsage(
       case 'execution':
         return row.executionId
       case 'reasoning':
-        return executionById.get(row.executionId)?.reasoningCanonical ?? 'unknown'
+        return (
+          executionById.get(row.executionId)?.reasoningCanonical ?? 'unknown'
+        )
     }
   }
 
@@ -999,6 +1017,38 @@ async function aggregateUsage(
   return groups
 }
 
+/** The cost of a group, when it has a price in one currency. */
+function pricedCost(group: UsageGroup) {
+  const [currency, ...others] = group.currencies
+  return currency &&
+    others.length === 0 &&
+    group.reportedCount + group.calculatedCount > 0
+    ? { amount: group.cost.toNumber(), currency }
+    : null
+}
+
+/** Tokens and cost of each Run, over its whole life. */
+export async function usageByRun(tenantId: string, runIds: string[]) {
+  const groups = await aggregateUsage(tenantId, {
+    since: '2000-01-01',
+    until: new Date(nowUnixSeconds() * 1000).toISOString().slice(0, 10),
+    groupBy: 'run',
+    runIds,
+  })
+  return new Map(
+    [...groups].map(([runId, group]) => {
+      const { tokens } = group
+      const total =
+        tokens.inputTokens +
+        tokens.cachedInputTokens +
+        tokens.cacheWriteTokens +
+        tokens.outputTokens +
+        tokens.reasoningTokens
+      return [runId, { tokens: total || null, cost: pricedCost(group) }]
+    })
+  )
+}
+
 export async function usageSummary(
   organizationId: string,
   query: UsageSummaryQuery,
@@ -1027,7 +1077,10 @@ export async function usageSummary(
         where: { tenantId, id: query.issueId },
         select: { projectId: true },
       })
-      if (!issue || (issue.projectId && !readableProjectIds.includes(issue.projectId))) {
+      if (
+        !issue ||
+        (issue.projectId && !readableProjectIds.includes(issue.projectId))
+      ) {
         return { data: null, error: getError('projects/issue-not-found') }
       }
     }
@@ -1044,8 +1097,7 @@ export async function usageSummary(
 
   const now = nowUnixSeconds()
   const since = query.since
-  const until =
-    query.until ?? new Date(now * 1000).toISOString().slice(0, 10)
+  const until = query.until ?? new Date(now * 1000).toISOString().slice(0, 10)
   const groupBy = query.groupBy ?? 'model'
 
   const [aggregated, snapshots, accounts] = await Promise.all([
@@ -1081,6 +1133,7 @@ export async function usageSummary(
       const hasPriced = g.reportedCount > 0 || g.calculatedCount > 0
       const singleCurrency =
         g.currencies.size === 1 ? [...g.currencies][0]! : null
+      const cost = pricedCost(g)
       const costBasis: CostBasis =
         !hasPriced || !singleCurrency
           ? 'unknown'
@@ -1092,15 +1145,16 @@ export async function usageSummary(
       return {
         key,
         ...g.tokens,
-        cost: hasPriced && singleCurrency ? g.cost.toNumber() : null,
+        cost: cost?.amount ?? null,
         costBasis,
-        currency: hasPriced && singleCurrency ? singleCurrency : null,
+        currency: cost?.currency ?? null,
         unpricedObservations: g.unpriced,
         cacheHitRate: cacheHitRateOf(
           g.tokens.inputTokens,
           g.tokens.cachedInputTokens
         ),
-        cacheSavings: g.cacheSavings === null ? null : g.cacheSavings.toNumber(),
+        cacheSavings:
+          g.cacheSavings === null ? null : g.cacheSavings.toNumber(),
       }
     }
   )

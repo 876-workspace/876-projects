@@ -4,8 +4,9 @@ import { mkdir, readFile, rm } from 'node:fs/promises'
 import { basename, join, relative, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
-import { OwnedWorktrees } from './cleanup.js'
+import { liveCwds, OwnedWorktrees } from './cleanup.js'
 import { nonInteractiveGitEnv } from './git-env.js'
+import { readProcfs } from './observer.js'
 
 const execFile = promisify(nodeExecFile)
 const GIT_TIMEOUT_MS = 60_000
@@ -17,7 +18,7 @@ export type DependencyInstallCommand = {
 }
 
 export type IsolatedWorktreeOptions = {
-  /** Optional explicit new branch for this attempt. Never reuses an existing branch. */
+  /** Optional explicit branch for this attempt. An existing one is replaced only when it holds no work. */
   branch?: string
   /** Optional local starting ref or commit, resolved before creating the worktree. */
   base?: string
@@ -289,6 +290,54 @@ function verifyPlanEntries(folder: string, entries: string[]): void {
 }
 
 /**
+ * Frees a requested branch that an earlier worker left without any work: no
+ * commits beyond the new launch's start, and, if it is checked out, only in a
+ * clean worktree this daemon created that no process works in. Anything else keeps the branch, and git
+ * then refuses the launch as before.
+ */
+export async function releaseEmptyBranch(
+  repoRoot: string,
+  branch: string,
+  start: string,
+  options: Pick<IsolatedWorktreeOptions, 'daemonDir' | 'env'>
+): Promise<boolean> {
+  const tip = await execGit(
+    ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`],
+    repoRoot,
+    options.env
+  ).catch(() => null)
+  if (!tip) return false
+  const ahead = await execGit(['rev-list', '--count', `${start}..${tip}`], repoRoot, options.env).catch(
+    () => null
+  )
+  if (ahead !== '0') return false
+  const owned = new OwnedWorktrees(join(options.daemonDir, 'owned-worktrees.json'))
+  const ownedEntries = await owned.load()
+  const listing = await execGit(['worktree', 'list', '--porcelain'], repoRoot, options.env)
+  const holders = listing
+    .split('\n\n')
+    .filter((block) => block.split('\n').includes(`branch refs/heads/${branch}`))
+    .map((block) => block.split('\n')[0]!.replace(/^worktree /, ''))
+  // A running worker has a clean worktree until it writes, so it must be asked for.
+  const live = holders.length
+    ? await liveCwds(await readProcfs().catch(() => new Map()))
+    : []
+  for (const holder of holders) {
+    if (!ownedEntries.some((entry) => entry.path === holder)) return false
+    if (live.some((cwd) => cwd === holder || cwd.startsWith(`${holder}/`)))
+      return false
+    const status = await execGit(['status', '--porcelain'], holder, options.env).catch(() => null)
+    if (status !== '') return false
+  }
+  for (const holder of holders) {
+    await execGit(['worktree', 'remove', '--', holder], repoRoot, options.env)
+    await owned.set((await owned.load()).filter((entry) => entry.path !== holder))
+  }
+  await execGit(['branch', '-D', branch], repoRoot, options.env)
+  return true
+}
+
+/**
  * Creates an isolated git worktree for a worker, registers it as daemon-owned
  * for later cleanup, and installs workspace dependencies so the worker starts
  * with a ready checkout. Rolls back the worktree if dependency setup fails.
@@ -348,6 +397,8 @@ export async function prepareIsolatedWorktree(
     branch = requestedBranch ?? `eight76/${safeExec}${suffix}`
   }
 
+  if (requestedBranch !== undefined)
+    await releaseEmptyBranch(repoRoot, requestedBranch, start, options)
   await execGit(
     ['worktree', 'add', '-b', branch, '--', worktreePath, start],
     repoRoot,
@@ -359,7 +410,10 @@ export async function prepareIsolatedWorktree(
   try {
     const currentOwned = await owned.load()
     if (!currentOwned.some((entry) => entry.path === worktreePath)) {
-      await owned.set([...currentOwned, { path: worktreePath, repo: repoRoot, branch }])
+      await owned.set([
+        ...currentOwned,
+        { path: worktreePath, repo: repoRoot, branch, start },
+      ])
     }
     // Take the plan from the invoking checkout's committed HEAD, not its local edits,
     // unless it came from the base the worktree already starts at. The index and

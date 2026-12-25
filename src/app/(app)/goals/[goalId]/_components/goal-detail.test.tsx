@@ -1,8 +1,6 @@
 import type {
   GoalDetail,
-  GoalEvent,
   GoalPlanning,
-  GoalIssueSummary,
   GoalSummary,
 } from '@876/projects/contracts'
 import { render, screen, within } from '@testing-library/react'
@@ -12,6 +10,7 @@ import type { Goal } from '@876/projects/contracts'
 import type { MetricResult } from '@876/projects/metrics'
 import type { HeadlineMetrics } from '@/features/projects/headline-metrics'
 
+import { issuesHref } from '@/features/projects/issues/issue-links'
 import { GoalDetailView } from './goal-detail.js'
 import { goalMetricQuery, targetStatus } from './goal-insights.js'
 
@@ -76,19 +75,6 @@ const summary: GoalSummary = {
   progressPercent: 25,
 }
 
-const events: GoalEvent[] = [
-  {
-    object: 'projects.goal-event',
-    id: 'event-1',
-    goalId: 'goal-1',
-    actorUserId: 'user-1',
-    type: 'status-changed',
-    fromValue: 'open',
-    toValue: 'completed',
-    createdAt: 1728604800,
-  },
-]
-const issues: GoalIssueSummary[] = []
 const planning: GoalPlanning = {
   object: 'projects.goal-planning',
   goalId: 'goal-1',
@@ -105,11 +91,8 @@ describe('GoalDetailView', () => {
         {...insightProps}
         goal={goal}
         projectName="Acme"
-        projectKey="ACME"
         summary={summary}
-        issues={issues}
         planning={planning}
-        events={events}
         fields={[]}
         fieldValues={[]}
         ownerLabels={{}}
@@ -132,11 +115,8 @@ describe('GoalDetailView', () => {
         {...insightProps}
         goal={goal}
         projectName="Acme"
-        projectKey="ACME"
         summary={summary}
-        issues={issues}
         planning={planning}
-        events={[]}
         fields={[]}
         fieldValues={[]}
         ownerLabels={{}}
@@ -165,7 +145,9 @@ describe('GoalDetailView', () => {
       screen.getByRole('link', { name: 'Open: 3, show Issues' })
     ).toHaveAttribute(
       'href',
-      expect.stringContaining('/issues?project=project-1')
+      issuesHref('active', {
+        conditions: [{ field: 'goal', operator: 'has-any', value: [goal.id] }],
+      })
     )
     expect(screen.getByText(/\+100% vs last 30 days/)).toBeInTheDocument()
     expect(screen.getByText('5 added')).toBeInTheDocument()

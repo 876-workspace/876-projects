@@ -8,6 +8,8 @@ import {
   type StartEvidenceUpload,
 } from './deliverable-evidence-form.js'
 import { INPUT_CLASS, PRIMARY_BUTTON_CLASS, type FormAction } from './shared.js'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
+import { RecordFormSelect } from '@/features/pickers/record-select'
 
 const columns = [
   ['planned', 'Planned'],
@@ -70,16 +72,31 @@ export function DeliverablesBoard({
                     <p className="font-medium">{item.name}</p>
                     <p>{item.description}</p>
                     <p className="text-muted-foreground text-xs">
-                      Project: {recordDisplayName(item.project?.name, 'Unavailable', item.projectId)}
+                      Project:{' '}
+                      {recordDisplayName(
+                        item.project?.name,
+                        'Unavailable',
+                        item.projectId
+                      )}
                     </p>
                     {item.goalId ? (
                       <p className="text-xs">
-                        Goal: {recordDisplayName(item.goal?.name, 'Unavailable', item.goalId)}
+                        Goal:{' '}
+                        {recordDisplayName(
+                          item.goal?.name,
+                          'Unavailable',
+                          item.goalId
+                        )}
                       </p>
                     ) : null}
                     {item.releaseId ? (
                       <p className="text-xs">
-                        Release: {recordDisplayName(item.release?.name, 'Unavailable', item.releaseId)}
+                        Release:{' '}
+                        {recordDisplayName(
+                          item.release?.name,
+                          'Unavailable',
+                          item.releaseId
+                        )}
                       </p>
                     ) : null}
                     {item.releaseIssues.map((issue) => (
@@ -129,21 +146,29 @@ export function DeliverablesBoard({
           ))}
         </div>
       )}
-      <form
+      <GuardedForm
         action={onCreate}
         className="flex flex-wrap items-end gap-2 rounded border p-3"
         data-testid="create-deliverable-form"
       >
         <label>
           Project{' '}
-          <select name="projectId" required className={INPUT_CLASS}>
-            <option value="">Select project</option>
-            {projects.map((project) => (
-              <option key={project.projectId} value={project.projectId}>
-                {recordDisplayName(project.project?.name, 'Project unavailable', project.projectId)}
-              </option>
-            ))}
-          </select>
+          <RecordFormSelect
+            kind="project"
+            name="projectId"
+            required
+            aria-label="Project"
+            placeholder="Select project"
+            only={projects.map((project) => project.projectId)}
+            options={projects.map((project) => ({
+              value: project.projectId,
+              name: recordDisplayName(
+                project.project?.name,
+                'Project unavailable',
+                project.projectId
+              ),
+            }))}
+          />
         </label>
         <label>
           Name <input name="name" required className={INPUT_CLASS} />
@@ -158,7 +183,7 @@ export function DeliverablesBoard({
           Release ID <input name="releaseId" className={INPUT_CLASS} />
         </label>
         <button className={PRIMARY_BUTTON_CLASS}>Create deliverable</button>
-      </form>
+      </GuardedForm>
     </section>
   )
 }

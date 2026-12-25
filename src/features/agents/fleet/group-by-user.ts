@@ -4,6 +4,7 @@ import {
   type AgentSession,
   type Machine,
 } from '@876/projects/contracts'
+import { groupSessionsByRun } from '../presence/adapter'
 import { groupSessionsByMachine, type MachineGroup } from './group-by-machine'
 
 export type LiveViewScope = 'me' | 'organization'
@@ -51,8 +52,9 @@ export function groupSessionsByUser(
   const groups: UserGroup[] = [...byUser.entries()].map(([userId, list]) => {
     const isMe = userId === viewer.id
     const named = list.find((session) => session.userName)?.userName
+    // Counts stay per session; cards are one per Run.
     const byProject = new Map<string, AgentSession[]>()
-    for (const session of list)
+    for (const session of groupSessionsByRun(list, now, viewer.id))
       byProject.set(projectKeyOf(session), [
         ...(byProject.get(projectKeyOf(session)) ?? []),
         session,

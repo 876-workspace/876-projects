@@ -3,6 +3,7 @@ import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
 import type { HostContext } from './host-context.js'
 import { createPlatformOperations } from './host-platform.js'
+import { createAccessOperations } from './host-access.js'
 import { createWorkspaceOperations } from './host-workspace.js'
 import { createAccountOperations } from './host-account.js'
 import { createBillingOperations } from './host-billing.js'
@@ -14,6 +15,7 @@ export function createHostResources(runtime: Runtime) {
   function withContext(context: HostContext = {}) {
     return {
       platform: createPlatformOperations(runtime, context),
+      access: createAccessOperations(runtime, context),
       workspace: createWorkspaceOperations(runtime, context),
       account: createAccountOperations(runtime, context),
       billing: createBillingOperations(runtime, context),

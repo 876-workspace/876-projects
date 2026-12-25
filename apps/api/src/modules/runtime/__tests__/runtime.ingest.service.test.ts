@@ -175,6 +175,50 @@ describe('ingestRuntimeEvents', () => {
     expect(mocks.resolveIngestBinding).not.toHaveBeenCalled()
     expect(mocks.createEvents).not.toHaveBeenCalled()
   })
+  // Regression: an observer stores the catalog key, while older writers
+  // name the tool by its launch name; the batch was refused as foreign.
+  it('accepts an event that names the tool by another known name', async () => {
+    const result = await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
+      events: [event({ harnessKey: 'claude' })],
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.createEvents).toHaveBeenCalledTimes(1)
+  })
+
+  it('accepts events from before and after the session moved project', async () => {
+    mocks.validateObserverCredential.mockResolvedValue({
+      data: {
+        observer: {
+          ...observer,
+          projectId: 'prj_2',
+          movedFromProjectId: 'prj_1',
+        },
+        credentialId: 'rtcred_1',
+        observerInstanceId: 'rtobs_1',
+        tenantId,
+      },
+      error: null,
+    })
+    mocks.resolveIngestBinding.mockResolvedValue({
+      ...binding,
+      projectId: 'prj_2',
+    })
+    const result = await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
+      events: [
+        event({ sourceEventId: 'before', projectId: 'prj_1' }),
+        event({ sourceEventId: 'after', projectId: 'prj_2' }),
+      ],
+    })
+    expect(result.error).toBeNull()
+    expect(
+      (
+        await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
+          events: [event({ projectId: 'prj_3' })],
+        })
+      ).error?.code
+    ).toBe('projects/runtime-cross-session-denied')
+  })
+
   it('rejects authority retired between authentication and transaction entry', async () => {
     mocks.lockIngestAuthority.mockResolvedValue(false)
     const result = await service.ingestRuntimeEvents('org_1', 'token', {

@@ -1793,6 +1793,8 @@ export async function cascadeRunCompleted(
     })
   }
 
+  await settleHandoffs({ tenantId, issueIds: [run.issueId] })
+
   return { issueTransitioned, planCompleted, goalResult }
 }
 
@@ -1851,12 +1853,23 @@ export async function cascadeImplementationStartSafely(
   }
 }
 
+/** A cloud agent's work follows its Issues and workers; see work-handoffs. */
+async function settleHandoffs(signal: {
+  tenantId: string
+  issueIds?: string[]
+  executionId?: string
+}): Promise<void> {
+  const { settleHandoffsSafely } = await import('../work-handoffs/index.js')
+  await settleHandoffsSafely(signal)
+}
+
 export async function cascadeBriefExecutionBoundSafely(
   tenantId: string,
   runId: string,
   executionId: string,
   options: { organizationId?: string } = {}
 ): Promise<ImplementationStartCascadeResult | null> {
+  await settleHandoffs({ tenantId, executionId })
   try {
     return await cascadeBriefExecutionBound(
       tenantId,

@@ -7,7 +7,8 @@ import { useState } from 'react'
 import { Pencil, Trash } from '@/components/ui/icons'
 import { eventsClient } from '@/lib/client/events'
 import { Callout } from '@/design-system/data/callout'
-import { Button, buttonVariants } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
+import { buttonVariants } from '@/design-system/primitives/button'
 
 export function EventActions({ eventId }: { eventId: string }) {
   const router = useRouter()
@@ -44,16 +45,16 @@ export function EventActions({ eventId }: { eventId: string }) {
           <Pencil aria-hidden="true" className="size-3.5" />
           Edit
         </Link>
-        <Button
+        <ActionButton
           type="button"
           variant="destructive"
           size="sm"
           onClick={remove}
-          disabled={pending}
+          busy={pending}
         >
           <Trash aria-hidden="true" className="size-3.5" />
           Delete
-        </Button>
+        </ActionButton>
       </div>
     </div>
   )

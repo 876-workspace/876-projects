@@ -8,7 +8,7 @@ import { z } from 'zod'
 import type { Config } from '../config.js'
 import { TOOL_FEATURES, toolFeatureEnabled } from '../feature-policy.js'
 import { toolError } from '../format.js'
-import { deferredInputError } from '../lenient.js'
+import { inputFailure, inputRefusal } from '../gateway/corrections.js'
 import { policyPreview, toolPolicyDenial } from '../tool-authorization.js'
 import type { Operation } from './types.js'
 
@@ -46,8 +46,7 @@ export type OperationRegistry = {
   allowedFor(config: Config, features: AgentFeatures): Operation[]
   /**
    * Validate input against the operation's schema without running it. A
-   * failure is the same invalid-input result `dispatch` returns, including the
-   * schema on the first failure per operation per connection.
+   * failure is the same invalid-input result `dispatch` returns.
    */
   validate(
     id: string,
@@ -79,6 +78,14 @@ export type OperationRegistryOptions = {
   config?: Config
   /** Re-verifies the caller's credential; null when it is still good. */
   authenticate?: () => Promise<CallToolResult | null>
+  /**
+   * Turns each key or slug that names a record into its id, once, before the
+   * operation runs, so permission checks see the id.
+   */
+  resolveReferences?: (
+    op: Operation,
+    input: unknown
+  ) => Promise<{ value: unknown } | { result: CallToolResult }>
 }
 
 const byIdThenName = (a: Operation, b: Operation) =>
@@ -98,45 +105,14 @@ export function compactInputSchema(op: Operation): string {
   return JSON.stringify(schema)
 }
 
-function issueLines(
-  issues: readonly { path?: readonly unknown[]; message: string }[]
-) {
-  return issues
-    .map((issue) => {
-      const path = (issue.path ?? [])
-        .map((part) =>
-          typeof part === 'object' && part !== null && 'key' in part
-            ? String((part as { key: unknown }).key)
-            : String(part)
-        )
-        .join('.')
-      return `${path || 'input'}: ${issue.message}`
-    })
-    .join('\n')
-}
-
 export function createOperationRegistry(
   options: OperationRegistryOptions = {}
 ): OperationRegistry {
   const operations: Operation[] = []
   const byId = new Map<string, Operation>()
   const byName = new Map<string, Operation>()
-  const schemaShown = new Set<string>()
 
   const label = (op: Operation) => `${op.resource}.${op.action}`
-
-  async function validate(
-    op: Operation,
-    args: unknown
-  ): Promise<{ value: unknown } | { message: string }> {
-    // The wrapped schema carries the input forgiveness a direct call gets, so
-    // validate through its standard-schema entry rather than `safeParse`.
-    const result = await op.inputSchema['~standard'].validate(args ?? {})
-    if (result.issues) return { message: issueLines(result.issues) }
-    const deferred = deferredInputError(result.value)
-    if (deferred) return { message: deferred }
-    return { value: result.value }
-  }
 
   async function validateOperation(
     op: Operation,
@@ -144,19 +120,11 @@ export function createOperationRegistry(
   ): Promise<
     { ok: true; value: unknown } | { ok: false; result: CallToolResult }
   > {
-    const checked = await validate(op, args)
-    if (!('message' in checked)) return { ok: true, value: checked.value }
-    const first = !schemaShown.has(op.id)
-    schemaShown.add(op.id)
-    return {
-      ok: false,
-      result: toolError(
-        'validation/invalid-arguments',
-        first
-          ? `Invalid input for ${label(op)}: ${checked.message}\nInput schema:\n${compactInputSchema(op)}`
-          : `Invalid input for ${label(op)}: ${checked.message}. projects_describe returns the schema.`
-      ),
-    }
+    // The wrapped schema carries the input forgiveness a direct call gets, so
+    // validate through its standard-schema entry rather than `safeParse`.
+    const checked = await inputFailure(op, args)
+    if ('value' in checked) return { ok: true, value: checked.value }
+    return { ok: false, result: inputRefusal(op, args, checked) }
   }
 
   const registry: OperationRegistry = {
@@ -233,7 +201,11 @@ export function createOperationRegistry(
         return op.handler(args, extra)
       const checked = await validateOperation(op, args)
       if (!checked.ok) return checked.result
-      return op.handler(checked.value, extra)
+      const resolved = options.resolveReferences
+        ? await options.resolveReferences(op, checked.value)
+        : { value: checked.value }
+      if ('result' in resolved) return resolved.result
+      return op.handler(resolved.value, extra)
     },
   }
   return registry

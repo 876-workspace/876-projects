@@ -15,6 +15,9 @@ import { countBy, toCsv } from '../reports/index.js'
 import * as tenants from '../tenants/index.js'
 import type { ProjectListScope } from '../software/project-access.js'
 import * as repository from './custom-modules.repository.js'
+import { hasModuleAccess } from './module-access.js'
+
+export { hasModuleAccess, parseRoleKeysHeader } from './module-access.js'
 import {
   serializeCustomModule,
   serializeCustomRecord,
@@ -63,34 +66,6 @@ export type PaginatedRecords = {
   items: SerializedCustomRecord[]
   hasMore: boolean
   totalCount: number | null
-}
-
-/**
- * Interim authorization: the app passes the caller's effective app role keys
- * in the `x-app-role-keys` header (comma-separated). An empty
- * `restrictedToRoleKeys` list means the module is visible to every caller
- * that already holds `projects.view`/`projects.edit`; a non-empty list
- * requires at least one intersecting key and otherwise fails closed with
- * `projects/custom-module-forbidden`. A future change will resolve role keys
- * server-side from core app access grants instead of trusting the header.
- */
-export function parseRoleKeysHeader(
-  header: string | string[] | undefined
-): string[] {
-  const raw = Array.isArray(header) ? header.join(',') : (header ?? '')
-  return raw
-    .split(',')
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0)
-}
-
-function hasModuleAccess(
-  restrictedToRoleKeys: string[],
-  callerRoleKeys: string[]
-): boolean {
-  if (restrictedToRoleKeys.length === 0) return true
-  const caller = new Set(callerRoleKeys)
-  return restrictedToRoleKeys.some((key) => caller.has(key))
 }
 
 function now() {

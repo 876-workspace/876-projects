@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   complete: vi.fn(),
   tasks: [] as { id: string; status: string; taskClass?: string | null }[],
+  briefs: [] as { id: string; status: string }[],
 }))
 
 vi.mock('../delivery.repository.js', () => ({
@@ -26,6 +27,7 @@ vi.mock('../delivery.repository.js', () => ({
         executions: [],
         reports: [],
         taskAttempts: mocks.tasks,
+        briefs: mocks.briefs,
         reconciliation: { performed: true },
       }),
       complete: mocks.complete,
@@ -67,6 +69,33 @@ describe('finishing a Run whose workers left tasks open', () => {
     vi.clearAllMocks()
     mocks.complete.mockResolvedValue({ id: 'run_1', result: 'completed' })
     mocks.tasks = [open('t1'), open('t2', 'in-progress'), open('t3', 'completed')]
+    mocks.briefs = []
+  })
+
+  it('lists open Briefs and completes by hand only with a reason (PROJ-266)', async () => {
+    mocks.tasks = []
+    mocks.briefs = [{ id: 'brief_1', status: 'ready' }]
+    const body = {
+      result: 'completed' as const,
+      completionSummary: 'Done.',
+    }
+
+    const refused = await completeRun('org_1', 'run_1', body, 'user_1')
+    expect(refused.error?.blockers).toEqual([
+      expect.objectContaining({ kind: 'briefs', ids: ['brief_1'] }),
+    ])
+    expect(mocks.complete).not.toHaveBeenCalled()
+
+    const accepted = await completeRun(
+      'org_1',
+      'run_1',
+      { ...body, openBriefsReason: 'Moved to another plan.' },
+      'user_1'
+    )
+    expect(accepted.error).toBeNull()
+    expect(mocks.complete.mock.calls[0]![1].completionSummary).toBe(
+      'Done.\n\nCompleted with unfinished Briefs (brief_1): Moved to another plan.'
+    )
   })
 
   it('closes them as canceled and records them as unfinished for a server-side finalization', async () => {

@@ -35,6 +35,7 @@ import {
 import { IssueBulkActions } from './issue-bulk-actions.js'
 import { inverseOperation } from './issue-bulk-mutation.js'
 import { clearIssueRevisions } from './issue-property-mutation.js'
+import { pickRecord } from '@/test/pick-record'
 
 const issues = [
   {
@@ -138,10 +139,8 @@ describe('IssueBulkActions', () => {
     setup()
     fireEvent.click(screen.getByRole('button', { name: 'More' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Set goal' }))
-    await screen.findByRole('option', { name: 'Launch' })
-    fireEvent.change(screen.getByLabelText('Goal'), {
-      target: { value: 'goal_1' },
-    })
+    await waitFor(() => expect(mocks.listGoals).toHaveBeenCalled())
+    await pickRecord('Goal', 'Launch')
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
     await waitFor(() =>
       expect(mocks.bulkUpdate).toHaveBeenCalledWith({

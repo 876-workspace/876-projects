@@ -2,6 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { pickRecord } from '@/test/pick-record'
 
 const mocks = vi.hoisted(() => ({
   saveAsTemplate: vi.fn(),
@@ -53,13 +54,23 @@ describe('SaveAsTemplateForm', () => {
   })
 
   it('passes the selected Team instead of sharing its blueprint with the Workspace', async () => {
-    render(<SaveAsTemplateForm project={{ id: 'prj_1', name: 'Apollo' }} teams={[{ id: 'team_a', name: 'Design' }]} />)
-    fireEvent.change(screen.getByLabelText('Available to'), { target: { value: 'team_a' } })
-    fireEvent.change(screen.getByLabelText('Key'), { target: { value: 'Design kickoff' } })
+    render(
+      <SaveAsTemplateForm
+        project={{ id: 'prj_1', name: 'Apollo' }}
+        teams={[{ id: 'team_a', name: 'Design' }]}
+      />
+    )
+    await pickRecord('Available to', 'Design')
+    fireEvent.change(screen.getByLabelText('Key'), {
+      target: { value: 'Design kickoff' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await screen.findByRole('button', { name: 'Save' })
     expect(mocks.saveAsTemplate).toHaveBeenLastCalledWith('prj_1', {
-      teamId: 'team_a', key: 'design-kickoff', name: 'Apollo', description: null,
+      teamId: 'team_a',
+      key: 'design-kickoff',
+      name: 'Apollo',
+      description: null,
     })
   })
 

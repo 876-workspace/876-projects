@@ -207,6 +207,36 @@ export async function replacePhaseIssues(
   })
 }
 
+/** Adds the links a phase does not have yet and leaves the others as they are. */
+export async function addPhaseIssues(
+  tenantId: string,
+  planId: string,
+  phaseId: string,
+  issueIds: string[],
+  timestamp: bigint
+): Promise<PlanPhaseWriteResult<PlanPhaseRow>> {
+  return prisma.$transaction(async (tx) => {
+    if (await isPlanImmutableInTx(tx, tenantId, planId)) {
+      return { status: 'completed-run' } as const
+    }
+    await tx.planPhaseIssue.createMany({
+      data: issueIds.map((issueId) => ({
+        phaseId,
+        issueId,
+        tenantId,
+        createdAt: timestamp,
+      })),
+      skipDuplicates: true,
+    })
+    const row = await tx.planPhase.update({
+      where: { id: phaseId },
+      data: { updatedAt: timestamp },
+      include: withIssues,
+    })
+    return { status: 'ok', row } as const
+  })
+}
+
 export async function createNote(params: {
   id: string
   tenantId: string

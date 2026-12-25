@@ -1,16 +1,6 @@
 'use client'
 
-import Link from 'next/link'
-import { usePathname } from 'next/navigation'
-import { EllipsisHorizontalIcon } from '@/components/ui/icons'
-
-import { RouteTabs, isRouteTabActive } from '@/design-system/data/route-tabs'
-import {
-  Sheet,
-  SheetContent,
-  SheetTitle,
-  SheetTrigger,
-} from '@/design-system/overlays/sheet'
+import { RecordSectionTabs } from '@/features/records/record-section-tabs'
 
 export function IssueTabs({
   issueRef,
@@ -19,83 +9,17 @@ export function IssueTabs({
   issueRef: string
   canViewDelivery: boolean
 }) {
-  const pathname = usePathname()
   const base = `/issues/${encodeURIComponent(issueRef)}`
-  const tabs = [
-    { label: 'Overview', href: base, exact: true },
-    ...(canViewDelivery ? [{ label: 'Runs', href: `${base}/runs` }] : []),
-    { label: 'Files', href: `${base}/files` },
-  ]
-  const primaryTabs = tabs.slice(0, canViewDelivery ? 2 : 1)
-  const moreTabs = tabs.slice(canViewDelivery ? 2 : 1)
-  const moreActive = moreTabs.some((tab) => isRouteTabActive(tab, pathname))
-
   return (
-    <>
-      <div className="mt-3 hidden sm:block">
-        <RouteTabs tabs={tabs} />
-      </div>
-      <nav
-        aria-label="Issue sections"
-        className="border-line mt-3 grid min-w-0 grid-cols-4 border-b sm:hidden"
-      >
-        {primaryTabs.map((tab) => {
-          const active = isRouteTabActive(tab, pathname)
-          return (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              aria-current={active ? 'page' : undefined}
-              className={`flex min-h-12 min-w-0 items-center justify-center border-b-2 px-1 text-center text-xs font-medium ${
-                active
-                  ? 'border-fg text-fg'
-                  : 'text-fg-muted border-transparent'
-              }`}
-            >
-              <span className="max-w-full truncate">{tab.label}</span>
-            </Link>
-          )
-        })}
-        <Sheet>
-          <SheetTrigger
-            aria-current={moreActive ? 'page' : undefined}
-            className={`flex min-h-12 min-w-0 cursor-pointer items-center justify-center gap-1 border-b-2 px-1 text-xs font-medium ${
-              moreActive
-                ? 'border-fg text-fg'
-                : 'text-fg-muted border-transparent'
-            }`}
-          >
-            <EllipsisHorizontalIcon aria-hidden="true" className="size-4" />
-            More
-          </SheetTrigger>
-          <SheetContent
-            side="bottom"
-            className="max-h-[70svh] gap-0 overflow-hidden rounded-t-2xl p-0 pb-[env(safe-area-inset-bottom)]"
-          >
-            <div className="border-line border-b px-4 py-3">
-              <SheetTitle>Issue sections</SheetTitle>
-              <p className="sr-only">More sections for this issue</p>
-            </div>
-            <nav aria-label="More issue sections" className="grid gap-1 p-3">
-              {moreTabs.map((tab) => {
-                const active = isRouteTabActive(tab, pathname)
-                return (
-                  <Link
-                    key={tab.href}
-                    href={tab.href}
-                    aria-current={active ? 'page' : undefined}
-                    className={`text-small flex min-h-11 items-center rounded-lg px-3 ${
-                      active ? 'bg-filled text-fg font-medium' : 'text-fg-muted'
-                    }`}
-                  >
-                    {tab.label}
-                  </Link>
-                )
-              })}
-            </nav>
-          </SheetContent>
-        </Sheet>
-      </nav>
-    </>
+    <RecordSectionTabs
+      label="Issue sections"
+      tabs={[
+        { label: 'Overview', href: base, icon: 'overview', exact: true },
+        ...(canViewDelivery
+          ? [{ label: 'Runs', href: `${base}/runs`, icon: 'runs' as const }]
+          : []),
+        { label: 'Files', href: `${base}/files`, icon: 'files' },
+      ]}
+    />
   )
 }

@@ -68,11 +68,14 @@ describe('resolveSettingsNav', () => {
     expect(labels(groups)).not.toContain('Dashboard')
   })
 
-  it('keeps planned entries and unguarded destinations regardless of access', () => {
+  it('keeps planned entries regardless of access and Users to member readers', () => {
     const groups = resolveSettingsNav(context([]))
 
     expect(labels(groups)).toContain('Categories')
-    expect(labels(groups)).toContain('Users')
+    expect(labels(groups)).not.toContain('Users')
+    expect(labels(resolveSettingsNav(context(['members.view'])))).toContain(
+      'Users'
+    )
   })
 
   it('drops groups left empty after filtering', () => {

@@ -114,6 +114,60 @@ describe('turn-free usage readers', () => {
     expect(deps.run).toHaveBeenCalledOnce()
   })
 
+  it.each([
+    [
+      'the subscription report without limit lines',
+      async () => ({
+        stdout: JSON.stringify({
+          result: (await fixture('claude.txt')).replace(
+            /^\s*Current (?:session|week).*$/gm,
+            ''
+          ),
+        }),
+        stderr: '',
+      }),
+    ],
+    [
+      'the ended-subscription notice',
+      () => ({
+        stdout: JSON.stringify({
+          result:
+            "Claude Code can't use your Claude subscription, usually because your plan has ended or a payment is past due",
+        }),
+        stderr: '',
+      }),
+    ],
+    [
+      'the ended-subscription notice on stderr',
+      () => ({
+        stdout: JSON.stringify({ result: '' }),
+        stderr:
+          "Claude Code can't use your Claude subscription, usually because your plan has ended or a payment is past due",
+      }),
+    ],
+  ])('reads %s as no limits', async (_label, report) => {
+    const { stdout, stderr } = await report()
+    vi.mocked(deps.run).mockResolvedValue({ ...output(stdout), stderr })
+    expect(
+      await readHarnessUsage({ ...subject, harness: 'claude' }, deps)
+    ).toEqual({
+      status: 'read',
+      rows: [],
+      message: 'The provider reported no limits',
+    })
+    expect(deps.run).toHaveBeenCalledOnce()
+  })
+
+  it('fails a Claude response that is not a usage report', async () => {
+    vi.mocked(deps.run)
+      .mockResolvedValueOnce(output(JSON.stringify({ result: 'Hello there' })))
+      .mockResolvedValueOnce(output('{"loggedIn":true}'))
+    expect(
+      await readHarnessUsage({ ...subject, harness: 'claude' }, deps)
+    ).toMatchObject({ status: 'failed' })
+    expect(deps.run).toHaveBeenCalledTimes(2)
+  })
+
   it('preserves the cause of a status command spawn failure', async () => {
     const run = spawnRunner(deps.host)
     const result = await readHarnessUsage(

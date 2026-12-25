@@ -1,3 +1,9 @@
+import {
+  outsidePullRequestListSchema,
+  outsidePullRequestSchema,
+  type IdentifyOutsidePullRequestInput,
+  type ListOutsidePullRequestsQuery,
+} from '../outside-pull-requests.js'
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
 import type { RequestOptions } from '../types.js'
@@ -50,6 +56,40 @@ export function createWorkHandoffsResource(
           signal,
         },
         workHandoffListSchema
+      )
+    },
+    /** Open pull requests that nothing in 876 made, newest activity first. */
+    listOutside(
+      organizationId: string,
+      query: ListOutsidePullRequestsQuery & RequestOptions = {}
+    ) {
+      const { signal, ...filters } = query
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${collection(organizationId)}/outside`,
+          query: filters,
+          signal,
+        },
+        outsidePullRequestListSchema
+      )
+    },
+    /** Names the agent, model and Issue of an outside pull request by hand. */
+    identifyOutside(
+      organizationId: string,
+      input: IdentifyOutsidePullRequestInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${collection(organizationId)}/outside/identify`,
+          body: input,
+          signal: options.signal,
+        },
+        outsidePullRequestSchema
       )
     },
     retrieve(

@@ -157,8 +157,13 @@ export function executionScope(scope: CalcInput['scope']): Prisma.Sql[] {
   }
 }
 
+/** End reasons of a session that someone or a quota stopped. */
+const STOPPED_END_REASONS = '^(canceled|usage-limit)'
+/** End reasons that make an interrupted session a failed one. */
+const FAULT_END_REASONS =
+  '^(auth|command-not-accepted|crashed|exited-without-report|lost|max-runtime|oom|permission-denied|startup-failed|startup-timeout|timed-out)'
+
 export function executionMetricSql(input: CalcInput) {
-  const statuses = FAILED_EXECUTION_STATUSES
   const conditions = [
     Prisma.sql`e.tenant_id = ${input.tenantId}`,
     ...executionScope(input.scope),
@@ -167,7 +172,7 @@ export function executionMetricSql(input: CalcInput) {
           Prisma.sql`r.project_id = ANY(${[...input.access.projectIds]}::text[])`,
         ]
       : []),
-    Prisma.sql`e.status = ANY(${[...statuses]}::text[])`,
+    Prisma.sql`((e.status IN ('failed', 'killed') AND COALESCE(e.termination_reason, '') !~ ${STOPPED_END_REASONS}) OR (e.status = 'interrupted' AND e.termination_reason ~ ${FAULT_END_REASONS}))`,
     ...filterConditions(input, EXECUTION_DIMENSIONS),
   ]
   const finished = Prisma.raw('e.finished_at')

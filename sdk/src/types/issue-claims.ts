@@ -11,6 +11,8 @@ export const issueClaimSchema = z.object({
   projectId: z.string(),
   sessionId: z.string(),
   parentSessionId: z.string().nullable(),
+  /** On an independent orchestrator's claim: the session that launched it. */
+  launchedBySessionId: z.string().optional(),
   runId: z.string(),
   harness: z.string().nullable(),
   accountLabel: z.string().nullable(),

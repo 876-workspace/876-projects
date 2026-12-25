@@ -2,6 +2,7 @@ import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
+import type { AgentMark } from './code.agent-marks.js'
 import type { PullRequestSnapshot } from './code.events.js'
 import type { PullRequestTrigger } from '../development-links/index.js'
 import { derivePullRequestTriggers } from './code.triggers.js'
@@ -317,6 +318,16 @@ async function syncRequestedReviewers(
   })
 }
 
+/** What the body said when it was last seen. A set-by-hand name is separate. */
+function bodyFactFields({ bodyFacts }: PullRequestSnapshot) {
+  if (!bodyFacts) return {}
+  return {
+    bodyAgentKey: bodyFacts.mark?.agent ?? null,
+    bodyAgentEvidence: bodyFacts.mark?.evidence ?? null,
+    statedIssueKeys: bodyFacts.issueKeys,
+  }
+}
+
 /**
  * Applies one pull request observation if it is not older than the stored
  * `lastEventAt`. Merged is sticky. Used by webhooks and by reconcile alike.
@@ -336,6 +347,7 @@ export async function upsertPullRequest(
           id: generateId('codePullRequest'),
           ...key,
           ...SNAPSHOT_FIELDS(snapshot),
+          ...bodyFactFields(snapshot),
           state: snapshot.state,
           mergeCommitSha: snapshot.mergeCommitSha,
           additions: snapshot.additions,
@@ -373,6 +385,7 @@ export async function upsertPullRequest(
         where: { id: locked.id },
         data: {
           ...SNAPSHOT_FIELDS(snapshot),
+          ...bodyFactFields(snapshot),
           state: sticky ? 'merged' : snapshot.state,
           mergeCommitSha: snapshot.mergeCommitSha ?? locked.mergeCommitSha,
           additions: snapshot.additions ?? locked.additions,
@@ -931,3 +944,30 @@ export const listMergeEnabledRepositoryIds = async (
       })
     ).flatMap((c) => (c.primaryRepositoryId ? [c.primaryRepositoryId] : []))
   )
+
+export function saveBranchAgentMark(
+  { tenantId, repositoryId }: { tenantId: string; repositoryId: string },
+  branch: string,
+  mark: AgentMark
+) {
+  const key = { tenantId, repositoryId, branch }
+  const data = {
+    agentKey: mark.agent,
+    evidence: mark.evidence,
+    markedAt: now(),
+  }
+  return prisma.codeBranchAgentMark.upsert({
+    where: { tenantId_repositoryId_branch: key },
+    create: { ...key, ...data },
+    update: data,
+  })
+}
+
+export function deleteBranchAgentMark(
+  { tenantId, repositoryId }: { tenantId: string; repositoryId: string },
+  branch: string
+) {
+  return prisma.codeBranchAgentMark.deleteMany({
+    where: { tenantId, repositoryId, branch },
+  })
+}

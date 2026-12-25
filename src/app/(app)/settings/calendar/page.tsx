@@ -10,12 +10,13 @@ import {
   PageHeader,
   PageTitle,
 } from '@/design-system/layout/page'
-import { Button } from '@/design-system/primitives/button'
+import { PostSubmitButton } from '@/design-system/primitives/post-submit-button'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { readCalendarPreferences } from '@/lib/personalization/calendar-preferences'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export const metadata = { title: 'Calendar and locale' }
 
@@ -46,7 +47,7 @@ export default async function CalendarSettings({
       ) : saved === 'yes' ? (
         <p role="status">Calendar preferences saved.</p>
       ) : null}
-      <form
+      <GuardedForm
         action="/api/calendar-preferences"
         method="post"
         className="grid max-w-lg gap-4"
@@ -132,14 +133,13 @@ export default async function CalendarSettings({
             ))}
           </datalist>
         </label>
-        <Button
-          type="submit"
+        <PostSubmitButton
           className="justify-self-start"
           disabled={!stored?.data}
         >
           Save calendar preferences
-        </Button>
-      </form>
+        </PostSubmitButton>
+      </GuardedForm>
     </section>
   )
 }

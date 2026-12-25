@@ -36,6 +36,41 @@ const editor = { userId: 'usr_editor', permissions: ['projects.edit'] }
 const alice = { userId: 'usr_alice', permissions: ['projects.view'] }
 const bob = { userId: 'usr_bob', permissions: ['projects.view'] }
 
+/** A person who can also run the Issue details report. */
+const runner = (viewer: typeof alice) => ({
+  ...viewer,
+  permissions: [...viewer.permissions, 'issues.view'],
+  modules: async () => ['reports', 'issues'],
+})
+
+/** A dashboard or report view, written straight to the table. */
+async function storedView(
+  view: {
+    scopeType: string
+    scopeId?: string
+    name: string
+    visibility?: string
+    subjectType?: 'dashboard' | 'report'
+    filters?: { key?: string }
+  },
+  ownerUserId: string
+) {
+  return prisma.savedView.create({
+    data: {
+      id: `view_${view.name.replaceAll(' ', '_')}`,
+      tenantId: A.tenant,
+      subjectType: 'dashboard',
+      visibility: 'personal',
+      filters: {},
+      ...view,
+      display: {},
+      ownerUserId,
+      createdAt: 1n,
+      updatedAt: 1n,
+    },
+  })
+}
+
 async function health(project: string) {
   return (await prisma.project.findUniqueOrThrow({ where: { id: project } }))
     .health
@@ -120,17 +155,27 @@ describe.skipIf(!enabled)('coordination against isolated PostgreSQL', () => {
   it('keeps the fact window on publication, not draft creation, retry, or narrative edit', async () => {
     await prisma.statusUpdate.deleteMany({ where: { tenantId: A.tenant } })
     const draft = await updates.createUpdate(A.org, A.project, {
-      health: 'on-track', body: 'Draft', source: 'agent-draft',
+      health: 'on-track',
+      body: 'Draft',
+      source: 'agent-draft',
     })
     const baseline = await updates.createUpdate(A.org, A.project, {
-      health: 'on-track', body: 'Baseline',
+      health: 'on-track',
+      body: 'Baseline',
     })
     expect(draft.data?.changeFacts).toBeUndefined()
-    expect(baseline.data?.changeFacts).toMatchObject({ baseline: true, facts: [] })
+    expect(baseline.data?.changeFacts).toMatchObject({
+      baseline: true,
+      facts: [],
+    })
     await prisma.activityEvent.create({
       data: {
-        tenantId: A.tenant, id: 'evt_proj_update_same_second', actorType: 'system',
-        entityType: 'project', entityId: A.project, eventType: 'project.dates_changed',
+        tenantId: A.tenant,
+        id: 'evt_proj_update_same_second',
+        actorType: 'system',
+        entityType: 'project',
+        entityId: A.project,
+        eventType: 'project.dates_changed',
         createdAt: BigInt(baseline.data!.publishedAt!),
         metadata: { field: 'targetDate', from: '1700000000', to: '1700000100' },
       },
@@ -139,13 +184,27 @@ describe.skipIf(!enabled)('coordination against isolated PostgreSQL', () => {
     expect(preview.data?.previousUpdateId).toBe(baseline.data!.id)
     expect(preview.data?.facts).toHaveLength(1)
 
-    const published = await updates.publishUpdate(A.org, A.project, draft.data!.id, 'usr_editor')
+    const published = await updates.publishUpdate(
+      A.org,
+      A.project,
+      draft.data!.id,
+      'usr_editor'
+    )
     expect(published.data?.changeFacts).toMatchObject({
       previousUpdateId: baseline.data!.id,
-      facts: [{ kind: 'target-date', before: '1700000000', after: '1700000100' }],
+      facts: [
+        { kind: 'target-date', before: '1700000000', after: '1700000100' },
+      ],
     })
-    const retried = await updates.publishUpdate(A.org, A.project, draft.data!.id, 'usr_editor')
-    const edited = await updates.editUpdate(A.org, A.project, draft.data!.id, { body: 'Clarified narrative' })
+    const retried = await updates.publishUpdate(
+      A.org,
+      A.project,
+      draft.data!.id,
+      'usr_editor'
+    )
+    const edited = await updates.editUpdate(A.org, A.project, draft.data!.id, {
+      body: 'Clarified narrative',
+    })
     expect(retried.data?.changeFacts).toEqual(published.data?.changeFacts)
     expect(edited.data?.changeFacts).toEqual(published.data?.changeFacts)
 
@@ -392,38 +451,20 @@ describe.skipIf(!enabled)('coordination against isolated PostgreSQL', () => {
       ).error?.code
     ).toBe('projects/project-not-found')
 
-    const shared = await views.createView(
-      A.org,
+    const shared = await storedView(
       {
-        subjectType: 'project',
         scopeType: 'tenant',
         name: 'A shared',
-        filters: { v: 1 },
+
         visibility: 'shared',
       },
-      editor
+      editor.userId
     )
-    expect(shared.error).toBeNull()
     const other = { userId: 'usr_alice', permissions: ['projects.edit'] }
     expect((await views.listViews(B.org, {}, other)).data).toEqual([])
     expect(
-      (await views.retrieveView(B.org, shared.data!.id, other)).error?.code
+      (await views.retrieveView(B.org, shared.id, other)).error?.code
     ).toBe('projects/saved-view-not-found')
-    expect(
-      (
-        await views.createView(
-          B.org,
-          {
-            subjectType: 'project',
-            scopeType: 'project',
-            scopeId: A.project,
-            name: 'cross',
-            filters: { v: 1 },
-          },
-          other
-        )
-      ).error?.code
-    ).toBe('projects/project-not-found')
   })
 
   it('merges project-level attachment links read-only without copying them', async () => {
@@ -467,34 +508,42 @@ describe.skipIf(!enabled)('coordination against isolated PostgreSQL', () => {
     ).toBe('projects/resource-pin-not-found')
   })
 
-  it('keeps personal views private and limits shared view changes', async () => {
-    const personal = await views.createView(
-      A.org,
-      {
-        subjectType: 'project',
-        scopeType: 'tenant',
-        name: 'Alice private',
-        filters: { v: 1, health: ['at-risk'] },
-      },
-      alice
+  it('keeps personal views private and lets only the owner change a shared report', async () => {
+    const report = {
+      scopeType: 'tenant',
+      subjectType: 'report' as const,
+      filters: { key: 'issue-details' },
+    }
+    const personal = await storedView(
+      { ...report, name: 'Alice private' },
+      alice.userId
     )
-    expect(personal.data!.visibility).toBe('personal')
     expect(
-      (await views.listViews(A.org, {}, bob)).data!.map((view) => view.id)
-    ).not.toContain(personal.data!.id)
+      (await views.listViews(A.org, {}, runner(bob))).data!.map(
+        (view) => view.id
+      )
+    ).not.toContain(personal.id)
     expect(
-      (await views.listViews(A.org, {}, alice)).data!.map((view) => view.id)
-    ).toContain(personal.data!.id)
+      (await views.listViews(A.org, {}, runner(alice))).data!.map(
+        (view) => view.id
+      )
+    ).toContain(personal.id)
     expect(
-      (await views.retrieveView(A.org, personal.data!.id, bob)).error?.code
+      (await views.retrieveView(A.org, personal.id, runner(bob))).error?.code
     ).toBe('projects/saved-view-not-found')
     // Even a projects.edit holder cannot see or change another user's personal view.
     expect(
-      (await views.updateView(A.org, personal.data!.id, { name: 'x' }, editor))
-        .error?.code
+      (
+        await views.updateView(
+          A.org,
+          personal.id,
+          { name: 'x' },
+          runner(editor)
+        )
+      ).error?.code
     ).toBe('projects/saved-view-not-found')
     expect(
-      (await views.removeView(A.org, personal.data!.id, editor)).error?.code
+      (await views.removeView(A.org, personal.id, runner(editor))).error?.code
     ).toBe('projects/saved-view-not-found')
 
     // Sharing needs projects.edit.
@@ -502,54 +551,40 @@ describe.skipIf(!enabled)('coordination against isolated PostgreSQL', () => {
       (
         await views.updateView(
           A.org,
-          personal.data!.id,
+          personal.id,
           { visibility: 'shared' },
-          alice
+          runner(alice)
         )
       ).error?.code
     ).toBe('projects/forbidden')
 
-    const shared = await views.createView(
-      A.org,
-      {
-        subjectType: 'project',
-        scopeType: 'tenant',
-        name: 'Team shared',
-        filters: { v: 1 },
-        visibility: 'shared',
-      },
-      { userId: 'usr_alice', permissions: ['projects.edit'] }
+    const shared = await storedView(
+      { ...report, name: 'Team shared', visibility: 'shared' },
+      alice.userId
     )
     expect(
-      (await views.listViews(A.org, {}, bob)).data!.map((view) => view.id)
-    ).toContain(shared.data!.id)
-    // Non-owner without projects.edit cannot change it.
+      (await views.listViews(A.org, {}, runner(bob))).data!.map(
+        (view) => view.id
+      )
+    ).toContain(shared.id)
+    // Neither a reader nor a projects.edit holder changes someone else's.
+    for (const other of [bob, editor]) {
+      expect(
+        (
+          await views.updateView(
+            A.org,
+            shared.id,
+            { name: 'hijack' },
+            runner(other)
+          )
+        ).error?.code
+      ).toBe('projects/forbidden')
+      expect(
+        (await views.removeView(A.org, shared.id, runner(other))).error?.code
+      ).toBe('projects/forbidden')
+    }
     expect(
-      (await views.updateView(A.org, shared.data!.id, { name: 'hijack' }, bob))
-        .error?.code
-    ).toBe('projects/forbidden')
-    expect(
-      (await views.removeView(A.org, shared.data!.id, bob)).error?.code
-    ).toBe('projects/forbidden')
-    // A projects.edit holder who is not the owner can.
-    expect(
-      (
-        await views.updateView(
-          A.org,
-          shared.data!.id,
-          { name: 'renamed' },
-          editor
-        )
-      ).data!.name
-    ).toBe('renamed')
-    // The owner can too.
-    expect(
-      (
-        await views.removeView(A.org, shared.data!.id, {
-          userId: 'usr_alice',
-          permissions: ['projects.view'],
-        })
-      ).error
+      (await views.removeView(A.org, shared.id, runner(alice))).error
     ).toBeNull()
   })
 
@@ -561,16 +596,13 @@ describe.skipIf(!enabled)('coordination against isolated PostgreSQL', () => {
     await updates.createComment(A.org, A.project, mine.data!.id, {
       body: 'A comment',
     })
-    await views.createView(
-      A.org,
+    await storedView(
       {
-        subjectType: 'issue',
         scopeType: 'project',
         scopeId: A.project,
         name: 'Scoped to A',
-        filters: { v: 1, root: { kind: 'group', op: 'and', children: [] } },
       },
-      alice
+      alice.userId
     )
     await updates.createUpdate(B.org, B.project, { health: 'on-track' })
 

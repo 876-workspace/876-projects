@@ -26,4 +26,25 @@ describe('chooseListState', () => {
     ).toBe('access')
     expect(chooseListState({ error, count: 0, filtered: false })).toBe('error')
   })
+
+  it('reads the transport offline code as offline even if the browser flag says online', () => {
+    expect(
+      chooseListState({
+        error: { code: 'network/offline', message: 'x' },
+        count: 0,
+        filtered: false,
+        online: true,
+      })
+    ).toBe('offline')
+  })
+
+  it('never shows a cancelled request as a failure', () => {
+    expect(
+      chooseListState({
+        error: { code: 'request/cancelled', message: 'x' },
+        count: 0,
+        filtered: true,
+      })
+    ).toBeNull()
+  })
 })

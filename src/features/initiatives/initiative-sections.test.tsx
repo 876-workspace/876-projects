@@ -24,6 +24,8 @@ import { InitiativeForm } from './initiative-form'
 import { InitiativeProjects } from './initiative-projects'
 import { InitiativeTree } from './initiative-tree'
 import { InitiativeUpdates } from './initiative-updates'
+import { pickRecord } from '@/test/pick-record'
+import { chooseRowAction } from '@/test/choose-row-action'
 
 beforeEach(() => {
   mocks.request.mockReset()
@@ -223,10 +225,9 @@ describe('InitiativeProjects', () => {
         canEdit
       />
     )
-    fireEvent.change(screen.getByLabelText('Attach a Project'), {
-      target: { value: 'proj_2' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Attach' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Attach a Project' }))
+    await pickRecord('Attach a Project', 'Web App (WEB)')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(mocks.request).toHaveBeenCalled())
     expect(mocks.request).toHaveBeenCalledWith(
       '/api/initiatives/ini_1/projects',
@@ -248,7 +249,7 @@ describe('InitiativeProjects', () => {
         canEdit
       />
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Detach Core API' }))
+    await chooseRowAction('Core API', 'Detach')
     await waitFor(() => expect(mocks.request).toHaveBeenCalled())
     expect(mocks.request).toHaveBeenCalledWith(
       '/api/initiatives/ini_1/projects/proj_1',
@@ -267,7 +268,7 @@ describe('InitiativeProjects', () => {
         canEdit
       />
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Move Core API down' }))
+    await chooseRowAction('Core API', 'Move down')
     await waitFor(() => expect(mocks.request).toHaveBeenCalled())
     expect(mocks.request).toHaveBeenCalledWith(
       '/api/initiatives/ini_1/projects/order',
@@ -311,10 +312,13 @@ describe('InitiativeProjects', () => {
         canEdit={false}
       />
     )
-    expect(screen.queryByRole('button', { name: 'Attach' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Attach a Project' })
+    ).toBeNull()
     expect(screen.queryByRole('button', { name: 'Create Project' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Detach Core API' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Move Core API/ })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Actions for Core API' })
+    ).toBeNull()
     expect(screen.getByText('Core API')).toBeInTheDocument()
   })
 })

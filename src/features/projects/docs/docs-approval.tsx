@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { DocsPageDetail } from '@876/projects/contracts'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 
 export type DocsApprovalState = DocsPageDetail['approval']
 
@@ -74,9 +74,9 @@ export function DocsApproval({
     <div className="flex flex-wrap items-center gap-3">
       <p className="text-fg-muted">{summary}</p>
       {approval.awaiting && canApprove ? (
-        <Button type="button" disabled={pending} onClick={approve}>
+        <ActionButton type="button" busy={pending} onClick={approve}>
           Approve
-        </Button>
+        </ActionButton>
       ) : null}
       {error ? (
         <p role="alert" className="text-danger text-small">

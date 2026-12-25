@@ -22,6 +22,7 @@ import {
   readAgyTier,
   readAgyUsage,
   readClaudeUsage,
+  isClaudeUsageReport,
   readCodexRollout,
   readGrokBilling,
   readOptionalAccountUsage,
@@ -279,6 +280,8 @@ export type UsageRead =
       detectedPlan?: DetectedPlan
       /** Set when the read learned who is signed in and the rows belong to that account. */
       accountRef?: string
+      /** Set when the provider answered normally without reporting any limits. */
+      message?: string
     }
   | { status: 'auth-required' | 'unsupported' }
   /** The provider limited the read itself; `retryAt` is the time it gave. */
@@ -561,6 +564,15 @@ export async function readHarnessUsage(
     if (result.exitCode !== 0) return failure(result)
     const rows = readClaudeUsage(result.stdout, ctx)
     if (rows.length) return read(rows)
+    if (
+      isClaudeUsageReport(result.stdout) ||
+      isClaudeUsageReport(result.stderr)
+    )
+      return {
+        status: 'read',
+        rows: [],
+        message: 'The provider reported no limits',
+      }
     // A signed-out claude still exits 0 with a cost summary and no quota.
     const auth = await deps
       .run([binaryOf('claude'), 'auth', 'status'], {

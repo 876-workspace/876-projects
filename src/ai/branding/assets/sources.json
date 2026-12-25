@@ -18,6 +18,12 @@
     "source": "manual",
     "monochrome": true
   },
+  "harnesses/claude-duet": {
+    "source": "manual",
+    "sourceUrl": "https://apps.apple.com/us/app/claude-duet-by-anthropic/id6803276000",
+    "monochrome": false,
+    "verifiedAt": "2026-12-25"
+  },
   "harnesses/claude-code": {
     "source": "lobe-icons",
     "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/claudecode-color.svg",

@@ -10,6 +10,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/design-system/data/empty'
+import { Spinner } from '@/components/ui/components/spinner'
 
 export function ReleaseCompareDrawer({
   open,
@@ -41,7 +42,9 @@ export function ReleaseCompareDrawer({
           ) : null}
 
           {loading ? (
-            <p className="text-fg-muted text-small">Loading comparison…</p>
+            <p className="text-fg-muted text-small">
+              <Spinner aria-label="Loading comparison" />
+            </p>
           ) : data ? (
             <div className="space-y-6">
               <section aria-label="Changes" className="space-y-2">

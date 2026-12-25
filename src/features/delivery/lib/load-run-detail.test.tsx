@@ -134,7 +134,9 @@ describe('standalone run detail', () => {
       startingAfter: 'report-cursor',
     })
     expect(mocks.activity).toHaveBeenCalledWith('org', 'run', {
-      limit: 50,
+      limit: 30,
+      kind: 'all',
+      actor: undefined,
       startingAfter: 'event-cursor',
     })
     expect(mocks.issue).not.toHaveBeenCalled()
@@ -171,7 +173,7 @@ describe('standalone run detail', () => {
       screen.getByRole('link', { name: 'PROJ-1 · Inventory' })
     ).toHaveAttribute('href', '/issues/PROJ-1')
   })
-  it('exposes eleven independent tabs and selects a requested paginated section', async () => {
+  it('selects a requested paginated section and keeps its cursors', async () => {
     mocks.reports.mockResolvedValue({
       data: {
         ...empty.data,
@@ -198,14 +200,6 @@ describe('standalone run detail', () => {
         query={{ section: 'reports', activityCursor: 'event-9' }}
         now={300}
       />
-    )
-    expect(
-      screen.getByRole('navigation', { name: 'Run sections' })
-    ).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: 'Reports' })).toHaveLength(2)
-    expect(screen.getAllByRole('link', { name: 'Reports' })[0]).toHaveAttribute(
-      'href',
-      '/runs/run?section=reports&activityCursor=event-9#reports'
     )
     expect(screen.getByRole('link', { name: 'Report title' })).toHaveAttribute(
       'href',
@@ -319,10 +313,14 @@ describe('standalone run detail', () => {
         now={300}
       />
     )
-    expect(
-      screen.getByRole('link', { name: 'step status changed' })
-    ).toHaveAttribute('href', '/runs/run?section=steps#steps')
-    expect(screen.getByText('System · running → completed')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open step' })).toHaveAttribute(
+      'href',
+      '/runs/run?section=steps#steps'
+    )
+    const entry = screen.getByRole('list', { name: 'Activity' })
+    expect(entry).toHaveTextContent('Step status changed')
+    expect(entry).toHaveTextContent('RunningCompleted')
+    expect(entry).toHaveTextContent('System')
     expect(screen.queryByText('SECRET RAW LOG')).not.toBeInTheDocument()
   })
   it('returns the streamed run shell while secondary activity is still pending', async () => {

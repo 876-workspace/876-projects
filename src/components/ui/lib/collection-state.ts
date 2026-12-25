@@ -31,10 +31,21 @@ export function useRecordCollectionParams(
   group?: string | null
 ) {
   const search = useSearchParams()
-  const context =
-    !view && !search?.get(RECORD_COLLECTION_VIEW)
-      ? new URLSearchParams()
-      : recordCollectionParams(search, view)
+  const context = view
+    ? // A list names its view. On another record's page it still reads its own
+      // parameters, never those of the list that record was opened from.
+      recordCollectionParams(
+        {
+          get: (name) =>
+            name === RECORD_COLLECTION_VIEW
+              ? null
+              : (search?.get(name) ?? null),
+        },
+        view
+      )
+    : search?.get(RECORD_COLLECTION_VIEW)
+      ? recordCollectionParams(search)
+      : new URLSearchParams()
   if (group) context.set('group', group)
   const key = context.toString()
   const [compact, setCompact] = React.useState<{

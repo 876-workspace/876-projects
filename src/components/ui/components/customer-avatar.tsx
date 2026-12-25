@@ -12,7 +12,7 @@ const AVATAR_COLORS = [
   'bg-teal-soft text-teal-fg',
 ]
 
-function initialsOf(name: string): string {
+export function initialsOf(name: string): string {
   return (
     name
       .split(' ')
@@ -24,7 +24,7 @@ function initialsOf(name: string): string {
   )
 }
 
-function avatarColor(name: string): string {
+export function avatarColor(name: string): string {
   let hash = 0
   for (let index = 0; index < name.length; index++) {
     hash = (hash * 31 + name.charCodeAt(index)) | 0

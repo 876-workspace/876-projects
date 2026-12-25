@@ -12,6 +12,7 @@ import { createArtifactSource } from './artifact-source.js'
 
 import { issuesClient } from '@/lib/client/projects'
 import type { IssueSearchMatch } from '@/types/issues'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { Callout } from '@/design-system/data/callout'
 import { NativeSelect } from '@/design-system/forms/native-select'
@@ -173,10 +174,11 @@ export function ReferencePicker({
               <Button
                 type="button"
                 variant="secondary"
-                disabled={pending || !query.trim()}
+                loading={pending}
+                disabled={!query.trim()}
                 onClick={() => void searchIssues()}
               >
-                {pending ? 'Searching…' : 'Search'}
+                Search
               </Button>
             </div>
             {results.length > 0 ? (
@@ -211,14 +213,15 @@ export function ReferencePicker({
               }
             />
             {targetType !== 'software-entity' ? (
-              <Button
+              <ActionButton
                 type="button"
                 variant="secondary"
-                disabled={pending || !targetId.trim()}
+                busy={pending}
+                disabled={!targetId.trim()}
                 onClick={() => void verify()}
               >
                 Verify
-              </Button>
+              </ActionButton>
             ) : null}
           </div>
           {status ? (

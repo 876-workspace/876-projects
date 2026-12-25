@@ -1,10 +1,26 @@
 import { render, screen } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import type { MetricResult } from '@876/projects/metrics'
-import type { AgentSession, MyWork } from '@876/projects/contracts'
+import type {
+  AgentSession,
+  HomeDashboardProjectSummary,
+  MyWork,
+} from '@876/projects/contracts'
 import type { MyWorkResult } from '@/types/issues'
 import type { HeadlineMetrics } from '@/features/projects/headline-metrics'
-import { HomeDashboard, type HomeHeadlineMetrics } from './home-dashboard.js'
+import {
+  ActiveProjects,
+  AgentsSection,
+  HomeHeadline,
+  HomeRecentlyCompleted,
+  MyWorkSection,
+  type HomeHeadlineMetrics,
+} from './home-dashboard.js'
+import {
+  LiveAgentsProvider,
+  LiveAgentsSeed,
+  type AgentsSeed,
+} from './live-agents.js'
 
 function ok(key: string, value: string): MetricResult {
   return {
@@ -42,7 +58,6 @@ const metrics: HomeHeadlineMetrics = {
     ok('workers-confirmed-running', '3'),
     ok('executions-queued', '2')
   ),
-  organizationToday: set(ok('executions-failed', '1')),
 }
 const none = { items: [], totalCount: 0, hasMore: false }
 const allEmpty: MyWork['sectionStates'] = {
@@ -86,12 +101,11 @@ function work(overrides: Partial<MyWork> = {}): MyWorkResult {
   }
 }
 const base = {
-  canViewDelivery: true,
-  initialSessions: [],
-  initialNow: 1000,
+  initialSessions: [] as AgentSession[],
+  initialStatus: 'ok' as 'ok' | 'error',
   metrics,
   myWork: work(),
-  projects: [],
+  projects: [] as HomeDashboardProjectSummary[],
   recentlyCompleted: {
     scope: 'everyone' as const,
     scopes: [],
@@ -99,6 +113,25 @@ const base = {
     counts: { issues: 0, goals: 0, releases: 0, agents: 0, people: 0 },
     rows: [],
   },
+}
+
+/** The default Home's sections, wired the way the tiles wire them. */
+function HomeDashboard(props: typeof base) {
+  const seed: AgentsSeed = {
+    sessions: props.initialSessions,
+    generatedAt: 1000,
+    status: props.initialStatus,
+  }
+  return (
+    <LiveAgentsProvider>
+      <LiveAgentsSeed seed={seed} />
+      <HomeHeadline metrics={props.metrics} />
+      <AgentsSection canViewDelivery seed={seed} projects={props.projects} />
+      <MyWorkSection myWork={props.myWork} />
+      <ActiveProjects seed={seed} projects={props.projects} />
+      <HomeRecentlyCompleted initial={props.recentlyCompleted} seed={seed} />
+    </LiveAgentsProvider>
+  )
 }
 const live = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -151,7 +184,7 @@ describe('Home dashboard', () => {
       screen
         .getByRole('link', { name: 'View completed activity' })
         .getAttribute('href')
-    ).toBe('/issues?status=completed')
+    ).toBe('/issues?view=system%3Acompleted')
   })
 
   it('shows an unavailable metric as unavailable, not zero', () => {
@@ -194,7 +227,6 @@ describe('Home dashboard', () => {
             failed('issues-due-soon')
           ),
           organization: { byKey: {}, error: outage },
-          organizationToday: { byKey: {}, error: outage },
         }}
         myWork={
           {
@@ -269,6 +301,7 @@ describe('Home dashboard', () => {
         model: { value: 'gpt-6-sol', source: 'reported' },
         reasoningEffort: emptyIdentityField,
         role: 'implementer',
+        typeName: null,
       },
       taskCounts: { total: 0, done: 0 },
       currentTask: null,

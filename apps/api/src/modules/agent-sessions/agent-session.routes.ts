@@ -72,7 +72,10 @@ async function projectIdForSessionStartBody(
     })
     return brief?.run?.projectId ?? brief?.phase?.projectId ?? null
   }
-  if (typeof body?.parent?.sessionId === 'string' && body.parent.sessionId.trim()) {
+  if (
+    typeof body?.parent?.sessionId === 'string' &&
+    body.parent.sessionId.trim()
+  ) {
     const parent = await prisma.execution.findFirst({
       where: { tenantId: tenant.id, id: body.parent.sessionId.trim() },
       select: { run: { select: { projectId: true } } },
@@ -106,10 +109,11 @@ export function createAgentSessionRouter(): Router {
     [...auth, guardStart],
     controller.start
   )
+  router.get('/delivery/agent-sessions', [...auth, orgScope], controller.list)
   router.get(
-    '/delivery/agent-sessions',
+    '/delivery/agent-sessions/live',
     [...auth, orgScope],
-    controller.list
+    controller.live
   )
   router.post(
     '/delivery/issue-claims/claim-or-create',

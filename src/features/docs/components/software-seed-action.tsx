@@ -9,6 +9,7 @@ import {
 import { client } from '@/lib/client'
 import { Input } from '@/design-system/forms/input'
 import { Button } from '@/design-system/primitives/button'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export function SoftwareSeedAction({ projectId }: { projectId: string }) {
   const router = useRouter()
@@ -48,7 +49,7 @@ export function SoftwareSeedAction({ projectId }: { projectId: string }) {
   }
 
   return (
-    <form
+    <GuardedForm
       action={submit}
       className="border-line mt-4 grid max-w-2xl gap-3 rounded-lg border p-4 text-left sm:grid-cols-2"
     >
@@ -103,8 +104,8 @@ export function SoftwareSeedAction({ projectId }: { projectId: string }) {
         <Input name="rootName" required maxLength={160} />
       </label>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-        <Button type="submit" disabled={busy}>
-          {busy ? 'Seeding…' : 'Seed software map'}
+        <Button type="submit" loading={busy}>
+          Seed software map
         </Button>
         {message ? (
           <p role="status" className="text-fg-muted text-caption">
@@ -117,6 +118,6 @@ export function SoftwareSeedAction({ projectId }: { projectId: string }) {
           </p>
         ) : null}
       </div>
-    </form>
+    </GuardedForm>
   )
 }

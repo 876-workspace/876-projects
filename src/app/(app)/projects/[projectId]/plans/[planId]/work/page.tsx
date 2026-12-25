@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { Suspense } from 'react'
 import { PlanWorkForm } from '@/features/collaboration/components/plan-work-form'
 import { loadMemberLabels } from '@/features/projects/member-labels'
@@ -8,12 +7,7 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { termLabel } from '@876/projects/vocabulary'
 import { projects } from '@/lib/clients/projects'
-import {
-  Page,
-  PageBack,
-  PageHeader,
-  PageTitle,
-} from '@/design-system/layout/page'
+import { Page } from '@/design-system/layout/page'
 import { Callout } from '@/design-system/data/callout'
 import { Skeleton } from '@/design-system/data/skeleton'
 import { NativeSelect } from '@/design-system/forms/native-select'
@@ -94,18 +88,8 @@ export default async function PlanWorkPage({
   const { orgId } = await requireProjectsContext()
   const { projectId, planId } = await params
   const memberLabels = loadMemberLabels(orgId)
-  const planHref = `/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planId)}`
   return (
     <Page>
-      <PageBack href={planHref} label="Plan" />
-      <PageHeader>
-        <p className="text-fg-muted text-caption font-medium max-md:hidden">
-          <Link href={planHref} className="hover:text-fg">
-            Plan
-          </Link>
-        </p>
-        <PageTitle>Create or link work</PageTitle>
-      </PageHeader>
       <Suspense fallback={<Skeleton className="h-40" />}>
         <WorkData
           orgId={orgId}

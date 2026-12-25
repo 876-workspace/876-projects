@@ -6,6 +6,7 @@ import { notificationPreferencesClient } from '@/lib/client/collaboration'
 import { Callout } from '@/design-system/data/callout'
 import { Button } from '@/design-system/primitives/button'
 import { Switch } from '@/design-system/forms/switch'
+import { Spinner } from '@/components/ui/components/spinner'
 
 export const NOTIFICATION_KIND_LABELS: Record<
   NotificationKind,
@@ -58,6 +59,26 @@ export const NOTIFICATION_KIND_LABELS: Record<
   daily_review: {
     name: 'Daily review',
     description: 'One daily summary of behaviour changes and open questions.',
+  },
+  'agent.needs-input': {
+    name: 'Agent needs input',
+    description: 'An agent you started is waiting for your answer.',
+  },
+  'agent.needs-approval': {
+    name: 'Agent needs approval',
+    description: 'An agent you started is waiting for you to decide.',
+  },
+  'agent.failed': {
+    name: 'Agent run failed',
+    description: 'An agent you started stopped with an error or ran out of quota.',
+  },
+  'agent.stale': {
+    name: 'Agent stopped responding',
+    description: 'An agent you started has gone quiet without finishing.',
+  },
+  'agent.ready-for-review': {
+    name: 'Agent work ready for review',
+    description: 'An agent you started finished and closed the Issue.',
   },
 }
 
@@ -129,8 +150,8 @@ export function NotificationPreferences() {
 
   if (state.status === 'loading')
     return (
-      <p role="status" className="text-fg-muted text-small">
-        Loading notification preferences…
+      <p className="text-fg-muted text-small">
+        <Spinner aria-label="Loading notification preferences" />
       </p>
     )
 
@@ -200,7 +221,7 @@ export function NotificationPreferences() {
         </p>
       ) : null}
       <p role="status" className="text-fg-muted text-caption">
-        {saving ? 'Saving…' : (saved ?? '')}
+        {saving ? <Spinner aria-label="Saving" /> : (saved ?? '')}
       </p>
     </section>
   )

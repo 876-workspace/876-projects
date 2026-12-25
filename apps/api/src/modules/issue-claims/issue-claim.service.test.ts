@@ -454,6 +454,39 @@ describe('claimIssue', () => {
 })
 
 describe('release', () => {
+  it('releases an ended execution during reconciliation even with a recent heartbeat', async () => {
+    const store = createStore()
+    store.addExecution('ex_a')
+    await claimIssue(store.tx, base())
+    store.addExecution('ex_a', { finishedAt: 1001n, status: 'completed' })
+    expect(await releaseLapsed(store.tx, 't_1', 1002n)).toEqual({
+      released: 1,
+      restored: 0,
+    })
+    expect(store.claims[0]).toMatchObject({
+      releasedAt: 1002n,
+      releaseReason: 'ended',
+    })
+    expect(store.tx.issueClaim.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: expect.arrayContaining([
+            {
+              execution: {
+                OR: [
+                  { finishedAt: { not: null } },
+                  { sessionOutcome: { not: null } },
+                  { status: { notIn: ['queued', 'running'] } },
+                ],
+              },
+            },
+          ]),
+        }),
+        take: 200,
+      })
+    )
+  })
+
   it('releases the claims of ended sessions without touching the Issue status', async () => {
     const store = createStore()
     store.addExecution('ex_a')

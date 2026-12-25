@@ -72,8 +72,8 @@ describe('ConflictPanel', () => {
     setup({ server: null, loading: true })
     expect(screen.getByRole('button', { name: 'Compare' })).toBeDisabled()
     expect(
-      screen.getByRole('button', { name: 'Loading latest…' })
-    ).toBeDisabled()
+      screen.getByRole('button', { name: 'Reload latest into the form' })
+    ).toHaveAttribute('aria-busy', 'true')
     expect(
       screen.getByRole('button', {
         name: 'Keep mine and retry with the latest token',

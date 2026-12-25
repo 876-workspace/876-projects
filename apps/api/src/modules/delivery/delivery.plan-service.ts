@@ -18,6 +18,7 @@ import {
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import { snapshotJson, takeBriefSnapshot } from './delivery.brief-snapshot.js'
 import { produceBriefChangedNotices } from './delivery.notice-service.js'
+import { reconcileAgentNotifications } from './delivery.agent-notifications.js'
 import * as repository from './delivery.repository.js'
 import {
   syncDecisionMentions,
@@ -1774,6 +1775,8 @@ export async function createDecision(
     eventType: 'decision.created',
     ...resolveEventActor({ executionId: body.executionId }),
   })
+  // An open Decision waits on the Run's creator.
+  if (row.runId) await reconcileAgentNotifications(tenantId, row.runId)
   return { data: serializeDecision(row), error: null }
 }
 
@@ -2057,6 +2060,8 @@ export async function updateDecision(
       await import('./delivery.status-cascade.js')
     await clearOpenDecisionBlockerNoticesSafely(tenantId, row.id)
   }
+  // A resolved Decision no longer waits on anyone.
+  if (row.runId) await reconcileAgentNotifications(tenantId, row.runId)
 
   return { data: serializeDecision(row), error: null }
 }

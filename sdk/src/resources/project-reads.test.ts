@@ -29,33 +29,6 @@ describe('resources — Project read views', () => {
 
   beforeEach(() => fetch.mockReset())
 
-  it('portfolio sends filters and cursor and parses the envelope', async () => {
-    fetch.mockResolvedValueOnce(
-      jsonResponse({
-        object: 'projects.project-portfolio',
-        items: [],
-        availableTeams: [],
-        availableCustomers: [],
-        appliedFilters: { v: 1, status: ['active'] },
-        truncated: true,
-        nextCursor: 'cur_2',
-      })
-    )
-    const result = await client.projects.portfolio('org_1', {
-      filters: { v: 1, status: ['active'] },
-      cursor: 'cur_1',
-    })
-    expect(result.error).toBeNull()
-    expect(result.data?.nextCursor).toBe('cur_2')
-    const url = new URL(String(fetch.mock.calls[0]?.[0]))
-    expect(url.pathname).toBe('/v1/organizations/org_1/projects/portfolio')
-    expect(JSON.parse(url.searchParams.get('filters') ?? '')).toEqual({
-      v: 1,
-      status: ['active'],
-    })
-    expect(url.searchParams.get('cursor')).toBe('cur_1')
-  })
-
   it('activityUnion sends limit and cursor', async () => {
     fetch.mockResolvedValueOnce(
       jsonResponse({

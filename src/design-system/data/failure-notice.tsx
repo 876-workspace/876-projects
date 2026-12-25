@@ -2,7 +2,7 @@ import * as React from 'react'
 
 import { RefreshCw } from '@/components/ui/icons'
 import { Callout } from '@/design-system/data/callout'
-import { webErrorMessage } from '@/lib/service-outage'
+import { webErrorMessage } from '@/components/ui/lib/service-outage'
 
 type FailureLike = { code?: string; message?: string | null }
 

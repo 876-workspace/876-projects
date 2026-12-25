@@ -1,3 +1,6 @@
+import { resolveAgentType } from '@876/projects/agent-types'
+import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
+import { activityFilterShape } from '../../platform/activity-filter.js'
 import { z } from 'zod'
 import {
   AGENT_SESSION_OUTCOMES,
@@ -10,7 +13,7 @@ import {
   executionRulesSchema,
   upsertCleanupReceiptInputSchema,
   runFinalizeInputSchema,
-  delegationRoleSchema,
+  agentTypeNameSchema,
 } from '@876/projects/contracts'
 import { AGENT_END_REASONS, END_CLASSES } from '@876/projects/agent-end-reason'
 import { planContentPatchSchema } from '@876/projects/contracts'
@@ -41,6 +44,7 @@ import {
   STEP_KINDS,
   PHASE_NOTE_KINDS,
 } from '@876/projects/contracts'
+import { workflowCategorySchema } from '../work-structure/work-structure.schemas.js'
 
 export const RUN_STATUSES = [
   'proposed',
@@ -274,7 +278,7 @@ export const bindDelegationRuntimeBodySchema = z.strictObject({
   threadRef: z.string().nullable().optional(),
   runRef: z.string().nullable().optional(),
   nodeRef: z.string().nullable().optional(),
-  harness: z.string().nullable().optional(),
+  harness: z.string().transform(harnessCatalogKey).nullable().optional(),
   model: z.string().nullable().optional(),
   reasoningEffort: z.string().nullable().optional(),
   accessMode: z.string().nullable().optional(),
@@ -323,7 +327,13 @@ export const updateDelegationRuntimeBodySchema = z.strictObject({
   machineId: z.string().trim().min(1).max(200).nullable().optional(),
   provider: z.string().trim().min(1).max(100).optional(),
   authority: z.enum(RUNTIME_AUTHORITIES).optional(),
-  harness: z.string().trim().min(1).max(100).optional(),
+  harness: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .transform(harnessCatalogKey)
+    .optional(),
   threadRef: z.string().trim().min(1).max(200).nullable().optional(),
   runRef: z.string().trim().min(1).max(200).nullable().optional(),
   heartbeat: z.literal(true).optional(),
@@ -362,7 +372,8 @@ export const verifyDelegationTokenBodySchema = z.strictObject({
   token: z.string().trim().min(1).max(500),
 })
 export const refreshDelegationTokenBodySchema = z.strictObject({
-  parentExecutionId: z.string().trim().min(1),
+  /** Omitted for an independent launch, whose token no session created. */
+  parentExecutionId: z.string().trim().min(1).optional(),
   ttlSeconds: z.number().int().min(60).max(86400),
 })
 
@@ -417,6 +428,7 @@ export const listReportHistoryQuerySchema = z.strictObject({
 export const listActivityQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(25),
   starting_after: z.string().trim().min(1).optional(),
+  ...activityFilterShape,
 })
 
 export type ListActivityQuery = z.infer<typeof listActivityQuerySchema>
@@ -461,6 +473,30 @@ export const listExecutionReportsQuerySchema = z
 export type ListExecutionReportsQuery = z.infer<
   typeof listExecutionReportsQuerySchema
 >
+
+const recordRef = z.string().trim().min(1).optional()
+const unixSeconds = z.coerce.number().int().nonnegative().optional()
+
+export const listRunsQuerySchema = z.strictObject({
+  // `open` stands for every status that is not completed, canceled or failed.
+  status: reportFilter(z.enum([...RUN_STATUSES, 'open'])),
+  project: recordRef,
+  goal: recordRef,
+  issue: recordRef,
+  plan: recordRef,
+  issueStatus: workflowCategorySchema.optional(),
+  createdBy: recordRef,
+  updatedBefore: unixSeconds,
+  updatedSince: unixSeconds,
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  // `next_cursor` of the page before: the last row's updatedAt and id.
+  startingAfter: z
+    .string()
+    .regex(/^\d{1,15}:.+$/)
+    .optional(),
+})
+
+export type ListRunsQuery = z.infer<typeof listRunsQuerySchema>
 
 export const checkParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
@@ -656,6 +692,8 @@ export const completeRunBodySchema = z.strictObject({
   taskResolutions: z.array(finalTaskResolutionSchema).max(100).optional(),
   /** Close tasks left open as canceled and record them as unfinished work. */
   recordOpenTasksUnfinished: z.boolean().optional(),
+  /** Complete although Briefs are unfinished, and record why. */
+  openBriefsReason: z.string().trim().min(1).max(1000).optional(),
   waivers: z.array(finalizationWaiverSchema).max(100).optional(),
   /** Optional behaviour changes drafted by the finishing agent on Run completion. */
   behaviourChanges: z
@@ -680,6 +718,11 @@ export const completeRunBodySchema = z.strictObject({
   noBehaviourChangeReason: z.string().trim().max(2000).nullable().optional(),
 })
 export type CompleteRunBody = z.infer<typeof completeRunBodySchema>
+export const closeFinishedRunsBodySchema = z.strictObject({
+  dryRun: z.boolean().optional(),
+  limit: z.number().int().min(1).max(100).default(25),
+  cursor: z.string().trim().min(1).optional(),
+})
 export const operatorActorBodySchema = z.strictObject({
   actorUserId: z.string().trim().min(1),
 })
@@ -1205,7 +1248,7 @@ export const briefAttemptParentSchema = z.union([
 ])
 
 export const briefAttemptIdentitySchema = z.strictObject({
-  harness: requiredText(200).optional(),
+  harness: requiredText(200).transform(harnessCatalogKey).optional(),
   harnessVersion: requiredText(200).optional(),
   model: requiredText(200).optional(),
   reasoningEffort: requiredText(200).optional(),
@@ -1238,13 +1281,24 @@ export const delegationTargetBodySchema = z.strictObject({
   effort: requiredText(50).optional(),
 })
 
+/** The parent rule of a built-in type; null for a custom type, resolved later. */
+const builtInParent = (role: string | undefined) => {
+  if (!role) return null
+  const resolved = resolveAgentType(role)
+  return 'type' in resolved ? resolved.type.parent : null
+}
+
 export const createDelegationBodySchema = z
   .strictObject({
-    parentExecutionId: requiredText(200),
+    /** The launcher. With `independent` it is recorded, never made the parent. */
+    parentExecutionId: requiredText(200).optional(),
+    /** Launch a top-level orchestrator on a Brief, Issue or Run of its own. */
+    independent: z.boolean().optional(),
     task: z.string().trim().min(1).max(100000).optional(),
     briefId: requiredText(200).optional(),
     title: requiredText(300).optional(),
-    role: delegationRoleSchema.optional(),
+    /** The agent type: a built-in key, `writer`, or a custom type. */
+    role: agentTypeNameSchema.optional(),
     runId: requiredText(200).optional(),
     issue: requiredText(200).optional(),
     scopePaths: z.array(requiredText(500)).max(200).optional(),
@@ -1268,6 +1322,25 @@ export const createDelegationBodySchema = z
     message: 'Provide task or briefId when creating a delegation.',
     path: ['task'],
   })
+  // TODO(guidance): refusal for a delegation with no launcher.
+  .refine((data) => data.independent || Boolean(data.parentExecutionId), {
+    message: 'parentExecutionId is required unless independent is true.',
+    path: ['parentExecutionId'],
+  })
+  // TODO(guidance): refusal for an independent launch of another role.
+  .refine(
+    (data) => !data.independent || builtInParent(data.role) !== 'caller',
+    { message: 'An independent launch is an orchestrator.', path: ['role'] }
+  )
+  // TODO(guidance): refusal for an independent launch with no work of its own.
+  .refine(
+    (data) =>
+      !data.independent || Boolean(data.briefId || data.issue || data.runId),
+    {
+      message: 'An independent launch needs a briefId, issue or runId.',
+      path: ['briefId'],
+    }
+  )
 
 export const listDelegationsQuerySchema = z.strictObject({
   taskId: requiredText(200).optional(),

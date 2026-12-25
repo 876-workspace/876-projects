@@ -40,7 +40,8 @@ export type ProjectsContext = {
 export type CrmContextResult =
   | { status: 'ok'; context: ProjectsContext }
   | { status: 'no-organization' }
-  | { status: 'signed-out' }
+  /** `rejected`: the stored session was refused, so it must be replaced. */
+  | { status: 'signed-out'; rejected?: true }
   | { status: 'unavailable' }
 
 export const switchOrganizationInputSchema = z.strictObject({

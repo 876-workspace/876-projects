@@ -312,9 +312,11 @@ html[data-perf='lite'] {
     position: relative;
     display: flex;
     width: 100%;
-    height: calc(
-      (100dvh - env(safe-area-inset-top) - var(--console-overlay-top-gap)) *
-        var(--ds-overlay-sheet-max, 1)
+    /* The tallest detent is a fraction of the viewport, never past the top
+       gap; Base UI moves the sheet down from there to the lower detents. */
+    height: min(
+      calc(100dvh * var(--ds-overlay-sheet-max, 1)),
+      calc(100dvh - env(safe-area-inset-top) - var(--console-overlay-top-gap))
     );
     flex-direction: column;
     border-radius: var(--console-overlay-radius) var(--console-overlay-radius) 0
@@ -344,9 +346,35 @@ html[data-perf='lite'] {
     flex: 1;
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* The sheet is as tall as its tallest detent and is moved down to the
+       lower ones, so the part below the screen is added to the bottom
+       padding: the last row scrolls into view at the medium detent too. */
     padding: 0 var(--console-overlay-gutter)
-      calc(var(--console-overlay-gutter) + env(safe-area-inset-bottom));
+      calc(
+        var(--console-overlay-gutter) + env(safe-area-inset-bottom) +
+          var(--drawer-snap-point-offset, 0px)
+      );
     touch-action: auto;
+  }
+
+  /* A sheet of inset grouped cards (the account and More sheets): a surface a
+     step lighter than the page, the raised tone for the cards, a 44px round
+     close button and a 17px semibold title, as in the iOS sheet it follows.
+     Cards are `GroupedList tone="sheet"`. */
+  .ds-overlay-sheet:has([data-tone='sheet']) {
+    --console-overlay-close-size: 44px;
+    --ds-sheet-card: var(--console-raised);
+    background: color-mix(
+      in oklab,
+      var(--console-frame) 50%,
+      var(--console-raised)
+    );
+  }
+  .ds-overlay-sheet:has([data-tone='sheet']) .ds-overlay-title {
+    font-size: var(--console-more-label-size);
+  }
+  .ds-overlay-sheet:has([data-tone='sheet']) .ds-overlay-body {
+    padding: 8px 0 0;
   }
   .ds-overlay-sheet > .ds-overlay-footer {
     padding: 12px var(--console-overlay-gutter)
@@ -585,18 +613,22 @@ html[data-perf='lite'] {
     .ds-page-header {
     padding-inline-end: var(--console-header-float-reserve-timer);
   }
-  html[data-size='compact'] .ds-float-strip {
-    height: auto;
+  /* The list's controls row (D01): the search first, the chips beside it. */
+  .ds-page-header-controls[data-list-controls]:not(:empty) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
   }
-  html[data-size='compact'] .ds-float-strip-inner {
-    position: static;
-    padding: 0.25rem 0.75rem;
-    justify-content: flex-end;
+  .ds-page-header-controls[data-list-controls='chips'] {
+    column-gap: 12px;
+    row-gap: 8px;
   }
-  html[data-size='compact']
-    :is(main, [data-slot='app-shell-main']):has(> .ds-float-strip)
-    .ds-page-header {
-    padding-inline-end: 0;
+  .ds-page-header-controls[data-list-controls='chips'] > .ds-list-search {
+    flex: 0 0 320px;
+    max-width: 100%;
+  }
+  .ds-page-header-controls[data-list-controls='search'] > .ds-list-search {
+    flex: 1 1 100%;
   }
 }
 
@@ -620,23 +652,6 @@ html[data-perf='lite'] {
   html[data-size='compact'] .ds-topbar-space[data-reserve='bar'] {
     height: var(--console-topbar-reserve);
   }
-  /* A root list with no back button: the actions capsule floats over the
-     title row instead of taking a row of its own. The title is vertically
-     centred on it and stops short of it. Only the outermost title takes the
-     reserve: a page title inside a page header title would take it twice. */
-  html[data-size='compact'] .ds-topbar-space[data-reserve='float'] {
-    height: var(--console-topbar-reserve-none);
-  }
-  html[data-size='compact']
-    :is(main, [data-slot='app-shell-main']):has(
-      > .ds-topbar-space[data-reserve='float']
-    )
-    :is(.ds-page-header-title, [data-slot='page-title']):not(
-      :is(.ds-page-header-title, [data-slot='page-title']) *
-    ) {
-    padding-inline-end: var(--console-topbar-float-reserve);
-  }
-
   /* [‹]  [ title / subtitle ]  [ status │ ⋯ + ] */
   html[data-size='compact'] .ds-topbar {
     position: fixed;
@@ -785,7 +800,38 @@ html[data-perf='lite'] {
   .ds-topbar-status {
     display: inline-flex;
     align-items: center;
+    gap: var(--console-topbar-pad);
     padding-inline: var(--console-topbar-pad);
+  }
+  /* The ring and the timer both render nothing when they have nothing to
+     show, so an empty slot, and a capsule with only that, take no room. */
+  .ds-topbar-status:empty,
+  .ds-topbar-status:empty + .ds-topbar-divider {
+    display: none;
+  }
+  html[data-size='compact'] .ds-topbar-actions:not(:has(a, button)) {
+    display: none;
+  }
+  /* The capsule's buttons are drawn smaller than a finger; their tap area is
+     not. */
+  .ds-topbar-button,
+  .ds-topbar-status > button {
+    position: relative;
+  }
+  .ds-topbar-button::after,
+  .ds-topbar-status > button::after {
+    content: '';
+    position: absolute;
+    inset: calc(
+      (var(--console-topbar-button) - var(--console-touch-target)) / 2
+    );
+  }
+  /* A running timer, marked in the capsule. */
+  .ds-topbar-timer {
+    color: var(--console-accent-fg);
+  }
+  .ds-topbar-timer[data-long] {
+    color: var(--console-warning-fg);
   }
   .ds-topbar-divider {
     width: 1px;
@@ -936,19 +982,20 @@ html[data-perf='lite'] {
   }
 
   /* ── More (D13) ───────────────────────────────────────────────────────────
-     Account header, large destination rows, a divider, then Settings and
-     Help at body size. */
+     The profile card, Appearance, one inset card per destination group,
+     Settings in a card of its own, the account rows, then sign out. The cards
+     are `GroupedList tone="sheet"`. */
   .ds-more {
     display: flex;
     flex-direction: column;
-    gap: var(--console-page-gap);
-    padding-inline: var(--console-topbar-gutter);
-    padding-bottom: var(--console-topbar-gutter);
+    gap: 24px;
   }
   .ds-more-account {
     display: flex;
+    min-height: var(--console-list-row);
     align-items: center;
-    gap: var(--console-header-controls-gap);
+    gap: 12px;
+    padding-inline: 4px;
   }
   .ds-more-account-text {
     display: flex;
@@ -967,76 +1014,6 @@ html[data-perf='lite'] {
     font-size: var(--console-text-small);
     word-break: break-all;
   }
-  .ds-more-account-button {
-    display: inline-flex;
-    width: var(--console-topbar-hit);
-    height: var(--console-topbar-hit);
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--console-radius-pill);
-    background: var(--console-secondary);
-    color: var(--console-fg);
-    outline: none;
-  }
-  .ds-more-account-button:focus-visible {
-    box-shadow: 0 0 0 2px var(--console-focus);
-  }
-  .ds-more-group {
-    display: flex;
-    flex-direction: column;
-  }
-  .ds-more-group-label {
-    padding-inline: var(--console-header-controls-gap);
-    padding-bottom: var(--console-nav-gap);
-    color: var(--console-fg-muted);
-    font-size: var(--console-text-caption);
-    font-weight: 500;
-  }
-  .ds-more-row {
-    display: flex;
-    min-height: var(--console-more-row-h);
-    align-items: center;
-    gap: var(--console-header-controls-gap);
-    padding-inline: var(--console-header-controls-gap);
-    border-radius: var(--console-radius-row);
-    color: var(--console-fg);
-    font-size: var(--console-more-label-size);
-    font-weight: 600;
-    outline: none;
-  }
-  .ds-more-row:active,
-  .ds-more-row[aria-current='page'] {
-    background: var(--console-hover);
-  }
-  .ds-more-row:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--console-focus);
-  }
-  .ds-more-row[data-size='secondary'] {
-    min-height: var(--console-row-h);
-    font-size: var(--console-text-body);
-    font-weight: 400;
-  }
-  .ds-more-row-icon {
-    display: inline-flex;
-    width: var(--console-more-icon);
-    height: var(--console-more-icon);
-    flex: none;
-    color: var(--console-fg-muted);
-  }
-  .ds-more-row-label {
-    min-width: 0;
-    flex: 1 1 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .ds-more-divider {
-    height: 1px;
-    margin: 0;
-    border: 0;
-    background: var(--console-divider);
-  }
 
   /* More as a left side drawer (gallery only until D13 is decided). */
   .ds-more-drawer-viewport {
@@ -1048,6 +1025,8 @@ html[data-perf='lite'] {
     pointer-events: none;
   }
   .ds-more-drawer {
+    /* The drawer's surface is the raised tone, so its cards step darker. */
+    --ds-sheet-card: var(--console-secondary);
     width: var(--console-more-drawer-width);
     max-width: var(--console-more-drawer-max);
     height: 100%;
@@ -1102,12 +1081,13 @@ html[data-size='compact'] body {
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
-   Resource lists (D12): the ResourceList frame, compact phone rows, the
-   Filter and Display pills, and the list states. Values from tokens.css.
+   Resource lists (D12): the ResourceList frame, compact phone rows, and
+   the list states. Values from tokens.css.
    ───────────────────────────────────────────────────────────────────────── */
 @layer components {
   .ds-resource-list {
     display: flex;
+    flex: 1 1 auto;
     min-width: 0;
     flex-direction: column;
     gap: var(--console-page-gap);
@@ -1124,52 +1104,11 @@ html[data-size='compact'] body {
     contain-intrinsic-size: auto var(--console-row-h);
   }
 
-  .ds-list-pills {
-    display: flex;
-    gap: var(--console-dock-search-gap);
-  }
-  .ds-list-pill {
-    display: inline-flex;
-    height: var(--console-list-pill-h);
-    align-items: center;
-    gap: var(--console-dock-pad);
-    padding-inline: var(--console-list-gutter);
-    border-radius: var(--console-radius-pill);
-    background: var(--console-secondary);
-    color: var(--console-fg);
-    font-size: var(--console-text-small);
-    font-weight: 500;
-  }
-  .ds-list-pill:active {
-    background: var(--console-secondary-hover);
-  }
-  .ds-list-pill svg {
-    width: var(--console-text-body);
-    height: var(--console-text-body);
-  }
-  .ds-list-pill-count {
-    color: var(--console-fg-muted);
-  }
-
   .ds-list-footer {
     padding-block: var(--console-list-gutter);
     color: var(--console-fg-muted);
     font-size: var(--console-text-small);
     text-align: center;
-  }
-
-  .ds-display-section {
-    display: flex;
-    flex-direction: column;
-    gap: var(--console-dock-search-gap);
-  }
-  .ds-display-section + .ds-display-section {
-    margin-top: var(--console-list-gutter);
-  }
-  .ds-display-label {
-    color: var(--console-fg-muted);
-    font-size: var(--console-text-caption);
-    font-weight: 500;
   }
 
   /* List states: inside the list frame on medium and expanded, centred in
@@ -1436,7 +1375,9 @@ html[data-size='compact'] body {
   html:not([data-size='compact']) .ds-form-spacer {
     display: none;
   }
-  html[data-size='compact'] [data-slot='adaptive-form'] :is(input, select, textarea) {
+  html[data-size='compact']
+    [data-slot='adaptive-form']
+    :is(input, select, textarea) {
     scroll-margin-top: var(--console-topbar-reserve);
     scroll-margin-bottom: calc(
       var(--console-form-bar-h) + var(--console-form-bar-pad)

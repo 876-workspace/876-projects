@@ -43,7 +43,14 @@ export function AutomationTestPanel({ ruleId, trigger }: Props) {
     setResult(null)
     const response = await automationRulesClient.test(ruleId, {
       subjectId: subjectId.trim(),
-      ...(propertyTrigger ? { changedProperties: properties.split(',').map((key) => key.trim()).filter(Boolean) } : {}),
+      ...(propertyTrigger
+        ? {
+            changedProperties: properties
+              .split(',')
+              .map((key) => key.trim())
+              .filter(Boolean),
+          }
+        : {}),
     })
     setPending(false)
     if (response.error || !response.data) {
@@ -66,8 +73,9 @@ export function AutomationTestPanel({ ruleId, trigger }: Props) {
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <p className="text-fg-muted text-small">
-          Dry-run this rule against a record without running its actions. Nothing is changed —
-          the panel shows which conditions matched and which actions would run.
+          Dry-run this rule against a record without running its actions.
+          Nothing is changed — the panel shows which conditions matched and
+          which actions would run.
         </p>
         <form onSubmit={onTest} className="flex flex-wrap items-end gap-2">
           <div className="min-w-48 flex-1">
@@ -83,13 +91,19 @@ export function AutomationTestPanel({ ruleId, trigger }: Props) {
           </div>
           {propertyTrigger ? (
             <div className="min-w-48 flex-1">
-              <Label htmlFor="automation-test-properties">Changed property keys</Label>
-              <Input id="automation-test-properties" value={properties}
-                onChange={(event) => setProperties(event.target.value)} placeholder="title, cf:severity" />
+              <Label htmlFor="automation-test-properties">
+                Changed property keys
+              </Label>
+              <Input
+                id="automation-test-properties"
+                value={properties}
+                onChange={(event) => setProperties(event.target.value)}
+                placeholder="title, cf:severity"
+              />
             </div>
           ) : null}
-          <Button type="submit" variant="secondary" disabled={pending}>
-            {pending ? 'Testing…' : 'Test'}
+          <Button type="submit" variant="secondary" loading={pending}>
+            Test
           </Button>
         </form>
         {error ? (
@@ -103,10 +117,17 @@ export function AutomationTestPanel({ ruleId, trigger }: Props) {
             className="border-line flex flex-col gap-3 rounded-[14px] border p-4"
           >
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="dot" tone={result.matched ? 'positive' : 'neutral'}>
+              <Badge
+                variant="dot"
+                tone={result.matched ? 'positive' : 'neutral'}
+              >
                 {result.scheduledAt !== undefined
-                  ? result.matched ? 'Conditions match' : 'Conditions do not match'
-                  : result.matched ? 'Would run' : 'Would not run'}
+                  ? result.matched
+                    ? 'Conditions match'
+                    : 'Conditions do not match'
+                  : result.matched
+                    ? 'Would run'
+                    : 'Would not run'}
               </Badge>
               <span className="text-fg-muted text-caption">
                 {result.subjectType} · {result.subjectId}

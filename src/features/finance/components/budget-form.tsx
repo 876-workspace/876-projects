@@ -16,6 +16,7 @@ import { FormRow } from '@/design-system/forms/form-row'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Input } from '@/design-system/forms/input'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 const SCOPES: BudgetScope[] = ['project', 'goal', 'user']
 
@@ -34,6 +35,7 @@ type Props =
   | { mode: 'edit'; projectId: string; budget: Budget; currency: string }
 
 export function BudgetForm(props: Props) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const editing = props.mode === 'edit'
   const budget = editing ? props.budget : null
@@ -151,6 +153,7 @@ export function BudgetForm(props: Props) {
       return
     }
 
+    unsaved.markClean()
     router.push(
       `/projects/${encodeURIComponent(result.data.projectId)}/finance`
     )
@@ -158,10 +161,12 @@ export function BudgetForm(props: Props) {
 
   return (
     <form
+      {...unsaved.formProps}
       onSubmit={onSubmit}
       className="max-w-3xl space-y-5"
       aria-label={editing ? 'Edit budget' : 'New budget'}
     >
+      {unsaved.prompt}
       {error ? (
         <Callout
           tone="negative"
@@ -296,13 +301,13 @@ export function BudgetForm(props: Props) {
         <Button
           type="button"
           variant="secondary"
-          onClick={() => router.back()}
+          onClick={() => unsaved.requestLeave(() => router.back())}
           disabled={pending}
         >
           Cancel
         </Button>
-        <Button type="submit" disabled={pending}>
-          {pending ? 'Saving…' : editing ? 'Save' : 'Add'}
+        <Button type="submit" loading={pending}>
+          {editing ? 'Save' : 'Add'}
         </Button>
       </div>
     </form>

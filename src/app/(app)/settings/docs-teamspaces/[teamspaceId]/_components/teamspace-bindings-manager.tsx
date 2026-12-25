@@ -1,6 +1,7 @@
 'use client'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import { ActionButton } from '@/design-system/primitives/action-button'
 
 type Binding = {
   id: string
@@ -78,12 +79,16 @@ export function TeamspaceBindingsManager({
             placeholder="Organization Membership ID"
             className="rounded-control border-line text-caption min-w-0 flex-1 border px-3 py-2"
           />
-          <button
-            disabled={busy !== ''}
+          <ActionButton
+            variant={null}
+            size={null}
+            busy={busy !== ''}
+            type="submit"
+
             className="rounded-control bg-accent text-on-accent text-caption px-3 py-2"
           >
             Add member
-          </button>
+          </ActionButton>
         </form>
         <ul className="divide-line mt-3 divide-y">
           {members.map((member) => (
@@ -100,15 +105,18 @@ export function TeamspaceBindingsManager({
               {member.sources.some(
                 (source) => source.sourceType === 'direct'
               ) ? (
-                <button
-                  disabled={busy !== ''}
+                <ActionButton
+                  variant={null}
+                  size={null}
+                  busy={busy !== ''}
+
                   onClick={() =>
                     void mutate('members', 'DELETE', member.membershipId)
                   }
                   className="text-danger text-caption underline"
                 >
                   Remove direct access
-                </button>
+                </ActionButton>
               ) : null}
             </li>
           ))}
@@ -148,12 +156,16 @@ export function TeamspaceBindingsManager({
             placeholder="Team ID"
             className="rounded-control border-line text-caption min-w-0 flex-1 border px-3 py-2"
           />
-          <button
-            disabled={busy !== ''}
+          <ActionButton
+            variant={null}
+            size={null}
+            busy={busy !== ''}
+            type="submit"
+
             className="rounded-control bg-accent text-on-accent text-caption px-3 py-2"
           >
             Link Team
-          </button>
+          </ActionButton>
         </form>
         <ul className="divide-line mt-3 divide-y">
           {teams.map((binding) => (
@@ -173,24 +185,30 @@ export function TeamspaceBindingsManager({
                 ) : null}
               </span>
               <span className="flex gap-2">
-                <button
-                  disabled={busy !== ''}
+                <ActionButton
+                  variant={null}
+                  size={null}
+                  busy={busy !== ''}
+
                   onClick={() =>
                     void mutate('team-bindings', 'POST', binding.id)
                   }
                   className="text-caption underline"
                 >
                   Sync
-                </button>
-                <button
-                  disabled={busy !== ''}
+                </ActionButton>
+                <ActionButton
+                  variant={null}
+                  size={null}
+                  busy={busy !== ''}
+
                   onClick={() =>
                     void mutate('team-bindings', 'DELETE', binding.id)
                   }
                   className="text-danger text-caption underline"
                 >
                   Unlink
-                </button>
+                </ActionButton>
               </span>
             </li>
           ))}
@@ -226,12 +244,16 @@ export function TeamspaceBindingsManager({
             placeholder="Core Group ID"
             className="rounded-control border-line text-caption min-w-0 flex-1 border px-3 py-2"
           />
-          <button
-            disabled={busy !== ''}
+          <ActionButton
+            variant={null}
+            size={null}
+            busy={busy !== ''}
+            type="submit"
+
             className="rounded-control bg-accent text-on-accent text-caption px-3 py-2"
           >
             Link Group
-          </button>
+          </ActionButton>
         </form>
         <ul className="divide-line mt-3 divide-y">
           {groups.map((binding) => (
@@ -251,24 +273,30 @@ export function TeamspaceBindingsManager({
                 ) : null}
               </span>
               <span className="flex gap-2">
-                <button
-                  disabled={busy !== ''}
+                <ActionButton
+                  variant={null}
+                  size={null}
+                  busy={busy !== ''}
+
                   onClick={() =>
                     void mutate('group-bindings', 'POST', binding.id)
                   }
                   className="text-caption underline"
                 >
                   Sync
-                </button>
-                <button
-                  disabled={busy !== ''}
+                </ActionButton>
+                <ActionButton
+                  variant={null}
+                  size={null}
+                  busy={busy !== ''}
+
                   onClick={() =>
                     void mutate('group-bindings', 'DELETE', binding.id)
                   }
                   className="text-danger text-caption underline"
                 >
                   Unlink
-                </button>
+                </ActionButton>
               </span>
             </li>
           ))}

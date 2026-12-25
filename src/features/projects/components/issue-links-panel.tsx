@@ -11,7 +11,13 @@ import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 
 import { RailSection } from '@/components/patterns/rail-section'
-import { IssueRefRow } from './issue-ref-row.js'
+import { Link2 } from '@/components/ui/icons'
+import { useDraftGuard } from '@/design-system/adaptive/form/use-draft-guard'
+import { useActionCommands } from '@/design-system/adaptive/actions/action-commands'
+import {
+  CollectionRow,
+  CollectionSection,
+} from '@/design-system/adaptive/collection-section/collection-section'
 import { toneForStateCategory } from '@/features/projects/status-tones'
 
 import { WorkItemCombobox } from './work-item-combobox.js'
@@ -30,7 +36,7 @@ import {
 } from '@/design-system/overlays/popover'
 import { Label } from '@/design-system/forms/label'
 import { Input } from '@/design-system/forms/input'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 
 type Props = {
   issueRef: string
@@ -152,10 +158,10 @@ export function IssueLinksPanel({
     setRelationRows((current) => [...current, optimistic])
     setPending(true)
     setError('')
-    const result = await issueLinksClient.relations.create(
-      issueRef,
-      { targetIssueId: item.id, type: storedType }
-    )
+    const result = await issueLinksClient.relations.create(issueRef, {
+      targetIssueId: item.id,
+      type: storedType,
+    })
     setPending(false)
     if (result.error) {
       setRelationRows(before)
@@ -182,6 +188,13 @@ export function IssueLinksPanel({
     toast.success('Relationship removed')
     router.refresh()
   }
+
+  useActionCommands({
+    'issue-relations.remove': (args) => {
+      const link = relationRows.find((row) => row.id === args)
+      if (link) void removeRelation(link)
+    },
+  })
 
   async function addDependency(item: WorkItemOption) {
     if (pending || !canEdit) return
@@ -271,84 +284,93 @@ export function IssueLinksPanel({
 
   return (
     <>
-      <RailSection
-        title="Relationships"
-        summary={relationRows.length ? String(relationRows.length) : 'None'}
-        defaultOpen={relations.length > 0}
-      >
-        <div className="space-y-2">
-          {error ? (
-            <p role="alert" className="text-bad text-xs">
-              {error}
-            </p>
-          ) : null}
-          {groups.length ? (
-            groups.map((group) => (
-              <div key={group.name} className="space-y-1.5">
-                <h4 className="text-fg-muted mt-3 text-xs font-medium first:mt-0">
-                  {group.name}
-                </h4>
-                {group.links.map((link) => (
-                  <IssueRefRow
-                    key={link.id}
-                    identifier={link.item.identifier}
-                    title={link.item.title}
-                    href={`/issues/${encodeURIComponent(link.item.identifier)}`}
-                    stateCategory={link.item.stateCategory ?? 'todo'}
-                    stateName={link.item.stateName}
-                    onRemove={
-                      canEdit ? () => void removeRelation(link) : undefined
-                    }
-                  />
-                ))}
-              </div>
-            ))
-          ) : (
-            <p className="text-fg-muted text-xs">
-              Nothing linked yet. Add a blocker, duplicate or related issue.
-            </p>
+      <div className="border-divider border-t px-3.5 py-3 first:border-t-0">
+        <CollectionSection
+          title="Relationships"
+          items={groups.flatMap((group) =>
+            group.links.map((link) => ({ link, group: group.name }))
           )}
-          {canEdit ? (
-            relationOpen ? (
-              <div id={relationBoxId} className="flex items-center gap-2 pt-1">
-                <NativeSelect
-                  aria-label="Relationship type"
-                  value={relationChoice}
-                  onChange={(event) =>
-                    setRelationChoice(event.target.value as RelationChoice)
-                  }
-                  className="w-28 shrink-0"
+          emptyTitle="Nothing linked yet."
+          emptyDescription="Add a blocker, duplicate or related issue."
+          emptyIcon={<Link2 aria-hidden="true" />}
+          addLabel="Add relationship"
+          readOnly={!canEdit}
+          onAdd={() => setRelationOpen(true)}
+          controls={
+            <>
+              {error ? (
+                <p role="alert" className="text-bad text-xs">
+                  {error}
+                </p>
+              ) : null}
+              {canEdit && relationOpen ? (
+                <div
+                  id={relationBoxId}
+                  className="flex items-center gap-2 pt-1"
                 >
-                  <option value="relates-to">Relates to</option>
-                  <option value="duplicates">Related duplicate</option>
-                </NativeSelect>
-                <WorkItemCombobox
-                  projectId={projectId}
-                  excludedIds={relationIds}
-                  onSelect={(item) => void addRelation(item)}
-                  onEscape={() => setRelationOpen(false)}
+                  <NativeSelect
+                    aria-label="Relationship type"
+                    value={relationChoice}
+                    onChange={(event) =>
+                      setRelationChoice(event.target.value as RelationChoice)
+                    }
+                    className="w-28 shrink-0"
+                  >
+                    <option value="relates-to">Relates to</option>
+                    <option value="duplicates">Related duplicate</option>
+                  </NativeSelect>
+                  <WorkItemCombobox
+                    projectId={projectId}
+                    excludedIds={relationIds}
+                    onSelect={(item) => void addRelation(item)}
+                    onEscape={() => setRelationOpen(false)}
+                  />
+                  <button
+                    type="button"
+                    aria-label="Close add relationship"
+                    onClick={() => setRelationOpen(false)}
+                    className="focus-visible:outline-info text-fg-muted hover:text-fg hover:bg-fg/[0.06] inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
+                  >
+                    <XMarkIcon aria-hidden="true" className="size-3.5" />
+                  </button>
+                </div>
+              ) : null}
+            </>
+          }
+          renderRow={({ link, group }) => (
+            <CollectionRow
+              key={link.id}
+              href={`/issues/${encodeURIComponent(link.item.identifier)}`}
+              icon={
+                <span
+                  data-tone={toneForStateCategory(
+                    link.item.stateCategory ?? 'todo',
+                    false
+                  )}
+                  className="mt-1.5 block size-1.5 rounded-full bg-(--tone)"
                 />
-                <button
-                  type="button"
-                  aria-label="Close add relationship"
-                  onClick={() => setRelationOpen(false)}
-                  className="focus-visible:outline-info text-fg-muted hover:text-fg hover:bg-fg/[0.06] inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
-                >
-                  <XMarkIcon aria-hidden="true" className="size-3.5" />
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setRelationOpen(true)}
-                className="focus-visible:outline-info text-fg-muted hover:text-fg inline-flex h-8 cursor-pointer items-center rounded-md px-1 text-xs focus-visible:outline-2 focus-visible:outline-offset-2"
-              >
-                ＋ Add relationship
-              </button>
-            )
-          ) : null}
-        </div>
-      </RailSection>
+              }
+              title={link.item.title}
+              subtitle={`${group} · ${link.item.identifier} · ${link.item.stateName ?? link.item.stateCategory ?? 'todo'}`}
+              actions={
+                canEdit
+                  ? [
+                      {
+                        id: 'remove',
+                        label: `Remove relationship to ${link.item.identifier}`,
+                        tone: 'destructive',
+                        placement: 'overflow',
+                        kind: 'command',
+                        command: 'issue-relations.remove',
+                        args: link.id,
+                      },
+                    ]
+                  : []
+              }
+            />
+          )}
+        />
+      </div>
 
       <RailSection
         title="Dependencies"
@@ -501,11 +523,15 @@ function DependencyNode({
     Number(amount) *
     (unit === 'days' ? 1_440 : unit === 'hours' ? 60 : 1) *
     sign
+  const unsaved = useDraftGuard(
+    type !== link.type || Math.round(displayAmount) !== link.lagMinutes
+  )
   const lag = formatLag(link.lagMinutes)
   const label = `${dependencyCode(link.type)}${lag ? ` ${lag}` : ''}`
 
   return (
     <div className="relative flex min-h-8 min-w-0 items-center gap-1.5">
+      {unsaved.prompt}
       <span
         data-tone={toneForStateCategory(link.item.stateCategory, waiting)}
         role="img"
@@ -594,26 +620,27 @@ function DependencyNode({
               </NativeSelect>
             </div>
             <div className="flex justify-between gap-2">
-              <Button
+              <ActionButton
                 type="button"
                 variant="ghost"
                 size="sm"
                 className="text-bad"
-                disabled={pending}
+                busy={pending}
                 onClick={() => onRemove(link)}
               >
                 Remove dependency
-              </Button>
-              <Button
+              </ActionButton>
+              <ActionButton
                 type="button"
                 size="sm"
-                disabled={pending || !Number.isFinite(displayAmount)}
+                busy={pending}
+                disabled={!Number.isFinite(displayAmount)}
                 onClick={() =>
                   onSave(link, { type, lagMinutes: Math.round(displayAmount) })
                 }
               >
                 Save
-              </Button>
+              </ActionButton>
             </div>
           </PopoverContent>
         </Popover>

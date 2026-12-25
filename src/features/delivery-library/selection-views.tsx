@@ -33,6 +33,16 @@ import {
   type SelectionPick,
   selectableCapabilities,
 } from './selection-preview'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export type SelectionPickerValues = {
   engagementId?: string
@@ -153,61 +163,60 @@ export function PreviewTable({
         Billing items.
       </p>
       <div className="overflow-x-auto rounded border">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="text-muted-foreground border-b text-xs">
-              <th className="px-3 py-2 font-medium">Capability</th>
-              <th className="px-3 py-2 font-medium">Billing item</th>
-              <th className="px-3 py-2 font-medium">Quantity</th>
-              <th className="px-3 py-2 font-medium">Unit price</th>
-              <th className="px-3 py-2 font-medium">Line total</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Capability</TableHead>
+              <TableHead>Billing item</TableHead>
+              <TableHead>Quantity</TableHead>
+              <TableHead>Unit price</TableHead>
+              <TableHead>Line total</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {lines.map((line, index) => (
-              <tr
-                key={`${line.capabilityName}-${index}`}
-                className="border-b last:border-b-0"
-              >
-                <td className="px-3 py-2">{line.capabilityName}</td>
-                <td className="text-muted-foreground px-3 py-2">
+              <TableRow key={`${line.capabilityName}-${index}`}>
+                <TableCell className="whitespace-normal">
+                  {line.capabilityName}
+                </TableCell>
+                <TableCell className="text-muted-foreground whitespace-normal">
                   {line.itemName ?? '—'}
-                </td>
-                <td className="px-3 py-2">
+                </TableCell>
+                <TableCell className="whitespace-normal">
                   {line.quantity}
                   {line.pricing === 'per_unit' && line.unitLabel
                     ? ` ${line.unitLabel}`
                     : ''}
-                </td>
-                <td className="px-3 py-2">
+                </TableCell>
+                <TableCell className="whitespace-normal">
                   {formatMoneyOrUnpriced(
                     line.unitAmount,
                     line.currency ?? 'USD'
                   )}
-                </td>
-                <td className="px-3 py-2">
+                </TableCell>
+                <TableCell className="whitespace-normal">
                   {formatMoneyOrUnpriced(
                     line.lineAmount,
                     line.currency ?? 'USD'
                   )}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td
+          </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TableCell
                 colSpan={4}
-                className="text-muted-foreground px-3 py-2 text-right text-xs"
+                className="text-muted-foreground text-right text-xs whitespace-normal"
               >
                 Total
-              </td>
-              <td className="px-3 py-2">
+              </TableCell>
+              <TableCell className="whitespace-normal">
                 <PriceTotals totals={totals} />
-              </td>
-            </tr>
-          </tfoot>
-        </table>
+              </TableCell>
+            </TableRow>
+          </TableFooter>
+        </Table>
       </div>
       {unpricedNames.length > 0 ? (
         <p
@@ -288,7 +297,7 @@ function OfferingChooser({
     (offering) => offering.status === 'active'
   )
   return (
-    <form
+    <GuardedForm
       method="get"
       action={deliveryLibrarySelectHref()}
       data-testid="choose-offering-form"
@@ -334,7 +343,7 @@ function OfferingChooser({
           Continue
         </button>
       </div>
-    </form>
+    </GuardedForm>
   )
 }
 
@@ -430,7 +439,7 @@ export function SelectionPickerView({
 
       {offering && values.engagementId ? (
         <>
-          <form
+          <GuardedForm
             method="get"
             action={deliveryLibrarySelectHref()}
             data-testid="choose-capabilities-form"
@@ -505,7 +514,7 @@ export function SelectionPickerView({
             >
               Preview prices
             </button>
-          </form>
+          </GuardedForm>
 
           {preview ? (
             <section

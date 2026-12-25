@@ -1,14 +1,17 @@
 import type { AiModel, RecentlyCompleted } from '@876/projects/contracts'
 import {
   cleanRawModelIdentifier,
+  findCatalogModel,
   resolveAiIdentity,
 } from '@876/projects/shared/ai-branding/index'
 import { splitEffortSuffix } from '../ai-catalog/ai-catalog.effort.js'
 
 type Model = RecentlyCompleted['rows'][number]['attribution']['models'][number]
 export type CloserCatalog = {
-  models?: readonly Pick<AiModel, 'key' | 'name' | 'aliases'>[]
+  models?: readonly CatalogEntry[]
 }
+type CatalogEntry = Pick<AiModel, 'key' | 'name' | 'aliases'> &
+  Partial<Pick<AiModel, 'developerOrgKey' | 'providerKey'>>
 export type ClosingPerson = {
   userId: string
   name: string
@@ -48,7 +51,7 @@ export function resolveModel(
     canonicalModelKey: string | null
     rawModelIdentifier: string | null
   },
-  models: readonly Pick<AiModel, 'key' | 'name' | 'aliases'>[] = []
+  models: readonly CatalogEntry[] = []
 ): Model | null {
   const canonical = work.canonicalModelKey?.trim() || null
   const key = work.modelKey?.trim() || null
@@ -89,9 +92,12 @@ export function resolveModel(
     strippedRaw === catalogMatch.key ||
     catalogMatch.aliases.some((alias) => alias === raw || alias === strippedRaw)
 
-  if (catalogMatch && rawMatchesCatalogue) {
-    const name = catalogMatch.name.trim()
-    return name ? { key: catalogMatch.key, name } : null
+  const named =
+    (rawMatchesCatalogue ? catalogMatch : undefined) ??
+    findCatalogModel(raw ?? canonical ?? key!, models)
+  if (named) {
+    const name = named.name.trim()
+    return name ? { key: named.key, name } : null
   }
 
   const candidate = strippedRaw ?? strippedCanonical ?? strippedKey

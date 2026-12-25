@@ -57,8 +57,14 @@ export function TimesheetCreateButton({ period }: { period: TimePeriod }) {
           {error.message}
         </Callout>
       ) : null}
-      <Button type="button" size="sm" disabled={pending} onClick={create}>
-        {pending ? 'Creating…' : 'Create for period'}
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        loading={pending}
+        onClick={create}
+      >
+        Create timesheet
       </Button>
     </div>
   )

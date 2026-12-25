@@ -32,6 +32,8 @@ export interface Config {
   principal?: import('./principal.js').DelegationPrincipal
   delegationToken?: string
   connectCredential?: ServiceCredential
+  /** `<clientId>.<secret>` of an integration client, for the webhook routes. */
+  integrationToken?: string
 }
 
 /**
@@ -145,6 +147,7 @@ export function validateConfig(
       'Use shadow or canary for controlled guidance evaluation.'
     )
   const scopes = parseScopes(env.PROJECTS_SCOPES?.trim() || undefined)
+  const integrationToken = env.PROJECTS_INTEGRATION_TOKEN?.trim()
 
   return {
     apiUrl,
@@ -158,6 +161,7 @@ export function validateConfig(
     ...(delegationToken ? { delegationToken } : {}),
     ...(connectCredential ? { connectCredential } : {}),
     ...(scopes !== undefined ? { scopes } : {}),
+    ...(integrationToken ? { integrationToken } : {}),
   }
 }
 

@@ -146,6 +146,13 @@ describe('operation registry', () => {
         'ai_catalog_developer.list',
         'ai_catalog_family.get',
         'ai_catalog_family.list',
+        'automation_rule.create',
+        'automation_rule.delete',
+        'automation_rule.disable',
+        'automation_rule.enable',
+        'automation_rule.get',
+        'automation_rule.list',
+        'automation_rule.update',
         'behaviour_change.create',
         'behaviour_change.get',
         'behaviour_change.list',
@@ -181,6 +188,7 @@ describe('operation registry', () => {
         'docs_coverage.get',
         'docs_error.get',
         'docs_error.list',
+        'docs_page.get',
         'docs_page.search',
         'docs_policy.get',
         'docs_publication.get',
@@ -207,6 +215,12 @@ describe('operation registry', () => {
         'goal_comment.list',
         'issue.check_client_delegation',
         'issue.claim_or_create',
+        'issue.delete',
+        'issue_template.create',
+        'issue_template.delete',
+        'issue_template.get',
+        'issue_template.list',
+        'issue_template.update',
         'knowledge_source.get',
         'knowledge_source.list',
         'knowledge_source.update',
@@ -220,6 +234,11 @@ describe('operation registry', () => {
         'metric.list',
         'phase_note.resolve',
         'plan.reconcile',
+        'project_budget.get',
+        'project_budget.set',
+        'project_rate.get',
+        'project_rate.set',
+        'session.live',
         'setting.get',
         'setting.list',
         'setting.update',
@@ -228,8 +247,28 @@ describe('operation registry', () => {
         'statement.history',
         'statement.list',
         'statement.update',
+        'team.create',
+        'team.get',
+        'team.list',
+        'team.retire',
+        'team.update',
+        'team_member.add',
+        'team_member.list',
+        'team_member.remove',
+        'template.create',
+        'template.delete',
+        'template.update',
+        'time_entry.delete',
+        'time_entry.update',
+        'webhook_delivery.list',
+        'webhook_endpoint.create',
+        'webhook_endpoint.delete',
+        'webhook_endpoint.get',
+        'webhook_endpoint.list',
+        'webhook_endpoint.update',
         'work_handoff.create',
         'work_handoff.get',
+        'work_handoff.identify',
         'work_handoff.list',
         'work_handoff.update',
         'work_item_type.archive',
@@ -335,20 +374,18 @@ describe('operation registry', () => {
     }
   })
 
-  it('shows the schema on the first invalid input only', async () => {
+  it('answers an invalid input with the shape to read, never the schema', async () => {
     const { registry, close } = await connected()
     try {
       const first = await registry.dispatch('issue.get', { nope: 1 }, extra)
       const second = await registry.dispatch('issue.get', { nope: 1 }, extra)
       expect(first.isError).toBe(true)
-      expect(text(first)).toContain('Invalid input for issue.get')
-      expect(text(first)).toContain('Input schema:')
-      expect(text(first)).toContain('properties')
-      expect(text(first)).not.toContain('$schema')
-      expect(second.isError).toBe(true)
-      expect(text(second)).toContain('Invalid input for issue.get')
-      expect(text(second)).not.toContain('Input schema:')
-      expect(text(second)).toContain('projects_describe')
+      expect(text(second)).toBe(text(first))
+      expect(text(first)).toContain('unknown field nope')
+      expect(text(first)).not.toContain('Input schema')
+      expect(text(first)).toContain(
+        'Shape: projects_describe {\\"resource\\":\\"issue\\",\\"action\\":\\"get\\"}'
+      )
     } finally {
       await close()
     }
@@ -457,7 +494,7 @@ describe('registrar helpers', () => {
       expect(registry.get('issue.get')!.refParam).toBe('issue')
       expect(registry.get('run_step.update')!.refParam).toBe('step')
       expect(registry.get('goal.get')!.refParam).toBe('goal')
-      expect(registry.get('plan.get')!.refParam).toBe('planId')
+      expect(registry.get('plan.get')!.refParam).toBe('plan')
       expect(registry.get('guidance.get')!.refParam).toBe('slug')
       const missing = registry
         .list()

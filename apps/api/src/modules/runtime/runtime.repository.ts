@@ -25,6 +25,8 @@ export type RuntimeObserverRow = {
   id: string
   tenantId: string
   projectId: string | null
+  /** The project the session was in before an authorised move. */
+  movedFromProjectId?: string | null
   externalSessionId: string
   harnessKey: string
   harnessVersion: string | null
@@ -323,24 +325,26 @@ export async function updateObserver(
     observerReportedStats,
     ...rest
   } = data
-  const row = await runtimeDatabase().runtimeObserverInstance.update({
-    where: { id: observerId, tenantId },
-    data: {
-      ...rest,
-      ...(observerReportedStats !== undefined
-        ? { observerReportedStats: toInputJson(observerReportedStats) }
-        : {}),
-      ...(capabilitiesJson !== undefined
-        ? { capabilitiesJson: toInputJson(capabilitiesJson) }
-        : {}),
-      ...(recognizedClassCounts !== undefined
-        ? { recognizedClassCounts: toInputJson(recognizedClassCounts) }
-        : {}),
-    },
-  }).catch((error: unknown) => {
-    if (isMissingRecord(error)) return null
-    throw error
-  })
+  const row = await runtimeDatabase()
+    .runtimeObserverInstance.update({
+      where: { id: observerId, tenantId },
+      data: {
+        ...rest,
+        ...(observerReportedStats !== undefined
+          ? { observerReportedStats: toInputJson(observerReportedStats) }
+          : {}),
+        ...(capabilitiesJson !== undefined
+          ? { capabilitiesJson: toInputJson(capabilitiesJson) }
+          : {}),
+        ...(recognizedClassCounts !== undefined
+          ? { recognizedClassCounts: toInputJson(recognizedClassCounts) }
+          : {}),
+      },
+    })
+    .catch((error: unknown) => {
+      if (isMissingRecord(error)) return null
+      throw error
+    })
   return row as RuntimeObserverRow | null
 }
 

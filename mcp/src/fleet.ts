@@ -15,6 +15,7 @@ import {
   machineSummary,
   machinesSummary,
   operationLockLine,
+  outsidePullRequestsLine,
   type FleetAccount,
   type FleetStatus,
   type UsageLimitReading,
@@ -323,6 +324,16 @@ export function createFleetReader(
     },
     digest: (caller: FleetDigestCaller) =>
       readFleetDigestFrom(client, organizationId, caller, fleet()),
+    /** Left out, like the rest of the fleet, when it cannot be read. */
+    async outsidePullRequests(projectId?: string) {
+      const result = await client.delivery.workHandoffs
+        .listOutside(organizationId, {
+          ...(projectId ? { projectId } : {}),
+          signal: AbortSignal.timeout(3000),
+        })
+        .catch(() => null)
+      return result?.data ? outsidePullRequestsLine(result.data.data) : null
+    },
   }
 }
 

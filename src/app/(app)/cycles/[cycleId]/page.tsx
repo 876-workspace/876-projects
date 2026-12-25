@@ -8,10 +8,13 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { CycleDetailData } from './_components/cycle-detail-data.js'
-import { Page, PageBack } from '@/design-system/layout/page'
+import { Page } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
-type Props = { params: Promise<{ cycleId: string }> }
+type Props = {
+  params: Promise<{ cycleId: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}
 
 export async function generateMetadata({
   params,
@@ -21,22 +24,22 @@ export async function generateMetadata({
   return cycleMetadata(params)
 }
 
-export default async function CycleDetailPage({ params }: Props) {
+export default async function CycleDetailPage({ params, searchParams }: Props) {
   const access = await requireAppAccess({
     module: 'cycles',
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()
-  const { cycleId } = await params
+  const [{ cycleId }, search] = await Promise.all([params, searchParams])
 
   return (
     <Page>
-      <PageBack href="/cycles" label="Cycles" />
       <Suspense fallback={<Skeleton className="h-[32rem]" />}>
         <CycleDetailData
           orgId={orgId}
           cycleId={cycleId}
           canEdit={canAccess(access, 'projects.edit')}
+          searchParams={search}
         />
       </Suspense>
     </Page>

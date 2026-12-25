@@ -48,6 +48,17 @@ export const TRANSITIONS_TO_VERIFYING: Record<
   verifying: [],
 }
 
+/**
+ * The statuses a successful completion passes through by itself, so that
+ * nobody has to move a finished Run to `verifying` first. A blocked Run is
+ * not finished and takes none.
+ */
+export function completionSteps(status: RunStatus): readonly RunStatus[] {
+  return status === 'ready' || status === 'implementing'
+    ? (TRANSITIONS_TO_VERIFYING[status] ?? [])
+    : []
+}
+
 export const TERMINAL_RUN_STATUSES: readonly string[] = [
   'completed', 'canceled', 'failed',
 ]
@@ -63,30 +74,26 @@ export function canTransitionRun(from: RunStatus, to: RunStatus): boolean {
   )
 }
 
+/** Why a Run in this status cannot be completed with a successful result. */
+export function completionRefusal(status: RunStatus): string {
+  return status === 'blocked'
+    ? 'Run is blocked; resolve what blocks it and move it to implementing or verifying before completion.'
+    : `Run must enter verifying before completion; current status is ${status}.`
+}
+
 export function runLifecycleCapabilities(status: RunStatus) {
+  const completable =
+    status === 'verifying' || completionSteps(status).length > 0
   return {
     allowedTransitions: [...(RUN_TRANSITIONS[status] ?? [])].filter(
       (target) => !isTerminalRunStatus(target)
     ),
-    allowedCompletionResults:
-      status === 'verifying'
-        ? [
-            'completed',
-            'partial',
-            'blocked',
-            'failed',
-            'canceled',
-            'interrupted',
-          ]
-        : isTerminalRunStatus(status)
-          ? []
-          : ['partial', 'blocked', 'failed', 'canceled', 'interrupted'],
-    completionBlockers:
-      status === 'verifying'
+    allowedCompletionResults: completable
+      ? ['completed', 'partial', 'blocked', 'failed', 'canceled', 'interrupted']
+      : isTerminalRunStatus(status)
         ? []
-        : [
-            `Run must enter verifying before completion; current status is ${status}.`,
-          ],
+        : ['partial', 'blocked', 'failed', 'canceled', 'interrupted'],
+    completionBlockers: completable ? [] : [completionRefusal(status)],
   }
 }
 

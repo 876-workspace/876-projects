@@ -10,9 +10,10 @@ import { Input } from '@/design-system/forms/input'
 import { Label } from '@/design-system/forms/label'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Switch } from '@/design-system/forms/switch'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { deliveryClient } from '@/lib/client/delivery'
 import buckets from '../../../cli/src/daemon/buckets.json'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type SuggestedPing = { model: string; effort?: string }
 
@@ -57,6 +58,7 @@ export function AccountKeepAliveSettings({
   accountName: string
   harness: string | null
 }) {
+  const unsaved = useUnsavedChanges()
   const [form, setForm] = useState<Form | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -94,6 +96,7 @@ export function AccountKeepAliveSettings({
       setMessage(result.error.message)
       return
     }
+    unsaved.markClean()
     const { keepAlive, offeredModelsRecorded } = result.data
     setForm(keepAliveForm(keepAlive, null))
     setMessage(
@@ -119,10 +122,12 @@ export function AccountKeepAliveSettings({
       </summary>
       {form ? (
         <form
+          {...unsaved.formProps}
           aria-label={`Keep-alive for ${accountName}`}
           className="flex min-w-0 flex-col gap-2 py-1"
           onSubmit={save}
         >
+          {unsaved.prompt}
           <Label>
             <Switch
               size="sm"
@@ -172,9 +177,9 @@ export function AccountKeepAliveSettings({
               />
             </div>
           ) : null}
-          <Button type="submit" size="sm" className="w-fit" disabled={busy}>
+          <ActionButton type="submit" size="sm" className="w-fit" busy={busy}>
             Save
-          </Button>
+          </ActionButton>
         </form>
       ) : null}
       {message ? (

@@ -231,9 +231,9 @@ describe('Maintain entity coverage', () => {
     )
     view()
     fireEvent.click(screen.getByRole('button', { name: 'Document this area' }))
-    expect(
-      screen.getByRole('button', { name: 'Document this area' })
-    ).toBeDisabled()
+    const button = screen.getByRole('button', { name: 'Document this area' })
+    expect(button).toHaveAttribute('aria-busy', 'true')
+    fireEvent.click(button)
     await act(async () =>
       resolve({
         data: { id: 'issue', identifier: 'DOC-7' },

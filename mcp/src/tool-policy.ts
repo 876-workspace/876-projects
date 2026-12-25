@@ -162,6 +162,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     resource: 'Session id',
   },
   'session.list': read('execution.self.read'),
+  'session.live': read('execution.self.read'),
   'docs.check': {
     access: 'write',
     capability: 'documentation.read',
@@ -175,6 +176,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   'docs_reference.get': read('documentation.read'),
   'docs_error.list': read('documentation.read'),
   'docs_error.get': read('documentation.read'),
+  'docs_page.get': read('documentation.read'),
   'docs_page.search': read('documentation.read'),
   'docs_coverage.get': read('documentation.read'),
   'docs.write': {
@@ -522,6 +524,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   'work_handoff.list': read('run.read'),
   'work_handoff.create': orchestratorWrite('execution.create'),
   'work_handoff.update': orchestratorWrite('execution.create'),
+  'work_handoff.identify': orchestratorWrite('execution.create'),
   'execution.review': orchestratorWrite(
     'delivery.review',
     'args.execution identifies the reviewed execution'
@@ -680,4 +683,50 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'work.prepare',
     'args.selectionId identifies the engagement selection to materialize'
   ),
+  // ---- Records people manage on the screens ----
+  'issue.delete': orchestratorWrite(
+    'issue.update',
+    'args.issue identifies the deleted issue'
+  ),
+  'time_entry.update': workerWriteUnscoped(
+    'delivery.self.update',
+    "the handler and API limit a worker to its own user's entries"
+  ),
+  'time_entry.delete': workerWriteUnscoped(
+    'delivery.self.update',
+    "the handler and API limit a worker to its own user's entries"
+  ),
+  'issue_template.list': read('projects.read'),
+  'issue_template.get': read('projects.read'),
+  'automation_rule.list': read('projects.read'),
+  'automation_rule.get': read('projects.read'),
+  'team.list': read('projects.read'),
+  'team.get': read('projects.read'),
+  'team_member.list': read('projects.read'),
+  'webhook_endpoint.list': orchestratorRead('projects.read'),
+  'webhook_endpoint.get': orchestratorRead('projects.read'),
+  'webhook_delivery.list': orchestratorRead('projects.read'),
+  'project_budget.get': orchestratorRead('projects.read'),
+  'project_rate.get': orchestratorRead('projects.read'),
+  'template.create': orchestratorWrite('policy.manage'),
+  'template.update': orchestratorWrite('policy.manage'),
+  'template.delete': orchestratorWrite('policy.manage'),
+  'issue_template.create': orchestratorWrite('policy.manage'),
+  'issue_template.update': orchestratorWrite('policy.manage'),
+  'issue_template.delete': orchestratorWrite('policy.manage'),
+  'automation_rule.create': orchestratorWrite('policy.manage'),
+  'automation_rule.update': orchestratorWrite('policy.manage'),
+  'automation_rule.enable': orchestratorWrite('policy.manage'),
+  'automation_rule.disable': orchestratorWrite('policy.manage'),
+  'automation_rule.delete': orchestratorWrite('policy.manage'),
+  'webhook_endpoint.create': orchestratorWrite('policy.manage'),
+  'webhook_endpoint.update': orchestratorWrite('policy.manage'),
+  'webhook_endpoint.delete': orchestratorWrite('policy.manage'),
+  'project_budget.set': orchestratorWrite('policy.manage'),
+  'project_rate.set': orchestratorWrite('policy.manage'),
+  'team.create': orchestratorWrite('policy.manage'),
+  'team.update': orchestratorWrite('policy.manage'),
+  'team.retire': orchestratorWrite('policy.manage'),
+  'team_member.add': orchestratorWrite('policy.manage'),
+  'team_member.remove': orchestratorWrite('policy.manage'),
 }

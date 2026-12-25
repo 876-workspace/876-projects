@@ -1,5 +1,6 @@
 import type { CleanupReceiptStep } from '@876/projects'
 import { advanceForDeliverySafely, resolveIssue } from '../issues/index.js'
+import { closeRunsForIssuesSafely } from './delivery.run-auto-close.js'
 import * as repository from './delivery.run-closeout.repository.js'
 import { cascadeGoalStatusForIssueSafely } from './delivery.status-cascade.js'
 
@@ -263,6 +264,14 @@ export async function closeDeliveredIssues(
     entries.map(([issueId]) => issueId),
     'done',
     { type: 'system', id: 'run-finalize' }
+  )
+  // The Run being finalized is completed by finalize itself, after this.
+  await closeRunsForIssuesSafely(
+    params.organizationId,
+    entries.flatMap(([issueId], index) =>
+      results[index]?.moved ? [issueId] : []
+    ),
+    [params.runId]
   )
   const moved: string[] = []
   const alreadyClosed: string[] = []

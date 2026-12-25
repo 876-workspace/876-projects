@@ -21,6 +21,8 @@ type Props = {
   reveal?: () => Promise<string | null>
   /** Shown instead of `Show` when there is no `reveal`. */
   onRequestAccess?: () => void
+  /** Disables `Show` and `Request access`; the caller says why. */
+  disabled?: boolean
   visibleMs?: number
 }
 
@@ -35,6 +37,7 @@ export function MaskedValue({
   label,
   reveal,
   onRequestAccess,
+  disabled = false,
   visibleMs = REVEAL_VISIBLE_MS,
 }: Props) {
   const [value, setValue] = useState<string | null>(null)
@@ -61,7 +64,10 @@ export function MaskedValue({
       if (next === null) return
       setValue(next)
       clearTimer()
-      timer.current = setTimeout(() => setValue(null), Math.min(visibleMs, REVEAL_VISIBLE_MS))
+      timer.current = setTimeout(
+        () => setValue(null),
+        Math.min(visibleMs, REVEAL_VISIBLE_MS)
+      )
     } finally {
       setPending(false)
     }
@@ -96,12 +102,17 @@ export function MaskedValue({
             variant="ghost"
             size="xs"
             onClick={show}
-            disabled={pending}
+            disabled={pending || disabled}
           >
             {REVEAL_COPY.show}
           </Button>
         ) : onRequestAccess ? (
-          <Button variant="ghost" size="xs" onClick={onRequestAccess}>
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={onRequestAccess}
+            disabled={disabled}
+          >
             {REVEAL_COPY.requestAccess}
           </Button>
         ) : null}

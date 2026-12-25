@@ -5,6 +5,7 @@ import {
   expectNoHorizontalOverflow,
   gallerySection,
 } from './support'
+import { signedInTest } from './signed-in'
 
 /** A record fixture page from the gallery's `records` section (Phase 5). */
 function record(name: string, query = '') {
@@ -196,4 +197,41 @@ test.describe('record pages everywhere', () => {
         await checkAdaptivePage(page)
       }
     })
+})
+
+signedInTest.describe('signed-in records (D14)', () => {
+  signedInTest(
+    'an issue keeps its header while its tabs change',
+    async ({ page }) => {
+      await page.goto('/issues')
+      await page
+        .locator('[data-slot="phone-record-row"], tbody a[href^="/issues/"]')
+        .first()
+        .click()
+      const header = page.locator('[data-slot="record-header"]')
+      await header.evaluate((element) => element.setAttribute('data-kept', ''))
+      const files = page
+        .locator('[data-slot="record-tabs"]')
+        .getByRole('link', { name: 'Files' })
+      await files.click()
+      await expect(page).toHaveURL(/\/issues\/[^/]+\/files/)
+      await expect(header).toHaveAttribute('data-kept', '')
+      await expect(files).toBeFocused()
+      await checkAdaptivePage(page)
+    }
+  )
+
+  signedInTest(
+    'a missing issue says so and leads back to the list',
+    async ({ page }) => {
+      await page.goto('/issues/NOPE-999999')
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Issue not found' })
+      ).toBeVisible()
+      await expect(
+        page.getByRole('link', { name: 'Back to issues' })
+      ).toHaveAttribute('href', '/issues')
+      await checkAdaptivePage(page)
+    }
+  )
 })

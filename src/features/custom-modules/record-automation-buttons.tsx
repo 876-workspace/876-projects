@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { request } from '@/lib/client/request'
 
@@ -68,10 +69,10 @@ export function RecordAutomationButtons({
           type="button"
           size="sm"
           variant="secondary"
-          disabled={working}
+          loading={working}
           onClick={() => void load()}
         >
-          {working ? 'Loading automations…' : 'Record automations'}
+          Record automations
         </Button>
       ) : rules.length === 0 ? (
         <p className="text-fg-muted text-small">
@@ -80,16 +81,16 @@ export function RecordAutomationButtons({
       ) : (
         <div aria-label="Record automations" className="flex flex-wrap gap-2">
           {rules.map((rule) => (
-            <Button
+            <ActionButton
               key={rule.id}
               type="button"
               size="sm"
               variant="secondary"
-              disabled={working}
+              busy={working}
               onClick={() => void run(rule)}
             >
               Run {rule.name}
-            </Button>
+            </ActionButton>
           ))}
         </div>
       )}

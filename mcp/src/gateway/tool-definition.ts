@@ -28,6 +28,8 @@ export type GatewayDeps = {
   readQuota?: () => Promise<QuotaCheckIn>
   /** The fleet digest for the caller; null when the server cannot be read. */
   readFleetDigest?: (caller: FleetDigestCaller) => Promise<FleetDigest | null>
+  /** The orchestrator's line about outside pull requests; null when none wait. */
+  readOutsidePullRequests?: (projectId?: string) => Promise<string | null>
 }
 
 /** A gateway tool: text from guidance/tools.json, an input schema, a handler. */

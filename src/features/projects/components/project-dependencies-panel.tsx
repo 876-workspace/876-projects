@@ -5,7 +5,9 @@ import { useState } from 'react'
 import { request } from '@/lib/client/request'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
+import { RecordSelect } from '@/features/pickers/record-select'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export type DependencyProjectSummary = {
   id: string
@@ -102,6 +104,7 @@ export function ProjectDependenciesPanel({
   }) => Promise<void> | void
   onRemoveDependency?: (dependencyId: string) => Promise<void> | void
 }) {
+  const unsaved = useUnsavedChanges()
   const [selectedProjectId, setSelectedProjectId] = useState('')
   const [note, setNote] = useState('')
   const [pending, setPending] = useState(false)
@@ -144,6 +147,7 @@ export function ProjectDependenciesPanel({
           return
         }
       }
+      unsaved.markClean()
       setSelectedProjectId('')
       setNote('')
     } catch (err) {
@@ -278,16 +282,16 @@ export function ProjectDependenciesPanel({
                           </div>
                         </div>
                         {canEdit ? (
-                          <Button
+                          <ActionButton
                             type="button"
                             variant="secondary"
                             className="min-h-11 min-w-11 px-3"
-                            disabled={pending}
+                            busy={pending}
                             aria-label={`Remove dependency on ${recordDisplayName(target?.name, 'unavailable project', edge.dependsOnProjectId)}`}
                             onClick={() => void handleRemove(edge.id)}
                           >
                             Remove
-                          </Button>
+                          </ActionButton>
                         ) : null}
                       </li>
                     )
@@ -354,25 +358,29 @@ export function ProjectDependenciesPanel({
 
           {canEdit ? (
             <form
+              {...unsaved.formProps}
               className="border-line flex flex-wrap items-end gap-3 border-t pt-3"
               onSubmit={(event) => void handleAdd(event)}
             >
+              {unsaved.prompt}
               <label className="text-fg text-caption flex min-w-56 flex-col gap-1.5 font-medium">
                 Depends on project
-                <select
+                <RecordSelect
+                  kind="project"
+                  className="min-h-11"
                   aria-label="Depends on project"
                   required
-                  className="rounded-control border-line bg-raised min-h-11 border px-3 py-2"
                   value={selectedProjectId}
-                  onChange={(event) => setSelectedProjectId(event.target.value)}
-                >
-                  <option value="">Choose a project</option>
-                  {selectableProjects.map((candidate) => (
-                    <option key={candidate.id} value={candidate.id}>
-                      {candidate.key} · {candidate.name}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={(next) => setSelectedProjectId(next)}
+                  options={selectableProjects.map((item) => ({
+                    value: item.id,
+                    name: `${item.key} · ${item.name}`,
+                  }))}
+                  placeholder="Choose a project"
+                  offers={(id) =>
+                    id !== projectId && !existingUpstreamIds.has(id)
+                  }
+                />
               </label>
               <label className="text-fg text-caption flex min-w-56 flex-1 flex-col gap-1.5 font-medium">
                 Dependency note (optional)
@@ -386,13 +394,14 @@ export function ProjectDependenciesPanel({
                   onChange={(event) => setNote(event.target.value)}
                 />
               </label>
-              <Button
+              <ActionButton
                 type="submit"
                 className="min-h-11 min-w-11 px-4"
-                disabled={pending || !selectedProjectId}
+                busy={pending}
+                disabled={!selectedProjectId}
               >
                 Add dependency
-              </Button>
+              </ActionButton>
             </form>
           ) : null}
         </div>

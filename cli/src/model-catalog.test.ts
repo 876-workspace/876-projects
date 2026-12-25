@@ -188,6 +188,32 @@ describe('model catalog', () => {
     expect(result).toMatchObject({ ok: true, model: 'nope' })
   })
 
+  it('gives no warning for a prefixed id the catalog holds', async () => {
+    const { api } = fakeApi(CODEX)
+    const bound = await resolveLaunchModel(home, api, {
+      harness: 'codex',
+      model: 'openai/gpt-6.2-sol',
+    })
+    expect(bound).toEqual({
+      ok: true,
+      harness: 'codex',
+      model: 'openai/gpt-6.2-sol',
+    })
+
+    api.projects.delivery.catalog.model = vi.fn(async () => ({
+      data: { key: 'glm-5.4' },
+    }))
+    const unbound = await resolveLaunchModel(home, api, {
+      harness: 'codex',
+      model: 'zai/glm-5.4',
+    })
+    expect(unbound).toEqual({
+      ok: true,
+      harness: 'codex',
+      model: 'zai/glm-5.4',
+    })
+  })
+
   it('serves a cache hit without a request and refreshes on a miss', async () => {
     const { api, harnessModels } = fakeApi(CODEX)
     await loadCatalog(home, api)

@@ -1,3 +1,4 @@
+import { CLOUD_AGENT_ICON_KEY } from '@876/projects/shared/ai-branding/identity'
 import { resolveBrandIcon } from '@876/projects/shared/ai-branding/resolver'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { Terminal } from '@/components/ui/icons'
@@ -27,7 +28,8 @@ export function HarnessMark({
   className?: string
 }) {
   const label = name?.trim() || UNKNOWN_HARNESS
-  const resolved = iconKey ? resolveBrandIcon(iconKey) : null
+  const drawable =
+    iconKey && (iconKey === CLOUD_AGENT_ICON_KEY || resolveBrandIcon(iconKey))
   return (
     <span
       role="img"
@@ -39,8 +41,8 @@ export function HarnessMark({
         className
       )}
     >
-      {resolved ? (
-        <AiBrandIcon iconKey={resolved.iconKey} name={label} size={size} />
+      {drawable ? (
+        <AiBrandIcon iconKey={iconKey} name={label} size={size} />
       ) : (
         <Terminal
           aria-hidden

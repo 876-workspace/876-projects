@@ -137,19 +137,16 @@ export async function diagnoseUsageReader(input: {
     { host, run, now: input.now, timeoutMs }
   )
   if (result.status === 'read') {
-    out.log(
-      `result: read · ${
-        result.rows
-          .map((row) => {
-            const reset =
-              row.resetsAt === null
-                ? 'unknown'
-                : new Date(row.resetsAt * 1000).toISOString()
-            return `${row.bucket}/${row.windowKind} ${row.usedPercent ?? '?'}% used, resets ${reset}`
-          })
-          .join(', ') || 'no windows'
-      }`
-    )
+    const windows = result.rows
+      .map((row) => {
+        const reset =
+          row.resetsAt === null
+            ? 'unknown'
+            : new Date(row.resetsAt * 1000).toISOString()
+        return `${row.bucket}/${row.windowKind} ${row.usedPercent ?? '?'}% used, resets ${reset}`
+      })
+      .join(', ')
+    out.log(`result: read · ${windows || result.message || 'no windows'}`)
     return 0
   }
   const message =

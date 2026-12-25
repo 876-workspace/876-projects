@@ -5,19 +5,54 @@
  * not give is `TODO(guidance)`.
  */
 
+import { cappedList, rankNames } from '../lenient.js'
+
 export type OperationKind =
   'read' | 'write' | 'workflow' | 'context' | 'session'
 
 const list = (values: readonly string[]) => values.join(', ')
 
+/** At most 12 names, the closest to what was sent first. */
+const closest = (sent: string, allowed: readonly string[]) =>
+  cappedList(rankNames(sent, allowed))
+
+const echoed = (value: string) =>
+  value.length > 80 ? `${value.slice(0, 79)}…` : value
+
+export const tryLine = (tool: string, args: unknown) =>
+  `Try: ${tool} ${JSON.stringify(args)}`
+
+export const shapeLine = (shape: { resource?: string; action?: string }) =>
+  `Shape: projects_describe ${JSON.stringify(shape)}`
+
+export const moreProblems = (count: number) => `and ${count} more problems`
+
+/** Goes before the first line of a read that ran as something else. */
+export const readAs = (
+  resource: string,
+  action: string,
+  names: readonly string[]
+) =>
+  `Read as ${resource} ${action}${names.length ? ` with ${list(names)}` : ''}. `
+
+export const limitSentTwice = (outer: number, inner: unknown) =>
+  `limit: sent as limit ${outer} and in filter as ${String(inner).slice(0, 20)}; send one`
+
+export const unknownIssueType = (type: string, types: readonly string[]) =>
+  `type "${echoed(type)}" does not exist. Types: ${closest(type, types)}.`
+
+export const workKindAdvice = (workKind: string) =>
+  `Use type "task" with workKind "${workKind}".`
+
 export const unknownResource = (resource: string, allowed: readonly string[]) =>
-  `Unknown resource "${resource}". Resources you may use: ${list(allowed)}.`
+  `Unknown resource "${echoed(resource)}". Resources you may use: ${closest(resource, allowed)}.\n${shapeLine({})}`
 
 export const unknownAction = (
   resource: string,
   action: string,
   allowed: readonly string[]
-) => `"${resource}" has no action "${action}". Actions: ${list(allowed)}.`
+) =>
+  `"${resource}" has no action "${echoed(action)}". Actions: ${closest(action, allowed)}.\n${shapeLine({ resource })}`
 
 export const wrongTool = (
   resource: string,
@@ -54,7 +89,7 @@ export const DRY_RUN_HEADER = 'Dry run: nothing was written.'
 export const notFound = (ref: string) => `${ref}: not found.`
 
 export const workflowUnknown = (name: string, allowed: readonly string[]) =>
-  `Unknown workflow "${name}". Workflows: ${list(allowed)}.`
+  `Unknown workflow "${echoed(name)}". Workflows: ${closest(name, allowed)}.\n${shapeLine({ resource: 'workflow' })}`
 
 export const DUPLICATE_IDEMPOTENCY_KEY =
   'Already applied with this idempotencyKey; returning the earlier result.'
@@ -121,23 +156,22 @@ export const describeFirstLine = (resource?: string, action?: string) =>
 
 export const DESCRIBE_RESOURCES_HEADER =
   'Resources you may use (read: projects_read · write: projects_write):'
-export const DESCRIBE_FOOTER = 'Pass resource and action for an input schema.'
+export const DESCRIBE_FOOTER =
+  'Pass resource for its actions, and action for an input schema.'
 
-export const describeResourceLine = (
-  resource: string,
-  summary: string,
-  read: readonly string[],
-  write: readonly string[]
-) =>
-  `${resource} — ${summary} — read: ${list(read)}${write.length ? ` · write: ${list(write)}` : ''}`
+const MAX_LISTED_SUMMARY = 60
+
+/** One line of the full listing; the leading article costs room and says nothing. */
+export const describeResourceLine = (resource: string, summary: string) => {
+  const bare = summary.replace(/^(?:A|An|The) /, '')
+  return `${resource}: ${bare.slice(0, MAX_LISTED_SUMMARY)}`
+}
 
 export const describeWorkflows = (names: readonly string[]) =>
   `Workflows (projects_workflow): ${list(names)}`
 
-export const describeOperatorOnly = (
-  entries: readonly { noun: string; command: string }[]
-) =>
-  `Operator-only (eight76 CLI): ${entries.map((e) => `${e.noun} → ${e.command}`).join(', ')}`
+export const describeOperatorOnly = (nouns: readonly string[]) =>
+  `Operator-only (eight76 CLI): ${nouns.join(', ')}`
 
 export const describeResourceHeading = (resource: string, summary: string) =>
   `${resource} — ${summary}`

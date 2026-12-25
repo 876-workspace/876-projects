@@ -70,6 +70,8 @@ export const harnessLaunchProfileSchema = z.strictObject({
   valueFlags: z.array(z.string()),
   configEffortFlags: z.array(z.string()),
   fullAccessFlags: z.array(z.string()),
+  /** Flags that start the tool unable to change files, for types that do not edit; empty when it has none. */
+  readOnlyFlags: z.array(z.string()),
   mcp: z
     .strictObject({
       paths: z.array(z.string()).min(1),

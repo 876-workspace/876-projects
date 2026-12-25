@@ -24,8 +24,10 @@ import {
   AlertDialogTrigger,
 } from '@/design-system/overlays/alert-dialog'
 import { Badge } from '@/design-system/primitives/badge'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { request } from '@/lib/client/request'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type TeamSettings = {
   id: string
@@ -37,6 +39,7 @@ type TeamSettings = {
 }
 
 export function TeamSettingsManager({ team }: { team: TeamSettings }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const id = useId()
   const inFlight = useRef(false)
@@ -89,6 +92,7 @@ export function TeamSettingsManager({ team }: { team: TeamSettings }) {
       }
       setConfirm(false)
       setFeedback(success)
+      unsaved.markClean()
       router.refresh()
     } catch {
       setError('The Team could not be updated. Try again.')
@@ -133,10 +137,12 @@ export function TeamSettingsManager({ team }: { team: TeamSettings }) {
         ) : null}
         {!retired ? (
           <form
+            {...unsaved.formProps}
             className="flex flex-col gap-3"
             onSubmit={submit}
             aria-label="Edit Team settings"
           >
+            {unsaved.prompt}
             <label htmlFor={`${id}-name`} className="text-small">
               Name
             </label>
@@ -159,12 +165,13 @@ export function TeamSettingsManager({ team }: { team: TeamSettings }) {
               onChange={(event) => setDescription(event.currentTarget.value)}
             />
             <div>
-              <Button
+              <ActionButton
                 type="submit"
-                disabled={busy || !name.trim() || !Object.keys(draft).length}
+                busy={busy}
+                disabled={!name.trim() || !Object.keys(draft).length}
               >
                 Save Team settings
-              </Button>
+              </ActionButton>
             </div>
           </form>
         ) : null}
@@ -205,7 +212,7 @@ export function TeamSettingsManager({ team }: { team: TeamSettings }) {
                 <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
                 <AlertDialogAction
                   variant={retired ? 'default' : 'destructive'}
-                  disabled={busy}
+                  loading={busy}
                   onClick={() =>
                     void mutate(
                       endpoint + '/lifecycle',

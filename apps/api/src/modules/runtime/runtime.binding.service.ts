@@ -26,7 +26,7 @@ import {
   type SerializedRuntimeBinding,
 } from './runtime.serializers.js'
 import type { ClaimBindingBody } from './runtime.schemas.js'
-import { nativeHarnessKey } from './runtime.identity.js'
+import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 
 function toBindingContract(
   organizationId: string,
@@ -217,7 +217,7 @@ export async function claimBindingForExecution(
   const current = await repository.findLatestBinding(
     tenantId,
     externalSessionId,
-    nativeHarnessKey(harnessKey)
+    harnessCatalogKey(harnessKey)
   )
   if (current?.projectId != null && current.projectId !== run.data.projectId)
     return {

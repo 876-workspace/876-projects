@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Comment } from '@876/projects/contracts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -50,9 +50,11 @@ describe('IssueCommentsData', () => {
       contentFormat: 'markdown',
       body: 'Requester specification',
     })
-    expect(
-      await screen.findByText('Requester specification')
-    ).toBeInTheDocument()
+    // The composer holds the same text until the comment is added.
+    await waitFor(() =>
+      expect(screen.getByPlaceholderText(/add a comment/i)).toHaveValue('')
+    )
+    expect(screen.getByText('Requester specification')).toBeInTheDocument()
   })
 
   it('shows the failure banner when creation fails and keeps the draft', async () => {

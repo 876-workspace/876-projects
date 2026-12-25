@@ -13,6 +13,7 @@ import * as tenants from '../tenants/index.js'
 import { isReviewState } from '../../providers/github/github-pull-requests.js'
 import { syncRepositoryFacts } from './code.lifecycle.js'
 import { recordPullRequest } from './code.pull-requests.js'
+import { readBodyFacts } from './code.agent-marks.js'
 import * as repository from './code.repository.js'
 import {
   serializeCodePullRequest,
@@ -147,11 +148,15 @@ export function reconcilePullRequest(
     const fullName = await syncRepositoryFacts(connection, provider.repository)
     const target = { ...connection, fullName }
     const remote = await provider.getPullRequest(number)
-    // The body is read only to extract identifiers, then dropped.
+    // The body is read only to extract identifiers and marks, then dropped.
     const references = referencesFromBody(remote.bodyForMentionExtraction)
     const { row } = await recordPullRequest(
       target,
-      { ...remote.snapshot, repositoryFullName: fullName },
+      {
+        ...remote.snapshot,
+        repositoryFullName: fullName,
+        bodyFacts: readBodyFacts(remote.bodyForMentionExtraction),
+      },
       {
         references,
         // Reconcile has no delivery; each reconcile is its own idempotency scope.

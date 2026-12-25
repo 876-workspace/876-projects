@@ -109,7 +109,13 @@ export type ParsedBriefNote = {
 }
 
 export type ParsedFolder = {
-  plan: { title: string; body: string; phaseNames?: Record<number, string> } | null
+  plan: {
+    title: string
+    body: string
+    phaseNames?: Record<number, string>
+    /** Issue keys in the Issue column of the phase table, by phase number. */
+    phaseIssueKeys?: Record<number, string[]>
+  } | null
   goal: ParsedGoal | null
   issueKey: string | null
   briefs: ParsedBrief[]
@@ -403,6 +409,7 @@ const REPORT_FILE_RE = /^(.+)-report\.md$/
 const WORKER_LINE_RE =
   /^Worker:\s*([^/\n]+?)\s*\/\s*([^/\n]+?)(?:\s*\/\s*([^\n]+))?\s*$/im
 const GOAL_KEY_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+const GOAL_ID_RE = /^ms_\w+$/
 const TITLE_ISSUE_KEY_RE = new RegExp(ISSUE_KEY_PATTERN)
 const GOAL_LABEL_PATTERN =
   '(?:\\*\\*Goal:\\*\\*|__Goal:__|(?:\\*\\*Goal\\*\\*|__Goal__|Goal)\\s*:)'
@@ -627,44 +634,112 @@ function extractBriefScopePaths(body: string): string[] {
   return paths
 }
 
-function extractPlanPhaseNames(body: string): Record<number, string> {
-  const phaseNames: Record<number, string> = {}
-  const lines = stripFencedCodeBlocks(body).split(/\r?\n/)
-  const start = lines.findIndex((line) =>
-    /^##\s+(?:Phases|Implementation\s+phases)\b/i.test(line.trim())
+/**
+ * Whether a phase table cell or a stored title names a phase. Issue keys, an
+ * empty marker and a path to a Brief do not.
+ */
+export function isPlanPhaseName(value: string): boolean {
+  const text = value.replace(/[*_`]/g, '').trim()
+  if (!text || /^(?:none|n\/a|-|–|—)$/i.test(text)) return false
+  if (/^(?:\S*\/)?briefs\/\S*$/i.test(text)) return false
+  if (/^\[[^\]]*\]\([^)]*briefs\/[^)]*\)$/i.test(text)) return false
+  const keys = new RegExp(ISSUE_KEY_PATTERN, 'g')
+  if (!keys.test(text)) return true
+  return (
+    text
+      .replace(keys, '')
+      .replace(/\b(?:to|and|through)\b|[\s,;&+/()[\].…–—-]/gi, '') !== ''
   )
-  if (start === -1) return phaseNames
-  for (let i = start + 1; i < lines.length; i++) {
-    const trimmed = lines[i]!.trim()
-    if (/^##\s+/.test(trimmed)) break
-    if (!trimmed.startsWith('|') || TABLE_SEPARATOR_RE.test(trimmed)) continue
-    const cells = trimmed
-      .replace(/^\|/, '')
-      .replace(/\|$/, '')
-      .split('|')
-      .map((cell) => cell.trim())
-    if (cells.length < 2) continue
-    const firstCell = cells[0]!
-    const phaseCellMatch = firstCell.match(
-      /^(?:Phase\s+)?(\d+)(?:\s+(.+))?$/i
-    )
-    if (!phaseCellMatch) continue
-    const num = Number.parseInt(phaseCellMatch[1]!, 10)
-    if (!Number.isInteger(num) || num < 1) continue
-    const inlineName = phaseCellMatch[2]?.trim()
-    const secondCell = cells[1]!
-    const candidate =
-      inlineName ||
-      (!new RegExp(`^${ISSUE_KEY_PATTERN}$`).test(secondCell) &&
-      !/^`?briefs\//i.test(secondCell)
-        ? secondCell
-        : '')
-    const cleaned = candidate.replace(/^[*_`]+|[*_`]+$/g, '').trim()
-    if (cleaned && !phaseNames[num]) {
-      phaseNames[num] = cleaned
-    }
+}
+
+/** The most Issues one range such as `INV-651 to INV-654` links. */
+const ISSUE_RANGE_LIMIT = 100
+
+/** Every Issue key of a table cell, with the keys inside each range. */
+function issueKeysIn(cell: string): string[] {
+  const text = cell.replace(/[*`]/g, '')
+  const keys = new Set<string>()
+  const range = new RegExp(
+    `(${ISSUE_KEY_PATTERN})\\s*(?:to|through|\\.{2,}|…|–|—|-)\\s*(?=(${ISSUE_KEY_PATTERN}))`,
+    'g'
+  )
+  const bounds = [...text.matchAll(range)].map((match) => match.slice(1, 3))
+  for (const match of text.matchAll(new RegExp(ISSUE_KEY_PATTERN, 'g'))) {
+    const key = match[0]
+    keys.add(key)
+    const last = bounds.find(([first]) => first === key)?.[1]
+    if (!last) continue
+    const prefix = key.slice(0, key.lastIndexOf('-') + 1)
+    if (!last.startsWith(prefix)) continue
+    const start = Number(key.slice(prefix.length))
+    const end = Number(last.slice(prefix.length))
+    if (end - start >= ISSUE_RANGE_LIMIT) continue
+    for (let number = start + 1; number <= end; number++)
+      keys.add(`${prefix}${number}`)
   }
-  return phaseNames
+  return [...keys]
+}
+
+function tableCells(line: string): string[] {
+  return line
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((cell) => cell.trim())
+}
+
+type PhaseColumns = { phase: number; name: number; issue: number }
+
+/** Columns by their headings; null without a usable heading row. */
+function phaseColumns(heading: string[]): PhaseColumns | null {
+  const titles = heading.map((cell) => cell.replace(/[*_`]/g, '').trim())
+  const find = (pattern: RegExp) =>
+    titles.findIndex((title) => pattern.test(title))
+  const phase = find(/^phase$/i)
+  if (phase === -1) return null
+  return { phase, name: find(/^(?:name|title)$/i), issue: find(/^issues?$/i) }
+}
+
+function extractPlanPhases(body: string): {
+  names: Record<number, string>
+  issueKeys: Record<number, string[]>
+} {
+  const names: Record<number, string> = {}
+  const issueKeys: Record<number, string[]> = {}
+  const lines = stripFencedCodeBlocks(body)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+  const start = lines.findIndex((line) =>
+    /^##\s+(?:Phases|Implementation\s+phases)\b/i.test(line)
+  )
+  if (start === -1) return { names, issueKeys }
+  let columns: PhaseColumns | null = null
+  for (let i = start + 1; i < lines.length; i++) {
+    const line = lines[i]!
+    if (/^##\s+/.test(line)) break
+    if (!line.startsWith('|') || TABLE_SEPARATOR_RE.test(line)) continue
+    const cells = tableCells(line)
+    if (TABLE_SEPARATOR_RE.test(lines[i + 1] ?? '')) {
+      columns = phaseColumns(cells)
+      continue
+    }
+    if (cells.length < 2) continue
+    const phaseCell = cells[columns?.phase ?? 0] ?? ''
+    const match = phaseCell.match(/^(?:Phase\s+)?(\d+)(?:\s+(.+))?$/i)
+    if (!match) continue
+    const number = Number.parseInt(match[1]!, 10)
+    if (!Number.isInteger(number) || number < 1) continue
+
+    const named = columns ? cells[columns.name] : cells[1]
+    const candidate = match[2]?.trim() || named || ''
+    const name = candidate.replace(/^[*_`]+|[*_`]+$/g, '').trim()
+    if (!names[number] && isPlanPhaseName(name)) names[number] = name
+
+    const keys = issueKeysIn((columns && cells[columns.issue]) || '')
+    if (keys.length)
+      issueKeys[number] = [...new Set([...(issueKeys[number] ?? []), ...keys])]
+  }
+  return { names, issueKeys }
 }
 
 type RawBrief = Omit<ParsedBrief, 'parentKey'> & {
@@ -699,11 +774,16 @@ export function parsePlanningFolder(
       const headingMatch = body.match(/^#\s+(.+)$/m)
       const title = (typeof frontMatter.title === 'string' && frontMatter.title.trim())
         || (headingMatch ? headingMatch[1].trim() : 'Plan')
-      const phaseNames = extractPlanPhaseNames(body)
+      const phases = extractPlanPhases(body)
       plan = {
         title,
         body,
-        ...(Object.keys(phaseNames).length > 0 ? { phaseNames } : {}),
+        ...(Object.keys(phases.names).length > 0
+          ? { phaseNames: phases.names }
+          : {}),
+        ...(Object.keys(phases.issueKeys).length > 0
+          ? { phaseIssueKeys: phases.issueKeys }
+          : {}),
       }
       planGoal = extractPlanGoal(body, frontMatter)
       continue
@@ -1077,6 +1157,16 @@ export function planImportGoal(
   return input
     ? { key: GOAL_KEY_RE.test(input) ? input : null, name: input }
     : parsed.goal
+}
+
+/**
+ * The name of the Goal an import creates when no Goal matches `goal`, or null
+ * when the value can only name an existing Goal: a key or an ID.
+ */
+export function planImportNewGoalName(goal: ParsedGoal | null): string | null {
+  const name = goal?.name?.trim()
+  if (!name || GOAL_KEY_RE.test(name) || GOAL_ID_RE.test(name)) return null
+  return name.slice(0, 100)
 }
 
 export function checkPlanningFolderWriting(

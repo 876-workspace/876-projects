@@ -2,11 +2,13 @@ import { requireModules } from '../../http/module-access.js'
 import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
+import { routeResourceList } from '../list-views/resource-list.js'
 import { attachOrganizationProjectScope } from '../software/project-access.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as form from './custom-module-form.controller.js'
 import { updateDetailLayout } from './custom-module-detail-layout.controller.js'
 import * as controller from './custom-modules.controller.js'
+import { customRecordList } from './custom-record-list.js'
 
 export function createCustomModulesRouter(): Router {
   const router = Router({ mergeParams: true })
@@ -18,6 +20,13 @@ export function createCustomModulesRouter(): Router {
     orgScope,
   ]
   const widgetGuard = [requireInternalKey, orgScope]
+
+  routeResourceList(
+    router,
+    '/custom-module-records/:moduleKey',
+    guard,
+    customRecordList
+  )
 
   router.get('/custom-modules', guard, controller.listModules)
   router.post('/custom-modules', guard, controller.createModule)

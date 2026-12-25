@@ -1,40 +1,9 @@
-import type { IssueGrouping } from '@/features/projects/issue-grouping'
 import type {
   IssueDependencyType,
-  IssueDisplayState,
-  IssueFilter,
   IssueRelationType,
-  ListIssuesQuery,
   MyWork,
   Result,
 } from '@876/projects/contracts'
-
-export type IssueGroupBy = 'none' | IssueGrouping
-
-export type IssueSearchParams = {
-  github?: 'linked' | 'not-linked' | 'open' | 'closed'
-  q?: string
-  view?: string
-  cursor?: string
-  archived?: string
-  project?: string
-  status?: string
-  priority?: string
-  assignee?: string
-  label?: string
-  order?: string
-  group?: string
-  f?: string
-  d?: string
-}
-
-export type ParsedIssueFilters = {
-  query: ListIssuesQuery
-  values: IssueSearchParams
-  groupBy: IssueGroupBy
-  filter?: IssueFilter
-  display: IssueDisplayState
-}
 
 export type WorkItemOption = {
   id: string

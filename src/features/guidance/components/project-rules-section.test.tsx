@@ -7,6 +7,8 @@ import type { ProjectRulesData } from '../types'
 const mockRefresh = vi.fn()
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: mockRefresh }),
+  usePathname: () => '/settings',
+  useSearchParams: () => new URLSearchParams(),
 }))
 
 beforeEach(() => {

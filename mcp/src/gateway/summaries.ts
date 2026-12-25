@@ -11,6 +11,7 @@ export const RESOURCE_SUMMARIES: Readonly<Record<string, string>> = {
   ai_catalog_developer: 'A company that develops AI models',
   ai_catalog_family: 'A family of related AI models',
   authorization: "The user's recorded authorization for a piece of work",
+  automation_rule: 'A rule that acts when an event happens',
   behaviour_change: 'A change in how the software behaves',
   brief: 'A worker assignment on a Run step',
   brief_note: 'A note on a Brief',
@@ -68,6 +69,7 @@ export const RESOURCE_SUMMARIES: Readonly<Record<string, string>> = {
   issue_development_link: 'A branch, commit or PR linked to an Issue',
   issue_plan: "An Issue's implementation plan",
   issue_relation: 'A non-blocking relation between Issues',
+  issue_template: 'A template for new Issues',
   knowledge_source: 'A repository file that owns an ADR or glossary',
   label: 'A label for Issues',
   lifecycle: 'States and transitions of a lifecycle entity',
@@ -83,6 +85,8 @@ export const RESOURCE_SUMMARIES: Readonly<Record<string, string>> = {
   planning_capability: 'What planning features are available',
   preference: 'A resolved preference setting',
   project: 'A project',
+  project_budget: 'A money or hour limit on a project',
+  project_rate: 'A bill and cost rate on a project',
   project_resource: 'A link or resource on a project',
   project_update: 'A project status update',
   record_attachment: 'A file attached to a record',
@@ -103,10 +107,14 @@ export const RESOURCE_SUMMARIES: Readonly<Record<string, string>> = {
   software_entity: 'A documented part of the software',
   statement: 'An agreed, observed, verified and reviewed rule',
   task_list: 'A task list',
+  team: 'A Team and its settings',
+  team_member: 'A person in a Team',
   template: 'A template for records',
   time_entry: 'Time recorded against work',
   time_summary: 'Totals of recorded time',
   verification: 'A recorded check and its result',
+  webhook_delivery: 'One attempt to send an event to a webhook',
+  webhook_endpoint: 'An https URL that receives project events',
   work_handoff: 'Briefs handed to a cloud agent, with their progress',
   work_item_type: 'A kind of work item',
   workflow: 'Multi-step operations you run with projects_workflow',
@@ -119,6 +127,77 @@ export const OPERATION_EXAMPLES: Readonly<Record<string, string>> = {
   'metric.get':
     'projects_read {"resource":"metric","action":"get","refs":["issues-completed","issue-cycle-time"],"filter":{"scope":{"type":"project","id":"prj_123"},"window":{"kind":"period","period":"last-30-days"},"compare":"previous-period"}}',
   'metric.list': 'projects_read {"resource":"metric","action":"list"}',
+  'issue.delete':
+    'projects_write {"resource":"issue","action":"delete","confirm":true,"items":[{"ref":"PROJ-12","input":{}}]}',
+  'time_entry.update':
+    'projects_write {"resource":"time_entry","action":"update","items":[{"ref":"te_123","input":{"note":"Reviewed the pull request"}}]}',
+  'time_entry.delete':
+    'projects_write {"resource":"time_entry","action":"delete","confirm":true,"items":[{"ref":"te_123","input":{}}]}',
+  'template.create':
+    'projects_write {"resource":"template","action":"create","items":[{"input":{"key":"website-launch","name":"Website launch","definition":{"schemaVersion":1}}}]}',
+  'template.update':
+    'projects_write {"resource":"template","action":"update","items":[{"ref":"tmpl_123","input":{"name":"Website launch"}}]}',
+  'template.delete':
+    'projects_write {"resource":"template","action":"delete","confirm":true,"items":[{"ref":"tmpl_123","input":{}}]}',
+  'issue_template.list':
+    'projects_read {"resource":"issue_template","action":"list"}',
+  'issue_template.get':
+    'projects_read {"resource":"issue_template","action":"get","refs":["itmpl_123"]}',
+  'issue_template.create':
+    'projects_write {"resource":"issue_template","action":"create","items":[{"input":{"name":"Bug report","definition":{"schemaVersion":1,"defaults":{"priority":"high"}}}}]}',
+  'issue_template.update':
+    'projects_write {"resource":"issue_template","action":"update","items":[{"ref":"itmpl_123","input":{"name":"Defect report"}}]}',
+  'issue_template.delete':
+    'projects_write {"resource":"issue_template","action":"delete","confirm":true,"items":[{"ref":"itmpl_123","input":{}}]}',
+  'automation_rule.list':
+    'projects_read {"resource":"automation_rule","action":"list"}',
+  'automation_rule.get':
+    'projects_read {"resource":"automation_rule","action":"get","refs":["arl_123"]}',
+  'automation_rule.create':
+    'projects_write {"resource":"automation_rule","action":"create","items":[{"input":{"name":"Label new work","trigger":"work-item.created","actions":[{"type":"add-label","label":"triage"}]}}]}',
+  'automation_rule.update':
+    'projects_write {"resource":"automation_rule","action":"update","items":[{"ref":"arl_123","input":{"priority":2}}]}',
+  'automation_rule.enable':
+    'projects_write {"resource":"automation_rule","action":"enable","items":[{"ref":"arl_123","input":{}}]}',
+  'automation_rule.disable':
+    'projects_write {"resource":"automation_rule","action":"disable","items":[{"ref":"arl_123","input":{}}]}',
+  'automation_rule.delete':
+    'projects_write {"resource":"automation_rule","action":"delete","confirm":true,"items":[{"ref":"arl_123","input":{}}]}',
+  'webhook_endpoint.list':
+    'projects_read {"resource":"webhook_endpoint","action":"list"}',
+  'webhook_endpoint.get':
+    'projects_read {"resource":"webhook_endpoint","action":"get","refs":["whe_123"]}',
+  'webhook_endpoint.create':
+    'projects_write {"resource":"webhook_endpoint","action":"create","items":[{"input":{"url":"https://example.com/hooks/876","eventTypes":["work-item.created"],"secret":"<at least 16 characters>"}}]}',
+  'webhook_endpoint.update':
+    'projects_write {"resource":"webhook_endpoint","action":"update","items":[{"ref":"whe_123","input":{"enabled":false}}]}',
+  'webhook_endpoint.delete':
+    'projects_write {"resource":"webhook_endpoint","action":"delete","confirm":true,"items":[{"ref":"whe_123","input":{}}]}',
+  'webhook_delivery.list':
+    'projects_read {"resource":"webhook_delivery","action":"list","filter":{"endpoint":"whe_123","status":"failed"}}',
+  'project_budget.get':
+    'projects_read {"resource":"project_budget","action":"get","refs":["PROJ"]}',
+  'project_budget.set':
+    'projects_write {"resource":"project_budget","action":"set","items":[{"ref":"PROJ","input":{"scope":"project","hours":120}}]}',
+  'project_rate.get':
+    'projects_read {"resource":"project_rate","action":"get","refs":["PROJ"]}',
+  'project_rate.set':
+    'projects_write {"resource":"project_rate","action":"set","items":[{"ref":"PROJ","input":{"scope":"project","billRateMinor":15000,"costRateMinor":9000,"currency":"USD"}}]}',
+  'team.list': 'projects_read {"resource":"team","action":"list"}',
+  'team.get':
+    'projects_read {"resource":"team","action":"get","refs":["team_123"]}',
+  'team.create':
+    'projects_write {"resource":"team","action":"create","items":[{"input":{"name":"Web","key":"WEB","slug":"web"}}]}',
+  'team.update':
+    'projects_write {"resource":"team","action":"update","items":[{"ref":"team_123","input":{"triageEnabled":true}}]}',
+  'team.retire':
+    'projects_write {"resource":"team","action":"retire","items":[{"ref":"team_123","input":{}}]}',
+  'team_member.list':
+    'projects_read {"resource":"team_member","action":"list","filter":{"team":"team_123"}}',
+  'team_member.add':
+    'projects_write {"resource":"team_member","action":"add","items":[{"ref":"team_123","input":{"membership":"mem_123"}}]}',
+  'team_member.remove':
+    'projects_write {"resource":"team_member","action":"remove","items":[{"ref":"team_123","input":{"membership":"mem_123"}}]}',
 }
 
 export const MISSING_RESOURCE_SUMMARY = 'TODO(guidance): resource summary'

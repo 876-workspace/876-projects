@@ -1,4 +1,4 @@
-import type { DependencyOrderWarning } from '@876/projects/contracts'
+import type { ClosedRun, DependencyOrderWarning } from '@876/projects/contracts'
 import { formatBranchName } from '@876/projects/branch-name'
 import type { ExternalTrackingReference } from '@876/projects/external-work-items'
 import {
@@ -94,6 +94,15 @@ export type IssueEventRow = {
 }
 
 export type SerializedIssue = {
+  /** Closing writes: the Runs that had nothing left to do and closed with it. */
+  closedRuns?: ClosedRun[]
+  /** Closing writes: the sessions that keep running on the Issue's Runs. */
+  runningSessions?: {
+    executionId: string
+    runId: string
+    role: string | null
+    title: string | null
+  }[]
   scheduleWarning?: 'dependency-date-conflict'
   /** Status writes that went against dependency order: the open predecessors by type. */
   dependencyWarning?: DependencyOrderWarning

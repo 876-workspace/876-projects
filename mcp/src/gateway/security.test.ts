@@ -6,6 +6,7 @@ import {
 } from '@modelcontextprotocol/server'
 import type { AgentFeatures } from '@876/projects/agent-configuration'
 import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
+import type { DocsPageDetail } from '@876/projects/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import legacyProfiles from '../__fixtures__/legacy-profiles.json' with { type: 'json' }
@@ -313,8 +314,8 @@ const statusUpdate = (ref: string) => ({
 describe('authorization equivalence with the removed profiles (D03)', () => {
   const ids = (ops: Operation[]) => ops.map((op) => op.id).sort()
 
-const isLegacyOperation = (id: string) =>
-  Object.prototype.hasOwnProperty.call(legacyProfiles, id)
+  const isLegacyOperation = (id: string) =>
+    Object.prototype.hasOwnProperty.call(legacyProfiles, id)
 
   it('covers every operation that still needs a role gate beyond its capability', async () => {
     const g = await serve('workerA')
@@ -509,7 +510,8 @@ describe('worker scope', () => {
       },
     })
     const title = 'Updated customer export'
-    const update = vi.spyOn(g.operator.issues, 'update')
+    const update = vi
+      .spyOn(g.operator.issues, 'update')
       .mockResolvedValue(ok({ ...issueB, title }))
 
     const result = await g.write({
@@ -519,7 +521,9 @@ describe('worker scope', () => {
     })
 
     expect(result.isError).toBeFalsy()
-    expect(update).toHaveBeenCalledWith(g.config.organizationId, 'PROJ-2', { title })
+    expect(update).toHaveBeenCalledWith(g.config.organizationId, 'PROJ-2', {
+      title,
+    })
   })
 
   it('refuses Worker A writing PROJ-2 and writes nothing', async () => {
@@ -921,16 +925,18 @@ describe('idempotency', () => {
 
 describe('projects_describe', () => {
   type Described = {
-    resources: { resource: string; read: string[]; write: string[] }[]
+    resources: Record<string, { read?: string; write?: string }>
     workflows: string[]
   }
   const listed = (result: CallToolResult): Set<string> => {
     const data = result.structuredContent as Described
     return new Set([
-      ...data.resources.flatMap((r) => [
-        ...r.read.map((a) => `${r.resource}.${a}`),
-        ...r.write.map((a) => `${r.resource}.${a}`),
-      ]),
+      ...Object.entries(data.resources).flatMap(([resource, routes]) =>
+        `${routes.read ?? ''} ${routes.write ?? ''}`
+          .split(' ')
+          .filter(Boolean)
+          .map((action) => `${resource}.${action}`)
+      ),
       ...data.workflows,
     ])
   }
@@ -1071,6 +1077,110 @@ describe('session isolation (PROJ-158)', () => {
     })
     expect(crossOrg.isError).toBe(true)
     expect(update2).not.toHaveBeenCalled()
+  })
+})
+
+describe('documentation page reads', () => {
+  const pageDetail = {
+    object: 'projects.docs-page-detail',
+    approval: {
+      awaiting: false,
+      since: null,
+      approvedBy: null,
+      approvedAt: null,
+    },
+    placement: null,
+    page: {
+      object: 'projects.docs-page',
+      id: 'dpg_1',
+      tenantId: 'tnt_1',
+      projectId: 'prj_1',
+      key: 'guides/subscriptions',
+      title: 'Subscriptions',
+      summary: null,
+      entityId: null,
+      unitKind: 'concept',
+      unitKey: 'concept:guides/subscriptions',
+      unitStatus: 'verified',
+      mode: 'overview',
+      audience: 'developer',
+      visibility: 'internal',
+      lifecycle: 'active',
+      parentPageId: null,
+      navigationOrder: 0,
+      publishedRevisionId: 'rev_1',
+      structureVersion: 1,
+      createdAt: 1,
+      updatedAt: 1,
+    },
+    sections: [],
+    parents: [],
+  } satisfies DocsPageDetail
+
+  it('gives docs_page.get the same documentation.read rights as docs_page.search', async () => {
+    expect(MCP_TOOL_POLICY['docs_page.get']).toEqual(
+      MCP_TOOL_POLICY['docs_page.search']
+    )
+
+    const worker = await serve('workerA')
+    const search = vi.spyOn(worker.operator.docs, 'search').mockResolvedValue({
+      data: { object: 'projects.docs-search-results', items: [] },
+      error: null,
+    })
+    const page = vi
+      .spyOn(worker.operator.docs, 'page')
+      .mockResolvedValue({ data: pageDetail, error: null })
+    const got = await worker.read({
+      resource: 'docs_page',
+      refs: ['prj_1/guides/subscriptions'],
+      view: 'detail',
+    })
+    expect(got.isError).not.toBe(true)
+    expect(page).toHaveBeenCalledWith(
+      'org_test_123',
+      'prj_1',
+      'guides/subscriptions',
+      { includePending: true }
+    )
+    const searched = await worker.read({
+      resource: 'docs_page',
+      action: 'search',
+      filter: { project: 'prj_1', query: 'subscriptions' },
+    })
+    expect(searched.isError).not.toBe(true)
+    expect(search).toHaveBeenCalledWith(
+      'org_test_123',
+      'prj_1',
+      'subscriptions'
+    )
+
+    const principal = configFor('workerA').principal!
+    const denied = await serve('workerA', {
+      principal: { ...principal, capabilities: ['issue.read'] },
+    })
+    const deniedPage = vi.spyOn(denied.operator.docs, 'page')
+    const deniedSearch = vi.spyOn(denied.operator.docs, 'search')
+    const deniedGet = await denied.read({
+      resource: 'docs_page',
+      refs: ['prj_1/guides/subscriptions'],
+    })
+    const deniedSearchResult = await denied.read({
+      resource: 'docs_page',
+      action: 'search',
+      filter: { project: 'prj_1', query: 'subscriptions' },
+    })
+    expect(toolDenied(deniedGet)).toBe(true)
+    expect(toolDenied(deniedSearchResult)).toBe(true)
+    expect(errorOf(deniedGet)?.code).toBe('auth/forbidden-capability')
+    expect(errorOf(deniedSearchResult)?.code).toBe('auth/forbidden-capability')
+    expect(errorOf(deniedGet)?.message).toContain(
+      "capability 'documentation.read' is outside the delegated subset"
+    )
+    expect(errorOf(deniedSearchResult)?.message).toContain(
+      "capability 'documentation.read' is outside the delegated subset"
+    )
+    expect(deniedPage).not.toHaveBeenCalled()
+    expect(deniedSearch).not.toHaveBeenCalled()
   })
 })
 
@@ -1397,10 +1507,7 @@ describe('knowledge resource authorization (Phase 3)', () => {
       if (!preview) {
         const readerOp = reader.registry.get(op.id)!
         const res = await readerOp.handler(sampleInput(readerOp), extra)
-        expect(
-          toolDenied(res),
-          `reader should be denied ${op.id}`
-        ).toBe(true)
+        expect(toolDenied(res), `reader should be denied ${op.id}`).toBe(true)
       }
     }
     expect(reader.fetchMock.mock.calls.length).toBe(readerFetchCallsBefore)
@@ -1412,10 +1519,7 @@ describe('knowledge resource authorization (Phase 3)', () => {
       const preview = policyPreview(op.registeredName, worker.config).allowed
       if (!preview) {
         const res = await op.handler(sampleInput(op), extra)
-        expect(
-          toolDenied(res),
-          `workerA should be denied ${op.id}`
-        ).toBe(true)
+        expect(toolDenied(res), `workerA should be denied ${op.id}`).toBe(true)
         continue
       }
       const input = sampleInput(op)

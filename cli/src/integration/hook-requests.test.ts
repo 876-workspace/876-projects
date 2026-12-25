@@ -126,6 +126,21 @@ describe('requests made by hooks', () => {
     expect(reads()).toBe(before)
   })
 
+  it('skips the network for 60 s after a hook could not reach the API, keeping the update', async () => {
+    expect(await hook().isOpen('agex_1')).toBe(true)
+    offline = true
+    clock += 61_000
+    await expect(hook().update('agex_1', { note: 'kept' })).rejects.toThrow()
+    requests = []
+    clock += 30_000
+    await expect(hook().update('agex_1', { note: 'newer' })).rejects.toThrow()
+    expect(requests).toEqual([])
+    offline = false
+    clock += 31_000
+    await hook().update('agex_1', {})
+    expect(posts('/update')).toBe(1)
+  })
+
   it('works offline: the last answer is used and the update is kept', async () => {
     expect(await hook().isOpen('agex_1')).toBe(true)
     offline = true

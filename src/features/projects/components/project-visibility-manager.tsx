@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { request } from '@/lib/client/request'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 
 type ProjectVisibility = 'organization' | 'private'
@@ -145,15 +146,15 @@ export function ProjectVisibilityManager({
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Button
+                <ActionButton
                   type="button"
-                  disabled={pending}
+                  busy={pending}
                   onClick={() => void saveChange()}
                 >
                   {isPrivateDraft
                     ? 'Save private setting'
                     : 'Save organization visibility'}
-                </Button>
+                </ActionButton>
                 <Button
                   type="button"
                   variant="secondary"

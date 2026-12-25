@@ -3,6 +3,10 @@ import {
   type FeaturePolicy,
 } from '@876/projects/agent-features'
 import type { Brief, ProjectsClient } from '@876/projects'
+import {
+  SHARED_AGENT_LINES,
+  type AgentTypeDefinition,
+} from '@876/projects/agent-types'
 
 export type WorkerPreambleParams = {
   brief: Pick<
@@ -49,8 +53,12 @@ export function goalObjective({
   return brief.objective?.replace(/\s+/g, ' ').trim() || null
 }
 
-/** The worker preamble of `guidance/runtime-text.md` §2. */
-export function buildWorkerPreamble({
+/**
+ * The first prompt of a launched session, from its agent type: the type's
+ * own lines and rights, then the lines every type shares, written once.
+ */
+export function buildLaunchPreamble({
+  type,
   brief,
   cwd,
   continuationNote,
@@ -58,36 +66,43 @@ export function buildWorkerPreamble({
   harness,
   goal,
 }: WorkerPreambleParams & {
+  type: AgentTypeDefinition
   harness?: string
   goal?: FeaturePolicy
 }): string {
-  const scope = brief.scopePaths.length
-    ? brief.scopePaths.join(', ')
-    : 'as the Brief says'
-  const forbidden = brief.forbiddenPaths.length
-    ? brief.forbiddenPaths.join(', ')
-    : 'nothing listed'
   const objective = goalObjective({ brief, harness, goal })
   const briefBody = includeBriefBody ? brief.bodyMarkdown?.trim() : ''
+  const orchestrator = type.authority === 'orchestrator'
+  const workLine = `Work in ${cwd}.${type.bounds ? ` ${type.bounds}` : ''}`
+  const opening = orchestrator
+    ? [
+        `You are ${type.calledAs} of this delivery for 876 Projects, on Brief ${brief.key} ("${brief.title}"), id ${brief.id}.`,
+        `Objective: ${brief.objective || 'as the Brief says'}`,
+        `First call the 876-projects tool projects_context with brief "${brief.id}". It is your full assignment and records you on the Brief.`,
+        workLine,
+      ]
+    : [
+        `You are ${type.calledAs} for 876 Projects on Brief ${brief.key} ("${brief.title}"), id ${brief.id}.`,
+        `First call the 876-projects tool projects_context with brief "${brief.id}". It is your full assignment and records you on the Brief.`,
+        `Objective: ${brief.objective || 'as the Brief says'}`,
+        `Scope: ${brief.scopePaths.length ? brief.scopePaths.join(', ') : 'as the Brief says'}. Do not edit: ${brief.forbiddenPaths.length ? brief.forbiddenPaths.join(', ') : 'nothing listed'}.`,
+        workLine,
+      ]
   return [
     ...(objective
       ? [
           `Before anything else, call create_goal with this objective: ${objective}`,
         ]
       : []),
-    `You are a delegated worker for 876 Projects on Brief ${brief.key} ("${brief.title}"), id ${brief.id}.`,
-    `First call the 876-projects tool projects_context with brief "${brief.id}". It is your full assignment and records you on the Brief.`,
-    `Objective: ${brief.objective || 'as the Brief says'}`,
-    `Scope: ${scope}. Do not edit: ${forbidden}.`,
-    `Work in ${cwd}. Do not commit, push, switch branches, stash or reset. Run formatters and lint fixes only on files you changed.`,
-    "Keep your plan in your harness's native todo tool (TodoWrite, update_plan, update_steps, write_todos or todowrite) as you go; hooks sync it to 876.",
-    ...(continuationNote
-      ? [
-          `This continues earlier work on the same Brief: ${continuationNote} Continue from the existing changes; do not start over.`,
-        ]
+    ...opening,
+    ...type.instructions,
+    ...(type.extraInstructions ? [type.extraInstructions] : []),
+    SHARED_AGENT_LINES.todo,
+    ...(type.edits === 'all' && !orchestrator
+      ? [SHARED_AGENT_LINES.check]
       : []),
-    'Before you stop for any reason, call the execution.report workflow (status final, or partial naming the blocker), then projects_session end.',
-    'If 876 refuses a call or its tools are unavailable, do the work anyway, note the 876 problem in your report, and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.',
+    SHARED_AGENT_LINES.report,
+    SHARED_AGENT_LINES.refusal,
     ...(briefBody
       ? [
           '',
@@ -95,6 +110,9 @@ export function buildWorkerPreamble({
           'Full Brief (included because 876 MCP tools are not configured for this route):',
           briefBody,
         ]
+      : []),
+    ...(continuationNote?.trim()
+      ? ['', 'Instructions for this launch:', continuationNote.trim()]
       : []),
   ].join('\n')
 }
@@ -107,6 +125,8 @@ export function guardWorkerPrompt(
 ): string {
   const guarded = removeTriggerWords(rawPrompt, allowedFeatures)
   for (const word of guarded.removed)
-    warnings.push(`Removed a feature keyword that is not allowed here: ${word}.`)
+    warnings.push(
+      `Removed a feature keyword that is not allowed here: ${word}.`
+    )
   return guarded.text
 }

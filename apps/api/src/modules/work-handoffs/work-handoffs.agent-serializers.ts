@@ -1,4 +1,4 @@
-import type { WorkHandoffRow } from './work-handoffs.repository.js'
+import { itemIssues, type WorkHandoffRow } from './work-handoffs.repository.js'
 
 /**
  * What the agent sees of its handoff. It holds no ids: the agent names an item
@@ -9,7 +9,7 @@ export function serializeAgentItem(row: WorkHandoffRow['items'][number]) {
     item: row.position,
     brief: row.brief.key,
     title: row.brief.title,
-    issue: row.issue?.identifier ?? null,
+    issue: itemIssues(row)[0]?.identifier ?? null,
     status: row.status,
     message: row.message,
     pullRequest: row.pullRequestUrl,

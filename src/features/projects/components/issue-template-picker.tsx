@@ -6,6 +6,7 @@ import { request } from '@/lib/client/request'
 import { Callout } from '@/design-system/data/callout'
 import { FormRow } from '@/design-system/forms/form-row'
 import { NativeSelect } from '@/design-system/forms/native-select'
+import { Spinner } from '@/components/ui/components/spinner'
 
 type Props = {
   value: string
@@ -49,8 +50,8 @@ export function IssueTemplatePicker({
     )
   if (templates === null)
     return (
-      <p className="text-fg-muted text-caption" role="status">
-        Loading templates…
+      <p className="text-fg-muted text-caption">
+        <Spinner aria-label="Loading templates" />
       </p>
     )
   const options =

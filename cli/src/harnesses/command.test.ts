@@ -438,3 +438,39 @@ describe('structured delegation commands', () => {
     ).toThrow(expect.objectContaining({ code: 'ACCESS_MODE_UNSUPPORTED' }))
   })
 })
+
+describe('read-only types', () => {
+  it('start Claude Code in plan mode without the full-access flag', () => {
+    const command = buildDelegatedHarnessCommand(
+      spec({ harness: 'claude', access: 'trusted', readOnly: true }),
+      'Review it',
+      { claudeConfigDir }
+    )
+    expect(command).toContain('plan')
+    expect(command[command.indexOf('--permission-mode') + 1]).toBe('plan')
+    expect(command).not.toContain('--dangerously-skip-permissions')
+  })
+
+  it('start Codex in its read-only sandbox', () => {
+    const command = buildDelegatedHarnessCommand(
+      spec({ harness: 'codex', access: 'trusted', readOnly: true }),
+      'Review it'
+    )
+    expect(command.slice(2, 4)).toEqual(['--sandbox', 'read-only'])
+    expect(command).not.toContain('--dangerously-bypass-approvals-and-sandbox')
+  })
+
+  it('leave a tool without a read-only mode as it is', () => {
+    expect(
+      buildDelegatedHarnessCommand(
+        spec({ harness: 'goose', access: 'standard', readOnly: true }),
+        'Review it'
+      )
+    ).toEqual(
+      buildDelegatedHarnessCommand(
+        spec({ harness: 'goose', access: 'standard' }),
+        'Review it'
+      )
+    )
+  })
+})

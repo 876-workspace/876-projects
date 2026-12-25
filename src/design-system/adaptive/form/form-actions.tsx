@@ -39,7 +39,6 @@ export function FormActions({
   cancelHref,
   onCancel,
   submitLabel = 'Save changes',
-  pendingLabel = 'Saving…',
   pending = false,
   disabled = false,
   error,
@@ -50,7 +49,6 @@ export function FormActions({
   /** Cancel as a handler, when it is not a link. */
   onCancel?: () => void
   submitLabel?: string
-  pendingLabel?: string
   pending?: boolean
   disabled?: boolean
   /** The save's error; a new one moves focus to the first invalid field. */
@@ -128,10 +126,10 @@ export function FormActions({
           <Button
             type="submit"
             data-slot="form-save"
-            disabled={pending || disabled}
-            aria-busy={pending || undefined}
+            loading={pending}
+            disabled={disabled}
           >
-            {pending ? pendingLabel : submitLabel}
+            {submitLabel}
           </Button>
         </div>
       </div>

@@ -21,6 +21,7 @@ import { FormRow } from '@/design-system/forms/form-row'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Input } from '@/design-system/forms/input'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export type FromTemplateOption = {
   id: string
@@ -59,6 +60,7 @@ export function FromTemplateForm({
   templates: readonly FromTemplateOption[]
   initial: FromTemplateInitial
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [templateId, setTemplateId] = useState(initial.templateId)
   const [name, setName] = useState('')
@@ -155,16 +157,19 @@ export function FromTemplateForm({
       return
     }
 
+    unsaved.markClean()
     router.push(`/projects/${encodeURIComponent(result.data.id)}`)
     router.refresh()
   }
 
   return (
     <form
+      {...unsaved.formProps}
       onSubmit={onSubmit}
       className="flex max-w-3xl flex-col gap-5"
       aria-label="New project from template"
     >
+      {unsaved.prompt}
       {error ? (
         <Callout
           tone="negative"
@@ -238,16 +243,17 @@ export function FromTemplateForm({
             <Button
               type="button"
               variant="secondary"
-              onClick={() => router.back()}
+              onClick={() => unsaved.requestLeave(() => router.back())}
               disabled={pending}
             >
               Cancel
             </Button>
             <Button
               type="submit"
-              disabled={templateId === '' || !name.trim() || pending}
+              loading={pending}
+              disabled={templateId === '' || !name.trim()}
             >
-              {pending ? 'Creating…' : 'Create'}
+              Create
             </Button>
           </div>
         </CardContent>

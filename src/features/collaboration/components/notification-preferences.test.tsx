@@ -35,12 +35,16 @@ describe('NotificationPreferences', () => {
   it('renders one labelled switch per kind', async () => {
     mocks.get.mockResolvedValue(prefs(['automation']))
     render(<NotificationPreferences />)
-    expect(screen.getByRole('status')).toHaveTextContent('Loading')
+    expect(
+      screen.getByRole('status', { name: 'Loading notification preferences' })
+    ).toBeInTheDocument()
     const switches = await screen.findAllByRole('switch')
     expect(switches).toHaveLength(NOTIFICATION_KINDS.length)
     for (const kind of NOTIFICATION_KINDS)
       expect(
-        screen.getByRole('switch', { name: NOTIFICATION_KIND_LABELS[kind].name })
+        screen.getByRole('switch', {
+          name: NOTIFICATION_KIND_LABELS[kind].name,
+        })
       ).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Automation' })).toHaveAttribute(
       'aria-checked',
@@ -56,7 +60,9 @@ describe('NotificationPreferences', () => {
     mocks.get.mockResolvedValue(prefs())
     mocks.update.mockResolvedValue(prefs(['mention']))
     render(<NotificationPreferences />)
-    await userEvent.click(await screen.findByRole('switch', { name: 'Mentions' }))
+    await userEvent.click(
+      await screen.findByRole('switch', { name: 'Mentions' })
+    )
     expect(mocks.update).toHaveBeenCalledWith({ mention: false })
     expect(await screen.findByText('Mentions saved.')).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Mentions' })).toHaveAttribute(
@@ -72,8 +78,12 @@ describe('NotificationPreferences', () => {
       error: { code: 'x', message: 'Could not save.' },
     })
     render(<NotificationPreferences />)
-    await userEvent.click(await screen.findByRole('switch', { name: 'Mentions' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save.')
+    await userEvent.click(
+      await screen.findByRole('switch', { name: 'Mentions' })
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not save.'
+    )
     expect(screen.getByRole('switch', { name: 'Mentions' })).toHaveAttribute(
       'aria-checked',
       'true'
@@ -82,7 +92,10 @@ describe('NotificationPreferences', () => {
 
   it('offers a retry when loading fails', async () => {
     mocks.get
-      .mockResolvedValueOnce({ data: null, error: { code: 'x', message: 'Down.' } })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: 'x', message: 'Down.' },
+      })
       .mockResolvedValueOnce(prefs())
     render(<NotificationPreferences />)
     expect(await screen.findByText('Down.')).toBeInTheDocument()

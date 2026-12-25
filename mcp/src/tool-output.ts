@@ -2,9 +2,15 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { toolError } from './format.js'
 
 type Parser = {
-  safeParse(value: unknown): { success: boolean; data?: unknown }
+  safeParse(value: unknown): {
+    success: boolean
+    data?: unknown
+    error?: { issues: { path: PropertyKey[] }[] }
+  }
 }
 type ToolResult = { isError?: boolean; structuredContent?: unknown }
+
+export const INVALID_OUTPUT_CODE = 'projects/invalid-tool-output'
 
 const isParser = (value: unknown): value is Parser =>
   typeof (value as Parser | undefined)?.safeParse === 'function'
@@ -35,12 +41,19 @@ export function withConformingOutput(server: McpServer): McpServer {
           if (!result || result.isError || result.structuredContent == null)
             return result
           const parsed = schema.safeParse(result.structuredContent)
-          return parsed.success
-            ? { ...result, structuredContent: parsed.data }
-            : toolError(
-                'projects/invalid-tool-output',
-                'The tool returned a response that did not match its declared schema.'
-              )
+          if (parsed.success)
+            return { ...result, structuredContent: parsed.data }
+          // Paths only: the values may hold data the caller must not see.
+          const paths = (parsed.error?.issues ?? []).map(
+            (issue) => issue.path.map(String).join('.') || '(root)'
+          )
+          console.error(
+            `876 Projects MCP: ${name} output does not match its schema at ${[...new Set(paths)].join(', ')}`
+          )
+          return toolError(
+            INVALID_OUTPUT_CODE,
+            'The tool returned a response that did not match its declared schema.'
+          )
         })
       }
     },

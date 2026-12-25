@@ -20,6 +20,7 @@ model Repository {
   githubConnection     GitHubRepositoryConnection?
   codePullRequests     CodePullRequest[]
   pendingReleaseMerges RepositoryReleaseMerge[]
+  branchAgentMarks     CodeBranchAgentMark[]
   harnessSessions      HarnessSession[]
   softwareBindings     SoftwareBinding[]
   changes              RepositoryChange[]
@@ -116,8 +117,11 @@ model Run {
   @@unique([issueId, number])
   @@unique([tenantId, sourceRef])
   @@index([tenantId, waitExpectedUntil])
+  @@index([tenantId, status, updatedAt])
   @@index([tenantId, issueId])
-  @@index([tenantId, projectId])
+  @@index([tenantId, createdAt])
+  @@index([tenantId, updatedAt])
+  @@index([tenantId, projectId, createdAt])
   @@index([tenantId, planId, planRevisionId])
   @@index([tenantId, harnessSessionId])
   @@unique([tenantId, id])
@@ -542,6 +546,9 @@ model Execution {
   briefSnapshot         Json?   @map("brief_snapshot")
   parentExecutionId     String? @map("parent_execution_id")
   delegationDepth       Int     @default(0) @map("delegation_depth")
+  /// The session that launched an independent (top-level) one. Information only:
+  /// it is not lineage, so ending or finalizing it never touches this execution.
+  launchedByExecutionId String? @map("launched_by_execution_id")
   sourceRef             String? @map("source_ref")
   modelProviderKey      String? @map("model_provider_key")
   gatewayProviderKey    String? @map("gateway_provider_key")
@@ -626,6 +633,7 @@ model Execution {
   @@index([parentExecutionId])
   @@index([tenantId, taskId])
   @@index([tenantId, runId])
+  @@index([tenantId, status])
   @@index([tenantId, briefId])
   @@index([tenantId, briefRevisionId])
   @@index([tenantId, harnessSessionId])
@@ -635,6 +643,7 @@ model Execution {
   @@index([tenantId, assignedIssueId])
   @@index([tenantId, continuationOfExecutionId])
   @@index([tenantId, parentExecutionId])
+  @@index([tenantId, launchedByExecutionId])
   @@index([tenantId, stepId])
   @@map("projects_executions")
 }
@@ -967,6 +976,7 @@ model UsageObservation {
 
   @@unique([tenantId, source, sourceEventId])
   @@index([tenantId, executionId])
+  @@index([tenantId, runId])
   @@index([tenantId, projectId, observedAt])
   @@map("projects_usage_observations")
 }
@@ -1411,6 +1421,7 @@ model Verification {
   @@index([tenantId, subjectType, subjectId, kind, createdAt])
   @@index([tenantId, briefId])
   @@index([tenantId, executionId])
+  @@index([tenantId, status])
   @@index([tenantId, stepId])
   @@map("projects_verifications")
 }

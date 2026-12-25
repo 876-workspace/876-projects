@@ -1,5 +1,6 @@
 'use client'
 
+import { Spinner } from '@/components/ui/components/spinner'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
@@ -62,7 +63,8 @@ export function FollowButton({
         onClick={() => void toggle()}
         className={className}
       >
-        {error ?? (pending ? 'Updating…' : following ? 'Unfollow' : 'Follow')}
+        {pending ? <Spinner decorative /> : null}
+        {error ?? (following ? 'Unfollow' : 'Follow')}
       </DropdownMenuItem>
     )
   }
@@ -73,11 +75,11 @@ export function FollowButton({
         type="button"
         variant="secondary"
         aria-pressed={following}
-        disabled={pending}
+        loading={pending}
         onClick={toggle}
         className={className}
       >
-        {pending ? 'Updating…' : following ? 'Following' : 'Follow'}
+        {following ? 'Following' : 'Follow'}
       </Button>
       {error ? <span role="alert">{error}</span> : null}
     </span>
