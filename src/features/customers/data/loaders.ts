@@ -1,9 +1,6 @@
 import type { ClientError } from '@876/projects'
 import type {
-  AgreementDto,
   DeliverableDto,
-  DocumentEntryDto,
-  ListDocumentEntriesInput,
   ApprovalDto,
   ChangeOrderDto,
   ClientRequestDetailDto,
@@ -22,13 +19,11 @@ import type {
   HandoverChecklistResponse,
   ListApprovalsInput,
   ListChangeOrdersInput,
-  ListClientRequestsInput,
   ListContactAccessInput,
   ListCustomersInput,
   ListEngagementRenewalsInput,
   ListEngagementRequestsInput,
   ListEngagementsInput,
-  ListRenewalsInput,
   ListScopeBaselinesInput,
   RenewalReminderDraft,
   ScopeBaselineDto,
@@ -175,21 +170,6 @@ export async function loadProjectOptions(
   } catch {
     return []
   }
-}
-
-export function loadRequests(
-  ctx: HostedWebContext,
-  query?: ListClientRequestsInput
-): Promise<CustomersLoaded<ClientRequestDto[]>> {
-  return guardCustomer(async () => {
-    const res =
-      query !== undefined
-        ? await ctx.client.clientRequests.list(ctx.organizationId, query)
-        : await ctx.client.clientRequests.list(ctx.organizationId)
-    return res.error
-      ? failCustomer(res.error)
-      : { status: 'ok', data: res.data.data }
-  })
 }
 
 export function loadEngagementRequests(
@@ -374,41 +354,6 @@ export function loadApprovals(
   })
 }
 
-export function loadAgreements(
-  ctx: HostedWebContext
-): Promise<CustomersLoaded<AgreementDto[]>> {
-  return guardCustomer(async () => {
-    const res = await ctx.client.agreements.list(ctx.organizationId)
-    return res.error
-      ? failCustomer(res.error)
-      : { status: 'ok', data: res.data.data }
-  })
-}
-
-export function loadDocumentEntries(
-  ctx: HostedWebContext,
-  query: ListDocumentEntriesInput
-): Promise<CustomersLoaded<DocumentEntryDto[]>> {
-  return guardCustomer(async () => {
-    const items: DocumentEntryDto[] = []
-    while (true) {
-      const res = await ctx.client.documentRegister.list(ctx.organizationId, {
-        ...query,
-        limit: 200,
-        offset: items.length,
-      })
-      if (res.error) return failCustomer(res.error)
-      items.push(...res.data.data)
-      if (!res.data.has_more) return { status: 'ok', data: items }
-      if (!res.data.data.length)
-        return {
-          status: 'error',
-          message: 'Documents could not be loaded completely.',
-        }
-    }
-  })
-}
-
 export function loadEngagementDeliverables(
   ctx: HostedWebContext,
   engagementId: string
@@ -475,18 +420,6 @@ export function loadEngagementCloseReadiness(
     return res.error
       ? failCustomer(res.error)
       : { status: 'ok', data: res.data }
-  })
-}
-
-export function loadRenewals(
-  ctx: HostedWebContext,
-  query: ListRenewalsInput = {}
-): Promise<CustomersLoaded<RenewalReminderDraft[]>> {
-  return guardCustomer(async () => {
-    const res = await ctx.client.renewals.list(ctx.organizationId, query)
-    return res.error
-      ? failCustomer(res.error)
-      : { status: 'ok', data: res.data.data }
   })
 }
 

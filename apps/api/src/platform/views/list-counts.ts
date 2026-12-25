@@ -29,7 +29,8 @@ export async function listCounts(input: {
   resource: ResourceViewsDefinition
   params: ListCountsParams
   resolve: (params: ListViewParams) => Promise<Result<PrismaWhere>>
-  countAll: (wheres: PrismaWhere[]) => Promise<number[]>
+  /** Null for a count that can't be had; the view then shows none. */
+  countAll: (wheres: PrismaWhere[]) => Promise<Array<number | null>>
   /** Database column for each field the list can group by. */
   groupColumns: Readonly<Record<string, string>>
   countBy: (
@@ -87,7 +88,10 @@ export async function listCounts(input: {
   return {
     data: {
       object: 'view_counts',
-      data: refs.map((view, index) => ({ view, count: counts[index]! })),
+      data: refs.flatMap((view, index) => {
+        const count = counts[index] ?? null
+        return count === null ? [] : [{ view, count }]
+      }),
     },
     error: null,
   }

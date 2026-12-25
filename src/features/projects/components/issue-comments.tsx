@@ -1,18 +1,6 @@
 'use client'
 
-import type { Comment, IssueEvent } from '@876/projects/contracts'
-import {
-  activityAgentLabels,
-  issueEventExecutionId,
-  resolveActivityAgentIcon,
-  type ActivityAgentIdentity,
-} from '@/features/projects/activity-agent'
-import {
-  buildIssueTimeline,
-  issueEventActor,
-  issueEventGroupText,
-} from '@/features/projects/issue-timeline'
-import { ActivityAgentMark } from './activity-agent-mark.js'
+import type { Comment } from '@876/projects/contracts'
 import { validateRichDoc, type RichDoc } from '@876/projects/richdoc'
 import { formatDateTime } from '@/features/projects/format-date'
 import {
@@ -75,9 +63,6 @@ export type IssueCommentInput =
 
 export type IssueCommentsProps = {
   comments: readonly Comment[]
-  events?: readonly IssueEvent[]
-  agentLabels?: Readonly<Record<string, string>>
-  agentActors?: Readonly<Record<string, ActivityAgentIdentity>>
   currentUserId?: string | null
   userLabels?: Readonly<Record<string, string>>
   members?: readonly RichDocEditorMember[]
@@ -130,9 +115,6 @@ function CommentBody({
 
 export function IssueComments({
   comments,
-  events = [],
-  agentLabels = {},
-  agentActors = {},
   currentUserId,
   userLabels = {},
   members = [],
@@ -216,104 +198,43 @@ export function IssueComments({
 
   return (
     <Section
-      aria-label={events.length ? 'Timeline' : 'Comments'}
+      aria-label="Comments"
       data-comment-links={preferences.commentLinks}
       data-comment-caret={preferences.commentCaret}
     >
-      <SectionHeader title={events.length ? 'Timeline' : 'Comments'} />
+      <SectionHeader title="Comments" />
       <Card>
         <CardContent className="space-y-4">
-          {items.length === 0 && events.length === 0 ? (
+          {items.length === 0 ? (
             <p className="text-fg-muted text-small">
               No comments yet. Start the discussion below.
             </p>
           ) : (
             <div>
-              {(() => {
-                const mergedAgentLabels = {
-                  ...activityAgentLabels(agentActors),
-                  ...agentLabels,
-                }
-                return buildIssueTimeline(events, items).map((entry) => {
-                  if (entry.kind === 'event') {
-                    const first = entry.events[0]
-                    const actorText = issueEventActor(
-                      first,
-                      userLabels,
-                      mergedAgentLabels
-                    )
-                    const executionId = issueEventExecutionId(first)
-                    const agentMark =
-                      first.actorType === 'agent'
-                        ? resolveActivityAgentIcon({
-                            actor: executionId
-                              ? agentActors[executionId]
-                              : null,
-                            label:
-                              (executionId
-                                ? mergedAgentLabels[executionId]
-                                : null) ?? issueEventActor(first, {}, mergedAgentLabels),
-                            metadata: first.metadata,
-                          })
-                        : null
-                    return (
-                      <article
-                        key={`event-${first.id}`}
-                        className="border-line border-b py-4 first:pt-0 last:border-b-0"
-                      >
-                        <div className="flex items-baseline justify-between gap-3">
-                          <p className="text-fg text-small">
-                            <span className="inline-flex items-center gap-1.5 font-medium">
-                              {agentMark ? (
-                                <ActivityAgentMark
-                                  iconKey={agentMark.iconKey}
-                                  name={agentMark.iconName}
-                                  announce={Boolean(first.actorUserId && userLabels[first.actorUserId])}
-                                />
-                              ) : null}
-                              {actorText}
-                            </span>{' '}
-                            {issueEventGroupText(entry.events)}
-                          </p>
-                          <time
-                            className="text-fg-muted text-caption shrink-0"
-                            dateTime={new Date(
-                              entry.createdAt * 1000
-                            ).toISOString()}
-                          >
-                            {formatDateTime(entry.createdAt)}
-                          </time>
-                        </div>
-                      </article>
-                    )
+              {items.map((comment) => (
+                <CommentItem
+                  key={comment.id}
+                  comment={comment}
+                  canModify={
+                    currentUserId != null &&
+                    comment.authorUserId === currentUserId
                   }
-                  return (
-                    <CommentItem
-                      key={entry.comment.id}
-                      comment={entry.comment}
-                      canModify={
-                        currentUserId != null &&
-                        entry.comment.authorUserId === currentUserId
-                      }
-                      authorLabel={
-                        entry.comment.authorUserId
-                          ? (userLabels[entry.comment.authorUserId] ??
-                            'Unknown member')
-                          : 'Unknown member'
-                      }
-                      members={members}
-                      userLabels={userLabels}
-                      currentUserId={currentUserId}
-                      onUpdateComment={onUpdateComment}
-                      onDeleteComment={onDeleteComment}
-                      onUpdated={replaceComment}
-                      onDeleted={removeComment}
-                      onPickReference={onPickReference}
-                      resolveReference={resolveReference}
-                    />
-                  )
-                })
-              })()}
+                  authorLabel={
+                    comment.authorUserId
+                      ? (userLabels[comment.authorUserId] ?? 'Unknown member')
+                      : 'Unknown member'
+                  }
+                  members={members}
+                  userLabels={userLabels}
+                  currentUserId={currentUserId}
+                  onUpdateComment={onUpdateComment}
+                  onDeleteComment={onDeleteComment}
+                  onUpdated={replaceComment}
+                  onDeleted={removeComment}
+                  onPickReference={onPickReference}
+                  resolveReference={resolveReference}
+                />
+              ))}
             </div>
           )}
           <section
@@ -497,7 +418,10 @@ function CommentItem({
   }
 
   return (
-    <article className="border-line border-b py-4 first:pt-0 last:border-b-0">
+    <article
+      id={`comment-${comment.id}`}
+      className="border-line scroll-mt-24 border-b py-4 first:pt-0 last:border-b-0"
+    >
       <div className="text-fg-muted text-caption flex items-center justify-between gap-2">
         <span className="text-fg text-small font-medium">{authorLabel}</span>
         <div className="flex items-center gap-2">

@@ -1,3 +1,4 @@
+import { appendActivityFilter } from '../activity-kinds.js'
 import { projectsFetch } from '../request-timeout.js'
 import { promotionLinkSchema, promotionPreviewSchema, promotionReceiptSchema, type PromotionPlanInput } from '../types/milestone-promotion.js'
 import { request } from '../request.js'
@@ -298,6 +299,9 @@ export function createProjectsResource(runtime: Runtime) {
       if (typeof query.limit === 'number')
         search.set('limit', String(query.limit))
       if (query.cursor) search.set('cursor', query.cursor)
+      appendActivityFilter(search, query)
+      if (query.entityType) search.set('entityType', query.entityType)
+      if (query.entityId) search.set('entityId', query.entityId)
       const qs = search.toString()
       return request(
         runtime,

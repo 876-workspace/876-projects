@@ -2,12 +2,14 @@ import { requireModules } from '../../http/module-access.js'
 import { Router, type Request } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
+import { routeResourceList } from '../list-views/resource-list.js'
 import {
   attachOrganizationProjectScope,
   requireProjectAccessVia,
 } from '../software/project-access.js'
 import * as tenants from '../tenants/index.js'
 import * as controller from './time.controller.js'
+import { timeEntryList, timesheetList } from './time-lists.js'
 import * as repository from './time.repository.js'
 
 async function projectIdForTimeEntry(
@@ -47,9 +49,11 @@ export function createTimeRouter(): Router {
     [requireInternalKey, requireModules('time-tracking'), orgScope],
     controller.currentTimer
   )
-  router.get(
+  routeResourceList(
+    router,
     '/time-entries',
     [requireInternalKey, requireModules('time-tracking'), orgScope],
+    timeEntryList,
     controller.listTimeEntries
   )
   router.post(
@@ -72,9 +76,11 @@ export function createTimeRouter(): Router {
     [requireInternalKey, requireModules('time-tracking'), guardTimeEntry],
     controller.removeTimeEntry
   )
-  router.get(
+  routeResourceList(
+    router,
     '/timesheets',
     [requireInternalKey, requireModules('time-tracking'), orgScope],
+    timesheetList,
     controller.listTimesheets
   )
   router.post(

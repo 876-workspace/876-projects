@@ -1,3 +1,10 @@
+import type { ActivityFilter } from '@876/projects/activity-kinds'
+import {
+  beforeActivity,
+  mergeNewest,
+  newestFirst,
+  type ActivityBound,
+} from '../../platform/activity-filter.js'
 import {
   completedIssueCursorWhere,
   completedIssueOrder,
@@ -694,16 +701,111 @@ export async function listEvents(
   return rows as unknown as IssueEventRow[]
 }
 
-/** The names of the cycles that still exist, by id. */
-export async function cycleNames(
+/** The `type` a comment takes in an Issue's history. */
+const COMMENT_HISTORY_TYPE = 'comment.added'
+
+/**
+ * One Issue's events and comments, newest first. `startingAfter` is the id of
+ * the last row of the previous page, from either table.
+ */
+export async function listHistory(
   tenantId: string,
-  ids: readonly string[]
-): Promise<Map<string, string>> {
-  const rows = await prisma.cycle.findMany({
-    where: { tenantId, id: { in: [...ids] }, deletedAt: null },
-    select: { id: true, name: true },
-  })
-  return new Map(rows.map((row) => [row.id, row.name]))
+  issueId: string,
+  query: {
+    kind: ActivityFilter
+    actor?: string
+    limit: number
+    startingAfter?: string
+  }
+): Promise<IssueEventRow[]> {
+  let bound: ActivityBound | null = null
+  if (query.startingAfter) {
+    const where = { id: query.startingAfter, tenantId, issueId }
+    const select = { id: true, createdAt: true }
+    bound =
+      (await prisma.issueEvent.findFirst({ where, select })) ??
+      (await prisma.comment.findFirst({ where, select }))
+    if (!bound) return []
+  }
+  const take = query.limit + 1
+  const agents = query.kind === 'agents' ? { actorType: 'agent' } : {}
+
+  const events =
+    query.kind === 'comments'
+      ? []
+      : await prisma.issueEvent.findMany({
+          where: {
+            tenantId,
+            issueId,
+            ...agents,
+            AND: [
+              beforeActivity(bound),
+              query.actor
+                ? {
+                    OR: [
+                      { actorUserId: query.actor },
+                      { actorId: query.actor },
+                    ],
+                  }
+                : {},
+            ],
+          },
+          orderBy: newestFirst,
+          take,
+        })
+  const comments =
+    query.kind === 'changes'
+      ? []
+      : await prisma.comment.findMany({
+          where: {
+            tenantId,
+            issueId,
+            deletedAt: null,
+            ...agents,
+            AND: [
+              beforeActivity(bound),
+              query.actor
+                ? {
+                    OR: [
+                      { authorUserId: query.actor },
+                      { actorId: query.actor },
+                    ],
+                  }
+                : {},
+            ],
+          },
+          orderBy: newestFirst,
+          take,
+          select: {
+            id: true,
+            tenantId: true,
+            issueId: true,
+            authorUserId: true,
+            actorType: true,
+            actorId: true,
+            createdAt: true,
+          },
+        })
+
+  return mergeNewest<IssueEventRow & { createdAt: bigint }>(
+    [
+      ...(events as unknown as (IssueEventRow & { createdAt: bigint })[]),
+      ...comments.map((comment) => ({
+        id: comment.id,
+        tenantId: comment.tenantId,
+        issueId: comment.issueId,
+        actorUserId: comment.authorUserId,
+        actorType: comment.actorType ?? 'user',
+        actorId: comment.actorId,
+        type: COMMENT_HISTORY_TYPE,
+        fromValue: null,
+        toValue: null,
+        metadata: null,
+        createdAt: comment.createdAt,
+      })),
+    ],
+    take
+  )
 }
 
 export async function deleteIssueWithActivity(

@@ -155,7 +155,12 @@ export function toRecordFieldInputs(values: Record<string, FormValue>): {
   return { title, fields }
 }
 
-function widgetTitle(widget: DashboardWidget, moduleName: string): string {
+type WidgetChoice = Pick<
+  DashboardWidget,
+  'id' | 'kind' | 'moduleId' | 'config' | 'position'
+>
+
+function widgetTitle(widget: WidgetChoice, moduleName: string): string {
   const config = widget.config as { title?: unknown } | null
   const title =
     config && typeof config.title === 'string' ? config.title.trim() : ''
@@ -166,8 +171,8 @@ function widgetTitle(widget: DashboardWidget, moduleName: string): string {
 }
 
 /** Service widgets rendered through `DashboardWidget`, with titles resolved. */
-export function toWidgetViews(
-  widgets: readonly DashboardWidget[],
+export function toWidgetViews<T extends WidgetChoice>(
+  widgets: readonly T[],
   moduleNames: ReadonlyMap<string, string> | Record<string, string>
 ): CustomModuleWidget[] {
   const names =
@@ -281,7 +286,7 @@ export function toUiModule(
   }
 }
 
-/** Service records rendered through `RecordList` and `RecordSummary`. */
+/** Service records as the record page shows them. */
 export function toUiRecord(record: ServiceRecord): {
   object: 'projects.custom-module-record'
   id: string

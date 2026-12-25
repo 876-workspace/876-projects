@@ -33,10 +33,12 @@ export const choiceField = (
   group: string,
   id: string,
   label: string,
-  values: readonly string[] | Readonly<Record<string, string>>
+  values: readonly string[] | Readonly<Record<string, string>>,
+  fieldOptions: FieldOptions = {}
 ) =>
   field('enum', group, id, label, {
     groupable: true,
+    ...fieldOptions,
     options: Array.isArray(values)
       ? values.map((value) => ({ value, label: sentence(value) }))
       : Object.entries(values as Record<string, string>).map(

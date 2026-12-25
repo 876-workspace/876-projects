@@ -4,12 +4,6 @@
  * database work.
  */
 import {
-  savedViewFilterSchemaFor,
-  type InitiativeViewFilter,
-  type ProjectViewFilter,
-  type SavedPlanViewFilter,
-} from '@876/projects/contracts'
-import {
   RESOURCE_VIEWS,
   validateDefinition,
   type ViewCondition,
@@ -19,6 +13,12 @@ import {
 } from '@876/projects/views'
 import { viewPreferenceMapSchema } from '@876/projects/preferences'
 
+import {
+  STORED_LIST_FILTERS,
+  type InitiativeViewFilter,
+  type PlanViewFilter,
+  type ProjectViewFilter,
+} from './stored-list-filters.js'
 import {
   issueFilterSchema,
   type IssueFilterCondition,
@@ -280,7 +280,7 @@ function initiativeNodes(filter: InitiativeViewFilter): ViewFilterNode[] {
   ]
 }
 
-function planNodes(filter: SavedPlanViewFilter): ViewFilterNode[] {
+function planNodes(filter: PlanViewFilter): ViewFilterNode[] {
   if (filter.q) stop('Its search text has no matching view field.')
   return [
     ...list(
@@ -303,14 +303,14 @@ function filterOf(
       ? issueGroup(issue.data.root)
       : stop('Its stored filter is not valid.')
   }
-  const parsed = savedViewFilterSchemaFor(subject).safeParse(filters)
+  const parsed = STORED_LIST_FILTERS[subject].safeParse(filters)
   if (!parsed.success) stop('Its stored filter is not valid.')
   const nodes =
     subject === 'project'
       ? projectNodes(parsed.data as ProjectViewFilter)
       : subject === 'initiative'
         ? initiativeNodes(parsed.data as InitiativeViewFilter)
-        : planNodes(parsed.data as SavedPlanViewFilter)
+        : planNodes(parsed.data as PlanViewFilter)
   return nodes.length > 0 ? { logic: 'and', conditions: nodes } : undefined
 }
 

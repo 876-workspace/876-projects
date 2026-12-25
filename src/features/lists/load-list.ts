@@ -2,8 +2,9 @@ import 'server-only'
 
 import type { ListRows } from '@876/projects/contracts'
 import type { ListScope } from '@876/projects/list-views'
+import type { ModuleViewsSource } from '@876/projects/views'
 
-import type { FilterQueryInput } from '@/components/patterns/filter-href'
+import type { SearchParamsInput } from '@/lib/search-params'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { canAccess } from '@/lib/auth/access-context'
 import {
@@ -30,27 +31,30 @@ const requireListAccess = (resource: keyof ListRows, scope: ListScope) =>
 /** The views of a list; one without saved views asks for none. */
 const viewsOf = (
   resource: keyof ListRows,
-  scope: ListScope
+  scope: ListScope,
+  module?: ModuleViewsSource
 ): Promise<ResourceViewsBootstrap> =>
-  listResource(resource, true).capabilities.savedViews
+  listResource(resource, true, module).capabilities.savedViews
     ? loadResourceViews(resource, scope.project)
     : Promise.resolve({ available: false })
 
 /** What a `ListViewScope` needs: the views and the names of people. */
 export async function loadList(
   resource: keyof ListRows,
-  scope: ListScope = {}
+  scope: ListScope = {},
+  module?: ModuleViewsSource
 ): Promise<ListSetup> {
   const access = await requireListAccess(resource, scope)
   const { orgId } = await requireProjectsContext()
   const [views, members] = await Promise.all([
-    viewsOf(resource, scope),
+    viewsOf(resource, scope, module),
     loadMemberLabels(orgId),
   ])
   return {
     resource,
     scope,
     views,
+    ...(module ? { module } : {}),
     canEdit: canAccess(access, 'projects.edit'),
     people: members.labels,
     avatars: members.avatars ?? {},
@@ -61,14 +65,19 @@ export async function loadList(
 /** The first page of rows, already being read when the page is sent. */
 export async function serveListRows<Key extends keyof ListRows>(
   resource: Key,
-  searchParams: FilterQueryInput,
-  scope: ListScope = {}
+  searchParams: SearchParamsInput,
+  scope: ListScope = {},
+  module?: ModuleViewsSource
 ): Promise<ServedRows<ListPage<ListRows[Key]>>> {
   const access = await requireListAccess(resource, scope)
   const { orgId, userId } = await requireProjectsContext()
   return serveViewRows<ListPage<ListRows[Key]>>({
-    resource: listResource(resource, canAccess(access, 'projects.edit')),
-    views: () => viewsOf(resource, scope),
+    resource: listResource(
+      resource,
+      canAccess(access, 'projects.edit'),
+      module
+    ),
+    views: () => viewsOf(resource, scope, module),
     searchParams,
     read: async (params) => {
       const page = await projects.listViews.rows(
@@ -78,8 +87,11 @@ export async function serveListRows<Key extends keyof ListRows>(
         await listRowsActor(resource, orgId, userId)
       )
       if (page.error !== null) return { data: null, error: page.error }
-      const { data, has_more } = page.data
-      return { data: { data, has_more }, error: null }
+      const { data, has_more, totals } = page.data
+      return {
+        data: { data: data as ListRows[Key][], has_more, totals },
+        error: null,
+      }
     },
   })
 }

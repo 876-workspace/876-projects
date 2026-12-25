@@ -2,10 +2,7 @@ import type { ListIssuesQuery } from '@876/projects/contracts'
 import type { IssueListScope } from '@876/projects/list-views'
 import { decodeViewState } from '@876/projects/views'
 
-import {
-  toSearchParams,
-  type FilterQueryInput,
-} from '@/components/patterns/filter-href'
+import { toSearchParams, type SearchParamsInput } from '@/lib/search-params'
 import {
   RECORD_COLLECTION_VIEW,
   recordCollectionParams,
@@ -61,7 +58,7 @@ export type IssueCollection = {
 }
 
 export function readIssueCollection(
-  input: FilterQueryInput
+  input: SearchParamsInput
 ): IssueCollection | null {
   const search = toSearchParams(input)
   if (!search.has(RECORD_COLLECTION_VIEW)) return null

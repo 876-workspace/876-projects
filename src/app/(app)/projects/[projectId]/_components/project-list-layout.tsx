@@ -14,16 +14,12 @@ export type ProjectListLayoutProps = {
   children: ReactNode
 }
 
-/** A list that is a tab of a project, with its rows page and Manage views. */
-export async function ProjectListLayout({
-  resource,
-  section,
+/** A tab of a project, for the project's ID; or why it can't be shown. */
+export async function ProjectListPage({
   params,
   children,
-}: ProjectListLayoutProps & {
-  resource: keyof ListRows
-  /** The tab's part of the path, such as `runs`. */
-  section: string
+}: Pick<ProjectListLayoutProps, 'params'> & {
+  children: (projectId: string) => ReactNode
 }) {
   const project = await loadProjectOfIssues((await params).projectId)
   if (project.error?.code === 'projects/project-not-found') notFound()
@@ -40,13 +36,33 @@ export async function ProjectListLayout({
   return (
     <Page className="gap-3 md:gap-4">
       <ProjectTabs projectId={id} />
-      <PlanningListLayout
-        resource={resource}
-        basePath={`/projects/${encodeURIComponent(id)}/${section}`}
-        scope={{ project: id }}
-      >
-        {children}
-      </PlanningListLayout>
+      {children(id)}
     </Page>
+  )
+}
+
+/** A list that is a tab of a project, with its rows page and Manage views. */
+export function ProjectListLayout({
+  resource,
+  section,
+  params,
+  children,
+}: ProjectListLayoutProps & {
+  resource: keyof ListRows
+  /** The tab's part of the path, such as `runs`. */
+  section: string
+}) {
+  return (
+    <ProjectListPage params={params}>
+      {(id) => (
+        <PlanningListLayout
+          resource={resource}
+          basePath={`/projects/${encodeURIComponent(id)}/${section}`}
+          scope={{ project: id }}
+        >
+          {children}
+        </PlanningListLayout>
+      )}
+    </ProjectListPage>
   )
 }

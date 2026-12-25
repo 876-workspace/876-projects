@@ -49,7 +49,9 @@ vi.mock('@/lib/client', async () => {
 import { IssueCoreForm } from './issue-core-form.js'
 import { IssueArchiveAction } from './issue-archive-action.js'
 import { IssueStatusSelect } from './issue-status-select.js'
-import { IssueActivityTimeline } from '@/app/(app)/issues/[issueRef]/_components/issue-activity'
+import { ActivityTimeline } from '@/components/ui/activity'
+import { fromIssueEvent } from '@/features/activity/activity-sources'
+import { toActivityEntries } from '@/features/activity/to-activity-entry'
 
 const config = inject('issuesBrowser')
 const sdk = createProjectsOperatorClient({
@@ -154,9 +156,17 @@ describe('Issue UI backed by PostgreSQL', () => {
     expect(
       events.data?.data.filter((e) => e.type === 'status-changed')
     ).toHaveLength(3)
-    const history = render(<IssueActivityTimeline events={events.data!.data} />)
+    const history = render(
+      <ActivityTimeline
+        entries={toActivityEntries(
+          events.data!.data.map((event) =>
+            fromIssueEvent(event, created.identifier)
+          )
+        )}
+      />
+    )
     expect(
-      screen.getAllByText('Agent · Unknown').length
+      (await screen.findAllByText('Status changed')).length
     ).toBeGreaterThan(0)
     history.unmount()
     const archive = render(

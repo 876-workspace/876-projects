@@ -4,7 +4,6 @@ import { classifyExit, type ExitFacts } from './classify.js'
 import {
   classifiedEndReason,
   formatWorkerEnd,
-  waitExitCode,
   workerEndReason,
 } from './exit-reasons.js'
 
@@ -73,19 +72,6 @@ describe('worker end reasons', () => {
 })
 
 describe('wait exit codes', () => {
-  it.each([
-    ['completed', 0],
-    ['quota', 3],
-    ['invalid-model', 4],
-    ['auth', 4],
-    ['crash', 1],
-    ['lost', 1],
-    ['cancelled', 1],
-    [null, 1],
-  ] as const)('%s exits %i', (reason, code) => {
-    expect(waitExitCode(reason)).toBe(code)
-  })
-
   it('names the reset time for quota', () => {
     expect(formatWorkerEnd('quota', { resetAt: 1_800_000_000 })).toContain(
       '2027-01-15'

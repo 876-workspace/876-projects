@@ -1,6 +1,8 @@
 import express, { type RequestHandler, type Router } from 'express'
 import { getSessionPrincipal } from '../../http/session-auth.js'
+import { routeResourceList } from '../list-views/resource-list.js'
 import {
+  attachOrganizationProjectScope,
   requireProjectAccess,
   requireProjectAccessVia,
 } from '../software/project-access.js'
@@ -30,6 +32,14 @@ import {
   createContactSessionService,
   type CustomersContactMailer,
 } from './contact-session.service.js'
+import { customerDirectoryList } from './customer-directory-list.js'
+import {
+  agreementList,
+  approvalList,
+  clientRequestList,
+  customerDocumentList,
+  engagementList,
+} from './customer-lists.js'
 import { createCustomersController } from './customers.controller.js'
 import {
   createCustomersService,
@@ -38,6 +48,7 @@ import {
 import { mountHandoverRoutes } from './handover.routes.js'
 import { createHandoverService } from './handover.service.js'
 import { mountRenewalsRoutes } from './renewals.routes.js'
+import { renewalList } from './renewal-list.js'
 import { createRenewalsService } from './renewals.service.js'
 import { mountClientRequestRoutes } from './requests.routes.js'
 import { createClientRequestsService } from './requests.service.js'
@@ -134,7 +145,15 @@ export function createCustomersRouter(
 
   router.post('/bootstrap', requireWriteScope, gate, controller.bootstrap)
 
-  router.get('/customers', requireReadScope, gate, controller.listCustomers)
+  const readList = [requireReadScope, gate, attachOrganizationProjectScope()]
+  const lists = { billing: deps.billing, prisma: deps.prisma }
+  routeResourceList(
+    router,
+    '/customers',
+    readList,
+    customerDirectoryList(lists),
+    controller.listCustomers
+  )
   router.get(
     '/customers/:customerId',
     requireReadScope,
@@ -178,11 +197,11 @@ export function createCustomersRouter(
     controller.unlinkProjectCustomer
   )
 
-  router.get(
+  routeResourceList(
+    router,
     '/engagements',
-    requireReadScope,
-    gate,
-    readProjectFilter,
+    [...readList, readProjectFilter],
+    engagementList(lists),
     controller.listEngagements
   )
   router.post(
@@ -235,6 +254,18 @@ export function createCustomersRouter(
     writeProject,
     controller.unlinkEngagementProject
   )
+
+  // Each serves the requests that name a view, ahead of the older list.
+  const older: RequestHandler = (_req, _res, next) => next()
+  const views = {
+    '/requests': clientRequestList(lists),
+    '/approvals': approvalList(lists),
+    '/agreements': agreementList(lists),
+    '/document-register': customerDocumentList(lists),
+    '/renewals': renewalList(lists),
+  }
+  for (const [path, handlers] of Object.entries(views))
+    routeResourceList(router, path, readList, handlers, older)
 
   mountClientRequestRoutes(router, helpers, requestsService)
   mountBaselineAndChangeOrderRoutes(router, helpers, baselinesService)

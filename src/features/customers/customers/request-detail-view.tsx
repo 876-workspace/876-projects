@@ -24,8 +24,8 @@ import {
   formatUnixDay,
   parseAiTriageAssessment,
 } from './constants.js'
+import { CustomersTabs } from './customers-tabs.js'
 import {
-  CustomersSubnav,
   EngagementSelectField,
   type FormAction,
   INPUT_CLASS,
@@ -94,7 +94,7 @@ export function RequestDetailView({
 
   return (
     <div className="space-y-6" data-testid="request-detail-view">
-      <CustomersSubnav active="requests" />
+      <CustomersTabs />
 
       <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
         <div>

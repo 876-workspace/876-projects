@@ -110,6 +110,13 @@ export interface ViewFieldPathMapping {
 export type ViewFieldMapEntry = string | ViewFieldPathMapping | ViewFieldBuilder
 export type ViewFieldMap = Readonly<Record<string, ViewFieldMapEntry>>
 
+/**
+ * Text as a case-insensitive match reads it: PostgreSQL runs those as `ILIKE`,
+ * where a percent sign or an underscore would otherwise match anything.
+ */
+export const literalText = (value: string): string =>
+  value.replaceAll(/[\\%_]/g, String.raw`\$&`)
+
 function nest(path: string, leaf: unknown): PrismaWhere {
   const segments = path.split('.')
   let result: unknown = leaf
@@ -287,19 +294,21 @@ function compileCondition(
   const includingNull = (predicate: PrismaWhere): PrismaWhere =>
     nullable ? { OR: [nest(path, null), predicate] } : predicate
 
+  const text = () => literalText(value as string)
+
   switch (operator) {
     case 'contains':
-      return nest(path, { contains: value, mode: 'insensitive' })
+      return nest(path, { contains: text(), mode: 'insensitive' })
     case 'does-not-contain':
       return includingNull({
-        NOT: nest(path, { contains: value, mode: 'insensitive' }),
+        NOT: nest(path, { contains: text(), mode: 'insensitive' }),
       })
     case 'starts-with':
-      return nest(path, { startsWith: value, mode: 'insensitive' })
+      return nest(path, { startsWith: text(), mode: 'insensitive' })
     case 'ends-with':
-      return nest(path, { endsWith: value, mode: 'insensitive' })
+      return nest(path, { endsWith: text(), mode: 'insensitive' })
     case 'is-not':
-      return includingNull(nest(path, { not: value, mode: 'insensitive' }))
+      return includingNull(nest(path, { not: text(), mode: 'insensitive' }))
     case 'is-empty':
       if (type === 'relation') return nest(path, { none: {} })
       return type === 'text'
@@ -383,7 +392,7 @@ function compileCondition(
     }
     case 'is':
       if (type === 'text')
-        return nest(path, { equals: value, mode: 'insensitive' })
+        return nest(path, { equals: text(), mode: 'insensitive' })
       if (type === 'date') {
         const range = dateRange(value)
         const start = toStoredDate(range.start, mapping.dateStorage)

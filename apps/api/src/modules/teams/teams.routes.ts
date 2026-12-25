@@ -1,7 +1,8 @@
 import { Router } from 'express'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
-import { viewOr } from '../list-views/resource-list.js'
+import { routeResourceList, viewOr } from '../list-views/resource-list.js'
 import { teamList } from './team-view.js'
+import { userList } from './user-list.js'
 import * as controller from './teams.controller.js'
 import * as retention from '../issues/issue-retention.controller.js'
 import * as autoClose from '../issues/issue-auto-close.controller.js'
@@ -99,5 +100,22 @@ export function createTeamsRouter(
     controller.previewGroupUnbind
   )
   router.delete('/:teamId/group-bindings/:bindingId', controller.unbindGroup)
+  return router
+}
+
+/**
+ * The members and open invitations of an organization, on views. Mounted at
+ * `/workspace-users`; only a verified person can read it.
+ */
+export function createWorkspaceUsersRouter(): Router {
+  const router = Router({ mergeParams: true })
+  router.use(
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.view',
+    }),
+    controller.resolvePeopleContext
+  )
+  routeResourceList(router, '/', [], userList)
   return router
 }

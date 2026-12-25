@@ -13,6 +13,14 @@ import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { ModelName } from '@/ai/catalog/model-name'
 import { CatalogFacts } from '@/features/delivery/components/catalog-entries'
 import { CatalogUsageData } from '@/features/delivery/components/catalog-usage'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
 import { Callout } from '@/design-system/data/callout'
 import {
   Card,
@@ -52,59 +60,57 @@ function HarnessBindingsList({
 
   return (
     <div className="min-w-0">
-      <div className="hidden overflow-x-auto md:block">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead>
-            <tr className="border-line text-fg-muted border-b text-xs font-medium">
-              <th className="py-2 pr-4 font-medium">Model</th>
-              <th className="py-2 pr-4 font-medium">Raw identifier</th>
-              <th className="py-2 pr-4 font-medium">Implied effort</th>
-              <th className="py-2 font-medium">Route</th>
-            </tr>
-          </thead>
-          <tbody className="divide-divider divide-y">
-            {bindings.map((binding) => {
-              const implied = impliedEffortOf(binding)
-              return (
-                <tr key={binding.id} className="align-middle">
-                  <td className="py-2.5 pr-4 text-xs font-medium">
-                    <ModelName
-                      modelKey={binding.modelKey}
-                      name={binding.displayName ?? binding.modelKey}
-                      effort={implied}
-                      showEffort={false}
-                    />
-                  </td>
-                  <td className="text-fg py-2.5 pr-4 font-mono text-xs break-all">
-                    {binding.rawModelIdentifier}
-                  </td>
-                  <td className="py-2.5 pr-4 text-xs">
-                    {implied ? (
-                      <Badge variant="outline" tone="neutral">
-                        {implied}
-                      </Badge>
-                    ) : (
-                      <span className="text-fg-muted">—</span>
-                    )}
-                  </td>
-                  <td className="text-fg-muted py-2.5 text-xs">
-                    {binding.routeKey ? (
-                      <Link
-                        href={`/runs/ai-catalog/routes/${encodeURIComponent(binding.routeKey)}`}
-                        className="hover:text-fg underline-offset-4 hover:underline"
-                      >
-                        {binding.routeKey}
-                      </Link>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+      <Table containerClassName="hidden md:block">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Model</TableHead>
+            <TableHead>Raw identifier</TableHead>
+            <TableHead>Implied effort</TableHead>
+            <TableHead>Route</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {bindings.map((binding) => {
+            const implied = impliedEffortOf(binding)
+            return (
+              <TableRow key={binding.id}>
+                <TableCell className="text-xs font-medium">
+                  <ModelName
+                    modelKey={binding.modelKey}
+                    name={binding.displayName ?? binding.modelKey}
+                    effort={implied}
+                    showEffort={false}
+                  />
+                </TableCell>
+                <TableCell className="text-fg font-mono text-xs break-all whitespace-normal">
+                  {binding.rawModelIdentifier}
+                </TableCell>
+                <TableCell className="text-xs">
+                  {implied ? (
+                    <Badge variant="outline" tone="neutral">
+                      {implied}
+                    </Badge>
+                  ) : (
+                    <span className="text-fg-muted">—</span>
+                  )}
+                </TableCell>
+                <TableCell className="text-fg-muted text-xs">
+                  {binding.routeKey ? (
+                    <Link
+                      href={`/runs/ai-catalog/routes/${encodeURIComponent(binding.routeKey)}`}
+                      className="hover:text-fg underline-offset-4 hover:underline"
+                    >
+                      {binding.routeKey}
+                    </Link>
+                  ) : (
+                    '—'
+                  )}
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </Table>
 
       <ul className="divide-divider flex flex-col divide-y md:hidden">
         {bindings.map((binding) => {

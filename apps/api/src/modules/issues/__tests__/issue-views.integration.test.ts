@@ -22,6 +22,7 @@ const viewer = (userId: string): ListViewer => ({
   userId,
   permissions: [],
   readableProjectIds: null,
+  roleKeys: [],
 })
 
 const where = (...conditions: ViewCondition[]) =>

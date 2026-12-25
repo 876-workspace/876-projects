@@ -1,47 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  mapActivityItem,
-  mapClientGrant,
-  mapDiscussionPost,
-} from '../mappers.js'
-
-describe('mapActivityItem', () => {
-  const base = {
-    object: 'projects.activity-item' as const,
-    id: 'act_1',
-    kind: 'issue-event',
-    subjectType: 'work-item',
-    subjectId: 'iss_1',
-    actorUserId: 'usr_1',
-    type: 'state-changed',
-    fromValue: 'todo',
-    toValue: 'doing',
-    createdAt: 1788400000,
-  }
-
-  it('summarizes a transition with both values', () => {
-    const item = mapActivityItem(base, {})
-
-    expect(item.summary).toBe('State Changed: todo → doing')
-    expect(item.actorLabel).toBe('usr_1')
-  })
-
-  it('summarizes a single-value change', () => {
-    const item = mapActivityItem(
-      { ...base, fromValue: null, toValue: 'doing' },
-      {}
-    )
-
-    expect(item.summary).toBe('State Changed: doing')
-  })
-
-  it('falls back to project for unknown subject types', () => {
-    const item = mapActivityItem({ ...base, subjectType: 'starship' }, {})
-
-    expect(item.subjectType).toBe('project')
-  })
-})
+import { mapClientGrant, mapDiscussionPost } from '../mappers.js'
 
 describe('mapDiscussionPost', () => {
   const post = {

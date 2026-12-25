@@ -1,3 +1,9 @@
+import type { ActivityFilter } from '@876/projects/activity-kinds'
+import {
+  NO_NAME_ACCESS,
+  withRecordNames,
+  type NameAccess,
+} from '../../platform/activity-names.js'
 import { createHash } from 'node:crypto'
 import type { ListViewer } from '../list-views/index.js'
 import { namedIssueOrder } from './issue-view-fields.js'
@@ -457,6 +463,7 @@ function anonymousViewer(
     userId: null,
     permissions: [],
     readableProjectIds: readableProjectIds ? new Set(readableProjectIds) : null,
+    roleKeys: [],
   }
 }
 
@@ -3595,35 +3602,16 @@ export function restoreIssue(
   return setArchived(organizationId, issueRef, false, context)
 }
 
-/**
- * Events as people read them. A cycle change records an id, so it also carries
- * the cycle's name, or null once the cycle is gone.
- */
-async function namedEvents(
-  tenantId: string,
-  rows: Parameters<typeof serializeIssueEvent>[0][]
-): Promise<SerializedIssueEvent[]> {
-  const events = rows.map(serializeIssueEvent)
-  const cycleOf = (event: SerializedIssueEvent) =>
-    event.type === 'cycle-changed' ? event.toValue : null
-  const ids = [...new Set(events.flatMap((event) => cycleOf(event) ?? []))]
-  if (ids.length === 0) return events
-  const names = await repository.cycleNames(tenantId, ids)
-  return events.map((event) => {
-    const id = cycleOf(event)
-    return id
-      ? {
-          ...event,
-          metadata: { ...event.metadata, cycleName: names.get(id) ?? null },
-        }
-      : event
-  })
-}
-
 export async function listIssueActivity(
   organizationId: string,
   issueRef: string,
-  query: { limit?: number; starting_after?: string } = {}
+  query: {
+    limit?: number
+    starting_after?: string
+    kind?: ActivityFilter
+    actor?: string
+  } = {},
+  names: NameAccess = NO_NAME_ACCESS
 ): Promise<ServiceResult<{ items: SerializedIssueEvent[]; hasMore: boolean }>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -3631,13 +3619,44 @@ export async function listIssueActivity(
   if (!issue || issue.deletedAt !== null)
     return { data: null, error: getError('projects/issue-not-found') }
   const limit = Math.min(Math.max(query.limit ?? 50, 1), 100)
-  const rows = await repository.listEvents(resolved.tenant.id, issue.id, {
-    ...query,
-    limit,
+  // Either filter asks for history: newest first, with comments and names.
+  // Without them the list stays the oldest-first event log integrations read.
+  const history = Boolean(query.kind ?? query.actor)
+  const rows = history
+    ? await repository.listHistory(resolved.tenant.id, issue.id, {
+        kind: query.kind ?? 'all',
+        actor: query.actor,
+        limit,
+        startingAfter: query.starting_after,
+      })
+    : await repository.listEvents(resolved.tenant.id, issue.id, {
+        starting_after: query.starting_after,
+        limit,
+      })
+  const items = rows.slice(0, limit).map((row) => {
+    const event = serializeIssueEvent(row)
+    // An agent's event keeps the person it worked for, so history can say who
+    // launched it. The event log itself never presents them as the actor.
+    return history && row.actorType === 'agent' && row.actorUserId
+      ? {
+          ...event,
+          metadata: {
+            ...event.metadata,
+            launchedByUserId: row.actorUserId,
+          },
+        }
+      : event
   })
   return {
     data: {
-      items: await namedEvents(resolved.tenant.id, rows.slice(0, limit)),
+      items: history
+        ? await withRecordNames(
+            resolved.tenant.id,
+            items,
+            { from: 'fromValue', to: 'toValue' },
+            names
+          )
+        : items,
       hasMore: rows.length > limit,
     },
     error: null,

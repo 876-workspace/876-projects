@@ -33,6 +33,7 @@ export function ListViewScope({
   basePath,
   resource,
   scope,
+  module,
   views,
   canEdit,
   people,
@@ -40,7 +41,7 @@ export function ListViewScope({
   peopleError,
   children,
 }: ListSetup & { basePath: string; children: ReactNode }) {
-  const { project, team } = scope
+  const { project, team, endpoint, rule } = scope
   // Kept while the page is rendered again, so its counts and fields are not
   // asked for each time.
   const api = useMemo(
@@ -48,8 +49,10 @@ export function ListViewScope({
       createListViewApi(resource, {
         ...(project ? { project } : {}),
         ...(team ? { team } : {}),
+        ...(endpoint ? { endpoint } : {}),
+        ...(rule ? { rule } : {}),
       }),
-    [resource, project, team]
+    [resource, project, team, endpoint, rule]
   )
   const value = useMemo<ListContextValue>(
     () => ({
@@ -61,8 +64,12 @@ export function ListViewScope({
     }),
     [api, people, avatars, peopleError, views.available]
   )
+  const definition = useMemo(
+    () => listResource(resource, canEdit, module),
+    [resource, canEdit, module]
+  )
   const view = useProjectsResourceView({
-    resource: listResource(resource, canEdit),
+    resource: definition,
     basePath,
     bootstrap: views,
     api,

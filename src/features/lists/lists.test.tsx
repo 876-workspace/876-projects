@@ -1,20 +1,16 @@
 // @vitest-environment jsdom
-import type { ReactElement } from 'react'
-import type { ListRows } from '@876/projects/contracts'
-import type { ListScope } from '@876/projects/list-views'
 import { RESOURCE_VIEWS } from '@876/projects/views'
 import {
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { address, router } from '@/test/navigation'
+import { router } from '@/test/navigation'
 
 const taskLists = vi.hoisted(() => ({
   reorder: vi.fn(),
@@ -32,145 +28,34 @@ vi.mock('@/lib/client', () => ({
   labelsClient: { update: vi.fn() },
   client: { dailyReview: { markChangeReviewed } },
 }))
+// Server actions, which reach for the session.
+vi.mock('@/features/customers/data/list-actions', () => ({}))
 vi.mock('@/lib/client/delivery', () => ({
   deliveryClient: { reviewDecision },
 }))
 
-import { AiModelsList } from './ai-models-list'
-import { CyclesList } from './cycles-list'
-import { DecisionsList } from './decisions-list'
-import { GoalsList } from './goals-list'
-import { InitiativesList } from './initiatives-list'
-import { LabelsList } from './labels-list'
-import { ListViewScope } from './list-context'
 import { LIST_ROWS } from './list-fixtures'
-import { PlansList } from './plans-list'
-import { ProjectsList } from './projects-list'
-import { ReleasesList } from './releases-list'
-import { ReportsList } from './reports-list'
-import { ReviewsList } from './reviews-list'
-import { RunsList } from './runs-list'
-import { TaskListsList } from './task-lists-list'
-import { TeamsList } from './teams-list'
-import { UpdatesList } from './updates-list'
-import { VerificationList } from './verification-list'
+import {
+  LIST_KEYS,
+  rowRequests,
+  serveLists,
+  server,
+  showList as show,
+} from './show-list'
 
-const unread = { key: null, rows: null } as const
-const LISTS: { [Key in keyof ListRows]: () => ReactElement } = {
-  'projects.projects': () => <ProjectsList served={unread} actions={[]} />,
-  'projects.goals': () => <GoalsList served={unread} actions={[]} />,
-  'projects.initiatives': () => (
-    <InitiativesList served={unread} actions={[]} />
-  ),
-  'projects.cycles': () => <CyclesList served={unread} />,
-  'projects.labels': () => (
-    <LabelsList served={unread} actions={[]} groups={null} />
-  ),
-  'projects.teams': () => <TeamsList served={unread} />,
-  'projects.task-lists': () => (
-    <TaskListsList
-      projectId="prj_1"
-      served={unread}
-      actions={[]}
-      order={['tsl_0', 'tsl_1', 'tsl_2']}
-    />
-  ),
-  'projects.updates': () => <UpdatesList served={unread} />,
-  'projects.runs': () => <RunsList served={unread} />,
-  'projects.plans': () => <PlansList served={unread} actions={[]} />,
-  'projects.execution-reports': () => <ReportsList served={unread} />,
-  'projects.decisions': () => (
-    <DecisionsList projectId="prj_1" served={unread} mayReview />
-  ),
-  'projects.releases': () => <ReleasesList served={unread} />,
-  'projects.reviews': () => (
-    <ReviewsList served={unread} basePath="/review" canMaintain />
-  ),
-  'projects.verification': () => <VerificationList served={unread} />,
-  'projects.ai-models': () => <AiModelsList served={unread} />,
-}
-const KEYS = Object.keys(LISTS) as (keyof ListRows)[]
+serveLists()
 
-const requests: URL[] = []
-let rows: unknown[] | null
-/** What the open rows answer when they are read again. */
-let newer: unknown[] | null
-
-function setWidth(width: number) {
-  Object.defineProperty(window, 'innerWidth', {
-    configurable: true,
-    value: width,
-  })
-}
-
-beforeEach(() => {
-  vi.clearAllMocks()
-  requests.length = 0
-  rows = null
-  newer = null
-  vi.stubGlobal('fetch', async (input: string) => {
-    const url = new URL(input, 'https://p.test')
-    requests.push(url)
-    const resource = url.searchParams.get('resource') as keyof ListRows
-    const data =
-      url.pathname === '/api/list-views/rows'
-        ? {
-            data: (url.searchParams.has('ids') ? newer : null) ??
-              rows ?? [LIST_ROWS[resource]],
-            has_more: false,
-          }
-        : url.pathname === '/api/list-views/fields'
-          ? { object: 'view_fields', data: [] }
-          : url.pathname === '/api/list-views/counts'
-            ? { object: 'view_counts', data: [] }
-            : { options: [], nextCursor: null }
-    return Response.json({ data, error: null })
-  })
-})
-afterEach(() => {
-  cleanup()
-  setWidth(1280)
-  vi.unstubAllGlobals()
-})
-
-function show(
-  resource: keyof ListRows,
-  {
-    width = 1280,
-    query = '',
-    canEdit = true,
-    scope = {},
-  }: {
-    width?: number
-    query?: string
-    canEdit?: boolean
-    scope?: ListScope
-  } = {}
-) {
-  setWidth(width)
-  address.go(`/list${query}`)
-  const List = LISTS[resource]
-  return render(
-    <ListViewScope
-      resource={resource}
-      basePath="/list"
-      scope={scope}
-      views={{ available: false }}
-      canEdit={canEdit}
-      people={{ usr_ana: 'Ana Brown' }}
-      avatars={{}}
-      peopleError={null}
-    >
-      <List />
-    </ListViewScope>
-  )
-}
-
-const rowRequests = () =>
-  requests.filter(({ pathname }) => pathname === '/api/list-views/rows')
-const nameOf = (resource: keyof ListRows) => {
+const nameOf = (resource: (typeof LIST_KEYS)[number]) => {
   const row = LIST_ROWS[resource]
-  if ('subjectName' in row) return row.subjectName
+  if ('firstName' in row) return 'Ana Brown'
+  if ('eventType' in row) return row.eventType
+  // A rule's runs are named by when they started.
+  if ('ruleId' in row) return 'Jan 1, 2026'
+  if ('issue' in row && 'startedAt' in row) return row.issue.title
+  if ('periodStart' in row) return 'Ana Brown'
+  if ('daysRemaining' in row) return row.agreementTitle
+  if ('subjectName' in row && !('title' in row)) return row.subjectName
+  if ('disposition' in row) return row.subject
   if ('model' in row) return row.model.name
   if ('version' in row) return row.version
   if ('title' in row) return row.title
@@ -183,22 +68,26 @@ const expectNoIds = () =>
   )
 
 describe('lists on views', () => {
-  it.each(KEYS)('%s draws every column its views can show', async (key) => {
-    const { columns } = RESOURCE_VIEWS[key]!
-    show(key, { query: `?columns=${columns.map(({ id }) => id).join(',')}` })
-    const table = await screen.findByRole('table')
-    expect(
-      within(table).getAllByText(nameOf(key), { exact: false }).length
-    ).toBeGreaterThan(0)
-    for (const { label } of columns)
+  it.each(LIST_KEYS)(
+    '%s draws every column its views can show',
+    async (key) => {
+      const { columns } = RESOURCE_VIEWS[key]!
+      show(key, { query: `?columns=${columns.map(({ id }) => id).join(',')}` })
+      const table = await screen.findByRole('table')
       expect(
-        within(table).getAllByRole('columnheader', { name: new RegExp(label) })
-          .length
+        within(table).getAllByText(nameOf(key), { exact: false }).length
       ).toBeGreaterThan(0)
-    expectNoIds()
-  })
+      for (const { label } of columns)
+        expect(
+          within(table).getAllByRole('columnheader', {
+            name: new RegExp(label),
+          }).length
+        ).toBeGreaterThan(0)
+      expectNoIds()
+    }
+  )
 
-  it.each(KEYS)('%s has rows for a phone and no table', async (key) => {
+  it.each(LIST_KEYS)('%s has rows for a phone and no table', async (key) => {
     show(key, { width: 390 })
     expect(
       await screen.findByText(nameOf(key), { exact: false })
@@ -274,7 +163,7 @@ describe('lists on views', () => {
   it('keeps open runs current without moving a row or closing a menu', async () => {
     const run = LIST_ROWS['projects.runs']
     const other = { ...run, id: 'run_2', title: 'Finished', status: 'failed' }
-    rows = [run, other]
+    server.rows = [run, other]
     const user = userEvent.setup()
     show('projects.runs')
     const table = await screen.findByRole('table')
@@ -283,7 +172,9 @@ describe('lists on views', () => {
     )
     const menu = await screen.findByRole('menu')
 
-    newer = [{ ...run, title: 'Renamed while it ran', status: 'completed' }]
+    server.newer = [
+      { ...run, title: 'Renamed while it ran', status: 'completed' },
+    ]
     fireEvent.focus(window)
     expect(await within(table).findByText('Completed')).toBeInTheDocument()
     const [, first, second] = within(table).getAllByRole('row', {
@@ -305,7 +196,7 @@ describe('lists on views', () => {
   it('accepts a decision with a note and leaves Git decisions alone', async () => {
     reviewDecision.mockResolvedValue({ data: {}, error: null })
     const decision = LIST_ROWS['projects.decisions']
-    rows = [
+    server.rows = [
       decision,
       { ...decision, id: 'dec_2', title: 'In Git', provenance: 'git' },
     ]
@@ -327,7 +218,10 @@ describe('lists on views', () => {
   it('marks the selected changes as reviewed, and only those still open', async () => {
     markChangeReviewed.mockResolvedValue({ data: {}, error: null })
     const change = LIST_ROWS['projects.reviews']
-    rows = [change, { ...change, id: 'bhc_2', reviewedAt: 1_767_225_600 }]
+    server.rows = [
+      change,
+      { ...change, id: 'bhc_2', reviewedAt: 1_767_225_600 },
+    ]
     const user = userEvent.setup()
     show('projects.reviews')
     await user.click(
@@ -340,7 +234,7 @@ describe('lists on views', () => {
   })
 
   it('tells an empty list from a filter that matches nothing', async () => {
-    rows = []
+    server.rows = []
     show('projects.runs')
     expect(await screen.findByText('No runs yet')).toBeInTheDocument()
     cleanup()

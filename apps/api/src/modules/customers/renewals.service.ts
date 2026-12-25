@@ -351,122 +351,15 @@ export function createRenewalsService(deps: RenewalsServiceDeps = {}) {
   const nowSeconds = (): number =>
     Math.floor(deps.now ? deps.now() : nowUnixSeconds())
 
-  async function buildRenewalDrafts(
+  /** One reminder draft for each agreement and each warranty. */
+  async function draftReminders(
     organizationId: string,
-    query: ListRenewalsQuery,
-    forcedEngagementId?: string
-  ): Promise<ServiceResult<ListRenewalsResult>> {
+    tenantId: string,
+    matchingAgreements: Agreement[],
+    matchingWarrantyEngagements: Engagement[]
+  ): Promise<RenewalReminderDraftDto[]> {
     const prisma = db()
-    const tenant = await resolveTenant(organizationId, prisma)
-    if (!tenant) {
-      return { data: null, error: getError('projects/tenant-not-found') }
-    }
-
-    const effectiveEngagementId = forcedEngagementId ?? query.engagementId
-
-    if (forcedEngagementId) {
-      const engagement = await prisma.engagement.findFirst({
-        where: { id: forcedEngagementId, tenantId: tenant.id },
-      })
-      if (!engagement) {
-        return {
-          data: null,
-          error: getError('projects/customers-engagement-not-found', {
-            param: 'engagementId',
-            details: { engagementId: forcedEngagementId },
-          }),
-        }
-      }
-    }
-
     const nowSec = nowSeconds()
-    const windowEndSec = nowSec + query.withinDays * SECONDS_PER_DAY
-    const includeAgreements =
-      !query.kind || query.kind === 'agreement_expiry'
-    const includeWarranties =
-      !query.kind || query.kind === 'warranty_expiry'
-
-    const [rawAgreements, rawWarrantyEngagements] = await Promise.all([
-      includeAgreements
-        ? prisma.agreement.findMany({
-            where: {
-              tenantId: tenant.id,
-              status: 'executed',
-              expiresAt: { not: null },
-              ...(effectiveEngagementId
-                ? { engagementId: effectiveEngagementId }
-                : {}),
-              ...(query.billingCustomerId
-                ? { billingCustomerId: query.billingCustomerId }
-                : {}),
-            },
-          })
-        : Promise.resolve([] as Agreement[]),
-      includeWarranties
-        ? prisma.engagement.findMany({
-            where: {
-              tenantId: tenant.id,
-              warrantyEndsAt: { not: null },
-              status: { in: [...WARRANTY_ELIGIBLE_ENGAGEMENT_STATUSES] },
-              ...(effectiveEngagementId ? { id: effectiveEngagementId } : {}),
-              ...(query.billingCustomerId
-                ? { billingCustomerId: query.billingCustomerId }
-                : {}),
-            },
-          })
-        : Promise.resolve([] as Engagement[]),
-    ])
-
-    const matchingAgreements = rawAgreements.filter((row) => {
-      if (row.tenantId !== tenant.id) return false
-      if (row.status !== 'executed' || row.expiresAt === null) return false
-      if (
-        effectiveEngagementId &&
-        row.engagementId !== effectiveEngagementId
-      ) {
-        return false
-      }
-      if (
-        query.billingCustomerId &&
-        row.billingCustomerId !== query.billingCustomerId
-      ) {
-        return false
-      }
-      const dueAt = fromDbUnixSeconds(row.expiresAt)
-      return isWithinRenewalWindow(
-        dueAt,
-        nowSec,
-        windowEndSec,
-        query.includeExpired
-      )
-    })
-
-    const matchingWarrantyEngagements = rawWarrantyEngagements.filter((row) => {
-      if (row.tenantId !== tenant.id) return false
-      if (
-        row.warrantyEndsAt === null ||
-        !WARRANTY_ELIGIBLE_STATUS_SET.has(row.status)
-      ) {
-        return false
-      }
-      if (effectiveEngagementId && row.id !== effectiveEngagementId) {
-        return false
-      }
-      if (
-        query.billingCustomerId &&
-        row.billingCustomerId !== query.billingCustomerId
-      ) {
-        return false
-      }
-      const dueAt = fromDbUnixSeconds(row.warrantyEndsAt)
-      return isWithinRenewalWindow(
-        dueAt,
-        nowSec,
-        windowEndSec,
-        query.includeExpired
-      )
-    })
-
     const engagementsById = new Map<string, Engagement>(
       matchingWarrantyEngagements.map((eng) => [eng.id, eng])
     )
@@ -486,10 +379,10 @@ export function createRenewalsService(deps: RenewalsServiceDeps = {}) {
 
     if (missingEngagementIds.length > 0) {
       const linkedEngagements = await prisma.engagement.findMany({
-        where: { tenantId: tenant.id, id: { in: missingEngagementIds } },
+        where: { tenantId: tenantId, id: { in: missingEngagementIds } },
       })
       for (const eng of linkedEngagements) {
-        if (eng.tenantId === tenant.id) {
+        if (eng.tenantId === tenantId) {
           engagementsById.set(eng.id, eng)
         }
       }
@@ -620,8 +513,132 @@ export function createRenewalsService(deps: RenewalsServiceDeps = {}) {
         }
       )
     )
+    return [...agreementDrafts, ...warrantyDrafts]
+  }
 
-    const combined = [...agreementDrafts, ...warrantyDrafts].sort((a, b) => {
+  async function buildRenewalDrafts(
+    organizationId: string,
+    query: ListRenewalsQuery,
+    forcedEngagementId?: string
+  ): Promise<ServiceResult<ListRenewalsResult>> {
+    const prisma = db()
+    const tenant = await resolveTenant(organizationId, prisma)
+    if (!tenant) {
+      return { data: null, error: getError('projects/tenant-not-found') }
+    }
+
+    const effectiveEngagementId = forcedEngagementId ?? query.engagementId
+
+    if (forcedEngagementId) {
+      const engagement = await prisma.engagement.findFirst({
+        where: { id: forcedEngagementId, tenantId: tenant.id },
+      })
+      if (!engagement) {
+        return {
+          data: null,
+          error: getError('projects/customers-engagement-not-found', {
+            param: 'engagementId',
+            details: { engagementId: forcedEngagementId },
+          }),
+        }
+      }
+    }
+
+    const nowSec = nowSeconds()
+    const windowEndSec = nowSec + query.withinDays * SECONDS_PER_DAY
+    const includeAgreements =
+      !query.kind || query.kind === 'agreement_expiry'
+    const includeWarranties =
+      !query.kind || query.kind === 'warranty_expiry'
+
+    const [rawAgreements, rawWarrantyEngagements] = await Promise.all([
+      includeAgreements
+        ? prisma.agreement.findMany({
+            where: {
+              tenantId: tenant.id,
+              status: 'executed',
+              expiresAt: { not: null },
+              ...(effectiveEngagementId
+                ? { engagementId: effectiveEngagementId }
+                : {}),
+              ...(query.billingCustomerId
+                ? { billingCustomerId: query.billingCustomerId }
+                : {}),
+            },
+          })
+        : Promise.resolve([] as Agreement[]),
+      includeWarranties
+        ? prisma.engagement.findMany({
+            where: {
+              tenantId: tenant.id,
+              warrantyEndsAt: { not: null },
+              status: { in: [...WARRANTY_ELIGIBLE_ENGAGEMENT_STATUSES] },
+              ...(effectiveEngagementId ? { id: effectiveEngagementId } : {}),
+              ...(query.billingCustomerId
+                ? { billingCustomerId: query.billingCustomerId }
+                : {}),
+            },
+          })
+        : Promise.resolve([] as Engagement[]),
+    ])
+
+    const matchingAgreements = rawAgreements.filter((row) => {
+      if (row.tenantId !== tenant.id) return false
+      if (row.status !== 'executed' || row.expiresAt === null) return false
+      if (
+        effectiveEngagementId &&
+        row.engagementId !== effectiveEngagementId
+      ) {
+        return false
+      }
+      if (
+        query.billingCustomerId &&
+        row.billingCustomerId !== query.billingCustomerId
+      ) {
+        return false
+      }
+      const dueAt = fromDbUnixSeconds(row.expiresAt)
+      return isWithinRenewalWindow(
+        dueAt,
+        nowSec,
+        windowEndSec,
+        query.includeExpired
+      )
+    })
+
+    const matchingWarrantyEngagements = rawWarrantyEngagements.filter((row) => {
+      if (row.tenantId !== tenant.id) return false
+      if (
+        row.warrantyEndsAt === null ||
+        !WARRANTY_ELIGIBLE_STATUS_SET.has(row.status)
+      ) {
+        return false
+      }
+      if (effectiveEngagementId && row.id !== effectiveEngagementId) {
+        return false
+      }
+      if (
+        query.billingCustomerId &&
+        row.billingCustomerId !== query.billingCustomerId
+      ) {
+        return false
+      }
+      const dueAt = fromDbUnixSeconds(row.warrantyEndsAt)
+      return isWithinRenewalWindow(
+        dueAt,
+        nowSec,
+        windowEndSec,
+        query.includeExpired
+      )
+    })
+
+    const drafts = await draftReminders(
+      organizationId,
+      tenant.id,
+      matchingAgreements,
+      matchingWarrantyEngagements
+    )
+    const combined = drafts.sort((a, b) => {
       if (a.dueAt !== b.dueAt) return a.dueAt - b.dueAt
       if (a.kind !== b.kind) return a.kind.localeCompare(b.kind)
       return a.id.localeCompare(b.id)
@@ -642,6 +659,8 @@ export function createRenewalsService(deps: RenewalsServiceDeps = {}) {
   }
 
   return {
+    draftReminders,
+
     async list(
       organizationId: string,
       query: unknown = {}

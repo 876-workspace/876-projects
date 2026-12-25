@@ -4,7 +4,7 @@ import { cache } from 'react'
 import type { IssueListScope } from '@876/projects/list-views'
 import type { AccessContext } from '@876/projects/shared/core/access/index'
 
-import type { FilterQueryInput } from '@/components/patterns/filter-href'
+import type { SearchParamsInput } from '@/lib/search-params'
 import { createIssueAction } from '@/design-system/adaptive/actions/projects-common-actions'
 import type { PageAction } from '@/design-system/adaptive/actions/types'
 import {
@@ -56,7 +56,7 @@ export async function serveIssueRows({
 }: {
   kind: IssueListKind
   scope?: IssueListScope
-  searchParams: FilterQueryInput
+  searchParams: SearchParamsInput
 }): Promise<ServedRows<IssuePage>> {
   const { orgId, userId } = await requireProjectsContext()
   return serveViewRows({
@@ -71,7 +71,7 @@ export async function serveIssueRows({
 /** A record's Issues for a section of its page; null without access to Issues. */
 export async function loadRecordIssues(
   scope: IssueListScope,
-  searchParams: FilterQueryInput
+  searchParams: SearchParamsInput
 ): Promise<RecordIssues | null> {
   const { orgId, userId } = await requireProjectsContext()
   const access = await resolveAccessContext(userId, orgId)

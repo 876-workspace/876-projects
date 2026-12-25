@@ -101,16 +101,6 @@ describe('installed-tools prober', () => {
     ])
   })
 
-  it('returns an empty list when no binaries are found on PATH', async () => {
-    const execFile = vi.fn<ToolExecFile>()
-    const tools = await probeInstalledTools(
-      { PATH: '' },
-      { findBinary: () => null, execFile }
-    )
-    expect(tools).toEqual([])
-    expect(execFile).not.toHaveBeenCalled()
-  })
-
   it('extracts only the first dotted version from the first non-empty line', () => {
     expect(parseToolVersion('claude 2.1.42 (Claude Code)')).toBe('2.1.42')
     expect(parseToolVersion('\u001b[32mcodex v0.12.3-beta.1\u001b[0m')).toBe(

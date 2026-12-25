@@ -23,7 +23,10 @@ vi.mock('@/lib/auth/require-projects-context', () => ({
   requireProjectsContext: async () => ({ orgId: 'org_1', userId: 'usr_1' }),
 }))
 vi.mock('@/lib/auth/access-context', () => ({
-  resolveAccessContext: async () => ({ status: 'ok', context: {} }),
+  resolveAccessContext: async () => ({
+    status: 'ok',
+    context: { permissions: [] },
+  }),
   canAccess: api.access,
   canAccessModule: () => true,
 }))

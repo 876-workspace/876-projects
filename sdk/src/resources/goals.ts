@@ -1,3 +1,7 @@
+import {
+  appendActivityFilter,
+  type ActivityFilterQuery,
+} from '../activity-kinds.js'
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
 import {
@@ -447,12 +451,25 @@ export function createGoalsResource(runtime: Runtime) {
       },
     },
     events: {
-      list(organizationId: string, id: string, options: RequestOptions = {}) {
+      list(
+        organizationId: string,
+        id: string,
+        options: RequestOptions &
+          ActivityFilterQuery & {
+            limit?: number
+            startingAfter?: string
+          } = {}
+      ) {
+        const query = new URLSearchParams()
+        if (options.limit) query.set('limit', String(options.limit))
+        if (options.startingAfter)
+          query.set('starting_after', options.startingAfter)
+        appendActivityFilter(query, options)
         return request(
           runtime,
           {
             method: 'GET',
-            path: `${root(organizationId)}/${encodeURIComponent(id)}/events`,
+            path: `${root(organizationId)}/${encodeURIComponent(id)}/events${query.size ? `?${query}` : ''}`,
             signal: options.signal,
           },
           goalEventListSchema

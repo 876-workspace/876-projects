@@ -33,7 +33,11 @@ export type ResourceListCopy = {
     narrowedTitle?: string
   }
   noResults?: { title?: string; description?: string }
-  error?: { title?: string }
+  error?: {
+    title?: string
+    /** Its own words for a cause a person can act on, by error code. */
+    causes?: Readonly<Record<string, { title: string; description: string }>>
+  }
 }
 
 /** What the footer shows, published by the body that is mounted. */

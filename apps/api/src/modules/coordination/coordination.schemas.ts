@@ -6,7 +6,6 @@ import {
   STATUS_UPDATE_HEALTHS,
   STATUS_UPDATE_SOURCES,
   savedDashboardDisplayShapeSchema,
-  savedViewDisplaySchema,
 } from '@876/projects/contracts'
 import { z } from 'zod'
 
@@ -108,7 +107,6 @@ export const updateResourcePinBodySchema = z
 
 // Which of the shapes applies depends on the subject type; the service checks.
 const savedViewBodyDisplaySchema = z.union([
-  savedViewDisplaySchema,
   savedReportDisplaySchema,
   savedDashboardDisplayShapeSchema,
 ])

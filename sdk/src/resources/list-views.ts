@@ -1,9 +1,7 @@
-import type { ZodType } from 'zod'
-
 import {
   encodeResourceViewQuery,
-  LIST_VIEW_PATHS,
   listViewListSchema,
+  listViewPath,
   listViewSchema,
   resourceCountsSchema,
   resourceViewFieldsSchema,
@@ -16,11 +14,11 @@ import {
   type UpdateListView,
   type ViewOptionsParams,
 } from '../list-views.js'
-import { LIST_ROW_SCHEMAS, type ListRows } from '../list-rows.js'
+import { listRowSchema, type ListRows } from '../list-rows.js'
 import { createListSchema } from '../list-schema.js'
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
-import { deletedSchema } from '../types.js'
+import { deletedSchema, timeTotalsSchema } from '../types.js'
 import { RESOURCE_VIEWS } from '../views/resources/index.js'
 import { actorHeaders, type ListViewRequestOptions } from './actor-headers.js'
 
@@ -43,6 +41,10 @@ const withQuery = (
   return query ? `${path}?${query}` : path
 }
 
+/** The standard view a list opens on; a custom module's shows every record. */
+const defaultViewOf = (resource: ListViewResourceKey) =>
+  RESOURCE_VIEWS[resource]?.defaultView ?? 'all'
+
 export function createListViewsResource(runtime: Runtime) {
   return {
     list(
@@ -54,6 +56,7 @@ export function createListViewsResource(runtime: Runtime) {
         actorUserId,
         actorPermissions,
         actorMembershipId,
+        actorRoleKeys,
         ...params
       } = query
       return request(
@@ -66,6 +69,7 @@ export function createListViewsResource(runtime: Runtime) {
             actorUserId,
             actorPermissions,
             actorMembershipId,
+            actorRoleKeys,
           }),
         },
         listViewListSchema
@@ -156,17 +160,20 @@ export function createListViewsResource(runtime: Runtime) {
         deletedSchema
       )
     },
-    /** One page of a list's rows, with the names and totals its columns show. */
+    /**
+     * One page of a list's rows, with the names and totals its columns show.
+     * A list of time also adds up every row its view matches.
+     */
     rows<Key extends keyof ListRows>(
       organizationId: string,
       resource: Key,
       params: ResourceViewPageParams = {},
       options: ListViewRequestOptions = {}
     ) {
-      const path = `${organization(organizationId)}/${LIST_VIEW_PATHS[resource]}`
+      const path = `${organization(organizationId)}/${listViewPath(resource)}`
       const {
         // The older list answers a request that names no view.
-        view = `system:${RESOURCE_VIEWS[resource]!.defaultView}`,
+        view = `system:${defaultViewOf(resource)}`,
         filter,
         sort,
       } = encodeResourceViewQuery(params)
@@ -188,7 +195,9 @@ export function createListViewsResource(runtime: Runtime) {
           signal: options.signal,
           ...actorHeaders(options),
         },
-        createListSchema<ZodType<ListRows[Key]>>(LIST_ROW_SCHEMAS[resource])
+        createListSchema(listRowSchema(resource)).extend({
+          totals: timeTotalsSchema.optional(),
+        })
       )
     },
     /** Counts for a list's views, or per group value. */
@@ -204,7 +213,7 @@ export function createListViewsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: withQuery(
-            `${organization(organizationId)}/${LIST_VIEW_PATHS[resource]}/counts`,
+            `${organization(organizationId)}/${listViewPath(resource)}/counts`,
             {
               ...params.scope,
               view,
@@ -253,7 +262,7 @@ export function createListViewsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: withQuery(
-            `${organization(organizationId)}/${LIST_VIEW_PATHS[resource]}/view-fields`,
+            `${organization(organizationId)}/${listViewPath(resource)}/view-fields`,
             { ...scope }
           ),
           signal: options.signal,

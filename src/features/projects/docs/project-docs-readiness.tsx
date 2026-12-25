@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import {
   DOCS_READINESS_LABELS,
@@ -24,6 +23,7 @@ import {
   DataTable,
   type DataTableColumnMeta,
 } from '@/design-system/data/data-table'
+import type { PhoneRowDefinition } from '@/components/ui/phone-list'
 import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
 import { SegmentedControl } from '@/design-system/data/segmented-control'
 import { docsPageHref } from '@/features/docs/docs-tree'
@@ -130,12 +130,16 @@ function pageHrefFor(base: string, row: ProjectDocReadinessRow): string | null {
     : docsPageHref(base, row.pageKey)
 }
 
+const updatedOn = (row: ProjectDocReadinessRow) =>
+  new Date(row.updatedAt * 1000).toLocaleDateString('en-GB', {
+    timeZone: 'UTC',
+  })
+
 export function ProjectDocsReadiness({
   projectId,
   data,
   placements = {},
 }: ProjectDocsReadinessProps) {
-  const router = useRouter()
   const [activeTab, setActiveTab] = useState<ReadinessTabKey>('all')
   const base = `/projects/${encodeURIComponent(projectId)}/docs`
 
@@ -157,6 +161,21 @@ export function ProjectDocsReadiness({
         ? `All ${displayedRows[0].readinessLabel}`
         : undefined
 
+  const phoneRow = useMemo<PhoneRowDefinition<ProjectDocReadinessRow>>(
+    () => ({
+      key: (row) => `${row.kind}:${row.id}`,
+      href: (row) => pageHrefFor(base, row) ?? base,
+      primary: (row) => row.title,
+      secondary: (row) => {
+        const placement = row.pageKey ? placements[row.pageKey] : undefined
+        return [placement?.product, placement?.set, updatedOn(row)]
+      },
+      meta: (row) => row.readinessLabel,
+      chevron: true,
+    }),
+    [base, placements]
+  )
+
   const columns = useMemo<ColumnDef<ProjectDocReadinessRow, unknown>[]>(() => {
     const cols: ColumnDef<ProjectDocReadinessRow, unknown>[] = [
       {
@@ -164,7 +183,6 @@ export function ProjectDocsReadiness({
         accessorKey: 'title',
         enableSorting: false,
         meta: {
-          mobile: 'primary',
           cellClassName: 'max-w-xs whitespace-normal',
         } satisfies DataTableColumnMeta,
         header: 'Page',
@@ -189,7 +207,6 @@ export function ProjectDocsReadiness({
           (row.pageKey ? placements[row.pageKey]?.product : undefined) ?? '',
         enableSorting: false,
         meta: {
-          mobile: 'meta',
           cellClassName: 'text-fg-muted text-small',
         } satisfies DataTableColumnMeta,
         header: 'Product',
@@ -206,7 +223,6 @@ export function ProjectDocsReadiness({
           (row.pageKey ? placements[row.pageKey]?.set : undefined) ?? '',
         enableSorting: false,
         meta: {
-          mobile: 'meta',
           cellClassName: 'text-fg-muted text-small',
         } satisfies DataTableColumnMeta,
         header: 'Doc set',
@@ -224,7 +240,6 @@ export function ProjectDocsReadiness({
         id: 'state',
         accessorKey: 'readinessLabel',
         enableSorting: false,
-        meta: { mobile: 'trailing' } satisfies DataTableColumnMeta,
         header: 'State',
         cell: ({ row }) => {
           const item = row.original
@@ -255,7 +270,6 @@ export function ProjectDocsReadiness({
         id: 'changed-by',
         enableSorting: false,
         meta: {
-          mobile: 'hidden',
           cellClassName: 'text-xs whitespace-normal',
         } satisfies DataTableColumnMeta,
         header: 'Changed by',
@@ -285,13 +299,9 @@ export function ProjectDocsReadiness({
       },
       {
         id: 'updated',
-        accessorFn: (row) =>
-          new Date(row.updatedAt * 1000).toLocaleDateString('en-GB', {
-            timeZone: 'UTC',
-          }),
+        accessorFn: updatedOn,
         enableSorting: false,
         meta: {
-          mobile: 'meta',
           cellClassName: 'text-fg-muted text-right text-xs tabular-nums',
         } satisfies DataTableColumnMeta,
         header: 'Updated',
@@ -335,9 +345,7 @@ export function ProjectDocsReadiness({
             data={displayedRows}
             getRowId={(row) => `${row.kind}:${row.id}`}
             getRowHref={(row) => pageHrefFor(base, row) ?? base}
-            onRowClick={(row) => {
-              if (!row.pageKey) router.push(base)
-            }}
+            phoneRow={phoneRow}
             emptyState={
               <Empty>
                 <EmptyHeader>

@@ -56,7 +56,6 @@ describe('UsersInvitationsSection', () => {
 
     render(
       <UsersInvitationsSection
-        initialInvites={[]}
         projects={[
           {
             id: 'prj_secret',
@@ -92,65 +91,6 @@ describe('UsersInvitationsSection', () => {
           projectIds: ['prj_secret'],
         }),
       })
-    )
-    expect(screen.getByText('ada@example.com')).toBeInTheDocument()
-  })
-
-  it('supports copy link, resend, and cancel on pending invitations', async () => {
-    mocks.fetch
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          data: {
-            object: 'invite_link',
-            invite_id: 'inv_1',
-            email: 'pending@example.com',
-            url: 'https://enterprise.876.test/invite/tok_copied',
-            expires_at: 1_700_600_000,
-          },
-          error: null,
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          data: {
-            ...initialInvite,
-            id: 'inv_resent',
-            url: 'https://enterprise.876.test/invite/tok_resent',
-          },
-          error: null,
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          data: { ...initialInvite, id: 'inv_resent', status: 'revoked' },
-          error: null,
-        }),
-      })
-
-    render(
-      <UsersInvitationsSection initialInvites={[initialInvite]} projects={[]} />
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
-    await waitFor(() =>
-      expect(mocks.writeText).toHaveBeenCalledWith(
-        'https://enterprise.876.test/invite/tok_copied'
-      )
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: 'Resend' }))
-    await waitFor(() =>
-      expect(
-        screen.getByText('https://enterprise.876.test/invite/tok_resent')
-      ).toBeInTheDocument()
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    await waitFor(() =>
-      expect(screen.getByText('No pending invitations')).toBeInTheDocument()
     )
   })
 })

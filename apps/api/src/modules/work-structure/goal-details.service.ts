@@ -1,3 +1,9 @@
+import type { ActivityFilter } from '@876/projects/activity-kinds'
+import {
+  NO_NAME_ACCESS,
+  withRecordNames,
+  type NameAccess,
+} from '../../platform/activity-names.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -466,17 +472,42 @@ export async function deleteComment(
   }
 }
 
-export async function listEvents(organizationId: string, id: string) {
+export async function listEvents(
+  organizationId: string,
+  id: string,
+  query: {
+    kind?: ActivityFilter
+    actor?: string
+    limit?: number
+    starting_after?: string
+  } = {},
+  names: NameAccess = NO_NAME_ACCESS
+) {
   const resolved = await resolveGoal(organizationId, id)
   if (resolved.error || !resolved.goal)
     return {
       data: null,
       error: resolved.error ?? getError('projects/goal-not-found'),
     }
+  const rows = await details.listGoalEvents(resolved.goal.tenantId, id, {
+    kind: query.kind,
+    actor: query.actor,
+    limit: query.limit,
+    startingAfter: query.starting_after,
+  })
+  const events = (query.limit ? rows.slice(0, query.limit) : rows).map((row) =>
+    serializeGoalEvent(row as GoalEventRow)
+  )
   return {
-    data: (
-      await details.listGoalEvents(resolved.goal.tenantId, id)
-    ).map((row) => serializeGoalEvent(row as GoalEventRow)),
+    data: {
+      items: await withRecordNames(
+        resolved.goal.tenantId,
+        events,
+        { from: 'fromValue', to: 'toValue' },
+        names
+      ),
+      hasMore: Boolean(query.limit) && rows.length > query.limit!,
+    },
     error: null,
   }
 }

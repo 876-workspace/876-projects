@@ -1,3 +1,4 @@
+import { activityFilterShape } from '../../platform/activity-filter.js'
 import { z } from 'zod'
 import {
   AGENT_SESSION_OUTCOMES,
@@ -417,6 +418,7 @@ export const listReportHistoryQuerySchema = z.strictObject({
 export const listActivityQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(25),
   starting_after: z.string().trim().min(1).optional(),
+  ...activityFilterShape,
 })
 
 export type ListActivityQuery = z.infer<typeof listActivityQuerySchema>

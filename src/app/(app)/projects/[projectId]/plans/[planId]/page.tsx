@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 import { projectMetadata } from '@/lib/metadata/record-titles'
 import Link from 'next/link'
 import { Suspense } from 'react'
+import { parseActivityParams } from '@/features/activity/activity-params'
+import { PlanHistory } from '@/features/activity/plan-history'
 import { PlanData } from '@/features/collaboration/components/plans-data'
 import {
   requireAppAccess,
@@ -22,8 +24,10 @@ export async function generateMetadata({
 }
 export default async function PlanPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ projectId: string; planId: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const access = await requireAppAccess({
     module: 'delivery',
@@ -31,6 +35,7 @@ export default async function PlanPage({
   })
   const { orgId, userId } = await requireProjectsContext()
   const { projectId, planId } = await params
+  const activity = parseActivityParams(await searchParams)
   return (
     <Page>
       <PageBack
@@ -66,6 +71,17 @@ export default async function PlanPage({
           projectId={projectId}
           planId={planId}
           canEdit={canAccess(access, 'projects.edit')}
+        />
+      </Suspense>
+      <Suspense
+        key={JSON.stringify(activity)}
+        fallback={<Skeleton className="h-40" />}
+      >
+        <PlanHistory
+          orgId={orgId}
+          projectId={projectId}
+          planId={planId}
+          params={activity}
         />
       </Suspense>
     </Page>

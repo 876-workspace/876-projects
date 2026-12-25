@@ -148,42 +148,6 @@ export function describeAuthor(
   return person ? `Written by ${person}` : 'Written by a member'
 }
 
-export function activityActorLabel(
-  actorType: string,
-  actorId: string | null,
-  memberLabels: Readonly<Record<string, string>>
-): { kind: 'Person' | 'Agent' | 'System'; name: string } {
-  if (actorType === 'user' || actorType === 'human')
-    return {
-      kind: 'Person',
-      name: (actorId && memberLabels[actorId]) || 'A member',
-    }
-  if (actorType === 'execution' || actorType === 'agent')
-    return { kind: 'Agent', name: 'An agent' }
-  return { kind: 'System', name: 'System' }
-}
-
-export function describeActivity(eventType: string): string {
-  const known: Record<string, string> = {
-    'project.status_changed': 'changed the status',
-    'project.health_changed': 'changed the health',
-    'project.dates_changed': 'changed the dates',
-    'project.lead_changed': 'changed the lead',
-    'project.lead_team_changed': 'changed the lead Team',
-    'project.team_added': 'added a Team',
-    'project.team_removed': 'removed a Team',
-    'project.archived': 'archived the Project',
-    'project.restored': 'restored the Project',
-  }
-  return (
-    known[eventType] ??
-    eventType
-      .replace(/^project\./, '')
-      .replaceAll(/[._-]/g, ' ')
-      .trim()
-  )
-}
-
 export type ProgressDelta = { label: string; from: number; to: number }
 
 /**

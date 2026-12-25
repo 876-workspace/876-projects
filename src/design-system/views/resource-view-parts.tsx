@@ -12,7 +12,7 @@ import {
 import { useIsCompact } from '@/design-system/adaptive/environment/use-size-class'
 import { useOptionalResourceList } from '@/design-system/adaptive/resource-list/resource-list-context'
 import { Button } from '@/design-system/primitives/button'
-import { ViewHeading } from '@/design-system/data/view-heading.next'
+import { ViewHeading } from '@/design-system/data/view-heading'
 import { describeFilterTree } from '@/components/ui/views/filter-utils'
 import { ResourceViewContext } from '@/components/ui/views/resource-view-context'
 import type { ResourceViewController } from '@/components/ui/views/use-resource-view'

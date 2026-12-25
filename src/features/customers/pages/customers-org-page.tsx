@@ -1,100 +1,28 @@
 import { recordDisplayName } from '@/lib/records/display-name'
 import type { ReactNode } from 'react'
 import type { HostedPageProps } from '@/app-host/extension-types'
-import { resolveListView } from '@/lib/personalization/list-view'
-import { ApprovalsCentreView } from '../customers/approvals-centre-view.js'
-import { AgreementsRegisterView } from '../customers/agreements-register-view.js'
 import { ClientChangelogView } from '../customers/client-changelog-view.js'
 import { CloseEngagementPanel } from '../customers/close-engagement-panel.js'
 import { HandoverChecklistView } from '../customers/handover-checklist-view.js'
-import { CustomersSubnav } from '../customers/shared.js'
 import { WarrantyRenewalsView } from '../customers/warranty-renewals-view.js'
 import { DeliverablesBoard } from '../customers/deliverables-board.js'
-import { DocumentRegisterView } from '../customers/document-register-view.js'
-import {
-  documentAudienceSchema,
-  documentStatusSchema,
-  documentSubjectTypeSchema,
-} from '@876/projects/customers'
 import type { DeliverableEvidenceContentType } from '@876/projects/customers'
 import { ChangeOrderEditorView } from '../customers/change-order-editor-view.js'
-import {
-  APPROVAL_DECISIONS,
-  APPROVAL_KINDS,
-  APPROVAL_SUBJECT_TYPES,
-  CLIENT_REQUEST_CLASSIFICATIONS,
-  CLIENT_REQUEST_DISPOSITIONS,
-  CUSTOMER_STATUS_VIEWS,
-  ENGAGEMENT_STATUS_VIEWS,
-  ENGAGEMENT_STATUSES,
-  ENGAGEMENT_TYPES,
-  RENEWAL_KINDS,
-  formatContactName,
-} from '../customers/constants.js'
+import { formatContactName } from '../customers/constants.js'
 import { ContactAccessPanel } from '../customers/contact-access-panel.js'
 import { CustomerDetailView } from '../customers/customer-detail-view.js'
-import { CustomersListView } from '../customers/customers-list-view.js'
 import { EngagementDetailView } from '../customers/engagement-detail-view.js'
-import { EngagementsListView } from '../customers/engagements-list-view.js'
 import {
   CustomersModuleDisabled,
   isCustomersModuleEnabled,
   isModuleDisabledCode,
 } from '../customers/module-gate.js'
 import { RequestDetailView } from '../customers/request-detail-view.js'
-import { RequestsInboxView } from '../customers/requests-inbox-view.js'
-import {
-  createAgreement,
-  createDeliverable,
-  createDocumentEntry,
-  updateDocumentEntry,
-  deleteDocumentEntry,
-  createChangeOrder,
-  createChangeOrderQuote,
-  createDirectClientRequest,
-  createEngagement,
-  createScopeBaseline,
-  acceptDeliverable,
-  decideApproval,
-  executeAgreement,
-  decideClientRequestDisposition,
-  intakeCrmClientRequest,
-  inviteContactAccess,
-  linkChangeOrderIssues,
-  linkEngagementProject,
-  linkProjectCustomer,
-  promoteChangeOrderToBaseline,
-  requestApproval,
-  revokeContactAccess,
-  runChangeOrderEstimate,
-  sendContactLink,
-  runClientRequestTriage,
-  transitionChangeOrder,
-  transitionAgreement,
-  transitionDeliverable,
-  transitionEngagement,
-  unlinkEngagementProject,
-  unlinkProjectCustomer,
-  updateChangeOrder,
-  updateClientRequest,
-  updateContactAccess,
-  updateEngagement,
-  updateProjectCustomerLink,
-} from '../data/actions.js'
+import { createDeliverable, createChangeOrder, createChangeOrderQuote, createEngagement, createScopeBaseline, acceptDeliverable, decideClientRequestDisposition, inviteContactAccess, linkChangeOrderIssues, linkEngagementProject, linkProjectCustomer, promoteChangeOrderToBaseline, requestApproval, revokeContactAccess, runChangeOrderEstimate, sendContactLink, runClientRequestTriage, transitionChangeOrder, transitionDeliverable, transitionEngagement, unlinkEngagementProject, unlinkProjectCustomer, updateChangeOrder, updateClientRequest, updateContactAccess, updateEngagement, updateProjectCustomerLink } from '../data/actions.js'
 import { type ActionIds, runPageAction } from '../data/finish.js'
 import { resolveActionClient } from '../data/action-client.js'
 import { customerErrorMessage } from '../data/loaders.js'
-import {
-  approvalsCentreHref,
-  agreementsRegisterHref,
-  documentRegisterHref,
-  changeOrderDetailHref,
-  customerDetailHref,
-  engagementDetailHref,
-  engagementsListHref,
-  requestDetailHref,
-  requestsInboxHref,
-} from '../data/hrefs.js'
+import { changeOrderDetailHref, customerDetailHref, engagementDetailHref, requestDetailHref } from '../data/hrefs.js'
 import {
   closeEngagementAction,
   createHandoverItemAction,
@@ -104,35 +32,8 @@ import {
   requestHandoverApprovalAction,
   updateHandoverItemAction,
 } from '../data/actions.js'
-import {
-  loadEngagementChangelog,
-  loadEngagementCloseReadiness,
-  loadEngagementRenewals,
-  loadHandoverChecklist,
-  loadRenewals,
-} from '../data/loaders.js'
-import {
-  checkIssuesDelegation,
-  type CustomersLoaded,
-  loadApprovals,
-  loadAgreements,
-  loadEngagementDeliverables,
-  loadDocumentEntries,
-  loadChangeOrderDetail,
-  loadChangeOrderEstimateContext,
-  loadContactAccess,
-  loadCustomerDetail,
-  loadCustomers,
-  loadEngagementBaselines,
-  loadEngagementChangeOrders,
-  loadEngagementDetail,
-  loadEngagementRequests,
-  loadEngagements,
-  loadProjectOptions,
-  loadRequestDetail,
-  loadRequestTriageContext,
-  loadRequests,
-} from '../data/loaders.js'
+import { loadEngagementChangelog, loadEngagementCloseReadiness, loadEngagementRenewals, loadHandoverChecklist } from '../data/loaders.js'
+import { checkIssuesDelegation, type CustomersLoaded, loadApprovals, loadEngagementDeliverables, loadChangeOrderDetail, loadChangeOrderEstimateContext, loadContactAccess, loadCustomerDetail, loadEngagementBaselines, loadEngagementChangeOrders, loadEngagementDetail, loadEngagementRequests, loadEngagements, loadProjectOptions, loadRequestDetail, loadRequestTriageContext } from '../data/loaders.js'
 import { LoadError } from '../data/notice.js'
 import { firstParam } from '../data/period.js'
 
@@ -225,251 +126,18 @@ export default async function CustomersOrgPage(
     )
   }
 
-  const { path } = props
-
-  if (path.length === 0) {
-    return customersListPage(props)
-  }
-
-  if (path[0] === 'engagements') {
-    if (path.length === 1) {
-      return engagementsListPage(props)
-    }
-    if (path.length === 2 && path[1]) {
-      return engagementDetailPage(props, path[1])
-    }
-  } else if (path[0] === 'requests') {
-    if (path.length === 1) {
-      return requestsInboxPage(props)
-    }
-    if (path.length === 2 && path[1]) {
-      return requestDetailPage(props, path[1])
-    }
-  } else if (path[0] === 'change-orders') {
-    if (path.length === 2 && path[1]) {
-      return changeOrderDetailPage(props, path[1])
-    }
-  } else if (path[0] === 'approvals') {
-    if (path.length === 1) {
-      return approvalsCentrePage(props)
-    }
-  } else if (path[0] === 'agreements') {
-    if (path.length === 1) {
-      const result = await loadAgreements(props)
-      if (result.status === 'error') {
-        if (result.code === 'projects/forbidden')
-          return renderShell(props, <LoadError message={result.message} />)
-        return renderFailure(props, result)
-      }
-      const actionIds = idsFrom(props)
-      async function createAgreementAction(formData: FormData) {
-        'use server'
-        return runPageAction(actionIds, agreementsRegisterHref(), (ctx) =>
-          createAgreement(ctx, {
-            billingCustomerId: String(formData.get('billingCustomerId') ?? ''),
-            engagementId: String(formData.get('engagementId') ?? ''),
-            type: String(formData.get('type') ?? ''),
-            title: String(formData.get('title') ?? ''),
-          })
-        )
-      }
-      async function transitionAgreementAction(formData: FormData) {
-        'use server'
-        const status = parseEnum(
-          [
-            'draft',
-            'internal_review',
-            'sent',
-            'superseded',
-            'expired',
-            'terminated',
-          ] as const,
-          formText(formData, 'status')
-        )
-        return runPageAction(actionIds, agreementsRegisterHref(), (ctx) =>
-          status
-            ? transitionAgreement(ctx, String(formData.get('id') ?? ''), status)
-            : Promise.resolve({ ok: false, message: 'Select a status.' })
-        )
-      }
-      async function startAgreementUpload(
-        id: string,
-        fileName: string,
-        sizeBytes: number
-      ) {
-        'use server'
-        try {
-          const client = (
-            await resolveActionClient(
-              actionIds.organizationId,
-              actionIds.userId
-            )
-          )?.client
-          if (!client) return { error: 'Changes are not available.' } as const
-          const result = await client.agreements.upload(
-            actionIds.organizationId,
-            id,
-            { fileName, contentType: 'application/pdf', sizeBytes }
-          )
-          return result.error
-            ? ({ error: customerErrorMessage(result.error) } as const)
-            : ({ session: result.data } as const)
-        } catch (error) {
-          return { error: customerErrorMessage(error) } as const
-        }
-      }
-      async function executeAgreementAction(id: string, sessionId: string) {
-        'use server'
-        return runPageAction(actionIds, agreementsRegisterHref(), (ctx) =>
-          executeAgreement(ctx, id, sessionId)
-        )
-      }
-      return renderShell(
-        props,
-        <AgreementsRegisterView
-          agreements={result.data}
-          onCreate={createAgreementAction}
-          onTransition={transitionAgreementAction}
-          onStartUpload={startAgreementUpload}
-          onExecute={executeAgreementAction}
-        />
-      )
-    }
-  } else if (path[0] === 'documents' && path.length === 1) {
-    const parsedType = documentSubjectTypeSchema.safeParse(
-      firstParam(props.searchParams, 'subjectType') ?? 'customer'
-    )
-    const subjectType = parsedType.success ? parsedType.data : 'customer'
-    const subjectId = firstParam(props.searchParams, 'subjectId')?.trim() ?? ''
-    const result = subjectId
-      ? await loadDocumentEntries(props, { subjectType, subjectId })
-      : { status: 'ok' as const, data: [] }
-    if (result.status === 'error') return renderFailure(props, result)
-    const actionIds = idsFrom(props)
-    const returnHref = `${documentRegisterHref()}?${new URLSearchParams({ subjectType, subjectId })}`
-    async function createDocumentAction(formData: FormData) {
-      'use server'
-      const audience = documentAudienceSchema.safeParse(
-        formData.get('audience')
-      )
-      return runPageAction(actionIds, returnHref, (ctx) =>
-        createDocumentEntry(ctx, {
-          subjectType,
-          subjectId,
-          title: String(formData.get('title') ?? ''),
-          docType: String(formData.get('docType') ?? ''),
-          vaultPointer: String(formData.get('vaultPointer') ?? '') || null,
-          storageFileId: String(formData.get('storageFileId') ?? '') || null,
-          projectsDocId: String(formData.get('projectsDocId') ?? '') || null,
-          required: formChecked(formData, 'required'),
-          ...(audience.success ? { audience: audience.data } : {}),
-        })
-      )
-    }
-    async function updateDocumentAction(formData: FormData) {
-      'use server'
-      const status = documentStatusSchema.safeParse(formData.get('status'))
-      return runPageAction(actionIds, returnHref, (ctx) =>
-        status.success
-          ? updateDocumentEntry(ctx, String(formData.get('id') ?? ''), {
-              status: status.data,
-              required: formChecked(formData, 'required'),
-            })
-          : Promise.resolve({ ok: false, message: 'Select a status.' })
-      )
-    }
-    async function deleteDocumentAction(formData: FormData) {
-      'use server'
-      return runPageAction(actionIds, returnHref, (ctx) =>
-        deleteDocumentEntry(ctx, String(formData.get('id') ?? ''))
-      )
-    }
-    return renderShell(
-      props,
-      <DocumentRegisterView
-        entries={result.data}
-        subjectType={subjectType}
-        subjectId={subjectId}
-        onCreate={createDocumentAction}
-        onUpdate={updateDocumentAction}
-        onDelete={deleteDocumentAction}
-      />
-    )
-  } else if (path[0] === 'renewals' && path.length === 1) {
-    return renewalsPage(props)
-  } else if (path.length === 1 && path[0]) {
-    return customerDetailPage(props, path[0])
+  // The lists of this section have routes of their own.
+  const [section, id] = props.path
+  if (props.path.length === 1 && section) return customerDetailPage(props, section)
+  if (props.path.length === 2 && id) {
+    if (section === 'engagements') return engagementDetailPage(props, id)
+    if (section === 'requests') return requestDetailPage(props, id)
+    if (section === 'change-orders') return changeOrderDetailPage(props, id)
   }
 
   return renderShell(
     props,
     <LoadError message="The requested Customers page was not found." />
-  )
-}
-
-async function customersListPage(props: HostedPageProps): Promise<ReactNode> {
-  const q = firstParam(props.searchParams, 'q')?.trim() || undefined
-  const rawStatus = firstParam(props.searchParams, 'status')
-    ?.trim()
-    .toLowerCase()
-  const statusView = await resolveListView(
-    'customers.status',
-    rawStatus,
-    CUSTOMER_STATUS_VIEWS,
-    'active'
-  )
-  const apiStatus =
-    statusView.value === 'active'
-      ? 'ACTIVE'
-      : statusView.value === 'archived'
-        ? 'ARCHIVED'
-        : undefined
-
-  const loaded = await loadCustomers(props, {
-    ...(q ? { q } : {}),
-    ...(apiStatus ? { status: apiStatus } : {}),
-  })
-
-  if (
-    loaded.status === 'error' &&
-    (loaded.code === 'projects/customers-billing-not-configured' ||
-      loaded.code === 'projects/billing-unavailable')
-  ) {
-    const unavailable = loaded.code === 'projects/billing-unavailable'
-    const retry = new URLSearchParams()
-    if (q) retry.set('q', q)
-    if (rawStatus) retry.set('status', rawStatus)
-    return renderShell(props, (
-      <section aria-labelledby="customers-title">
-        <h1 className="text-title mb-4" id="customers-title">Customers</h1>
-        <div role="status" className="space-y-2 rounded border p-6">
-          <p className="font-medium">{unavailable
-            ? 'Billing is temporarily unavailable'
-            : 'The Billing customer directory is not configured'}</p>
-          <p className="text-fg-muted">{unavailable
-            ? 'Customer records could not be loaded. No customer records have been changed.'
-            : 'Ask your workspace administrator to connect a Billing provider before using this directory.'}</p>
-          {unavailable ? (
-            <a className="underline" href={`/x/customers${retry.size ? `?${retry}` : ''}`}>Retry loading customers</a>
-          ) : null}
-        </div>
-      </section>
-    ))
-  }
-
-  if (loaded.status === 'error') {
-    return renderFailure(props, loaded)
-  }
-
-  return renderShell(
-    props,
-    <CustomersListView
-      customers={loaded.data}
-      query={q}
-      statusValue={statusView.value}
-      explicitStatus={rawStatus}
-      statusPreference={statusView.preference}
-    />
   )
 }
 
@@ -617,128 +285,6 @@ async function customerDetailPage(
       onUnlinkProject={unlinkProject}
       onCreateEngagement={create}
       contactAccessPanel={contactAccessPanel}
-    />
-  )
-}
-
-async function engagementsListPage(props: HostedPageProps): Promise<ReactNode> {
-  const q = firstParam(props.searchParams, 'q')?.trim() || undefined
-  const rawStatus = firstParam(props.searchParams, 'status')?.trim()
-  const statusView = await resolveListView(
-    'engagements.status',
-    rawStatus,
-    ENGAGEMENT_STATUS_VIEWS,
-    'active'
-  )
-  const status =
-    statusView.value === 'all'
-      ? undefined
-      : parseEnum(ENGAGEMENT_STATUSES, statusView.value)
-  const type = parseEnum(
-    ENGAGEMENT_TYPES,
-    firstParam(props.searchParams, 'type')?.trim()
-  )
-  const billingCustomerId =
-    firstParam(props.searchParams, 'billingCustomerId')?.trim() || undefined
-
-  const [engagementsRes, customersRes, projectOptions] = await Promise.all([
-    loadEngagements(props, {
-      ...(q ? { q } : {}),
-      ...(status ? { status } : {}),
-      ...(type ? { type } : {}),
-      ...(billingCustomerId ? { billingCustomerId } : {}),
-    }),
-    loadCustomers(props, { limit: 100 }),
-    loadProjectOptions(props),
-  ])
-
-  if (engagementsRes.status === 'error') {
-    return renderFailure(props, engagementsRes)
-  }
-  if (
-    customersRes.status === 'error' &&
-    isModuleDisabledCode(customersRes.code)
-  ) {
-    return renderFailure(props, customersRes)
-  }
-
-  const actionIds = idsFrom(props)
-  const returnHref = engagementsListHref()
-
-  async function create(formData: FormData) {
-    'use server'
-    return runPageAction(actionIds, returnHref, (ctx) =>
-      createEngagement(
-        ctx,
-        readCreateEngagementForm(
-          formData,
-          String(formData.get('billingCustomerId') ?? '')
-        )
-      )
-    )
-  }
-
-  return renderShell(
-    props,
-    <EngagementsListView
-      engagements={engagementsRes.data}
-      customers={customersRes.status === 'ok' ? customersRes.data : []}
-      projects={projectOptions}
-      defaultOwnerUserId={props.userId}
-      statusValue={statusView.value}
-      explicitStatus={rawStatus}
-      statusPreference={statusView.preference}
-      filters={{ q, type, billingCustomerId }}
-      onCreateEngagement={create}
-    />
-  )
-}
-
-async function renewalsPage(props: HostedPageProps): Promise<ReactNode> {
-  const kind = parseEnum(RENEWAL_KINDS, firstParam(props.searchParams, 'kind'))
-  const rawWithinDays = firstParam(props.searchParams, 'withinDays')?.trim()
-  const parsedDays = rawWithinDays ? Number(rawWithinDays) : NaN
-  const withinDays =
-    Number.isInteger(parsedDays) && parsedDays >= 1 && parsedDays <= 365
-      ? parsedDays
-      : 30
-  const rawIncludeExpired = firstParam(
-    props.searchParams,
-    'includeExpired'
-  )?.trim()
-  const includeExpired =
-    rawIncludeExpired !== undefined
-      ? rawIncludeExpired === 'true' ||
-        rawIncludeExpired === 'on' ||
-        rawIncludeExpired === '1'
-      : rawWithinDays !== undefined
-        ? false
-        : true
-
-  const loaded = await loadRenewals(props, {
-    ...(kind ? { kind } : {}),
-    withinDays,
-    includeExpired,
-  })
-  if (loaded.status !== 'ok') {
-    if (isModuleDisabledCode(loaded.code)) {
-      return renderFailure(props, loaded)
-    }
-    return renderShell(
-      props,
-      <>
-        <CustomersSubnav active="renewals" />
-        <LoadError message={loaded.message} />
-      </>
-    )
-  }
-
-  return renderShell(
-    props,
-    <WarrantyRenewalsView
-      renewals={loaded.data}
-      variant="org"
-      filters={{ kind, withinDays, includeExpired }}
     />
   )
 }
@@ -1161,7 +707,6 @@ async function engagementDetailPage(
           <WarrantyRenewalsView
             renewals={engagementRenewalsRes.data}
             engagement={engagementRes.data}
-            variant="engagement"
           />
         ) : (
           <LoadError message={engagementRenewalsRes.message} />
@@ -1173,99 +718,6 @@ async function engagementDetailPage(
         )}
       </div>
     </>
-  )
-}
-
-async function requestsInboxPage(props: HostedPageProps): Promise<ReactNode> {
-  const disposition = parseEnum(
-    CLIENT_REQUEST_DISPOSITIONS,
-    firstParam(props.searchParams, 'disposition')
-  )
-  const classification = parseEnum(
-    CLIENT_REQUEST_CLASSIFICATIONS,
-    firstParam(props.searchParams, 'classification')
-  )
-  const engagementId =
-    firstParam(props.searchParams, 'engagementId')?.trim() || undefined
-  const billingCustomerId =
-    firstParam(props.searchParams, 'billingCustomerId')?.trim() || undefined
-
-  const [requestsRes, customersRes, engagementsRes, projectOptions] =
-    await Promise.all([
-      loadRequests(props, {
-        ...(disposition ? { disposition } : {}),
-        ...(classification ? { classification } : {}),
-        ...(engagementId ? { engagementId } : {}),
-        ...(billingCustomerId ? { billingCustomerId } : {}),
-      }),
-      loadCustomers(props),
-      loadEngagements(props),
-      loadProjectOptions(props),
-    ])
-
-  if (requestsRes.status === 'error') {
-    return renderFailure(props, requestsRes)
-  }
-  if (
-    customersRes.status === 'error' &&
-    isModuleDisabledCode(customersRes.code)
-  ) {
-    return renderFailure(props, customersRes)
-  }
-  if (
-    engagementsRes.status === 'error' &&
-    isModuleDisabledCode(engagementsRes.code)
-  ) {
-    return renderFailure(props, engagementsRes)
-  }
-
-  const actionIds = idsFrom(props)
-  const returnHref = requestsInboxHref()
-
-  async function createDirectAction(formData: FormData) {
-    'use server'
-    return runPageAction(actionIds, returnHref, (ctx) =>
-      createDirectClientRequest(ctx, {
-        billingCustomerId: String(formData.get('billingCustomerId') ?? ''),
-        subject: String(formData.get('subject') ?? ''),
-        body: String(formData.get('body') ?? ''),
-        requesterContactId: formText(formData, 'requesterContactId'),
-        engagementId: formText(formData, 'engagementId'),
-        projectId: formText(formData, 'projectId'),
-        classification: formText(formData, 'classification'),
-      })
-    )
-  }
-
-  async function intakeCrmAction(formData: FormData) {
-    'use server'
-    return runPageAction(actionIds, returnHref, (ctx) =>
-      intakeCrmClientRequest(ctx, {
-        crmRequestId: String(formData.get('crmRequestId') ?? ''),
-        billingCustomerId: formText(formData, 'billingCustomerId'),
-        engagementId: formText(formData, 'engagementId'),
-        projectId: formText(formData, 'projectId'),
-        classification: formText(formData, 'classification'),
-      })
-    )
-  }
-
-  return renderShell(
-    props,
-    <RequestsInboxView
-      requests={requestsRes.data}
-      customers={customersRes.status === 'ok' ? customersRes.data : []}
-      engagements={engagementsRes.status === 'ok' ? engagementsRes.data : []}
-      projects={projectOptions}
-      filters={{
-        ...(disposition ? { disposition } : {}),
-        ...(classification ? { classification } : {}),
-        ...(engagementId ? { engagementId } : {}),
-        ...(billingCustomerId ? { billingCustomerId } : {}),
-      }}
-      onCreateDirectRequest={createDirectAction}
-      onIntakeCrmRequest={intakeCrmAction}
-    />
   )
 }
 
@@ -1543,84 +995,6 @@ async function changeOrderDetailPage(
       onCreateQuote={createQuoteAction}
       onRequestApproval={requestApprovalAction}
       onPromoteToBaseline={promoteToBaselineAction}
-    />
-  )
-}
-
-async function approvalsCentrePage(props: HostedPageProps): Promise<ReactNode> {
-  const decision = parseEnum(
-    APPROVAL_DECISIONS,
-    firstParam(props.searchParams, 'decision')
-  )
-  const subjectType = parseEnum(
-    APPROVAL_SUBJECT_TYPES,
-    firstParam(props.searchParams, 'subjectType')
-  )
-  const kind = parseEnum(APPROVAL_KINDS, firstParam(props.searchParams, 'kind'))
-  const engagementId =
-    firstParam(props.searchParams, 'engagementId')?.trim() || undefined
-
-  const [approvalsRes, engagementsRes] = await Promise.all([
-    loadApprovals(props, {
-      ...(decision ? { decision } : {}),
-      ...(subjectType ? { subjectType } : {}),
-      ...(kind ? { kind } : {}),
-      ...(engagementId ? { engagementId } : {}),
-    }),
-    loadEngagements(props),
-  ])
-
-  if (approvalsRes.status === 'error') {
-    return renderFailure(props, approvalsRes)
-  }
-  if (
-    engagementsRes.status === 'error' &&
-    isModuleDisabledCode(engagementsRes.code)
-  ) {
-    return renderFailure(props, engagementsRes)
-  }
-
-  const actionIds = idsFrom(props)
-  const returnHref = approvalsCentreHref()
-
-  async function createApprovalAction(formData: FormData) {
-    'use server'
-    return runPageAction(actionIds, returnHref, (ctx) =>
-      requestApproval(ctx, {
-        subjectType: String(formData.get('subjectType') ?? ''),
-        subjectId: String(formData.get('subjectId') ?? ''),
-        kind: String(formData.get('kind') ?? ''),
-        approverContactId: formText(formData, 'approverContactId'),
-      })
-    )
-  }
-
-  async function decideApprovalAction(formData: FormData) {
-    'use server'
-    return runPageAction(actionIds, returnHref, (ctx) =>
-      decideApproval(ctx, String(formData.get('approvalId') ?? ''), {
-        decision: String(formData.get('decision') ?? ''),
-        method: String(formData.get('method') ?? ''),
-        exceptions: formText(formData, 'exceptions'),
-        evidenceFileId: formText(formData, 'evidenceFileId'),
-        approverContactId: formText(formData, 'approverContactId'),
-      })
-    )
-  }
-
-  return renderShell(
-    props,
-    <ApprovalsCentreView
-      approvals={approvalsRes.data}
-      engagements={engagementsRes.status === 'ok' ? engagementsRes.data : []}
-      filters={{
-        ...(decision ? { decision } : {}),
-        ...(subjectType ? { subjectType } : {}),
-        ...(kind ? { kind } : {}),
-        ...(engagementId ? { engagementId } : {}),
-      }}
-      onCreateApproval={createApprovalAction}
-      onDecideApproval={decideApprovalAction}
     />
   )
 }

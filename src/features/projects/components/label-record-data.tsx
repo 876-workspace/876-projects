@@ -10,7 +10,7 @@ import { createElement } from 'react'
 import { Pencil } from '@/components/ui/icons'
 import type { PageAction } from '@/design-system/adaptive/actions/types'
 import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
-import type { FilterQueryInput } from '@/components/patterns/filter-href'
+import type { SearchParamsInput } from '@/lib/search-params'
 import { loadRecordIssues } from '@/features/projects/issues/issue-list-data'
 import { RecordIssuesSection } from '@/features/projects/issues/record-issues'
 import { projects } from '@/lib/clients/projects'
@@ -22,7 +22,7 @@ type Mode =
       kind: 'detail'
       canEdit: boolean
       canDelete: boolean
-      searchParams: FilterQueryInput
+      searchParams: SearchParamsInput
     }
 
 export async function LabelRecordData({

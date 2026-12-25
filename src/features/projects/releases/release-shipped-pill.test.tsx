@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DocsChanges, DocsWhy } from '@876/projects/contracts'
 import { DocsWhyPanel } from '@/features/docs/components/docs-why-panel'
 import { DocsChangesView } from '@/features/docs/components/docs-changes'
-import { TriageInbox } from '@/features/triage/components/triage-inbox'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -16,7 +15,7 @@ afterEach(() => {
 })
 
 describe('ReleaseShippedPill and surface integrations', () => {
-  it('shows shipped pills on Docs Why, Docs Changes, and Triage when release status is supplied', () => {
+  it('shows shipped pills on Docs Why and Docs Changes when release status is supplied', () => {
     const whyData: DocsWhy = {
       object: 'projects.docs-why',
       decisions: [],
@@ -75,28 +74,10 @@ describe('ReleaseShippedPill and surface integrations', () => {
             run_1: { kind: 'shipped', unit: 'api', version: '0.3.0' },
           }}
         />
-        <TriageInbox
-          teamId="team_1"
-          teamName="Platform"
-          canEdit={false}
-          initialItems={[
-            {
-              issueId: 'iss_1',
-              identifier: 'PRJ-1',
-              title: 'Investigate timeout',
-              source: 'github',
-              enteredAt: 1700000000,
-            } as never,
-          ]}
-          shippedStateByIssueId={{
-            iss_1: { kind: 'waiting' },
-          }}
-        />
       </>
     )
 
     expect(screen.getAllByText('Shipped in api 0.3.0')).toHaveLength(2)
     expect(screen.getByText('Merged, not released')).toBeInTheDocument()
-    expect(screen.getByText('Waiting for release')).toBeInTheDocument()
   })
 })

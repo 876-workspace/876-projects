@@ -2,22 +2,51 @@ import { z, type ZodType } from 'zod'
 
 import { aiLifecycleSchema } from './ai-runtime.js'
 import { runStatusSchema } from './delivery-enums.js'
+import {
+  agreementListRowSchema,
+  approvalListRowSchema,
+  clientRequestListRowSchema,
+  customerDocumentListRowSchema,
+  customerListRowSchema,
+  engagementListRowSchema,
+  renewalListRowSchema,
+  type AgreementListRow,
+  type ApprovalListRow,
+  type ClientRequestListRow,
+  type CustomerDocumentListRow,
+  type CustomerListRow,
+  type EngagementListRow,
+  type RenewalListRow,
+} from './customer-list-rows.js'
 import { executionReportSummarySchema } from './delivery-provenance-types.js'
 import { goalDetailSchema } from './goal-details.js'
 import { initiativeRollupSchema, initiativeSchema } from './initiatives.js'
+import { webhookDeliverySchema } from './integration-schemas.js'
 import { planSummarySchema } from './plans.js'
 import { projectProgressSchema } from './project-progress.js'
 import { serializedTeamSchema } from './teams/contracts.js'
 import {
   aiCatalogSearchResultSchema,
+  automationRunSchema,
+  captureSchema,
+  customRecordSchema,
   cycleSchema,
   decisionInboxItemSchema,
+  issuePrioritySchema,
   labelSchema,
+  notificationSchema,
   projectSchema,
   releaseSchema,
   taskListSchema,
+  timeEntrySchema,
+  timesheetSchema,
+  timeTotalsSchema,
 } from './types.js'
 import { statusUpdateFeedSubjectSchema } from './types/status-update-feed.js'
+import {
+  moduleKeyOf,
+  type ModuleResourceKey,
+} from './views/resources/custom-modules.js'
 
 /*
  * The rows of the lists that run on views. Each is the record with the names
@@ -214,6 +243,94 @@ export const aiModelListRowSchema = aiCatalogSearchResultSchema
   })
 export type AiModelListRow = z.infer<typeof aiModelListRowSchema>
 
+const linkedIssue = z
+  .object({ id: z.string(), identifier: z.string(), title: z.string() })
+  .nullable()
+
+export const timeEntryListRowSchema = timeEntrySchema.extend({
+  projectName: name,
+  issue: linkedIssue,
+  goalName: name,
+  taskListName: name,
+})
+export type TimeEntryListRow = z.infer<typeof timeEntryListRowSchema>
+
+export const timesheetListRowSchema = timesheetSchema.extend({
+  totals: timeTotalsSchema,
+})
+export type TimesheetListRow = z.infer<typeof timesheetListRowSchema>
+
+export const triageListRowSchema = z.object({
+  /** The Issue; a triage entry has no ID of its own. */
+  id: z.string(),
+  identifier: z.string(),
+  title: z.string(),
+  priority: issuePrioritySchema,
+  source: z.string(),
+  team: z.object({ id: z.string(), key: z.string(), name: z.string() }),
+  projectName: name,
+  createdBy: name,
+  enteredAt: z.number(),
+})
+export type TriageListRow = z.infer<typeof triageListRowSchema>
+
+export const captureListRowSchema = captureSchema.extend({
+  projectName: name,
+  promotedIssue: linkedIssue,
+})
+export type CaptureListRow = z.infer<typeof captureListRowSchema>
+
+export const notificationListRowSchema = notificationSchema
+export type NotificationListRow = z.infer<typeof notificationListRowSchema>
+
+export const customRecordListRowSchema = customRecordSchema.extend({
+  projectName: name,
+})
+export type CustomRecordListRow = z.infer<typeof customRecordListRowSchema>
+
+/** A member, or an invitation that is still open. */
+export const userListRowSchema = z.object({
+  object: z.literal('projects.user'),
+  /** The membership, or the invitation. */
+  id: z.string(),
+  kind: z.enum(['member', 'invite']),
+  userId: z.string().nullable(),
+  firstName: z.string().nullable(),
+  lastName: z.string().nullable(),
+  email: z.string().nullable(),
+  avatar: z.string().nullable(),
+  position: z.string().nullable(),
+  role: z.string(),
+  status: z.enum(['active', 'invited', 'deactivated']),
+  /** What Projects knows of the person; null when it knows nothing. */
+  access: z
+    .object({
+      projectsAccess: z.boolean(),
+      memberType: z.enum(['member', 'guest', 'unknown']),
+      teams: z.array(
+        z.object({ id: z.string(), name: z.string(), role: z.string() })
+      ),
+      projects: z.array(
+        z.object({ id: z.string(), name: z.string(), role: z.string() })
+      ),
+    })
+    .nullable(),
+  expiresAt: z.number().nullable(),
+  inviteUrl: z.string().nullable(),
+  createdAt: z.number(),
+})
+export type UserListRow = z.infer<typeof userListRowSchema>
+
+export const webhookDeliveryListRowSchema = webhookDeliverySchema.extend({
+  eventType: z.string(),
+})
+export type WebhookDeliveryListRow = z.infer<
+  typeof webhookDeliveryListRowSchema
+>
+
+export const automationRunListRowSchema = automationRunSchema
+export type AutomationRunListRow = z.infer<typeof automationRunListRowSchema>
+
 /** The row each list returns, by resource key. */
 export type ListRows = {
   'projects.projects': ProjectListRow
@@ -232,10 +349,26 @@ export type ListRows = {
   'projects.reviews': ReviewListRow
   'projects.verification': VerificationListRow
   'projects.ai-models': AiModelListRow
+  'projects.customers': CustomerListRow
+  'projects.engagements': EngagementListRow
+  'projects.client-requests': ClientRequestListRow
+  'projects.approvals': ApprovalListRow
+  'projects.agreements': AgreementListRow
+  'projects.customer-documents': CustomerDocumentListRow
+  'projects.renewals': RenewalListRow
+  'projects.time-entries': TimeEntryListRow
+  'projects.timesheets': TimesheetListRow
+  'projects.triage': TriageListRow
+  'projects.captures': CaptureListRow
+  'projects.notifications': NotificationListRow
+  'projects.users': UserListRow
+  'projects.webhook-deliveries': WebhookDeliveryListRow
+  'projects.automation-runs': AutomationRunListRow
+  [resource: ModuleResourceKey]: CustomRecordListRow
 }
 
 export const LIST_ROW_SCHEMAS: {
-  [Key in keyof ListRows]: ZodType<ListRows[Key]>
+  [Key in Exclude<keyof ListRows, ModuleResourceKey>]: ZodType<ListRows[Key]>
 } = {
   'projects.projects': projectListRowSchema,
   'projects.goals': goalListRowSchema,
@@ -253,4 +386,27 @@ export const LIST_ROW_SCHEMAS: {
   'projects.reviews': reviewListRowSchema,
   'projects.verification': verificationListRowSchema,
   'projects.ai-models': aiModelListRowSchema,
+  'projects.customers': customerListRowSchema,
+  'projects.engagements': engagementListRowSchema,
+  'projects.client-requests': clientRequestListRowSchema,
+  'projects.approvals': approvalListRowSchema,
+  'projects.agreements': agreementListRowSchema,
+  'projects.customer-documents': customerDocumentListRowSchema,
+  'projects.renewals': renewalListRowSchema,
+  'projects.time-entries': timeEntryListRowSchema,
+  'projects.timesheets': timesheetListRowSchema,
+  'projects.triage': triageListRowSchema,
+  'projects.captures': captureListRowSchema,
+  'projects.notifications': notificationListRowSchema,
+  'projects.users': userListRowSchema,
+  'projects.webhook-deliveries': webhookDeliveryListRowSchema,
+  'projects.automation-runs': automationRunListRowSchema,
 }
+
+/** What one row of a list looks like; every custom module's rows look alike. */
+export const listRowSchema = <Key extends keyof ListRows>(
+  resource: Key
+): ZodType<ListRows[Key]> =>
+  (moduleKeyOf(resource) === null
+    ? LIST_ROW_SCHEMAS[resource as keyof typeof LIST_ROW_SCHEMAS]
+    : customRecordListRowSchema) as ZodType<ListRows[Key]>
