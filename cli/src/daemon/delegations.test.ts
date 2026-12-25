@@ -509,6 +509,30 @@ console.log('ran ' + args.join(' '))
     )
   }, 20_000)
 
+  it('ends the execution when the daemon’s start throws', async () => {
+    const fake = fakeApi([initial])
+    fake.launch.issueDelegationToken = async () => {
+      throw new Error('socket hang up')
+    }
+    const client = await startDaemon(fake)
+
+    await expect(
+      client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+    ).rejects.toThrow('socket hang up')
+
+    expect(fake.runtimeUpdates).toContainEqual({
+      id: 'exec_initial',
+      body: {
+        runtimeStatus: 'startup_failed',
+        endReason: 'startup-failed',
+        endDetail: 'socket hang up',
+      },
+    })
+  })
+
   it('records route suspension once and does not stop the retry when startup polling races with exit under slow I/O', async () => {
     await writeFile(
       join(work, 'fake-harness.js'),
@@ -539,10 +563,11 @@ if (process.env.TEST_QUOTA === '1') {
     expect(started).toMatchObject({ ok: true, route: 'fast·gpt-5.4' })
 
     const { event } = await nextEvent(client, 'exec_initial')
+    // It ended at once without a report, so it is a failed launch.
     expect(event).toMatchObject({
       executionId: 'exec_initial',
-      runtimeStatus: 'exited',
-      endReason: 'exited-without-report',
+      runtimeStatus: 'startup_failed',
+      endReason: 'startup-failed',
     })
     expect(fake.upserts).toHaveLength(1)
     expect(fake.created).toHaveLength(0)
@@ -551,8 +576,9 @@ if (process.env.TEST_QUOTA === '1') {
       delivered.some(
         (op) =>
           op.kind === 'runtime-update' &&
-          op.body.runtimeStatus === 'exited' &&
-          op.body.endClass === 'ok'
+          op.body.runtimeStatus === 'startup_failed' &&
+          // The retry was not stopped: it reached its own clean exit.
+          op.body.exitCode === 0
       )
     ).toBe(true)
     await waitFor(
@@ -2120,7 +2146,7 @@ if (process.env.TEST_QUOTA === '1') {
         )
         expect(fake.runtimeUpdates).not.toContainEqual({
           id: 'exec_initial',
-          body: expect.objectContaining({ endReason: 'crashed' }),
+          body: expect.objectContaining({ endReason: 'startup-failed' }),
         })
       } finally {
         await settleDelegation(engine, fake.api, 'exec_initial')
@@ -2169,7 +2195,7 @@ if (process.env.TEST_QUOTA === '1') {
       })
       expect(fake.runtimeUpdates).toContainEqual({
         id: 'exec_initial',
-        body: expect.objectContaining({ endReason: 'crashed' }),
+        body: expect.objectContaining({ endReason: 'startup-failed' }),
       })
     })
 

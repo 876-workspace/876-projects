@@ -3961,7 +3961,7 @@ export async function retrieveDelegationGrant(
   >
   execution: Pick<
     ExecutionRow,
-    'status' | 'parentExecutionId' | 'briefId'
+    'status' | 'parentExecutionId' | 'briefId' | 'role'
   > | null
   createdByUserId: string | null
 } | null> {
@@ -3973,6 +3973,7 @@ export async function retrieveDelegationGrant(
       executionStatus: string | null
       parentExecutionId: string | null
       executionBriefId: string | null
+      executionRole: string | null
       createdByUserId: string | null
     }[]
   >(Prisma.sql`
@@ -3988,6 +3989,7 @@ export async function retrieveDelegationGrant(
       e.status AS "executionStatus",
       e.parent_execution_id AS "parentExecutionId",
       e.brief_id AS "executionBriefId",
+      e.role AS "executionRole",
       r.created_by_user_id AS "createdByUserId"
     FROM projects_delegation_tokens t
     LEFT JOIN projects_executions e
@@ -4010,6 +4012,7 @@ export async function retrieveDelegationGrant(
             status: row.executionStatus,
             parentExecutionId: row.parentExecutionId,
             briefId: row.executionBriefId,
+            role: row.executionRole ?? '',
           },
     createdByUserId: row.createdByUserId,
   }

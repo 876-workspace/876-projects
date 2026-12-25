@@ -142,6 +142,20 @@ export const ROLE_CAPABILITIES: Record<
   reader: READER_CAPABILITIES,
 }
 
+/**
+ * What a launch holds for what it is, before any grant: the orchestrator set,
+ * or the worker set, plus publishing for a documenter. Only a capability
+ * outside this set widens a worker's reach to other projects.
+ */
+export function defaultCapabilities(
+  authority: 'orchestrator' | 'worker',
+  executionRole?: string | null
+): readonly AgentCapability[] {
+  if (authority === 'worker' && executionRole === 'documenter')
+    return [...WORKER_CAPABILITIES, 'documentation.manage']
+  return ROLE_CAPABILITIES[authority]
+}
+
 export type ExecutionFunctionRole = (typeof EXECUTION_ROLES)[number]
 
 /**

@@ -244,6 +244,8 @@ export interface AgentSessionReport {
   title: string
   summary?: string | null
   submittedAt: string // ISO
+  /** 876 wrote it for a worker that filed none. */
+  synthetic?: boolean
 }
 
 /** End reasons that mean the harness never got going. */
@@ -448,6 +450,8 @@ export function unfinishedChildren(session: AgentSession): AgentSession[] {
     ])
   )
   for (const child of session.children ?? []) {
+    // A launch that never got going left no work behind.
+    if (child.launchFailed) continue
     const previous = latest.get(child.issueId)
     if (
       !previous ||

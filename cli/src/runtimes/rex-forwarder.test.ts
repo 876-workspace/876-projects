@@ -85,6 +85,8 @@ async function setup(label = 'agex_example') {
     now: () => 1_800_000_000_123,
     bootTimeMs: vi.fn(async () => 1_799_999_000_000),
     stateFile: join(dir, 'state.json'),
+    // The fake clock never moves; the short-life rule has its own test.
+    failedLaunchMs: 0,
     log: vi.fn(),
     onTerminal: vi.fn(async (_executionId: string, _terminal: RexTerminal) => {}),
     admission: undefined as RuntimeAdmissionTracker | undefined,
@@ -179,6 +181,40 @@ describe('Rex forwarder', () => {
       'stopped leftover processes for agex_example: node (pid 900)'
     )
   })
+
+  it.each([
+    [
+      'without a report',
+      [],
+      {
+        runtimeStatus: 'startup_failed',
+        endReason: 'startup-failed',
+        endDetail: 'Not signed in.',
+        exitCode: 1,
+      },
+    ],
+    [
+      'after filing its report',
+      [{ kind: 'implementation', status: 'final' }],
+      { runtimeStatus: 'exited', exitCode: 1 },
+    ],
+  ])(
+    'records a recipe block that ended at once %s',
+    async (_case, reports, body) => {
+      const s = await setup()
+      s.client.terminalOutput.mockImplementation(async function* () {
+        yield { bytes: Buffer.from('Not signed in.\n'), exitCode: 1 }
+      })
+      const forwarder = new RexForwarder({
+        ...s.options,
+        failedLaunchMs: undefined,
+        api: { reports: async () => reports } as never,
+      })
+      await forwarder.recordLaunch(ref, 'agex_example', 123)
+      await forwarder.event({ type: 'exit', ref, exit: { exit_code: 1 } })
+      expect((await s.queued())[1].body).toMatchObject(body)
+    }
+  )
 
   it('omits leftoverProcesses when nothing was left', async () => {
     const s = await setup()

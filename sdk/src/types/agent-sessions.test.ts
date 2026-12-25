@@ -254,6 +254,21 @@ describe('unfinishedChildren', () => {
     ).toEqual(['c', 'd'])
   })
 
+  it('leaves out refused launches and keeps the attempt before one', () => {
+    const refused = (id: string, issueId: string) => ({
+      ...child(id, issueId, '2026-01-02', 'failed'),
+      launchFailed: true,
+    })
+    const children = [
+      child('a', 'one', '2026-01-01', 'partial'),
+      refused('b', 'one'),
+      refused('c', 'two'),
+    ]
+    expect(
+      unfinishedChildren({ children } as AgentSession).map((item) => item.id)
+    ).toEqual(['a'])
+  })
+
   it('supports runtimeSummary alongside existing binding metadata on AgentSession', () => {
     const runtimeSummary: AgentSessionRuntime = {
       source: 'stream',

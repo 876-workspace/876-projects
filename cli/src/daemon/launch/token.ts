@@ -13,7 +13,12 @@ export function delegationTtlSeconds(maxRuntimeMs: number | undefined): number {
 export type LaunchToken =
   | {
       ok: true
-      token: { id: string; token: string; expiresAt: string | number }
+      token: {
+        id: string
+        token: string
+        expiresAt: string | number
+        extraCapabilities?: string[]
+      }
       /** Stops keeping a nested launch's token alive. */
       stopRefresh: () => Promise<void>
     }

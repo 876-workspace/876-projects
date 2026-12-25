@@ -172,7 +172,7 @@ describe('delegation tokens', () => {
     expect(result.error).toBeNull()
     expect(repository.createDelegationToken).toHaveBeenCalledWith(
       expect.objectContaining({
-        capabilities: null,
+        capabilities: [...ROLE_CAPABILITIES.worker, 'documentation.manage'],
         scopeRole: 'worker',
       })
     )
@@ -469,6 +469,10 @@ describe('delegation tokens', () => {
         ? executionRow({ id })
         : executionRow({ assignedIssueId: 'iss_other' })
     )
+    vi.mocked(retrieveIssue).mockResolvedValue({
+      data: { id: 'iss_other', projectId: 'prj_1', identifier: 'PRJ-2' },
+      error: null,
+    } as never)
     repository.listLiveDelegationTokensByExecution.mockResolvedValue([
       tokenRow({ issueIds: ['iss_1'] }),
     ])

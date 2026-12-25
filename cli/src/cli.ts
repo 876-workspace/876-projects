@@ -10,12 +10,17 @@ import { withPhaseDeadline } from './daemon/phase-deadline.js'
 import type { PreparedLaunchRecipe } from './daemon/launch-recipe.js'
 import type { LaunchRexRecipeResult } from './daemon/rex-recipe-launcher.js'
 import {
+  checkLaunch,
+  CONFIRM_TIMEOUT_USAGE,
   confirmLaunch,
   DEFAULT_CONFIRM_TIMEOUT_MS,
+  markLaunchFailed,
+  parseConfirmTimeout,
+  unconfirmedWarning,
   type LaunchConfirmation,
 } from './daemon/launch-confirmation.js'
+import { commandUsage, helpRequested } from './help.js'
 import { busyAccountWarning } from './daemon/account-launch-feedback.js'
-import { parseWaitDurationMs } from './daemon/wait-health.js'
 import { inspectMcpBuildCurrency } from './api-version.js'
 import { findStaleMcpServers, formatStaleMcpServers } from './mcp-processes.js'
 import { agentToolsBuildCommand } from './build-currency.js'
@@ -142,7 +147,7 @@ import {
   plansReconcileCommand,
 } from './plans.js'
 import { commandFleet } from './daemon/fleet-command.js'
-import { commandHeavy } from './heavy.js'
+import { commandHeavy, HEAVY_USAGE } from './heavy.js'
 import { commandRelease } from './release.js'
 import { commandDeploy } from './deploy.js'
 import {
@@ -534,10 +539,7 @@ function usage(out: CliOutput): number {
   out.log(
     '       eight76 daemon <run|start|stop|restart|status|install|uninstall>'
   )
-  out.log(
-    '       eight76 heavy [--class check|test|build|deploy|migrate] [--memory <size>] [--key <key>] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…'
-  )
-  out.log('       eight76 heavy queue [--json]')
+  for (const line of HEAVY_USAGE) out.log(line)
   out.log(
     '       eight76 wait <executionId> | --any | --issue <key> | --fleet [--on claim|execution|account|machine] [--timeout <ms>] [--inactivity-timeout <ms>] [--json]'
   )
@@ -563,6 +565,7 @@ function usage(out: CliOutput): number {
     '       eight76 t3 connect --url <environment url> --pairing-code <code>'
   )
   out.log(`       ${DELEGATE_USAGE}`)
+  for (const line of MORE_USAGE) out.log(line)
   out.log(
     '       eight76 run --name <name> [--model <m>] [--effort <e>] [--harness <h>] [--account <a>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
   )
@@ -672,7 +675,21 @@ function flagValue(args: string[], flag: string): string | undefined {
 }
 
 const DELEGATE_USAGE =
-  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--runtime rex|t3] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access standard|trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--usage] [--json]'
+  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--runtime rex|t3] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access standard|trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--no-confirm] [--wait [--timeout <ms>]] [--install] [--usage] [--json]'
+
+/** Commands `usage` describes nowhere else. */
+const MORE_USAGE = [
+  '       eight76 setup [--dry-run] [--yes|-y | --harness <id> ...] [--local [--repo <path>]]',
+  '       eight76 doctor [--json]',
+  '       eight76 hook <event> [--harness <id>]',
+  '       eight76 recipe --brief <id> [--harness <name>] [--model <model>] [--account <name>] [--cwd <dir>] [--after <id>] [--runtime rex|t3]',
+  '       eight76 handoff <create|list|show|key|revoke|close>',
+  '       eight76 executions show <executionId> [--json]',
+  '       eight76 models [--harness <h>] [--refresh] [--json]',
+  '       eight76 usage [snapshot [--local|--refresh] [--json]] | check|classify|show --harness <h> --account <a> --model <m>',
+  '       eight76 resume <executionId> [--print]',
+  '       eight76 fleet status [--local] [--json]',
+]
 
 const REMOTE_DISPATCH_WAIT_MS = 15_000
 const REMOTE_POLL_DELAYS_MS = [25, 100, 250] as const
@@ -771,6 +788,7 @@ function parseDelegateArgs(
   let timeoutMs = 600000
   let inactivityRaw: string | undefined
   let confirmTimeoutMs = DEFAULT_CONFIRM_TIMEOUT_MS
+  let noConfirm = false
   let install = false
   let withUsage = false
   let dryRun = false
@@ -966,12 +984,8 @@ function parseDelegateArgs(
         break
       }
       case '--confirm-timeout': {
-        const value = takeValue(i)
-        const parsed = value ? parseWaitDurationMs(value) : null
-        if (!value || parsed === null)
-          return fail(
-            '--confirm-timeout needs a duration such as 30s or 2m, or 0 to turn the check off.'
-          )
+        const parsed = parseConfirmTimeout(takeValue(i))
+        if (parsed === null) return fail(CONFIRM_TIMEOUT_USAGE)
         confirmTimeoutMs = parsed
         i++
         break
@@ -1002,6 +1016,9 @@ function parseDelegateArgs(
         i++
         break
       }
+      case '--no-confirm':
+        noConfirm = true
+        break
       case '--allow-open-decisions':
         allowOpenDecisions = true
         break
@@ -1064,7 +1081,7 @@ function parseDelegateArgs(
       maxWaitMs,
       timeoutMs,
       inactivityRaw,
-      confirmTimeoutMs,
+      confirmTimeoutMs: noConfirm ? 0 : confirmTimeoutMs,
       install,
       usage: withUsage,
       json,
@@ -1323,6 +1340,8 @@ async function commandRecipeInner(
     )
     return 0
   }
+  // Ends the execution once one exists, whatever refuses the launch after it.
+  let endRefused: ((detail: string) => Promise<void>) | null = null
   try {
     if (options.access === 'standard')
       throw new DelegationRejectedError(
@@ -1421,6 +1440,8 @@ async function commandRecipeInner(
       )
         ? new DelegationRejectedError('unauthorized', created.error.message)
         : new Error(created.error.message)
+    endRefused = (detail) =>
+      markLaunchFailed(api, created.data.executionId, null, detail)
     const recipe = await buildLaunchRecipe({
       api,
       executionId: created.data.executionId,
@@ -1481,6 +1502,32 @@ async function commandRecipeInner(
           envFile: recipe.envFile,
           after: recipe.after,
         })
+        const check = await checkLaunch({
+          api,
+          executionId: recipe.executionId,
+          local: true,
+          timeoutMs: options.confirmTimeoutMs,
+        })
+        if (check.status === 'failed') {
+          out.log(
+            JSON.stringify(
+              {
+                ok: false,
+                executionId: recipe.executionId,
+                state: 'refused',
+                error: check.reason,
+              },
+              null,
+              2
+            )
+          )
+          emitCliError(out, check.reason)
+          return 1
+        }
+        if (check.status === 'unconfirmed')
+          recipe.warnings.push(
+            unconfirmedWarning(recipe.executionId, check.waitedMs)
+          )
         out.log(
           JSON.stringify(
             delegateLaunchResult(recipe, started, options.usage),
@@ -1498,6 +1545,7 @@ async function commandRecipeInner(
       }
     }
   } catch (error) {
+    await endRefused?.(error instanceof Error ? error.message : String(error))
     const { RexLaunchError } = await import('./runtimes/rex-runner.js')
     const { LaunchRecipeError } = await import('./daemon/launch-recipe.js')
     if (error instanceof RexLaunchError)
@@ -2788,6 +2836,9 @@ async function commandDelegateInner(
       remoteDaemonHolds.length > 0
         ? `${remoteDaemonHolds.map((hold) => hold.line).join('\n')}\n${queuedLine}`
         : queuedLine
+  } else if (confirmation.status === 'finished') {
+    status = 'running'
+    baseSummary = `Worker ${created.executionId} already ran and filed its report. ${waitHint}`
   } else if (confirmation.status === 'running') {
     status = 'running'
     baseSummary = `Running ${route} on ${confirmation.machine ?? targetMachine.label}, execution ${created.executionId}. ${waitHint}`
@@ -2879,6 +2930,16 @@ export async function runCli(
     const { name, version, commit } = agentRuntimeProvenance()
     out.log(`${name}@${version} (commit ${commit})`)
     return 0
+  }
+  // Answered here for every command, before it needs credentials or a daemon.
+  if (helpRequested(argv)) {
+    const lines: string[] = []
+    usage({ log: (line) => lines.push(line) })
+    const help = commandUsage(argv, lines)
+    if (help) {
+      for (const line of help) out.log(line)
+      return 0
+    }
   }
   const sync = (parentOverride?: { id: string; executionId: string }) =>
     syncOfflineExecutions(

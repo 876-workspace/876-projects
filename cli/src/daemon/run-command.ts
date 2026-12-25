@@ -47,6 +47,16 @@ import {
 import { resolveCallingExecutionId } from './commands.js'
 import { resolveDelegationApi, type DelegationApi } from './delegations.js'
 import { resolveLaunchCapabilities } from './launch/access.js'
+import {
+  checkLaunch,
+  CONFIRM_TIMEOUT_USAGE,
+  DEFAULT_CONFIRM_TIMEOUT_MS,
+  markLaunchFailed,
+  parseConfirmTimeout,
+  rightsLine,
+  unconfirmedWarning,
+  type ConfirmClock,
+} from './launch-confirmation.js'
 import { buildWorkerPreamble } from './launch/worker-prompt.js'
 import { daemonEntryOf } from './hook.js'
 import { machineId } from './machine.js'
@@ -81,7 +91,7 @@ import { prepareIsolatedWorktree } from './worktree.js'
 const execFileAsync = promisify(execFile)
 
 export const RUN_USAGE =
-  'Usage: eight76 run --name <name> [--model <m>] [--effort <e>] [--access standard|trusted] [--harness <h>] [--account <a>] [--profile <name>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
+  'Usage: eight76 run --name <name> [--model <m>] [--effort <e>] [--access standard|trusted] [--harness <h>] [--account <a>] [--profile <name>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--no-confirm] [--confirm-timeout <duration>] [--json] -- [prompt args]'
 
 export type RunArgs = {
   profile?: string
@@ -106,6 +116,8 @@ export type RunArgs = {
   maxRuntimeMs?: number
   attach: boolean
   json: boolean
+  /** How long to wait for the start check; 0 (`--no-confirm`) skips it. */
+  confirmTimeoutMs: number
   prompt: string
   /** Launch warnings added while resolving the parent; shown in text and --json output. */
   warnings?: string[]
@@ -141,6 +153,7 @@ const VALUE_FLAGS = [
   '--report',
   '--parent',
   '--max-runtime',
+  '--confirm-timeout',
 ] as const
 
 /** Parses `run` arguments; returns the message to print when they are unusable. */
@@ -165,7 +178,8 @@ export function parseRunArgs(
       flag === '--attach' ||
       flag === '--allow-open-decisions' ||
       flag === '--join' ||
-      flag === '--worktree'
+      flag === '--worktree' ||
+      flag === '--no-confirm'
     )
       continue
     if ((VALUE_FLAGS as readonly string[]).includes(flag)) {
@@ -187,6 +201,13 @@ export function parseRunArgs(
   const maxRuntime = values['--max-runtime']
   if (maxRuntime && !/^\d+$/.test(maxRuntime))
     return { error: '--max-runtime takes milliseconds.' }
+  const confirmTimeout = values['--confirm-timeout']
+  const confirmTimeoutMs = flags.includes('--no-confirm')
+    ? 0
+    : confirmTimeout === undefined
+      ? DEFAULT_CONFIRM_TIMEOUT_MS
+      : parseConfirmTimeout(confirmTimeout)
+  if (confirmTimeoutMs === null) return { error: CONFIRM_TIMEOUT_USAGE }
   if (
     values['--access'] !== undefined &&
     values['--access'] !== 'standard' &&
@@ -231,6 +252,7 @@ export function parseRunArgs(
     ...(maxRuntime ? { maxRuntimeMs: Number(maxRuntime) } : {}),
     attach,
     json,
+    confirmTimeoutMs,
     prompt,
   }
 }
@@ -261,6 +283,8 @@ export type RunDeps = {
     route: InstallRoute,
     routeName: string
   ) => Promise<{ ok: boolean; message?: string }>
+  /** The clock of the start check. */
+  confirm?: ConfirmClock
 }
 
 export type InteractiveCommandInput = {
@@ -577,23 +601,6 @@ async function killTmuxSession(name: string): Promise<void> {
   )
 }
 
-async function markAttachFailed(
-  api: DelegationApi,
-  executionId: string,
-  parentExecutionId: string,
-  detail: string
-): Promise<void> {
-  await api.projects?.delivery?.delegation
-    ?.runtimeUpdate?.(api.organizationId, executionId, {
-      parentExecutionId,
-      status: 'failed',
-      runtimeStatus: 'startup_failed',
-      endReason: 'crashed',
-      endDetail: detail.slice(0, 300),
-    })
-    .catch(() => undefined)
-}
-
 async function cleanupAttachedStart(
   sessionName: string,
   api: DelegationApi,
@@ -607,7 +614,27 @@ async function cleanupAttachedStart(
   } else if (!deps.startTmux) {
     await killTmuxSession(sessionName)
   }
-  await markAttachFailed(api, executionId, parentExecutionId, detail)
+  await markLaunchFailed(api, executionId, parentExecutionId, detail)
+}
+
+/** Prints a launch whose worker ended before it got going. */
+function logRefused(
+  out: { log(message: string): void },
+  args: RunArgs,
+  executionId: string,
+  reason: string
+): number {
+  out.log(
+    args.json
+      ? JSON.stringify({
+          ok: false,
+          executionId,
+          state: 'refused',
+          error: reason,
+        })
+      : `${args.name}: ${executionId} did not start: ${reason}`
+  )
+  return 1
 }
 
 function logError(
@@ -631,6 +658,8 @@ async function runDelegated(
   env: HostEnvironment,
   out: { log(message: string): void },
   args: RunArgs,
+  api: DelegationApi,
+  parentExecutionId: string,
   created: Partial<DelegationStatus> & { executionId: string },
   client: Pick<DaemonClient, 'call'>,
   deps: RunDeps,
@@ -653,15 +682,37 @@ async function runDelegated(
       DELEGATION_START_TIMEOUT_MS
     )
   } catch (error) {
-    out.log(
-      `Could not start ${args.name}: ${error instanceof Error ? error.message : String(error)}`
-    )
+    const message = `Could not start ${args.name}: ${error instanceof Error ? error.message : String(error)}`
+    // A request that timed out may still be launching: stop it before saying no.
+    await client
+      .call('cancel', { executionId, reason: message })
+      .catch(() => undefined)
+    await markLaunchFailed(api, executionId, parentExecutionId, message)
+    logError(out, args.json, executionId, message)
     return 1
   }
   if (!started.ok) {
+    await markLaunchFailed(api, executionId, parentExecutionId, started.error)
     logError(out, args.json, executionId, started.error)
     return 1
   }
+  const check =
+    started.state === 'queued'
+      ? ({ status: 'skipped' } as const)
+      : await checkLaunch({
+          api,
+          executionId,
+          local: true,
+          timeoutMs: args.confirmTimeoutMs,
+          clock: deps.confirm,
+        })
+  if (check.status === 'failed')
+    return logRefused(out, args, executionId, check.reason)
+  if (check.status === 'unconfirmed')
+    args.warnings = [
+      ...(args.warnings ?? []),
+      unconfirmedWarning(executionId, check.waitedMs),
+    ]
   const harness = await resolveRunHarness(env, args, created, started)
   const tap = resolveTapProvenance(harness, false)
   if (args.json) {
@@ -680,11 +731,9 @@ async function runDelegated(
     )
     return 0
   }
-  if (started.warnings?.length) {
-    for (const warning of started.warnings) {
-      out.log(warning)
-    }
-  }
+  for (const warning of started.warnings ?? []) out.log(warning)
+  if (check.status === 'unconfirmed')
+    out.log(unconfirmedWarning(executionId, check.waitedMs))
   out.log(
     `${args.name}: ${started.state === 'running' ? 'started' : 'queued'} as ${executionId} on route ${started.route}${startedRoute(started)}. You will get a notice when it ends${args.report ? ' and when its report is ready' : ''}.`
   )
@@ -727,14 +776,19 @@ async function runAttached(
       })
       if (issued.error || !issued.data) {
         const message = `Could not issue delegation token for ${args.name}: ${issued.error || 'unknown error'}`
-        await markAttachFailed(api, executionId, parentExecutionId, message)
+        await markLaunchFailed(api, executionId, parentExecutionId, message)
         logError(out, args.json, executionId, message)
         return 1
       }
       token = issued.data.token
+      const rights = rightsLine(issued.data.extraCapabilities)
+      if (rights) {
+        args.warnings = [...(args.warnings ?? []), rights]
+        if (!args.json) out.log(rights)
+      }
     } catch (error) {
       const message = `Could not issue delegation token for ${args.name}: ${error instanceof Error ? error.message : String(error)}`
-      await markAttachFailed(api, executionId, parentExecutionId, message)
+      await markLaunchFailed(api, executionId, parentExecutionId, message)
       logError(out, args.json, executionId, message)
       return 1
     }
@@ -752,7 +806,7 @@ async function runAttached(
       effectiveCwd = prepared.cwd
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      await markAttachFailed(api, executionId, parentExecutionId, message)
+      await markLaunchFailed(api, executionId, parentExecutionId, message)
       logError(out, args.json, executionId, message)
       return 1
     }
@@ -779,7 +833,7 @@ async function runAttached(
   }
   const childEnv = buildChildEnv(process.env, injection, target.route.env ?? {})
   if (childEnv.error) {
-    await markAttachFailed(api, executionId, parentExecutionId, childEnv.error)
+    await markLaunchFailed(api, executionId, parentExecutionId, childEnv.error)
     logError(out, args.json, executionId, childEnv.error)
     return 1
   }
@@ -845,7 +899,7 @@ async function runAttached(
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    await markAttachFailed(api, executionId, parentExecutionId, message)
+    await markLaunchFailed(api, executionId, parentExecutionId, message)
     logError(out, args.json, executionId, message)
     return 1
   }
@@ -927,6 +981,16 @@ async function runAttached(
     logError(out, args.json, executionId, message)
     return 1
   }
+
+  const check = await checkLaunch({
+    api,
+    executionId,
+    local: true,
+    timeoutMs: args.confirmTimeoutMs,
+    clock: deps.confirm,
+  })
+  if (check.status === 'failed')
+    return logRefused(out, args, executionId, check.reason)
 
   if (args.json) {
     out.log(
@@ -1355,43 +1419,57 @@ export async function commandRun(
     )
     return 1
   }
-  const client = deps.client
-    ? await deps.client()
-    : await ensureDaemon({
-        homeDir: env.homeDir,
-        daemonEntry: daemonEntryOf(process.argv[1] ?? ''),
-        env: process.env,
-        startTimeoutMs: 3000,
-      })
-  if (!client) {
-    out.log(
-      `No local daemon is running (${daemonPaths(env.homeDir).socket}); nothing was started. Run eight76 daemon start.`
-    )
-    return 1
-  }
-  if (attachTarget) {
-    return runAttached(
+  const executionId = created.data.executionId
+  const parent = parentExecutionId
+  try {
+    const client = deps.client
+      ? await deps.client()
+      : await ensureDaemon({
+          homeDir: env.homeDir,
+          daemonEntry: daemonEntryOf(process.argv[1] ?? ''),
+          env: process.env,
+          startTimeoutMs: 3000,
+        })
+    if (!client) {
+      const message = `No local daemon is running (${daemonPaths(env.homeDir).socket}); nothing was started. Run eight76 daemon start.`
+      await markLaunchFailed(api, executionId, parent, message)
+      out.log(message)
+      return 1
+    }
+    if (attachTarget) {
+      return await runAttached(
+        env,
+        out,
+        args,
+        api,
+        parent,
+        attachTarget,
+        created.data,
+        client,
+        deps,
+        authority.capabilities
+      )
+    }
+    return await runDelegated(
       env,
       out,
       args,
       api,
-      parentExecutionId,
-      attachTarget,
+      parent,
       created.data,
       client,
       deps,
       authority.capabilities
     )
+  } catch (error) {
+    await markLaunchFailed(
+      api,
+      executionId,
+      parent,
+      error instanceof Error ? error.message : String(error)
+    )
+    throw error
   }
-  return runDelegated(
-    env,
-    out,
-    args,
-    created.data,
-    client,
-    deps,
-    authority.capabilities
-  )
 }
 
 /** Where a delegate launch found its parent session. */

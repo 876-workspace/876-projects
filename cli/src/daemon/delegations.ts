@@ -110,6 +110,7 @@ import {
 } from './usage-preflight.js'
 import { accessWarnings, resolveLaunchAccess } from './launch/access.js'
 import { issueLaunchToken } from './launch/token.js'
+import { rightsLine } from './launch-confirmation.js'
 import {
   endReasonFor,
   rejectReasonForRexError,
@@ -391,10 +392,13 @@ export async function startDelegation(
       endClass === 'quota' || endClass === 'auth'
         ? result.error.slice(0, 900)
         : result.error.slice(0, 300)
+    // No process ever ran: a startup reason keeps it a failed launch, not
+    // unfinished work under its launcher.
+    const recorded = endReason === 'crashed' ? 'startup-failed' : endReason
     const classification: ExitClassification = {
       outcome: 'failed',
       runtimeStatus: 'startup_failed',
-      endReason,
+      endReason: recorded,
       endDetail,
       endClass,
       quota:
@@ -407,7 +411,7 @@ export async function startDelegation(
       executionId,
       {
         runtimeStatus: 'startup_failed',
-        endReason,
+        endReason: recorded,
         endDetail,
         endClass,
         quotaResetAt: null,
@@ -835,6 +839,9 @@ export async function startDelegation(
       'crashed'
     )
   const { token, stopRefresh } = issued
+
+  const rights = rightsLine(token.extraCapabilities)
+  if (rights) warnings.push(rights)
 
   const access =
     route.access === 'standard' ? 'standard' : headlessAccessFor(route.harness)

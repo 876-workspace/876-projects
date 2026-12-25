@@ -197,14 +197,16 @@ describe('delivery.managed-delegation-service', () => {
       )
     })
 
-    it('titles a task from its Issue, else a cleaned short sentence', () => {
+    it('titles a task from a cleaned short sentence, else its Issue', () => {
       const task =
         'Fix PROJ-193 (read it with projects_read resource issue ref PROJ-193). Then test.'
       expect(issueRefInTask(task)).toBe('PROJ-193')
       expect(deriveTaskBriefTitle(task, 'Live view shows the harness')).toBe(
+        'Fix PROJ-193'
+      )
+      expect(deriveTaskBriefTitle(' ', 'Live view shows the harness')).toBe(
         'Live view shows the harness'
       )
-      expect(deriveTaskBriefTitle(task, null)).toBe('Fix PROJ-193')
       expect(deriveTaskBriefTitle('   ')).toBe('Delegated task')
     })
 
@@ -1136,7 +1138,7 @@ describe('delivery.managed-delegation-service', () => {
     })
 
     it.each([
-      ['Fix fleet board attribution.', 'Fleet board attribution'],
+      ['Fix fleet board attribution.', 'Fix fleet board attribution'],
       [
         'Do the Brief at /workspace/briefs/observer-binding.md',
         'Brief: Observer binding',
