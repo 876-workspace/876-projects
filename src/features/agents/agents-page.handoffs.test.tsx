@@ -8,7 +8,11 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { AgentSession, WorkHandoff } from '@876/projects/contracts'
+import type {
+  AgentSession,
+  OutsidePullRequest,
+  WorkHandoff,
+} from '@876/projects/contracts'
 import { AgentsPage } from './agents-page'
 import { handoff, NOW } from './handoffs/handoff-fixture'
 import { toPresenceExecution } from './presence/adapter'
@@ -228,4 +232,82 @@ it("never shows a cloud agent's own session as live", () => {
     NOW
   )
   expect(harnessName).toBe('Claude Duet')
+})
+
+const outsidePull = (
+  extra: Partial<OutsidePullRequest> = {}
+): OutsidePullRequest => ({
+  object: 'projects.outside-pull-request',
+  title: 'Fix search',
+  url: 'https://github.com/example/repository/pull/453',
+  repository: 'example/repository',
+  number: 453,
+  agent: 'grok-bot',
+  agentName: 'Grok Bot',
+  model: null,
+  agentSource: 'mark',
+  issueKeys: ['APP-9'],
+  draft: false,
+  checksState: 'PASSING',
+  reviewState: 'NONE',
+  openedAt: NOW - 600,
+  lastActivityAt: NOW - 120,
+  handoffId: null,
+  handoffPosition: null,
+  ...extra,
+})
+
+function showOutside(
+  pullRequests: OutsidePullRequest[],
+  handoffs: WorkHandoff[] = []
+) {
+  answers.sessions.body = { data: { sessions: [] } }
+  return render(
+    <AgentsPage
+      initialSessions={[]}
+      generatedAt={NOW}
+      viewer={{ id: 'user_me' }}
+      initialHandoffs={{ handoffs, error: false, canManage: false }}
+      initialOutside={{ pullRequests, error: false, canIdentify: false }}
+    />
+  )
+}
+
+it('lists an outside pull request with its agent, Issue, need and time', () => {
+  showOutside([outsidePull()])
+  const row = screen.getByTestId('outside-pull-request')
+  expect(row).toHaveTextContent('Grok Bot · Fix search')
+  expect(row).toHaveTextContent('Needs review')
+  expect(row).toHaveTextContent('2 min ago')
+  expect(within(row).getByRole('link', { name: 'APP-9' })).toHaveAttribute(
+    'href',
+    '/issues/APP-9'
+  )
+  expect(screen.queryByText('No agents running.')).toBeNull()
+})
+
+it.each([
+  [{ draft: true, checksState: 'FAILING' as const }, 'Draft'],
+  [{ checksState: 'FAILING' as const }, 'Checks failing'],
+])('says what comes first: %o', (extra, text) => {
+  showOutside([outsidePull(extra)])
+  const row = screen.getByTestId('outside-pull-request')
+  expect(row).toHaveTextContent(text)
+  expect(row).not.toHaveTextContent('Needs review')
+})
+
+it('shows a pull request of an open handoff on that handoff only', async () => {
+  const held = handoff()
+  const position = held.items[0]!.position
+  showOutside(
+    [outsidePull({ handoffId: held.id, handoffPosition: position })],
+    [{ ...held, items: [{ ...held.items[0]!, pullRequestUrl: null }] }]
+  )
+  expect(screen.queryByTestId('outside-pull-request')).toBeNull()
+  await userEvent.click(
+    screen.getByRole('button', { name: /Claude Duet · Example plan/ })
+  )
+  expect(
+    screen.getByRole('link', { name: 'Pull request #453' })
+  ).toBeInTheDocument()
 })

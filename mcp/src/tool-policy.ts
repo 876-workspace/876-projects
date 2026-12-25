@@ -524,6 +524,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   'work_handoff.list': read('run.read'),
   'work_handoff.create': orchestratorWrite('execution.create'),
   'work_handoff.update': orchestratorWrite('execution.create'),
+  'work_handoff.identify': orchestratorWrite('execution.create'),
   'execution.review': orchestratorWrite(
     'delivery.review',
     'args.execution identifies the reviewed execution'

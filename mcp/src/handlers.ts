@@ -8,12 +8,14 @@ import {
 import {
   buildWorkHandoffPrompt,
   createWorkHandoffSchema,
+  identifyOutsidePullRequestSchema,
   isLoopbackApiUrl,
   LOOPBACK_HANDOFF_MESSAGE,
   recordExternalExecutionSchema,
   replaceWorkHandoffKeySchema,
   WORK_HANDOFF_LIST_MAX,
   workHandoffSchema,
+  outsidePullRequestSchema,
   type IssuedWorkHandoff,
   type WorkHandoff,
 } from '@876/projects/contracts'
@@ -4303,6 +4305,10 @@ export const workHandoffUpdateSchema = z
     }
   )
 export const workHandoffOutputSchema = z.object({ handoff: workHandoffSchema })
+export const workHandoffIdentifySchema = identifyOutsidePullRequestSchema
+export const workHandoffIdentifyOutputSchema = z.object({
+  pullRequest: outsidePullRequestSchema,
+})
 export const workHandoffListOutputSchema = z.object({
   handoffs: z.array(workHandoffSchema),
   hasMore: z.boolean(),
@@ -4441,6 +4447,29 @@ export async function handleWorkHandoffUpdate(
       : await handoffs.revokeKey(config.organizationId, handoffId)
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(formatWorkHandoff(result.data), { handoff: result.data })
+}
+
+export async function handleWorkHandoffIdentify(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workHandoffIdentifySchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const authz = requireWriteCapability(config, 'execution.create')
+  if (authz) return authz
+  const result = await client.delivery.workHandoffs.identifyOutside(
+    config.organizationId,
+    parsed.data
+  )
+  if (result.error !== null) return toolError(result.error)
+  const { number, title, agentName, model, issueKeys } = result.data
+  return toolSuccess(
+    [`#${number} ${title}`, [agentName, model].filter(Boolean).join(', ')]
+      .concat(issueKeys)
+      .join('  '),
+    { pullRequest: result.data }
+  )
 }
 
 export async function handleExecutionContext(

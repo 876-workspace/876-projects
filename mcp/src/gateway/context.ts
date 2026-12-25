@@ -659,8 +659,14 @@ async function buildContext(
         })
       : undefined
 
+  const outsideLine =
+    role === 'orchestrator' && (args.fleet || !args.include)
+      ? await deps.readOutsidePullRequests?.(issueProject).catch(() => null)
+      : null
+
   const firstLine = contextFirstLine(blocks.map(({ name }) => name))
-  const fleetText = fleet?.text
+  const fleetText =
+    [fleet?.text, outsideLine].filter(Boolean).join('\n') || undefined
   const quotaText = quota
     ? detail
       ? quota.text
@@ -708,8 +714,8 @@ async function buildContext(
       // Headings and the blank lines between parts.
       blocks.length * 32
     sections = fitDetail(entries, textOverhead, {
-      ...(fleet && fleetText !== undefined
-        ? { fleet: { text: fleetText, data: fleet.data } }
+      ...(fleetText !== undefined
+        ? { fleet: { text: fleetText, data: fleet?.data ?? null } }
         : {}),
       ...(quota && quotaText !== undefined
         ? { quota: { text: quotaText, data: quota.data } }
@@ -733,8 +739,11 @@ async function buildContext(
   const text = textParts.join('\n\n')
   const structuredEntries: Array<[string, { text: string; data: unknown }]> =
     sections.map(({ name, text, data }) => [name, { text, data }])
-  if (fleet && fleetText !== undefined)
-    structuredEntries.push(['fleet', { text: fleetText, data: fleet.data }])
+  if (fleetText !== undefined)
+    structuredEntries.push([
+      'fleet',
+      { text: fleetText, data: fleet?.data ?? null },
+    ])
   if (quota && quotaText !== undefined) {
     structuredEntries.push(['quota', { text: quotaText, data: quota.data }])
   }

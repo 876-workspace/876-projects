@@ -28,23 +28,29 @@ export default async function Page({
   })
   const { orgId, userId } = await requireProjectsContext()
   const generatedAt = serverTime()
-  const [result, preferencesResult, fleetResult, handoffsResult] =
-    await Promise.all([
-      projects.agentSessions.list(orgId, {
-        state: 'live',
-        limit: 50,
-      }),
-      projects.preferences.list(orgId, {
-        userId,
-        keys: ['liveView.include'],
-      }),
-      projects.delivery.fleet.retrieve(orgId),
-      projects.delivery.workHandoffs.list(orgId, {
-        state: 'all',
-        closedAfter: handoffsClosedAfter(generatedAt),
-        limit: WORK_HANDOFF_LIST_MAX,
-      }),
-    ])
+  const [
+    result,
+    preferencesResult,
+    fleetResult,
+    handoffsResult,
+    outsideResult,
+  ] = await Promise.all([
+    projects.agentSessions.list(orgId, {
+      state: 'live',
+      limit: 50,
+    }),
+    projects.preferences.list(orgId, {
+      userId,
+      keys: ['liveView.include'],
+    }),
+    projects.delivery.fleet.retrieve(orgId),
+    projects.delivery.workHandoffs.list(orgId, {
+      state: 'all',
+      closedAfter: handoffsClosedAfter(generatedAt),
+      limit: WORK_HANDOFF_LIST_MAX,
+    }),
+    projects.delivery.workHandoffs.listOutside(orgId),
+  ])
   const liveViewPref = preferencesResult.data?.find(
     (item) => item.key === 'liveView.include'
   )
@@ -67,6 +73,11 @@ export default async function Page({
           handoffs: handoffsResult.data?.data ?? [],
           error: Boolean(handoffsResult.error),
           canManage: canAccess(access, 'delivery.manage'),
+        }}
+        initialOutside={{
+          pullRequests: outsideResult.data?.data ?? [],
+          error: Boolean(outsideResult.error),
+          canIdentify: canAccess(access, 'projects.edit'),
         }}
       />
     </PageContainer>

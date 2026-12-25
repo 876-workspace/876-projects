@@ -42,6 +42,16 @@ model CodePullRequest {
   openedAt     BigInt? @map("opened_at")
   closedAt     BigInt? @map("closed_at")
   mergedAt     BigInt? @map("merged_at")
+  /// The agent a body line named, with that line. The body itself is not stored.
+  bodyAgentKey      String? @map("body_agent_key")
+  bodyAgentEvidence String? @map("body_agent_evidence")
+  /// Keys of the body's `Issues:` line.
+  statedIssueKeys   String[] @default([]) @map("stated_issue_keys")
+  /// Named by a person or orchestrator. Events never write these.
+  setAgentKey      String? @map("set_agent_key")
+  setModel         String? @map("set_model")
+  setByUserId      String? @map("set_by_user_id")
+  setAt            BigInt? @map("set_at")
   createdAt    BigInt @map("created_at")
   updatedAt    BigInt @map("updated_at")
 
@@ -56,8 +66,24 @@ model CodePullRequest {
 
   @@unique([tenantId, repositoryId, number])
   @@index([tenantId, repositoryId, headSha])
+  @@index([tenantId, state, latestActivityAt])
   @@unique([tenantId, id])
   @@map("code_pull_requests")
+}
+
+/// The agent mark of the newest marked commit pushed to a branch.
+model CodeBranchAgentMark {
+  tenantId     String @map("tenant_id")
+  repositoryId String @map("repository_id")
+  branch       String
+  agentKey     String @map("agent_key")
+  evidence     String
+  markedAt     BigInt @map("marked_at")
+
+  repository Repository @relation(fields: [tenantId, repositoryId], references: [tenantId, id], onDelete: Cascade, map: "code_branch_agent_marks_repo_fkey")
+
+  @@id([tenantId, repositoryId, branch])
+  @@map("projects_code_branch_agent_marks")
 }
 
 model RepositoryReleaseMerge {

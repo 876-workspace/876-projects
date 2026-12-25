@@ -128,7 +128,8 @@ export function registerGatewayTools(
   touchActivity?: GatewayDeps['touchActivity'],
   readQuota?: GatewayDeps['readQuota'],
   readFleetDigest?: GatewayDeps['readFleetDigest'],
-  readFleetContext?: GatewayDeps['readFleetContext']
+  readFleetContext?: GatewayDeps['readFleetContext'],
+  readOutsidePullRequests?: GatewayDeps['readOutsidePullRequests']
 ) {
   const deps: GatewayDeps = {
     registry,
@@ -138,6 +139,7 @@ export function registerGatewayTools(
     readQuota,
     readFleetDigest,
     readFleetContext,
+    readOutsidePullRequests,
   }
   const gatewayServer = withGatewaySession(server, deps)
   registerReadTool(gatewayServer, deps)
