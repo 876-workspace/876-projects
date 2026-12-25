@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1798159449,
+  "importedAt": 1798159491,
   "project": "PROJ",
   "planId": "wpg_01a2aaa73e177694be6be56f89dde7bb",
   "runId": "imprun_01a2aaa24dc671c38f3cfd7f2fd9cec6",
@@ -12,7 +12,7 @@
     "plan.md": {
       "kind": "plan",
       "id": "wpg_01a2aaa73e177694be6be56f89dde7bb",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Console interface standard in Projects",
         "body": "## Summary\n\nProjects copied Console's interface on 2026-12-15, with an instruction to copy structure and leave colours for later. Console then gained its colour look, table styling, pinned list footer, sidebar and phone changes. Projects also never took 876 Views, although two Issues for it are marked Done. This plan brings Projects to Console commit `d270cc5ed`, moves every list onto 876 Views run by the server, and deletes the older list code.\n\n## Verified current state\n\nRead on 2026-12-25 from 876-projects `0cefd9fd2` and 876 `d270cc5ed`. Code was read; the running apps were not compared in a browser. Phase 16 does that.\n\n| Finding | Severity | Evidence |\n| --- | --- | --- |\n| Issues hides completed work without saying so. \"My Issues\", \"Created by me\" and \"Workspace\" also apply the default Active status | High | `src/app/(app)/issues/(list)/page.tsx`: `resolveListView(…, 'active')`, then `resolveIssueStatusIds(statusView.value, …)` for every view except saved ones |\n| Initiatives filters after paging, so pages come up short | High | `src/features/initiatives/initiatives-data.tsx`: `loaded.filter(matchesFilters)` |\n| Runs filters and sorts the loaded agent sessions in the browser | Medium | `src/features/delivery/components/runs-workspace.tsx` |\n| The saved-view engine was never brought over. PROJ-855 and PROJ-856 are marked Done | High | No filter panel, summary line, pinned tabs or manage-views page exists on `main`. The only `ui/views` file is `record-collection-navigation.tsx` |\n| The workspace Issues list can open saved views but not save one | High | No create call from the page; PROJ-753 and pull requests 311 and 483 are open |\n| Headings read \"Issues: Workspace\"; the pin icon means \"make default\" while a separate row pins | Medium | `src/design-system/data/view-heading.tsx` |\n| Console's colours are missing | High | `theme/tokens.css` has the earlier greys; Console renders Mist from `look-settings.ts` |\n| Table headers, stripes, hover, footer and 12.5px text are the earlier design | High | `looks.css` and `list-footer.tsx` have no counterpart |\n| Tables lack field settings, column menus, resize, pin, reorder and server sort | High | `data-table.tsx`, `data-table-column-header.tsx` |\n| Two table designs on Issues and Runs | Medium | `variant=\"grid\"` with a saved-views rail beside the normal table |\n| 30 files use the plain table and 25 feature files build their own, not counting documentation content and exhibits; 11 old list files have no importer | Medium | `git grep` for `data/table'` and `<table` |\n| Only 2 lists use the resource list component that PROJ-981 was to bring to the work lists | Medium | `cycle-list.tsx`, `labels-table.tsx` |\n| No not-found page for 88 `notFound()` calls | Medium | No `not-found.tsx` under `src/app` |\n| Missing: loading ring, saving buttons, record picker, collection sections, identity marks, sidebar resize | Medium | No matching file in Projects |\n| Four designs for activity history | Medium | Phase 12 lists them |\n\nAlready right and kept: view preferences stored per person on the server, connection recovery, safe-area rules for the installed app, text scaling, personal themes, the dashboards editor and the usage ring.\n\n## Decisions\n\n- [Where the Console colour look lives in Projects](decisions/D01-colours-in-the-tokens.md)\n- [Console source commit and copying rules](decisions/D02-console-source-and-copying.md)\n- [List view contract and storage in Projects](decisions/D03-list-views-contract-and-storage.md)\n- [One filter language for lists](decisions/D04-one-filter-language.md)\n- [Standard views say what they run](decisions/D05-standard-views-say-what-they-run.md)\n- [Lists run on the server](decisions/D06-lists-run-on-the-server.md)\n- [One table component](decisions/D07-one-table-component.md)\n- [URL parameters for lists](decisions/D08-url-parameters.md)\n- [Order of work with the instant loading plan](decisions/D09-order-with-the-loading-plan.md)\n- [Work left out of this plan](decisions/D10-left-out-of-this-plan.md)\n\n## Phases\n\n| Phase | Name | Issue | Starts after | Brief |\n| --- | --- | --- | --- | --- |\n| 1 | Console colours, sidebar and table look | PROJ-1295 | None | briefs/01-colour-look.md |\n| 2 | Adaptive layer and base components at the current Console commit | PROJ-1296 | 1 | briefs/02-adaptive-layer-sync.md |\n| 3 | List view contract, storage and API queries | PROJ-750 | None | briefs/03-list-views-contract-and-api.md |\n| 4 | View heading, saved views and filter panel | PROJ-861 | 2, 3 | briefs/04-view-heading-and-filters.md |\n| 5 | Data table settings and column controls | PROJ-1297 | 2, 3 | briefs/05-table-controls.md |\n| 6 | Issue lists on 876 Views | PROJ-753 | 4, 5 | briefs/06-issue-lists.md |\n| 7 | Project, goal, initiative and cycle lists | PROJ-1298 | 6 | briefs/07-planning-lists.md |\n| 8 | Run, plan, report and decision lists | PROJ-1299 | 6 | briefs/08-delivery-lists.md |\n| 9 | Customer, time, triage and custom module lists | PROJ-1300 | 6 | briefs/09-customer-time-and-intake-lists.md |\n| 10 | Settings lists, hand-built tables and removal of old list code | PROJ-1301 | 7, 8, 9 | briefs/10-settings-lists-and-tables.md |\n| 11 | Record headers, neighbours, identity marks and not-found pages | PROJ-865 | 6 | briefs/11-record-pages.md |\n| 12 | One activity timeline for Projects records | PROJ-864 | 2 | briefs/12-activity-timeline.md |\n| 13 | Phone shell, list rows and usage ring | PROJ-863 | 10 | briefs/13-phone-shell.md |\n| 14 | Loading ring, saving buttons, pickers and form guards | PROJ-1302 | 2 | briefs/14-shared-controls.md |\n| 15 | Personal Home layout and project overview tiles | PROJ-859 | 2 | briefs/15-home-layout.md |\n| 16 | Side-by-side comparison with Console and list checks | PROJ-1303 | 1 to 15 | briefs/16-comparison-and-checks.md |\n| 17 | Guides for lists, saved views and the interface standard | PROJ-1304 | 16 and the merge | briefs/17-documentation.md |\n\n## Impact\n\n| Area | Status | What |\n| --- | --- | --- |\n| Projects database | Affected | One new table; stored views copied by script (Phases 3, 15) |\n| Projects API and SDK | Affected | List view routes, list queries, counts and fields (Phases 3, 7 to 9, 11, 12) |\n| Permissions | Reuse | The checks each list has now; `projects.edit` for shared views |\n| MCP and CLI | Reuse | Their query fields stay |\n| Linear-compatible API | Affected | Filter translation (Phase 3) |\n| Console's hosted Projects pages | Affected | They read Projects through the SDK. Check `packages/projects-provider-876` and `packages/projects-hosted` in 876 against the changed SDK before release |\n| Customers from the 876 provider | Affected | Only conditions the provider can run (Phase 9) |\n| Client portal | Affected | Look only |\n| Billing, storage, email | Not affected | No records or files change |\n\n## Risks\n\n- **Stored views.** The copy script defaults to a dry run and keeps the old rows.\n- **Wrong or widened results.** Scope sits outside the filter, unknown fields return 400, and each scoped list has a test.\n- **Large history lists.** Phase 8 checks query plans before merge.\n- **Overlap.** The loading plan (D09) and PROJ-1271 both touch nearby files.\n- **Size.** Seventeen phases. The colours and tables (Phases 1 and 2) can be released first if the owner wants them early.\n\n## Verification\n\nEach phase runs the tests beside its changes, the typecheck of what it touched and ESLint. Full suites run in Phases 10 and 16. The owner sees screenshots after Phase 2 and Phase 6, before the pattern spreads to other lists.\n"
@@ -31,7 +31,7 @@
     "briefs/00-worker-rules.md": {
       "kind": "brief",
       "id": "impbrf_01a2aaa74899764a8fa400e36b7f381c",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Shared rules for every phase",
         "objective": null,
@@ -46,7 +46,7 @@
     "briefs/01-colour-look.md": {
       "kind": "brief",
       "id": "impbrf_01a2aaa74b68730db3d488195cf7370b",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Console colours, sidebar and table look",
         "objective": "Projects shows the colours, sidebar, cards and tables that Console shows by default. Follow D01 and D09.",
@@ -68,7 +68,7 @@
     "briefs/02-adaptive-layer-sync.md": {
       "kind": "brief",
       "id": "impbrf_01a2aaa74ee876e0afbbd5a335274955",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Adaptive layer and base components at the current Console commit",
         "objective": "Bring the Console copy in Projects from `e846551a3` to `d270cc5ed`. Follow D02 and D09.",
@@ -83,7 +83,7 @@
     "briefs/03-list-views-contract-and-api.md": {
       "kind": "brief",
       "id": "impbrf_01a2aaa751eb73b5906155a45c4d1218",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "List view contract, storage and API queries",
         "objective": "The Projects API stores list views and runs them on the server for Issues, Projects, Goals and Initiatives. Follow D03, D04, D05, D06 and D08. This phase changes no page.",
@@ -98,7 +98,7 @@
     "briefs/04-view-heading-and-filters.md": {
       "kind": "brief",
       "id": "impbrf_01a2aaa75efd7042b1f40dbc5e1f7f2c",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "View heading, saved views and filter panel",
         "objective": "Projects gets Console's view heading, view editor, filter panel, summary line and manage-views page, connected to the API from Phase 3. The gallery shows them. Follow D02, D03, D05 and D08.",
@@ -113,7 +113,7 @@
     "briefs/05-table-controls.md": {
       "kind": "brief",
       "id": "impbrf_01a2aaa761e775fb874976b4c66f2ae1",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Data table settings and column controls",
         "objective": "`src/design-system/data/data-table.tsx` becomes the one record table, with Console's look and the full table controls. Follow D07.",
@@ -128,7 +128,7 @@
     "briefs/06-issue-lists.md": {
       "kind": "brief",
       "id": "impbrf_01a2aaa764a177d987a824007a8ecb84",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Issue lists on 876 Views",
         "objective": "The workspace Issues list and the lists of issues inside a project, team, cycle, goal and label use the shared views and table. This phase sets the pattern for Phases 7 to 10. Follow every Decision.",
@@ -143,7 +143,7 @@
     "briefs/07-planning-lists.md": {
       "kind": "brief",
       "id": "impbrf_01a2aaa76780751fbdc10a413b96115c",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Project, goal, initiative and cycle lists",
         "objective": "The planning lists follow the pattern of Phase 6.",
@@ -158,7 +158,7 @@
     "briefs/08-delivery-lists.md": {
       "kind": "brief",
       "id": "impbrf_01a2aaa773da72fcba6f31a606e88499",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Run, plan, report and decision lists",
         "objective": "The delivery lists follow the pattern of Phase 6, and large history lists page on the server.",
@@ -173,7 +173,7 @@
     "briefs/09-customer-time-and-intake-lists.md": {
       "kind": "brief",
       "id": "impbrf_01a2aaa776bf70c39003668c1f3fbe3e",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Customer, time, triage and custom module lists",
         "objective": "The remaining work lists follow the pattern of Phase 6, and custom modules get views over their own fields.",
@@ -188,7 +188,7 @@
     "briefs/10-settings-lists-and-tables.md": {
       "kind": "brief",
       "id": "impbrf_01a2aaa7798871de892f4729136b4e7b",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Settings lists, hand-built tables and removal of old list code",
         "objective": "No page builds its own record table, and the old list code is gone. Follow D07.",
@@ -203,7 +203,7 @@
     "briefs/11-record-pages.md": {
       "kind": "brief",
       "id": "impbrf_01a2aaa77c4c711aafea4c3b52e4728b",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Record headers, neighbours, identity marks and not-found pages",
         "objective": "Record pages keep one steady header while tabs change, step through the list they came from, and explain a missing record.",
@@ -218,7 +218,7 @@
     "briefs/12-activity-timeline.md": {
       "kind": "brief",
       "id": "impbrf_01a2aaa788ad77a7b63f33e1aa05f0ff",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "One activity timeline for Projects records",
         "objective": "Issues, projects, goals, plans, runs, customers and the workspace Activity page show history in the timeline Invoice and Console use.",
@@ -233,7 +233,7 @@
     "briefs/13-phone-shell.md": {
       "kind": "brief",
       "id": "impbrf_01a2aaa78b757320a9ffcd6b0aacc75f",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Phone shell, list rows and usage ring",
         "objective": "On a phone, Projects has one top bar, one dock and one row style, the same as Console.",
@@ -248,7 +248,7 @@
     "briefs/14-shared-controls.md": {
       "kind": "brief",
       "id": "impbrf_01a2aaa78e2d7607bc03ea89c2f305bd",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Loading ring, saving buttons, pickers and form guards",
         "objective": "Waiting, saving, picking and leaving a form behave as they do in Console.",
@@ -263,7 +263,7 @@
     "briefs/15-home-layout.md": {
       "kind": "brief",
       "id": "impbrf_01a2aaa790f274aab91257a82133913e",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Personal Home layout and project overview tiles",
         "objective": "People arrange Home and project overviews with the tiles and editor that Projects dashboards already have.",
@@ -278,7 +278,7 @@
     "briefs/16-comparison-and-checks.md": {
       "kind": "brief",
       "id": "impbrf_01a2aaa79b32767b80a6af23de63a590",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Side-by-side comparison with Console and list checks",
         "objective": "Show that Projects matches Console, fix what does not, and stop the old patterns from returning.",
@@ -293,7 +293,7 @@
     "briefs/17-documentation.md": {
       "kind": "brief",
       "id": "impbrf_01a2aaa79e1c71448825e12dca113aaf",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Guides for lists, saved views and the interface standard",
         "objective": "People can use saved views, and developers can add a list, from the published pages.",
@@ -308,7 +308,7 @@
     "decisions/D01-colours-in-the-tokens.md": {
       "kind": "decision",
       "id": "impdec_01a2aaa7a5e0754589c70f3e9c0438b5",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Where the Console colour look lives in Projects",
         "body": "Console renders its look from `theme/looks.css`: 1,073 lines of `data-console-*` rules covering seven colour looks and about 25 options, plus a development panel. That file says it is temporary, and that the chosen values move into the tokens once a look is settled. The starting look (`look-settings.ts`, `DEFAULT_LOOK`) is Mist, tinted cards, a floating glass sidebar with coloured icons, small-capital table headers, striped rows with a tinted hover, and 12.5px body text.\n\nProjects takes only those chosen values, written straight into `tokens.css`, `tokens.json`, `components.css` and `sidebar.css`. It does not copy `looks.css`, the `data-console-*` attributes, the panel or its script. Dark mode keeps its present colours, as in Console.\n\nA person's own theme and text size still win: `personalThemeColors` sets inline properties on `<html>`, and every text token keeps its `calc(… * var(--projects-font-scale, 1))`.\n\nThe same result with one source for each value. Copying the switches would bring in about 900 lines that never apply.",
@@ -318,7 +318,7 @@
     "decisions/D02-console-source-and-copying.md": {
       "kind": "decision",
       "id": "impdec_01a2aaa7a6c572f9bc0ee2bff8b04c7f",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Console source commit and copying rules",
         "body": "The adaptive layer was copied from Console commit `e846551a3` (2026-12-15). Console has changed 110 design-system files since. Projects keeps its own copy and takes no private package (plan `projects-adaptive-layer`, D01).\n\nEvery phase copies from 876-workspace/876 commit `d270cc5ed4d30469d9dea78b48726002ac75127b`. Copied files keep Console's file names, exports and props. `src/design-system/adaptive/SOURCE.md` records the new commit, each copied path and each intended difference.\n\nImports are rewritten as follows:\n\n| Console import | Projects import |\n| --- | --- |\n| `@876/core/utils` | `@/lib/utils` |\n| `@876/ui/<path>` | `@/components/ui/<path>` |\n| `@876/views` | `@876/projects/views` |\n| `@876/personalization/saved-views`, `/views` | `@876/projects/list-views`, `@876/projects/preferences` |\n| `@876/personalization/react` | `@/lib/views/saved-view-hooks` |\n\nProjects' own improvements stay: connection recovery, the phone safe-area rules for installed apps, the usage ring and timer space, held rows and text scaling. When Console and Projects both changed a file, keep both changes.\n\nOne pinned commit makes the review a comparison, not an opinion.",
@@ -328,7 +328,7 @@
     "decisions/D03-list-views-contract-and-storage.md": {
       "kind": "decision",
       "id": "impdec_01a2aaa7a78e7224a296e693d5c424c8",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "List view contract and storage in Projects",
         "body": "876 Views is a contract package (`packages/views`), a storage service (Personalization) and a shared interface (`packages/ui/src/views`). Projects is standalone, so it cannot call the 876 Personalization service. Its `projects_saved_views` table holds six unrelated shapes: issue, project, initiative and plan lists, saved reports, and dashboards.\n\n- The contract is copied to `sdk/src/views/` and exported as `@876/projects/views`. The web app and the API share it.\n- List views get their own table, `projects_list_views`, with the same record shape as 876: resource key, name, description, definition, visibility, owner and revision. A nullable `project_id` keeps views that belong to one project.\n- `projects_saved_views` keeps reports and dashboards only. The `issue`, `project`, `initiative` and `plan` subject types are removed from it.\n- A one-time script copies existing rows with their IDs, so favourites and defaults that point at `saved:<id>` keep working. It never deletes. The old rows are removed only after the counts match, as a separate runbook step.\n- Visibility is `private` or `organization`. The owner edits, shares and deletes a view. People with `projects.edit` may edit or delete shared ones (`canEditProjects`, as today). Anyone who can see a view may duplicate it.\n- An update sends `expectedRevision`. A mismatch returns 409, and the page offers Reload latest or Save as new.\n\nThe interface code can be copied almost unchanged when the record shape matches. Splitting lists from reports removes the per-type schema switch.",
@@ -338,7 +338,7 @@
     "decisions/D04-one-filter-language.md": {
       "kind": "decision",
       "id": "impdec_01a2aaa7a85e74d18e1affca374a8611",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "One filter language for lists",
         "body": "Projects has four filter shapes: `issueFilterSchema` (a tree with operators such as `isAnyOf`), and flat shapes for projects, initiatives and plans. Each has a `v: 1` field, its own URL encoding and its own editor. The issue filter builder alone is 883 lines.\n\n`ViewGroup` from `@876/projects/views` is the only list filter. The four older schemas, their `v` fields, the `f` URL parameter and their editors are deleted. The Linear-compatible API (`linear-compat.filters.ts`) translates to `ViewGroup`.\n\nIssue fields with special meaning (`blocked`, `agentActive`, `needsVerification`, `hasDevelopmentLink`, `parent`, `label`) keep their present SQL. `issue-filter-query.ts` becomes the field map for the view compiler, not a second compiler.\n\nOne editor, one summary line and one set of tests. The product has not launched, so no compatibility layer is kept.",
@@ -348,7 +348,7 @@
     "decisions/D05-standard-views-say-what-they-run.md": {
       "kind": "decision",
       "id": "impdec_01a2aaa7ae847637aaee23b3ef4973d0",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Standard views say what they run",
         "body": "On the Issues list, `/issues?view=mine`, `?view=created` and `?view=all` also apply the default Active status, because `resolveListView` falls back to `active` when `status` is absent. The heading reads \"My Issues\", \"Issues: Created by me\" or \"Issues: Workspace\", and completed issues are left out with no sign of it. PROJ-751 fixed this for saved views only.\n\nEvery condition a list runs is part of the selected view or appears in the summary line. Nothing is added silently. Status is a condition like any other, not a second dropdown.\n\nIssues has these standard views:\n\n| View | Heading | Conditions |\n| --- | --- | --- |\n| `active` (default) | Active issues | State category is backlog, unstarted or started |\n| `mine` | My issues | Assignee is me; category is backlog, unstarted or started |\n| `created` | Created by me | Creator is me |\n| `started` | In progress issues | Category is started |\n| `completed` | Completed issues | Category is completed |\n| `canceled` | Canceled issues | Category is canceled |\n| `all` | All issues | None |\n\n\"Workspace\" is removed; it duplicates All issues. The description of `mine` in the view menu says that finished issues are left out.\n\nThe page title shows the heading only, such as \"Active goals\". It never shows \"Goals: Active\". Lists of current work default to Active; ledgers and history (runs, reports, activity, time entries, deliveries) default to All.\n\nPeople act on what the heading tells them.",
@@ -358,7 +358,7 @@
     "decisions/D06-lists-run-on-the-server.md": {
       "kind": "decision",
       "id": "impdec_01a2aaa7af4f732280b7c5e2445364fa",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Lists run on the server",
         "body": "Some lists load one page and then filter or sort it in the browser or the page component. Initiatives calls `loaded.filter(matchesFilters)` after paging. Runs filters and sorts the sessions it has loaded in `runs-workspace.tsx`. Issues removes sub-issues after loading. Pages come up short, and matching records on later pages do not appear.\n\nThe Projects API applies the view, filter, search, sort and paging. The web app sends a view reference, never a view's definition. The API reads the saved view under the caller's identity and applies the caller's own access.\n\nEvery list endpoint accepts `view`, `filter`, `sort`, `q`, `limit`, `starting_after` and `ending_before`, and offers `/counts` and `/view-fields`. A filter that does not decode or names an unknown field returns 400. The list is never returned unfiltered.\n\nProject, team and customer scope is applied outside the filter, so no filter can widen it.",
@@ -368,7 +368,7 @@
     "decisions/D07-one-table-component.md": {
       "kind": "decision",
       "id": "impdec_01a2aaa7b01173659559ad2904ace90b",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "One table component",
         "body": "Projects has `design-system/data/data-table.tsx` (1,125 lines, with a separate `grid` variant), the unused `components/ui/components/data-table.tsx`, the plain `table.tsx` used directly in 30 files, and 25 feature files with their own `<table>`, not counting documentation content and exhibits. A saved-views side rail appears only in the grid layout of Issues.\n\n`design-system/data/data-table.tsx` is the one record table. It has Console's look and the controls of `@876/ui`'s `DataTable`: field settings, column menus, resize, pin, reorder, server sort, server groups, row selection and bulk actions.\n\nThe `grid` variant, row-number gutter, saved-views rail and list/grid switch on Issues and Runs are removed. Column controls, compact rows and wrapping cover what the grid did. The footer summary on Runs stays, as a `DataTable` option.\n\nA plain `Table` remains for small fixed tables inside a record or form. Documentation content, exhibits, charts' screen-reader tables, the weekly time grid and the Gantt chart keep their own markup.\n\nTwo table designs on one page is the main reason Projects does not look like Console.",
@@ -378,7 +378,7 @@
     "decisions/D08-url-parameters.md": {
       "kind": "decision",
       "id": "impdec_01a2aaa7b0d375c0a0fd84b87c0a73d4",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "URL parameters for lists",
         "body": "| Parameter | Meaning |\n| --- | --- |\n| `view` | `system:<id>` or `saved:<id>`. Absent means the person's default, else the list's default |\n| `filter` | Unsaved conditions, base64url JSON |\n| `sort` | `field` or `-field`, up to three, comma-separated |\n| `columns` | Field IDs in order |\n| `group` | Group-by field |\n| `q` | Search text |\n| `layout` | `table`, `list`, `board` or `cards`, where the list offers them |\n| `starting_after`, `ending_before` | Page cursors |\n\nChanging `view`, `filter`, `sort`, `group` or `q` clears the cursors. On a standard view, `filter` adds conditions. On a saved view it replaces them, and the page shows the view as modified.\n\n`status`, `f`, `cursor`, `teamId`, `ownerUserId` and the other per-list parameters are removed. Links inside the app are updated in the same phase. No redirects are added.\n\nThese are the parameters Console and Invoice use, so the copied code works unchanged.",
@@ -388,7 +388,7 @@
     "decisions/D09-order-with-the-loading-plan.md": {
       "kind": "decision",
       "id": "impdec_01a2aaa7b65a74e894f8297f7520ac3b",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Order of work with the instant loading plan",
         "body": "The plan `instant-app-loading` (PROJ-1191) changes the signed-in layout, `shell.tsx`, `sidebar.tsx`, `phone-shell.tsx` and `loading.tsx` files on its own integration branch. It says to leave the look of every screen alone.\n\nThe two plans keep separate integration branches. This plan changes how the shell looks and how lists query. It does not change when things load, the service worker, or the signed-in layout's reads.\n\n- Phases 1 and 13 here change the shell files. They merge `origin/main` first, and stay out of the navigation store, skeleton and streaming code.\n- Whichever plan reaches `main` second merges `main`, resolves the shell files and repeats its own shell tests.\n- List skeletons read their columns from the same place as the table (Phase 5), so the loading plan can reuse them.",
@@ -398,7 +398,7 @@
     "decisions/D10-left-out-of-this-plan.md": {
       "kind": "decision",
       "id": "impdec_01a2aaa7b7177053b912b7eed8bb2d01",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Work left out of this plan",
         "body": "| Item | Reason | Where it goes |\n| --- | --- | --- |\n| Console's Look panel | The look is settled for Projects (D01) | None |\n| My Work and Inbox as one page | Has its own plan and Issues | Goal `my-work-personal-workspace` |\n| Roadmap list, board and graph | New product capability | PROJ-943 |\n| Sealed records, step-up sign-in, country flags | Projects has no such data | None |\n| CRM request screens | Projects' client requests are a different record | None |\n| Chart library changes | Charts already come from the Console copy | None |\n| Role-based view sharing | No stable role keys in Projects | Returns when Projects has them |\n\nPull requests 311 and 483 (saved view actions on Issues) are replaced by Phase 6 and closed when it merges.",
@@ -410,7 +410,7 @@
       "id": "pdoc_01a2aaa7ba50707f9ac254dcd14237c3",
       "action": "unchanged",
       "base": {
-        "body": "# Runbook: Console interface standard in Projects\n\nIntegration branch: `feature/console-interface-standard`, from 876-projects `0cefd9fd2`. Each phase has its own branch, `feature/console-interface-standard-NN-<slug>`, and one pull request into the integration branch. One pull request goes to `main` after Phase 16.\n\n## Status\n\n| Phase | Issue | Worker | Starts after | Status |\n| --- | --- | --- | --- | --- |\n| 1 Colours, sidebar and table look | PROJ-1295 | Gemini Neon high | None | Not started |\n| 2 Adaptive layer sync | PROJ-1296 | Gemini Neon high | 1 | Not started |\n| 3 List view contract and API | PROJ-750 | Codex Sol medium; Sonnet high if Codex is still out | None | Not started |\n| 4 View heading and filters | PROJ-861 | Gemini Neon high | 2, 3 | Not started |\n| 5 Table controls | PROJ-1297 | Codex Sol medium | 2, 3 | Not started |\n| 6 Issue lists | PROJ-753 | Codex Sol medium | 4, 5 | Not started |\n| 7 Planning lists | PROJ-1298 | Codex Sol medium | 6 | Not started |\n| 8 Delivery lists | PROJ-1299 | Codex Sol medium | 6 | Not started |\n| 9 Customer, time and intake lists | PROJ-1300 | Gemini Neon high | 6 | Not started |\n| 10 Settings lists and removals | PROJ-1301 | Gemini Neon high | 7, 8, 9 | Not started |\n| 11 Record pages | PROJ-865 | Codex Sol medium | 6 | Not started |\n| 12 Activity timeline | PROJ-864 | Gemini Neon high | 2 | Not started |\n| 13 Phone shell | PROJ-863 | Gemini Neon high | 10 | Not started |\n| 14 Shared controls | PROJ-1302 | Gemini Neon high | 2 | Not started |\n| 15 Home layout | PROJ-859 | Codex Sol medium | 2 | Not started |\n| 16 Comparison and checks | PROJ-1303 | Sonnet high | 1 to 15 | Not started |\n| 17 Guides | PROJ-1304 | Gemini Neon | 16 and the merge | Not started |\n\nWorker names are first choices. Read live quota before each launch. One session per Claude account at a time.\n\n## Machines, read 2026-12-25 00:35 to 00:38 UTC\n\n| Machine | Workers | Memory free | Use |\n| --- | --- | --- | --- |\n| powerhouse | 7 of 14 | 20 to 22 GB | Workers and heavy checks. Load was 31 on 16 cores, so two more workers at most while the test runs of other plans continue |\n| burst | 5 of 5 at 00:34, none at 00:38 | 30 GB | Claude only, signed in as claude4. Suited to checks. Another orchestrator uses it in bursts |\n| hz-main | 1 of 3 | 3 GB | No workers and no typecheck |\n\n| Account | Left | Note |\n| --- | --- | --- |\n| agy3 (Google AI Pro) | 99% weekly | On powerhouse |\n| agy2 | Unclear | The readings disagree: 99% left, and sign-in needed. Test before use |\n| claude2 | 73% of five hours, 97% weekly | On powerhouse |\n| claude3 | 29% of five hours | Past the 70% line; nothing new |\n| claude4 | 81% of five hours | Runs the orchestrator; no workers |\n| Grok | 29% weekly until 2026-12-31 | Used by the test-suite plan |\n| Codex | None until 2026-12-26 21:58 UTC | Takes the API and list phases after that |\n\n## Each phase\n\n1. Read the board and quota. Merge `origin/main` into the integration branch.\n2. Create the worktree under `/root/wt`, on powerhouse, from the integration branch. Launch with `eight76 delegate --brief <id> --cwd <worktree>`.\n3. Watch the worker until it exits.\n4. Read the report and `git diff --stat`, then the risky files. For copied files, compare with Console at the pinned commit.\n5. Run the Brief's checks. Commit, open the pull request, move the Issue to In review, merge, and move it to Done.\n6. Update this table and the plan, and import again. Remove the worktree and branch.\n\n## Owner reviews\n\n- After Phase 2: screenshots of colours, sidebar and tables beside Console.\n- After Phase 6: the Issues list in full. Phases 7 to 10 repeat it.\n\n## Release\n\n1. Tell the loading plan's orchestrator and the Projects release owner (D09).\n2. Back up the Projects database. Apply the migrations.\n3. Run `copy-list-views.ts` as a dry run, read its list of rows it cannot convert, then run it with `--apply` and compare counts. Do the same for the Phase 15 script.\n4. Build the 876 hosted provider against the new SDK. Raise the pin in 876 if it changed.\n5. Deploy the API, then the web app, once.\n6. Check: a saved view from before the release opens, a default view still applies, and Issues, Projects and Runs load.\n7. Rows left in `projects_saved_views` for the four list types are deleted later, in their own approved step.\n\nTo go back, deploy the previous release. The new table does not affect it, and the old rows are still there.\n\n## Records to settle\n\n- PROJ-862 and PROJ-869 close with Phase 13.\n- Pull requests 311 and 483 close when Phase 6 merges.\n- PROJ-902 is still To do although its eight phases are Done. Phases 2, 6 to 10 and 13 finish what it left.\n"
+        "body": "# Runbook: Console interface standard in Projects\n\nIntegration branch: `feature/console-interface-standard`, from 876-projects `0cefd9fd2`. Each phase has its own branch, `feature/console-interface-standard-NN-<slug>`, and one pull request into the integration branch. One pull request goes to `main` after Phase 16.\n\n## Status\n\n| Phase | Issue | Worker | Starts after | Status |\n| --- | --- | --- | --- | --- |\n| 1 Colours, sidebar and table look | PROJ-1295 | Gemini Neon high | None | Not started |\n| 2 Adaptive layer sync | PROJ-1296 | Gemini Neon high | 1 | Not started |\n| 3 List view contract and API | PROJ-750 | Codex Sol medium; Sonnet high if Codex is still out | None | Not started |\n| 4 View heading and filters | PROJ-861 | Gemini Neon high | 2, 3 | Not started |\n| 5 Table controls | PROJ-1297 | Codex Sol medium | 2, 3 | Not started |\n| 6 Issue lists | PROJ-753 | Codex Sol medium | 4, 5 | Not started |\n| 7 Planning lists | PROJ-1298 | Codex Sol medium | 6 | Not started |\n| 8 Delivery lists | PROJ-1299 | Codex Sol medium | 6 | Not started |\n| 9 Customer, time and intake lists | PROJ-1300 | Gemini Neon high | 6 | Not started |\n| 10 Settings lists and removals | PROJ-1301 | Gemini Neon high | 7, 8, 9 | Not started |\n| 11 Record pages | PROJ-865 | Codex Sol medium | 6 | Not started |\n| 12 Activity timeline | PROJ-864 | Gemini Neon high | 2 | Not started |\n| 13 Phone shell | PROJ-863 | Gemini Neon high | 10 | Not started |\n| 14 Shared controls | PROJ-1302 | Gemini Neon high | 2 | Not started |\n| 15 Home layout | PROJ-859 | Codex Sol medium | 2 | Not started |\n| 16 Comparison and checks | PROJ-1303 | Sonnet high | 1 to 15 | Not started |\n| 17 Guides | PROJ-1304 | Gemini Neon | 16 and the merge | Not started |\n\nWorker names are first choices. Read live quota before each launch. One session per Claude account at a time.\n\n## Machines, read 2026-12-25 00:35 to 00:44 UTC\n\n| Machine | Workers | Memory free | Use |\n| --- | --- | --- | --- |\n| powerhouse | 5 to 7 of 14 | 20 to 22 GB | Workers and heavy checks. Load was 31 on 16 cores, so two more workers at most while the test runs of other plans continue |\n| burst | 5 of 5 at 00:34 and 00:43, none at 00:38 | 26 to 30 GB | Claude only, signed in as claude4. Suited to checks. Another orchestrator uses it in bursts |\n| hz-main | 1 of 3 | 3 GB | No workers and no typecheck |\n\n| Account | Left | Note |\n| --- | --- | --- |\n| agy3 (Google AI Pro) | 99% weekly | On powerhouse |\n| agy2 | Unclear | The readings disagree: 99% left, and sign-in needed. Test before use |\n| claude2 | 73% of five hours, 97% weekly | On powerhouse |\n| claude3 | 29% of five hours | Past the 70% line; nothing new |\n| claude4 | 81% of five hours | Runs the orchestrator; no workers |\n| Grok | 29% weekly until 2026-12-31 | Used by the test-suite plan |\n| Codex | None until 2026-12-26 21:58 UTC | Takes the API and list phases after that |\n\n## Each phase\n\n1. Read the board and quota. Merge `origin/main` into the integration branch.\n2. Create the worktree under `/root/wt`, on powerhouse, from the integration branch. Launch with `eight76 delegate --brief <id> --cwd <worktree>`.\n3. Watch the worker until it exits.\n4. Read the report and `git diff --stat`, then the risky files. For copied files, compare with Console at the pinned commit.\n5. Run the Brief's checks. Commit, open the pull request, move the Issue to In review, merge, and move it to Done.\n6. Update this table and the plan, and import again. Remove the worktree and branch.\n\n## Owner reviews\n\n- After Phase 2: screenshots of colours, sidebar and tables beside Console.\n- After Phase 6: the Issues list in full. Phases 7 to 10 repeat it.\n\n## Release\n\n1. Tell the loading plan's orchestrator and the Projects release owner (D09).\n2. Back up the Projects database. Apply the migrations.\n3. Run `copy-list-views.ts` as a dry run, read its list of rows it cannot convert, then run it with `--apply` and compare counts. Do the same for the Phase 15 script.\n4. Build the 876 hosted provider against the new SDK. Raise the pin in 876 if it changed.\n5. Deploy the API, then the web app, once.\n6. Check: a saved view from before the release opens, a default view still applies, and Issues, Projects and Runs load.\n7. Rows left in `projects_saved_views` for the four list types are deleted later, in their own approved step.\n\nTo go back, deploy the previous release. The new table does not affect it, and the old rows are still there.\n\n## Records to settle\n\n- PROJ-862 and PROJ-869 close with Phase 13.\n- Pull requests 311 and 483 close when Phase 6 merges.\n- PROJ-902 is still To do although its eight phases are Done. Phases 2, 6 to 10 and 13 finish what it left.\n"
       }
     }
   }
