@@ -61,6 +61,45 @@ export type SerializedCycle = {
   updatedAt: number
 }
 
+export type CycleIssueState = {
+  estimate: number | null
+  workflowState: { category: string }
+}
+export type CycleScopeChange = {
+  fromValue: string | null
+  toValue: string | null
+}
+
+/** A cycle's progress from its Issues and what moved in or out while it ran. */
+export function deriveCycleProgress(
+  cycleId: string,
+  issues: readonly CycleIssueState[],
+  changes: readonly CycleScopeChange[]
+): CycleProgress {
+  const started = issues.filter(
+    (issue) => issue.workflowState.category === 'started'
+  )
+  const completed = issues.filter(
+    (issue) => issue.workflowState.category === 'completed'
+  )
+  const points = (rows: readonly CycleIssueState[]) =>
+    rows.reduce((total, row) => total + (row.estimate ?? 0), 0)
+  return {
+    total: issues.length,
+    started: started.length,
+    completed: completed.length,
+    estimatePoints: points(issues),
+    startedEstimatePoints: points(started),
+    completedEstimatePoints: points(completed),
+    scopeAdded: changes.filter(
+      ({ fromValue, toValue }) => toValue === cycleId && fromValue !== cycleId
+    ).length,
+    scopeRemoved: changes.filter(
+      ({ fromValue, toValue }) => fromValue === cycleId && toValue !== cycleId
+    ).length,
+  }
+}
+
 export function deriveCycleStatus(
   row: Pick<CycleRow, 'startsAt' | 'endsAt' | 'completedAt'>,
   nowSeconds?: number

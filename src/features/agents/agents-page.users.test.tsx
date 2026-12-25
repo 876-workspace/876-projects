@@ -33,6 +33,7 @@ function root(id: string, extra: Partial<AgentSession> = {}): AgentSession {
       model: { value: 'claude-sonnet-5-5', source: 'reported' },
       reasoningEffort: field,
       role: 'orchestrator',
+      typeName: null,
     },
     runtime: null,
     taskCounts: { done: 0, total: 0 },

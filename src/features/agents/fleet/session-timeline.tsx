@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import type { ExecutionTimelineContract } from '@876/projects/contracts'
 import { RuntimeTimeline } from '@/features/delivery/components/runtime-timeline'
 import { deliveryClient } from '@/lib/client/delivery'
+import { Spinner } from '@/components/ui/components/spinner'
 
 type State =
   | { kind: 'loading' }
@@ -34,8 +35,8 @@ export function SessionTimeline({ executionId }: { executionId: string }) {
     <section aria-label="Runtime timeline" className="space-y-2">
       <h3 className="text-fg-muted text-xs font-medium">Timeline</h3>
       {state.kind === 'loading' ? (
-        <p role="status" className="text-fg-muted text-sm">
-          Loading timeline…
+        <p className="text-fg-muted text-sm">
+          <Spinner aria-label="Loading timeline" />
         </p>
       ) : state.kind === 'error' ? (
         <p role="status" className="text-fg-muted text-sm">

@@ -208,6 +208,26 @@ describe('TapRunner', () => {
     )
   })
 
+  it('registers a new observer for the events after its observer stopped', async () => {
+    const ctx = await setup()
+    ctx.ensureObserver
+      .mockResolvedValueOnce({ observerId: 'obs_1' })
+      .mockResolvedValueOnce({ observerId: 'obs_2' })
+
+    await ctx.runner.feed(JSON.stringify({ taps: [{ kind: 'turn.started' }] }))
+    await vi.advanceTimersByTimeAsync(30_000)
+    await waitFor(() => ctx.batches.length === 1)
+    ctx.runner.forgetObserver()
+    await ctx.runner.feed(JSON.stringify({ taps: [{ kind: 'turn.completed' }] }))
+    await ctx.runner.stop({ endClass: 'ok', at: Date.now() })
+
+    expect(ctx.ensureObserver).toHaveBeenCalledTimes(2)
+    expect(ctx.enqueue.mock.calls.map(([observerId]) => observerId)).toEqual([
+      'obs_1',
+      'obs_2',
+    ])
+  })
+
   it('produces identical sourceEventIds when re-reading the same bytes', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tap-reread-'))
     dirs.push(dir)

@@ -1,7 +1,11 @@
 import Link from 'next/link'
-import type { WorkHandoff } from '@876/projects/contracts'
+import type { OutsidePullRequest, WorkHandoff } from '@876/projects/contracts'
 import { Badge } from '@/design-system/primitives/badge'
-import { HANDOFF_ITEM_STATUS, handoffAgo } from './handoff-status'
+import {
+  HANDOFF_ITEM_STATUS,
+  handoffAgo,
+  outsidePullRequestStatus,
+} from './handoff-status'
 
 const linkClass =
   'text-info focus-visible:outline-info rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -11,13 +15,15 @@ function pullRequestLabel(url: string): string {
   return number ? `Pull request #${number}` : 'Pull request'
 }
 
-/** Every phase of a handoff, as the agent last reported it. */
+/** Every phase of a handoff: its Issues, pull request and last message. */
 export function HandoffItems({
   handoff,
   now,
+  pullRequests = [],
 }: {
   handoff: WorkHandoff
   now: number
+  pullRequests?: readonly OutsidePullRequest[]
 }) {
   return (
     <div className="space-y-4">
@@ -25,6 +31,12 @@ export function HandoffItems({
         {handoff.items.map((item) => {
           const status = HANDOFF_ITEM_STATUS[item.status]
           const at = item.finishedAt ?? item.messageAt ?? item.startedAt
+          // The agent may never have said which pull request it opened.
+          const open = pullRequests.find(
+            (pullRequest) => pullRequest.handoffPosition === item.position
+          )
+          const url = item.pullRequestUrl ?? open?.url
+          const review = open ? outsidePullRequestStatus(open) : null
           return (
             <li
               key={item.position}
@@ -47,24 +59,26 @@ export function HandoffItems({
                 </p>
               ) : null}
               <div className="text-fg-muted text-caption flex flex-wrap gap-x-3 gap-y-1">
-                {item.issueKey ? (
+                {item.issueKeys.map((issueKey) => (
                   <Link
-                    href={`/issues/${encodeURIComponent(item.issueKey)}`}
+                    key={issueKey}
+                    href={`/issues/${encodeURIComponent(issueKey)}`}
                     className={linkClass}
                   >
-                    {item.issueKey}
+                    {issueKey}
                   </Link>
-                ) : null}
-                {item.pullRequestUrl ? (
+                ))}
+                {url ? (
                   <a
-                    href={item.pullRequestUrl}
+                    href={url}
                     target="_blank"
                     rel="noreferrer"
                     className={linkClass}
                   >
-                    {pullRequestLabel(item.pullRequestUrl)}
+                    {pullRequestLabel(url)}
                   </a>
                 ) : null}
+                {review ? <span>{review.text}</span> : null}
                 {at === null ? null : (
                   <time
                     suppressHydrationWarning
@@ -79,8 +93,9 @@ export function HandoffItems({
         })}
       </ol>
       <p className="text-fg-muted text-caption">
-        {handoff.model}
-        {handoff.key ? ` · Key ends in ${handoff.key.lastFour}` : ''}
+        {[handoff.model, handoff.key && `Key ends in ${handoff.key.lastFour}`]
+          .filter(Boolean)
+          .join(' · ')}
       </p>
     </div>
   )

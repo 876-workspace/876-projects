@@ -2,8 +2,8 @@
 
 import * as React from 'react'
 
-import { Loader2Icon } from '../icons.js'
 import { cn } from '../lib/utils.js'
+import { Spinner } from './spinner.js'
 import {
   Combobox,
   ComboboxContent,
@@ -226,12 +226,7 @@ export function AsyncCombobox({
               error ? 'text-destructive' : 'text-muted-foreground'
             )}
           >
-            {loading ? (
-              <Loader2Icon
-                className="size-3.5 shrink-0 animate-spin"
-                aria-hidden
-              />
-            ) : null}
+            {loading ? <Spinner decorative className="size-3.5" /> : null}
             {message}
           </span>
         </ComboboxEmpty>

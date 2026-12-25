@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { request } from '@/lib/client/request'
 
@@ -37,15 +38,15 @@ export function DiscardIssueDraft({
     <div className="flex flex-wrap items-center gap-2">
       {confirming ? (
         <>
-          <Button
+          <ActionButton
             type="button"
             size="sm"
             variant="destructive"
-            disabled={saving}
+            busy={saving}
             onClick={discard}
           >
             Confirm discard
-          </Button>
+          </ActionButton>
           <Button
             type="button"
             size="sm"

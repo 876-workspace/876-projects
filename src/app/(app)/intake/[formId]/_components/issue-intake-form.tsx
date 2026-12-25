@@ -13,9 +13,11 @@ import { Card, CardContent } from '@/design-system/data/card'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Textarea } from '@/design-system/forms/textarea'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export function IssueIntakeForm({ form }: { form: Form }) {
+  const unsaved = useUnsavedChanges()
   const id = useId()
   const busy = useRef(false)
   const lastAttempt = useRef<{ key: string; requestId: string } | null>(null)
@@ -60,6 +62,7 @@ export function IssueIntakeForm({ form }: { form: Form }) {
         )
         return
       }
+      unsaved.markClean()
       setReceipt(result.data)
     } catch {
       setError('We could not confirm submission. Retry with the same answers.')
@@ -84,10 +87,12 @@ export function IssueIntakeForm({ form }: { form: Form }) {
     <Card className="max-w-2xl">
       <CardContent>
         <form
+          {...unsaved.formProps}
           aria-label={form.name}
           className="flex flex-col gap-3"
           onSubmit={submit}
         >
+          {unsaved.prompt}
           {error ? (
             <Callout tone="negative" role="alert" label="Request not sent">
               {error}
@@ -133,9 +138,9 @@ export function IssueIntakeForm({ form }: { form: Form }) {
             )
           })}
           <div>
-            <Button disabled={pending} type="submit">
+            <ActionButton busy={pending} type="submit">
               Send to Triage
-            </Button>
+            </ActionButton>
           </div>
         </form>
       </CardContent>

@@ -305,7 +305,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(notices).toHaveLength(1)
       expect(notices[0].dedupeKey).toBe(`question:${res.data!.id}`)
       expect(notices[0].summary).toContain(
-        `requests issue.comment.write on ${issueId}`
+        'requests issue.comment.write on NOTIF-1'
       )
     })
 

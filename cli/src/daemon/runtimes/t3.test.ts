@@ -1,3 +1,4 @@
+import { AGENT_TYPES } from '@876/projects/agent-types'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
@@ -208,6 +209,7 @@ const t3LaunchOptions = (
   environmentUrl,
   cwd: home,
   brief: t3Brief,
+  agentType: AGENT_TYPES.implementer,
   execution: {
     runId: 'run_1',
     role: 'implementer',

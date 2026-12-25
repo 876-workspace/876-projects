@@ -10,8 +10,6 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { PostFeedSkeleton } from '@/features/collaboration/components/post-skeleton'
 import { Page } from '@/design-system/layout/page'
-import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
-import { ProjectTabs } from '../_components/project-tabs.js'
 
 export async function generateMetadata({
   params,
@@ -33,9 +31,6 @@ export default async function ProjectPostsPage({ params }: Props) {
 
   return (
     <Page>
-      <ProjectBreadcrumb projectId={projectId} />
-      <ProjectTabs projectId={projectId} />
-
       <Suspense fallback={<PostFeedSkeleton />}>
         <ProjectPostsData
           orgId={orgId}

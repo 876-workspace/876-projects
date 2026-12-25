@@ -10,6 +10,8 @@ import { FormRow } from '@/design-system/forms/form-row'
 import { Input } from '@/design-system/forms/input'
 import { Textarea } from '@/design-system/forms/textarea'
 import { Button } from '@/design-system/primitives/button'
+import { EntitySelect } from '@/design-system/adaptive/pickers/entity-select'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type CreatedResource = { id: string }
 type TeamOption = { id: string; name: string; key: string }
@@ -43,6 +45,7 @@ export function CreateResourceForm({
   hint,
   leadTeams = [],
 }: CreateResourceFormProps) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -71,12 +74,18 @@ export function CreateResourceForm({
       return
     }
 
+    unsaved.markClean()
     router.push(redirectTo(result.data))
     router.refresh()
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-4">
+    <form
+      {...unsaved.formProps}
+      onSubmit={onSubmit}
+      className="flex max-w-2xl flex-col gap-4"
+    >
+      {unsaved.prompt}
       {error ? (
         <Callout tone="negative" role="alert" label="Not created">
           {error.message}
@@ -96,21 +105,19 @@ export function CreateResourceForm({
 
       {leadTeams.length > 0 ? (
         <FormRow label="Lead Team" htmlFor="leadTeamId" required>
-          <select
+          <EntitySelect
+            kind="team"
             id="leadTeamId"
             name="leadTeamId"
             required
             value={leadTeamId}
-            onChange={(event) => setLeadTeamId(event.target.value)}
-            className="border-line bg-raised text-fg rounded-control text-small min-h-9 w-full border px-3"
-          >
-            <option value="">Choose a lead Team</option>
-            {leadTeams.map((team) => (
-              <option key={team.id} value={team.id}>
-                {team.name} ({team.key})
-              </option>
-            ))}
-          </select>
+            onValueChange={(next) => setLeadTeamId(next)}
+            options={leadTeams.map((item) => ({
+              value: item.id,
+              name: `${item.name} (${item.key})`,
+            }))}
+            placeholder="Choose a lead Team"
+          />
         </FormRow>
       ) : null}
 
@@ -125,11 +132,15 @@ export function CreateResourceForm({
       </FormRow>
 
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="secondary" onClick={() => router.back()}>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => unsaved.requestLeave(() => router.back())}
+        >
           Cancel
         </Button>
-        <Button type="submit" disabled={!name.trim() || pending}>
-          {pending ? 'Creating…' : 'Create'}
+        <Button type="submit" loading={pending} disabled={!name.trim()}>
+          Create
         </Button>
       </div>
     </form>

@@ -133,14 +133,8 @@ export function BusinessSignUpStep({ flow }: { flow: AuthFlowController }) {
       />
 
       <SubmitButton busy={busy}>
-        {busy ? (
-          'Creating workspace...'
-        ) : (
-          <>
-            <UserPlus aria-hidden="true" className="h-4 w-4" />
-            Create workspace
-          </>
-        )}
+        <UserPlus aria-hidden="true" className="h-4 w-4" />
+        Create workspace
       </SubmitButton>
 
       <Notice notice={flow.state.notice} />

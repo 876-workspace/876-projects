@@ -1,6 +1,5 @@
 import { recordDisplayName } from '@/lib/records/display-name'
 import type { ReactNode } from 'react'
-import { PageTitle } from '@/design-system/layout/page'
 import type {
   EngagementDto,
   RenewalReminderDraft,
@@ -10,30 +9,12 @@ import {
   engagementDetailHref,
   renewalsHref,
 } from '../data/hrefs.js'
-import {
-  RENEWAL_KINDS,
-  formatRenewalKind,
-  formatUnixDay,
-  formatWarrantyStatus,
-  resolveWarrantyStatus,
-  warrantyStatusBadgeClass,
-} from './constants.js'
-import {
-  CustomersSubnav,
-  INPUT_CLASS,
-  PRIMARY_BUTTON_CLASS,
-  SECONDARY_BUTTON_CLASS,
-} from './shared.js'
+import { formatRenewalKind, formatUnixDay, formatWarrantyStatus, resolveWarrantyStatus, warrantyStatusBadgeClass } from './constants.js'
+import { SECONDARY_BUTTON_CLASS } from './shared.js'
 
 export type WarrantyRenewalsViewProps = {
   renewals: readonly RenewalReminderDraft[]
-  engagement?: EngagementDto
-  variant?: 'engagement' | 'org'
-  filters?: {
-    kind?: string
-    withinDays?: number
-    includeExpired?: boolean
-  }
+  engagement: EngagementDto
 }
 
 function RenewalDraftCard({
@@ -129,112 +110,30 @@ function RenewalDraftCard({
 export function WarrantyRenewalsView({
   renewals,
   engagement,
-  variant = engagement ? 'engagement' : 'org',
-  filters = {},
 }: WarrantyRenewalsViewProps): ReactNode {
-  const warrantyStatus = engagement
-    ? resolveWarrantyStatus(engagement.warrantyEndsAt)
-    : null
+  const warrantyStatus = resolveWarrantyStatus(engagement.warrantyEndsAt)
 
   return (
     <section
-      className={
-        variant === 'org'
-          ? 'space-y-6'
-          : 'bg-card space-y-4 rounded-lg border p-5'
-      }
-      data-testid={
-        variant === 'org'
-          ? 'renewals-org-view'
-          : 'engagement-warranty-renewals-view'
-      }
+      className="bg-card space-y-4 rounded-lg border p-5"
+      data-testid="engagement-warranty-renewals-view"
     >
-      {variant === 'org' ? (
-        <>
-          <CustomersSubnav active="renewals" />
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <PageTitle>Warranty & agreement renewals</PageTitle>
-              <p className="text-muted-foreground text-xs">
-                Draft reminder previews for approaching agreement expirations
-                and warranty windows. Draft only — no automatic sends.
-              </p>
-            </div>
-            <span className="bg-warn-soft text-warn-fg rounded-full px-2.5 py-0.5 text-xs font-medium">
-              Draft only — no automatic sends
-            </span>
-          </div>
-
-          <form
-            method="get"
-            action={renewalsHref()}
-            data-testid="renewals-filter-form"
-            className="bg-card flex flex-wrap items-end gap-3 rounded-lg border p-4"
-          >
-            <label className="text-muted-foreground flex flex-col gap-1 text-xs">
-              Kind
-              <select
-                name="kind"
-                defaultValue={filters.kind ?? ''}
-                className={INPUT_CLASS}
-              >
-                <option value="">All kinds</option>
-                {RENEWAL_KINDS.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {formatRenewalKind(kind)}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="text-muted-foreground flex flex-col gap-1 text-xs">
-              Within days
-              <input
-                type="number"
-                name="withinDays"
-                min={1}
-                max={365}
-                defaultValue={filters.withinDays ?? 30}
-                className={INPUT_CLASS}
-              />
-            </label>
-
-            <label className="text-muted-foreground flex items-center gap-2 pb-2 text-xs">
-              <input
-                type="checkbox"
-                name="includeExpired"
-                defaultChecked={Boolean(filters.includeExpired)}
-              />
-              Include expired
-            </label>
-
-            <button type="submit" className={PRIMARY_BUTTON_CLASS}>
-              Filter renewals
-            </button>
-            <a href={renewalsHref()} className={SECONDARY_BUTTON_CLASS}>
-              Reset
-            </a>
-          </form>
-        </>
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-semibold">
-              Warranty & renewal reminders
-            </h3>
-            <p className="text-muted-foreground text-xs">
-              Warranty status and draft reminder previews. Draft only — no
-              automatic sends.
-            </p>
-          </div>
-          <a href={renewalsHref()} className={SECONDARY_BUTTON_CLASS}>
-            All org renewals
-          </a>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-semibold">
+            Warranty & renewal reminders
+          </h3>
+          <p className="text-muted-foreground text-xs">
+            Warranty status and draft reminder previews. Draft only — no
+            automatic sends.
+          </p>
         </div>
-      )}
+        <a href={renewalsHref()} className={SECONDARY_BUTTON_CLASS}>
+          All renewals
+        </a>
+      </div>
 
-      {engagement && warrantyStatus ? (
-        <div
+              <div
           className="bg-muted/20 grid gap-3 rounded-md border p-4 sm:grid-cols-3"
           data-testid="warranty-status-card"
         >
@@ -265,7 +164,6 @@ export function WarrantyRenewalsView({
             </p>
           </div>
         </div>
-      ) : null}
 
       {renewals.length === 0 ? (
         <p

@@ -8,7 +8,10 @@ import type {
   Project,
   WorkflowState,
 } from '@876/projects/contracts'
-import { ISSUE_TEMPLATE_FIELD_LABELS, missingIssueTemplateFields } from '@876/projects/contracts'
+import {
+  ISSUE_TEMPLATE_FIELD_LABELS,
+  missingIssueTemplateFields,
+} from '@876/projects/contracts'
 import { MarkdownEditor } from '@/components/ui/components/markdown-editor'
 import { useRouter } from 'next/navigation'
 import { useRef, useState, type FormEvent } from 'react'
@@ -28,7 +31,9 @@ import { Callout } from '@/design-system/data/callout'
 import { FormRow } from '@/design-system/forms/form-row'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
+import { RecordSelect } from '@/features/pickers/record-select'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type Props = {
   issue?: Issue
@@ -63,6 +68,7 @@ export function IssueCoreForm({
   workItemTypes = [],
   labels = [],
 }: Props) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const initial = initialDraft?.fields
   const [title, setTitle] = useState(
@@ -95,7 +101,9 @@ export function IssueCoreForm({
           .slice(0, 10)
       : ''
   )
-  const [template, setTemplate] = useState<IssueTemplate | null>(initialTemplate)
+  const [template, setTemplate] = useState<IssueTemplate | null>(
+    initialTemplate
+  )
   const templateId = template?.id ?? initial?.templateId ?? ''
   const [typeKey, setType] = useState('')
   const [labelIds, setLabelIds] = useState<string[]>([])
@@ -119,14 +127,16 @@ export function IssueCoreForm({
     const defaults = template?.definition.defaults
     if (!defaults) return
     // Prefill so the explicit values the form sends match the template.
-    if (!selection && defaults.description !== undefined) setDescription(defaults.description ?? '')
+    if (!selection && defaults.description !== undefined)
+      setDescription(defaults.description ?? '')
     if (defaults.priority) setPriority(defaults.priority)
     if (
       defaults.stateKey &&
       workflowStates.some((s) => s.key === defaults.stateKey)
     )
       setStatus(defaults.stateKey)
-    if (defaults.assigneeUserId !== undefined) setAssignee(defaults.assigneeUserId ?? '')
+    if (defaults.assigneeUserId !== undefined)
+      setAssignee(defaults.assigneeUserId ?? '')
     if (
       !selection &&
       defaults.projectId &&
@@ -193,11 +203,19 @@ export function IssueCoreForm({
     event.preventDefault()
     if (busy.current) return
     if (template && !issue) {
-      const missing = missingIssueTemplateFields(template.definition.requiredFields, {
-        description, assigneeUserId, typeKey, labelIds,
-      })
+      const missing = missingIssueTemplateFields(
+        template.definition.requiredFields,
+        {
+          description,
+          assigneeUserId,
+          typeKey,
+          labelIds,
+        }
+      )
       if (missing.length) {
-        setError(`This issue template requires: ${missing.map((field) => ISSUE_TEMPLATE_FIELD_LABELS[field]).join(', ')}.`)
+        setError(
+          `This issue template requires: ${missing.map((field) => ISSUE_TEMPLATE_FIELD_LABELS[field]).join(', ')}.`
+        )
         return
       }
     }
@@ -236,7 +254,12 @@ export function IssueCoreForm({
             ...(templateId ? { templateId, labelIds } : {}),
             ...(teamId ? { teamId } : {}),
             ...(savedDraft
-              ? { savedDraft: { id: savedDraft.id, revision: savedDraft.revision } }
+              ? {
+                  savedDraft: {
+                    id: savedDraft.id,
+                    revision: savedDraft.revision,
+                  },
+                }
               : {}),
             ...(selection
               ? {
@@ -281,6 +304,7 @@ export function IssueCoreForm({
         onCreated(result.data)
         return
       }
+      unsaved.markClean()
       router.push(`/issues/${encodeURIComponent(result.data.identifier)}`)
       router.refresh()
     } catch {
@@ -293,10 +317,12 @@ export function IssueCoreForm({
 
   return (
     <form
+      {...unsaved.formProps}
       onSubmit={submit}
       className="space-y-5"
       aria-label={issue ? 'Edit issue' : 'Create issue'}
     >
+      {unsaved.prompt}
       {error ? (
         <Callout
           tone="negative"
@@ -324,18 +350,38 @@ export function IssueCoreForm({
       </FormRow>
       {!issue ? (
         <FormRow label="Type" htmlFor="issue-type">
-          <NativeSelect id="issue-type" value={typeKey} onChange={(event) => setType(event.target.value)}>
+          <NativeSelect
+            id="issue-type"
+            value={typeKey}
+            onChange={(event) => setType(event.target.value)}
+          >
             <option value="">Use project default</option>
-            {workItemTypes.map((type) => <option key={type.key} value={type.key}>{type.name}</option>)}
+            {workItemTypes.map((type) => (
+              <option key={type.key} value={type.key}>
+                {type.name}
+              </option>
+            ))}
           </NativeSelect>
         </FormRow>
       ) : null}
       {!issue && template ? (
         <>
           <FormRow label="Labels" htmlFor="template-issue-labels">
-            <NativeSelect id="template-issue-labels" multiple value={labelIds}
-              onChange={(event) => setLabelIds(Array.from(event.target.selectedOptions, (item) => item.value))}>
-              {labels.map((label) => <option key={label.id} value={label.id}>{label.name}</option>)}
+            <NativeSelect
+              id="template-issue-labels"
+              multiple
+              value={labelIds}
+              onChange={(event) =>
+                setLabelIds(
+                  Array.from(event.target.selectedOptions, (item) => item.value)
+                )
+              }
+            >
+              {labels.map((label) => (
+                <option key={label.id} value={label.id}>
+                  {label.name}
+                </option>
+              ))}
             </NativeSelect>
           </FormRow>
         </>
@@ -369,46 +415,53 @@ export function IssueCoreForm({
         </FormRow>
       ) : null}
       <FormRow label="Project" htmlFor="issue-project">
-        <NativeSelect
+        <RecordSelect
+          kind="project"
           id="issue-project"
           disabled={Boolean(selection)}
           value={projectId}
-          onChange={(e) => changeProject(e.target.value)}
-        >
-          <option value="">No project</option>
-          {projectId &&
-          !projects.some((project) => project.id === projectId) ? (
-            <option value={projectId}>Saved project unavailable</option>
-          ) : null}
-          {projects.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.name}
-            </option>
-          ))}
-        </NativeSelect>
+          onValueChange={(next) => changeProject(next)}
+          options={[
+            ...(projectId &&
+            !projects.some((project) => project.id === projectId)
+              ? [{ value: projectId, name: 'Saved project unavailable' }]
+              : []),
+            ...projects.map((item) => ({ value: item.id, name: item.name })),
+          ]}
+          placeholder="No project"
+          clearLabel="No project"
+        />
       </FormRow>
       {!issue && workspaceTemplate && templateId && projectId ? (
-        <IssueTemplateSchedules key={`${projectId}:${templateId}`} projectId={projectId} templateId={templateId} title={title} />
+        <IssueTemplateSchedules
+          key={`${projectId}:${templateId}`}
+          projectId={projectId}
+          templateId={templateId}
+          title={title}
+        />
       ) : null}
       {projectId ? (
         <FormRow label="Goal" htmlFor="issue-goal">
-          <NativeSelect
+          <RecordSelect
+            kind="goal"
             id="issue-goal"
-            value={goalId}
             disabled={goalOptions.loading || Boolean(goalOptions.error)}
-            onChange={(event) => setGoalId(event.target.value)}
-          >
-            <option value="">No goal</option>
-            {issue?.goal &&
-            !goalOptions.goals.some((goal) => goal.id === issue.goal?.id) ? (
-              <option value={issue.goal.id}>{issue.goal.name}</option>
-            ) : null}
-            {goalOptions.goals.map((goal) => (
-              <option key={goal.id} value={goal.id}>
-                {goal.name}
-              </option>
-            ))}
-          </NativeSelect>
+            value={goalId}
+            onValueChange={(next) => setGoalId(next)}
+            options={[
+              ...(issue?.goal &&
+              !goalOptions.goals.some((goal) => goal.id === issue.goal?.id)
+                ? [{ value: issue.goal.id, name: issue.goal.name }]
+                : []),
+              ...goalOptions.goals.map((item) => ({
+                value: item.id,
+                name: item.name,
+              })),
+            ]}
+            placeholder="No goal"
+            clearLabel="No goal"
+            projectId={projectId || undefined}
+          />
           {goalOptions.error ? <p role="status">{goalOptions.error}</p> : null}
         </FormRow>
       ) : null}
@@ -442,22 +495,24 @@ export function IssueCoreForm({
         </NativeSelect>
       </FormRow>
       <FormRow label="Assignee" htmlFor="issue-assignee">
-        <NativeSelect
+        <RecordSelect
+          kind="person"
           id="issue-assignee"
           value={assigneeUserId}
-          onChange={(e) => setAssignee(e.target.value)}
-        >
-          <option value="">Unassigned</option>
-          {assigneeUserId &&
-          !members.some((member) => member.userId === assigneeUserId) ? (
-            <option value={assigneeUserId}>Saved assignee unavailable</option>
-          ) : null}
-          {members.map((member) => (
-            <option key={member.userId} value={member.userId}>
-              {member.label}
-            </option>
-          ))}
-        </NativeSelect>
+          onValueChange={(next) => setAssignee(next)}
+          options={[
+            ...(assigneeUserId &&
+            !members.some((member) => member.userId === assigneeUserId)
+              ? [{ value: assigneeUserId, name: 'Saved assignee unavailable' }]
+              : []),
+            ...members.map((item) => ({
+              value: item.userId,
+              name: item.label,
+            })),
+          ]}
+          placeholder="Unassigned"
+          clearLabel="Unassigned"
+        />
       </FormRow>
       <FormRow label="Due date" htmlFor="issue-due-date">
         <Input
@@ -468,24 +523,18 @@ export function IssueCoreForm({
         />
       </FormRow>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={saving || !title.trim()}>
-          {saving
-            ? 'Saving…'
-            : issue
-              ? 'Save issue'
-              : savedDraft
-                ? 'Publish issue'
-                : 'Create issue'}
-        </Button>
+        <ActionButton type="submit" busy={saving} disabled={!title.trim()}>
+          {issue ? 'Save issue' : savedDraft ? 'Publish issue' : 'Create issue'}
+        </ActionButton>
         {issue ? null : (
-          <Button
+          <ActionButton
             type="button"
             variant="outline"
-            disabled={saving}
+            busy={saving}
             onClick={saveDraft}
           >
             {savedDraft ? 'Save draft changes' : 'Save as draft'}
-          </Button>
+          </ActionButton>
         )}
       </div>
       {saveConfirmation && savedDraft ? (

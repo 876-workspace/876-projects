@@ -184,6 +184,9 @@ export const goalEventSchema = z.object({
   type: z.string(),
   fromValue: z.string().nullable(),
   toValue: z.string().nullable(),
+  /** Names of the records `fromValue` and `toValue` point at, on filtered reads. */
+  fromName: z.string().nullable().optional(),
+  toName: z.string().nullable().optional(),
   createdAt: z.number(),
 })
 export type GoalEvent = z.infer<typeof goalEventSchema>

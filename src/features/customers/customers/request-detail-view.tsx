@@ -24,8 +24,8 @@ import {
   formatUnixDay,
   parseAiTriageAssessment,
 } from './constants.js'
+import { CustomersTabs } from './customers-tabs.js'
 import {
-  CustomersSubnav,
   EngagementSelectField,
   type FormAction,
   INPUT_CLASS,
@@ -34,6 +34,7 @@ import {
   RequestDispositionBadge,
   SECONDARY_BUTTON_CLASS,
 } from './shared.js'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export type RequestDetailViewProps = {
   request: ClientRequestDetailDto
@@ -94,7 +95,7 @@ export function RequestDetailView({
 
   return (
     <div className="space-y-6" data-testid="request-detail-view">
-      <CustomersSubnav active="requests" />
+      <CustomersTabs />
 
       <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
         <div>
@@ -110,7 +111,11 @@ export function RequestDetailView({
               href={customerDetailHref(request.billingCustomerId)}
               className="text-primary hover:underline"
             >
-              {recordDisplayName(request.billingCustomer?.name, 'Customer unavailable', request.billingCustomerId)}
+              {recordDisplayName(
+                request.billingCustomer?.name,
+                'Customer unavailable',
+                request.billingCustomerId
+              )}
             </a>{' '}
             / {formatClientRequestNumber(request.number)}
           </div>
@@ -138,7 +143,11 @@ export function RequestDetailView({
               href={customerDetailHref(request.billingCustomerId)}
               className="text-primary hover:underline"
             >
-              {recordDisplayName(request.billingCustomer?.name, 'Customer unavailable', request.billingCustomerId)}
+              {recordDisplayName(
+                request.billingCustomer?.name,
+                'Customer unavailable',
+                request.billingCustomerId
+              )}
             </a>
           </dd>
         </div>
@@ -247,7 +256,7 @@ export function RequestDetailView({
           </div>
         )}
 
-        <form
+        <GuardedForm
           action={onUpdateRequest}
           data-testid="update-request-form"
           className="mt-3 space-y-3 border-t pt-3"
@@ -315,7 +324,7 @@ export function RequestDetailView({
           <button type="submit" className={SECONDARY_BUTTON_CLASS}>
             Update request metadata
           </button>
-        </form>
+        </GuardedForm>
       </section>
 
       <section
@@ -476,7 +485,7 @@ export function RequestDetailView({
             </p>
           </div>
 
-          <form
+          <GuardedForm
             action={onDecideDisposition}
             data-testid="decide-disposition-form"
             className="space-y-3"
@@ -532,7 +541,7 @@ export function RequestDetailView({
             <button type="submit" className={PRIMARY_BUTTON_CLASS}>
               Save human disposition
             </button>
-          </form>
+          </GuardedForm>
 
           {request.changeOrderId ? (
             <div className="border-t pt-3">
@@ -545,7 +554,7 @@ export function RequestDetailView({
               </a>
             </div>
           ) : request.engagementId && onCreateChangeOrder ? (
-            <form
+            <GuardedForm
               action={onCreateChangeOrder}
               data-testid="create-co-from-request-form"
               className="space-y-2 border-t pt-3"
@@ -600,7 +609,7 @@ export function RequestDetailView({
               <button type="submit" className={SECONDARY_BUTTON_CLASS}>
                 Create change order
               </button>
-            </form>
+            </GuardedForm>
           ) : null}
         </section>
       </div>

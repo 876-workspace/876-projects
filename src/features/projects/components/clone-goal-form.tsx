@@ -8,6 +8,7 @@ import { Callout } from '@/design-system/data/callout'
 import { FormRow } from '@/design-system/forms/form-row'
 import { Input } from '@/design-system/forms/input'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 function keyFromName(value: string) {
   return value
@@ -18,6 +19,7 @@ function keyFromName(value: string) {
 }
 
 export function CloneGoalForm({ goal }: { goal: GoalDetail }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [name, setName] = useState(`${goal.name} copy`)
   const [key, setKey] = useState(`${goal.key}-copy`)
@@ -49,12 +51,18 @@ export function CloneGoalForm({ goal }: { goal: GoalDetail }) {
       return
     }
 
+    unsaved.markClean()
     router.push(`/goals/${encodeURIComponent(result.data.id)}`)
     router.refresh()
   }
 
   return (
-    <form onSubmit={onSubmit} className="max-w-2xl space-y-5">
+    <form
+      {...unsaved.formProps}
+      onSubmit={onSubmit}
+      className="max-w-2xl space-y-5"
+    >
+      {unsaved.prompt}
       {error ? (
         <Callout tone="negative" role="alert" label="Goal not cloned">
           {error.message}
@@ -88,16 +96,17 @@ export function CloneGoalForm({ goal }: { goal: GoalDetail }) {
         <Button
           type="button"
           variant="secondary"
-          onClick={() => router.back()}
+          onClick={() => unsaved.requestLeave(() => router.back())}
           disabled={pending}
         >
           Cancel
         </Button>
         <Button
           type="submit"
-          disabled={pending || !name.trim() || !keyFromName(key || name)}
+          loading={pending}
+          disabled={!name.trim() || !keyFromName(key || name)}
         >
-          {pending ? 'Cloning…' : 'Clone goal'}
+          Clone goal
         </Button>
       </div>
     </form>

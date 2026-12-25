@@ -2,6 +2,7 @@ import { Button as ButtonPrimitive } from '@base-ui/react/button'
 import { cva, type VariantProps } from 'class-variance-authority'
 
 import { cn } from '../lib/utils.js'
+import { Spinner } from './spinner.js'
 
 const buttonVariants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-(--console-radius-control) border border-transparent bg-clip-padding text-body font-medium whitespace-nowrap transition-[background-color,color,box-shadow,border-color,transform] outline-none select-none focus-visible:ring-2 focus-visible:ring-(--console-focus) active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-bad aria-invalid:ring-2 aria-invalid:ring-bad/25 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
@@ -47,15 +48,58 @@ function Button({
   className,
   variant = 'default',
   size = 'default',
+  loading,
+  disabled,
+  focusableWhenDisabled,
+  children,
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+}: ButtonPrimitive.Props &
+  VariantProps<typeof buttonVariants> & {
+    /**
+     * Shows the loading ring over the label and ignores clicks. The button
+     * keeps its width, colour, name and focus. Pass `false` while idle, not
+     * `undefined`, so the label and ring can fade.
+     */
+    loading?: boolean
+  }) {
   return (
     <ButtonPrimitive
       data-slot="button"
       data-variant={variant}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(
+        loading !== undefined && 'relative aria-busy:cursor-default',
+        buttonVariants({ variant, size, className })
+      )}
       {...props}
-    />
+      // A loading button is disabled to Base UI but stays focusable, so it
+      // gets no `disabled` attribute: it neither fades nor drops focus.
+      disabled={loading || disabled}
+      focusableWhenDisabled={loading || focusableWhenDisabled}
+      aria-busy={loading || props['aria-busy']}
+    >
+      {loading === undefined ? (
+        children
+      ) : (
+        <>
+          <span
+            data-slot="button-label"
+            className={cn(
+              'inline-flex items-center justify-center gap-[inherit] transition-[opacity,scale] duration-160 motion-reduce:transition-none',
+              loading && 'scale-96 opacity-0'
+            )}
+          >
+            {children}
+          </span>
+          <Spinner
+            decorative
+            className={cn(
+              'absolute inset-0 m-auto transition-[opacity,scale] duration-160 motion-reduce:transition-none',
+              loading ? 'opacity-100' : 'scale-70 opacity-0'
+            )}
+          />
+        </>
+      )}
+    </ButtonPrimitive>
   )
 }
 

@@ -21,7 +21,9 @@ import {
 import { Callout } from '@/design-system/data/callout'
 import { FormRow } from '@/design-system/forms/form-row'
 import { NativeSelect } from '@/design-system/forms/native-select'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export function RecordEditForm({
   moduleId,
@@ -40,6 +42,7 @@ export function RecordEditForm({
   layout: Layout | null
   cancelHref: string
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [statusKey, setStatusKey] = useState(record.statusKey)
   const [pending, setPending] = useState(false)
@@ -96,6 +99,7 @@ export function RecordEditForm({
       return
     }
     setSaved(true)
+    unsaved.markClean()
     router.refresh()
   }
 
@@ -114,7 +118,12 @@ export function RecordEditForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex max-w-3xl flex-col gap-6">
+    <form
+      {...unsaved.formProps}
+      onSubmit={onSubmit}
+      className="flex max-w-3xl flex-col gap-6"
+    >
+      {unsaved.prompt}
       {error ? (
         <Callout tone="negative" role="alert" label="Record not updated">
           {error.message}
@@ -146,9 +155,9 @@ export function RecordEditForm({
         values={recordInitialValues(record)}
       />
       <div className="flex gap-2">
-        <Button type="submit" disabled={pending}>
-          {pending ? 'Saving…' : 'Save record'}
-        </Button>
+        <ActionButton type="submit" busy={pending}>
+          Save record
+        </ActionButton>
         <Button
           type="button"
           variant="secondary"
@@ -156,14 +165,14 @@ export function RecordEditForm({
         >
           Cancel
         </Button>
-        <Button
+        <ActionButton
           type="button"
           variant="secondary"
           onClick={onDelete}
-          disabled={pending}
+          busy={pending}
         >
           Delete
-        </Button>
+        </ActionButton>
       </div>
     </form>
   )

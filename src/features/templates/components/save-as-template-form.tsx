@@ -16,6 +16,8 @@ import { FormRow } from '@/design-system/forms/form-row'
 import { Input } from '@/design-system/forms/input'
 import { Textarea } from '@/design-system/forms/textarea'
 import { Button } from '@/design-system/primitives/button'
+import { RecordSelect } from '@/features/pickers/record-select'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 function keyFromName(value: string) {
   return value
@@ -32,6 +34,7 @@ export function SaveAsTemplateForm({
   project: { id: string; name: string }
   teams?: readonly { id: string; name: string }[]
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [key, setKey] = useState('')
   const [teamId, setTeamId] = useState('')
@@ -66,16 +69,19 @@ export function SaveAsTemplateForm({
       return
     }
 
+    unsaved.markClean()
     router.push(`/settings/templates/${encodeURIComponent(result.data.id)}`)
     router.refresh()
   }
 
   return (
     <form
+      {...unsaved.formProps}
       onSubmit={onSubmit}
       className="flex max-w-3xl flex-col gap-5"
       aria-label="Save as template"
     >
+      {unsaved.prompt}
       {error ? (
         <Callout
           tone="negative"
@@ -104,15 +110,18 @@ export function SaveAsTemplateForm({
 
           {teams.length ? (
             <FormRow label="Available to" htmlFor="template-team">
-              <select
+              <RecordSelect
+                kind="team"
                 id="template-team"
-                className="border-border bg-surface text-fg h-9 w-full rounded-md border px-3"
                 value={teamId}
-                onChange={(event) => setTeamId(event.target.value)}
-              >
-                <option value="">Workspace</option>
-                {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
-              </select>
+                onValueChange={(next) => setTeamId(next)}
+                options={teams.map((item) => ({
+                  value: item.id,
+                  name: item.name,
+                }))}
+                placeholder="Workspace"
+                clearLabel="Workspace"
+              />
             </FormRow>
           ) : null}
 
@@ -152,16 +161,17 @@ export function SaveAsTemplateForm({
             <Button
               type="button"
               variant="secondary"
-              onClick={() => router.back()}
+              onClick={() => unsaved.requestLeave(() => router.back())}
               disabled={pending}
             >
               Cancel
             </Button>
             <Button
               type="submit"
-              disabled={!resolvedKey || !name.trim() || pending}
+              loading={pending}
+              disabled={!resolvedKey || !name.trim()}
             >
-              {pending ? 'Saving…' : 'Save'}
+              Save
             </Button>
           </div>
         </CardContent>

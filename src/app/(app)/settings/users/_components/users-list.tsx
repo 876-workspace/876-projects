@@ -1,303 +1,278 @@
 'use client'
 
-import { useEffect, useMemo } from 'react'
-import Link from 'next/link'
-import { useParams, useSearchParams } from 'next/navigation'
+import { useCallback, useMemo, type ReactNode } from 'react'
+import type { UserListRow } from '@876/projects/contracts'
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/design-system/data/card'
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/design-system/data/table'
-import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
+import { ListSection } from '@/features/lists/list-section'
+import { NONE, RecordName } from '@/features/lists/list-cells'
+import { UnlessViewSays } from '@/features/lists/unless-view-says'
+import { useConfirm } from '@/features/lists/use-confirm'
+import type { ListDefinition, ListPage } from '@/features/lists/list-types'
+import { Callout } from '@/design-system/data/callout'
 import { Badge } from '@/design-system/primitives/badge'
-import { RecordTableRow } from '@/components/patterns/record-table-row'
-import { useListDensity } from '@/components/patterns/density-control'
-import { memberName, memberRoleLabel } from '../_lib/member-utils.js'
-import { resolveUserStatus } from '../_lib/user-status.js'
-import type { OrgMember } from '@/types/users'
+import { Button } from '@/design-system/primitives/button'
+import type { ServedRows } from '@/lib/views/view-list-request'
 
+import {
+  formatMemberDate,
+  memberName,
+  memberRoleLabel,
+} from '../_lib/member-utils.js'
 import { MemberAvatar } from './member-avatar.js'
 import { MemberRoleActions } from './member-role-actions.js'
-import { useUsersToolbar } from './users-shell.js'
+import { useInviteActions, type InviteActions } from './use-invite-actions.js'
 
-function memberHref(id: string): string {
-  return `/settings/users/${encodeURIComponent(id)}`
-}
+const STATUS_LABELS = {
+  active: 'Active',
+  invited: 'Invited',
+  deactivated: 'Deactivated',
+} as const
 
-type PeopleRow = {
-  membershipId: string
-  projectsAccess: boolean
-  memberType: 'member' | 'guest' | 'unknown'
-  teams: Array<{
-    id: string
-    name: string
-    key: string
-    role: string
-    sources: { sourceType: string; sourceId: string }[]
-  }>
-  projects: Array<{ id: string; name: string; role: string }>
-}
+const person = (row: UserListRow) => ({
+  id: row.id,
+  role: row.role,
+  first_name: row.firstName,
+  last_name: row.lastName,
+  email: row.email,
+  avatar: row.avatar,
+})
 
-export function UsersList({
-  members,
-  people = [],
-  canManageMembers = false,
-  viewerMembershipId = null,
+const nameOf = (row: UserListRow) => memberName(person(row))
+
+/** An invitation has no record of its own to open. */
+const userHref = (row: UserListRow) =>
+  row.kind === 'member'
+    ? `/settings/users/${encodeURIComponent(row.id)}`
+    : undefined
+
+const accessOf = ({ access }: UserListRow) =>
+  access
+    ? `${access.projectsAccess ? 'Active' : 'No access'}${
+        access.memberType === 'guest' ? ' · Guest' : ''
+      }`
+    : 'Unavailable'
+
+const named = (items: readonly { name: string; role: string }[]) =>
+  items.map(({ name, role }) => `${name} (${role})`).join(', ')
+
+const Status = ({ row }: { row: UserListRow }) =>
+  row.status === 'active' ? (
+    <span className="text-fg-muted">{STATUS_LABELS[row.status]}</span>
+  ) : (
+    <Badge tone="warning">{STATUS_LABELS[row.status]}</Badge>
+  )
+
+function userDefinition({
+  canManageMembers,
+  canInviteMembers,
+  viewerMembershipId,
+  invites,
+  cancelInvite,
 }: {
-  members: OrgMember[]
-  people?: PeopleRow[]
-  canManageMembers?: boolean
-  viewerMembershipId?: string | null
-}) {
-  const params = useParams()
-  const searchParams = useSearchParams()
-  const toolbar = useUsersToolbar()
-  const [fallbackDensity] = useListDensity('settings-users')
-  const density = toolbar?.density ?? fallbackDensity
-  const peopleByMembership = useMemo(
-    () => new Map(people.map((person) => [person.membershipId, person])),
-    [people]
-  )
-  const selectedId =
-    typeof params?.membershipId === 'string' ? params.membershipId : null
-  const status =
-    toolbar?.status ?? resolveUserStatus(searchParams.get('status'))
-  const accessFilter = searchParams.get('projects_access') ?? 'all'
-  const typeFilter = searchParams.get('member_type') ?? 'all'
-  const roleFilter = searchParams.get('role') ?? 'all'
-  const teamFilter = searchParams.get('team') ?? 'all'
-  const roleOptions = useMemo(
-    () => [...new Set(members.map((member) => member.role))].sort(),
-    [members]
-  )
-  const teamOptions = useMemo(() => {
-    const teams = new Map<string, string>()
-    for (const person of people)
-      for (const team of person.teams) teams.set(team.id, team.name)
-    return [...teams].sort((a, b) => a[1].localeCompare(b[1]))
-  }, [people])
-  const registerFilterOptions = toolbar?.registerFilterOptions
-  useEffect(() => {
-    registerFilterOptions?.(roleOptions, teamOptions)
-  }, [registerFilterOptions, roleOptions, teamOptions])
-  // A layout receives no `searchParams`, so the filter is read here on the
-  // client, where it stays current across navigations. Active is the default;
-  // `all` is the explicit opt-out that keeps every row.
-  const rows = useMemo(
-    () =>
-      status === 'all'
-        ? members
-        : members.filter((member) => member.status === status),
-    [members, status]
-  )
-  const filteredRows = useMemo(
-    () =>
-      rows.filter((member) => {
-        const person = peopleByMembership.get(member.id)
-        if (accessFilter === 'yes' && !person?.projectsAccess) return false
-        if (accessFilter === 'no' && (!person || person.projectsAccess))
-          return false
-        if (typeFilter === 'guest' && person?.memberType !== 'guest')
-          return false
-        if (roleFilter !== 'all' && member.role !== roleFilter) return false
-        if (
-          teamFilter !== 'all' &&
-          !person?.teams.some((team) => team.id === teamFilter)
-        )
-          return false
-        return true
-      }),
-    [rows, peopleByMembership, accessFilter, typeFilter, roleFilter, teamFilter]
-  )
-
-  if (!selectedId) {
-    const allActive =
-      filteredRows.length >= 2 &&
-      filteredRows.every((member) => member.status === 'active')
-    const columns = [
-      { key: 'member', header: 'Member' },
-      { key: 'position', header: 'Position' },
-      { key: 'role', header: 'Organization role' },
-      ...(!allActive ? [{ key: 'status', header: 'Status' }] : []),
-      { key: 'projectsAccess', header: 'Projects access' },
-      { key: 'teams', header: 'Teams' },
-      { key: 'projects', header: 'Project collaborations' },
-      ...(canManageMembers ? [{ key: 'actions', header: 'Manage' }] : []),
-    ]
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Users</CardTitle>
-          {allActive ? <CardDescription>All active</CardDescription> : null}
-        </CardHeader>
-        <CardContent className="px-0">
-          <Table density={density}>
-            <TableCaption className="sr-only">Users</TableCaption>
-            <TableHeader>
-              <TableRow>
-                {columns.map((column) => (
-                  <TableHead key={column.key}>{column.header}</TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredRows.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={columns.length} className="py-8">
-                    <Empty>
-                      <EmptyHeader>
-                        <EmptyTitle>No users</EmptyTitle>
-                      </EmptyHeader>
-                    </Empty>
-                  </TableCell>
-                </TableRow>
-              ) : (
-                filteredRows.map((member) => {
-                  const name = memberName(member)
-                  const projectsPerson = peopleByMembership.get(member.id)
-                  return (
-                    <RecordTableRow
-                      key={member.id}
-                      href={memberHref(member.id)}
-                    >
-                      <TableCell>
-                        <div className="flex items-center gap-3">
-                          <MemberAvatar member={member} />
-                          <div className="min-w-0">
-                            <Link
-                              href={memberHref(member.id)}
-                              aria-label={`View user ${name}`}
-                              className="text-fg focus-visible:outline-info text-body block truncate rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                            >
-                              {name}
-                            </Link>
-                            <p className="text-fg-muted text-caption truncate">
-                              {member.email ?? `@${member.user_id}`}
-                            </p>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-fg-muted text-small">
-                        {member.position ?? '—'}
-                      </TableCell>
-                      <TableCell className="text-fg-muted text-small">
-                        {memberRoleLabel(member.role)}
-                      </TableCell>
-                      {!allActive ? (
-                        <TableCell>
-                          {member.status === 'active' ? (
-                            <span className="text-fg-muted text-small capitalize">
-                              {member.status}
-                            </span>
-                          ) : (
-                            <Badge tone="warning">
-                              <span className="capitalize">
-                                {member.status}
-                              </span>
-                            </Badge>
-                          )}
-                        </TableCell>
-                      ) : null}
-                      <TableCell className="text-fg-muted text-small">
-                        {projectsPerson
-                          ? projectsPerson.projectsAccess
-                            ? 'Active'
-                            : 'No access'
-                          : 'Unavailable'}
-                        {projectsPerson?.memberType === 'guest'
-                          ? ' · Guest'
-                          : ''}
-                      </TableCell>
-                      <TableCell className="text-fg-muted text-small">
-                        {projectsPerson?.teams.length
-                          ? projectsPerson.teams
-                              .map((team) => `${team.name} (${team.role})`)
-                              .join(', ')
-                          : '—'}
-                      </TableCell>
-                      <TableCell className="text-fg-muted text-small">
-                        {projectsPerson?.projects.length
-                          ? projectsPerson.projects
-                              .map(
-                                (project) => `${project.name} (${project.role})`
-                              )
-                              .join(', ')
-                          : '—'}
-                      </TableCell>
-                      {canManageMembers ? (
-                        <TableCell>
-                          <MemberRoleActions
-                            member={member}
-                            isSelf={member.id === viewerMembershipId}
-                          />
-                        </TableCell>
-                      ) : null}
-                    </RecordTableRow>
-                  )
-                })
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-        <CardFooter className="text-fg-muted text-caption">
-          {`${filteredRows.length} ${filteredRows.length === 1 ? 'user' : 'users'} in this view`}
-        </CardFooter>
-      </Card>
-    )
-  }
-
-  return (
-    <nav aria-label="Users" className="flex min-w-0 flex-col gap-0.5">
-      {filteredRows.length === 0 ? (
-        <p className="text-fg-muted text-small py-12 text-center">
-          No users match this view
-        </p>
-      ) : (
-        filteredRows.map((member) => {
-          const selected = member.id === selectedId
+  canManageMembers: boolean
+  canInviteMembers: boolean
+  viewerMembershipId: string | null
+  invites: InviteActions
+  /** Asks first, then cancels the invitation. */
+  cancelInvite: (row: UserListRow) => void
+}): ListDefinition<UserListRow> {
+  return {
+    copy: {
+      section: 'Users',
+      noun: 'users',
+      empty: { title: 'No users' },
+      noResults: { title: 'No users match this view' },
+      error: { title: 'Users could not be loaded' },
+    },
+    searchPlaceholder: 'Search users…',
+    href: userHref,
+    columns: () => ({
+      member: {
+        cell: (row) => (
+          <RecordName
+            name={nameOf(row)}
+            href={userHref(row)}
+            mark={<MemberAvatar member={person(row)} />}
+            detail={
+              row.kind === 'invite' && row.expiresAt
+                ? `Invitation expires ${formatMemberDate(row.expiresAt)}`
+                : (row.email ?? (row.userId ? `@${row.userId}` : null))
+            }
+          />
+        ),
+      },
+      position: { cell: (row) => row.position ?? NONE },
+      role: { cell: (row) => memberRoleLabel(row.role) },
+      status: { cell: (row) => <Status row={row} /> },
+      projectsAccess: {
+        cell: (row) => (row.kind === 'invite' ? NONE : accessOf(row)),
+      },
+      teams: {
+        cell: (row) =>
+          row.access?.teams.length ? named(row.access.teams) : NONE,
+      },
+      projects: {
+        cell: (row) =>
+          row.access?.projects.length ? named(row.access.projects) : NONE,
+      },
+      manage: {
+        cell: (row) => {
+          if (row.kind === 'member')
+            return canManageMembers ? (
+              <MemberRoleActions
+                key={row.role}
+                member={person(row)}
+                isSelf={row.id === viewerMembershipId}
+              />
+            ) : (
+              NONE
+            )
+          if (!canInviteMembers) return NONE
+          const disabled = invites.busyId === row.id
           return (
-            <Link
-              key={member.id}
-              href={memberHref(member.id)}
-              aria-label={`View user ${memberName(member)}`}
-              aria-current={selected ? 'true' : undefined}
-              className={
-                selected
-                  ? 'bg-filled flex items-center gap-3 rounded-[9px] px-2 py-2'
-                  : 'hover:bg-filled focus-visible:outline-info flex items-center gap-3 rounded-[9px] px-2 py-2 focus-visible:outline-2 focus-visible:outline-offset-2'
-              }
-            >
-              <MemberAvatar member={member} size="sm" />
-              <span className="min-w-0 flex-1">
-                <span className="text-fg text-small block truncate font-medium">
-                  {memberName(member)}
-                </span>
-                <span className="text-fg-muted text-caption block truncate">
-                  {member.position ?? memberRoleLabel(member.role)}
-                </span>
-              </span>
-              {member.status === 'active' ? null : (
-                <Badge tone="warning">
-                  <span className="capitalize">{member.status}</span>
-                </Badge>
-              )}
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={disabled}
+                onClick={() => void invites.copyLink(row)}
+              >
+                Copy link
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={disabled}
+                onClick={() => void invites.resend(row)}
+              >
+                Resend
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={disabled}
+                onClick={() => cancelInvite(row)}
+              >
+                Cancel
+              </Button>
+            </div>
           )
-        })
-      )}
-    </nav>
+        },
+      },
+    }),
+    phoneRow: () => ({
+      label: (row) => `View user ${nameOf(row)}`,
+      leading: (row) => <MemberAvatar member={person(row)} />,
+      primary: (row) => nameOf(row),
+      secondary: (row) => [
+        memberRoleLabel(row.role),
+        row.position,
+        row.kind === 'member' ? row.email : null,
+      ],
+      meta: (row) =>
+        row.status === 'active' ? null : (
+          <UnlessViewSays status={row.status}>
+            <Status row={row} />
+          </UnlessViewSays>
+        ),
+      actions: (row) =>
+        row.kind === 'invite' && canInviteMembers
+          ? [
+              {
+                label: 'Copy link',
+                onSelect: () => void invites.copyLink(row),
+              },
+              { label: 'Resend', onSelect: () => void invites.resend(row) },
+              {
+                label: 'Cancel invitation',
+                tone: 'destructive' as const,
+                onSelect: () => cancelInvite(row),
+              },
+            ]
+          : [],
+    }),
+  }
+}
+
+/** Members and open invitations, on the Users views. */
+export function UsersList({
+  served,
+  canManageMembers = false,
+  canInviteMembers = false,
+  viewerMembershipId = null,
+  children,
+}: {
+  served: ServedRows<ListPage<UserListRow>>
+  canManageMembers?: boolean
+  canInviteMembers?: boolean
+  viewerMembershipId?: string | null
+  /** The invitation form. */
+  children?: ReactNode
+}) {
+  const invites = useInviteActions()
+  const { ask, dialog } = useConfirm()
+  const { cancel } = invites
+  const cancelInvite = useCallback(
+    (row: UserListRow) =>
+      ask({
+        title: `Cancel the invitation for ${nameOf(row)}?`,
+        description: 'The invitation link stops working.',
+        submitLabel: 'Cancel invitation',
+        run: () => void cancel(row),
+      }),
+    [ask, cancel]
+  )
+  const definition = useMemo(
+    () =>
+      userDefinition({
+        canManageMembers,
+        canInviteMembers,
+        viewerMembershipId,
+        invites,
+        cancelInvite,
+      }),
+    [
+      canManageMembers,
+      canInviteMembers,
+      viewerMembershipId,
+      invites,
+      cancelInvite,
+    ]
+  )
+  const { notice } = invites
+  return (
+    <ListSection definition={definition} served={served}>
+      {children}
+      {notice ? (
+        <Callout
+          tone={notice.tone}
+          role={notice.tone === 'negative' ? 'alert' : 'status'}
+          label={
+            notice.tone === 'negative' ? 'Invitation action failed' : undefined
+          }
+        >
+          {notice.message}
+          {notice.url ? (
+            <span className="mt-1 flex flex-wrap items-center gap-2">
+              <span className="text-caption min-w-0 flex-1 truncate font-mono">
+                {notice.url}
+              </span>
+              <Button
+                size="sm"
+                variant="secondary"
+                type="button"
+                onClick={() => invites.copy(notice.url!)}
+              >
+                Copy link
+              </Button>
+            </span>
+          ) : null}
+        </Callout>
+      ) : null}
+      {dialog}
+    </ListSection>
   )
 }

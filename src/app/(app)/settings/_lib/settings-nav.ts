@@ -135,8 +135,8 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         href: '/settings/labels',
         keywords: ['tags', 'labels', 'issue categories'],
         requires: { module: 'issues', permission: 'labels.view' },
-        },
-        {
+      },
+      {
         label: 'Announcements',
         icon: 'preferences',
         availability: 'available',
@@ -198,13 +198,6 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         availability: 'available',
         href: '/settings/custom-modules',
         requires: { module: 'custom-data', permission: 'settings.view' },
-      },
-      {
-        label: 'Dashboard',
-        icon: 'templates',
-        availability: 'available',
-        href: '/settings/dashboard',
-        requires: { permission: 'settings.edit' },
       },
       {
         label: 'Templates',
@@ -306,6 +299,7 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         icon: 'members',
         availability: 'available',
         href: '/settings/users',
+        requires: { permission: 'members.view' },
       },
       {
         label: 'Capacity',

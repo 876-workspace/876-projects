@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import type { DecisionInboxItem } from '@876/projects/contracts'
 import { decisionStatusSchema } from '@876/projects/contracts'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import type { ServiceResult } from '../../http/result.js'
 import * as projects from '../projects/index.js'
@@ -108,29 +109,52 @@ export async function listProjectDecisions(
   if (tenant.error !== null) return { data: null, error: tenant.error }
   const project = await projects.retrieve(organizationId, projectRef)
   if (project.error !== null) return { data: null, error: project.error }
-  const projectId = project.data.id
-  const rows = await prisma.decision.findMany({
-    where: {
-      tenantId: tenant.data.id,
+  const rows = await decisionRows(
+    tenant.data.id,
+    {
       status: { in: query.status },
-      ...(query.q
-        ? {
-            AND: {
+      AND: [
+        projectDecisionsWhere(project.data.id),
+        query.q
+          ? {
               OR: [
                 { title: { contains: query.q, mode: 'insensitive' } },
                 { bodyMarkdown: { contains: query.q, mode: 'insensitive' } },
               ],
-            },
-          }
-        : {}),
-      OR: [
-        { projectId },
-        {
-          projectId: null,
-          OR: [{ run: { projectId } }, { plan: { projectId } }, { phase: { projectId } }],
-        },
+            }
+          : {},
       ],
     },
+    INBOX_LIMIT
+  )
+  return { data: rows, error: null }
+}
+
+/** Decisions of a Project, or made in one of its runs, plans or phases. */
+export const projectDecisionsWhere = (
+  projectId: string
+): Prisma.DecisionWhereInput => ({
+  OR: [
+    { projectId },
+    {
+      projectId: null,
+      OR: [
+        { run: { projectId } },
+        { plan: { projectId } },
+        { phase: { projectId } },
+      ],
+    },
+  ],
+})
+
+/** Decisions with where they were made and who proposed them, newest first. */
+export async function decisionRows(
+  tenantId: string,
+  where: Prisma.DecisionWhereInput,
+  take?: number
+): Promise<DecisionInboxItem[]> {
+  const rows = await prisma.decision.findMany({
+    where: { ...where, tenantId },
     include: {
       run: {
         select: {
@@ -143,7 +167,7 @@ export async function listProjectDecisions(
       phase: { select: { number: true, title: true } },
     },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: INBOX_LIMIT,
+    ...(take ? { take } : {}),
   })
   const executionIds = [
     ...new Set(rows.flatMap((row) => row.createdByExecutionId ?? [])),
@@ -152,14 +176,14 @@ export async function listProjectDecisions(
   const [executions, sources] = await Promise.all([
     executionIds.length
       ? prisma.execution.findMany({
-          where: { tenantId: tenant.data.id, id: { in: executionIds } },
+          where: { tenantId: tenantId, id: { in: executionIds } },
           select: { id: true, sessionTitle: true, role: true, harnessKey: true },
         })
       : Promise.resolve([]),
     decisionIds.length
       ? prisma.knowledgeSource.findMany({
           where: {
-            tenantId: tenant.data.id,
+            tenantId: tenantId,
             recordType: 'decision',
             recordId: { in: decisionIds },
           },
@@ -198,5 +222,5 @@ export async function listProjectDecisions(
       ),
     }
   })
-  return { data: data as DecisionInboxItem[], error: null }
+  return data as DecisionInboxItem[]
 }

@@ -319,7 +319,7 @@ export async function projectExists(
   return (await repository.retrieve(tenantId, projectId)) !== null
 }
 
-async function cadenceStatesFor(
+export async function cadenceStatesFor(
   tenantId: string,
   rows: readonly {
     id: string

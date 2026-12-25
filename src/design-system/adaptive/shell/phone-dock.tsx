@@ -6,7 +6,6 @@ import Link from 'next/link'
 import { EllipsisHorizontalIcon } from '@/components/ui/icons'
 
 import { isFormFocused, subscribeFormFocus } from '../form/form-focus'
-import { keyboardInset } from '../overlay/use-keyboard-inset'
 import { OverlayTrigger } from '../overlay/overlay'
 import {
   isModalOverlayOpen,
@@ -26,17 +25,46 @@ export type PhoneDockTab = {
   current: boolean
 }
 
-/** The software keyboard covers part of the layout viewport. */
+/** How far the visual viewport must shrink before we call it a keyboard. */
+const KEYBOARD_THRESHOLD = 150
+
+/**
+ * Whether the visual viewport has shrunk enough to be the software keyboard,
+ * the rule `usePhoneChromeHidden` uses. A rotation can leave a few px that are
+ * not, and `offsetTop` is ignored so panning with the keyboard up keeps it open.
+ */
+export function isKeyboardOpen(
+  viewport: { height: number },
+  innerHeight: number
+) {
+  return innerHeight - viewport.height > KEYBOARD_THRESHOLD
+}
+
 function useKeyboardOpen(): boolean {
   const [open, setOpen] = React.useState(false)
   React.useEffect(() => {
     const viewport = window.visualViewport
     if (!viewport) return
-    const update = () =>
-      setOpen(keyboardInset(viewport, window.innerHeight) > 0)
+    let frame = 0
+    const measure = () => setOpen(isKeyboardOpen(viewport, window.innerHeight))
+    // iOS can update innerHeight after the event, so read the next frame too.
+    const update = () => {
+      measure()
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(measure)
+    }
     update()
     viewport.addEventListener('resize', update)
-    return () => viewport.removeEventListener('resize', update)
+    viewport.addEventListener('scroll', update)
+    window.addEventListener('resize', update)
+    window.addEventListener('orientationchange', update)
+    return () => {
+      viewport.removeEventListener('resize', update)
+      viewport.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+      window.removeEventListener('orientationchange', update)
+      cancelAnimationFrame(frame)
+    }
   }, [])
   return open
 }

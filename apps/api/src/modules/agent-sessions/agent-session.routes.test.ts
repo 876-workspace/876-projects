@@ -275,8 +275,51 @@ describe('re-parent owner check (PROJ-210)', () => {
       .post(`${basePath}/agex_worker/update`)
       .send({ parentId: 'agex_orchestrator' })
     expect(response.status).toBe(200)
+    // The parent can be on another project, so the service gets the access check.
+    expect(service.update).toHaveBeenCalledWith(
+      'org',
+      'agex_worker',
+      { parentId: 'agex_orchestrator' },
+      expect.objectContaining({ canWriteProject: expect.any(Function) })
+    )
+  })
+})
+
+describe('moving a session to the top level', () => {
+  it('refuses a delegated worker credential', async () => {
+    let status = 0
+    const res = {
+      locals: { projectsDelegation: { executionId: 'agex_worker' } },
+      status(code: number) {
+        status = code
+        return this
+      },
+      json() {
+        return this
+      },
+    }
+    await controller.update(
+      {
+        params: { organizationId: 'org', sessionId: 'agex_worker' },
+        body: { parentId: null },
+      } as never,
+      res as never
+    )
+    expect(status).toBe(403)
+    expect(service.update).not.toHaveBeenCalled()
+  })
+
+  it("passes a null parent for the person's own credentials", async () => {
+    service.update.mockResolvedValue({
+      data: { id: 'agex_worker' },
+      error: null,
+    })
+    const response = await request(createApp())
+      .post(`${basePath}/agex_worker/update`)
+      .send({ parentId: null })
+    expect(response.status).toBe(200)
     expect(service.update).toHaveBeenCalledWith('org', 'agex_worker', {
-      parentId: 'agex_orchestrator',
+      parentId: null,
     })
   })
 })

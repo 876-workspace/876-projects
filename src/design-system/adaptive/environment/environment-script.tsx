@@ -1,5 +1,5 @@
 import { SIZE_BREAKPOINTS } from './breakpoints'
-import { ENV_PERF_COOKIE, ENV_SIZE_COOKIE } from './types'
+import { ENV_PERF_COOKIE, ENV_SIZE_COOKIE, PERF_TIERS_ENABLED } from './types'
 
 /**
  * Sets `data-size`, `data-input`, `data-display` and `data-perf` on `<html>`
@@ -33,9 +33,12 @@ export function environmentScriptSource(): string {
     'd.setAttribute("data-size",s);' +
     'd.setAttribute("data-input",m("(pointer: coarse)")?"touch":"pointer");' +
     'd.setAttribute("data-display",m("(display-mode: standalone)")||n.standalone===true?"standalone":"browser");' +
-    `var p=${perfCookie.toString()}.exec(document.cookie),c=n.connection;` +
-    'var l=p?p[1]==="lite":!!(c&&c.saveData)||(typeof n.deviceMemory==="number"&&n.deviceMemory<=4);' +
-    'd.setAttribute("data-perf",l?"lite":"full");' +
+    (PERF_TIERS_ENABLED
+      ? `var p=${perfCookie.toString()}.exec(document.cookie),c=n.connection;` +
+        'var l=p?p[1]==="lite":!!(c&&c.saveData)||(typeof n.deviceMemory==="number"&&n.deviceMemory<=4);' +
+        'd.setAttribute("data-perf",l?"lite":"full");'
+      : 'd.setAttribute("data-perf","full");' +
+        `document.cookie="${ENV_PERF_COOKIE}=; path=/; max-age=0; samesite=lax";`) +
     `document.cookie="${ENV_SIZE_COOKIE}="+s+"; path=/; max-age=31536000; samesite=lax"` +
     '}catch(e){}})()'
   )

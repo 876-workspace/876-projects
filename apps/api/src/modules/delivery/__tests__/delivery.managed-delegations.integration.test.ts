@@ -143,7 +143,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const delegation = res.data!
       expect(delegation.status).toBe('queued')
       expect(delegation.workState).toBe('none')
-      expect(delegation.harness).toBe('codex')
+      expect(delegation.harness).toBe('codex-cli')
       expect(delegation.model).toBe('gpt-5.4')
       expect(delegation.hasPendingQuestion).toBe(false)
       expect(delegation.runId).toBe(runAId)
@@ -183,7 +183,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       // Verify launch provenance
       expect(childInDb!.launchProvenance).not.toBeNull()
       expect(childInDb!.launchProvenance!.launchSource).toBe('delegation')
-      expect(childInDb!.launchProvenance!.requestedHarness).toBe('codex')
+      expect(childInDb!.launchProvenance!.requestedHarness).toBe('codex-cli')
       expect(childInDb!.launchProvenance!.requestedModel).toBe('gpt-5.4')
       expect(childInDb!.launchProvenance!.requestedEffort).toBe('high')
       expect(childInDb!.launchProvenance!.briefId).toBe(delegation.briefId)

@@ -61,7 +61,7 @@ export const PROJECTS_ERRORS = {
   },
   'agent-sessions/invalid-parent': {
     message:
-      'The new parent must be another live session in the same project that is not a descendant of this session.',
+      'The new parent must be another live session that is not this session or a descendant of it.',
     httpStatus: 422 as HttpStatusCode,
   },
   'agent-sessions/reparent-forbidden': {
@@ -1992,6 +1992,50 @@ export const PROJECTS_ERRORS = {
   'projects/resource-pin-not-found': {
     message: 'The resource could not be found.',
     httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/list-view-not-found': {
+    message: 'The view could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/list-view-conflict': {
+    message: 'Someone else changed this view. Reload it and try again.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'views/invalid-filter': {
+    message: 'This filter is invalid.',
+    httpStatus: 400 as HttpStatusCode,
+  },
+  'views/unknown-field': {
+    message: 'This list has no such field.',
+    httpStatus: 400 as HttpStatusCode,
+  },
+  'views/disallowed-operator': {
+    message: 'That comparison does not apply to this field.',
+    httpStatus: 400 as HttpStatusCode,
+  },
+  'views/invalid-value': {
+    message: 'A filter value is invalid.',
+    httpStatus: 400 as HttpStatusCode,
+  },
+  'views/max-depth-exceeded': {
+    message: 'This filter is nested too deeply.',
+    httpStatus: 400 as HttpStatusCode,
+  },
+  'views/max-conditions-exceeded': {
+    message: 'This filter has too many conditions.',
+    httpStatus: 400 as HttpStatusCode,
+  },
+  'views/missing-context': {
+    message: 'This view needs a signed-in user.',
+    httpStatus: 400 as HttpStatusCode,
+  },
+  'views/invalid-sort': {
+    message: 'This list cannot be sorted that way.',
+    httpStatus: 400 as HttpStatusCode,
+  },
+  'views/invalid-query': {
+    message: 'These list options cannot be combined.',
+    httpStatus: 400 as HttpStatusCode,
   },
   'projects/saved-view-not-found': {
     message: 'The view could not be found.',

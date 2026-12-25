@@ -5,7 +5,8 @@ import {
 } from '@876/projects/delegation-policy'
 import { formatModelSelector, type BriefSize } from '@876/projects/preferences'
 import type { HostEnvironment } from '../env.js'
-import { launchHarnessId, type HarnessId } from '../harness.js'
+import { type HarnessId } from '../harness.js'
+import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { isValidModelToken } from '../model-token.js'
 import { resolveModelFamilies } from '../model-catalog.js'
 import { findBinary } from '../harnesses/shared.js'
@@ -41,6 +42,8 @@ export type LaunchRoute = {
   args?: string[]
   minMemoryMb?: number
   authCheck?: string[]
+  /** Environment variable that holds this install's provider API key. */
+  apiKeyEnv?: string
   maxRuntimeMs?: number
   runtime?: 'process' | 't3' | 'rex'
   environmentUrl?: string
@@ -123,6 +126,8 @@ type PolicyRoute = { model: string; effort?: string; harness?: string }
 type Input = {
   target?: LaunchTarget
   role?: string
+  /** The agent type's default route, tried before the role's routes. */
+  typeRoute?: PolicyRoute
   accounts: AccountsConfig
   policy?: {
     routesByRole?: Record<string, PolicyRoute[]>
@@ -222,6 +227,8 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
           },
         ]
       : [
+          // The agent type's own default route is tried first.
+          ...(input.typeRoute ? [input.typeRoute] : []),
           ...(input.policy?.routesByRole?.[input.role ?? 'implementer'] ?? []),
           ...(input.role && input.role !== 'implementer'
             ? (input.policy?.routesByRole?.implementer ?? [])
@@ -326,6 +333,7 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
             ? { minMemoryMb: instance.minMemoryMb }
             : {}),
           ...(instance?.authCheck ? { authCheck: instance.authCheck } : {}),
+          ...(instance?.apiKeyEnv ? { apiKeyEnv: instance.apiKeyEnv } : {}),
           ...(instance?.maxRuntimeMs
             ? { maxRuntimeMs: instance.maxRuntimeMs }
             : {}),
@@ -380,6 +388,7 @@ export async function resolveLaunchWithSdk(
   input: {
     target?: LaunchTarget
     role?: string
+    typeRoute?: PolicyRoute
     policy?: {
       routesByRole?: Record<string, PolicyRoute[]>
       harnessOrder?: string[]
@@ -425,6 +434,7 @@ export async function resolveLaunchWithSdk(
         routes.map((route) => route.model)
       ),
       ...(input.target?.model ? [input.target.model] : []),
+      ...(input.typeRoute ? [input.typeRoute.model] : []),
     ])
     Object.assign(
       modelFamilies,

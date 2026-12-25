@@ -129,6 +129,8 @@ function outlineRow(tenantId: string, record: OutlineRecord): SessionOutline {
     goalId: null,
     goal: null,
     creatorActorId: null,
+    completedAt: null,
+    canceledAt: null,
   }
   return {
     lastMcpActivityAt: at.lastMcpActivityAt,
@@ -443,6 +445,8 @@ type IssueRecord = {
   title: string
   goalId: string | null
   creatorActorId: string | null
+  completedAt: bigint | null
+  canceledAt: bigint | null
   goal: { name: string } | null
 }
 type RunRecord = { id: string; issueId: string }
@@ -510,7 +514,7 @@ export async function sessionDetails(
     runs: RunRecord
     issues: IssueRecord
     steps: Dated<StepRow, StepDates>
-    briefs: { id: string; key: string; title: string }
+    briefs: { id: string; key: string; title: string; stepId: string | null }
     tasks: { id: string; title: string }
     assignedTasks: Dated<TaskRow, 'updatedAt'>
     bindings: Dated<BindingRow, 'heartbeatAt' | 'runtimeUpdatedAt'> & {
@@ -543,11 +547,15 @@ export async function sessionDetails(
         WHERE e.detailed AND ${input.timestamp} - greatest(
           coalesce(e.started_at, e.created_at), e.last_session_update_at,
           (SELECT max(t.updated_at) FROM projects_run_tasks t
-            WHERE t.tenant_id = ${tenantId} AND t.assigned_execution_id = e.id)
+            WHERE t.tenant_id = ${tenantId} AND t.assigned_execution_id = e.id),
+          (SELECT greatest(p.last_runtime_event_at, p.last_mcp_activity_at)
+            FROM projects_execution_runtime_projections p
+            WHERE p.tenant_id = ${tenantId} AND p.execution_id = e.id)
         ) >= ${input.quietSeconds}
         ORDER BY e.id`,
       executions: Prisma.sql`
         SELECT e.id, e.run_id AS "runId", e.parent_execution_id AS "parentExecutionId",
+          e.launched_by_execution_id AS "launchedByExecutionId",
           e.delegation_depth AS "delegationDepth", e.role, e.status,
           e.assigned_issue_id AS "assignedIssueId", e.task_id AS "taskId",
           e.step_id AS "stepId", e.brief_id AS "briefId",
@@ -562,6 +570,7 @@ export async function sessionDetails(
           e.identity_sources AS "identitySources", e.harness_key AS "harnessKey",
           e.harness_version AS "harnessVersion", e.model_key AS "modelKey",
           e.raw_model_identifier AS "rawModelIdentifier",
+          e.canonical_model_key AS "canonicalModelKey",
           e.reasoning_effort AS "reasoningEffort",
           e.raw_reasoning_effort AS "rawReasoningEffort",
           e.runtime_configuration AS "runtimeConfiguration",
@@ -578,6 +587,7 @@ export async function sessionDetails(
       issues: Prisma.sql`
         SELECT i.id, i.identifier, i.title, i.goal_id AS "goalId",
           i.creator_actor_id AS "creatorActorId",
+          i.completed_at AS "completedAt", i.canceled_at AS "canceledAt",
           CASE WHEN g.id IS NOT NULL THEN json_build_object('name', g.name) END AS goal
         FROM projects_issues i
         LEFT JOIN projects_goals g ON g.tenant_id = i.tenant_id AND g.id = i.goal_id
@@ -585,7 +595,7 @@ export async function sessionDetails(
           SELECT assigned_issue_id FROM shown WHERE assigned_issue_id IS NOT NULL
           UNION SELECT r.issue_id FROM projects_runs r
             WHERE r.tenant_id = ${tenantId} AND r.id IN (SELECT run_id FROM shown))`,
-      // A root shows every step of its Run, a worker only its own.
+      // A root shows every step of its Run, a worker only its own or its Brief's.
       steps: Prisma.sql`
         SELECT id, tenant_id AS "tenantId", run_id AS "runId", key, title,
           description_markdown AS "descriptionMarkdown", status, kind,
@@ -596,10 +606,14 @@ export async function sessionDetails(
         FROM projects_run_steps
         WHERE tenant_id = ${tenantId} AND (
           run_id IN (SELECT run_id FROM shown WHERE parent_execution_id IS NULL AND detailed)
-          OR id IN (SELECT step_id FROM shown WHERE detailed))
+          OR id IN (
+            SELECT step_id FROM shown WHERE detailed
+            UNION SELECT b.step_id FROM projects_briefs b
+              WHERE b.tenant_id = ${tenantId}
+                AND b.id IN (SELECT brief_id FROM shown WHERE detailed)))
         ORDER BY position`,
       briefs: Prisma.sql`
-        SELECT id, key, title FROM projects_briefs
+        SELECT id, key, title, step_id AS "stepId" FROM projects_briefs
         WHERE tenant_id = ${tenantId} AND id IN (SELECT brief_id FROM shown)`,
       tasks: Prisma.sql`
         SELECT id, title FROM projects_run_tasks

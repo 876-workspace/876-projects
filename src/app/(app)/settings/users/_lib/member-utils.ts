@@ -38,16 +38,6 @@ export function memberName(
   )
 }
 
-export function memberInitials(
-  member: Pick<OrgMember, 'first_name' | 'last_name' | 'email'>
-): string {
-  return (
-    [member.first_name?.[0], member.last_name?.[0]].filter(Boolean).join('') ||
-    member.email?.[0] ||
-    '?'
-  ).toUpperCase()
-}
-
 export function memberRoleLabel(role: string): string {
   return ROLE_LABELS[role] ?? role.replaceAll('_', ' ')
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { Badge } from '@/components/ui/components/badge'
-import { Button } from '@/components/ui/components/button'
+import { PostSubmitButton } from '@/design-system/primitives/post-submit-button'
 import { Markdown } from '@/components/ui/components/markdown'
 import { Textarea } from '@/components/ui/components/textarea'
 import { useId } from 'react'
@@ -9,6 +9,7 @@ import { useId } from 'react'
 import { formatDay } from '../finance/format-money.js'
 import { ClientVisibleBadge } from './client-visible-badge.js'
 import type { Discussion, DiscussionPost } from './types.js'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 type DiscussionThreadProps = {
   discussion: Discussion
@@ -49,7 +50,7 @@ export function DiscussionThread({
           </article>
         ))
       )}
-      <form action={replyAction} method="post" className="space-y-3">
+      <GuardedForm action={replyAction} method="post" className="space-y-3">
         <label htmlFor={replyId} className="text-sm font-medium">
           Reply
         </label>
@@ -65,10 +66,8 @@ export function DiscussionThread({
             Replies are turned off for this post.
           </p>
         ) : null}
-        <Button type="submit" disabled={discussion.locked}>
-          Reply
-        </Button>
-      </form>
+        <PostSubmitButton disabled={discussion.locked}>Reply</PostSubmitButton>
+      </GuardedForm>
     </section>
   )
 }

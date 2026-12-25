@@ -4,9 +4,11 @@ const mocks = vi.hoisted(() => ({
   applyMergedPullRequest: vi.fn(),
 }))
 const issues = vi.hoisted(() => ({ advanceForDeliverySafely: vi.fn() }))
+const autoClose = vi.hoisted(() => ({ closeRunsForIssuesSafely: vi.fn() }))
 
 vi.mock('../development-links.repository.js', () => mocks)
 vi.mock('../../issues/index.js', () => issues)
+vi.mock('../../delivery/delivery.run-auto-close.js', () => autoClose)
 vi.mock('../../tenants/index.js', () => ({
   resolveOrganizationId: vi.fn().mockResolvedValue('org_1'),
 }))
@@ -83,6 +85,9 @@ describe('reconcileSignedMerge', () => {
       'done',
       { type: 'system', id: 'github-merge' }
     )
+    expect(autoClose.closeRunsForIssuesSafely).toHaveBeenCalledWith('org_1', [
+      'iss_1',
+    ])
   })
 
   it('leaves Issues alone when the gate keeps none eligible', async () => {

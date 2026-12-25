@@ -108,15 +108,11 @@ export function UpdateChangePreview({ endpoint }: { endpoint: string }) {
         type="button"
         size="sm"
         variant="secondary"
-        disabled={pending}
+        loading={pending}
         className="self-start"
         onClick={() => void read()}
       >
-        {pending
-          ? 'Loading recorded changes…'
-          : facts
-            ? 'Refresh change preview'
-            : 'Preview recorded changes'}
+        {facts ? 'Refresh change preview' : 'Preview recorded changes'}
       </Button>
       {facts ? <UpdateChangeFactsPanel facts={facts} /> : null}
       {error ? (

@@ -17,6 +17,8 @@ export type ListPayload<T> = {
   items: T[]
   hasMore: boolean
   totalCount?: number | null
+  /** Sums over every row the request matches, not only this page. */
+  totals?: unknown
   nextCursor?: string | null
 }
 
@@ -304,6 +306,7 @@ export function sendProjectsList<T>(
           : {}),
         has_more: inner.hasMore,
         total_count: inner.totalCount ?? null,
+        ...(inner.totals !== undefined ? { totals: inner.totals } : {}),
         ...(inner.nextCursor !== undefined
           ? { next_cursor: inner.nextCursor }
           : {}),

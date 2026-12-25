@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   resolveIssue: vi.fn(),
   retrieveIssue: vi.fn(),
   runCreator: 'usr_launcher' as string | null,
+  /** The launcher's own live credentials; none for a person's session. */
+  parentGrants: [] as Record<string, unknown>[],
 }))
 
 const PROJECTS = [
@@ -36,9 +38,14 @@ const LAUNCHER = {
 }
 const ISSUES: Record<
   string,
-  { id: string; projectId: string; teamId: string | null }
+  { id: string; identifier?: string; projectId: string; teamId: string | null }
 > = {
-  iss_assigned: { id: 'iss_assigned', projectId: 'prj_run', teamId: null },
+  iss_assigned: {
+    id: 'iss_assigned',
+    identifier: 'INV-1',
+    projectId: 'prj_run',
+    teamId: null,
+  },
   iss_run: { id: 'iss_run', projectId: 'prj_run', teamId: null },
   iss_other: { id: 'iss_other', projectId: 'prj_other', teamId: null },
   iss_team: { id: 'iss_team', projectId: 'prj_other', teamId: 'team_closed' },
@@ -124,13 +131,18 @@ vi.mock('../delivery.repository.js', () => ({
       : {
           id,
           runId: 'run',
-          role: id === 'exec_orchestrator' ? 'orchestrator' : 'implementer',
+          role:
+            id === 'exec_orchestrator'
+              ? 'orchestrator'
+              : id === 'exec_documenter'
+                ? 'documenter'
+                : 'implementer',
           status: 'running',
           parentExecutionId: 'exec_parent',
           assignedIssueId: 'iss_assigned',
           briefId: null,
         },
-  listLiveDelegationTokensByExecution: async () => [],
+  listLiveDelegationTokensByExecution: async () => mocks.parentGrants,
   listBriefPhaseIssueIds: async () => [],
   retrieveBrief: async () => null,
   createDelegationToken: async (row: Record<string, unknown>) => {
@@ -146,6 +158,10 @@ vi.mock('../delivery.repository.js', () => ({
             status: 'running',
             parentExecutionId: 'exec_parent',
             briefId: null,
+            role:
+              token.executionId === 'exec_documenter'
+                ? 'documenter'
+                : 'implementer',
           },
           createdByUserId: mocks.runCreator,
         }
@@ -339,6 +355,7 @@ beforeEach(() => {
   mocks.tokens.clear()
   mocks.accessRequests.length = 0
   mocks.runCreator = 'usr_launcher'
+  mocks.parentGrants = []
   mocks.loadCoreTeamPeople.mockResolvedValue([LAUNCHER])
   mocks.canReadTeamIssue.mockResolvedValue(false)
   mocks.canEditTeamIssue.mockResolvedValue(false)
@@ -593,5 +610,158 @@ describe('access requests from a refused worker', () => {
       expect(result.error?.code).toBe('projects/forbidden')
     }
     expect(mocks.accessRequests).toEqual([])
+  })
+})
+
+/** A live credential of the launching session. */
+const parentGrant = (
+  scopeRole: 'worker' | 'orchestrator',
+  overrides: Record<string, unknown> = {}
+) => ({
+  scopeRole,
+  projectId: 'prj_run',
+  issueIds: ['iss_run'],
+  capabilities: null,
+  ...overrides,
+})
+
+const issue = (
+  executionId: string,
+  input: { createdByExecutionId?: string; additionalCapabilities?: string[] }
+) => issueDelegationToken('org', executionId, { ttlSeconds: 600, ...input })
+
+const commentOn = (token: string, issueRef: string) =>
+  send(token, {
+    method: 'POST',
+    route: '/issues/:issueRef/comments',
+    params: { issueRef },
+    body: { body: 'Done.' },
+  })
+
+describe('rights of a launched orchestrator', () => {
+  it.each([
+    ['a person', undefined, []],
+    ['a person’s session', 'exec_parent', []],
+    // Its own Issue differs from the worker's: the project is what it covers.
+    [
+      'an orchestrator on another Issue',
+      'exec_parent',
+      [parentGrant('orchestrator')],
+    ],
+  ])(
+    'is an orchestrator’s when %s launches it',
+    async (_launcher, createdByExecutionId, grants) => {
+      mocks.parentGrants = grants
+      const issued = await issue('exec_orchestrator', { createdByExecutionId })
+
+      expect(issued.data?.extraCapabilities).toEqual(
+        expect.arrayContaining(['goal.manage', 'issue.create'])
+      )
+      const token = issued.data!.token
+      expect(await commentOn(token, 'iss_run')).toMatchObject({
+        permitted: true,
+      })
+      expect(await createGoal(token, { projectId: 'prj_run' })).toMatchObject({
+        permitted: true,
+      })
+    }
+  )
+
+  it('is refused to a worker, which also cannot pass on a right it lacks', async () => {
+    mocks.parentGrants = [
+      parentGrant('worker', { issueIds: ['iss_assigned'] }),
+    ]
+
+    const orchestrator = await issue('exec_orchestrator', {
+      createdByExecutionId: 'exec_parent',
+    })
+    expect(orchestrator.error?.message).toContain('is not an orchestrator')
+
+    const granted = await issue('exec_worker', {
+      createdByExecutionId: 'exec_parent',
+      additionalCapabilities: ['goal.manage'],
+    })
+    expect(granted.error?.message).toContain('does not hold: goal.manage')
+    expect(mocks.tokens.size).toBe(0)
+  })
+
+  it.each([
+    ['names', 'prj_run', 'does not cover INV-1'],
+    ['does not name', 'prj_other', 'does not cover the Issue of this launch'],
+  ])(
+    'a refusal %s the Issue by whether the launcher may read it',
+    async (_verb, projectId, message) => {
+      mocks.parentGrants = [parentGrant('worker', { projectId })]
+
+      const refused = await issue('exec_worker', {
+        createdByExecutionId: 'exec_parent',
+      })
+
+      expect(refused.error?.message).toContain(message)
+    }
+  )
+
+  it.each([
+    ['the credential cannot read Issues', ['execution.self.read'], null],
+    ['the Issue belongs to a Team not listed for it', null, 'team_closed'],
+  ])(
+    'keeps the Issue unnamed when %s',
+    async (_why, capabilities, teamId) => {
+      mocks.parentGrants = [parentGrant('worker', { capabilities })]
+      mocks.retrieveIssue.mockResolvedValue({
+        data: {
+          id: 'iss_assigned',
+          identifier: 'INV-1',
+          projectId: 'prj_run',
+          teamId,
+        },
+        error: null,
+      })
+
+      const refused = await issue('exec_worker', {
+        createdByExecutionId: 'exec_parent',
+      })
+
+      expect(refused.error?.message).toContain('the Issue of this launch')
+      expect(refused.error?.message).not.toContain('INV-1')
+    }
+  )
+})
+
+describe('rights of a launched documentation writer', () => {
+  const setDocsPolicy = (token: string, projectId: string) =>
+    send(token, {
+      method: 'PUT',
+      route: '/projects/:projectId/docs/policy',
+      params: { projectId },
+    })
+
+  it('publishes in its own project and in no other', async () => {
+    mocks.parentGrants = [parentGrant('orchestrator')]
+    const token = await launch({ executionId: 'exec_documenter' })
+
+    expect((await verifyDelegationToken('org', token)).data?.capabilities).toContain(
+      'documentation.manage'
+    )
+    expect(await setDocsPolicy(token, 'prj_run')).toMatchObject({
+      permitted: true,
+    })
+    expect(await setDocsPolicy(token, 'prj_other')).toMatchObject({
+      permitted: false,
+    })
+    expect(await renameIssue(token, 'iss_other')).toMatchObject({
+      permitted: false,
+    })
+  })
+
+  it('cannot publish when its launcher cannot', async () => {
+    mocks.parentGrants = [
+      parentGrant('worker', { issueIds: ['iss_assigned'] }),
+    ]
+    const token = await launch({ executionId: 'exec_documenter' })
+
+    expect(await setDocsPolicy(token, 'prj_run')).toMatchObject({
+      permitted: false,
+    })
   })
 })

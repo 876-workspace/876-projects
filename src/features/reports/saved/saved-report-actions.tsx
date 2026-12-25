@@ -14,6 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/design-system/overlays/alert-dialog'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { viewerHref, type ViewerState } from '../viewer/url-state'
 import type { SavedReportEntry } from './model'
@@ -124,13 +125,13 @@ export function SavedReportActions({
       {state && definition.capabilities.save ? (
         <>
           {owned ? (
-            <Button
+            <ActionButton
               size="sm"
-              disabled={busy}
+              busy={busy}
               onClick={() => change('PATCH', owned.id)}
             >
               Update
-            </Button>
+            </ActionButton>
           ) : null}
           <Button size="sm" variant="outline" onClick={() => setDialog('save')}>
             {report ? 'Save as new' : 'Save'}
@@ -172,7 +173,7 @@ export function SavedReportActions({
               <AlertDialogCancel>Cancel</AlertDialogCancel>
               <AlertDialogAction
                 variant="destructive"
-                disabled={busy}
+                loading={busy}
                 onClick={() => change('DELETE', owned.id)}
               >
                 Delete report

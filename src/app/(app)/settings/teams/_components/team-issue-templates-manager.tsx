@@ -10,10 +10,13 @@ import type {
 import { ISSUE_TEMPLATE_FIELD_LABELS } from '@876/projects/contracts'
 import { request } from '@/lib/client/request'
 import { NativeSelect } from '@/design-system/forms/native-select'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
 import { Input } from '@/design-system/forms/input'
+import { RecordSelect } from '@/features/pickers/record-select'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 const PRIORITIES = ['none', 'low', 'medium', 'high', 'urgent'] as const
 type Priority = (typeof PRIORITIES)[number]
@@ -93,7 +96,9 @@ function toDefinition(
   return {
     schemaVersion: 1,
     defaults,
-    ...(draft.requiredFields.length ? { requiredFields: draft.requiredFields } : {}),
+    ...(draft.requiredFields.length
+      ? { requiredFields: draft.requiredFields }
+      : {}),
     ...(titles.length
       ? {
           subIssues: titles.map((title, index) => ({
@@ -186,6 +191,7 @@ export function TeamIssueTemplatesManager({
   canManage: boolean
   loadError?: string | null
 }) {
+  const unsaved = useUnsavedChanges()
   const [templates, setTemplates] = useState(initialTemplates)
   const [defaults, setDefaults] = useState<TeamIssueTemplateDefaults | null>(
     initialDefaults
@@ -245,6 +251,7 @@ export function TeamIssueTemplatesManager({
           definition,
         })
     if (!saved) return
+    unsaved.markClean()
     setTemplates((current) =>
       draft.id
         ? current.map((item) => (item.id === saved.id ? saved : item))
@@ -339,15 +346,15 @@ export function TeamIssueTemplatesManager({
           >
             Edit
           </Button>
-          <Button
+          <ActionButton
             type="button"
             variant="secondary"
-            disabled={pending}
+            busy={pending}
             aria-label={`Delete ${template.name}`}
             onClick={() => void remove(template)}
           >
             Delete
-          </Button>
+          </ActionButton>
         </div>
       ) : null}
     </li>
@@ -425,6 +432,7 @@ export function TeamIssueTemplatesManager({
 
         {draft ? (
           <form
+            {...unsaved.formProps}
             className="mt-4 flex flex-col gap-3"
             aria-label={draft.id ? 'Edit template' : 'New template'}
             onSubmit={(event) => {
@@ -432,6 +440,7 @@ export function TeamIssueTemplatesManager({
               void save()
             }}
           >
+            {unsaved.prompt}
             <label className="text-fg text-caption flex flex-col gap-1.5 font-medium">
               Name
               <Input
@@ -514,35 +523,84 @@ export function TeamIssueTemplatesManager({
             <div className="flex flex-wrap gap-3">
               <label className="text-caption flex flex-col gap-1">
                 Default type
-                <NativeSelect value={draft.typeKey} onChange={(event) => setDraft({ ...draft, typeKey: event.target.value })}>
+                <NativeSelect
+                  value={draft.typeKey}
+                  onChange={(event) =>
+                    setDraft({ ...draft, typeKey: event.target.value })
+                  }
+                >
                   <option value="">Not set</option>
-                  {types.map((type) => <option key={type.key} value={type.key}>{type.name}</option>)}
+                  {types.map((type) => (
+                    <option key={type.key} value={type.key}>
+                      {type.name}
+                    </option>
+                  ))}
                 </NativeSelect>
               </label>
               <label className="text-caption flex flex-col gap-1">
                 Default assignee
-                <NativeSelect value={draft.assigneeUserId} onChange={(event) => setDraft({ ...draft, assigneeUserId: event.target.value })}>
-                  <option value="">Not set</option>
-                  {people.map((person) => <option key={person.userId} value={person.userId}>{person.label}</option>)}
-                </NativeSelect>
+                <RecordSelect
+                  kind="person"
+                  value={draft.assigneeUserId}
+                  onValueChange={(next) =>
+                    setDraft({ ...draft, assigneeUserId: next })
+                  }
+                  options={people.map((item) => ({
+                    value: item.userId,
+                    name: item.label,
+                  }))}
+                  placeholder="Not set"
+                  clearLabel="Not set"
+                />
               </label>
               <label className="text-caption flex flex-col gap-1">
                 Default labels
-                <NativeSelect multiple value={draft.labelIds}
-                  onChange={(event) => setDraft({ ...draft, labelIds: Array.from(event.target.selectedOptions, (item) => item.value) })}>
-                  {labels.map((label) => <option key={label.id} value={label.id}>{label.name}</option>)}
+                <NativeSelect
+                  multiple
+                  value={draft.labelIds}
+                  onChange={(event) =>
+                    setDraft({
+                      ...draft,
+                      labelIds: Array.from(
+                        event.target.selectedOptions,
+                        (item) => item.value
+                      ),
+                    })
+                  }
+                >
+                  {labels.map((label) => (
+                    <option key={label.id} value={label.id}>
+                      {label.name}
+                    </option>
+                  ))}
                 </NativeSelect>
               </label>
             </div>
             <fieldset className="flex flex-wrap gap-3">
-              <legend className="text-caption font-medium">Required to create the Issue</legend>
-              {(Object.keys(ISSUE_TEMPLATE_FIELD_LABELS) as IssueTemplateField[]).map((field) => (
-                <label className="text-caption flex items-center gap-1" key={field}>
-                  <input type="checkbox" checked={draft.requiredFields.includes(field)} onChange={(event) => setDraft({
-                    ...draft, requiredFields: event.target.checked
-                      ? [...draft.requiredFields, field]
-                      : draft.requiredFields.filter((item) => item !== field),
-                  })} />
+              <legend className="text-caption font-medium">
+                Required to create the Issue
+              </legend>
+              {(
+                Object.keys(ISSUE_TEMPLATE_FIELD_LABELS) as IssueTemplateField[]
+              ).map((field) => (
+                <label
+                  className="text-caption flex items-center gap-1"
+                  key={field}
+                >
+                  <input
+                    type="checkbox"
+                    checked={draft.requiredFields.includes(field)}
+                    onChange={(event) =>
+                      setDraft({
+                        ...draft,
+                        requiredFields: event.target.checked
+                          ? [...draft.requiredFields, field]
+                          : draft.requiredFields.filter(
+                              (item) => item !== field
+                            ),
+                      })
+                    }
+                  />
                   {ISSUE_TEMPLATE_FIELD_LABELS[field]}
                 </label>
               ))}
@@ -601,14 +659,14 @@ export function TeamIssueTemplatesManager({
             </fieldset>
             <TemplatePreview draft={draft} stateNames={stateNames} />
             <div className="flex gap-2">
-              <Button type="submit" disabled={pending}>
-                {pending ? 'Saving...' : 'Save template'}
+              <Button type="submit" loading={pending}>
+                Save template
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 disabled={pending}
-                onClick={() => setDraft(null)}
+                onClick={() => unsaved.requestLeave(() => setDraft(null))}
               >
                 Cancel
               </Button>

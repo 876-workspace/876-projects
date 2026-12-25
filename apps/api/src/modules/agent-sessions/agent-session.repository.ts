@@ -12,6 +12,7 @@ import { expirePendingAccessRequests } from '../delivery/index.js'
 import { produceChildLostNotice } from '../delivery/delivery.notice-service.js'
 import {
   endClosedRunExecutions,
+  endNeverStartedExecutions,
   endSessionDescendants,
   endOrphanExecutions,
 } from '../delivery/delivery.execution-sweep.js'
@@ -40,6 +41,15 @@ const sessionExecution = {
 export const transaction = <T>(
   work: (tx: Prisma.TransactionClient) => Promise<T>
 ) => prisma.$transaction(work, { maxWait: 2_000, timeout: 5_000 })
+
+/** A session's project, read before a transaction so its grant can be checked. */
+export async function projectOfSession(tenantId: string, id: string) {
+  const session = await prisma.execution.findFirst({
+    where: { tenantId, id },
+    select: { run: { select: { projectId: true } } },
+  })
+  return session?.run.projectId ?? null
+}
 
 /** Caller holds the Run and execution locks, shared with launcher writes. */
 export async function replaceTaskWorkers(
@@ -208,6 +218,7 @@ const openSessionSelect = {
   runId: true,
   parentExecutionId: true,
   briefId: true,
+  role: true,
   sessionStage: true,
   identitySources: true,
   run: {
@@ -668,6 +679,12 @@ export async function reconcile(
       include: {
         runtimeBinding: true,
         brief: { select: { key: true } },
+        assignedIssue: { select: { identifier: true, creatorActorId: true } },
+        run: {
+          select: {
+            issue: { select: { identifier: true, creatorActorId: true } },
+          },
+        },
         reports: {
           orderBy: [{ sequence: 'desc' }],
           select: {
@@ -941,6 +958,7 @@ export async function reconcileOrphans(
   return [
     ...(await endClosedRunExecutions(tx, tenantId, timestamp)),
     ...(await endOrphanExecutions(tx, tenantId, timestamp, observed)),
+    ...(await endNeverStartedExecutions(tx, tenantId, timestamp, observed)),
   ]
 }
 export { endClosedRunExecutions, endSessionDescendants }
@@ -1081,4 +1099,32 @@ export async function startLookups(
     }),
   ])
   return { project, goal, issue, state, type }
+}
+
+/**
+ * The stored facts that say whose each Execution is, and the account it runs
+ * on. A session row has no owner of its own.
+ */
+export function listOwnershipFacts(
+  tenantId: string,
+  ids: readonly string[],
+  /** A transaction, to read what it has written. */
+  db: Pick<Prisma.TransactionClient, 'execution'> = prisma
+) {
+  return db.execution.findMany({
+    where: { tenantId, id: { in: [...ids] } },
+    select: {
+      id: true,
+      runtimeBinding: {
+        select: {
+          account: true,
+          machine: { select: { ownerUserId: true, visibility: true } },
+        },
+      },
+      issueClaims: {
+        select: { ownerUserId: true, ownerName: true, accountLabel: true },
+        orderBy: { createdAt: 'desc' },
+      },
+    },
+  })
 }

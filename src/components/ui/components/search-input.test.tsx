@@ -32,19 +32,20 @@ describe('SearchInput', () => {
     expect(onSearch).toHaveBeenCalledTimes(1)
   })
 
-  it('prevents duplicate searches while pending', () => {
+  it('prevents duplicate searches while pending', async () => {
+    const onSearch = vi.fn()
     render(
       <SearchInput
         value="ada"
         onChange={vi.fn()}
-        onSearch={vi.fn()}
+        onSearch={onSearch}
         isPending
       />
     )
 
-    expect(screen.getByRole('button', { name: 'Searching…' })).toHaveProperty(
-      'disabled',
-      true
-    )
+    const button = screen.getByRole('button', { name: 'Search' })
+    expect(button).toHaveAttribute('aria-busy', 'true')
+    await userEvent.click(button)
+    expect(onSearch).not.toHaveBeenCalled()
   })
 })

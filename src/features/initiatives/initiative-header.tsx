@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import type { Initiative } from '@876/projects/contracts'
 
+import { useDraftGuard } from '@/design-system/adaptive/form/use-draft-guard'
 import { Badge } from '@/design-system/primitives/badge'
 import { request } from '@/lib/client/request'
 import { LabelGroupPicker } from '@/features/projects/components/label-group-picker'
@@ -27,9 +28,11 @@ import {
 import { useInitiativeSave } from './use-initiative-save'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Input } from '@/design-system/forms/input'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { Callout } from '@/design-system/data/callout'
 import { Textarea } from '@/design-system/forms/textarea'
+import { Spinner } from '@/components/ui/components/spinner'
 
 type Option = { value: string; label: string }
 
@@ -74,6 +77,7 @@ export function InitiativeHeader({
     (key) => key in edits
   )
   const hasEdits = Object.keys(edits).length > 0
+  const unsaved = useDraftGuard(dirtyText.length > 0)
   const ownerName = (id: string | null) =>
     id
       ? (owners.find((o) => o.value === id)?.label ?? 'Former member')
@@ -207,6 +211,7 @@ export function InitiativeHeader({
 
   return (
     <section aria-label="Initiative details" className="flex flex-col gap-4">
+      {unsaved.prompt}
       {conflict ? (
         <div
           role="alert"
@@ -223,13 +228,13 @@ export function InitiativeHeader({
             <Button type="button" variant="secondary" onClick={reload}>
               Load latest
             </Button>
-            <Button
+            <ActionButton
               type="button"
-              disabled={pending}
+              busy={pending}
               onClick={() => void save(edits)}
             >
               Apply my changes
-            </Button>
+            </ActionButton>
             <Button type="button" variant="secondary" onClick={discard}>
               Discard my changes
             </Button>
@@ -278,12 +283,11 @@ export function InitiativeHeader({
           </label>
           {dirtyText.length > 0 ? (
             <div className="flex gap-2">
-              <Button
+              <ActionButton
                 type="button"
+                busy={pending}
                 disabled={
-                  pending ||
-                  (dirtyText.includes('name') &&
-                    !String(edits.name ?? '').trim())
+                  dirtyText.includes('name') && !String(edits.name ?? '').trim()
                 }
                 onClick={() =>
                   void save(
@@ -294,7 +298,7 @@ export function InitiativeHeader({
                 }
               >
                 Save changes
-              </Button>
+              </ActionButton>
               <Button type="button" variant="secondary" onClick={discard}>
                 Discard
               </Button>
@@ -385,7 +389,8 @@ export function InitiativeHeader({
       </fieldset>
       {hasEdits && !conflict && !dirtyText.length && pending ? (
         <p className="text-fg-muted text-caption" role="status">
-          Saving…
+          <Spinner decorative className="mr-1.5 inline size-3" />
+          Saving
         </p>
       ) : null}
     </section>

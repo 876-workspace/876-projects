@@ -11,7 +11,7 @@ import {
   type ServiceResult,
 } from '../../http/result.js'
 import { resolveObserverCapabilities } from './runtime.capabilities.js'
-import { nativeHarnessKey } from './runtime.identity.js'
+import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 import {
   claimBindingForExecution,
   resolveIngestBinding,
@@ -110,12 +110,13 @@ async function validateObserverTarget(
       })
     if (
       execution.data.harnessKey != null &&
-      nativeHarnessKey(execution.data.harnessKey) !== body.harnessKey
+      harnessCatalogKey(execution.data.harnessKey) !==
+        harnessCatalogKey(body.harnessKey)
     )
       return getError('projects/runtime-cross-session-denied', {
         param: 'harnessKey',
         message: `harnessKey "${body.harnessKey}" does not match execution "${body.executionId}".`,
-        description: `Expected harnessKey ${nativeHarnessKey(execution.data.harnessKey)}.`,
+        description: `Expected harnessKey ${harnessCatalogKey(execution.data.harnessKey)}.`,
       })
   }
   if (body.harnessSessionId) {
@@ -157,12 +158,13 @@ async function validateObserverTarget(
       })
     if (
       session.data.harnessKey !== null &&
-      nativeHarnessKey(session.data.harnessKey) !== body.harnessKey
+      harnessCatalogKey(session.data.harnessKey) !==
+        harnessCatalogKey(body.harnessKey)
     )
       return getError('projects/runtime-cross-session-denied', {
         param: 'harnessKey',
         message: `harnessKey "${body.harnessKey}" does not match harness session "${body.harnessSessionId}".`,
-        description: `Expected harnessKey ${nativeHarnessKey(session.data.harnessKey)}.`,
+        description: `Expected harnessKey ${harnessCatalogKey(session.data.harnessKey)}.`,
       })
   }
   return null
@@ -234,7 +236,7 @@ export async function registerObserver(
   organizationId: string,
   body: RegisterObserverBody
 ): Promise<ServiceResult<SerializedRuntimeObserver>> {
-  body = { ...body, harnessKey: nativeHarnessKey(body.harnessKey) }
+  body = { ...body, harnessKey: harnessCatalogKey(body.harnessKey) }
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
     return {

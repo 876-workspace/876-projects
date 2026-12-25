@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798195548,
+  "project": "PROJ",
+  "planId": "wpg_01a2acce7c867368bf778500aa865039",
+  "runId": "imprun_01a2acce81bf7534bf3cea6328be2e05",
+  "issueId": "iss_01a2acc7596c750bbcfee3b1b35ad719",
+  "issue": "PROJ-1353",
+  "goal": "agent-and-fleet-defect-repairs",
+  "goalId": "ms_01a29dd74a6d757484ebc5511707214a",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2acce7c867368bf778500aa865039",
+      "action": "created",
+      "base": {
+        "title": "Runs left open after their Issues close",
+        "body": "Issues: PROJ-1353, PROJ-1354 · Goal: Agent and fleet defect repairs\n\n## Summary\n\nOn 25 December 2026, 111 Runs were open on Issues that are Done. Nothing closes a Run when its Issue closes, and once its root session has ended no other session may complete it. A second defect stops Codex installs that use an API key from launching.\n\n## Approach\n\n| Phase | Name | Brief |\n| --- | --- | --- |\n| Phase 1 | Runs that close with their Issues | `briefs/01-runs-that-close-with-their-issues.md` |\n| Phase 2 | Sign-in check for installs with an API key | `briefs/02-sign-in-check-with-an-api-key.md` |\n\nThe phases share no files and can run together. Both go into `feature/low-friction-agent-launches`.\n\n## Verification\n\nAfter the release, run the one-time command with a dry run, read its list, then run it for real.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a29dd74a6d757484ebc5511707214a",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2acc7596c750bbcfee3b1b35ad719",
+      "action": "updated"
+    },
+    "briefs/01-runs-that-close-with-their-issues.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2acce8860740691387d1f2f5233b9",
+      "action": "created",
+      "base": {
+        "title": "Runs that close with their Issues",
+        "objective": "A finished Run closes by itself, a person's orchestrator can close one whose sessions are gone, and one command clears the Runs already left open. Follow D01.",
+        "body": "## Objective\n\nA finished Run closes by itself, a person's orchestrator can close one whose sessions are gone, and one command clears the Runs already left open. Follow D01.\n\n## Current code\n\n- `apps/api/src/modules/delivery/delivery.finalization-service.ts`, `completeRun(organizationId, runId, body, humanUserId, systemInterruption, transaction, systemActor)`. `systemActor` completes a Run on the server's behalf. Run finalize uses it.\n- `apps/api/src/modules/issues/issues.service.ts`, about line 2640: after a status change it calls `cascadeGoalsSafely`, then `runningSessionsSafely` for a closed Issue. Bulk status changes do the same at about line 2915.\n- `mcp/src/handlers.ts`, about line 3093, refuses `run.complete` when the finalizing root is not the caller.\n- `delivery.execution-sweep.ts` holds the periodic sweeps.\n\n## Requirements\n\n- [ ] Write one function that decides whether a Run may close by itself, by D01, and closes it through `completeRun` with `systemActor`. Move an `implementing` Run through the states `completeRun` needs. Never write the status directly.\n- [ ] Call it after an Issue is closed, for the Runs of that Issue and the Runs whose steps or Briefs name it. A failure is logged and never fails the Issue change. Call it when the last session of a Run ends too.\n- [ ] The Issue answer already names running sessions. Add the Runs it closed, as `closedRuns` with id and result, in the API, SDK type and MCP text.\n- [ ] `run.complete` also accepts a caller that is an orchestrator session of the same person, or an organization admin, when every session of the Run has ended. The API makes this check, not only MCP. A worker, or another member's session, is still refused. The stored record names who closed it.\n- [ ] `eight76 runs close-finished [--dry-run] [--limit <n>]` applies the function to every open Run of the organization, page by page, and prints each Run with its Issue and what happened or why it stays open. Only an organization admin or a service credential may run it.\n- [ ] Reopening an Issue does not reopen a Run.\n\n| Case to test | Result |\n| --- | --- |\n| Own Issue done, sessions ended, no open Brief | Completed |\n| Another Issue named by a step is open | Stays open |\n| A session is running | Stays open, and the answer names it |\n| A Brief is ready | Stays open |\n| Issue canceled | Canceled |\n| Issue done, nothing ever ran | Canceled |\n| `run.complete` by another member's session | Refused |\n\n## Constraints\n\n- Follow `AGENTS.md`: no compatibility aliases, no version fields, only tests that catch a realistic mistake.\n- Keep every query inside the tenant.\n- Claude Duet may change the same delivery files in Phases 6 to 12 of `plans/low-friction-agent-launches`. Keep the edits to existing functions small.\n- Port 5432 on this machine is the live database. Never connect to it. For database tests start a private Postgres 18 on another port and remove it afterwards.\n- Don't commit, push or start other agents.\n\n## Verification\n\n- The API tests of `delivery`, `issues` and `agent-sessions`, and the database tests that cover the new queries.\n- The CLI test of the new command and the MCP tests of Runs and Issues.\n- Type checks of the API (8 GB), SDK, CLI and MCP.\n\nRun independent checks at the same time. Report each result as seen.\n\n## Deliverables\n\nThe uncommitted change and the report.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-sign-in-check-with-an-api-key.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2acce8be970039c1bf3a87cbdd6ec",
+      "action": "created",
+      "base": {
+        "title": "Sign-in check for installs with an API key",
+        "objective": "A Codex install with `apiKeyEnv` launches when its key is present, and is refused with a clear message when it is not.",
+        "body": "## Objective\n\nA Codex install with `apiKeyEnv` launches when its key is present, and is refused with a clear message when it is not.\n\n## Current code\n\n- `cli/src/daemon/launch-recipe.ts`, about line 262: `route.authCheck ?? getHarnessAuthCheckCommand(route.harness)`.\n- `cli/src/daemon/usage-preflight.ts`: `getHarnessAuthCheckCommand` returns `codex login status`, which prints \"Not logged in\" for a provider that uses an API key.\n- `cli/src/daemon/launch-target.ts`, about line 328, copies `authCheck` from the install to the route. `apiKeyEnv` and `envFile` are fields of the install (`accounts.ts`, about line 117).\n\n## Requirements\n\n- [ ] Copy `apiKeyEnv` to the route beside `authCheck`.\n- [ ] Choose the check in this order:\n\n| Install | Check |\n| --- | --- |\n| Has `authCheck` | That command, as today |\n| Has `apiKeyEnv` | The variable has a value in the environment the worker will get, `envFile` included. Run no command |\n| Neither | The harness command, as today |\n\n- [ ] When the key is missing, the message names the variable and the env file. It never prints a value.\n- [ ] Test all three rows and the missing key.\n\n## Constraints\n\nFollow `AGENTS.md`. Change nothing else. Don't commit, push or start other agents.\n\n## Verification\n\n- `cd cli && npx vitest run src/daemon/launch-recipe-builder.test.ts src/daemon/usage-preflight-command.test.ts`, plus the test file you add to\n- `cd cli && pnpm typecheck`\n\n## Deliverables\n\nThe uncommitted change and the report.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-when-a-run-closes-by-itself.md": {
+      "kind": "decision",
+      "id": "impdec_01a2acce8f4d73c69b23cbd7e8cb8f77",
+      "action": "created",
+      "base": {
+        "title": "When a Run closes by itself",
+        "body": "A Run can deliver several Issues: each Run step and Brief can name its own. Sessions keep working after an Issue closes (PROJ-107).\n\nA Run closes by itself only when its own Issue and every Issue named by its steps and Briefs are closed, no session of it is running, and no Brief is ready, dispatched or running. It is `completed` when its own Issue is done and it had an execution, and `canceled` when the Issue is canceled or nothing ever ran.\n\nThis closes finished Runs without cutting off a plan whose later phases are still to come.",
+        "consequences": "A closed Run keeps a summary that says the server closed it and why."
+      }
+    }
+  }
+}

@@ -4,6 +4,7 @@ import type {
 } from '@876/projects/providers'
 import { localIdentityRepository as repository } from './local.repository.js'
 import { verifyLocalSession } from './local-auth.js'
+import { localPlatformClient, localWorkspaceClient } from './local-clients.js'
 import { LOCAL_APP_ID } from './local-directory.js'
 import { localFailure as fail, localSuccess as ok } from '../local-result.js'
 
@@ -169,8 +170,73 @@ export const createLocalHostWorkspaceClient: IdentityProvider['createHostWorkspa
     groups: { list: unavailable },
   })
 
+type AccountClient = ReturnType<IdentityProvider['createHostAccountClient']>
+type AppAccessStart = Extract<
+  Awaited<ReturnType<AccountClient['appAccess']['start']>>,
+  { error: null }
+>['data']
+
+/**
+ * The local directory's answer to an app's start. A local session is bound to
+ * one organization, so no other can be preferred.
+ */
+async function localAppStart(
+  token: string | undefined,
+  appSlug: string
+): Promise<AppAccessStart | null> {
+  const session = token ? await verifyLocalSession(token) : null
+  if (!session) return null
+  const { organizationId, userId } = session
+  const row = await repository.membership(organizationId, userId)
+  if (!row?.active || !row.user.active || !row.organization.active) return null
+  const [subscription, features] = await Promise.all([
+    localWorkspaceClient.apps.entitlements.retrieve({
+      organizationId,
+      appSlug,
+    }),
+    localPlatformClient.features.evaluate({
+      appSlug,
+      userId,
+      organizationId,
+    }),
+  ])
+  return {
+    user: { id: userId, status: 'active' },
+    memberships: [
+      {
+        id: row.id,
+        role: row.role,
+        status: 'active',
+        permissions: row.permissions,
+        organization: {
+          id: organizationId,
+          name: row.organization.name,
+          slug: row.organization.slug,
+          status: 'active',
+          logo_url: null,
+        },
+      },
+    ],
+    organization_id: organizationId,
+    subscription: subscription.data,
+    membership: await appMembership(row),
+    features: features.error
+      ? []
+      : features.data.data.map((feature: IdentityDirectoryFeature) => ({
+          slug: feature.slug,
+        })),
+    ...(features.error ? { features_unavailable: true } : {}),
+  }
+}
+
 export const createLocalHostAccountClient: IdentityProvider['createHostAccountClient'] =
   (token) => ({
+    appAccess: {
+      async start(appSlug) {
+        const started = await localAppStart(token, appSlug)
+        return started ? ok(started) : denied()
+      },
+    },
     appMemberships: {
       me: {
         async retrieve({ organizationId, appId }) {

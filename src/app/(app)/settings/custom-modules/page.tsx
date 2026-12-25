@@ -4,10 +4,6 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { Callout } from '@/design-system/data/callout'
-import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
-import { PageTitle } from '@/design-system/layout/page'
-import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 
 import { ProjectsCustomModuleList } from './_components/custom-module-list.js'
 
@@ -38,30 +34,13 @@ export default async function CustomModulesPage() {
 
   return (
     <div className="flex min-w-0 flex-col">
-      <PageHeader.Root>
-        <PageHeader.Title>
-          <PageTitle>Custom modules</PageTitle>
-          <p className="sr-only">Define your own record types — risks, decisions, vendors — with fields, statuses, and layouts.</p>
-        </PageHeader.Title>
-        <PageHeader.Actions actions={[newAction('settings.custom-modules', "/settings/custom-modules/new", "New module")]} />
-      </PageHeader.Root>
-      <div className="flex min-w-0 flex-col gap-4">
-        {result.error ? (
-          <Callout
-            tone="negative"
-            role="alert"
-            label="Custom modules could not be loaded"
-          >
-            {result.error.message}
-          </Callout>
-        ) : null}
-        <ProjectsCustomModuleList
-          modules={modules.map((module, index) =>
-            toUiModule(module, counts[index] ?? { fieldCount: 0, recordCount: 0 })
-          )}
-          hrefBase="/settings/custom-modules"
-        />
-      </div>
+      <ProjectsCustomModuleList
+        modules={modules.map((module, index) =>
+          toUiModule(module, counts[index] ?? { fieldCount: 0, recordCount: 0 })
+        )}
+        hrefBase="/settings/custom-modules"
+        error={result.error}
+      />
     </div>
   )
 }

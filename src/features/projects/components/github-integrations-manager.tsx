@@ -21,6 +21,8 @@ import {
 } from '@/components/ui/icons'
 import { SectionHeading } from '@/components/patterns/section'
 import { Card, CardContent } from '@/design-system/data/card'
+import { ActionButton } from '@/design-system/primitives/action-button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 const touchBtn =
   'focus-visible:outline-info border-line bg-raised text-fg hover:border-line-strong inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-md border px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50'
@@ -36,6 +38,7 @@ export function GitHubIntegrationsManager({
   userLinks?: GitHubUserLink[]
   canEdit?: boolean
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -104,6 +107,7 @@ export function GitHubIntegrationsManager({
         setNewGithubUserId('')
         setNewGithubLogin('')
         setMessage('GitHub user mapping created.')
+        unsaved.markClean()
         router.refresh()
       }
     } catch {
@@ -318,17 +322,20 @@ export function GitHubIntegrationsManager({
                 </div>
 
                 {canEdit ? (
-                  <button
+                  <ActionButton
+                    variant={null}
+                    size={null}
+                    busy={busy}
                     type="button"
                     onClick={() =>
                       handleToggleRepository(repo.repositoryId, repo.enabled)
                     }
-                    disabled={busy || repo.access === 'removed'}
+                    disabled={repo.access === 'removed'}
                     className={touchBtn}
                     aria-label={`${repo.enabled ? 'Disable' : 'Enable'} ${repo.fullName}`}
                   >
                     {repo.enabled ? 'Disable' : 'Enable'}
-                  </button>
+                  </ActionButton>
                 ) : null}
               </div>
             ))
@@ -351,9 +358,11 @@ export function GitHubIntegrationsManager({
             <div className="flex flex-col gap-4">
               {canEdit ? (
                 <form
+                  {...unsaved.formProps}
                   onSubmit={handleCreateUserLink}
                   className="border-line bg-surface-muted/20 grid items-end gap-3 rounded-md border p-3 sm:grid-cols-4"
                 >
+                  {unsaved.prompt}
                   <div>
                     <label
                       htmlFor="user-id"
@@ -406,15 +415,18 @@ export function GitHubIntegrationsManager({
                       className="border-line bg-raised text-fg min-h-[44px] w-full rounded border px-2 text-xs"
                     />
                   </div>
-                  <button
+                  <ActionButton
+                    variant={null}
+                    size={null}
+                    busy={busy}
                     type="submit"
-                    disabled={busy}
+
                     className={touchBtn}
                     aria-label="Add user mapping"
                   >
                     <Plus aria-hidden="true" className="mr-1.5 size-4" />
                     <span>Map User</span>
-                  </button>
+                  </ActionButton>
                 </form>
               ) : null}
 
@@ -441,15 +453,18 @@ export function GitHubIntegrationsManager({
                         </div>
                       </div>
                       {canEdit ? (
-                        <button
+                        <ActionButton
+                          variant={null}
+                          size={null}
+                          busy={busy}
                           type="button"
                           onClick={() => handleDeleteUserLink(link.id)}
-                          disabled={busy}
+
                           className="text-fg-muted hover:text-danger inline-flex min-h-[44px] min-w-[44px] items-center justify-center p-2"
                           aria-label={`Unlink @${link.githubLogin}`}
                         >
                           <Trash aria-hidden="true" className="size-4" />
-                        </button>
+                        </ActionButton>
                       ) : null}
                     </div>
                   ))}
@@ -594,10 +609,13 @@ export function GitHubIntegrationsManager({
                       shadow-mode set (never active initially).
                     </p>
                   </div>
-                  <button
+                  <ActionButton
+                    variant={null}
+                    size={null}
+                    busy={busy}
                     type="button"
                     onClick={handleApplySuggestedRules}
-                    disabled={busy}
+
                     className={touchBtn}
                     aria-label="Add suggested shadow rules"
                   >
@@ -606,7 +624,7 @@ export function GitHubIntegrationsManager({
                       className="text-warning mr-1.5 size-4"
                     />
                     <span>Add Suggested (Shadow Mode)</span>
-                  </button>
+                  </ActionButton>
                 </div>
               ) : null}
 
@@ -658,16 +676,19 @@ export function GitHubIntegrationsManager({
                       className="border-line bg-raised text-fg min-h-[44px] w-full rounded border px-2 text-xs"
                     />
                   </div>
-                  <button
+                  <ActionButton
+                    variant={null}
+                    size={null}
+                    busy={busy}
                     type="button"
                     onClick={handlePreviewAutomation}
-                    disabled={busy}
+
                     className={touchBtn}
                     aria-label="Preview event evaluation"
                   >
                     <Activity aria-hidden="true" className="mr-1.5 size-4" />
                     <span>Preview</span>
-                  </button>
+                  </ActionButton>
                 </div>
 
                 {previewResult ? (

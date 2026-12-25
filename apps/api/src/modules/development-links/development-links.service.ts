@@ -248,6 +248,14 @@ export async function remove(
   }
 }
 
+/** Resolves Issue keys and their old aliases; unknown keys are left out. */
+export function resolveIssueIdentifiers(
+  tenantId: string,
+  identifiers: readonly string[]
+) {
+  return repository.resolveIssuesByIdentifiers(tenantId, identifiers)
+}
+
 /** Internal reader for the final-PR gate. */
 export function listLinkedPullRequests(tenantId: string, workItemId: string) {
   return repository.listLinkedPullRequests(tenantId, workItemId)

@@ -7,7 +7,8 @@ import { Card, CardContent } from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
 import { Switch } from '@/design-system/forms/switch'
 import { NativeSelect } from '@/design-system/forms/native-select'
-import { Button } from '@/design-system/primitives/button'
+import { useDraftGuard } from '@/design-system/adaptive/form/use-draft-guard'
+import { ActionButton } from '@/design-system/primitives/action-button'
 
 export type TeamCycleSettingsValue = {
   enabled: boolean
@@ -48,6 +49,10 @@ export function TeamCycleSettings({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+  const [baseline, setBaseline] = useState(initial)
+  const unsaved = useDraftGuard(
+    JSON.stringify(value) !== JSON.stringify(baseline)
+  )
 
   function patch(next: Partial<TeamCycleSettingsValue>) {
     setValue((previous) => (previous ? { ...previous, ...next } : previous))
@@ -69,7 +74,10 @@ export function TeamCycleSettings({
     )
     setPending(false)
     if (result.error) setError(result.error.message)
-    else setSaved(true)
+    else {
+      setBaseline(value)
+      setSaved(true)
+    }
   }
 
   const locked = !canManage || pending
@@ -82,6 +90,7 @@ export function TeamCycleSettings({
           aria-labelledby="team-cycles-heading"
           className="flex flex-col gap-4 p-4"
         >
+          {unsaved.prompt}
           <div>
             <h2
               id="team-cycles-heading"
@@ -231,13 +240,13 @@ export function TeamCycleSettings({
               </div>
               {canManage ? (
                 <div className="flex items-center gap-3">
-                  <Button
+                  <ActionButton
                     size="sm"
-                    disabled={pending}
+                    busy={pending}
                     onClick={() => void save()}
                   >
                     Save cycle settings
-                  </Button>
+                  </ActionButton>
                   {saved ? (
                     <span role="status" className="text-fg-muted text-caption">
                       Saved

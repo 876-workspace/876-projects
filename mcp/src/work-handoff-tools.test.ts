@@ -12,6 +12,8 @@ const item = {
   briefKey: 'PRJ-B1',
   title: 'Search index',
   issueKey: 'PRJ-9',
+  issueKeys: ['PRJ-9'],
+  awaitingReview: false,
   status: 'working' as const,
   executionId: 'agex_1',
   message: 'Running the tests',
@@ -76,6 +78,7 @@ async function serve(overrides: Partial<Config> = {}) {
     (await g.client.callTool({ name, arguments: args })) as CallToolResult
   return {
     spies,
+    handoffs,
     read: (action: string, rest: Record<string, unknown> = {}) =>
       call('projects_read', { resource: 'work_handoff', action, ...rest }),
     write: (action: string, change: Record<string, unknown>) =>
@@ -135,6 +138,31 @@ describe('work_handoff', () => {
     // Once in the prompt, and nowhere else in the whole answer.
     expect(timesKeyAppears(result)).toBe(1)
     expect(timesKeyAppears(result.structuredContent)).toBe(0)
+  })
+
+  it('names an outside pull request', async () => {
+    const g = await serve()
+    const identify = vi.spyOn(g.handoffs, 'identifyOutside').mockResolvedValue(
+      ok({
+        number: 7,
+        title: 'Search index',
+        agentName: 'Grok Bot',
+        model: null,
+        issueKeys: ['PRJ-9'],
+      })
+    )
+    await g.write('identify', {
+      input: {
+        pullRequestUrl: 'https://github.com/Example/Repository/pull/7',
+        agent: 'grok-bot',
+        issue: 'PRJ-9',
+      },
+    })
+    expect(identify).toHaveBeenCalledWith('org_test_123', {
+      pullRequestUrl: 'https://github.com/example/repository/pull/7',
+      agent: 'grok-bot',
+      issue: 'PRJ-9',
+    })
   })
 
   it('refuses a key for a server that only this machine can reach', async () => {

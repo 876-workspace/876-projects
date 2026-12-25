@@ -8,6 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { pickRecord } from '@/test/pick-record'
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -119,9 +120,9 @@ describe('QuickCreateIssueHost', () => {
     fireEvent.click(screen.getByText('Add details'))
 
     await screen.findByRole('option', { name: 'To do' })
-    expect(screen.getByLabelText('Project')).toHaveValue('prj_1')
+    expect(screen.getByLabelText('Project')).toHaveTextContent('Console')
     expect(screen.getByLabelText('Status')).toHaveValue('todo')
-    expect(screen.getByLabelText('Assignee')).toHaveValue('user_1')
+    expect(screen.getByLabelText('Assignee')).toHaveTextContent('Alex')
   })
 
   it('restores a draft and discards it explicitly', async () => {
@@ -261,9 +262,7 @@ describe('QuickCreateIssueHost', () => {
     expect(screen.queryByRole('option', { name: 'Triage' })).toBeNull()
 
     // Select the project with team states
-    fireEvent.change(screen.getByLabelText('Project'), {
-      target: { value: 'prj_team' },
-    })
+    await pickRecord('Project', 'Platform Core')
 
     // Picker now shows the Team states
     await screen.findByRole('option', { name: 'Triage' })

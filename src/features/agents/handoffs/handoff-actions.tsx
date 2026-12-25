@@ -26,17 +26,15 @@ type Action = 'stop-reporting' | 'close'
 
 const COPY: Record<
   Action,
-  { label: string; busy: string; description: (agent: string) => string }
+  { label: string; description: (agent: string) => string }
 > = {
   'stop-reporting': {
     label: 'Stop reporting',
-    busy: 'Stopping…',
     description: (agent) =>
       `${agent} can no longer send updates. Its work is not stopped.`,
   },
   close: {
     label: 'Close handoff',
-    busy: 'Closing…',
     description: (agent) =>
       `Unfinished phases can be given to someone else. This does not stop ${agent}.`,
   },
@@ -127,10 +125,10 @@ export function HandoffActions({
             <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               type="button"
-              disabled={busy}
+              loading={busy}
               onClick={() => void confirm()}
             >
-              {busy ? copy.busy : copy.label}
+              {copy.label}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

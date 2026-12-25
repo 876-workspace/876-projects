@@ -16,16 +16,16 @@ export async function withLockedTeam<T>(
     return fn(tx)
   })
 }
-export async function listForPrincipal(
+
+/**
+ * The Teams this Membership may know about. Authorization is in the query, so
+ * private Teams stay undiscoverable whatever is asked of them.
+ */
+export async function visibleTeamsWhere(
   tenantId: string,
   membershipId: string,
-  options: {
-    limit: number
-    startingAfter?: string
-    includeRetired: boolean
-    regularMember: boolean
-  }
-) {
+  regularMember: boolean
+): Promise<Prisma.TeamWhereInput> {
   const hierarchyReadable = await prisma.$queryRaw<Array<{ id: string }>>`
     WITH RECURSIVE ancestors AS (
       SELECT child.id AS child_id, child.parent_team_id AS parent_id,
@@ -75,26 +75,44 @@ export async function listForPrincipal(
         )
       )
   `
-  // Authorization in WHERE precedes ordering/limit. Private teams stay undiscoverable.
-  const where: Prisma.TeamWhereInput = {
+  return {
     tenantId,
     id: { in: hierarchyReadable.map((team) => team.id) },
-    ...(options.includeRetired ? {} : { status: 'active' }),
-    ...(options.startingAfter ? { id: { gt: options.startingAfter } } : {}),
     OR: [
-      ...(options.regularMember
-        ? [{ accessMode: { in: ['open', 'closed'] } }]
-        : []),
+      ...(regularMember ? [{ accessMode: { in: ['open', 'closed'] } }] : []),
       {
         memberships: {
           some: { membershipId, status: 'active', sources: { some: {} } },
         },
       },
     ],
-    ...(!options.regularMember ? { allowGuests: true } : {}),
+    ...(!regularMember ? { allowGuests: true } : {}),
   }
+}
+
+export async function listForPrincipal(
+  tenantId: string,
+  membershipId: string,
+  options: {
+    limit: number
+    startingAfter?: string
+    includeRetired: boolean
+    regularMember: boolean
+  }
+) {
+  const visible = await visibleTeamsWhere(
+    tenantId,
+    membershipId,
+    options.regularMember
+  )
   return prisma.team.findMany({
-    where,
+    where: {
+      AND: [
+        visible,
+        options.includeRetired ? {} : { status: 'active' },
+        options.startingAfter ? { id: { gt: options.startingAfter } } : {},
+      ],
+    },
     take: options.limit + 1,
     orderBy: { id: 'asc' },
   })

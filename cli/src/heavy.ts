@@ -23,6 +23,7 @@ import {
 } from '@876/projects/agent-daemon'
 import type { FleetStatus } from '@876/projects'
 import { processStartTime, resolveAncestorEntry } from '@876/projects/agent-lineage'
+import { helpRequested } from './help.js'
 import type { HostEnvironment } from './env.js'
 import type { CliOutput } from './cli.js'
 import type { HeavyVerificationApi } from './daemon/api.js'
@@ -1114,7 +1115,17 @@ async function commandHeavyRemote(
   return code
 }
 
+export const HEAVY_USAGE = [
+  '       eight76 heavy [--class check|test|build|deploy|migrate] [--memory <size>] [--key <key>] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…',
+  '       eight76 heavy queue [--json]',
+]
+
 export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: string[], dependencies: HeavyDependencies = {}): Promise<number> {
+  // The arguments after `--` belong to the command being run.
+  if (helpRequested(args)) {
+    for (const line of HEAVY_USAGE) out.log(line.trimStart())
+    return 0
+  }
   let parsed: ParsedHeavyArgs
   try { parsed = parseHeavyArgs(args) }
   catch (error) { out.log((error as Error).message); return 1 }

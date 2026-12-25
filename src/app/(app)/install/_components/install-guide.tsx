@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import {
   Card,
   CardContent,
@@ -91,9 +91,9 @@ export function InstallGuide() {
     <div className="flex flex-col gap-4">
       {canPrompt ? (
         <div>
-          <Button disabled={prompting} onClick={() => void install()}>
+          <ActionButton busy={prompting} onClick={() => void install()}>
             Install
-          </Button>
+          </ActionButton>
         </div>
       ) : null}
       {platformOrder.map((platform) => (

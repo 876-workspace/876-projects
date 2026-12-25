@@ -1,3 +1,4 @@
+import { AGENT_TYPE_KEYS } from './agent-types.js'
 import { z } from 'zod'
 import { STEP_KINDS_LEGACY, STEP_KINDS_V3 } from './work-structure.js'
 
@@ -90,15 +91,8 @@ export const DECISION_CATEGORIES = [
   'implementation',
 ] as const
 export const decisionCategorySchema = z.enum(DECISION_CATEGORIES)
-export const EXECUTION_ROLES = [
-  'orchestrator',
-  'planner',
-  'implementer',
-  'reviewer',
-  'researcher',
-  'verifier',
-  'documenter',
-] as const
+/** The agent type keys; their rules live in `agent-types.ts`. */
+export const EXECUTION_ROLES = AGENT_TYPE_KEYS
 export const executionRoleSchema = z.enum(EXECUTION_ROLES)
 /**
  * Execution.role is free text at write time, and the server itself stores

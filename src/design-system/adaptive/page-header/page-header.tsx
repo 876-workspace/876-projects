@@ -3,6 +3,7 @@ import type * as React from 'react'
 import { cn } from '@/lib/utils'
 
 import { PageHeaderActions } from './page-header-actions'
+import { SectionRowSlot } from './section-row-slot'
 
 /**
  * The Console page header (D06): title and actions on one row, controls
@@ -19,12 +20,15 @@ import { PageHeaderActions } from './page-header-actions'
  */
 function Root({ className, ...props }: React.ComponentProps<'header'>) {
   return (
-    <header
-      data-console-ds=""
-      data-slot="page-header"
-      className={cn('ds-page-header', className)}
-      {...props}
-    />
+    <>
+      <header
+        data-console-ds=""
+        data-slot="page-header"
+        className={cn('ds-page-header', className)}
+        {...props}
+      />
+      <SectionRowSlot />
+    </>
   )
 }
 

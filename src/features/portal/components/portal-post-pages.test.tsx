@@ -128,7 +128,10 @@ it('allows only one in-flight page request and announces loading', async () => {
   render(<PortalPosts projectId="prj_1" initial={initial} />)
   await user.dblClick(screen.getByRole('button', { name: 'Load more' }))
   expect(mock.request).toHaveBeenCalledTimes(1)
-  expect(screen.getByRole('button', { name: 'Loading…' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Load more' })).toHaveAttribute(
+    'aria-busy',
+    'true'
+  )
   resolve({
     data: { ...initial, data: [post('3')], has_more: false },
     error: null,

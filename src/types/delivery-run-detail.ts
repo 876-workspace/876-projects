@@ -8,6 +8,9 @@ type AgentArtifacts = Delivery['agentArtifacts']
 export type DeliveryRunQuery = {
   reportCursor?: string
   activityCursor?: string
+  /** History filter: all, comments, changes or agents. */
+  activity?: string
+  actor?: string
   section?: string
   issueRef?: string
   readPlan?: string

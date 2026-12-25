@@ -5,7 +5,6 @@ import Link from 'next/link'
 
 import { useLongPress } from '../components/use-long-press'
 import { ChevronRight } from '../icons'
-import { cn } from '../lib/utils'
 import type { PhoneRowDefinition } from './types'
 
 function isShown(piece: React.ReactNode) {
@@ -15,8 +14,10 @@ function isShown(piece: React.ReactNode) {
 }
 
 /**
- * The two-line phone row: primary and amount on the first line, the
- * definition's secondary pieces joined with " · " and its meta on the second.
+ * The phone row: the mark, the title in up to two lines over one muted line of
+ * the definition's secondary pieces joined with " · ", and one trailing value,
+ * its amount or else its meta. A row with both puts the meta at the end of the
+ * muted line.
  * A tap opens the record; a long press (or the context-menu key) asks for the
  * row's action sheet.
  */
@@ -33,7 +34,11 @@ export function PhoneRecordRow<Row>({
   const amount = definition.amount?.(row)
   const meta = definition.meta?.(row)
   const leading = definition.leading?.(row)
-  const secondary = definition.secondary(row).filter(isShown)
+  // One trailing value: beside an amount, the meta joins the muted line.
+  const secondary = [
+    ...definition.secondary(row),
+    isShown(amount) ? meta : null,
+  ].filter(isShown)
 
   const href = definition.href?.(row)
   const className =
@@ -46,26 +51,16 @@ export function PhoneRecordRow<Row>({
         </span>
       ) : null}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex min-w-0 items-baseline gap-3">
-          <span
-            data-slot="phone-record-row-primary"
-            className="min-w-0 flex-1 truncate text-[15px]/5 font-medium"
-          >
-            {definition.primary(row)}
-          </span>
-          {isShown(amount) ? (
-            <span
-              data-slot="phone-record-row-amount"
-              className="shrink-0 text-[15px]/5 font-medium tabular-nums"
-            >
-              {amount}
-            </span>
-          ) : null}
+        <span
+          data-slot="phone-record-row-primary"
+          className="line-clamp-2 text-[15px]/5 font-medium break-words"
+        >
+          {definition.primary(row)}
         </span>
-        <span className="text-muted-foreground flex min-w-0 items-baseline gap-3 text-[13px]/[18px]">
+        {secondary.length ? (
           <span
             data-slot="phone-record-row-secondary"
-            className="min-w-0 flex-1 truncate"
+            className="text-muted-foreground truncate text-[13px]/[18px]"
           >
             {secondary.map((piece, index) => (
               <React.Fragment key={index}>
@@ -74,13 +69,24 @@ export function PhoneRecordRow<Row>({
               </React.Fragment>
             ))}
           </span>
-          {isShown(meta) ? (
-            <span data-slot="phone-record-row-meta" className={cn('shrink-0')}>
-              {meta}
-            </span>
-          ) : null}
-        </span>
+        ) : null}
       </span>
+      {isShown(amount) ? (
+        <span
+          data-slot="phone-record-row-amount"
+          className="max-w-[40%] shrink-0 truncate text-[15px]/5 font-medium tabular-nums"
+        >
+          {amount}
+        </span>
+      ) : isShown(meta) ? (
+        <span
+          data-slot="phone-record-row-meta"
+          // A badge that draws nothing leaves no gap behind.
+          className="text-muted-foreground max-w-[40%] shrink-0 truncate text-[13px]/[18px] empty:hidden"
+        >
+          {meta}
+        </span>
+      ) : null}
       {definition.chevron ? (
         <ChevronRight
           aria-hidden="true"

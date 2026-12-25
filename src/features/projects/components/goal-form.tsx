@@ -31,6 +31,9 @@ import { Callout } from '@/design-system/data/callout'
 import { Input } from '@/design-system/forms/input'
 import { Button } from '@/design-system/primitives/button'
 import { Textarea } from '@/design-system/forms/textarea'
+import { RecordSelect } from '@/features/pickers/record-select'
+import { EntitySelect } from '@/design-system/adaptive/pickers/entity-select'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export type GoalMemberOption = { userId: string; label: string }
 
@@ -75,6 +78,8 @@ function dateTimestamp(value: string) {
 }
 
 export function GoalForm(props: Props) {
+  const unsaved2 = useUnsavedChanges()
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const editing = props.mode === 'edit'
   const goal = editing ? props.goal : null
@@ -123,19 +128,19 @@ export function GoalForm(props: Props) {
   const parentPicker =
     props.mode === 'edit' && props.parentGoals?.length ? (
       <FormRow label="Parent Goal" htmlFor="goal-parent">
-        <NativeSelect
+        <EntitySelect
+          kind="goal"
           id="goal-parent"
-          value={parentGoalId}
-          onChange={(event) => setParentGoalId(event.target.value)}
           disabled={pending}
-        >
-          <option value="">No parent Goal</option>
-          {props.parentGoals.map((parent) => (
-            <option key={parent.id} value={parent.id}>
-              {parent.key} · {parent.name}
-            </option>
-          ))}
-        </NativeSelect>
+          value={parentGoalId}
+          onValueChange={(next) => setParentGoalId(next)}
+          options={props.parentGoals.map((item) => ({
+            value: item.id,
+            name: `${item.key} · ${item.name}`,
+          }))}
+          placeholder="No parent Goal"
+          clearLabel="No parent Goal"
+        />
       </FormRow>
     ) : null
 
@@ -268,6 +273,8 @@ export function GoalForm(props: Props) {
     }
 
     setPending(false)
+    unsaved2.markClean()
+    unsaved.markClean()
     router.push(`/goals/${encodeURIComponent(result.data.id)}`)
     router.refresh()
   }
@@ -315,13 +322,20 @@ export function GoalForm(props: Props) {
       return
     }
 
+    unsaved2.markClean()
+    unsaved.markClean()
     router.push(`/goals/${encodeURIComponent(result.data.id)}`)
     router.refresh()
   }
 
   if (useLayout && layout) {
     return (
-      <form onSubmit={onSubmit} className="max-w-3xl space-y-5">
+      <form
+        {...unsaved.formProps}
+        onSubmit={onSubmit}
+        className="max-w-3xl space-y-5"
+      >
+        {unsaved.prompt}
         {error ? (
           <Callout tone="negative" role="alert" label="Goal not saved">
             {error.message}
@@ -342,21 +356,21 @@ export function GoalForm(props: Props) {
 
         {!editing ? (
           <FormRow label="Project" htmlFor="goal-project" required>
-            <NativeSelect
+            <RecordSelect
+              kind="project"
               id="goal-project"
               value={projectId}
-              onChange={(event) => setProjectId(event.target.value)}
-              className="w-full"
-            >
-              {props.projects.length === 0 ? (
-                <option value="">No projects available</option>
-              ) : null}
-              {props.projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name}
-                </option>
-              ))}
-            </NativeSelect>
+              onValueChange={(next) => setProjectId(next)}
+              options={props.projects.map((item) => ({
+                value: item.id,
+                name: item.name,
+              }))}
+              placeholder={
+                props.projects.length === 0
+                  ? 'No projects available'
+                  : 'Select a project'
+              }
+            />
           </FormRow>
         ) : null}
 
@@ -405,13 +419,13 @@ export function GoalForm(props: Props) {
           <Button
             type="button"
             variant="secondary"
-            onClick={() => router.back()}
+            onClick={() => unsaved.requestLeave(() => router.back())}
             disabled={pending}
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={pending}>
-            {pending ? 'Saving…' : editing ? 'Save changes' : 'Create goal'}
+          <Button type="submit" loading={pending}>
+            {editing ? 'Save changes' : 'Create goal'}
           </Button>
         </div>
       </form>
@@ -419,7 +433,12 @@ export function GoalForm(props: Props) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="max-w-3xl space-y-5">
+    <form
+      {...unsaved2.formProps}
+      onSubmit={onSubmit}
+      className="max-w-3xl space-y-5"
+    >
+      {unsaved2.prompt}
       {error ? (
         <Callout tone="negative" role="alert" label="Goal not saved">
           {error.message}
@@ -428,21 +447,21 @@ export function GoalForm(props: Props) {
 
       {!editing ? (
         <FormRow label="Project" htmlFor="goal-project" required>
-          <NativeSelect
+          <RecordSelect
+            kind="project"
             id="goal-project"
             value={projectId}
-            onChange={(event) => setProjectId(event.target.value)}
-            className="w-full"
-          >
-            {props.projects.length === 0 ? (
-              <option value="">No projects available</option>
-            ) : null}
-            {props.projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </NativeSelect>
+            onValueChange={(next) => setProjectId(next)}
+            options={props.projects.map((item) => ({
+              value: item.id,
+              name: item.name,
+            }))}
+            placeholder={
+              props.projects.length === 0
+                ? 'No projects available'
+                : 'Select a project'
+            }
+          />
         </FormRow>
       ) : null}
 
@@ -503,19 +522,18 @@ export function GoalForm(props: Props) {
         </FormRow>
 
         <FormRow label="Owner" htmlFor="goal-owner">
-          <NativeSelect
+          <RecordSelect
+            kind="person"
             id="goal-owner"
             value={ownerUserId}
-            onChange={(event) => setOwnerUserId(event.target.value)}
-            className="w-full"
-          >
-            <option value="">Unassigned</option>
-            {props.members.map((member) => (
-              <option key={member.userId} value={member.userId}>
-                {member.label}
-              </option>
-            ))}
-          </NativeSelect>
+            onValueChange={(next) => setOwnerUserId(next)}
+            options={props.members.map((item) => ({
+              value: item.userId,
+              name: item.label,
+            }))}
+            placeholder="Unassigned"
+            clearLabel="Unassigned"
+          />
         </FormRow>
       </div>
 
@@ -551,18 +569,17 @@ export function GoalForm(props: Props) {
         <Button
           type="button"
           variant="secondary"
-          onClick={() => router.back()}
+          onClick={() => unsaved.requestLeave(() => router.back())}
           disabled={pending}
         >
           Cancel
         </Button>
         <Button
           type="submit"
-          disabled={
-            !name.trim() || !resolvedKey || (!editing && !projectId) || pending
-          }
+          loading={pending}
+          disabled={!name.trim() || !resolvedKey || (!editing && !projectId)}
         >
-          {pending ? 'Saving…' : editing ? 'Save changes' : 'Create goal'}
+          {editing ? 'Save changes' : 'Create goal'}
         </Button>
       </div>
     </form>

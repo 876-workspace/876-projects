@@ -922,24 +922,27 @@ export function normalizeExecutionStatus(status: string): string {
 }
 
 /**
- * Extracts the AI runtime configuration snapshot from `Execution.runtimeConfiguration`,
- * stripping session-end keys (`changedPaths`, `acknowledgements`) written alongside it
- * by `endSession`. Returns `null` when the column holds only session-end keys.
+ * Extracts the AI runtime configuration snapshot from `Execution.runtimeConfiguration`.
+ * Keys this reader does not know (session-end metadata, fields of older or newer
+ * writers) are ignored. Returns `null` when the column holds only such keys.
  */
 export function extractRuntimeConfiguration(
   raw: unknown
 ): ExecutionConfiguration | null {
   if (raw === null || raw === undefined) return null
-  if (typeof raw !== 'object' || Array.isArray(raw)) {
-    return executionConfigurationSchema.parse(raw)
+  const parsed = executionConfigurationSchema.safeParse(raw)
+  if (parsed.success) return parsed.data
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw parsed.error
+  const known = structuredClone(raw) as Record<string, unknown>
+  for (const issue of parsed.error.issues) {
+    if (issue.code !== 'unrecognized_keys') continue
+    let node = known
+    for (const step of issue.path)
+      node = node[step as string] as Record<string, unknown>
+    for (const key of issue.keys) delete node[key]
   }
-  const config: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-    if (key === 'changedPaths' || key === 'acknowledgements') continue
-    config[key] = value
-  }
-  if (Object.keys(config).length === 0) return null
-  return executionConfigurationSchema.parse(config)
+  if (Object.keys(known).length === 0) return null
+  return executionConfigurationSchema.parse(known)
 }
 
 export function serializeExecution(row: ExecutionRow): SerializedExecution {

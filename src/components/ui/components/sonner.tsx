@@ -7,8 +7,8 @@ import {
   InfoIcon,
   TriangleAlertIcon,
   OctagonXIcon,
-  Loader2Icon,
 } from '../icons.js'
+import { Spinner } from './spinner.js'
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme } = useTheme()
@@ -22,11 +22,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         info: <InfoIcon className="size-4" />,
         warning: <TriangleAlertIcon className="size-4" />,
         error: <OctagonXIcon className="size-4" />,
-        loading: (
-          <span className="inline-flex size-4 animate-spin">
-            <Loader2Icon aria-hidden="true" className="size-4" />
-          </span>
-        ),
+        loading: <Spinner decorative />,
       }}
       style={
         {

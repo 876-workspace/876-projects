@@ -15,6 +15,7 @@ import {
 } from '../rich-text.js'
 import { useExhibitPlan } from '../plan-context.js'
 import { planFeedbackClient } from '@/lib/client/plan-feedback'
+import { Spinner } from '@/components/ui/components/spinner'
 
 export function DecisionBlock({
   data,
@@ -181,8 +182,12 @@ export function DecisionBlock({
           <legend className="flex items-center">
             <span>Options</span>
             {hasPersistence && saveStatus === 'saving' && (
-              <span role="status" className="text-fg-muted text-small ml-2">
-                Saving…
+              <span
+                role="status"
+                className="text-fg-muted text-small ml-2 inline-flex items-center gap-1.5"
+              >
+                <Spinner decorative className="size-3" />
+                Saving
               </span>
             )}
             {hasPersistence && saveStatus === 'failed' && (

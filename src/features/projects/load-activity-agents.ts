@@ -23,17 +23,39 @@ export async function loadActivityAgentMap(
   const retrieve = projects.delivery?.executions?.retrieve
   if (!retrieve) return {}
 
-  const results = await Promise.all(
-    executionIds.map((id) =>
-      retrieve(orgId, id).catch(() => ({ data: null, error: null }))
+  const read = async (ids: readonly string[]) => {
+    const results = await Promise.all(
+      ids.map((id) =>
+        retrieve(orgId, id).catch(() => ({ data: null, error: null }))
+      )
     )
-  )
+    return results.flatMap((result) =>
+      result.data && !result.error ? [result.data] : []
+    )
+  }
 
+  const executions = await read(executionIds)
   const map: Record<string, ActivityAgentIdentity> = {}
-  for (let index = 0; index < executionIds.length; index += 1) {
-    const result = results[index]
-    if (!result?.data || result.error) continue
-    map[executionIds[index]!] = executionToActivityAgent(result.data)
+  for (const execution of executions)
+    map[execution.id] = executionToActivityAgent(execution)
+
+  // A delegated agent was launched by its parent.
+  const parentIds = [
+    ...new Set(
+      executions.flatMap((execution) =>
+        execution.parentExecutionId ? [execution.parentExecutionId] : []
+      )
+    ),
+  ]
+  const parents = await read(parentIds.filter((id) => !map[id]))
+  const labels = new Map(
+    parents.map((parent) => [parent.id, executionToActivityAgent(parent).label])
+  )
+  for (const execution of executions) {
+    const parentId = execution.parentExecutionId
+    if (!parentId) continue
+    const label = map[parentId]?.label ?? labels.get(parentId)
+    if (label) map[execution.id] = { ...map[execution.id]!, launchedBy: label }
   }
   return map
 }

@@ -2,7 +2,7 @@ import { readSessionState } from '@876/agent-runtime'
 import { createHash } from 'node:crypto'
 import { opendir, open, realpath } from 'node:fs/promises'
 import { constants } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
@@ -19,6 +19,7 @@ import {
   normalizeRepositoryPath,
 } from '@876/projects/contracts'
 import { readCollectorEntry } from './docs-collectors.js'
+import { openDocsSources, type DocsSources } from './docs-sources.js'
 import { isPathWithinBriefScope } from '@876/projects/agent-authority'
 import {
   workerDocsWriteCapability,
@@ -37,6 +38,7 @@ import {
   isDocsServiceOutage,
   saveDocsDraftsForRecovery,
 } from './docs-drafts-recovery.js'
+import { staleDocsReadWarnings } from './docs-reference-tools.js'
 
 type CheckData = z.input<typeof docsCheckUnitsResultSchema>
 type WriteData = z.input<typeof docsWriteUnitsResultSchema>
@@ -559,6 +561,18 @@ export function registerDocsUnitTools(
               'Documentation units with structured fields, sections and source anchors.'
             ),
           project,
+          directory: z
+            .string()
+            .refine(isAbsolute, 'Name an absolute folder.')
+            .optional()
+            .describe(DOCS_TOOL_TEXT.docsWrite.directory),
+          commit: z
+            .string()
+            .trim()
+            .min(1)
+            .max(200)
+            .optional()
+            .describe(DOCS_TOOL_TEXT.docsWrite.commit),
         })
       ),
       annotations: {
@@ -631,16 +645,18 @@ export function registerDocsUnitTools(
         })
         if (denial) return denial
       }
-      const directory = process.env.INIT_CWD ?? process.cwd()
+      const directory = args.directory ?? process.env.INIT_CWD ?? process.cwd()
+      let sources: DocsSources
       let units: DocsUnitInput[]
       try {
+        sources = await openDocsSources(directory, args.commit, docsPathHash)
         units = await Promise.all(
           (args.units as DocsUnitInput[]).map(async (unit) => ({
             ...unit,
             sources: await Promise.all(
               unit.sources.map(async (source) => ({
                 ...source,
-                hash: await docsPathHash(directory, source.path),
+                hash: await sources.hash(source.path),
               }))
             ),
           }))
@@ -652,6 +668,11 @@ export function registerDocsUnitTools(
         )
       }
       const executionId = currentExecutionId(config)
+      const staleWarnings = await staleDocsReadWarnings(client, {
+        organizationId: config.organizationId,
+        projectRef: targetProjectRef,
+        unitKeys: units.map((unit) => unit.unitKey),
+      })
       const result = await client.docs.writeUnits(
         config.organizationId,
         targetProjectRef,
@@ -669,7 +690,7 @@ export function registerDocsUnitTools(
           : null
         if (outageRunId) {
           const saved = await saveDocsDraftsForRecovery({
-            root: process.env.INIT_CWD ?? process.cwd(),
+            root: sources.root,
             runId: outageRunId,
             projectRef: targetProjectRef,
             batchId: docsUnitsBatchId(units),
@@ -685,8 +706,11 @@ export function registerDocsUnitTools(
         return toolError(result.error)
       }
       const runId = await resolveRunId(client, config, undefined)
+      const warningLines = staleWarnings.length
+        ? `\n${staleWarnings.join('\n')}`
+        : ''
       return toolSuccess(
-        `${formatDocsWrite(result.data)}${await docsRequirementLine(client, config, runId)}`,
+        `${formatDocsWrite(result.data)}${warningLines}${await docsRequirementLine(client, config, runId)}`,
         result.data
       )
     })

@@ -32,6 +32,7 @@ import {
 } from '@/design-system/overlays/alert-dialog'
 import { Button, buttonVariants } from '@/design-system/primitives/button'
 import { labelsClient } from '@/lib/client'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export function LabelEditor({
   label,
@@ -40,6 +41,7 @@ export function LabelEditor({
   label: LabelRecord
   groups: readonly LabelRecord[] | null
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const id = useId()
   const [busy, setBusy] = useState(false)
@@ -80,6 +82,7 @@ export function LabelEditor({
         setMessage(result.error.message)
         return
       }
+      unsaved.markClean()
       router.replace(href)
       router.refresh()
     } catch {
@@ -97,7 +100,12 @@ export function LabelEditor({
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <form className="space-y-4" onSubmit={(event) => void save(event)}>
+        <form
+          {...unsaved.formProps}
+          className="space-y-4"
+          onSubmit={(event) => void save(event)}
+        >
+          {unsaved.prompt}
           <div className="space-y-2">
             <Label htmlFor={`${id}-name`}>Name</Label>
             <Input
@@ -166,8 +174,8 @@ export function LabelEditor({
             </Callout>
           ) : null}
           <div className="flex gap-2">
-            <Button type="submit" disabled={busy}>
-              {busy ? 'Saving…' : 'Save label'}
+            <Button type="submit" loading={busy}>
+              Save label
             </Button>
             <Link
               href={href}
@@ -242,10 +250,10 @@ export function DeleteLabel({ label }: { label: LabelRecord }) {
           <AlertDialogAction
             type="button"
             variant="destructive"
-            disabled={busy}
+            loading={busy}
             onClick={() => void remove()}
           >
-            {busy ? 'Deleting…' : `Delete ${target}`}
+            {`Delete ${target}`}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

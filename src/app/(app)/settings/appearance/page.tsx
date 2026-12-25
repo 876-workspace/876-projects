@@ -9,7 +9,7 @@ import {
   PageHeader,
   PageTitle,
 } from '@/design-system/layout/page'
-import { Button } from '@/design-system/primitives/button'
+import { PostSubmitButton } from '@/design-system/primitives/post-submit-button'
 import {
   requireAppAccess,
   requireProjectsContext,
@@ -78,9 +78,9 @@ export default async function AppearanceSettings({
             </option>
           ))}
         </NativeSelect>
-        <Button type="submit" disabled={!saved?.data}>
+        <PostSubmitButton disabled={!saved?.data}>
           Save font size
-        </Button>
+        </PostSubmitButton>
       </form>
     </section>
   )

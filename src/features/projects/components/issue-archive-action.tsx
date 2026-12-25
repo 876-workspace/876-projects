@@ -47,8 +47,8 @@ export function IssueArchiveAction({
           {error}
         </Callout>
       ) : null}
-      <Button variant="secondary" disabled={saving} onClick={mutate}>
-        {saving ? 'Saving…' : archived ? 'Restore issue' : 'Archive issue'}
+      <Button variant="secondary" loading={saving} onClick={mutate}>
+        {archived ? 'Restore issue' : 'Archive issue'}
       </Button>
     </div>
   )

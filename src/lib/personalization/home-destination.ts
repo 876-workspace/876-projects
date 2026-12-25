@@ -2,7 +2,9 @@ import 'server-only'
 
 import { HOME_DESTINATION_KEY, homeDestinationSchema } from '@876/projects/preferences'
 import { canAccess, canAccessModule, resolveAccessContext } from '@/lib/auth/access-context'
+import { issueListPath } from '@/features/projects/issues/issue-links'
 import { projects } from '@/lib/clients/projects'
+import { listViewActor } from '@/lib/views/view-api'
 
 type Viewer = { orgId: string; userId: string }
 type Choice = { value: string; label: string; href: string }
@@ -18,11 +20,14 @@ export async function loadHomeDestinations({ orgId, userId }: Viewer) {
     choices.push(MY_WORK)
   if (canAccessModule(access.context, 'issues') && canAccess(access.context, 'issues.view')) {
     choices.push(ISSUES)
-    const views = await projects.savedViews.list(orgId, { subjectType: 'issue', scopeType: 'tenant' }).catch(() => null)
+    const views = await projects.listViews.list(orgId, {
+      resource: 'projects.issues',
+      ...(await listViewActor(orgId, userId)),
+    }).catch(() => null)
     for (const view of views?.data?.data ?? []) {
       const value = `saved:${view.id}`
       if (homeDestinationSchema.safeParse(value).success)
-        choices.push({ value, label: view.name, href: `/issues?view=${encodeURIComponent(view.id)}` })
+        choices.push({ value, label: view.name, href: `${issueListPath()}?view=${encodeURIComponent(value)}` })
     }
   }
   return choices

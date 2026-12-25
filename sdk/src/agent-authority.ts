@@ -1,3 +1,4 @@
+import { AGENT_TYPES } from './agent-types.js'
 import { z } from 'zod'
 
 import type { EXECUTION_ROLES } from './delivery-enums.js'
@@ -142,6 +143,20 @@ export const ROLE_CAPABILITIES: Record<
   reader: READER_CAPABILITIES,
 }
 
+/**
+ * What a launch holds for what it is, before any grant: the orchestrator set,
+ * or the worker set, plus publishing for a documenter. Only a capability
+ * outside this set widens a worker's reach to other projects.
+ */
+export function defaultCapabilities(
+  authority: 'orchestrator' | 'worker',
+  executionRole?: string | null
+): readonly AgentCapability[] {
+  if (authority === 'worker' && executionRole === 'documenter')
+    return [...WORKER_CAPABILITIES, 'documentation.manage']
+  return ROLE_CAPABILITIES[authority]
+}
+
 export type ExecutionFunctionRole = (typeof EXECUTION_ROLES)[number]
 
 /**
@@ -152,7 +167,7 @@ export type ExecutionFunctionRole = (typeof EXECUTION_ROLES)[number]
 export function executionFunctionRoleToAuthority(
   role: ExecutionFunctionRole
 ): AgentAuthorityRole {
-  return role === 'orchestrator' ? 'orchestrator' : 'worker'
+  return AGENT_TYPES[role].authority
 }
 
 function normalizeBriefPath(raw: string): string | null {

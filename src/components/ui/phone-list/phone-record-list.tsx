@@ -4,6 +4,7 @@ import * as React from 'react'
 
 import { Button } from '../components/button'
 import { Skeleton } from '../components/skeleton'
+import { Spinner } from '../components/spinner'
 import { MoreHorizontalIcon } from '../icons'
 import { cn } from '../lib/utils'
 import { PhoneRecordRow } from './phone-record-row'
@@ -220,9 +221,7 @@ export function PhoneRecordList<Row>({
             <LoadMoreSentinel onVisible={onLoadMore} rootMargin={loadMargin} />
           ) : null}
           {loadingMore ? (
-            <span role="status" className="text-muted-foreground text-sm">
-              Loading…
-            </span>
+            <Spinner className="text-muted-foreground size-5" />
           ) : null}
         </div>
       ) : hasMore ? (
@@ -234,10 +233,10 @@ export function PhoneRecordList<Row>({
             type="button"
             variant="outline"
             size="sm"
-            disabled={loadingMore}
+            loading={Boolean(loadingMore)}
             onClick={onLoadMore}
           >
-            {loadingMore ? 'Loading…' : 'Load more'}
+            Load more
           </Button>
         </div>
       ) : null}

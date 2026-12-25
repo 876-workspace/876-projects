@@ -21,7 +21,7 @@ export * from './usage-summary.js'
 export * from './gateway-usage.js'
 export * from './notices.js'
 export * from './run-milestones.js'
-export * from './issue-filters.js'
+export * from './run-closure.js'
 export * from './brief-kind.js'
 export * from './brief-diff.js'
 export * from './types/external-work-item.js'
@@ -197,6 +197,8 @@ export {
   runDocumentationEvidenceSchema,
   type RunDocumentationEvidence,
   runListSchema,
+  runListItemSchema,
+  runListItemListSchema,
   runPlanAdoptionSchema,
   runPlanAdoptionListSchema,
   runStepSchema,
@@ -378,6 +380,14 @@ export {
   calendarSchema,
   myWorkIssueSchema,
   myWorkSchema,
+  myWorkAgentStateSchema,
+  myWorkSectionStateSchema,
+  myWorkSectionKeySchema,
+  MY_WORK_AGENT_STATES,
+  MY_WORK_SECTION_STATES,
+  MY_WORK_SECTION_KEYS,
+  NOTIFICATION_REASONS,
+  NOTIFICATION_STATES,
   commentSchema,
   commentListSchema,
   workItemTypeSchema,
@@ -603,6 +613,16 @@ export type {
   MyWorkAgentIssueSection,
   MyWorkStatusCategory,
   MyWork,
+  MyWorkAgentState,
+  MyWorkAgendaItem,
+  MyWorkCompletedIssue,
+  MyWorkDelegatedIssue,
+  MyWorkDueIssue,
+  MyWorkSectionKey,
+  MyWorkSectionState,
+  MyWorkTodayStatusCategory,
+  NotificationReason,
+  NotificationState,
   GetGanttQuery,
   CreateBaselineInput,
   RecurrenceInput,
@@ -853,6 +873,9 @@ export type {
   ResolvedAiAttribution,
   Run,
   RunList,
+  RunListItem,
+  RunListItemList,
+  ListRunsParams,
   RunPlanAdoption,
   CreateRunInput,
   UpdateRunInput,
@@ -951,6 +974,7 @@ export * from './types/issue-intake.js'
 export * from './types/workspace-announcements.js'
 export * from './coordination.js'
 export * from './dashboards.js'
+export * from './dashboard-layouts.js'
 export * from './initiatives.js'
 export * from './home-dashboard.js'
 export * from './suggestions.js'
@@ -1022,6 +1046,7 @@ export {
 } from './types.js'
 export * from './external-execution.js'
 export * from './work-handoffs.js'
+export * from './outside-pull-requests.js'
 export * from './work-handoff-prompt.js'
 export {
   issueTemplateScheduleInputSchema,
@@ -1031,6 +1056,7 @@ export {
   type IssueTemplateSchedule,
 } from './types.js'
 export * from './types/workspace-identity.js'
+export * from './types/app-frame.js'
 export * from './types/public-sharing.js'
 export * from './types/export-policy.js'
 export * from './types/dependency-order.js'
@@ -1038,3 +1064,5 @@ export * from './types/custom-record-sort.js'
 export * from './types/custom-module-form.js'
 export * from './types/custom-record-detail-layout.js'
 export * from './project-directory.js'
+export * from './customer-list-rows.js'
+export * from './list-rows.js'

@@ -22,24 +22,6 @@ html {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ─────────────────────────────────────────────────────────────────────────
-   Projects-only shell geometry (floating add button). Visual tokens live in
-   the design system (../design-system/theme).
-   ───────────────────────────────────────────────────────────────────────── */
-:root {
-  /* Floating add button geometry, placed above the Console phone dock. */
-  --projects-mobile-safe-top: env(safe-area-inset-top, 0px);
-  --projects-mobile-fab-size: 3.5rem;
-  --projects-mobile-fab-gap: 0.75rem;
-  --projects-mobile-fab-bottom: calc(
-    var(--console-dock-bottom) + var(--console-dock-height) +
-      var(--projects-mobile-fab-gap)
-  );
-  --projects-mobile-content-bottom-clearance: calc(
-    var(--projects-mobile-fab-bottom) + var(--projects-mobile-fab-size) + 1rem
-  );
-}
-
 /* Scales rem-based spacing, icons and text along with the desktop tokens
    (15px root, as in Console). Media queries are unaffected. */
 @media (min-width: 48rem) {
@@ -53,10 +35,6 @@ html {
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
     overscroll-behavior-y: none;
-  }
-
-  body:has([data-has-fab='true']) [data-console-main] {
-    padding-bottom: var(--projects-mobile-content-bottom-clearance);
   }
 
   /* On /settings on phone, SettingsNav renders the iOS Settings grouped index;

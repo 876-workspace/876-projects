@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { Badge } from '@/components/ui/components/badge'
 import { ExternalLink } from '@/components/ui/icons'
 import { client } from '@/lib/client'
+import { ActionButton } from '@/design-system/primitives/action-button'
 
 type Variant =
   | 'default'
@@ -309,24 +310,30 @@ export function PullRequestCard({
                 ) : null}
               </>
             ) : showDiffs ? (
-              <button
+              <ActionButton
+                variant={null}
+                size={null}
+                busy={busy}
                 type="button"
                 className={control}
-                disabled={busy}
+
                 onClick={loadFiles}
               >
                 Show changed files
-              </button>
+              </ActionButton>
             ) : null}
           </div>
           <p className="text-fg-muted">
             {synced ? `Last synced ${synced}.` : 'Not synced yet.'}
           </p>
           <div className="flex flex-wrap gap-2">
-            <button
+            <ActionButton
+              variant={null}
+              size={null}
+              busy={busy}
               type="button"
               className={control}
-              disabled={busy}
+
               onClick={() =>
                 run(
                   () => client.code.refresh(pr.repositoryId, pr.number),
@@ -335,7 +342,7 @@ export function PullRequestCard({
               }
             >
               Refresh from GitHub
-            </button>
+            </ActionButton>
             {pr.merge.available && !confirming ? (
               <button
                 type="button"
@@ -359,10 +366,13 @@ export function PullRequestCard({
                 Projects.
               </p>
               <div className="flex flex-wrap gap-2">
-                <button
+                <ActionButton
+                  variant={null}
+                  size={null}
+                  busy={busy}
                   type="button"
                   className={control}
-                  disabled={busy}
+
                   onClick={() =>
                     run(
                       () =>
@@ -374,7 +384,7 @@ export function PullRequestCard({
                   }
                 >
                   Confirm merge
-                </button>
+                </ActionButton>
                 <button
                   type="button"
                   className={control}

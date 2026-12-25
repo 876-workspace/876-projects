@@ -2,7 +2,9 @@ import { createHash, randomBytes } from 'node:crypto'
 
 import {
   AGENT_CAPABILITIES,
+  defaultCapabilities,
   ROLE_CAPABILITIES,
+  type AgentCapability,
 } from '@876/projects/agent-authority'
 import type {
   DelegationToken,
@@ -61,6 +63,45 @@ function isWriteAgentCapability(capability: string): boolean {
   return !capability.endsWith('.read') && capability !== 'docs.search'
 }
 
+/** A refused launch right, naming what is out of scope and what fixes it. */
+function outOfScope(message: string) {
+  return {
+    data: null,
+    error: getError('projects/delegation-capability-invalid', {
+      message,
+      description: message,
+    }),
+  }
+}
+
+/**
+ * How a refusal names the launch's Issue: by key only when a live credential of
+ * the launcher may read it, so the message never discloses another Issue.
+ */
+async function issueLabel(
+  organizationId: string,
+  issueId: string,
+  grants: Awaited<
+    ReturnType<typeof repository.listLiveDelegationTokensByExecution>
+  >
+): Promise<string> {
+  const unnamed = 'the Issue of this launch'
+  const issue = await retrieveIssue(organizationId, issueId)
+  if (issue.error) return unnamed
+  const readable = grants.some((grant) => {
+    const listed: unknown = grant.readIssueIds
+    if (Array.isArray(listed) && listed.includes(issueId)) return true
+    // A Team's Issue may be closed to the launcher; only a listed one is named.
+    if (issue.data.teamId || grant.projectId !== issue.data.projectId)
+      return false
+    return (
+      !Array.isArray(grant.capabilities) ||
+      (grant.capabilities as string[]).includes('issue.read')
+    )
+  })
+  return readable ? issue.data.identifier : unnamed
+}
+
 export async function issueDelegationToken(
   organizationId: string,
   executionId: string,
@@ -97,11 +138,13 @@ export async function issueDelegationToken(
     ...(input.capabilities ?? []),
     ...input.additionalCapabilities,
   ]
-  if (requested.some((capability) => !knownCapabilities.has(capability)))
-    return {
-      data: null,
-      error: getError('projects/delegation-capability-invalid'),
-    }
+  const unknown = requested.filter(
+    (capability) => !knownCapabilities.has(capability)
+  )
+  if (unknown.length)
+    return outOfScope(
+      `Unknown capabilities: ${unknown.join(', ')}. Remove them from --grant.`
+    )
   let creator: Awaited<ReturnType<typeof repository.retrieveExecution>> = null
   if (input.createdByExecutionId) {
     creator = await repository.retrieveExecution(
@@ -124,6 +167,8 @@ export async function issueDelegationToken(
   // capabilities requested explicitly by the launcher.
   let capabilities = input.capabilities
   let nestedNarrowed = false
+  // What the launcher may pass on; null when nothing narrows it.
+  let held: ReadonlySet<string> | null = null
   if (creator) {
     const creatorGrants = await repository.listLiveDelegationTokensByExecution(
       tenantId,
@@ -147,49 +192,37 @@ export async function issueDelegationToken(
       }
     }
     if (creator.parentExecutionId && creatorGrants.length === 0)
-      return {
-        data: null,
-        error: getError('projects/delegation-capability-invalid'),
-      }
+      return outOfScope(
+        `Launcher session ${creator.id} holds no live credential, so it can pass on no rights. Launch from a session that holds one, or pass --parent <executionId>.`
+      )
     const assignedIssueId = execution.assignedIssueId ?? run.data.issueId
-    const ancestry = new Set([assignedIssueId])
-    if (creatorGrants.some((grant) => grant.scopeRole === 'orchestrator')) {
-      let next: string | null = assignedIssueId
-      while (next) {
-        const issue = await retrieveIssue(organizationId, next)
-        if (issue.error || issue.data.projectId !== run.data.projectId) break
-        const parent: string | null = issue.data.parentIssueId
-        if (!parent || ancestry.has(parent)) break
-        ancestry.add(parent)
-        next = parent
-      }
-    }
+    // An orchestrator's credential covers its project; a worker's, its Issues.
     const applicableGrants = creatorGrants.filter(
       (grant) =>
         grant.projectId === run.data.projectId &&
-        Array.isArray(grant.issueIds) &&
-        grant.issueIds.some(
-          (issueId: unknown) =>
-            typeof issueId === 'string' &&
-            (issueId === assignedIssueId ||
-              (grant.scopeRole === 'orchestrator' && ancestry.has(issueId)))
-        )
+        (grant.scopeRole === 'orchestrator' ||
+          (Array.isArray(grant.issueIds) &&
+            grant.issueIds.includes(assignedIssueId)))
     )
-    if (creatorGrants.length > 0 && applicableGrants.length === 0)
-      return {
-        data: null,
-        error: getError('projects/delegation-capability-invalid'),
-      }
+    if (creatorGrants.length > 0 && applicableGrants.length === 0) {
+      const label = await issueLabel(
+        organizationId,
+        assignedIssueId,
+        creatorGrants
+      )
+      return outOfScope(
+        `Launcher session ${creator.id} does not cover ${label}. Pass --issue <key> with an Issue the session covers, or launch from a session that covers ${label}.`
+      )
+    }
     if (
       scopeRole === 'orchestrator' &&
       (creatorGrants.length > 0
         ? !applicableGrants.some((grant) => grant.scopeRole === 'orchestrator')
         : creator.role !== 'orchestrator')
     )
-      return {
-        data: null,
-        error: getError('projects/delegation-capability-invalid'),
-      }
+      return outOfScope(
+        `Launcher session ${creator.id} is not an orchestrator, so it cannot launch one. Launch with --role implementer, or launch from an orchestrator session.`
+      )
     if (applicableGrants.length > 0 || creator.role !== 'orchestrator') {
       const union = new Set<string>(
         applicableGrants.length === 0
@@ -206,11 +239,14 @@ export async function issueDelegationToken(
                   ]
             )
       )
-      if (requested.some((capability) => !union.has(capability)))
-        return {
-          data: null,
-          error: getError('projects/delegation-capability-invalid'),
-        }
+      held = union
+      const missing = [
+        ...new Set(requested.filter((capability) => !union.has(capability))),
+      ]
+      if (missing.length)
+        return outOfScope(
+          `Launcher session ${creator.id} does not hold: ${missing.join(', ')}. Remove them from --grant, or launch from a session that holds them.`
+        )
       if (capabilities === null) {
         const narrowed = roleCapabilities.filter((capability) =>
           union.has(capability)
@@ -227,6 +263,20 @@ export async function issueDelegationToken(
         ...(capabilities ?? roleCapabilities),
         ...input.additionalCapabilities,
       ]),
+    ]
+  // A writer publishes its Issue's project when its launcher may.
+  const roleDefaults: readonly AgentCapability[] = defaultCapabilities(
+    scopeRole,
+    execution.role
+  )
+  const writerRights = roleDefaults.filter(
+    (capability) =>
+      !roleCapabilities.includes(capability) &&
+      (held === null || held.has(capability))
+  )
+  if (writerRights.length > 0)
+    capabilities = [
+      ...new Set([...(capabilities ?? roleCapabilities), ...writerRights]),
     ]
   // Agent authority inheritance: an agent token can never exceed the live
   // project authority of the person or Run that launched it.
@@ -311,10 +361,9 @@ export async function issueDelegationToken(
   let scopeBrief: { id: string; phaseId?: string | null } | null = null
   if (input.briefId !== null) {
     if (execution.briefId && input.briefId !== execution.briefId) {
-      return {
-        data: null,
-        error: getError('projects/delegation-capability-invalid'),
-      }
+      return outOfScope(
+        `The credential names Brief ${input.briefId}, but the worker is on Brief ${execution.briefId}. Launch the worker on the Brief it names.`
+      )
     }
     const targetBrief = await repository.retrieveBrief(tenantId, input.briefId)
     if (!targetBrief) {
@@ -330,10 +379,9 @@ export async function issueDelegationToken(
         briefPhase !== null && briefPhase.projectId === run.data.projectId
     }
     if (!briefInProject) {
-      return {
-        data: null,
-        error: getError('projects/delegation-capability-invalid'),
-      }
+      return outOfScope(
+        `Brief ${targetBrief.id} is in neither the worker's Run nor its project. Launch a Brief of that project.`
+      )
     }
     effectiveBriefId = targetBrief.id
     scopeBrief = targetBrief
@@ -344,18 +392,16 @@ export async function issueDelegationToken(
   if (input.phaseId !== null) {
     const phase = await repository.retrievePlanPhase(tenantId, input.phaseId)
     if (!phase || phase.projectId !== run.data.projectId) {
-      return {
-        data: null,
-        error: getError('projects/delegation-capability-invalid'),
-      }
+      return outOfScope(
+        `Phase ${input.phaseId} is not in the worker's project. Name a phase of that project.`
+      )
     }
     // A phase named next to a Brief (the call's or the Execution's) must be
     // that Brief's own phase (R3-N1).
     if (scopeBrief && (scopeBrief.phaseId ?? null) !== phase.id) {
-      return {
-        data: null,
-        error: getError('projects/delegation-capability-invalid'),
-      }
+      return outOfScope(
+        `Phase ${phase.id} is not the phase of the worker's Brief. Name the Brief's phase, or none.`
+      )
     }
     effectivePhaseId = phase.id
   }
@@ -449,9 +495,14 @@ export async function issueDelegationToken(
       ...(nestedNarrowed ? { nestedNarrowed } : {}),
     },
   })
+  const extraCapabilities = effectiveCapabilities.filter(
+    (capability) =>
+      !(ROLE_CAPABILITIES.worker as readonly string[]).includes(capability)
+  )
   return {
     data: {
       object: 'projects.delegation-token',
+      ...(extraCapabilities.length ? { extraCapabilities } : {}),
       id: row.id,
       tenantId,
       executionId: row.executionId,
@@ -510,6 +561,7 @@ export async function verifyDelegationToken(
       tokenId: row.id,
       capabilities: (row.capabilities ?? null) as string[] | null,
       scopeRole: row.scopeRole === 'orchestrator' ? 'orchestrator' : 'worker',
+      ...(execution.role ? { executionRole: execution.role } : {}),
       ...(brief
         ? {
             briefKind: brief.kind,
@@ -586,7 +638,7 @@ export async function revokeDelegationToken(
 export async function refreshDelegationToken(
   organizationId: string,
   tokenId: string,
-  input: { parentExecutionId: string; ttlSeconds: number }
+  input: { parentExecutionId?: string; ttlSeconds: number }
 ): Promise<ServiceResult<{ expiresAt: number }>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant

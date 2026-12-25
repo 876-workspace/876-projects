@@ -263,6 +263,13 @@ export const plansQuerySchema = z.strictObject({
     .describe(
       'Optional case-insensitive search over plan titles and summaries.'
     ),
+  folder: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe('Only the Plan imported from this plan folder.'),
   limit: z.coerce
     .number()
     .int()

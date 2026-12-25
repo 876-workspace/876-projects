@@ -1,3 +1,5 @@
+import { EntityLabel } from '@/components/ui/components/entity-label'
+
 import type { AccessAppEntry } from './types.js'
 
 type Props = {
@@ -20,7 +22,12 @@ export function AppAccessSummary({ entries }: Props) {
           key={entry.appId}
           className="flex items-center justify-between gap-4 py-2"
         >
-          <span className="font-medium">{entry.appName}</span>
+          <EntityLabel
+            kind="app"
+            size="sm"
+            name={entry.appName}
+            className="font-medium"
+          />
           <span className="text-muted-foreground text-sm">
             {entry.assigned ? (entry.role?.name ?? 'No role') : 'No access'}
           </span>

@@ -6,6 +6,7 @@ import {
   githubReviewSchema,
   isReviewState,
 } from '../../providers/github/github-pull-requests.js'
+import { bodyFactsSchema, readBodyFacts } from './code.agent-marks.js'
 
 /**
  * Receipt-time extraction. Every schema here reduces a GitHub payload to the
@@ -56,6 +57,8 @@ export const pullRequestSnapshotSchema = z.object({
   closedAt: z.number().int().nullable(),
   mergedAt: z.number().int().nullable(),
   repositoryFullName: z.string().optional(),
+  /** Absent when the payload carried no body, so stored facts stay. */
+  bodyFacts: bodyFactsSchema.optional(),
 })
 export type PullRequestSnapshot = z.infer<typeof pullRequestSnapshotSchema>
 
@@ -72,8 +75,15 @@ export function extractPullRequestSnapshot(
   const parsed = githubPullRequestSchema.safeParse(source.data.pull_request)
   if (!parsed.success) return undefined
   const name = repositoryNameSchema.safeParse(payload)
+  const carriesBody =
+    typeof source.data.pull_request === 'object' &&
+    source.data.pull_request !== null &&
+    'body' in source.data.pull_request
   return {
     ...parsed.data.snapshot,
+    ...(carriesBody
+      ? { bodyFacts: readBodyFacts(parsed.data.bodyForMentionExtraction) }
+      : {}),
     ...(name.success && name.data.repository.full_name
       ? { repositoryFullName: name.data.repository.full_name }
       : {}),

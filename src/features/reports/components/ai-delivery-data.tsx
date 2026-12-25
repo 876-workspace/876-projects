@@ -49,6 +49,7 @@ import {
   previousPeriodOf,
   toUsageSummaryRange,
 } from '../dashboard-metrics'
+import { executionReportsHref } from '../execution-reports-href'
 import { DashboardKpiStrip, type DashboardKpiItem } from './dashboard-kpi-strip'
 import { TabbedRankedListTile } from './tabbed-ranked-list-tile'
 import {
@@ -999,20 +1000,12 @@ function UsageTable({
         </TableHeader>
         <TableBody className="divide-divider block divide-y md:table-row-group">
           {rows.map((row) => {
-            const params = new URLSearchParams()
-            if (row.key !== 'unknown') {
-              const paramKey =
-                dimension === 'provider'
-                  ? 'modelProviderKey'
-                  : dimension === 'developer'
-                    ? 'modelDeveloperOrgKey'
-                    : dimension === 'family' || dimension === 'family-root'
-                      ? 'modelFamily'
-                      : `${dimension}Key`
-              params.set(paramKey, row.key)
-            }
-            if (role) params.set('role', role)
-            if (projectId) params.set('projectId', projectId)
+            const reportsHref = executionReportsHref({
+              dimension,
+              key: row.key,
+              role,
+              projectId,
+            })
 
             const nextDrill =
               period && drillState
@@ -1046,9 +1039,9 @@ function UsageTable({
                     >
                       By effort ›
                     </Link>
-                  ) : row.key !== 'unknown' ? (
+                  ) : reportsHref ? (
                     <Link
-                      href={`/reports/runs?${params}`}
+                      href={reportsHref}
                       className="text-fg-muted hover:text-fg text-caption underline-offset-4 hover:underline"
                     >
                       Reports
@@ -1090,9 +1083,9 @@ function UsageTable({
                   {row.label}
                 </Link>
               )
-            } else if (row.key !== 'unknown') {
+            } else if (reportsHref) {
               attribution = (
-                <Link href={`/reports/runs?${params}`} className={linkClass}>
+                <Link href={reportsHref} className={linkClass}>
                   {row.label}
                 </Link>
               )

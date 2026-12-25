@@ -12,7 +12,7 @@ import {
   CardTitle,
 } from '@/design-system/data/card'
 import { NativeSelect } from '@/design-system/forms/native-select'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 
 export function CycleIssuePicker({
   cycleId,
@@ -63,9 +63,13 @@ export function CycleIssuePicker({
                 </option>
               ))}
             </NativeSelect>
-            <Button onClick={addSelected} disabled={!selected || pending}>
+            <ActionButton
+              onClick={addSelected}
+              busy={pending}
+              disabled={!selected}
+            >
               Add
-            </Button>
+            </ActionButton>
           </div>
         </CardContent>
       </Card>

@@ -1,3 +1,4 @@
+import { executionContextOutputSchema } from './schemas.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 afterEach(() => vi.unstubAllEnvs())
@@ -420,38 +421,44 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toContain('delivery')
   })
 
-  it('run.list scopes runs to the issue', async () => {
+  it('run.list forwards the filters and writes one line per Run', async () => {
+    const day = 86_400
+    const row = {
+      id: 'imprun_1',
+      title: 'First run',
+      status: 'implementing' as const,
+      issueKey: 'CONSOLE-12',
+      issueTitle: 'Customer list filters',
+      issueStatus: 'done',
+      projectKey: 'CONSOLE',
+      planId: null,
+      updatedAt: Math.floor(Date.now() / 1000) - 40 * day,
+      openSessions: 0,
+    }
     const listSpy = vi
-      .spyOn(client.delivery.runs, 'list')
-      .mockResolvedValueOnce({ data: listEnvelope([mockRun]), error: null })
-    const result = await handleRunsList(client, config, {
-      ref: 'CONSOLE-12',
-    })
-    expect(listSpy).toHaveBeenCalledWith('org_test_123', 'CONSOLE-12')
-    expect(textOf(result)).toContain('#1 First run')
-  })
-
-  it('paginates runs using an ID cursor', async () => {
-    vi.spyOn(client.delivery.runs, 'list').mockResolvedValue({
-      data: listEnvelope([mockRun, { ...mockRun, id: 'run_2' }]),
-      error: null,
-    })
-    const first = await handleRunsList(client, config, {
-      ref: 'CONSOLE-12',
-      limit: 1,
-    })
-    expect(first.structuredContent).toMatchObject({
+      .spyOn(client.delivery.runs, 'listAll')
+      .mockResolvedValueOnce({
+        data: {
+          ...listEnvelope([row]),
+          has_more: true,
+          total_count: null,
+          next_cursor: '100:imprun_1',
+        },
+        error: null,
+      })
+    const filters = {
+      status: 'open' as const,
+      issueStatus: 'completed' as const,
+      startingAfter: '200:imprun_0',
+    }
+    const result = await handleRunsList(client, config, filters)
+    expect(listSpy).toHaveBeenCalledWith('org_test_123', filters)
+    expect(textOf(result)).toBe(
+      'imprun_1 implementing — CONSOLE-12 Customer list filters (done), 40 days old'
+    )
+    expect(result.structuredContent).toMatchObject({
       hasMore: true,
-      nextStartingAfter: mockRun.id,
-    })
-    const second = await handleRunsList(client, config, {
-      ref: 'CONSOLE-12',
-      limit: 1,
-      startingAfter: mockRun.id,
-    })
-    expect(second.structuredContent).toMatchObject({
-      runs: [{ id: 'run_2' }],
-      hasMore: false,
+      nextStartingAfter: '100:imprun_1',
     })
   })
 
@@ -847,27 +854,133 @@ describe('delivery handlers', () => {
 
   it('never advertises the standing bucket as the caller’s assigned Issue', async () => {
     vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValue({
-      data: { ...mockExecution, briefId: null, stepId: null, parentExecutionId: null }, error: null,
+      data: {
+        ...mockExecution,
+        briefId: null,
+        stepId: null,
+        parentExecutionId: null,
+      },
+      error: null,
     })
-    vi.spyOn(client.delivery.runs, 'retrieve').mockResolvedValue({ data: mockRun, error: null })
+    vi.spyOn(client.delivery.runs, 'retrieve').mockResolvedValue({
+      data: mockRun,
+      error: null,
+    })
     const loadIssue = vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
-      data: { ...mockIssue, identifier: 'INV-235', creatorActorId: 'agent-sessions:standing' }, error: null,
+      data: {
+        ...mockIssue,
+        identifier: 'INV-235',
+        creatorActorId: 'agent-sessions:standing',
+      },
+      error: null,
     })
-    const result = await handleExecutionContext(client, config, { execution: mockExecution.id })
+    const result = await handleExecutionContext(client, config, {
+      execution: mockExecution.id,
+    })
     expect(textOf(result)).toContain('No Issue assigned.')
     expect(textOf(result)).not.toContain('INV-235')
     expect(result.structuredContent).toMatchObject({
       context: { issue: null, projectId: mockRun.projectId, unplanned: true },
     })
     vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValue({
-      data: { ...mockExecution, assignedIssueId: mockIssue.id, briefId: null, stepId: null, parentExecutionId: null }, error: null,
+      data: {
+        ...mockExecution,
+        assignedIssueId: mockIssue.id,
+        briefId: null,
+        stepId: null,
+        parentExecutionId: null,
+      },
+      error: null,
     })
     loadIssue.mockResolvedValue({ data: mockIssue, error: null })
-    const assigned = await handleExecutionContext(client, config, { execution: mockExecution.id })
-    expect(loadIssue).toHaveBeenLastCalledWith(config.organizationId, mockIssue.id)
+    const assigned = await handleExecutionContext(client, config, {
+      execution: mockExecution.id,
+    })
+    expect(loadIssue).toHaveBeenLastCalledWith(
+      config.organizationId,
+      mockIssue.id
+    )
     expect(assigned.structuredContent).toMatchObject({
       context: { issue: { id: mockIssue.id }, unplanned: false },
     })
+  })
+
+  it.each([
+    ['no Issue or Brief', true, null, 'running'],
+    ['an Issue only', false, null, 'running'],
+    ['a Brief', false, 'impbrf_1', 'running'],
+    ['an ended session', true, null, 'completed'],
+  ] as const)(
+    'answers within its declared schema for a session with %s',
+    async (_name, standing, briefId, status) => {
+      vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValue({
+        data: {
+          ...mockExecution,
+          briefId,
+          stepId: null,
+          parentExecutionId: null,
+          status,
+        },
+        error: null,
+      })
+      vi.spyOn(client.delivery.runs, 'retrieve').mockResolvedValue({
+        data: mockRun,
+        error: null,
+      })
+      vi.spyOn(client.delivery.briefs, 'retrieve').mockResolvedValue({
+        data: mockBrief,
+        error: null,
+      })
+      vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+        data: standing
+          ? { ...mockIssue, creatorActorId: 'agent-sessions:standing' }
+          : mockIssue,
+        error: null,
+      })
+      const result = await handleExecutionContext(client, config, {
+        execution: mockExecution.id,
+      })
+      const parsed = executionContextOutputSchema.parse(
+        result.structuredContent
+      )
+      // The gateway reads this flag to leave the standing Run out.
+      expect(parsed.context.unplanned).toBe(standing)
+      expect(textOf(result)).toContain(`Execution ${mockExecution.id}`)
+      expect(textOf(result).includes('No Issue assigned.')).toBe(standing)
+      expect(textOf(result).includes('Brief: none assigned')).toBe(
+        briefId === null
+      )
+    }
+  )
+
+  it('answers when the parent is on a project the session cannot read', async () => {
+    const retrieve = vi.spyOn(client.delivery.executions, 'retrieve')
+    retrieve.mockResolvedValueOnce({
+      data: {
+        ...mockExecution,
+        briefId: null,
+        stepId: null,
+        parentExecutionId: 'agex_hidden',
+      },
+      error: null,
+    })
+    retrieve.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'projects/execution-not-found', message: 'Not found.' },
+    } as Awaited<ReturnType<typeof client.delivery.executions.retrieve>>)
+    vi.spyOn(client.delivery.runs, 'retrieve').mockResolvedValue({
+      data: mockRun,
+      error: null,
+    })
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    const result = await handleExecutionContext(client, config, {
+      execution: mockExecution.id,
+    })
+    expect(result.isError).toBeFalsy()
+    expect(textOf(result)).toContain('Parent: agex_hidden (could not be read)')
   })
 
   it('context.assignment output stays within 12000 chars for a large fixture', async () => {
@@ -1533,16 +1646,26 @@ describe('delivery handlers', () => {
   })
 
   it('records outside work without starting a runtime or performing verification', async () => {
-    const record = vi.spyOn(client.delivery.executions, 'recordExternal')
+    const record = vi
+      .spyOn(client.delivery.executions, 'recordExternal')
       .mockResolvedValueOnce({ data: mockExecution, error: null })
     const result = await handleExecutionRecordExternal(client, config, {
-      run: 'imprun_1', issueId: 'iss_1', harness: 'codex-cloud', model: 'Reported model',
-      pullRequestUrl: 'https://github.com/Org/Repo/pull/7?x=1', reportMarkdown: 'PR review handoff',
+      run: 'imprun_1',
+      issueId: 'iss_1',
+      harness: 'codex-cloud',
+      model: 'Reported model',
+      pullRequestUrl: 'https://github.com/Org/Repo/pull/7?x=1',
+      reportMarkdown: 'PR review handoff',
     })
     expect(result.isError).toBeFalsy()
-    expect(record).toHaveBeenCalledWith('org_test_123', 'imprun_1', expect.objectContaining({
-      pullRequestUrl: 'https://github.com/org/repo/pull/7', reportMarkdown: 'PR review handoff',
-    }))
+    expect(record).toHaveBeenCalledWith(
+      'org_test_123',
+      'imprun_1',
+      expect.objectContaining({
+        pullRequestUrl: 'https://github.com/org/repo/pull/7',
+        reportMarkdown: 'PR review handoff',
+      })
+    )
   })
 
   it('execution.create records the execution', async () => {
@@ -1711,6 +1834,9 @@ describe('delivery handlers', () => {
       sourceRef: 'codex-run-123:final',
     })
     expect(textOf(result)).toContain('agexrpt_1')
+    expect(textOf(result)).toContain(
+      'The report is saved. Nothing more has to be filed.'
+    )
     expect(textOf(result)).not.toContain('Report check (does not block):')
   })
 
@@ -1793,7 +1919,7 @@ describe('delivery handlers', () => {
     const tool = calls.find((c) => c.name === 'execution.report')
     expect(tool).toBeDefined()
     expect(tool?.def.description).toBe(
-      'Attach a written report to a session Execution and its Run, never a new Issue. Set execution to the session id. Delegated units submit status=final with result before projects_session end. The report follows the report contract from projects_context; use headings that fit the work. The result lists anything the contract expects that the report seems to lack: fix it with a new submission if it matters, it never blocks. Retrying the same sourceRef returns the existing report. Requires projects:write.'
+      'Attach a written report to a session Execution and its Run, never a new Issue. Set execution to the session id. Delegated units submit status=final with result before projects_session end. The report follows the report contract from projects_context; use headings that fit the work. The result lists anything the contract expects that the report seems to lack; it never blocks. Retrying the same sourceRef returns the existing report. Requires projects:write.'
     )
   })
 
@@ -2060,7 +2186,7 @@ describe('delivery handlers', () => {
 
   it('rejects unknown arguments on delivery tools', async () => {
     const result = await handleRunsList(client, config, {
-      ref: 'CONSOLE-12',
+      issue: 'CONSOLE-12',
       unexpectedField: true,
     })
     expect(result.isError).toBe(true)

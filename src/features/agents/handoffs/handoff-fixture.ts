@@ -11,6 +11,7 @@ export const item = (
   briefKey: `example-${position}`,
   title: `Example phase ${position}`,
   issueKey: `APP-${position}`,
+  issueKeys: [`APP-${position}`],
   status: 'waiting',
   executionId: null,
   message: null,
@@ -18,6 +19,7 @@ export const item = (
   startedAt: null,
   finishedAt: null,
   pullRequestUrl: null,
+  awaitingReview: false,
   ...overrides,
 })
 

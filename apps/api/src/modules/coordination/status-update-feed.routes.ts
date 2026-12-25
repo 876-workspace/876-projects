@@ -1,4 +1,9 @@
-import { Router, type Request, type Response } from 'express'
+import {
+  Router,
+  type Request,
+  type RequestHandler,
+  type Response,
+} from 'express'
 import { z } from 'zod'
 import {
   statusUpdateFeedChangeSchema,
@@ -9,6 +14,7 @@ import {
   getSessionPrincipal,
   requireInternalKeyOrSession,
 } from '../../http/session-auth.js'
+import { asksForView } from '../list-views/resource-list.js'
 import { resolveProjectActor } from '../software/project-access.js'
 import { resolveTenant } from '../tenants/index.js'
 import {
@@ -16,6 +22,7 @@ import {
   readFeedUpdate,
   setUpdateFollowing,
 } from './status-update-feed.service.js'
+import { updateList } from './status-update-view.js'
 
 const params = z.object({ organizationId: z.string().trim().min(1) })
 
@@ -55,9 +62,16 @@ export function createStatusUpdateFeedRouter() {
       permission: 'projects.view',
     })
   )
+  // A person's own session only, as for the feed itself.
+  const signedIn: RequestHandler = async (req, res, next) => {
+    if (await viewer(req, res)) next()
+  }
+  router.get('/counts', signedIn, updateList.counts)
+  router.get('/view-fields', signedIn, updateList.viewFields)
   router.get('/', async (req, res) => {
     const access = await viewer(req, res)
     if (!access) return
+    if (asksForView(req)) return updateList.list(req, res)
     return sendProjectsResult(
       res,
       await listStatusUpdateFeed(

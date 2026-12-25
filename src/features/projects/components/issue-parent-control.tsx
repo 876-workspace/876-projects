@@ -8,6 +8,7 @@ import { buttonVariants } from '@/design-system/primitives/button'
 
 import { useIssuePropertyMutation } from './issue-property-mutation.js'
 import { WorkItemCombobox } from './work-item-combobox.js'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 
 /** Changes or removes the parent from the issue details rail. */
@@ -101,15 +102,15 @@ export function IssueParentControl({
             {parentIssue ? 'Change' : 'Set parent'}
           </button>
           {parentIssue ? (
-            <Button
+            <ActionButton
               type="button"
               variant="ghost"
               size="sm"
-              disabled={pending}
+              busy={pending}
               onClick={() => void setParent(null)}
             >
               Remove parent
-            </Button>
+            </ActionButton>
           ) : null}
         </div>
       )}

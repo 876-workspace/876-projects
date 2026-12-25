@@ -43,6 +43,8 @@ const TIMING = {
   reportWaitMs: 100,
   reportPollMs: 20,
   killGraceMs: 200,
+  // The fake workers here end at once; the short-life rule has its own test.
+  failedLaunchMs: 0,
 }
 
 let home: string

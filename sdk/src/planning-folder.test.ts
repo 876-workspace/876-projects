@@ -3,6 +3,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   type FolderFile,
+  isPlanPhaseName,
   parsePlanningFolder,
   formatPlanImportSummary,
   planDocumentKindForPath,
@@ -644,4 +645,75 @@ Normalize provider labels into shared catalogue keys.
     expect(stripFileHeaderMetadata(planMd)).toMatch(/^## Summary\n/)
     expect(stripFileHeaderMetadata(briefMd)).toMatch(/^## Objective\n/)
   })
+})
+
+describe('the phase table of a plan', () => {
+  const phases = (table: string) =>
+    parsePlanningFolder([
+      { path: 'plan.md', content: `# Plan\n\n## Phases\n\n${table}\n` },
+    ]).plan
+
+  it('reads Issues, and no name, from Phase | Issue | Brief | Who', () => {
+    const plan = phases(`| Phase | Issue | Brief | Who |
+| --- | --- | --- | --- |
+| Phase 1 | CRM-308 | \`briefs/01-editor.md\` | Claude Duet |
+| Phase 7 | none | \`briefs/07-documentation.md\` | A writer |`)
+
+    expect(plan?.phaseIssueKeys).toEqual({ 1: ['CRM-308'] })
+    expect(plan?.phaseNames).toBeUndefined()
+  })
+
+  it('finds the columns by their headings, wherever they are', () => {
+    const plan = phases(`| Phase | Brief | Issues | Title |
+| --- | --- | --- | --- |
+| 1 | \`briefs/01-a.md\` | INV-651 to INV-654 | Stock counts |
+| 2 | \`briefs/02-b.md\` | INV-7, INV-9 and \`INV-11\` | INV-7 |
+| 3 | \`briefs/03-c.md\` | — | n/a |`)
+
+    expect(plan?.phaseIssueKeys).toEqual({
+      1: ['INV-651', 'INV-652', 'INV-653', 'INV-654'],
+      2: ['INV-7', 'INV-9', 'INV-11'],
+    })
+    expect(plan?.phaseNames).toEqual({ 1: 'Stock counts' })
+  })
+
+  it("reads this plan's Phase | Name | Issue | Starts after | Brief", () => {
+    const plan = phases(`| Phase | Name | Issue | Starts after | Brief |
+| --- | --- | --- | --- | --- |
+| 1 | Handoff state | PROJ-1386 | None | \`briefs/01-state.md\` |
+| 2 | Outside pull requests | PROJ-1389 | 1 | \`briefs/02-outside.md\` |`)
+
+    expect(plan?.phaseNames).toEqual({
+      1: 'Handoff state',
+      2: 'Outside pull requests',
+    })
+    expect(plan?.phaseIssueKeys).toEqual({
+      1: ['PROJ-1386'],
+      2: ['PROJ-1389'],
+    })
+  })
+
+  it('keeps the second column as the name without a heading row', () => {
+    const plan = phases(`| 1 | Records |
+| 2 | none |`)
+
+    expect(plan?.phaseNames).toEqual({ 1: 'Records' })
+    expect(plan?.phaseIssueKeys).toBeUndefined()
+  })
+
+  it.each([
+    ['CRM-1', false],
+    ['CRM-1, CRM-2', false],
+    ['INV-651 to INV-654', false],
+    ['none', false],
+    ['—', false],
+    ['-', false],
+    ['N/A', false],
+    ['`briefs/01-a.md`', false],
+    ['plans/example/briefs/01-a.md', false],
+    ['Repair CRM-1', true],
+    ['Add and remove', true],
+  ])('takes %s as a name: %s', (value, expected) =>
+    expect(isPlanPhaseName(value)).toBe(expected)
+  )
 })

@@ -1,180 +1,208 @@
 'use client'
 
-import { recordDisplayName } from '@/lib/records/display-name'
+import { useRouter } from 'next/navigation'
+import { useMemo, useState } from 'react'
 import type { Layout } from '@876/projects/contracts'
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
-import { useRouter } from 'next/navigation'
-import { useState } from 'react'
 
-import { layoutsClient } from '@/lib/client'
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/design-system/data/card'
+import { CompleteList } from '@/features/lists/complete-list'
+import { ListRowMenu, phoneRowActions } from '@/features/lists/list-row-menu'
+import { RecordName } from '@/features/lists/list-cells'
+import type { ListRowAction } from '@/features/lists/list-types'
+import { useConfirm } from '@/features/lists/use-confirm'
+import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
+import type { ListLoadError } from '@/design-system/adaptive/resource-list/types'
 import { Callout } from '@/design-system/data/callout'
-import { Button, buttonVariants } from '@/design-system/primitives/button'
-import Link from 'next/link'
+import { completeColumns } from '@/design-system/data/complete-table'
+import { PageTitle } from '@/design-system/layout/page'
+import { layoutsClient } from '@/lib/client'
+import { recordDisplayName } from '@/lib/records/display-name'
 
-const ENTITY_ORDER = ['project', 'goal', 'work-item'] as const
+type Row = Layout & { id: string; appliesTo: string }
+
+const ENTITY_ORDER: readonly string[] = ['project', 'goal', 'work-item']
 
 function entityTitle(entity: string) {
   if (entity === 'work-item') return 'Work items'
   return `${entity[0]?.toUpperCase()}${entity.slice(1)}s`
 }
 
+const layoutHref = ({ id }: Row) =>
+  `/settings/layouts/${encodeURIComponent(id)}/edit`
+
+const sectionsOf = ({ sections }: Row) =>
+  `${sections.length} section${sections.length === 1 ? '' : 's'}`
+
+const HEADER = {
+  title: <PageTitle>Layouts</PageTitle>,
+  actions: [
+    newAction('settings.layouts', '/settings/layouts/new', 'New layout'),
+  ],
+}
+
+const COPY = {
+  section: 'Layouts',
+  noun: 'layouts',
+  empty: {
+    title: 'No layouts yet',
+    description: 'Create one to control which fields forms show.',
+  },
+  noResults: { title: 'No layouts match' },
+  error: { title: 'Layouts could not be loaded' },
+}
+
+const SEARCH = {
+  placeholder: 'Search layouts…',
+  text: (row: Row) => `${row.name} ${row.appliesTo}`,
+}
+
 export function LayoutsSettings({
   layouts,
   typeNames,
+  error: loadError,
 }: {
   layouts: readonly Layout[]
   typeNames: Record<string, string>
+  error?: ListLoadError | null
 }) {
   const router = useRouter()
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [error, setError] = useState<ClientAppError | null>(null)
+  const { ask, dialog } = useConfirm()
 
-  async function makeDefault(id: string) {
-    setPendingId(id)
-    setError(null)
-    const result = await layoutsClient.makeDefault(id)
-    setPendingId(null)
-    if (result.error) setError(result.error)
-    else router.refresh()
-  }
+  const rows = useMemo<Row[]>(
+    () =>
+      // A built-in layout without an ID cannot be opened or changed.
+      layouts
+        .map((layout, index) => ({
+          ...layout,
+          id: layout.id ?? `built-in-${index}`,
+          appliesTo: `${entityTitle(layout.entity)}${
+            layout.workItemTypeId
+              ? ` · ${recordDisplayName(typeNames[layout.workItemTypeId], 'Type unavailable', layout.workItemTypeId)}`
+              : ''
+          }`,
+        }))
+        .sort(
+          (a, b) =>
+            ENTITY_ORDER.indexOf(a.entity) - ENTITY_ORDER.indexOf(b.entity)
+        ),
+    [layouts, typeNames]
+  )
+  const stored = useMemo(
+    () => new Set(layouts.flatMap(({ id }) => id ?? [])),
+    [layouts]
+  )
 
-  async function remove(id: string) {
-    setPendingId(id)
-    setError(null)
-    const result = await layoutsClient.delete(id)
-    setPendingId(null)
-    if (result.error) setError(result.error)
-    else router.refresh()
-  }
-
-  const grouped = new Map<string, Layout[]>()
-  for (const layout of layouts) {
-    const key = `${layout.entity}::${layout.workItemTypeId ?? ''}`
-    const list = grouped.get(key) ?? []
-    list.push(layout)
-    grouped.set(key, list)
-  }
-  const groupKeys = [...grouped.keys()].sort((a, b) => {
-    const [entityA] = a.split('::')
-    const [entityB] = b.split('::')
-    return (
-      ENTITY_ORDER.indexOf(entityA as (typeof ENTITY_ORDER)[number]) -
-      ENTITY_ORDER.indexOf(entityB as (typeof ENTITY_ORDER)[number])
-    )
-  })
+  const { columns, phoneRow } = useMemo(() => {
+    async function run(
+      id: string,
+      change: (id: string) => Promise<{ error: ClientAppError | null }>
+    ) {
+      setPendingId(id)
+      setError(null)
+      const result = await change(id)
+      setPendingId(null)
+      if (result.error) setError(result.error)
+      else router.refresh()
+    }
+    const actionsOf = (row: Row): ListRowAction[] => {
+      if (!stored.has(row.id)) return []
+      const disabled = pendingId === row.id
+      return [
+        ...(row.isDefault
+          ? []
+          : [
+              {
+                label: 'Make default',
+                disabled,
+                onSelect: () => void run(row.id, layoutsClient.makeDefault),
+              },
+            ]),
+        { label: 'Edit', href: layoutHref(row) },
+        {
+          label: 'Remove',
+          disabled,
+          destructive: true,
+          onSelect: () =>
+            ask({
+              title: `Remove ${row.name}?`,
+              description: 'This can’t be undone.',
+              submitLabel: 'Remove',
+              run: () => void run(row.id, layoutsClient.delete),
+            }),
+        },
+      ]
+    }
+    return {
+      columns: completeColumns<Row>([
+        {
+          id: 'name',
+          label: 'Layout',
+          value: (row) => row.name,
+          cell: (row) => (
+            <RecordName
+              name={row.name}
+              href={stored.has(row.id) ? layoutHref(row) : undefined}
+              detail={row.isDefault ? 'Default' : null}
+            />
+          ),
+        },
+        {
+          id: 'appliesTo',
+          label: 'Applies to',
+          value: (row) => row.appliesTo,
+          cell: (row) => row.appliesTo,
+        },
+        {
+          id: 'sections',
+          label: 'Sections',
+          value: (row) => row.sections.length,
+          cell: sectionsOf,
+        },
+        {
+          id: 'version',
+          label: 'Version',
+          value: (row) => row.version,
+          cell: (row) => `v${row.version}`,
+        },
+        {
+          id: 'actions',
+          label: 'Actions',
+          align: 'right',
+          cell: (row) => <ListRowMenu actions={actionsOf(row)} />,
+        },
+      ]),
+      phoneRow: {
+        primary: (row: Row) => row.name,
+        secondary: (row: Row) => [
+          row.appliesTo,
+          row.isDefault ? 'Default' : null,
+          sectionsOf(row),
+          `v${row.version}`,
+        ],
+        actions: (row: Row) => phoneRowActions(actionsOf(row)),
+      },
+    }
+  }, [ask, pendingId, router, stored])
 
   return (
-    <div className="flex flex-col gap-6">
+    <CompleteList
+      resource="projects.layouts"
+      copy={COPY}
+      rows={rows}
+      columns={columns}
+      phoneRow={phoneRow}
+      search={SEARCH}
+      header={HEADER}
+      error={loadError}
+    >
       {error ? (
         <Callout tone="negative" role="alert" label="Layouts not saved">
           {error.message}
         </Callout>
       ) : null}
-
-      <div className="flex justify-end">
-        <Link
-          href={'/settings/layouts/new'}
-          className={buttonVariants({ size: 'sm' })}
-        >
-          New layout
-        </Link>
-      </div>
-
-      {groupKeys.length === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Layouts</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-fg-muted text-small py-12 text-center">
-              No layouts yet. Create one to control which fields forms show.
-            </p>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {groupKeys.map((groupKey) => {
-        const [entity, typeId] = groupKey.split('::')
-        const items = grouped.get(groupKey) ?? []
-        return (
-          <Card key={groupKey}>
-            <CardHeader>
-              <CardTitle>{`${entityTitle(entity ?? '')}${typeId ? ` · ${recordDisplayName(typeNames[typeId], 'Type unavailable', typeId)}` : ''}`}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="divide-line divide-y">
-                {items.map((layout) => (
-                  <div
-                    key={layout.id}
-                    className="flex items-center justify-between gap-4 py-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-fg text-small font-medium">
-                        {layout.name}
-                        {layout.isDefault ? (
-                          <span className="text-fg-muted text-caption ml-2">
-                            Default
-                          </span>
-                        ) : null}
-                      </p>
-                      <p className="text-fg-muted text-caption mt-0.5">
-                        {layout.sections.length} section
-                        {layout.sections.length === 1 ? '' : 's'} · v
-                        {layout.version}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 gap-2">
-                      {layout.id && !layout.isDefault ? (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          disabled={pendingId === layout.id}
-                          onClick={() => makeDefault(layout.id as string)}
-                        >
-                          Make default
-                        </Button>
-                      ) : null}
-                      {layout.id ? (
-                        <Link
-                          href={`/settings/layouts/${encodeURIComponent(layout.id)}/edit`}
-                          className={buttonVariants({
-                            variant: 'secondary',
-                            size: 'sm',
-                          })}
-                        >
-                          Edit
-                        </Link>
-                      ) : null}
-                      {layout.id ? (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          disabled={pendingId === layout.id}
-                          onClick={() => remove(layout.id as string)}
-                        >
-                          Remove
-                        </Button>
-                      ) : null}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-            <CardFooter className="text-fg-muted text-caption">
-              {`${items.length} layouts in this view`}
-            </CardFooter>
-          </Card>
-        )
-      })}
-    </div>
+      {dialog}
+    </CompleteList>
   )
 }

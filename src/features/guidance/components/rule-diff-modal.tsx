@@ -193,8 +193,8 @@ export function RuleDiffModal({
             Keep 876 version (sync)
           </Button>
           {canEdit ? (
-            <Button onClick={handleProposeUpstream} disabled={submitting}>
-              {submitting ? 'Proposing…' : 'Propose this edit'}
+            <Button onClick={handleProposeUpstream} loading={submitting}>
+              Propose this edit
             </Button>
           ) : null}
         </DialogFooter>

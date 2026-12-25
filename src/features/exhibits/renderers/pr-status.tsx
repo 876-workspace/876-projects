@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { Badge } from '@/design-system/primitives/badge'
 import { codeClient } from '@/lib/client/code'
 import { useExhibitPlan } from '../plan-context.js'
+import { Spinner } from '@/components/ui/components/spinner'
 
 type PrState =
   | { state: 'loading' }
@@ -71,7 +72,9 @@ export default function PrStatusExhibit({ data }: { data: unknown }) {
         <div className="flex items-center gap-2">
           <span className="bg-fg-muted/40 size-2 animate-pulse rounded-full" />
           <span className="text-fg-muted text-small">{label}</span>
-          <span className="text-caption text-fg-muted ml-auto">Loading...</span>
+          <span className="text-caption text-fg-muted ml-auto">
+            <Spinner />
+          </span>
         </div>
       </div>
     )
@@ -158,7 +161,9 @@ export default function PrStatusExhibit({ data }: { data: unknown }) {
 
       {pr.reviewers && pr.reviewers.length > 0 ? (
         <div className="border-line border-t pt-2">
-          <span className="text-fg-muted text-caption mb-1 block">Reviewers</span>
+          <span className="text-fg-muted text-caption mb-1 block">
+            Reviewers
+          </span>
           <div className="flex flex-wrap gap-1.5">
             {pr.reviewers.map((reviewer) => (
               <span

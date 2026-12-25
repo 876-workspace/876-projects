@@ -9,13 +9,8 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { canAccess, canAccessModule } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
-import { buildActiveFilterChips } from '@/components/patterns/filter-chips'
-import {
-  ActiveFilterChips,
-  UrlFilterMenu,
-  UrlSearchControl,
-  type UrlFilterField,
-} from '@/components/patterns/list-filter-menu'
+import { QuerySearchBar } from '@/components/patterns/query-search-bar'
+import { UrlSelectFilter } from '@/components/patterns/url-select-filter'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../_components/project-tabs.js'
 import { DocsModeToggle } from '@/features/docs/components/docs-mode-toggle'
@@ -85,25 +80,6 @@ export default async function DocsMaintainPage({
     canAccessModule(access, 'documentation')
   const includeArchived = query.includeArchived === 'true'
   const maintainBase = `${base}/maintain`
-  const maintainFields: UrlFilterField[] = [
-    {
-      kind: 'select',
-      paramKey: 'review_state',
-      label: 'Review state',
-      defaultValue: '',
-      options: [
-        { value: '', label: 'All concepts' },
-        { value: 'proposed', label: 'Proposed' },
-        { value: 'accepted', label: 'Accepted' },
-      ],
-    },
-  ]
-  const { chips, clearHref } = buildActiveFilterChips(
-    maintainBase,
-    query,
-    maintainFields
-  )
-
   return (
     <Page>
       <ProjectBreadcrumb
@@ -124,25 +100,23 @@ export default async function DocsMaintainPage({
             <p className="sr-only">Docs health at maintainer density: coverage, proposed names, stale bindings, and the software map behind the reader.</p>
           </PageHeader.Title>
           <PageHeader.Controls>
-            {
-            <UrlSearchControl
+            <QuerySearchBar
               basePath={maintainBase}
-              initialValue={query.q ?? ''}
               placeholder="Search software"
             />
-          }
-            {
-            <UrlFilterMenu
+            <UrlSelectFilter
               basePath={maintainBase}
-              fields={maintainFields}
-              values={{ review_state: query.review_state ?? '' }}
+              paramKey="review_state"
+              label="Review state"
+              allLabel="All concepts"
+              options={[
+                { value: 'proposed', label: 'Proposed' },
+                { value: 'accepted', label: 'Accepted' },
+              ]}
+              value={
+                typeof query.review_state === 'string' ? query.review_state : ''
+              }
             />
-          }
-            {
-            chips.length > 0 ? (
-              <ActiveFilterChips chips={chips} clearHref={clearHref} />
-            ) : undefined
-          }
           </PageHeader.Controls>
         </PageHeader.Root>
         <Suspense fallback={<Skeleton className="h-48" />}>

@@ -11,7 +11,7 @@ import { NativeSelect } from '@/design-system/forms/native-select'
 import { Switch } from '@/design-system/forms/switch'
 import { Input } from '@/design-system/forms/input'
 import { Textarea } from '@/design-system/forms/textarea'
-import { Button } from '@/design-system/primitives/button'
+import { PostSubmitButton } from '@/design-system/primitives/post-submit-button'
 
 export type PreferenceControlType =
   'select' | 'switch' | 'number' | 'text' | 'textarea'
@@ -214,14 +214,9 @@ export function PreferenceRow({
             )}
           </div>
 
-          <Button
-            type="submit"
-            variant="secondary"
-            size="sm"
-            disabled={isDisabled}
-          >
+          <PostSubmitButton variant="secondary" size="sm" disabled={isDisabled}>
             Save
-          </Button>
+          </PostSubmitButton>
         </form>
 
         {isCurrentScope ? (
@@ -242,14 +237,13 @@ export function PreferenceRow({
             />
             <input type="hidden" name="returnTo" value={returnTo} />
             <input type="hidden" name="action" value="clear" />
-            <Button
-              type="submit"
+            <PostSubmitButton
               variant="secondary"
               size="sm"
               disabled={isDisabled}
             >
               Reset
-            </Button>
+            </PostSubmitButton>
           </form>
         ) : null}
       </div>

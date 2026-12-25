@@ -1,6 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Issue, IssueTemplate, Project, WorkflowState } from '@876/projects/contracts'
+import type {
+  Issue,
+  IssueTemplate,
+  Project,
+  WorkflowState,
+} from '@876/projects/contracts'
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   listGoals: vi.fn(),
@@ -40,17 +45,35 @@ vi.mock('@/components/ui/components/markdown-editor', () => ({
   ),
 }))
 vi.mock('./issue-template-picker.js', () => ({
-  IssueTemplatePicker: ({ onSelect }: { onSelect: (template: IssueTemplate) => void }) => (
-    <button type="button" onClick={() => onSelect({
-      id: 'tpl_bug', name: 'Bug', teamId: 'team_a',
-      definition: {
-        defaults: { typeKey: 'bug', assigneeUserId: 'user_1', labelIds: ['label_1'] },
-        requiredFields: ['description', 'labelIds'],
-      },
-    } as IssueTemplate)}>Select bug template</button>
+  IssueTemplatePicker: ({
+    onSelect,
+  }: {
+    onSelect: (template: IssueTemplate) => void
+  }) => (
+    <button
+      type="button"
+      onClick={() =>
+        onSelect({
+          id: 'tpl_bug',
+          name: 'Bug',
+          teamId: 'team_a',
+          definition: {
+            defaults: {
+              typeKey: 'bug',
+              assigneeUserId: 'user_1',
+              labelIds: ['label_1'],
+            },
+            requiredFields: ['description', 'labelIds'],
+          },
+        } as IssueTemplate)
+      }
+    >
+      Select bug template
+    </button>
   ),
 }))
 import { IssueCoreForm } from './issue-core-form.js'
+import { pickRecord } from '@/test/pick-record'
 const state = {
   id: 'wfs_todo',
   key: 'todo',
@@ -103,9 +126,7 @@ describe('Issue foundation creation', () => {
         error: null,
       })
       render(<IssueCoreForm {...props} issue={issue} />)
-      fireEvent.change(screen.getByLabelText('Project'), {
-        target: { value: 'prj_1' },
-      })
+      await pickRecord('Project', 'Shop')
       fireEvent.click(screen.getByRole('button', { name: 'Save issue' }))
       await waitFor(() => expect(mocks.push).toHaveBeenCalled())
       expect(mocks.update).toHaveBeenCalledWith(
@@ -124,7 +145,7 @@ describe('Issue foundation creation', () => {
   )
   it('creates a workspace Issue with core defaults and navigates to the returned permanent identifier', async () => {
     render(<IssueCoreForm {...props} />)
-    expect(screen.getByLabelText('Project')).toHaveValue('')
+    expect(screen.getByLabelText('Project')).toHaveTextContent('No project')
     expect(screen.getByLabelText('Status')).toHaveValue('todo')
     fireEvent.change(screen.getByLabelText('Title'), {
       target: { value: '  Reconnect presence  ' },
@@ -146,7 +167,9 @@ describe('Issue foundation creation', () => {
     expect(screen.queryByLabelText('Labels')).not.toBeInTheDocument()
   })
   it('submits the selected Type without a template', async () => {
-    render(<IssueCoreForm {...props} workItemTypes={[{ key: 'bug', name: 'Bug' }]} />)
+    render(
+      <IssueCoreForm {...props} workItemTypes={[{ key: 'bug', name: 'Bug' }]} />
+    )
 
     fireEvent.change(screen.getByLabelText('Title'), {
       target: { value: 'Fix the crash' },
@@ -164,16 +187,14 @@ describe('Issue foundation creation', () => {
   })
   it('preselects the current Project and submits priority, assignment and UTC due date', async () => {
     render(<IssueCoreForm {...props} initialProjectId="prj_1" />)
-    expect(screen.getByLabelText('Project')).toHaveValue('prj_1')
+    expect(screen.getByLabelText('Project')).toHaveTextContent('Shop')
     fireEvent.change(screen.getByLabelText('Title'), {
       target: { value: 'Shop issue' },
     })
     fireEvent.change(screen.getByLabelText('Priority'), {
       target: { value: 'high' },
     })
-    fireEvent.change(screen.getByLabelText('Assignee'), {
-      target: { value: 'user_1' },
-    })
+    await pickRecord('Assignee', 'Alex')
     fireEvent.change(screen.getByLabelText('Due date'), {
       target: { value: '2026-11-01' },
     })
@@ -190,29 +211,46 @@ describe('Issue foundation creation', () => {
     )
   })
   it('prefills template defaults and prevents submission until required content is provided', async () => {
-    render(<IssueCoreForm {...props} workItemTypes={[{ key: 'bug', name: 'Bug' }]}
-      labels={[{ id: 'label_1', name: 'Support' }]} />)
+    render(
+      <IssueCoreForm
+        {...props}
+        workItemTypes={[{ key: 'bug', name: 'Bug' }]}
+        labels={[{ id: 'label_1', name: 'Support' }]}
+      />
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Select bug template' }))
     expect(screen.getByLabelText('Type')).toHaveValue('bug')
     expect(screen.getByLabelText('Labels')).toHaveValue(['label_1'])
-    expect(screen.getByLabelText('Assignee')).toHaveValue('user_1')
-    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Crash' } })
+    expect(screen.getByLabelText('Assignee')).toHaveTextContent('Alex')
+    fireEvent.change(screen.getByLabelText('Title'), {
+      target: { value: 'Crash' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Create issue' }))
-    expect(screen.getByText('This issue template requires: Description.')).toBeVisible()
+    expect(
+      screen.getByText('This issue template requires: Description.')
+    ).toBeVisible()
     expect(mocks.create).not.toHaveBeenCalled()
-    fireEvent.change(screen.getByLabelText('Description'), { target: { value: '## Steps\n\nOpen the record.' } })
+    fireEvent.change(screen.getByLabelText('Description'), {
+      target: { value: '## Steps\n\nOpen the record.' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Create issue' }))
-    await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({
-      templateId: 'tpl_bug', teamId: 'team_a', typeKey: 'bug', labelIds: ['label_1'], assigneeUserId: 'user_1',
-      description: '## Steps\n\nOpen the record.',
-    })))
+    await waitFor(() =>
+      expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          templateId: 'tpl_bug',
+          teamId: 'team_a',
+          typeKey: 'bug',
+          labelIds: ['label_1'],
+          assigneeUserId: 'user_1',
+          description: '## Steps\n\nOpen the record.',
+        })
+      )
+    )
   })
   it('loads Goals for the selected Project and sends the selected Goal on creation', async () => {
     render(<IssueCoreForm {...props} initialProjectId="prj_1" />)
-    await screen.findByRole('option', { name: 'Launch' })
-    fireEvent.change(screen.getByLabelText('Goal'), {
-      target: { value: 'goal_1' },
-    })
+    await waitFor(() => expect(mocks.listGoals).toHaveBeenCalled())
+    await pickRecord('Goal', 'Launch')
     fireEvent.change(screen.getByLabelText('Title'), {
       target: { value: 'Ship' },
     })

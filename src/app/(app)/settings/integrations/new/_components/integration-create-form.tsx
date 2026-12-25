@@ -18,8 +18,10 @@ import {
 import { Label } from '@/design-system/forms/label'
 import { Input } from '@/design-system/forms/input'
 import Link from 'next/link'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export function IntegrationCreateForm() {
+  const unsaved = useUnsavedChanges()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<ClientAppError | null>(null)
   const [secret, setSecret] = useState<string | null>(null)
@@ -49,6 +51,7 @@ export function IntegrationCreateForm() {
       })
       return
     }
+    unsaved.markClean()
     setClientName(result.data.client.name)
     setSecret(result.data.secret)
   }
@@ -74,7 +77,12 @@ export function IntegrationCreateForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+    <form
+      {...unsaved.formProps}
+      onSubmit={onSubmit}
+      className="flex flex-col gap-4"
+    >
+      {unsaved.prompt}
       {error ? (
         <Callout tone="negative" role="alert" label="Client not created">
           {error.message}
@@ -99,8 +107,8 @@ export function IntegrationCreateForm() {
           </div>
           <ProjectsIntegrationScopePicker />
           <div className="flex items-center gap-2">
-            <Button type="submit" disabled={pending}>
-              {pending ? 'Creating…' : 'Create client'}
+            <Button type="submit" loading={pending}>
+              Create client
             </Button>
             <Link
               href={'/settings/integrations'}

@@ -81,13 +81,24 @@ describe('handoffStatus', () => {
       { text: 'Reporting has stopped', tone: 'warning' },
     ],
     [
-      'closed as finished',
+      "closed by the agent's report, not merged",
       handoff({
         status: 'closed',
         closeReason: 'finished',
+        items: [item(1, { status: 'finished', awaitingReview: true })],
         closedAt: NOW - 20 * MINUTE,
       }),
       { text: 'Finished 20 min ago, ready for review', tone: 'positive' },
+    ],
+    [
+      'closed because its work shipped',
+      handoff({
+        status: 'closed',
+        closeReason: 'finished',
+        items: [item(1, { status: 'finished' })],
+        closedAt: NOW - 20 * MINUTE,
+      }),
+      { text: 'Finished 20 min ago', tone: 'positive' },
     ],
     [
       'closed by a person',

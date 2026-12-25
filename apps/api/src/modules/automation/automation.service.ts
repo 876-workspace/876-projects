@@ -1,8 +1,13 @@
 import { createHash } from 'node:crypto'
-import { automationDateOffsetSchema } from '@876/projects/contracts'
+import {
+  automationDateOffsetSchema,
+  type NotificationReason,
+  type NotificationState,
+} from '@876/projects/contracts'
 import { getPostDisplayTitle } from '@876/projects/post-display-title'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
+import type { ListPayload } from '../../http/result.js'
 import { generateId } from '../../platform/ids.js'
 import {
   sealWebhookSecret,
@@ -23,6 +28,11 @@ import * as repository from './automation.repository.js'
 import { matchesAutomationConditions, needsLayoutScope, validateRecordScope } from './automation-record-scope.js'
 import { buttonRuleFingerprint, cleanChangedProperties, exactButtonModule, matchChangedProperties, PROPERTY_EVENT, RECORD_BUTTON_EVENT, validatePropertyRule } from './automation.property-controls.js'
 import { isNotificationEnabled } from './notification-preferences.service.js'
+import {
+  NEEDS_ACTION_REASONS,
+  reasonForKind,
+  snoozeElapsed,
+} from './notification-reasons.js'
 import type { OutboxWriter } from './automation.repository.js'
 import {
   serializeAutomationRule,
@@ -32,6 +42,7 @@ import {
   type SerializedAutomationRule,
   type SerializedAutomationRun,
   type SerializedNotification,
+  type SerializedNotificationGroup,
 } from './automation.serializers.js'
 import type {
   AutomationTrigger,
@@ -607,6 +618,13 @@ export async function createNotificationRecord(
     subjectType?: string | null
     subjectId?: string | null
     dedupeKey?: string | null
+    /** Defaults from `kind`; set it only when the kind alone does not say why. */
+    reason?: NotificationReason
+    /** Who caused it: a person, an agent Execution id, or an automation rule. */
+    actorType?: 'user' | 'agent' | 'automation' | null
+    actorId?: string | null
+    /** Items with one key show as one Inbox row; defaults to the subject. */
+    groupKey?: string | null
     /** Set when the caller already filtered recipients with `filterEnabledRecipients`. */
     preferenceChecked?: boolean
   }
@@ -625,69 +643,298 @@ export async function createNotificationRecord(
     subjectType: input.subjectType ?? null,
     subjectId: input.subjectId ?? null,
     dedupeKey: input.dedupeKey ?? null,
+    reason: input.reason ?? reasonForKind(input.kind),
+    actorType: input.actorType ?? null,
+    actorId: input.actorId ?? null,
+    groupKey:
+      input.groupKey ??
+      (input.subjectType && input.subjectId
+        ? `${input.subjectType}:${input.subjectId}`
+        : null),
     createdAt: now(),
   })
 }
 
-export async function listNotifications(
-  organizationId: string,
-  userId: string
-): Promise<ServiceResult<SerializedNotification[]>> {
-  const resolved = await resolveTenant(organizationId)
-  if (resolved.error) return { data: null, error: resolved.error }
-  const rows = await repository.listNotificationsForUser(
-    resolved.tenant.id,
-    userId
-  )
+const DEFAULT_NOTIFICATION_PAGE = 50
+
+/** Decorates one serialized item with the link and rewritten title its subject needs. */
+function decorateNotification(
+  notification: SerializedNotification,
+  row: NotificationRow,
+  byId: Map<string, { id: string; projectId: string; title: string | null; body: string }>
+): SerializedNotification {
+  if (row.subjectType === 'project-updates-feed') {
+    return { ...notification, href: '/project-updates?view=system%3Afollowing' }
+  }
+  if (row.subjectType === 'daily-review') {
+    return {
+      ...notification,
+      href: row.subjectId
+        ? `/review/daily?date=${encodeURIComponent(row.subjectId)}`
+        : '/review/daily',
+    }
+  }
+  const post = row.subjectId ? byId.get(row.subjectId) : undefined
+  return post
+    ? {
+        ...notification,
+        title:
+          row.kind === 'mention'
+            ? `You were mentioned in a post: ${getPostDisplayTitle(post)}`
+            : notification.title
+                .replace(/discussions/gi, 'posts')
+                .replace(/discussion/gi, 'post'),
+        href: `/projects/${encodeURIComponent(post.projectId)}/posts/${encodeURIComponent(post.id)}`,
+      }
+    : notification
+}
+
+/** What scope checks need from an item. */
+export type NotificationRowForScope = {
+  subjectType?: string | null
+  subjectId?: string | null
+}
+
+/** Items the caller may not see are dropped before grouping and paging. */
+export type NotificationVisibility = (
+  rows: readonly NotificationRowForScope[]
+) => Promise<ReadonlySet<number>>
+
+/** When an item last surfaced: a snooze that ran out puts it back on top. */
+function surfacedAt(row: NotificationRow, at: number): number {
+  return snoozeElapsed(row, at)
+    ? Number(row.snoozedUntil)
+    : Number(row.createdAt)
+}
+
+/** Notifications as people read them, with where each one leads. */
+export async function presentNotifications(
+  tenantId: string,
+  rows: NotificationRow[],
+  at?: number
+): Promise<SerializedNotification[]> {
   const ids = rows
     .filter((row) => row.subjectType === 'discussion' && row.subjectId)
     .map((row) => row.subjectId!)
   const subjects = ids.length
-    ? await repository.notificationPostSubjects(resolved.tenant.id, ids)
+    ? await repository.notificationPostSubjects(tenantId, ids)
     : []
   const byId = new Map(subjects.map((row) => [row.id, row]))
+  return rows.map((row) =>
+    decorateNotification(serializeNotification(row, at), row, byId)
+  )
+}
+
+export async function listNotifications(
+  organizationId: string,
+  userId: string,
+  query: {
+    state?: NotificationState
+    reason?: NotificationReason
+    cursor?: string
+    limit?: number
+  } = {},
+  visible?: NotificationVisibility,
+  at: number = Number(now())
+): Promise<ServiceResult<ListPayload<SerializedNotificationGroup>>> {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error) return { data: null, error: resolved.error }
+  let rows = await repository.listNotificationsForUser(
+    resolved.tenant.id,
+    userId,
+    { state: query.state ?? 'inbox', ...(query.reason ? { reason: query.reason } : {}) },
+    at
+  )
+  if (visible) {
+    const allowed = await visible(rows)
+    rows = rows.filter((_, index) => allowed.has(index))
+  }
+  rows.sort(
+    (a, b) =>
+      surfacedAt(b, at) - surfacedAt(a, at) || (a.id < b.id ? 1 : -1)
+  )
+  // One row per group: the newest item represents it.
+  const groups = new Map<string, NotificationRow[]>()
+  for (const row of rows) {
+    const key = row.groupKey ?? row.id
+    const members = groups.get(key)
+    if (members) members.push(row)
+    else groups.set(key, [row])
+  }
+  const heads = [...groups.values()]
+  const start = query.cursor
+    ? heads.findIndex((members) => members[0]!.id === query.cursor) + 1
+    : 0
+  const limit = query.limit ?? DEFAULT_NOTIFICATION_PAGE
+  const page = heads.slice(start, start + limit)
+  const heading = await presentNotifications(
+    resolved.tenant.id,
+    page.map((members) => members[0]!),
+    at
+  )
   return {
-    data: rows.map((row) => {
-      const notification = serializeNotification(row)
-      if (row.subjectType === 'project-updates-feed') {
-        return { ...notification, href: '/project-updates?mode=following' }
-      }
-      if (row.subjectType === 'daily-review') {
-        return {
-          ...notification,
-          href: row.subjectId
-            ? `/review?date=${encodeURIComponent(row.subjectId)}`
-            : '/review',
-        }
-      }
-      const post = row.subjectId ? byId.get(row.subjectId) : undefined
-      return post
-        ? {
-            ...notification,
-            title:
-              row.kind === 'mention'
-                ? `You were mentioned in a post: ${getPostDisplayTitle(post)}`
-                : notification.title
-                    .replace(/discussions/gi, 'posts')
-                    .replace(/discussion/gi, 'post'),
-            href: `/projects/${encodeURIComponent(post.projectId)}/posts/${encodeURIComponent(post.id)}`,
-          }
-        : notification
-    }),
+    data: {
+      items: page.map((members, index) => ({
+        ...heading[index]!,
+        count: members.length,
+        unreadCount: members.filter(
+          (member) => member.readAt === null || snoozeElapsed(member, at)
+        ).length,
+      })),
+      hasMore: start + limit < heads.length,
+      totalCount: heads.length,
+    },
     error: null,
   }
 }
 
+export async function notificationCounts(
+  organizationId: string,
+  userId: string,
+  visible?: NotificationVisibility,
+  at: number = Number(now())
+): Promise<
+  ServiceResult<{
+    object: 'projects.notification-counts'
+    needsAction: number
+    unread: number
+  }>
+> {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error) return { data: null, error: resolved.error }
+  let rows = await repository.listNotificationsForUser(
+    resolved.tenant.id,
+    userId,
+    { state: 'inbox' },
+    at
+  )
+  if (visible) {
+    const allowed = await visible(rows)
+    rows = rows.filter((_, index) => allowed.has(index))
+  }
+  const unread = rows.filter(
+    (row) => row.readAt === null || snoozeElapsed(row, at)
+  )
+  return {
+    data: {
+      object: 'projects.notification-counts',
+      needsAction: rows.filter((row) =>
+        (NEEDS_ACTION_REASONS as readonly string[]).includes(
+          row.reason ?? reasonForKind(row.kind)
+        )
+      ).length,
+      unread: unread.length,
+    },
+    error: null,
+  }
+}
+
+async function ownedNotification(
+  organizationId: string,
+  userId: string,
+  id: string
+): Promise<
+  | { row: NotificationRow; error: null }
+  | { row: null; error: ReturnType<typeof getError> }
+> {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error) return { row: null, error: resolved.error }
+  const row = await repository.retrieveNotification(resolved.tenant.id, id)
+  // An Inbox is private: someone else's item is reported as missing.
+  if (!row || row.userId !== userId)
+    return { row: null, error: getError('projects/notification-not-found') }
+  return { row, error: null }
+}
+
+export async function setNotificationDone(
+  organizationId: string,
+  userId: string,
+  id: string,
+  done: boolean
+): Promise<ServiceResult<SerializedNotification>> {
+  const found = await ownedNotification(organizationId, userId, id)
+  if (found.error) return { data: null, error: found.error }
+  const row = await repository.updateNotification(found.row.id, {
+    archivedAt: done ? BigInt(found.row.archivedAt ?? now()) : null,
+    // Undone puts the item straight back in the Inbox, not back to sleep.
+    ...(done ? {} : { snoozedUntil: null }),
+  })
+  return { data: serializeNotification(row), error: null }
+}
+
+export async function snoozeNotification(
+  organizationId: string,
+  userId: string,
+  id: string,
+  until: number
+): Promise<ServiceResult<SerializedNotification>> {
+  const found = await ownedNotification(organizationId, userId, id)
+  if (found.error) return { data: null, error: found.error }
+  if (until <= Number(now()))
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'until',
+        description: 'Snooze until a time in the future.',
+      }),
+    }
+  const row = await repository.updateNotification(found.row.id, {
+    snoozedUntil: BigInt(until),
+    // A snoozed item leaves Done and comes back unread.
+    archivedAt: null,
+    readAt: null,
+  })
+  return { data: serializeNotification(row), error: null }
+}
+
+export async function markNotificationsDone(
+  organizationId: string,
+  userId: string,
+  filter: { reason?: string; kind?: string; groupKey?: string }
+): Promise<ServiceResult<{ object: 'projects.notification-bulk-result'; updated: number }>> {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error) return { data: null, error: resolved.error }
+  const updated = await repository.markInboxNotificationsDone(
+    resolved.tenant.id,
+    userId,
+    filter,
+    now()
+  )
+  return {
+    data: { object: 'projects.notification-bulk-result', updated },
+    error: null,
+  }
+}
+
+/**
+ * Producers call this when the thing an item asked about is settled (a
+ * Decision resolved, a Run moved on, a review request cleared): items whose
+ * key starts with `dedupePrefix` leave the Inbox.
+ */
+export async function completeNotifications(
+  tenantId: string,
+  dedupePrefix: string,
+  kinds?: readonly string[]
+): Promise<number> {
+  return repository.markNotificationsDoneByDedupePrefix(
+    tenantId,
+    dedupePrefix,
+    now(),
+    kinds
+  )
+}
+
 export async function readNotification(
   organizationId: string,
-  id: string
+  id: string,
+  userId?: string
 ): Promise<ServiceResult<SerializedNotification>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   const existing = await repository.retrieveNotification(resolved.tenant.id, id)
-  if (!existing)
+  if (!existing || (userId !== undefined && existing.userId !== userId))
     return { data: null, error: getError('projects/notification-not-found') }
-  if (existing.readAt !== null)
+  if (existing.readAt !== null && !snoozeElapsed(existing, Number(now())))
     return { data: serializeNotification(existing), error: null }
   const row = await repository.markNotificationRead(existing.id, now())
   return { data: serializeNotification(row), error: null }

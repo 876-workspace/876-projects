@@ -29,6 +29,7 @@ import {
 import { Button } from '@/design-system/primitives/button'
 import { formatDateInput, parseDateInput } from '@/lib/date-input'
 import { readApiJson } from './release-helpers.js'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 const TEXT_FIELDS = [
   { key: 'version', label: 'Version', maxLength: 64, required: true },
@@ -92,6 +93,7 @@ export function ReleaseEditForm({
   projectId: string
   release: Release
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const id = useId()
   const listHref = `/projects/${encodeURIComponent(projectId)}/releases`
@@ -126,6 +128,7 @@ export function ReleaseEditForm({
         return
       }
       if (deleting) setDeleteOpen(false)
+      unsaved.markClean()
       router.replace(deleting ? listHref : detailHref)
       router.refresh()
     } catch {
@@ -157,7 +160,8 @@ export function ReleaseEditForm({
         <CardTitle>Release details</CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
-        <form onSubmit={save} className="space-y-5">
+        <form {...unsaved.formProps} onSubmit={save} className="space-y-5">
+          {unsaved.prompt}
           <div className="grid gap-4 md:grid-cols-2">
             {TEXT_FIELDS.map(({ key, label, required, maxLength }) => (
               <div className="space-y-2" key={key}>
@@ -209,8 +213,12 @@ export function ReleaseEditForm({
             </Callout>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={pending !== null}>
-              {pending === 'PATCH' ? 'Saving…' : 'Save release'}
+            <Button
+              type="submit"
+              loading={pending === 'PATCH'}
+              disabled={pending !== null}
+            >
+              Save release
             </Button>
             <Button
               type="button"
@@ -261,12 +269,12 @@ export function ReleaseEditForm({
               <AlertDialogAction
                 type="button"
                 variant="destructive"
-                disabled={pending === 'DELETE'}
+                loading={pending === 'DELETE'}
                 onClick={() =>
                   void mutate('DELETE', { expectedRevision: release.revision })
                 }
               >
-                {pending === 'DELETE' ? 'Deleting…' : 'Delete release'}
+                Delete release
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

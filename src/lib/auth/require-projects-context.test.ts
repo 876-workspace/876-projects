@@ -1,17 +1,14 @@
 import type { AccessContext } from '@876/projects/shared/core/access/index'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ resolve: vi.fn() }))
+const mocks = vi.hoisted(() => ({ resolve: vi.fn(), organization: vi.fn() }))
 vi.mock('next/navigation', () => ({
   redirect: (url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`)
   },
 }))
 vi.mock('./context.js', () => ({
-  getProjectsContextResult: async () => ({
-    status: 'ok',
-    context: { userId: 'usr_1', orgId: 'org_1' },
-  }),
+  getProjectsContextResult: mocks.organization,
 }))
 vi.mock('./access-context.js', async () => ({
   ...(await vi.importActual<typeof import('./access-context.js')>(
@@ -21,8 +18,16 @@ vi.mock('./access-context.js', async () => ({
 }))
 import { requireAppAccess } from './require-projects-context.js'
 
+function organization(accessStatus: string, role: string) {
+  return {
+    status: 'ok',
+    context: { userId: 'usr_1', orgId: 'org_1', accessStatus, role },
+  }
+}
+
 let context: AccessContext
 beforeEach(() => {
+  mocks.organization.mockResolvedValue(organization('active', 'staff'))
   context = {
     subject: { userId: 'usr_1' },
     modules: ['reports', 'time-tracking'],
@@ -101,4 +106,36 @@ describe('requireAppAccess', () => {
       )
     ).resolves.toBe('/no-access')
   })
+})
+
+describe('the organization subscription', () => {
+  it.each([
+    ['active', 'staff'],
+    ['trialing', 'admin'],
+  ])('admits an %s organization for %s', async (accessStatus, role) => {
+    mocks.organization.mockResolvedValue(organization(accessStatus, role))
+
+    await expect(
+      requireAppAccess({ permission: 'projects.view' })
+    ).resolves.toBe(context)
+  })
+
+  it.each([
+    ['blocked', 'super-admin', '/no-access'],
+    ['blocked', 'admin', '/no-access'],
+    ['blocked', 'staff', '/no-access'],
+    ['none', 'super-admin', '/onboarding'],
+    ['none', 'admin', '/onboarding'],
+    ['none', 'staff', '/no-access'],
+  ])(
+    'refuses a %s organization for %s with %s before reading access',
+    async (accessStatus, role, target) => {
+      mocks.organization.mockResolvedValue(organization(accessStatus, role))
+
+      await expect(
+        redirectOf(requireAppAccess({ permission: 'projects.view' }))
+      ).resolves.toBe(target)
+      expect(mocks.resolve).not.toHaveBeenCalled()
+    }
+  )
 })

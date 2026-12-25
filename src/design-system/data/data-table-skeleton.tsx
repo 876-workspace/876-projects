@@ -1,3 +1,5 @@
+import type { ResourceViewsDefinition } from '@876/projects/views'
+
 import { cn } from '@/lib/utils'
 import { Skeleton } from './skeleton'
 
@@ -32,6 +34,24 @@ const CELL_DEFAULT_WIDTH: Record<
 }
 
 const MAX_LOADING_ROWS = 5
+
+/** The columns a list's view shows, with the labels and widths its table uses. */
+function viewSkeletonColumns(
+  resource: ResourceViewsDefinition,
+  columnIds: readonly string[] = resource.columns
+    .filter((column) => column.defaultVisible)
+    .map((column) => column.id)
+): DataTableSkeletonColumn[] {
+  return columnIds.flatMap((id) => {
+    const column = resource.columnsById[id]
+    return column
+      ? {
+          label: column.label,
+          width: column.width === undefined ? undefined : `${column.width}px`,
+        }
+      : []
+  })
+}
 
 function SkeletonCell({ column }: { column: DataTableSkeletonColumn }) {
   const kind = column.cell ?? 'text'
@@ -79,20 +99,34 @@ function SkeletonCell({ column }: { column: DataTableSkeletonColumn }) {
  * <Suspense fallback={<DataTableSkeleton columns={COLUMNS} />}>
  *   <UsersTableData />
  * </Suspense>
+ *
+ * A list that runs on a view passes `resource` and the active `columnIds`
+ * instead of `columns`.
  */
 function DataTableSkeleton({
-  columns,
+  columns: givenColumns,
+  resource,
+  columnIds,
   rows = MAX_LOADING_ROWS,
   card = true,
   className,
-}: {
-  columns: DataTableSkeletonColumn[]
+}: (
+  | { columns: DataTableSkeletonColumn[]; resource?: never; columnIds?: never }
+  | {
+      columns?: never
+      /** A list that runs on a view: its definition names the columns. */
+      resource: ResourceViewsDefinition
+      /** The active columns; the resource's default ones when left out. */
+      columnIds?: readonly string[]
+    }
+) & {
   /** Number of placeholder rows. Capped at 5. */
   rows?: number
   /** Wrap in the card surface, as loaded tables are. */
   card?: boolean
   className?: string
 }) {
+  const columns = givenColumns ?? viewSkeletonColumns(resource, columnIds)
   const loadingRows = Math.min(rows, MAX_LOADING_ROWS)
 
   const table = (

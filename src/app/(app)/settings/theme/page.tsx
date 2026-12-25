@@ -7,12 +7,13 @@ import {
   PageHeader,
   PageTitle,
 } from '@/design-system/layout/page'
-import { Button } from '@/design-system/primitives/button'
+import { PostSubmitButton } from '@/design-system/primitives/post-submit-button'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { readPersonalTheme } from '@/lib/personalization/personal-theme'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export const metadata = { title: 'Color theme' }
 
@@ -42,7 +43,7 @@ export default async function ThemeSettings({
       ) : saved === 'yes' ? (
         <p role="status">Theme saved.</p>
       ) : null}
-      <form
+      <GuardedForm
         action="/api/personal-theme"
         method="post"
         className="grid max-w-lg gap-4"
@@ -83,18 +84,17 @@ export default async function ThemeSettings({
           <Input
             name="accent"
             type="color"
-            defaultValue={theme.mode === 'custom' ? theme.accent : '#255cea'}
+            defaultValue={theme.mode === 'custom' ? theme.accent : '#4f46e5'}
             disabled={!stored?.data}
           />
         </label>
-        <Button
-          type="submit"
+        <PostSubmitButton
           className="justify-self-start"
           disabled={!stored?.data}
         >
           Save theme
-        </Button>
-      </form>
+        </PostSubmitButton>
+      </GuardedForm>
     </section>
   )
 }

@@ -6,7 +6,9 @@ import type { SerializedTeam } from '@876/projects/teams'
 import { request } from '@/lib/client/request'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
+import { RecordSelect } from '@/features/pickers/record-select'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type Association = {
   id: string
@@ -26,6 +28,7 @@ export function ProjectTeamsManager({
   associations: Association[]
   canEdit: boolean
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [teamId, setTeamId] = useState('')
   const [role, setRole] = useState<'lead' | 'contributor'>(
@@ -51,6 +54,7 @@ export function ProjectTeamsManager({
         setError(result.error.message)
         return false
       }
+      unsaved.markClean()
       router.refresh()
       return true
     } catch {
@@ -143,10 +147,11 @@ export function ProjectTeamsManager({
                           Contributor
                         </option>
                       </select>
-                      <Button
+                      <ActionButton
                         type="button"
                         variant="secondary"
-                        disabled={pending || association.role === 'lead'}
+                        busy={pending}
+                        disabled={association.role === 'lead'}
                         onClick={() =>
                           void mutate(
                             `${path}/${encodeURIComponent(association.teamId)}`,
@@ -155,7 +160,7 @@ export function ProjectTeamsManager({
                         }
                       >
                         Remove
-                      </Button>
+                      </ActionButton>
                     </div>
                   ) : null}
                 </li>
@@ -168,6 +173,7 @@ export function ProjectTeamsManager({
           )}
           {canEdit ? (
             <form
+              {...unsaved.formProps}
               className="flex flex-wrap items-end gap-3"
               onSubmit={async (event) => {
                 event.preventDefault()
@@ -185,21 +191,23 @@ export function ProjectTeamsManager({
                 if (await mutate(path, 'POST', { teamId, role })) setTeamId('')
               }}
             >
+              {unsaved.prompt}
               <label className="text-fg text-caption flex min-w-56 flex-col gap-1.5 font-medium">
                 Add a Team
-                <select
-                  className="rounded-control border-line bg-raised text-fg border px-3 py-2"
-                  value={teamId}
-                  onChange={(event) => setTeamId(event.target.value)}
+                <RecordSelect
+                  kind="team"
                   required
-                >
-                  <option value="">Choose a Team</option>
-                  {available.map((team) => (
-                    <option key={team.id} value={team.id}>
-                      {team.name} ({team.key})
-                    </option>
-                  ))}
-                </select>
+                  value={teamId}
+                  onValueChange={(next) => setTeamId(next)}
+                  options={available.map((item) => ({
+                    value: item.id,
+                    name: `${item.name} (${item.key})`,
+                  }))}
+                  placeholder="Choose a Team"
+                  offers={(id) =>
+                    !associations.some((entry) => entry.teamId === id)
+                  }
+                />
               </label>
               <label className="text-fg text-caption flex min-w-40 flex-col gap-1.5 font-medium">
                 Role
@@ -223,9 +231,9 @@ export function ProjectTeamsManager({
                   </option>
                 </select>
               </label>
-              <Button type="submit" disabled={pending || !teamId}>
+              <ActionButton type="submit" busy={pending} disabled={!teamId}>
                 Add Team
-              </Button>
+              </ActionButton>
             </form>
           ) : null}
         </div>

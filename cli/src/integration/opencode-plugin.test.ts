@@ -27,7 +27,11 @@ it('forwards ordered OpenCode root, prompt, model/effort, todos and native child
     plugin.event({ event: { type, properties } })
   await event('session.created', { info: { id: 'root' } })
   await plugin['chat.message'](
-    { sessionID: 'root', model: { modelID: 'model' }, variant: 'high' },
+    {
+      sessionID: 'root',
+      model: { providerID: 'deepseek', modelID: 'deepseek-chat' },
+      variant: 'high',
+    },
     { parts: [{ type: 'text', text: 'First prompt' }] }
   )
   await event('todo.updated', {
@@ -42,7 +46,11 @@ it('forwards ordered OpenCode root, prompt, model/effort, todos and native child
     { event: 'SessionStart', payload: { session_id: 'root' } },
     {
       event: 'SessionStart',
-      payload: { session_id: 'root', model: 'model', reasoning_effort: 'high' },
+      payload: {
+        session_id: 'root',
+        model: 'deepseek/deepseek-chat',
+        reasoning_effort: 'high',
+      },
     },
     {
       event: 'UserPromptSubmit',

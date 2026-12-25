@@ -7,6 +7,18 @@ import {
 } from './identity'
 
 describe('resolvePresenceIdentity', () => {
+  it.each([
+    ['claude-duet', 'Claude Duet', 'harnesses/claude-duet'],
+    ['Claude Duet', 'Claude Duet', 'harnesses/claude-duet'],
+    ['codex-cloud', 'Codex cloud', 'harnesses/codex-cli'],
+    ['grok-bot', 'Grok Bot', 'harnesses/grok-build'],
+    ['Cloud agent', 'Cloud agent', 'icons/cloud'],
+  ])('names %s and gives it its own mark', (harness, name, iconKey) => {
+    expect(resolvePresenceIdentity({ harness })).toMatchObject({
+      harnessName: name,
+      harnessIconKey: iconKey,
+    })
+  })
   it('drops generic model names and unknown marks', () => {
     const id = resolvePresenceIdentity({
       harness: null,

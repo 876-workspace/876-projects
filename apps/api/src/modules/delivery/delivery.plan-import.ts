@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto'
 import {
   checkPlanningFolderWriting,
+  isPlanPhaseName,
   parsePlanningFolder,
   planImportGoal,
+  planImportNewGoalName,
   stripFileHeaderMetadata,
   type ParsedFinding,
   type ParsedReport,
@@ -122,6 +124,48 @@ function extractImportedPlanStatus(
     }
   }
   return 'draft'
+}
+
+function letterPairs(text: string): Set<string> {
+  const plain = text.toLowerCase().replace(/[^a-z0-9]+/g, ' ')
+  return new Set(
+    Array.from({ length: Math.max(plain.length - 1, 0) }, (_, index) =>
+      plain.slice(index, index + 2)
+    )
+  )
+}
+
+/** Dice coefficient of two-letter runs, ignoring case and punctuation. */
+function textCloseness(left: string, right: string): number {
+  const a = letterPairs(left)
+  const b = letterPairs(right)
+  const shared = [...a].filter((pair) => b.has(pair)).length
+  return a.size + b.size === 0 ? 0 : (2 * shared) / (a.size + b.size)
+}
+
+function goalNotFound(
+  value: string,
+  goals: readonly { key: string; name: string }[]
+) {
+  const closestGoals = goals
+    .map(({ key, name }) => ({
+      key,
+      name,
+      closeness: Math.max(
+        textCloseness(value, key),
+        textCloseness(value, name)
+      ),
+    }))
+    .sort((a, b) => b.closeness - a.closeness)
+    .slice(0, 3)
+    .map(({ key, name }) => ({ key, name }))
+  const listed = closestGoals.length
+    ? `Closest Goals: ${closestGoals.map(({ key, name }) => `${key} (${name})`).join(', ')}.`
+    : 'This Project has no Goals.'
+  return getError('projects/goal-not-found', {
+    message: `Goal "${value}" was not found in this Project. ${listed} To create a Goal, pass a plain-language name.`,
+    details: { value, closestGoals },
+  })
 }
 
 function goalKeyFromName(name: string): string {
@@ -469,6 +513,23 @@ export async function mirrorPlanPhasesToRunSteps(
     if (existingStep) {
       stepsByNumber.set(phase.number, existingStep.id)
       stepsByPhaseId.set(phase.id, existingStep.id)
+      // A step mirrored from a title that was never a name takes the new one.
+      if (
+        !options.dryRun &&
+        existingStep.title !== undefined &&
+        !isPlanPhaseName(existingStep.title) &&
+        isPlanPhaseName(phase.title)
+      ) {
+        const renamed = await writePlanningFile(
+          phase.path ?? 'plan.md',
+          'step-update',
+          () =>
+            planService.updateStep(organizationId, existingStep.id, {
+              title: phase.title,
+            })
+        )
+        if (renamed.error) return { data: null, error: renamed.error }
+      }
     } else if (options.dryRun) {
       createdSteps.push({
         phaseId: phase.id,
@@ -508,6 +569,50 @@ export async function mirrorPlanPhasesToRunSteps(
     data: { stepsByNumber, stepsByPhaseId, createdSteps },
     error: null,
   }
+}
+
+/**
+ * The Issues of the plan's Project named in the phase table, by phase number.
+ * A key that names no such Issue is a problem line, not a failure.
+ */
+async function resolvePhaseIssues(
+  organizationId: string,
+  projectId: string,
+  keysByPhase: Record<number, string[]>,
+  problems: { path: string; message: string }[]
+): Promise<ServiceResult<Map<number, string[]>>> {
+  const found = new Map<string, string | null>()
+  const byPhase = new Map<number, string[]>()
+  for (const [number, keys] of Object.entries(keysByPhase)) {
+    const ids: string[] = []
+    for (const key of keys) {
+      if (!found.has(key)) {
+        const resolved = await issuesService.retrieve(organizationId, key)
+        if (
+          resolved.error &&
+          resolved.error.code !== 'projects/issue-not-found'
+        )
+          return { data: null, error: resolved.error }
+        const issue =
+          resolved.data?.projectId === projectId ? resolved.data : null
+        found.set(key, issue?.id ?? null)
+        if (!issue)
+          // TODO(guidance): a phase table names an Issue the plan cannot link.
+          problems.push({
+            path: 'plan.md',
+            message: `Issue ${key}: ${
+              resolved.error
+                ? resolved.error.message
+                : 'The Issue belongs to another Project.'
+            }`,
+          })
+      }
+      const id = found.get(key)
+      if (id) ids.push(id)
+    }
+    if (ids.length) byPhase.set(Number(number), ids)
+  }
+  return { data: byPhase, error: null }
 }
 
 export async function importPlanningFolder(
@@ -610,12 +715,15 @@ export async function importPlanningFolder(
 
   let handedOverFrom: Awaited<ReturnType<typeof repository.retrieveRun>> = null
   let planLocked = false
+  // A Run that still pins the Plan outranks the one the folder first created:
+  // an earlier handover unpinned that one.
   const lockedRun =
-    [existingRunBySourceRef, existingRunByPlan].find(
-      (run) => run?.status === 'completed'
-    ) ??
+    (existingRunByPlan?.status === 'completed' ? existingRunByPlan : null) ??
     (existingPlan
       ? await repository.findCompletedRunForPlan(tenantId, existingPlan.id)
+      : null) ??
+    (existingRunBySourceRef?.status === 'completed'
+      ? existingRunBySourceRef
       : null)
   if (existingPlan?.status === 'completed' || lockedRun) {
     // A Run that only planned hands its Plan on to the next Run on the same
@@ -800,8 +908,14 @@ export async function importPlanningFolder(
       null
 
     goalId = matchedGoal?.id ?? null
-    if (!matchedGoal)
-      newGoalName = (goalSpec.name ?? goalSpec.key)!.trim().slice(0, 100)
+    if (!matchedGoal) {
+      newGoalName = planImportNewGoalName(goalSpec)
+      if (newGoalName === null)
+        return {
+          data: null,
+          error: goalNotFound((goalSpec.key ?? goalSpec.name)!, projectGoals),
+        }
+    }
   }
 
   const writingFindings = checkPlanningFolderWriting(parsed, {
@@ -845,6 +959,11 @@ export async function importPlanningFolder(
     title: planFile.title,
     body: stripFileHeaderMetadata(planFile.body),
   }
+
+  // The planning Run delivered nothing: unpin the Plan so the next Run adopts
+  // it. This comes before every write, which a pinning completed Run refuses.
+  if (handedOverFrom && !input.dryRun && existingPlan)
+    await repository.releasePlanFromCompletedRuns(tenantId, existingPlan.id)
 
   let planId: string | null = null
   let planRevisionId: string | null = null
@@ -1168,10 +1287,6 @@ export async function importPlanningFolder(
   })
 
   let runId: string | null = null
-  if (handedOverFrom && !input.dryRun && planId) {
-    // The planning Run delivered nothing: unpin the Plan so the next Run adopts it.
-    await repository.releasePlanFromCompletedRuns(tenantId, planId)
-  }
   if (existingRun) {
     runId = existingRun.id
     // Active Runs follow the latest imported revision of their pinned Plan via
@@ -1383,7 +1498,12 @@ export async function importPlanningFolder(
   )
   const phasesByNumber = new Map<number, string>()
   const phaseMetaByNumber = new Map<number, { id: string; title: string }>()
-  let existingPhases: Array<{ id: string; number: number; title?: string }> = []
+  let existingPhases: Array<{
+    id: string
+    number: number
+    title?: string
+    issueIds?: string[]
+  }> = []
   if (planId) {
     const listPhasesRes = await planPhasesService.listPhases(
       organizationId,
@@ -1393,6 +1513,14 @@ export async function importPlanningFolder(
     if (listPhasesRes.error) return { data: null, error: listPhasesRes.error }
     existingPhases = listPhasesRes.data
   }
+
+  const phaseIssues = await resolvePhaseIssues(
+    organizationId,
+    projectId,
+    planFile.phaseIssueKeys ?? {},
+    problems
+  )
+  if (phaseIssues.error !== null) return phaseIssues
 
   for (const pb of phaseBriefs) {
     const sharedPhaseId = phasesByNumber.get(pb.number)
@@ -1409,17 +1537,49 @@ export async function importPlanningFolder(
         .replace(/^(?:Phase\s+\d+[:\s—–-]*|\d+[\s—–-]+)\s*/i, '')
         .trim() ||
       pb.title
+    const issueIds = phaseIssues.data.get(pb.number) ?? []
     const existingPhase = existingPhases.find((p) => p.number === pb.number)
     if (existingPhase) {
+      const rename =
+        existingPhase.title !== undefined &&
+        !isPlanPhaseName(existingPhase.title) &&
+        existingPhase.title !== phaseTitle
+      const missing = issueIds.filter(
+        (id) => !existingPhase.issueIds?.includes(id)
+      )
+      if (!input.dryRun && planId && rename) {
+        const renamed = await writePlanningFile(pb.path, 'phase-update', () =>
+          planPhasesService.updatePhase(
+            organizationId,
+            projectId,
+            planId,
+            existingPhase.id,
+            { title: phaseTitle }
+          )
+        )
+        if (renamed.error) return { data: null, error: renamed.error }
+      }
+      if (!input.dryRun && planId && missing.length) {
+        const linked = await writePlanningFile(pb.path, 'phase-issues', () =>
+          planPhasesService.addPhaseIssues(
+            organizationId,
+            projectId,
+            planId,
+            existingPhase.id,
+            missing
+          )
+        )
+        if (linked.error) return { data: null, error: linked.error }
+      }
       phasesByNumber.set(pb.number, existingPhase.id)
       phaseMetaByNumber.set(pb.number, {
         id: existingPhase.id,
-        title: existingPhase.title ?? phaseTitle,
+        title: rename ? phaseTitle : (existingPhase.title ?? phaseTitle),
       })
       items.push({
         path: pb.path,
         kind: 'phase',
-        action: 'unchanged',
+        action: rename || missing.length ? 'updated' : 'unchanged',
         id: existingPhase.id,
       })
     } else {
@@ -1438,6 +1598,7 @@ export async function importPlanningFolder(
             planPhasesService.createPhase(organizationId, projectId, planId, {
               number: pb.number,
               title: phaseTitle,
+              ...(issueIds.length ? { issueIds } : {}),
             })
         )
         if (createPhaseRes.error) {

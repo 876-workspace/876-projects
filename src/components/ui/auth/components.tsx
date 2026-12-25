@@ -18,8 +18,10 @@ import {
 } from 'react'
 import { ArrowLeft, Eye, EyeOff, Lock } from '../icons.js'
 import { REGEXP_ONLY_DIGITS } from 'input-otp'
+import { Button as ButtonPrimitive } from '@base-ui/react/button'
 
 import { Logo } from '../components/logo.js'
+import { Spinner } from '../components/spinner.js'
 import {
   InputGroup,
   InputGroupAddon,
@@ -619,17 +621,22 @@ export function SubmitButton({
   ].join(' ')
 
   return (
-    <button
+    <ButtonPrimitive
       type="submit"
+      // Disabled to Base UI but still focusable while busy, so it ignores
+      // clicks without fading or dropping focus.
       disabled={busy || disabled}
+      focusableWhenDisabled={busy}
       aria-busy={busy || undefined}
-      className={buttonClassName}
+      className={`${buttonClassName} relative`}
     >
-      {busy ? (
-        <span aria-hidden="true" className="auth-spinner auth-spinner-sm" />
-      ) : null}
-      {children}
-    </button>
+      <span
+        className={`inline-flex items-center justify-center gap-2 ${busy ? 'opacity-0' : ''}`}
+      >
+        {children}
+      </span>
+      {busy ? <Spinner decorative className="absolute inset-0 m-auto" /> : null}
+    </ButtonPrimitive>
   )
 }
 

@@ -14,6 +14,8 @@ type PagesState<Row> = {
   error: PageError | null
   loadingMore: boolean
   loadMoreError: PageError | null
+  /** When the shown rows were last loaded; null for server-seeded rows. */
+  fetchedAt: number | null
 }
 
 type PageLoader<T> = (
@@ -30,6 +32,7 @@ function firstPageState<Row>(key: string): PagesState<Row> {
     error: null,
     loadingMore: false,
     loadMoreError: null,
+    fetchedAt: null,
   }
 }
 
@@ -133,8 +136,25 @@ export function usePhoneListPages<T, Row extends { id: string }>({
     const controller = new AbortController()
     const running = inFlight.current
     running.add(controller)
-    const { load: loadPage, toRow: mapRow } = latest.current
-    void loadUnlessAborted(loadPage, undefined, controller).then((result) => {
+    const { load: loadPage, toRow: mapRow, state: current } = latest.current
+    // Read again as far as the rows already shown, so the list keeps its place.
+    const target = current.key === resetKey ? current.rows.length : 0
+    async function readRows() {
+      const shown: T[] = []
+      for (;;) {
+        const last = shown.at(-1)
+        const page = await loadUnlessAborted(
+          loadPage,
+          last ? mapRow(last).id : undefined,
+          controller
+        )
+        if (!page || page.error) return page
+        shown.push(...page.data.data)
+        if (!page.data.has_more || shown.length >= target || !page.data.data[0])
+          return { ...page, data: { ...page.data, data: shown } }
+      }
+    }
+    void readRows().then((result) => {
       running.delete(controller)
       if (!result) return
       setState((previous) => {
@@ -147,6 +167,7 @@ export function usePhoneListPages<T, Row extends { id: string }>({
           error: null,
           rows: appendUnique([], result.data.data.map(mapRow)),
           hasMore: result.data.has_more,
+          fetchedAt: Date.now(),
         }
       })
     })
@@ -199,8 +220,21 @@ export function usePhoneListPages<T, Row extends { id: string }>({
     setAttempt((value) => value + 1)
   }, [])
 
+  /**
+   * Reads the shown rows again in the background and keeps them until it
+   * answers; a failure leaves them in place with `error` set, so the list
+   * can say it is showing previous information (D19, D52).
+   */
+  const refresh = React.useCallback(() => {
+    seededKey.current = null
+    setState((previous) => ({ ...previous, error: null }))
+    setAttempt((value) => value + 1)
+  }, [])
+
   return {
     rows: state.rows,
+    fetchedAt: state.fetchedAt,
+    refresh,
     pending: state.pending,
     error: state.error,
     hasMore: state.hasMore,

@@ -10,6 +10,7 @@ import type {
   LayoutRule,
   LayoutSection,
 } from '@/features/layouts/types'
+import { useAnnounceEdit } from '@/design-system/adaptive/form/use-announce-edit'
 import { Button } from '@/design-system/primitives/button'
 import { Label } from '@/design-system/forms/label'
 import { Input } from '@/design-system/forms/input'
@@ -144,6 +145,7 @@ export function ProjectsLayoutEditor({
   }))
 
   const definition = JSON.stringify({ sections, rules: rules.map(draftToRule) })
+  const definitionRef = useAnnounceEdit(definition)
 
   function updateSection(
     sectionKey: string,
@@ -357,7 +359,13 @@ export function ProjectsLayoutEditor({
 
   return (
     <div data-slot="layout-editor" className="flex flex-col gap-6">
-      <input type="hidden" name="definition" value={definition} readOnly />
+      <input
+        ref={definitionRef}
+        type="hidden"
+        name="definition"
+        value={definition}
+        readOnly
+      />
 
       <section
         aria-labelledby="layout-editor-sections"

@@ -1,6 +1,6 @@
 'use client'
 
-import { Input } from '@/design-system/forms/input'
+import { InlineSearchInput } from '@/design-system/forms/inline-search-input'
 import { Button } from '@/design-system/primitives/button'
 
 export function SettingsSearch({
@@ -17,19 +17,25 @@ export function SettingsSearch({
   return (
     <div role="search" aria-label="Settings directory" className={className}>
       <div className="flex items-center gap-2">
-        <Input
+        <InlineSearchInput
           type="search"
-          aria-label="Search settings"
+          ariaLabel="Search settings"
           placeholder="Search settings"
           value={query}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={onChange}
+          onEscape={() => onChange('')}
+          slashShortcut
         />
         {query ? (
-          <Button type="button" variant="ghost" onClick={() => onChange('')}>Clear</Button>
+          <Button type="button" variant="ghost" onClick={() => onChange('')}>
+            Clear
+          </Button>
         ) : null}
       </div>
       <div className="sr-only" role="status">
-        {query.trim() ? `${resultCount} setting${resultCount === 1 ? '' : 's'} found` : ''}
+        {query.trim()
+          ? `${resultCount} setting${resultCount === 1 ? '' : 's'} found`
+          : ''}
       </div>
     </div>
   )

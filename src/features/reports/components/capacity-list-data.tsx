@@ -12,7 +12,6 @@ export async function CapacityListData({ orgId }: { orgId: string }) {
     loadMemberLabels(orgId),
   ])
 
-  const error = capacityResult.error ?? members.error
   const rows: CapacityRow[] = (capacityResult.data?.data ?? []).map(
     (capacity) => ({
       id: capacity.id,
@@ -23,18 +22,19 @@ export async function CapacityListData({ orgId }: { orgId: string }) {
     })
   )
 
+  // A directory that could not be read still leaves the rows, without names.
   return (
     <div className="flex flex-col gap-4">
-      {error ? (
+      {members.error ? (
         <Callout
           tone="negative"
           role="alert"
           label="Some capacity data could not be loaded"
         >
-          {error.message}
+          {members.error.message}
         </Callout>
       ) : null}
-      <CapacityTable rows={rows} />
+      <CapacityTable rows={rows} error={capacityResult.error} />
     </div>
   )
 }

@@ -6,6 +6,8 @@ import { richDocToPlainText } from '@876/projects/richdoc'
 import type { PlanFeedback } from '@876/projects/contracts'
 import { planFeedbackClient } from '@/lib/client/plan-feedback'
 import { Button } from '@/design-system/primitives/button'
+import { Spinner } from '@/components/ui/components/spinner'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export type PlanFeedbackPanelProps = {
   projectId: string
@@ -58,6 +60,7 @@ export function PlanFeedbackPanel({
   planTitle,
   revisionNumber,
 }: PlanFeedbackPanelProps) {
+  const unsaved = useUnsavedChanges()
   const [feedback, setFeedback] = useState<PlanFeedback[]>([])
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState<string | null>(null)
@@ -215,6 +218,7 @@ export function PlanFeedbackPanel({
     if (res.error) {
       setSubmitError(res.error.message)
     } else if (res.data) {
+      unsaved.markClean()
       setFeedback((prev) => [...prev, res.data!])
       setCommentBody('')
       window.dispatchEvent(
@@ -305,7 +309,9 @@ export function PlanFeedbackPanel({
       ) : null}
 
       {loading && feedback.length === 0 ? (
-        <p className="text-fg-muted text-small">Loading feedback…</p>
+        <p className="text-fg-muted text-small">
+          <Spinner aria-label="Loading feedback" />
+        </p>
       ) : sortedFeedback.length === 0 ? (
         <p className="text-fg-muted text-small">
           No feedback yet for this revision.
@@ -366,9 +372,11 @@ export function PlanFeedbackPanel({
 
       {/* Add comment form */}
       <form
+        {...unsaved.formProps}
         onSubmit={(e) => void handleAddComment(e)}
         className="flex flex-col gap-2 pt-2"
       >
+        {unsaved.prompt}
         <label
           htmlFor="feedback-block-select"
           className="text-fg-muted text-caption font-medium"
@@ -414,9 +422,10 @@ export function PlanFeedbackPanel({
         <Button
           type="submit"
           size="sm"
-          disabled={submitting || !commentBody.trim() || !activeBlockId}
+          loading={submitting}
+          disabled={!commentBody.trim() || !activeBlockId}
         >
-          {submitting ? 'Submitting…' : 'Submit'}
+          Submit
         </Button>
       </form>
 

@@ -1,3 +1,4 @@
+import type { ActivityFilter } from '@876/projects/activity-kinds'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 
@@ -137,8 +138,15 @@ export async function retrieveDeliveryEvent(
 export async function listEventsByRun(
   tenantId: string,
   runId: string,
-  query: { limit: number; startingAfter?: string }
+  query: {
+    limit: number
+    startingAfter?: string
+    kind?: ActivityFilter
+    actor?: string
+  }
 ): Promise<DeliveryEventRow[]> {
+  // A Run has no comments of its own.
+  if (query.kind === 'comments') return []
   let cursor: { occurredAt: bigint; id: string } | null = null
   if (query.startingAfter) {
     const anchor = await prisma.deliveryEvent.findFirst({
@@ -151,14 +159,32 @@ export async function listEventsByRun(
     where: {
       tenantId,
       runId,
-      ...(cursor
-        ? {
-            OR: [
-              { occurredAt: { lt: cursor.occurredAt } },
-              { occurredAt: cursor.occurredAt, id: { lt: cursor.id } },
-            ],
-          }
-        : {}),
+      AND: [
+        cursor
+          ? {
+              OR: [
+                { occurredAt: { lt: cursor.occurredAt } },
+                { occurredAt: cursor.occurredAt, id: { lt: cursor.id } },
+              ],
+            }
+          : {},
+        query.kind === 'agents'
+          ? {
+              OR: [
+                { actorType: 'execution' },
+                { actorExecutionId: { not: null } },
+              ],
+            }
+          : {},
+        query.actor
+          ? {
+              OR: [
+                { actorUserId: query.actor },
+                { actorExecutionId: query.actor },
+              ],
+            }
+          : {},
+      ],
     },
     orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
     take: query.limit + 1,

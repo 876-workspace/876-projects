@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
 import { Pin } from '@/components/ui/icons'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { cn } from '@/lib/utils'
 import { reportRequest } from './request'
 
@@ -43,17 +43,17 @@ export function PinToggle({
           {error}
         </span>
       ) : null}
-      <Button
+      <ActionButton
         variant="ghost"
         size="icon-sm"
         aria-label={`Pin ${name}`}
         aria-pressed={pinned}
         title={pinned ? 'Unpin' : 'Pin'}
-        disabled={busy}
+        busy={busy}
         onClick={toggle}
       >
         <Pin className={cn('size-4', pinned ? 'text-fg' : 'text-fg-faint')} />
-      </Button>
+      </ActionButton>
     </span>
   )
 }

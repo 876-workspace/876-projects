@@ -213,6 +213,13 @@ export const executionConfigurationSchema = z.strictObject({
     routeKey: z.string().trim().min(1).max(AI_ROUTE_KEY_MAX).nullable(),
   }),
   options: z.array(aiExecutionOptionSchema).max(50),
+  /** The agent type resolved when the delegation was created, kept as it was then. */
+  agentType: z
+    .strictObject({
+      key: z.string().trim().min(1).max(40),
+      name: z.string().trim().min(1).max(40),
+    })
+    .optional(),
 })
 export type ExecutionConfiguration = z.infer<
   typeof executionConfigurationSchema
