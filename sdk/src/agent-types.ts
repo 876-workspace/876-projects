@@ -164,7 +164,7 @@ export const SHARED_AGENT_LINES = {
   todoWithSession:
     'Only if the native tools are unavailable, send the whole list as tasks in projects_session update with one in_progress item.',
   check:
-    'Before reporting implementation work in a pnpm workspace, run eight76 check --changed from your worktree as your main check, plus any checks required by the Brief. Report the exact commands and observed results.',
+    'Before reporting implementation work in a pnpm workspace, run the checks the Brief and its rules name, and only those. If they name none, run eight76 check --changed from your worktree. Report the exact commands and observed results.',
   report:
     'Before you stop for any reason, call the execution.report workflow (status final, or partial naming the blocker), then projects_session end.',
   refusal:
