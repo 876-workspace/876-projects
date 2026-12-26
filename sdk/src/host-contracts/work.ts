@@ -24,6 +24,13 @@ export const calendarProjectionSchema = z.object({
   description: z.union([z.null(), z.string()]),
   timeZone: z.string(),
   visibility: z.union([z.literal('PRIVATE'), z.literal('ORGANIZATION')]),
+  kind: z.enum(['personal', 'organization']).optional(),
+  isDefault: z.boolean().optional(),
+  access: z.enum(['OWNER', 'EDITOR', 'VIEWER']).optional(),
+  subscriptionId: z.string().nullable().optional(),
+  color: z.string().nullable().optional(),
+  isVisible: z.boolean().nullable().optional(),
+  defaultReminderMinutes: z.array(z.number().int()).nullable().optional(),
   isPrimary: z.boolean(),
   createdBy: z.string(),
   createdAt: z.number(),
@@ -49,11 +56,11 @@ export const eventsListFilterContext1ProjectionSchema = z.object({
 })
 
 /**
- * Who an event call is for. Work refuses a call that names neither a person nor
+ * Who an event or record reminder call is for. Work refuses a call that names neither a person nor
  * a record, so every event and participant method takes one of these.
  */
 export const workRecordCallerSchema = z.object({
-  /** The record the event belongs to. */
+  /** The record that owns the item. */
   context: eventsListFilterContext1ProjectionSchema,
 })
 export type WorkRecordCaller = z.output<typeof workRecordCallerSchema>
@@ -132,6 +139,7 @@ export const eventsListDataDataItemProjectionSchema = z.object({
   endDate: z.union([z.null(), z.string()]),
   recurrenceRuleId: z.union([z.null(), z.string()]),
   recurrenceId: z.union([z.null(), z.string()]),
+  seriesId: z.string().nullable().optional(),
   participants: z.array(eventsListDataDataItemParticipantsItemProjectionSchema),
   createdBy: z.string(),
   createdAt: z.number(),
@@ -483,7 +491,21 @@ export const eventParticipantsDeleteArgsSchema = z.tuple([
 export const eventParticipantsDeleteDataSchema =
   eventParticipantsDeleteDataProjectionSchema
 
+/**
+ * Who a read of one reminder is for: the record it is on, or the person it is
+ * for, which is all a caller knows before it has read the reminder. A change
+ * takes a `WorkActingCaller`, since Work lets only the record's app make it.
+ */
+const reminderReaderSchema = z.union([
+  workActingCallerSchema,
+  workRecordCallerSchema,
+  workActingCallerSchema.pick({ actingUserId: true }),
+])
+
 export const workReminderListFilterProjectionSchema = z.object({
+  actingUserId: z.string().optional(),
+  callerService: z.literal('projects').optional(),
+  callerResources: z.array(z.string()).optional(),
   context: z
     .union([z.undefined(), eventsListFilterContext1ProjectionSchema])
     .optional(),
@@ -510,7 +532,6 @@ export const remindersListDataDataItemProjectionSchema = z.object({
   title: z.string(),
   note: z.union([z.null(), z.string()]),
   remindAt: z.union([z.null(), z.number()]),
-  offsetMinutesBeforeDue: z.union([z.null(), z.number()]),
   channel: z.string(),
   timeZone: z.union([z.null(), z.string()]),
   recurrenceRuleId: z.union([z.null(), z.string()]),
@@ -546,7 +567,11 @@ export const remindersListArgsSchema = z.tuple([
 
 export const remindersListDataSchema = remindersListDataProjectionSchema
 
-export const remindersRetrieveArgsSchema = z.tuple([z.string(), z.string()])
+export const remindersRetrieveArgsSchema = z.tuple([
+  z.string(),
+  z.string(),
+  reminderReaderSchema,
+])
 
 export const remindersRetrieveDataSchema =
   remindersListDataDataItemProjectionSchema
@@ -559,10 +584,7 @@ export const remindersCreateInputProjectionSchema = z.object({
     .union([z.undefined(), z.null(), eventsListFilterContext1ProjectionSchema])
     .optional(),
   note: z.union([z.undefined(), z.null(), z.string()]).optional(),
-  remindAt: z.union([z.undefined(), z.null(), z.number()]).optional(),
-  offsetMinutesBeforeDue: z
-    .union([z.undefined(), z.null(), z.number()])
-    .optional(),
+  remindAt: z.number(),
   channel: z.union([z.undefined(), z.string()]).optional(),
   timeZone: z.union([z.undefined(), z.null(), z.string()]).optional(),
   recurrenceRuleId: z.union([z.undefined(), z.null(), z.string()]).optional(),
@@ -580,6 +602,7 @@ export const remindersCreateInputProjectionSchema = z.object({
 export const remindersCreateArgsSchema = z.tuple([
   z.string(),
   remindersCreateInputProjectionSchema,
+  workActingCallerSchema,
 ])
 
 export const remindersCreateDataSchema =
@@ -591,10 +614,7 @@ export const remindersUpdateInputProjectionSchema = z.object({
     .optional(),
   title: z.union([z.undefined(), z.string()]).optional(),
   note: z.union([z.undefined(), z.null(), z.string()]).optional(),
-  remindAt: z.union([z.undefined(), z.null(), z.number()]).optional(),
-  offsetMinutesBeforeDue: z
-    .union([z.undefined(), z.null(), z.number()])
-    .optional(),
+  remindAt: z.number().optional(),
   channel: z.union([z.undefined(), z.string()]).optional(),
   timeZone: z.union([z.undefined(), z.null(), z.string()]).optional(),
   recurrenceRuleId: z.union([z.undefined(), z.null(), z.string()]).optional(),
@@ -614,6 +634,7 @@ export const remindersUpdateArgsSchema = z.tuple([
   z.string(),
   z.string(),
   remindersUpdateInputProjectionSchema,
+  workActingCallerSchema,
 ])
 
 export const remindersUpdateDataSchema =
@@ -629,6 +650,7 @@ export const remindersDeleteArgsSchema = z.tuple([
   z.string(),
   z.string(),
   z.string(),
+  workActingCallerSchema,
 ])
 
 export const remindersDeleteDataSchema = remindersDeleteDataProjectionSchema
@@ -636,6 +658,7 @@ export const remindersDeleteDataSchema = remindersDeleteDataProjectionSchema
 export const remindersRecurrenceRetrieveArgsSchema = z.tuple([
   z.string(),
   z.string(),
+  reminderReaderSchema,
 ])
 
 export const remindersRecurrenceRetrieveDataSchema = z.union([
@@ -647,6 +670,7 @@ export const remindersRecurrenceSetArgsSchema = z.tuple([
   z.string(),
   z.string(),
   eventsRecurrenceSetInputProjectionSchema,
+  workActingCallerSchema,
 ])
 
 export const remindersRecurrenceSetDataSchema =
@@ -655,6 +679,7 @@ export const remindersRecurrenceSetDataSchema =
 export const remindersRecurrenceClearArgsSchema = z.tuple([
   z.string(),
   z.string(),
+  workActingCallerSchema,
 ])
 
 export const remindersRecurrenceClearDataSchema =

@@ -270,6 +270,15 @@ vi.mock('../../labels/labels.repository.js', () => labelsRepo)
 vi.mock('../../comments/comments.repository.js', () => commentsRepo)
 vi.mock('../../projects/gantt.repository.js', () => ganttRepo)
 vi.mock('../../projects/baselines.repository.js', () => baselinesRepo)
+const offsets = vi.hoisted(() => ({
+  readOffsets: vi.fn(),
+  saveOffset: vi.fn(),
+  forgetOffset: vi.fn(),
+  pendingOffsets: vi.fn(),
+  finishOffset: vi.fn(),
+  targetExists: vi.fn(),
+}))
+vi.mock('../reminder-offset.repository.js', () => offsets)
 vi.mock('../calendar.repository.js', () => calendarRepo)
 vi.mock('../calendar.my-work.repository.js', () => myWorkRepo)
 vi.mock('../../layouts/layouts.repository.js', () => layoutsRepo)
@@ -406,7 +415,6 @@ function reminderRow(overrides: Record<string, unknown> = {}) {
     title: 'Issue reminder',
     note: null,
     remindAt: 1788000000,
-    offsetMinutesBeforeDue: null,
     channel: 'in-app',
     timeZone: null,
     recurrenceRuleId: null,
@@ -681,6 +689,7 @@ beforeEach(() => {
     data: { object: 'event_participant', id: 'prjeva_1', deleted: true },
     error: null,
   })
+  offsets.readOffsets.mockResolvedValue(new Map())
   workReminders.list.mockResolvedValue(workListEnvelope([]))
   workReminders.retrieve.mockResolvedValue({
     data: reminderRow(),
@@ -1345,13 +1354,15 @@ describe('reminders', () => {
     expect(response.status).toBe(200)
     expect(workReminders.list).toHaveBeenCalledTimes(1)
     expect(workReminders.list).toHaveBeenCalledWith('org_cal_1', {
+      actingUserId: 'usr_1',
       userId: 'usr_1',
       limit: 100,
     })
     expect(workReminders.recurrenceRetrieve).toHaveBeenCalledTimes(1)
     expect(workReminders.recurrenceRetrieve).toHaveBeenCalledWith(
       'org_cal_1',
-      'prjrem_1'
+      'prjrem_1',
+      { context: reminderRow().context, actingUserId: 'usr_1' }
     )
     expect(response.body.data.data).toHaveLength(1)
     expect(response.body.data.data[0]).toEqual({
@@ -1403,6 +1414,7 @@ describe('reminders', () => {
     expect(response.body.data.data).toEqual([])
     expect(workReminders.list).toHaveBeenCalledTimes(1)
     expect(workReminders.list).toHaveBeenCalledWith('org_cal_1', {
+      actingUserId: 'usr_2',
       userId: 'usr_2',
       limit: 100,
     })
@@ -1425,21 +1437,33 @@ describe('reminders', () => {
     )
     expect(response.status).toBe(201)
     expect(workReminders.create).toHaveBeenCalledTimes(1)
-    expect(workReminders.create).toHaveBeenCalledWith('org_cal_1', {
-      context: { service: 'projects', resource: 'issue', id: 'iss_cal_a' },
-      title: 'Issue reminder',
-      remindAt: 1788000000,
-      offsetMinutesBeforeDue: null,
-      channel: 'in-app',
-      userId: 'usr_1',
-      createdBy: 'usr_1',
-    })
+    const context = {
+      service: 'projects',
+      resource: 'issue',
+      id: 'iss_cal_a',
+    }
+    expect(workReminders.create).toHaveBeenCalledWith(
+      'org_cal_1',
+      {
+        context,
+        title: 'Issue reminder',
+        remindAt: 1788000000,
+        channel: 'in-app',
+        userId: 'usr_1',
+        createdBy: 'usr_1',
+      },
+      // Work refuses a create that names no record.
+      { context, actingUserId: 'usr_1' }
+    )
     expect(response.body.data.object).toBe('projects.reminder')
     expect(response.body.data.issueId).toBe('iss_cal_a')
     expect(response.body.data.channel).toBe('in-app')
   })
 
-  it('round-trips an offset reminder with a null remindAt', async () => {
+  it('keeps the offset in Projects and sends the exact time to Work', async () => {
+    calendarRepo.retrieveGoalTargetDate.mockResolvedValue({
+      targetDate: 2100000000n,
+    })
     const response = await requestJson(
       'POST',
       '/v1/organizations/org_cal_1/reminders',
@@ -1454,9 +1478,9 @@ describe('reminders', () => {
       'org_cal_1',
       expect.objectContaining({
         context: { service: 'projects', resource: 'goal', id: 'ms_1' },
-        remindAt: null,
-        offsetMinutesBeforeDue: 60,
-      })
+        remindAt: 2099996400,
+      }),
+      expect.objectContaining({ actingUserId: 'usr_1' })
     )
     expect(response.body.data.remindAt).toBeNull()
     expect(response.body.data.offsetMinutesBeforeDue).toBe(60)
@@ -1482,7 +1506,8 @@ describe('reminders', () => {
     expect(workReminders.recurrenceSet).toHaveBeenCalledWith(
       'org_cal_1',
       'prjrem_1',
-      { frequency: 'DAILY', interval: 1, timeZone: 'UTC' }
+      { frequency: 'DAILY', interval: 1, timeZone: 'UTC' },
+      expect.objectContaining({ actingUserId: 'usr_1' })
     )
     expect(response.body.data.recurrence).toEqual({
       freq: 'daily',
@@ -1491,6 +1516,30 @@ describe('reminders', () => {
       until: null,
       count: null,
     })
+  })
+
+  it('keeps no one-time reminder when Work refuses the repeat', async () => {
+    workReminders.recurrenceSet.mockResolvedValue({
+      data: null,
+      error: { code: 'work/session-forbidden', message: 'Refused.' },
+    })
+    const response = await requestJson(
+      'POST',
+      '/v1/organizations/org_cal_1/reminders',
+      {
+        issueId: 'iss_cal_a',
+        remindAt: 1788000000,
+        recurrence: { freq: 'daily', interval: 1 },
+        createdBy: 'usr_1',
+      }
+    )
+    expect(response.body.data).toBeNull()
+    expect(workReminders.delete).toHaveBeenCalledWith(
+      'org_cal_1',
+      'prjrem_1',
+      'usr_1',
+      { context: reminderRow().context, actingUserId: 'usr_1' }
+    )
   })
 
   it('maps a Work failure to a Projects error value instead of throwing', async () => {
@@ -1538,24 +1587,39 @@ describe('reminders', () => {
     )
     expect(response.status).toBe(200)
     expect(workReminders.update).toHaveBeenCalledTimes(1)
-    expect(workReminders.update).toHaveBeenCalledWith('org_cal_1', 'prjrem_1', {
-      remindAt: 1788100000,
-    })
+    expect(workReminders.update).toHaveBeenCalledWith(
+      'org_cal_1',
+      'prjrem_1',
+      {
+        remindAt: 1788100000,
+      },
+      expect.objectContaining({ actingUserId: 'usr_1' })
+    )
     expect(response.body.data.remindAt).toBe(1788100000)
   })
 
-  it('maps target and active changes onto Work context and status', async () => {
-    const response = await requestJson(
+  it('changes status on the same record and refuses a move to another', async () => {
+    const moved = await requestJson(
       'PATCH',
       '/v1/organizations/org_cal_1/reminders/prjrem_1?userId=usr_1',
       { goalId: 'ms_9', active: false }
     )
-    expect(response.status).toBe(200)
-    expect(workReminders.update).toHaveBeenCalledTimes(1)
-    expect(workReminders.update).toHaveBeenCalledWith('org_cal_1', 'prjrem_1', {
-      context: { service: 'projects', resource: 'goal', id: 'ms_9' },
-      status: 'CANCELLED',
-    })
+    expect(moved.status).toBe(400)
+    expect(moved.body.error.message).toMatch(/cannot be moved/i)
+    expect(workReminders.update).not.toHaveBeenCalled()
+
+    const same = await requestJson(
+      'PATCH',
+      '/v1/organizations/org_cal_1/reminders/prjrem_1?userId=usr_1',
+      { issueId: 'iss_cal_a', active: false }
+    )
+    expect(same.status).toBe(200)
+    expect(workReminders.update).toHaveBeenCalledWith(
+      'org_cal_1',
+      'prjrem_1',
+      { status: 'CANCELLED' },
+      { context: reminderRow().context, actingUserId: 'usr_1' }
+    )
   })
 
   it('forbids edits from anyone but the creator', async () => {
@@ -1585,6 +1649,12 @@ describe('reminders', () => {
     expect(response.status).toBe(404)
     expect(response.body.error.code).toBe('projects/reminder-not-found')
     expect(workReminders.update).not.toHaveBeenCalled()
+    // Work also hides another person's reminder, whose offset must survive.
+    expect(offsets.forgetOffset).toHaveBeenCalledWith(
+      tenant.id,
+      'prjrem_missing',
+      'usr_1'
+    )
   })
 
   it('treats a reminder from another service as not found', async () => {
@@ -1613,7 +1683,8 @@ describe('reminders', () => {
     expect(workReminders.delete).toHaveBeenCalledWith(
       'org_cal_1',
       'prjrem_1',
-      'usr_1'
+      'usr_1',
+      expect.objectContaining({ actingUserId: 'usr_1' })
     )
     expect(response.body.data).toEqual({
       object: 'projects.reminder',
@@ -1648,6 +1719,8 @@ describe('due reminders', () => {
     expect(response.status).toBe(200)
     expect(workReminders.list).toHaveBeenCalledTimes(1)
     expect(workReminders.list).toHaveBeenCalledWith('org_cal_1', {
+      callerService: 'projects',
+      callerResources: ['issue', 'goal', 'event'],
       status: 'SCHEDULED',
       limit: 100,
     })
@@ -1671,35 +1744,104 @@ describe('due reminders', () => {
     expect(workReminders.create).not.toHaveBeenCalled()
   })
 
-  it('computes offset reminders from their target due date', async () => {
-    workReminders.list.mockResolvedValue(
-      workListEnvelope([
-        reminderRow({
-          id: 'prjrem_offset',
-          remindAt: null,
-          offsetMinutesBeforeDue: 60,
-        }),
-      ])
-    )
+  it('keeps a failed move pending and restores the schedule after a date is cleared', async () => {
+    const { drainReminderOffsets } = await import('../calendar.service.js')
+    const row = {
+      tenantId: tenant.id,
+      tenant: { organizationId: tenant.organizationId },
+      reminderId: reminderRow().id,
+      targetKind: 'issue',
+      targetId: reminderRow().context.id,
+      userId: 'usr_1',
+      minutes: 2880,
+      paused: false,
+    }
+    offsets.pendingOffsets.mockResolvedValue([row])
     calendarRepo.retrieveIssueDueDate.mockResolvedValue({
-      dueDate: 1788000000n,
+      dueDate: 2100259200n,
     })
-    const due = await requestJson(
+    workReminders.retrieve.mockResolvedValue({
+      data: reminderRow({ remindAt: 2099827200 }),
+      error: null,
+    })
+    workReminders.update.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'work/unavailable' },
+    })
+    expect(await drainReminderOffsets(10)).toMatchObject({ retrying: 1 })
+    expect(offsets.finishOffset).not.toHaveBeenCalled()
+    await drainReminderOffsets(10)
+    expect(workReminders.update).toHaveBeenLastCalledWith(
+      tenant.organizationId,
+      row.reminderId,
+      { status: 'SCHEDULED', remindAt: 2100086400 },
+      expect.objectContaining({ context: reminderRow().context })
+    )
+    calendarRepo.retrieveIssueDueDate.mockResolvedValue({ dueDate: null })
+    offsets.targetExists.mockResolvedValue(1)
+    await drainReminderOffsets(10)
+    expect(workReminders.update).toHaveBeenLastCalledWith(
+      tenant.organizationId,
+      row.reminderId,
+      { status: 'CANCELLED' },
+      expect.anything()
+    )
+    expect(offsets.finishOffset).toHaveBeenLastCalledWith(row, false, true)
+    offsets.pendingOffsets.mockResolvedValue([{ ...row, paused: true }])
+    workReminders.retrieve.mockResolvedValue({
+      data: reminderRow({ status: 'CANCELLED' }),
+      error: null,
+    })
+    calendarRepo.retrieveIssueDueDate.mockResolvedValue({
+      dueDate: 2100000000n,
+    })
+    await drainReminderOffsets(10)
+    expect(workReminders.update).toHaveBeenLastCalledWith(
+      tenant.organizationId,
+      row.reminderId,
+      { status: 'SCHEDULED', remindAt: 2099827200 },
+      expect.anything()
+    )
+  })
+
+  it('rejects offsets that would already have fired', async () => {
+    calendarRepo.retrieveIssueDueDate.mockResolvedValue({
+      dueDate: BigInt(Math.floor(Date.now() / 1000) + 60),
+    })
+    const response = await requestJson(
+      'POST',
+      '/v1/organizations/org_cal_1/reminders',
+      { issueId: 'iss_cal_a', createdBy: 'usr_1', offsetMinutesBeforeDue: 2880 }
+    )
+    expect(response.body.error.message).toMatch(/future/i)
+    expect(workReminders.create).not.toHaveBeenCalled()
+  })
+
+  it('merges twenty offsets with one tenant-scoped read', async () => {
+    const ids = Array.from({ length: 20 }, (_, i) => 'rem_' + i)
+    workReminders.list.mockResolvedValue(
+      workListEnvelope(ids.map((id) => reminderRow({ id })))
+    )
+    offsets.readOffsets.mockResolvedValue(new Map(ids.map((id) => [id, 2880])))
+    const response = await requestJson(
       'GET',
-      '/v1/organizations/org_cal_1/reminders/due?at=1787996400'
+      '/v1/organizations/org_cal_1/reminders?createdBy=usr_1'
     )
-    expect(due.body.data.data.map((row: { id: string }) => row.id)).toEqual([
-      'prjrem_offset',
-    ])
-    expect(calendarRepo.retrieveIssueDueDate).toHaveBeenCalledWith(
-      tenant.id,
-      'iss_cal_a'
+    expect(response.body.data.data).toHaveLength(20)
+    expect(response.body.data.data[19].offsetMinutesBeforeDue).toBe(2880)
+    expect(offsets.readOffsets).toHaveBeenCalledTimes(1)
+    expect(offsets.readOffsets).toHaveBeenCalledWith(tenant.id, ids)
+  })
+
+  it('asks for a due date before creating an offset', async () => {
+    calendarRepo.retrieveIssueDueDate.mockResolvedValue({ dueDate: null })
+    const response = await requestJson(
+      'POST',
+      '/v1/organizations/org_cal_1/reminders',
+      { issueId: 'iss_cal_a', createdBy: 'usr_1', offsetMinutesBeforeDue: 2880 }
     )
-    const early = await requestJson(
-      'GET',
-      '/v1/organizations/org_cal_1/reminders/due?at=1787996399'
-    )
-    expect(early.body.data.data).toEqual([])
+    expect(response.body.error.message).toMatch(/due date/i)
+    expect(workReminders.create).not.toHaveBeenCalled()
   })
 
   it('reports a recurring reminder at its latest occurrence before at', async () => {
@@ -2739,8 +2881,7 @@ describe('my work', () => {
               resource: 'event',
               id: `prjev_${index}`,
             },
-            remindAt: null,
-            offsetMinutesBeforeDue: 30,
+            remindAt: now - DAY + index - 30 * 60,
           })
         ),
         reminderRow({
