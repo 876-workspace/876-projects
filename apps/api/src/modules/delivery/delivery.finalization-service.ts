@@ -328,7 +328,10 @@ export async function completeRun(
         body.result ?? 'completed',
         finalizerId
       )
-      const openBriefs = body.openBriefsReason
+      const openBriefsReason = pullRequest
+        ? 'Delivery confirmed by the merged pull request.'
+        : body.openBriefsReason
+      const openBriefs = openBriefsReason
         ? blockers.find((blocker) => blocker.kind === 'briefs')
         : undefined
       const effectiveBlockers = blockers.filter(
@@ -458,7 +461,7 @@ export async function completeRun(
         steps,
         result: body.result ?? undefined,
         completionSummary: openBriefs
-          ? `${body.completionSummary}\n\nCompleted with unfinished Briefs (${openBriefs.ids.join(', ')}): ${body.openBriefsReason}`
+          ? `${body.completionSummary}\n\nCompleted with unfinished Briefs (${openBriefs.ids.join(', ')}): ${openBriefsReason}`
           : (body.completionSummary ?? undefined),
         finalizingExecutionId: finalizerId,
         preserveRoot: pullRequest?.preserveRoot,

@@ -89,6 +89,24 @@ export async function readRunClosureFacts(tenantId: string, runId: string) {
       })
     : []
 
+  const openBriefIds = run.briefs
+    .filter((brief) => OPEN_COMPLETION_BRIEF_STATUSES.includes(brief.status))
+    .map((brief) => brief.id)
+  const mergedPr =
+    openBriefIds.length && run.issue.completedAt !== null && !openNamed.length
+      ? await prisma.workItemDevelopmentLink.findFirst({
+          where: {
+            tenantId,
+            runId,
+            kind: 'pull-request',
+            state: 'merged',
+            tier: 'closing',
+            workItemId: { in: [run.issue.id, ...namedIds] },
+          },
+          select: { url: true },
+        })
+      : null
+
   return {
     status: run.status as RunStatus,
     projectId: run.projectId,
@@ -102,9 +120,8 @@ export async function readRunClosureFacts(tenantId: string, runId: string) {
     runningSessionIds: run.executions
       .filter((execution) => RUNNING.includes(execution.status))
       .map((execution) => execution.id),
-    openBriefIds: run.briefs
-      .filter((brief) => OPEN_COMPLETION_BRIEF_STATUSES.includes(brief.status))
-      .map((brief) => brief.id),
+    openBriefIds,
+    mergedPrUrl: mergedPr?.url,
     executionCount: run.executions.length,
   }
 }
