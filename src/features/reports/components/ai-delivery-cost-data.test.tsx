@@ -51,11 +51,11 @@ beforeEach(() => {
             groups: [
               {
                 key: isPrev ? '2026-10-25' : '2026-11-01',
-                inputTokens: isPrev ? 1_000 : 2_000,
-                cachedInputTokens: 0,
-                cacheWriteTokens: 0,
-                outputTokens: isPrev ? 500 : 1_000,
-                reasoningTokens: 0,
+                inputTokens: isPrev ? 1_000 : 13_100,
+                cachedInputTokens: isPrev ? 0 : 10_000,
+                cacheWriteTokens: isPrev ? 0 : 3_000,
+                outputTokens: 500,
+                reasoningTokens: isPrev ? 0 : 100,
                 cost: isPrev ? 1.5 : 3.0,
                 costBasis: 'api-equivalent',
                 currency: 'USD',
@@ -161,7 +161,7 @@ describe('AiDeliveryCostDashboardData', () => {
     const kpiStrip = screen.getByRole('region', {
       name: 'AI token and cost usage',
     })
-    expect(within(kpiStrip).getByText('3K')).toBeInTheDocument()
+    expect(within(kpiStrip).getByText('13.6K')).toBeInTheDocument()
     expect(within(kpiStrip).getByText('$3.00')).toBeInTheDocument()
     expect(
       kpiStrip.querySelectorAll('[data-slot="delta-pill"]').length

@@ -1,4 +1,4 @@
-import type { UsageSummary, UsageSummaryGroup } from '@876/projects/contracts'
+import { totalTokens, type UsageSummary } from '@876/projects/contracts'
 
 import { ModelName } from '@/ai/catalog/model-name'
 import {
@@ -41,14 +41,6 @@ function defaultDateWindow(): { since: string; until: string } {
   return { since, until }
 }
 
-function groupTotalTokens(group: UsageSummaryGroup): number {
-  return (
-    group.inputTokens +
-    group.outputTokens +
-    group.reasoningTokens
-  )
-}
-
 export type AiUsageSummaryViewProps = {
   modelSummary: UsageSummary
   executionCount: number
@@ -68,12 +60,7 @@ export function AiUsageSummaryView({
   if (executionCount <= 0 && groups.length === 0) return null
 
   const totals = summarizeUsageTotals(modelSummary)
-  const groupsTotalTokens = groups.reduce(
-    (sum, group) => sum + groupTotalTokens(group),
-    0
-  )
-  const totalTokens =
-    groupsTotalTokens > 0 ? groupsTotalTokens : (totals.totalTokens ?? 0)
+  const summaryTokens = totals.totalTokens ?? 0
   const isUnknownCost =
     totals.costBasis === 'unknown' || totals.totalCostUsd === null
   const costText = isUnknownCost
@@ -92,7 +79,7 @@ export function AiUsageSummaryView({
   const singleEffort = recordedEfforts.length === 1 ? recordedEfforts[0]! : null
 
   const sortedModels = [...groups]
-    .sort((a, b) => groupTotalTokens(b) - groupTotalTokens(a))
+    .sort((a, b) => totalTokens(b) - totalTokens(a))
     .slice(0, MAX_MODELS)
 
   const body = (
@@ -105,7 +92,7 @@ export function AiUsageSummaryView({
         <div>
           <dt className="text-fg-muted text-caption">Tokens</dt>
           <dd className="text-fg font-medium tabular-nums">
-            {formatCompactNumber(totalTokens)}
+            {formatCompactNumber(summaryTokens)}
           </dd>
         </div>
         <div>
@@ -142,9 +129,11 @@ export function AiUsageSummaryView({
           </div>
           <ul className="flex flex-col gap-1.5">
             {sortedModels.map((group) => {
-              const tokens = groupTotalTokens(group)
+              const tokens = totalTokens(group)
               const share =
-                totalTokens > 0 ? Math.round((tokens / totalTokens) * 100) : 0
+                summaryTokens > 0
+                  ? Math.round((tokens / summaryTokens) * 100)
+                  : 0
               const modelKey = group.key === 'unknown' ? null : group.key
               return (
                 <li

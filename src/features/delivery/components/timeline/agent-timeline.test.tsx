@@ -468,7 +468,7 @@ describe('timeline-model', () => {
       usageSummary,
     })
     expect(usage.scope).toBe('execution')
-    expect(usage.plainInputTokens).toBe(1400)
+    expect(usage.inputTokens).toBe(2400)
     expect(usage.cachedInputTokens).toBe(1000)
     expect(usage.outputTokens).toBe(600)
     expect(usage.costUsd).toBe(0.008)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildAiDeliveryHref, buildDrillBreadcrumbs, drillDownRowState, formatUsageDuration, formatUsageRowCost, resolveInitialBreakdown, splitModelEffort, switchBreakdownState, totalRowTokens } from './ai-delivery-drilldown.js'
+import { buildAiDeliveryHref, buildDrillBreadcrumbs, drillDownRowState, formatUsageDuration, formatUsageRowCost, resolveInitialBreakdown, splitModelEffort, switchBreakdownState } from './ai-delivery-drilldown.js'
 
 const PERIOD = { from: 100, to: 200, projectId: 'prj_1' }
 
@@ -180,7 +180,7 @@ describe('ai-delivery-drilldown', () => {
     })
   })
 
-  it('splits model-effort keys, computes token totals, and formats durations', () => {
+  it('splits model-effort keys and formats durations', () => {
     expect(
       splitModelEffort('claude-sonnet-5-5 · high', 'Claude Sonnet 5.5 · high')
     ).toEqual({
@@ -188,13 +188,6 @@ describe('ai-delivery-drilldown', () => {
       modelLabel: 'Claude Sonnet 5.5',
       effort: 'high',
     })
-    expect(
-      totalRowTokens({
-        inputTokens: 100_000,
-        outputTokens: 20_000,
-        reasoningTokens: 5_000,
-      })
-    ).toBe(125_000)
     expect(formatUsageDuration(null)).toBe('—')
     expect(formatUsageDuration(850)).toBe('850 ms')
     expect(formatUsageDuration(12_340)).toBe('12.3s')

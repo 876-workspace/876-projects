@@ -1,4 +1,4 @@
-import type { UsageSummaryGroup } from '@876/projects/contracts'
+import { totalTokens, type UsageSummaryGroup } from '@876/projects/contracts'
 
 import type { AiDeliveryReportQuery } from '@/types/reporting'
 import { projects } from '@/lib/clients/projects'
@@ -67,16 +67,6 @@ const AI_USAGE_DASHBOARD = resolveDashboard(
   { permissions: [], modules: [] }
 )
 
-function groupTokens(group: UsageSummaryGroup): number {
-  return (
-    group.inputTokens +
-    group.cachedInputTokens +
-    group.cacheWriteTokens +
-    group.outputTokens +
-    group.reasoningTokens
-  )
-}
-
 function summarizeGroups(groups: readonly UsageSummaryGroup[]) {
   let input = 0
   let output = 0
@@ -87,10 +77,9 @@ function summarizeGroups(groups: readonly UsageSummaryGroup[]) {
   let hasPriced = false
 
   for (const group of groups) {
-    input +=
-      group.inputTokens + group.cachedInputTokens + group.cacheWriteTokens
-    output += group.outputTokens + group.reasoningTokens
-    total += groupTokens(group)
+    input += group.inputTokens
+    output += group.outputTokens
+    total += totalTokens(group)
     unpriced += group.unpricedObservations
     if (group.cost !== null && group.currency) {
       currencies.add(group.currency.toUpperCase())
@@ -208,8 +197,8 @@ export async function AiDeliveryCostDashboardData({
       {
         start,
         end: start + 86_400,
-        value: groupTokens(group),
-        previous: prevGroup ? groupTokens(prevGroup) : null,
+        value: totalTokens(group),
+        previous: prevGroup ? totalTokens(prevGroup) : null,
       },
     ]
   })
@@ -331,7 +320,7 @@ export async function AiDeliveryCostDashboardData({
         projectGroups.map((group) => ({
           key: group.key,
           label: projectNames.get(group.key) ?? group.key,
-          value: groupTokens(group),
+          value: totalTokens(group),
         })),
         { period }
       ),
@@ -366,7 +355,7 @@ export async function AiDeliveryCostDashboardData({
         modelGroups.map((group) => ({
           key: group.key,
           label: group.key,
-          value: groupTokens(group),
+          value: totalTokens(group),
         })),
         { period }
       ),
@@ -398,7 +387,7 @@ export async function AiDeliveryCostDashboardData({
         harnessGroups.map((group) => ({
           key: group.key,
           label: group.key,
-          value: groupTokens(group),
+          value: totalTokens(group),
         })),
         { period }
       ),

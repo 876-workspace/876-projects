@@ -24,7 +24,6 @@ function baseUsage(overrides: Partial<UsageBreakdown> = {}): UsageBreakdown {
     routeName: 'native',
     statusLabel: 'completed',
     inputTokens: 1_000_000,
-    plainInputTokens: 200_000,
     cachedInputTokens: 800_000,
     cacheWriteTokens: 0,
     outputTokens: 50_000,
@@ -68,6 +67,35 @@ describe('TimelineUsageCard', () => {
         "List price on the developer's API for these tokens. Not your subscription bill."
       )
     ).toBeTruthy()
+  })
+
+  it('splits output into visible output and reasoning, and names a cache loss as a cost', () => {
+    render(
+      <TimelineUsageCard
+        usage={baseUsage({
+          inputTokens: 13_100,
+          cachedInputTokens: 10_000,
+          cacheWriteTokens: 3_000,
+          outputTokens: 500,
+          reasoningTokens: 100,
+          cacheSavings: -0.25,
+        })}
+      />
+    )
+
+    const rows = screen
+      .getAllByRole('row')
+      .map((row) => row.textContent)
+      .slice(1)
+    expect(rows).toEqual([
+      'Input1001%',
+      'Cached1000074%',
+      'Cache write300022%',
+      'Output4003%',
+      'Reasoning1001%',
+    ])
+    expect(screen.getByText(/Cache cost:/)).toBeTruthy()
+    expect(screen.getByText('$0.25')).toBeTruthy()
   })
 
   it('shows Unknown and never $0.00 when cost basis is unknown', () => {

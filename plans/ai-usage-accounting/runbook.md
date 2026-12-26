@@ -9,7 +9,7 @@
 
 | Phase | Branch | Needs | Pull request | Status |
 | --- | --- | --- | --- | --- |
-| 1 | `feature/ai-usage-accounting-01-token-totals` | | | Ready |
+| 1 | `feature/ai-usage-accounting-01-token-totals` | | | In review |
 | 2 | `feature/ai-usage-accounting-02-usage-records` | 1 | | Ready |
 | 3 | `feature/ai-usage-accounting-03-claude-sessions` | 2 | | After Phase 2 |
 | 4 | `feature/ai-usage-accounting-04-codex-sessions` | 3 | | After Phase 3 |

@@ -1,18 +1,19 @@
-import type {
-  Brief,
-  CostBasis,
-  Decision,
-  Execution,
-  ExecutionItemContract,
-  ExecutionReportSummary,
-  ExecutionTimelineContract,
-  Run,
-  RunStep,
-  RunTask,
-  TaskRollupContract,
-  UsageSummary,
-  UsageSummaryQuery,
-  Verification,
+import {
+  totalTokens,
+  type Brief,
+  type CostBasis,
+  type Decision,
+  type Execution,
+  type ExecutionItemContract,
+  type ExecutionReportSummary,
+  type ExecutionTimelineContract,
+  type Run,
+  type RunStep,
+  type RunTask,
+  type TaskRollupContract,
+  type UsageSummary,
+  type UsageSummaryQuery,
+  type Verification,
 } from '@876/projects/contracts'
 import { chartTone, type ToneName } from '@/design-system/primitives/tone'
 import { resolveExecutionAttribution } from '../../lib/execution-attribution.js'
@@ -131,7 +132,6 @@ export type UsageBreakdown = {
   routeName: string | null
   statusLabel: string | null
   inputTokens: number
-  plainInputTokens: number
   cachedInputTokens: number
   cacheWriteTokens: number
   outputTokens: number
@@ -314,8 +314,8 @@ export function formatUsd(
   if (cost === null || !Number.isFinite(cost)) return null
   const symbol = currency.toUpperCase() === 'USD' ? '$' : `${currency} `
   if (cost === 0) return `${symbol}0.00`
-  if (Math.abs(cost) < 0.01) return `${symbol}${cost.toFixed(4)}`
-  return `${symbol}${cost.toFixed(2)}`
+  const amount = Math.abs(cost)
+  return `${cost < 0 ? '-' : ''}${symbol}${amount.toFixed(amount < 0.01 ? 4 : 2)}`
 }
 
 export function formatTimestampUtc(unixSeconds: number | null): string {
@@ -549,6 +549,16 @@ export function formatCacheHitRate(rate: number | null | undefined): string | nu
   return `${Number(percent.toFixed(1))}%`
 }
 
+/** The amount the cache saved, or cost when its writes were dearer than its reads were cheaper. */
+export function formatCacheSavings(
+  savings: number | null,
+  currency: string
+): { isCost: boolean; amount: string } | null {
+  const amount = formatUsd(savings === null ? null : Math.abs(savings), currency)
+  if (savings === null || amount === null) return null
+  return { isCost: savings < 0, amount }
+}
+
 function combineGroupCostBasis(
   groups: readonly Pick<UsageSummary['groups'][number], 'cost' | 'costBasis' | 'currency'>[],
   hasSingleCurrency: boolean
@@ -598,7 +608,7 @@ export function summarizeUsageTotals(
     for (const group of usageSummary.groups) {
       input += group.inputTokens
       cachedInput += group.cachedInputTokens
-      tok += group.inputTokens + group.outputTokens
+      tok += totalTokens(group)
       unpricedObservations += group.unpricedObservations
       if (group.cost !== null && group.currency) {
         cost += group.cost
@@ -1712,12 +1722,7 @@ export function buildUsageBreakdown({
   const items = timelineItemsForExecution(runtimeTimeline ?? undefined)
   const runtimeUsage = sumRuntimeUsage(items)
   if (selectedLane && runtimeUsage.hasUsage) {
-    const plainInput = Math.max(
-      0,
-      runtimeUsage.tokensIn - runtimeUsage.tokensCached
-    )
-    const totalTokens =
-      plainInput + runtimeUsage.tokensCached + runtimeUsage.tokensOut
+    const executionTokens = runtimeUsage.tokensIn + runtimeUsage.tokensOut
     return {
       scope: 'execution',
       scopeLabel: 'Execution usage',
@@ -1731,12 +1736,11 @@ export function buildUsageBreakdown({
       routeName,
       statusLabel,
       inputTokens: runtimeUsage.tokensIn,
-      plainInputTokens: plainInput,
       cachedInputTokens: runtimeUsage.tokensCached,
       cacheWriteTokens: 0,
       outputTokens: runtimeUsage.tokensOut,
       reasoningTokens: 0,
-      totalTokens,
+      totalTokens: executionTokens,
       costUsd: runtimeUsage.costUsd,
       currency: 'USD',
       costBasis: runtimeUsage.costUsd !== null ? 'reported' : 'unknown',
@@ -1746,7 +1750,7 @@ export function buildUsageBreakdown({
           ? runtimeUsage.tokensCached / runtimeUsage.tokensIn
           : null,
       cacheSavings: null,
-      hasUsage: totalTokens > 0,
+      hasUsage: executionTokens > 0,
       latencyMs: runtimeUsage.latencyMs,
       modelGroups: [],
     }
@@ -1759,7 +1763,7 @@ export function buildUsageBreakdown({
     )
     const rollupUsage = sumRollupUsage(laneRollups)
     if (rollupUsage.hasUsage) {
-      const totalTokens = rollupUsage.tokensIn + rollupUsage.tokensOut
+      const rollupTokens = rollupUsage.tokensIn + rollupUsage.tokensOut
       return {
         scope: 'execution',
         scopeLabel: 'Execution usage (task rollups)',
@@ -1773,19 +1777,18 @@ export function buildUsageBreakdown({
         routeName,
         statusLabel,
         inputTokens: rollupUsage.tokensIn,
-        plainInputTokens: rollupUsage.tokensIn,
         cachedInputTokens: 0,
         cacheWriteTokens: 0,
         outputTokens: rollupUsage.tokensOut,
         reasoningTokens: 0,
-        totalTokens,
+        totalTokens: rollupTokens,
         costUsd: rollupUsage.costUsd,
         currency: 'USD',
         costBasis: rollupUsage.costUsd !== null ? 'reported' : 'unknown',
         unpricedObservations: 0,
         cacheHitRate: null,
         cacheSavings: null,
-        hasUsage: totalTokens > 0,
+        hasUsage: rollupTokens > 0,
         latencyMs: null,
         modelGroups: [],
       }
@@ -1839,12 +1842,7 @@ export function buildUsageBreakdown({
       })
     }
 
-    // In delivery.usage.ts, `inputTokens` includes cached reads and cache writes.
-    const plainInputTokens = Math.max(
-      0,
-      inputTokens - cachedInputTokens - cacheWriteTokens
-    )
-    const totalTokens = inputTokens + outputTokens
+    const runTokens = totalTokens({ inputTokens, outputTokens })
     const singleCurrency = currencies.size === 1
     const costBasis = combineGroupCostBasis(
       usageSummary.groups,
@@ -1870,12 +1868,11 @@ export function buildUsageBreakdown({
       routeName,
       statusLabel,
       inputTokens,
-      plainInputTokens,
       cachedInputTokens,
       cacheWriteTokens,
       outputTokens,
       reasoningTokens,
-      totalTokens,
+      totalTokens: runTokens,
       costUsd:
         hasPriced && singleCurrency && costBasis !== 'unknown' ? costSum : null,
       currency: singleCurrency ? [...currencies][0]! : 'USD',
@@ -1883,7 +1880,7 @@ export function buildUsageBreakdown({
       unpricedObservations,
       cacheHitRate: inputTokens > 0 ? cachedInputTokens / inputTokens : null,
       cacheSavings: hasCacheSavings && singleCurrency ? cacheSavingsSum : null,
-      hasUsage: totalTokens > 0,
+      hasUsage: runTokens > 0,
       latencyMs: null,
       modelGroups,
     }
@@ -1903,7 +1900,6 @@ export function buildUsageBreakdown({
     routeName,
     statusLabel,
     inputTokens: 0,
-    plainInputTokens: 0,
     cachedInputTokens: 0,
     cacheWriteTokens: 0,
     outputTokens: 0,

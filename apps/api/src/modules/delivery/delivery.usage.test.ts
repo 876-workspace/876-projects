@@ -107,6 +107,7 @@ import {
   recordClientUsage,
   recordLimitSnapshots,
   recordUsage,
+  usageByRun,
   usageSummary,
 } from './delivery.usage.js'
 import { loadModelsDevSnapshot } from '../ai-catalog/sources/models-dev.snapshot.js'
@@ -1812,5 +1813,40 @@ describe('pricing choice, tiers, rollups, and worked example', () => {
     // 800k cached * ($2 - $0.1) / 1M = $1.52
     const savings = observationCacheSavings(obs, standard!)
     expect(savings.toString()).toBe('1.52')
+    // 10k reads * $1.90 less 3k writes * $0.50, and writes alone cost money.
+    const written = {
+      inputTokens: 13_100,
+      cachedInputTokens: 10_000,
+      cacheWriteTokens: 3_000,
+    }
+    expect(observationCacheSavings(written, standard!).toString()).toBe(
+      '0.0175'
+    )
+    expect(
+      observationCacheSavings(
+        { ...written, cachedInputTokens: 0 },
+        standard!
+      ).toString()
+    ).toBe('-0.0015')
+  })
+
+  it('counts cached and reasoning tokens of a Run once', async () => {
+    m.findMany.mockResolvedValue([
+      {
+        ...observation,
+        runId: 'run_1',
+        executionId: 'exec_1',
+        modelKey: null,
+        reportedCost: null,
+        observedAt: 100n,
+        inputTokens: 13_100,
+        cachedInputTokens: 10_000,
+        cacheWriteTokens: 3_000,
+        outputTokens: 500,
+        reasoningTokens: 100,
+      },
+    ])
+    const usage = await usageByRun('t1', ['run_1'])
+    expect(usage.get('run_1')).toEqual({ tokens: 13_600, cost: null })
   })
 })
