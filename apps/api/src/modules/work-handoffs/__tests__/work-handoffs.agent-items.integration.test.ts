@@ -408,7 +408,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     })
 
     describe('finish', () => {
-      it('completes the Brief, moves the Issue to review and ends the session', async () => {
+      it('completes the Brief and links the pull request without assuming it is open', async () => {
         const { handoff, key } = await handOver(app, workspace, briefs)
         await ok(key, 'start')
         const { item, next } = await ok(key, 'finish', 1, {
@@ -440,7 +440,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           }),
         ])
         expect(done.session.run.status).toBe('implementing')
-        expect(await issueStatus()).toBe('in-review')
+        expect(await issueStatus()).toBe('in-progress')
         expect(
           await prisma.workItemDevelopmentLink.findMany({
             where: { workItemId: issues[0]!.id },
@@ -489,7 +489,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         expect(session.sessionOutcome).toBe('completed')
         expect(finishedAt).toBe(first.finishedAt)
         expect(brief.status).toBe('completed')
-        expect(await issueStatus()).toBe('in-review')
+        expect(await issueStatus()).toBe('in-progress')
       })
 
       it('replaces the report when only its result changed', async () => {
@@ -504,7 +504,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         const fixed = await sessionOf(handoff.id, 1)
         expect(fixed.session.status).toBe('completed')
         expect(fixed.session.reports).toHaveLength(2)
-        expect(await issueStatus()).toBe('in-review')
+        expect(await issueStatus()).toBe('in-progress')
       })
 
       it('adds a pull request to the same report', async () => {

@@ -153,6 +153,9 @@ export function causeText(input: RecoveryInput): string {
   }
 }
 
+export const CLEAN_EXIT_NOTICE =
+  'The worker exited with code 0 without a report. Review the working tree.'
+
 function nextAction(input: RecoveryInput, hasChanges: boolean): string {
   const { classification } = input
   const fromOutput = outputCause(input)
@@ -190,6 +193,10 @@ export function buildRecoveryReport(
   input: RecoveryInput
 ): CreateExecutionReportInput {
   const cause = causeText(input)
+  const cleanExit =
+    input.classification.endReason === 'exited-without-report' &&
+    input.exit.known &&
+    input.exit.code === 0
   const finalFailure = finalHarnessFailure(input.outputTail)
   const changed = input.changes?.paths ?? []
   const flagged = new Set([
@@ -274,15 +281,19 @@ export function buildRecoveryReport(
     'No checks were observed by 876. Treat every test, build or lint result as unverified until you run it.',
     '',
     '## Next action',
-    nextAction(input, changed.length > 0),
+    cleanExit && !changed.length
+      ? 'Review the working tree and verify the work before accepting it.'
+      : nextAction(input, changed.length > 0),
   ].join('\n')
   return {
     kind: 'recovery',
-    ...(changed.length > 0 || input.classification.endReason === 'usage-limit'
+    ...(cleanExit
+      ? { status: 'partial' as const, result: 'partial' as const }
+      : changed.length > 0 || input.classification.endReason === 'usage-limit'
       ? { status: 'partial' as const }
       : { status: 'final' as const, result: 'failed' as const }),
     title: `Recovery report (synthetic): ${cause}`,
-    summary: `876 wrote this report because the worker ended without one. ${changed.length} changed paths; ${flagged.size} outside scope; no checks observed.${input.exit.leftoverProcessesStopped?.length ? ` ${input.exit.leftoverProcessesStopped.length} leftover process(es) stopped.` : ''}`,
+    summary: `${cleanExit ? CLEAN_EXIT_NOTICE : '876 wrote this report because the worker ended without one.'} ${changed.length} changed paths; ${flagged.size} outside scope; no checks observed.${input.exit.leftoverProcessesStopped?.length ? ` ${input.exit.leftoverProcessesStopped.length} leftover process(es) stopped.` : ''}`,
     bodyMarkdown: body,
     sourceRef: recoverySourceRef(input.executionId, input.quotaAttempt),
   }
