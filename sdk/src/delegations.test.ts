@@ -408,4 +408,32 @@ describe('client.delivery.delegations', () => {
       expect.objectContaining({ method: 'GET' })
     )
   })
+
+  it('retries a busy database under one clientRequestId, so one worker starts', async () => {
+    const ids: string[] = []
+    const fetchMock = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      ids.push(JSON.parse(String(init?.body)).clientRequestId)
+      const code =
+        ids.length === 1 ? 'projects/database-busy' : 'projects/forbidden'
+      return new Response(
+        JSON.stringify({ data: null, error: { code, message: code } }),
+        { status: ids.length === 1 ? 503 : 403 }
+      )
+    })
+    const client = createProjectsClient({
+      baseUrl: 'https://projects.example.test',
+      credential: testCredential().credential,
+      fetch: fetchMock as typeof fetch,
+    })
+
+    const created = await client.delivery.delegations.create('org_1', {
+      parentExecutionId: 'exec_parent',
+      task: 'Write unit tests.',
+    })
+
+    expect(created.error?.code).toBe('projects/forbidden')
+    expect(ids).toHaveLength(2)
+    expect(ids[0]).toBeTruthy()
+    expect(ids[1]).toBe(ids[0])
+  })
 })
