@@ -11,7 +11,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 1 | `feature/live-view-data-01-todo-progress` | | Sonnet | #662 | Merged |
 | 2 | `feature/live-view-data-02-record-contract` | | Sonnet | #661 | Merged |
-| 3 | `feature/live-view-data-03-record-requests` | 2 | Sonnet | | In progress |
+| 3 | `feature/live-view-data-03-record-requests` | 2 | Sonnet | #666 | Merged |
 | 4 | `feature/live-view-data-04-changes` | 3 | Sonnet | | In progress |
 | 5 | `feature/live-view-data-05-command-line-and-mcp` | 3, 4 | Sonnet | #665 | Merged |
 | 6 | `feature/live-view-data-06-browser-and-home` | 4, 5 | Sonnet | #664 | Merged |
