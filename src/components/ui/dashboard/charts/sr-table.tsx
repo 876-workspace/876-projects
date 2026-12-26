@@ -13,8 +13,8 @@ export function SrTable({ caption, columns, rows }: SrTableProps) {
       <caption>{caption}</caption>
       <thead>
         <tr>
-          {columns.map((column) => (
-            <th key={column} scope="col">
+          {columns.map((column, index) => (
+            <th key={`${index} ${column}`} scope="col">
               {column}
             </th>
           ))}

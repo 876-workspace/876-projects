@@ -98,7 +98,7 @@ describe('createClaudeStreamParser', () => {
       turnId: 't1',
       attrs: {
         model: 'claude-fable-5-2',
-        tokensIn: 120,
+        tokensIn: 520,
         tokensOut: 25,
         tokensCached: 100,
       },

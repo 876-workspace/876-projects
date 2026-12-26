@@ -22,7 +22,7 @@ import type {
   HookEvent,
   HookHarness,
 } from '../../integration/hook-normalize.js'
-import type { ParsedTapEvent, StreamParser } from './types.js'
+import type { OutputUsage, ParsedTapEvent, StreamParser } from './types.js'
 
 const DEFAULT_POLL_MS = 1_000
 const FLUSH_BATCH_SIZE = 200
@@ -47,6 +47,12 @@ export interface TapSink {
   onModelTurnSucceeded?(observedAt: number): Promise<void>
   /** Called when a parsed stream line gives evidence of live worker activity (tool/turn/model/session). */
   onActivity?(atMs: number): void
+  /** Called when the harness reports its own token total. */
+  onHarnessTotal?(tokens: number): void
+  /** Called once, when the harness first names its own session. */
+  onNativeSession?(nativeSessionId: string): Promise<void>
+  /** Called with usage that the harness printed and keeps nowhere else. */
+  onUsage?(usage: OutputUsage): void
   /** Called when a parsed stream line reports that the harness hit its quota limit. */
   onQuotaExhausted?(info: { at: number; resetsAt?: number }): Promise<void>
 }
@@ -279,8 +285,9 @@ export class TapRunner {
       return
     }
     const parsedSessionId = parsed.nativeSessionId?.trim()
-    if (parsedSessionId) {
+    if (parsedSessionId && parsedSessionId !== this.nativeSessionId) {
       this.nativeSessionId = parsedSessionId
+      await this.options.sink.onNativeSession?.(parsedSessionId)
     }
     if (!this.markedTapped && this.nativeSessionId) {
       await this.markSessionTapped(this.nativeSessionId)
@@ -288,6 +295,9 @@ export class TapRunner {
     if (parsed.terminal !== undefined) {
       this.lastTerminal = parsed.terminal
     }
+    if (parsed.harnessTotalTokens !== undefined)
+      this.options.sink.onHarnessTotal?.(parsed.harnessTotalTokens)
+    if (parsed.usage) this.options.sink.onUsage?.(parsed.usage)
     if (parsed.unknown) {
       this.consecutiveUnknown += 1
       if (

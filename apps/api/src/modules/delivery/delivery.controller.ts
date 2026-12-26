@@ -66,6 +66,7 @@ import {
   usageSummaryQuerySchema,
 } from '@876/projects'
 import * as usageService from './delivery.usage.js'
+import { recordUsage as recordUsageService } from './delivery.usage-records.js'
 import {
   acceptExecutionBodySchema,
   attachExecutionBodySchema,
@@ -159,10 +160,12 @@ import { isAgentCaller } from './delivery.decision-approval.js'
 import { prisma } from '../../db/index.js'
 import * as tenants from '../tenants/index.js'
 import {
+  moneyViewerOf,
   canReadSharedScope,
   getRequestProjectAccessScope,
   isEffectiveAdmin,
   isPlainService,
+  projectWriteCheck,
   resolveProjectActor,
 } from '../software/project-access.js'
 
@@ -1239,13 +1242,21 @@ export async function reconcilePlans(req: Request, res: Response) {
   )
 }
 
+/** The projects that the caller may read; undefined for every project. */
+function readableProjectIdsOf(res: Response): string[] | undefined {
+  const scope = getRequestProjectAccessScope(res)
+  return scope && !scope.unrestricted ? [...scope.readableIds] : undefined
+}
+
 export async function getExecutionUsage(req: Request, res: Response) {
   const params = executionParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
     await usageService.getExecutionUsage(
       params.organizationId,
-      params.executionId
+      params.executionId,
+      moneyViewerOf(await resolveProjectActor(req, res)),
+      readableProjectIdsOf(res)
     )
   )
 }
@@ -1254,10 +1265,11 @@ export async function recordUsage(req: Request, res: Response) {
   const params = executionParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await usageService.recordUsage(
+    await recordUsageService(
       params.organizationId,
       params.executionId,
-      recordUsageInputSchema.parse(req.body)
+      recordUsageInputSchema.parse(req.body),
+      { canWriteProject: projectWriteCheck(req, res, params.organizationId) }
     )
   )
 }
@@ -1275,16 +1287,14 @@ export async function recordLimitSnapshots(req: Request, res: Response) {
 
 export async function usageSummary(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
-  const scope = getRequestProjectAccessScope(res)
-  const readableProjectIds =
-    scope && !scope.unrestricted ? [...scope.readableIds] : undefined
   return sendProjectsResult(
     res,
     await usageService.usageSummary(
       params.organizationId,
       usageSummaryQuerySchema.parse(req.query),
-      readableProjectIds,
-      { userId: getActorUserId(req, res) }
+      readableProjectIdsOf(res),
+      { userId: getActorUserId(req, res) },
+      moneyViewerOf(await resolveProjectActor(req, res))
     )
   )
 }

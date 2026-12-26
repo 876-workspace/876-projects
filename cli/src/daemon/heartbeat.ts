@@ -6,6 +6,7 @@ export const HEARTBEAT_MS = 60_000
 
 /** Every tenth heartbeat also triggers a usage capture, which runs beside the loop. */
 const USAGE_EVERY_TICKS = 10
+export const USAGE_READ_MS = USAGE_EVERY_TICKS * HEARTBEAT_MS
 
 /**
  * The machine heartbeat (every tick) shows the daemon is alive. Each running

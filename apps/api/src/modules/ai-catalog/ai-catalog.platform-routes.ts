@@ -13,6 +13,7 @@ import {
 import { authorizeProjectsScope } from '../../http/scoped-auth.js'
 import {
   AI_CATALOG_SYNC_ADVISORY_LOCK_KEY,
+  runIsolatedStep,
   withSessionAdvisoryLock,
   type AdvisoryLockRunner,
 } from './ai-catalog.sync-job.js'
@@ -22,6 +23,10 @@ import {
   platformSyncRunsQuerySchema,
 } from './ai-catalog.schemas.js'
 import * as service from './ai-catalog.service.js'
+import {
+  syncExtraRates,
+  type ExtraRatesSummary,
+} from './sources/extra-rates.js'
 import {
   syncModelsDevCatalog,
   type ModelsDevSyncSummary,
@@ -47,6 +52,7 @@ export function createPlatformAiCatalogRouter(deps?: {
   withLock?: AdvisoryLockRunner
   runModelsDevSync?: () => Promise<ModelsDevSyncSummary>
   runOpenRouterSync?: () => Promise<OpenRouterSyncSummary>
+  runExtraRates?: () => Promise<ExtraRatesSummary>
 }): Router {
   const router = Router()
   const withLock = deps?.withLock ?? withSessionAdvisoryLock
@@ -54,6 +60,7 @@ export function createPlatformAiCatalogRouter(deps?: {
     deps?.runModelsDevSync ?? (() => syncModelsDevCatalog({ apply: true }))
   const runOpenRouterSync =
     deps?.runOpenRouterSync ?? (() => syncOpenRouterCatalog({ apply: true }))
+  const runExtraRates = deps?.runExtraRates ?? (() => syncExtraRates())
 
   router.post('/ai-catalog/sync', requireInternalKey, async (req, res) => {
     if (!(await requirePlatformManage(req, res))) return
@@ -75,7 +82,8 @@ export function createPlatformAiCatalogRouter(deps?: {
             modelsDev.reconciliation.executionsUpdated +
             openRouter.reconciliation.executionsUpdated,
         }
-        return { runs, reconciliation }
+        const extraRates = await runIsolatedStep(runExtraRates)
+        return { runs, reconciliation, extraRates }
       }
     )
 
@@ -94,6 +102,7 @@ export function createPlatformAiCatalogRouter(deps?: {
         object: 'ai_catalog_sync' as const,
         runs: outcome.value.runs,
         reconciliation: outcome.value.reconciliation,
+        extraRates: outcome.value.extraRates,
       },
       error: null,
     })

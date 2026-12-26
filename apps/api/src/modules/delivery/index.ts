@@ -45,3 +45,8 @@ export {
   sweepAgentNotifications,
   type AgentNotificationKind,
 } from './delivery.agent-notifications.js'
+export {
+  NO_MONEY_VIEWER,
+  type UsageMoneyViewer,
+} from './delivery.fleet-access.js'
+export { recordUsage } from './delivery.usage-records.js'

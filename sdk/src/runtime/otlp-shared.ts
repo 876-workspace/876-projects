@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import type { UsageObservationInput } from '../types.js'
 import type { RuntimeEventIngest } from './envelope.js'
 import {
   firstStringAttribute,
@@ -33,6 +34,8 @@ export type OtlpMapperWarning = {
 
 export type OtlpMapperResult = {
   events: RuntimeEventIngest[]
+  /** Provider requests, for the usage ledger. They make no events. */
+  usage: UsageObservationInput[]
   warnings: OtlpMapperWarning[]
   recognizedClasses: string[]
   unrecognizedClasses: string[]
@@ -42,6 +45,7 @@ export type OtlpMapperResult = {
 export function emptyMapperResult(): OtlpMapperResult {
   return {
     events: [],
+    usage: [],
     warnings: [],
     recognizedClasses: [],
     unrecognizedClasses: [],
@@ -54,6 +58,7 @@ function mergeResult(
   source: OtlpMapperResult
 ): OtlpMapperResult {
   target.events.push(...source.events)
+  target.usage.push(...source.usage)
   target.warnings.push(...source.warnings)
   target.recognizedClasses.push(...source.recognizedClasses)
   target.unrecognizedClasses.push(...source.unrecognizedClasses)

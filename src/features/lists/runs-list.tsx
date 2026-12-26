@@ -1,15 +1,13 @@
 'use client'
 
-import type { RunListRow } from '@876/projects/contracts'
+import { addAmounts, type RunListRow } from '@876/projects/contracts'
 
 import { DocumentTextIcon, Sparkles } from '@/components/ui/icons'
 import type { PageAction } from '@/design-system/adaptive/actions/types'
-import {
-  formatTimelineDuration,
-  formatUsd,
-} from '@/features/delivery/components/timeline/timeline-model'
+import { formatTimelineDuration } from '@/features/delivery/components/timeline/timeline-model'
 import { formatDate } from '@/features/projects/format-date'
 import type { StatusTone } from '@/features/projects/status-tones'
+import { formatAmount } from '@/features/usage/usage-amounts'
 import { personLabel } from '@/lib/people/display'
 import type { ServedRows } from '@/lib/views/view-list-request'
 
@@ -46,8 +44,8 @@ const ENDED = new Set(['completed', 'failed', 'canceled'])
 const isOpen = ({ status }: RunListRow) => !ENDED.has(status)
 
 const whole = (value: number) => value.toLocaleString('en-US')
-const costLabel = ({ cost }: RunListRow) =>
-  cost && formatUsd(cost.amount, cost.currency)
+const valueLabel = ({ apiValue }: RunListRow) =>
+  apiValue && formatAmount(apiValue.amount, apiValue.currency)
 
 function checksLabel({ checks: { total, failed } }: RunListRow) {
   if (total === 0) return null
@@ -62,11 +60,11 @@ const sum = (values: readonly number[]) =>
 /** What the runs on the page took together. A run without a figure adds none. */
 export function runTotals(rows: readonly RunListRow[]): ListFooter {
   const durations = present(rows.map((run) => run.durationSeconds))
-  const costs = present(rows.map((run) => run.cost))
+  const values = present(rows.map((run) => run.apiValue))
   const tokens = present(rows.map((run) => run.tokens))
   const planned = sum(rows.map((run) => run.tasks.total))
   const [currency, ...otherCurrencies] = new Set(
-    costs.map((cost) => cost.currency)
+    values.map((value) => value.currency)
   )
   return {
     // The pager below counts the rows.
@@ -81,7 +79,7 @@ export function runTotals(rows: readonly RunListRow[]): ListFooter {
         cost:
           otherCurrencies.length > 0
             ? 'Mixed currencies'
-            : `${formatUsd(sum(costs.map((cost) => cost.amount)), currency)} in all`,
+            : `${formatAmount(addAmounts(values.map((value) => value.amount)), currency)} in all`,
       }),
       ...(tokens.length > 0 && { tokens: `${whole(sum(tokens))} tokens` }),
       ...(planned > 0 && {
@@ -145,7 +143,7 @@ const definition: ListDefinition<RunListRow> = {
       cellClassName: 'tabular-nums',
     },
     cost: {
-      cell: (run) => costLabel(run) ?? NONE,
+      cell: (run) => valueLabel(run) ?? NONE,
       cellClassName: 'tabular-nums',
     },
     tokens: {

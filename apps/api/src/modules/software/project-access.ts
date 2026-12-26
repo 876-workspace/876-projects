@@ -169,6 +169,26 @@ export function isEffectiveAdmin(
 }
 
 /**
+ * Whose payments a caller may see: every account for an organization
+ * administrator and for a plain service, else the accounts that the acting
+ * person owns. An agent sees what its launcher does; a worker that is limited
+ * to one project sees none.
+ */
+export function moneyViewerOf(actor: KnowledgeActor | null | undefined): {
+  all: boolean
+  userId: string | null
+} {
+  if (!actor || actor.denied) return { all: false, userId: null }
+  if (isPlainService(actor) || isEffectiveAdmin(actor))
+    return { all: true, userId: null }
+  if (actor.kind === 'agent')
+    return actor.delegatedProjectId
+      ? { all: false, userId: null }
+      : moneyViewerOf(actor.launcher)
+  return { all: false, userId: actor.userId ?? actor.attestedUserId ?? null }
+}
+
+/**
  * The Team IDs whose team-only records (`projectId = null`, `teamId` set) the
  * actor may read, or `undefined` for no team filter (admins and plain
  * services). Anyone else without a Team principal reads no team-only rows.
@@ -1390,6 +1410,25 @@ export function requireProjectAccess(
     } catch (error) {
       if (!sendAccessFailure(res, error)) next(error)
     }
+  }
+}
+
+/** Whether this caller may write to a project other than the one the route names. */
+export function projectWriteCheck(
+  req: Request,
+  res: Response,
+  organizationId: string
+): (projectId: string) => Promise<boolean> {
+  return async (projectId) => {
+    const actor = await resolveProjectActor(req, res)
+    if (isPlainService(actor)) return !actor.operatorRead
+    const access = await resolveProjectScope(
+      organizationId,
+      projectId,
+      actor,
+      'write'
+    )
+    return access.error === null
   }
 }
 

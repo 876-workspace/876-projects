@@ -10,10 +10,55 @@ import type { HatchTone } from '../hatch-bar'
 export type HatchColumn = {
   key: string
   label: string
+  /** A shorter label for the axis below stacked columns. */
+  tick?: string
   /** One entry per series, in order. */
   values: Array<{ value: number; tone: HatchTone; text: string; name: string }>
   /** The previous period's value for the dashed line; null draws a gap. */
   previous?: number | null
+  /** What a column without values says. */
+  empty?: string
+}
+
+/** Phones have room for fewer dates. */
+const PHONE_TICKS = 4
+
+/** The dates below narrow columns: they may be wider than their column. */
+function SpacedTicks({ columns }: { columns: HatchColumn[] }) {
+  const wide = new Set(pickTickIndexes(columns.length))
+  const phone = new Set(pickTickIndexes(columns.length, PHONE_TICKS))
+  return (
+    <div className="text-caption text-fg-faint relative h-4">
+      {columns.map((column, index) =>
+        wide.has(index) || phone.has(index) ? (
+          <span
+            key={column.key}
+            className={cn(
+              'absolute top-0 whitespace-nowrap',
+              index === 0
+                ? ''
+                : index === columns.length - 1
+                  ? '-translate-x-full'
+                  : '-translate-x-1/2',
+              !phone.has(index) && 'max-md:hidden',
+              !wide.has(index) && 'md:hidden'
+            )}
+            style={{
+              left: `${
+                index === 0
+                  ? 0
+                  : index === columns.length - 1
+                    ? 100
+                    : ((index + 0.5) * 100) / columns.length
+              }%`,
+            }}
+          >
+            {column.tick ?? column.label}
+          </span>
+        ) : null
+      )}
+    </div>
+  )
 }
 
 /**
@@ -26,18 +71,26 @@ export function HatchColumns({
   columns,
   height,
   showTicks = true,
+  stacked = false,
+  filling = true,
   className,
 }: {
   columns: HatchColumn[]
   height: number
   showTicks?: boolean
+  /** Puts the series on top of each other, the first one at the bottom. */
+  stacked?: boolean
+  /** False when the last bucket is over too, so it is solid like the others. */
+  filling?: boolean
   className?: string
 }) {
   const [active, setActive] = React.useState<number | null>(null)
   const max = Math.max(
-    1,
+    stacked ? Number.MIN_VALUE : 1,
     ...columns.flatMap((column) => [
-      ...column.values.map((entry) => entry.value),
+      ...(stacked
+        ? [column.values.reduce((sum, { value }) => sum + value, 0)]
+        : column.values.map((entry) => entry.value)),
       column.previous ?? 0,
     ])
   )
@@ -61,28 +114,36 @@ export function HatchColumns({
       <div className="relative" style={{ height }}>
         <div className="absolute inset-0 flex items-end">
           {columns.map((column, index) => {
-            const current = index === columns.length - 1
+            const current = filling && index === columns.length - 1
 
             return (
               <div
                 key={column.key}
-                className="flex h-full min-w-0 flex-1 items-end justify-center gap-0.5 px-px"
+                className={cn(
+                  'flex h-full min-w-0 flex-1 px-px',
+                  stacked
+                    ? 'flex-col-reverse items-center'
+                    : 'items-end justify-center gap-0.5'
+                )}
                 onMouseEnter={() => setActive(index)}
                 onMouseLeave={() => setActive(null)}
               >
-                {column.values.map((entry) => {
+                {column.values.map((entry, position) => {
                   const barHeight = Math.max(
-                    entry.value > 0 ? 2 : 0,
+                    entry.value > 0 ? (stacked ? 1 : 2) : 0,
                     (Math.max(0, entry.value) / max) * height
                   )
 
                   return (
                     <div
-                      key={entry.name}
+                      key={`${position} ${entry.name}`}
                       data-current={current ? 'true' : undefined}
                       data-tone={entry.tone}
                       className={cn(
-                        'w-full max-w-4 min-w-px rounded-t-[3px]',
+                        'w-full min-w-px',
+                        stacked
+                          ? 'max-w-8 last:rounded-t-[3px]'
+                          : 'max-w-4 rounded-t-[3px]',
                         current
                           ? 'ds-hatch'
                           : entry.tone === 'estimate'
@@ -115,24 +176,50 @@ export function HatchColumns({
         )}
         {hovered && (
           <div
-            className="bg-raised text-caption text-fg rounded-pill shadow-raised pointer-events-none absolute -top-2 z-10 -translate-y-full px-3 py-1.5 whitespace-nowrap"
-            style={{
-              left: `${Math.min(80, Math.max(0, (active! + 0.5) * slot - 10))}%`,
-            }}
+            className={cn(
+              'bg-raised text-caption text-fg shadow-raised pointer-events-none absolute z-10 whitespace-nowrap',
+              stacked
+                ? 'rounded-panel top-0 flex max-w-48 flex-col gap-0.5 px-3 py-2'
+                : 'rounded-pill -top-2 -translate-y-full px-3 py-1.5'
+            )}
+            style={
+              // Beside its column, on the side that has room.
+              stacked
+                ? active! < columns.length / 2
+                  ? { left: `${(active! + 1) * slot}%` }
+                  : { right: `${100 - active! * slot}%` }
+                : {
+                    left: `${Math.min(80, Math.max(0, (active! + 0.5) * slot - 10))}%`,
+                  }
+            }
           >
             <span className="font-medium">{hovered.label}</span>
-            {hovered.values.map((entry) => (
+            {hovered.values.map((entry, position) => (
               <span
-                key={entry.name}
-                className="text-fg-muted ml-2 tabular-nums"
+                key={`${position} ${entry.name}`}
+                className={cn(
+                  'text-fg-muted tabular-nums',
+                  stacked ? 'flex min-w-0 justify-between gap-3' : 'ml-2'
+                )}
               >
-                {entry.name} {entry.text}
+                {stacked ? (
+                  <>
+                    <span className="truncate">{entry.name}</span>
+                    <span>{entry.text}</span>
+                  </>
+                ) : (
+                  `${entry.name} ${entry.text}`
+                )}
               </span>
             ))}
+            {hovered.values.length === 0 && hovered.empty && (
+              <span className="text-fg-muted">{hovered.empty}</span>
+            )}
           </div>
         )}
       </div>
-      {showTicks && (
+      {showTicks && stacked && <SpacedTicks columns={columns} />}
+      {showTicks && !stacked && (
         <div className="text-caption text-fg-faint flex">
           {columns.map((column, index) => (
             <span

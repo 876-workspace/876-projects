@@ -4757,144 +4757,15 @@ export async function restartExecutionRuntime(params: {
 }
 
 export async function upsertExecutionUsage(
-  params: {
-    id: string
-    tenantId: string
-    executionId: string
-    inputTokens: number
-    cachedInputTokens: number
-    outputTokens: number
-    reasoningTokens: number
-    cacheWrites: number
-    cacheReads: number
-    requestCount: number
-    durationMs?: number
-    reportedCost: Prisma.Decimal | null
-    reportedCurrency?: string | null
-    calculatedCost: Prisma.Decimal | null
-    calculatedCurrency: string | null
-    pricingId: string | null
-    metadata: Prisma.InputJsonValue
-    createdAt: bigint
-    updatedAt: bigint
-  },
+  params: Prisma.ExecutionUsageUncheckedCreateInput,
   db: Prisma.TransactionClient | typeof prisma = prisma
 ): Promise<void> {
-  const shared = {
-    inputTokens: params.inputTokens,
-    cachedInputTokens: params.cachedInputTokens,
-    outputTokens: params.outputTokens,
-    reasoningTokens: params.reasoningTokens,
-    cacheWrites: params.cacheWrites,
-    cacheReads: params.cacheReads,
-    requestCount: params.requestCount,
-    durationMs: params.durationMs,
-    reportedCost: params.reportedCost,
-    reportedCurrency: params.reportedCurrency,
-    calculatedCost: params.calculatedCost,
-    calculatedCurrency: params.calculatedCurrency,
-    pricingId: params.pricingId,
-    metadata: params.metadata,
-    updatedAt: params.updatedAt,
-  }
+  const { id, tenantId, executionId, createdAt, ...shared } = params
   await db.executionUsage.upsert({
-    where: {
-      tenantId_executionId: {
-        tenantId: params.tenantId,
-        executionId: params.executionId,
-      },
-    },
-    create: {
-      ...shared,
-      id: params.id,
-      tenantId: params.tenantId,
-      executionId: params.executionId,
-      reportedCurrency: params.reportedCurrency ?? null,
-      durationMs: params.durationMs ?? null,
-      createdAt: params.createdAt,
-    },
+    where: { tenantId_executionId: { tenantId, executionId } },
+    create: { id, tenantId, executionId, createdAt, ...shared },
     update: shared,
   })
-}
-
-export type UsageExecutionScopeFilter = {
-  projectId?: string
-  projectIds?: string[]
-  runId?: string
-  issueId?: string
-  goalId?: string
-}
-
-/**
- * Resolves all execution IDs matching a usage scope filter plus every
- * delegated descendant via `parent_execution_id` (even across runs) in one
- * recursive CTE query.
- */
-export async function findExecutionIdsWithDescendants(
-  tenantId: string,
-  filter: UsageExecutionScopeFilter,
-  db: Prisma.TransactionClient | typeof prisma = prisma
-): Promise<string[]> {
-  if (filter.projectIds !== undefined && filter.projectIds.length === 0) {
-    return []
-  }
-  if (
-    filter.projectId &&
-    filter.projectIds !== undefined &&
-    !filter.projectIds.includes(filter.projectId)
-  ) {
-    return []
-  }
-
-  const conditions: Prisma.Sql[] = [Prisma.sql`e.tenant_id = ${tenantId}`]
-  if (filter.projectId) {
-    conditions.push(Prisma.sql`r.project_id = ${filter.projectId}`)
-  } else if (filter.projectIds !== undefined) {
-    conditions.push(
-      Prisma.sql`r.project_id = ANY(${filter.projectIds}::text[])`
-    )
-  }
-  if (filter.runId) {
-    conditions.push(Prisma.sql`e.run_id = ${filter.runId}`)
-  }
-  if (filter.issueId) {
-    conditions.push(
-      Prisma.sql`(e.assigned_issue_id = ${filter.issueId} OR r.issue_id = ${filter.issueId})`
-    )
-  }
-  if (filter.goalId) {
-    conditions.push(
-      Prisma.sql`(ri.goal_id = ${filter.goalId} OR ai.goal_id = ${filter.goalId})`
-    )
-  }
-
-  const whereClause = Prisma.join(conditions, ' AND ')
-  const rows = await db.$queryRaw<{ id: string }[]>(Prisma.sql`
-    WITH RECURSIVE seed AS (
-      SELECT e.id
-      FROM projects_executions e
-      INNER JOIN projects_runs r
-        ON r.tenant_id = e.tenant_id AND r.id = e.run_id
-      LEFT JOIN projects_issues ri
-        ON ri.tenant_id = r.tenant_id AND ri.id = r.issue_id
-      LEFT JOIN projects_issues ai
-        ON ai.tenant_id = e.tenant_id AND ai.id = e.assigned_issue_id
-      WHERE ${whereClause}
-    ),
-    tree AS (
-      SELECT id, ARRAY[id] AS path
-      FROM seed
-      UNION ALL
-      SELECT child.id, t.path || child.id
-      FROM projects_executions child
-      INNER JOIN tree t
-        ON child.parent_execution_id = t.id
-      WHERE child.tenant_id = ${tenantId}
-        AND NOT (child.id = ANY(t.path))
-    )
-    SELECT DISTINCT id FROM tree
-  `)
-  return rows.map((row) => row.id)
 }
 
 type ExecutionMutationEvent = {

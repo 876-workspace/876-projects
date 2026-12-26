@@ -150,9 +150,35 @@ describe('accounts and open quota window contracts', () => {
     expect(fleet.accounts[0]?.tightestWindow?.usedPercent).toBe(42)
 
     const summary = usageSummarySchema.parse({
+      rest: null,
       since: '2026-11-01',
       until: '2026-11-15',
       groupBy: 'model',
+      total: {
+        inputTokens: null,
+        cachedInputTokens: null,
+        cacheWrite5mTokens: null,
+        cacheWrite1hTokens: null,
+        outputTokens: null,
+        reasoningTokens: null,
+        webSearchRequests: null,
+        requests: 0,
+        executions: 0,
+        completeness: 'unavailable',
+        incompleteReasons: [],
+        incompleteExecutions: 0,
+        apiValue: null,
+        currency: null,
+        unpricedRequests: 0,
+        missingRates: [],
+        cash: null,
+        cashCurrency: null,
+        cashState: 'unknown',
+        unknownFundingRequests: 0,
+        restricted: false,
+        cacheHitRate: null,
+        cacheSavings: null,
+      },
       groups: [],
       limits: [
         {

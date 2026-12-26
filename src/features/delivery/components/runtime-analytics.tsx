@@ -20,7 +20,6 @@ export function RuntimeAnalytics({
   let failed = 0
   let tokensIn = 0
   let tokensOut = 0
-  let cost = 0
   let hasUsage = false
   const byKind = new Map<string, number>()
   const files = new Set<string>()
@@ -45,7 +44,6 @@ export function RuntimeAnalytics({
       hasUsage = true
       tokensIn += item.modelCall.tokensIn ?? 0
       tokensOut += item.modelCall.tokensOut ?? 0
-      cost += item.modelCall.costUsd ?? 0
     }
     const attrs = item.safeAttributes as Record<string, unknown>
     const paths = attrs.filePaths ?? attrs.file_paths
@@ -91,12 +89,6 @@ export function RuntimeAnalytics({
           <dt>Tokens in/out</dt>
           <dd className="text-fg text-sm tabular-nums">
             {hasUsage ? `${tokensIn} / ${tokensOut}` : '—'}
-          </dd>
-        </div>
-        <div>
-          <dt>Cost</dt>
-          <dd className="text-fg text-sm tabular-nums">
-            {hasUsage ? `$${cost.toFixed(4)}` : '—'}
           </dd>
         </div>
         <div>

@@ -63,9 +63,10 @@ server are its agent interface.
 - Follow package-local `AGENTS.md` and README guidance.
 - Editing does not authorize commits, pushes, deployment, or destructive production actions.
 - Protected Git operations follow [.agents/skills/git-workflow/SKILL.md](.agents/skills/git-workflow/SKILL.md):
-  never add AI attribution to commits or PRs, keep internal Projects keys out of PR titles,
-  bodies, and branch names, use Conventional Commits, and include `Summary` and `Verification`
-  headings in PR descriptions.
+  never add AI attribution to commits or PRs, keep internal Projects keys out of PR titles
+  and branch names, use Conventional Commits, and include `Summary` and `Verification`
+  headings in PR descriptions. End the Summary with an `Issues:` line listing Projects keys
+  or `Issues: none` followed by a reason.
 - **Codex cloud does no design work.** Codex cloud ("codex dots") never files, claims or implements Issues labelled `design`, and never changes visual design: layout, spacing, typography, colour, icons, page anatomy, phone rows or shells. It may port functionality (saved views, filters, paging, record navigation, data loading) behind the existing look. When scanning PRs or code for Issues to file, it files only functional work; anything about how a screen looks is left for the owner, unfiled.
 
 ## Product and service boundaries

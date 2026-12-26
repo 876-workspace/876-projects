@@ -1,5 +1,10 @@
 import { prepareObserverRegistration } from '../projects.js'
 import type { LaunchTapParams } from '@876/projects/agent-daemon'
+import {
+  formatNativeRef,
+  harnessRefKey,
+  parseNativeRef,
+} from '@876/projects/agent-lineage'
 import { handleHookEvent } from '../integration/hook-run.js'
 import type { HookEvent, HookHarness } from '../integration/hook-normalize.js'
 import { runtimeEventsKey, type Outbox } from './outbox.js'
@@ -9,7 +14,11 @@ import { createCodexStreamParser } from './taps/codex-stream.js'
 import type { ObserverTokens } from './taps/observer-tokens.js'
 import { createObserverRetryState } from './taps/observer-retry.js'
 import { TapRunner, type TapSink } from './taps/runner.js'
-import type { StreamParser, StreamParserOptions } from './taps/types.js'
+import type {
+  OutputUsage,
+  StreamParser,
+  StreamParserOptions,
+} from './taps/types.js'
 import type { EndClass } from '@876/projects/runtime/tap'
 
 type StreamParserSpec = {
@@ -44,6 +53,12 @@ export type LaunchTapSinkHooks = {
   markObserverRefused: (reason: string | null) => Promise<void>
   markObserverRegistered: (observerId: string) => Promise<void>
   onActivity?: (atMs: number) => void
+  /** The tool's own token total of the run so far. */
+  onHarnessTotal?: (tokens: number) => void
+  /** Usage that the tool printed and keeps nowhere else. */
+  onUsage?: (usage: OutputUsage) => void
+  /** The session that the tool named on its output. */
+  onNativeRef?: (nativeRef: string) => Promise<void>
   onModelTurnSucceeded?: (observedAt: number) => Promise<void>
   onQuotaExhausted?: (info: { at: number; resetsAt?: number }) => Promise<void>
 }
@@ -150,6 +165,22 @@ export function createLaunchTap(input: LaunchTapContext): LaunchTap | null {
     handleHook,
     ...(input.sink.onActivity
       ? { onActivity: input.sink.onActivity }
+      : {}),
+    ...(input.sink.onHarnessTotal
+      ? { onHarnessTotal: input.sink.onHarnessTotal }
+      : {}),
+    ...(input.sink.onUsage ? { onUsage: input.sink.onUsage } : {}),
+    ...(input.sink.onNativeRef
+      ? {
+          onNativeSession: async (nativeSessionId: string) => {
+            const key = harnessRefKey(input.tap.harness)
+            const nativeRef = key
+              ? formatNativeRef({ harness: key, nativeSessionId })
+              : ''
+            if (parseNativeRef(nativeRef))
+              await input.sink.onNativeRef!(nativeRef)
+          },
+        }
       : {}),
     ...(input.sink.onQuotaExhausted
       ? { onQuotaExhausted: input.sink.onQuotaExhausted }

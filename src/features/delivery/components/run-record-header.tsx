@@ -1,5 +1,7 @@
+import { Suspense } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { totalTokens } from '@876/projects/contracts'
 import { nowUnixSeconds } from '@876/projects/shared/core/lib/timestamps'
 
 import { MapIcon, PlayCircleIcon } from '@/components/ui/icons'
@@ -12,20 +14,26 @@ import {
   loadIssue,
   loadRun,
   loadRunExecutions,
-  loadRunTaskRollups,
   loadRunTasks,
 } from '@/lib/records/loaders'
+
+import { formatCompactNumber } from '@/features/usage/usage-amounts'
 
 import { loadRunUsage } from '../lib/load-run-detail'
 import { runLabel } from '../lib/run-label'
 import { RetryIssueLifecycle, RunFinalization } from './run-finalization'
 import { timelineFacts } from './timeline/timeline-header'
-import {
-  statusBadgeTone,
-  summarizeUsageTotals,
-} from './timeline/timeline-model'
+import { statusBadgeTone } from './timeline/timeline-model'
 
 const ENDED = ['completed', 'failed', 'canceled']
+
+/** The run's tokens, read apart so that the header does not wait for them. */
+async function RunTokensFact({ orgId, runId }: RunRef) {
+  const { data } = await loadRunUsage(orgId, runId)
+  return <>{formatCompactNumber(data && totalTokens(data.total))} tokens</>
+}
+
+type RunRef = { orgId: string; runId: string }
 
 /** The run's header, drawn by its layout. */
 export async function RunRecordHeader({
@@ -44,19 +52,13 @@ export async function RunRecordHeader({
   // The page under this says why the run could not be read.
   if (result.error || !result.data) return null
   const run = result.data
-  const [issue, executions, usage, rollups, tasks] = await Promise.all([
+  const [issue, executions, tasks] = await Promise.all([
     loadIssue(orgId, run.issueId),
     loadRunExecutions(orgId, runId),
-    loadRunUsage(orgId, runId),
-    loadRunTaskRollups(orgId, runId),
     canFinalize ? loadRunTasks(orgId, runId) : Promise.resolve(null),
   ])
   const ended = ENDED.includes(run.status)
   const status = ended ? (run.result ?? run.status) : run.status
-  const totals = summarizeUsageTotals(
-    usage.error ? null : usage.data,
-    rollups.error ? [] : rollups.data
-  )
   const title = runLabel({
     issueIdentifier: issue.data?.identifier,
     title: run.title,
@@ -115,11 +117,10 @@ export async function RunRecordHeader({
                     (run.completedAt ?? nowUnixSeconds()) - run.startedAt
                   ),
             agentCount: executions.data?.data.length ?? null,
-            totalTokens: totals.totalTokens,
-            totalCostUsd: totals.totalCostUsd,
-            costCurrency: totals.costCurrency,
-            costBasis: totals.costBasis,
           }),
+          <Suspense key="tokens" fallback="… tokens">
+            <RunTokensFact orgId={orgId} runId={runId} />
+          </Suspense>,
         ]}
       />
       {canViewDocs || retry || resolve ? (

@@ -995,13 +995,13 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
           projectId,
           harnessKey: 'claude',
           modelKey: 'claude-sonnet-4-6',
-          source: 'cli',
-          sourceEventId: `evt-${label}-${suffix}`,
+          source: 'transcript',
+          requestKey: `claude:req-${label}-${suffix}`,
           inputTokens: 1000,
           outputTokens: 500,
-          quality: 'exact',
           observedAt: now,
           createdAt: now,
+          updatedAt: now,
         },
       })
       const captureId = generateId('capture')

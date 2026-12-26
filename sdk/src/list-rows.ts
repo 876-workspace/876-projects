@@ -147,8 +147,8 @@ export const runListRowSchema = z.object({
   completedAt: z.number().nullable(),
   /** Until now for a run that has not finished. */
   durationSeconds: z.number().nullable(),
-  /** Null when nothing was priced. */
-  cost: z.object({ amount: z.number(), currency: z.string() }).nullable(),
+  /** API-price value; null when nothing was priced. */
+  apiValue: z.object({ amount: z.string(), currency: z.string() }).nullable(),
   tokens: z.number().nullable(),
   tasks: workProgressSchema,
   checks: z.object({ total: count, failed: count }),

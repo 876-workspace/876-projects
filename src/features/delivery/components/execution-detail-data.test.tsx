@@ -1,14 +1,19 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { executionSchema, type Execution } from '@876/projects/contracts'
 
 const mocks = vi.hoisted(() => ({
   load: vi.fn(),
   loadTimeline: vi.fn(),
+  loadUsage: vi.fn(),
 }))
 vi.mock('../lib/load-execution-detail.js', () => ({
   loadExecutionDetail: mocks.load,
   loadExecutionTimelineContext: mocks.loadTimeline,
+  loadExecutionUsage: mocks.loadUsage,
+}))
+vi.mock('@/features/usage/work-usage-data', () => ({
+  WorkUsageData: () => null,
 }))
 vi.mock('@/features/reviews/execution-review-section', () => ({
   ExecutionReviewSection: (props: { canWrite: boolean }) => (
@@ -84,6 +89,7 @@ beforeEach(() => {
     },
     error: null,
   })
+  mocks.loadUsage.mockResolvedValue(unavailable)
   mocks.loadTimeline.mockResolvedValue({
     runtimeTimeline: unavailable,
     taskRollups: { data: [], error: null },
@@ -91,7 +97,6 @@ beforeEach(() => {
     tasks: list(),
     briefs: list(),
     decisions: list(),
-    usageSummary: { data: null, error: null },
   })
 })
 
@@ -151,14 +156,14 @@ it('shows Requested high, ran medium when requested and effective efforts differ
     error: null,
   })
 
-  render(
-    await ExecutionDetailData({
-      orgId: 'org',
-      canReview: false,
-      params: Promise.resolve({ executionId: 'worker-effort' }),
-      searchParams: Promise.resolve({}),
-    })
-  )
+  const content = await ExecutionDetailData({
+    orgId: 'org',
+    canReview: false,
+    params: Promise.resolve({ executionId: 'worker-effort' }),
+    searchParams: Promise.resolve({}),
+  })
+  // The usage card suspends until its own request is there.
+  await act(async () => void render(content))
 
   const effortLabel = screen.getByText('Requested high, ran medium')
   expect(effortLabel).toBeInTheDocument()

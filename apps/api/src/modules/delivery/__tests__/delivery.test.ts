@@ -144,7 +144,7 @@ vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../../projects/index.js', () => projectsMod)
 vi.mock('../../issues/index.js', () => issuesMod)
 vi.mock('../delivery.repository.js', () => repository)
-vi.mock('../delivery.usage.js', () => ({
+vi.mock('../delivery.usage-records.js', () => ({
   recordClientUsage: usageMod.recordClientUsage,
 }))
 vi.mock('../delivery.admission.service.js', () => admissionMod)

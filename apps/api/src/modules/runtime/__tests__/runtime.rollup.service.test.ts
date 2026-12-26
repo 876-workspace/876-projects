@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Prisma } from '../../../db/generated/prisma/client.js'
 
 const mocks = vi.hoisted(() => ({
   resolveEnabledTenant: vi.fn(),
@@ -10,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   maxItemStartedAt: vi.fn(),
   listTaskRollupsByRun: vi.fn(),
   upsertTaskRollup: vi.fn(),
+  findUsage: vi.fn(),
   itemCursorFor: (row: { startedAt: bigint; id: string }) =>
     `${row.startedAt.toString()}:${row.id}`,
 }))
@@ -29,6 +31,10 @@ vi.mock('../runtime.repository.js', () => ({
   listTaskRollupsByRun: mocks.listTaskRollupsByRun,
   upsertTaskRollup: mocks.upsertTaskRollup,
   itemCursorFor: mocks.itemCursorFor,
+}))
+
+vi.mock('../../../db/index.js', () => ({
+  prisma: { executionUsage: { findMany: mocks.findUsage } },
 }))
 
 const service = await import('../runtime.rollup.service.js')
@@ -74,6 +80,49 @@ function item(overrides = {}) {
     ...overrides,
   }
 }
+
+describe('taskValues', () => {
+  const window = (taskId: string, executionId: string) =>
+    attempt({
+      taskId,
+      executionId,
+      taskAssignedExecutionId: executionId,
+    }) as never
+  const worth = (amount: string | null, currency = 'USD') => ({
+    apiValue: amount === null ? null : new Prisma.Decimal(amount),
+    apiValueCurrency: amount === null ? null : currency,
+  })
+
+  it('adds the executions of a task, once for each execution', () => {
+    const values = service.taskValues(
+      [window('a', 'x'), window('a', 'x'), window('a', 'y')],
+      new Map([
+        ['x', worth('0.1')],
+        ['y', worth('0.2')],
+      ])
+    )
+    expect(values.get('a')).toEqual({ apiValue: '0.3', currency: 'USD' })
+  })
+
+  it('gives no value to tasks that share an execution or hold an unknown one', () => {
+    const values = service.taskValues(
+      [
+        window('a', 'shared'),
+        window('b', 'shared'),
+        window('c', 'x'),
+        window('c', 'unpriced'),
+        window('d', 'not-stored'),
+      ],
+      new Map([
+        ['shared', worth('1')],
+        ['x', worth('1')],
+        ['unpriced', worth(null)],
+      ])
+    )
+    for (const task of ['a', 'b', 'c', 'd'])
+      expect(values.get(task)).toEqual({ apiValue: null, currency: null })
+  })
+})
 
 describe('computeTaskRollup', () => {
   it('sums time, tools, and usage inside the attempt window', () => {
@@ -128,7 +177,6 @@ describe('computeTaskRollup', () => {
     expect(computed.failedTools).toBe(0)
     expect(computed.tokensIn).toBe(10)
     expect(computed.tokensOut).toBe(20)
-    expect(computed.costUsd).toBeCloseTo(0.01)
     // Covered 1010..1100 of the 1000..2000 window.
     expect(computed.quietMs).toBe(910_000)
     expect(computed.executionId).toBe('agex_1')
@@ -231,14 +279,22 @@ describe('getTaskRollups', () => {
       data: [attempt()],
       error: null,
     })
+    mocks.findUsage.mockResolvedValue([])
     mocks.listItemsByExecution.mockResolvedValue([])
     mocks.listTurnsByExecution.mockResolvedValue([])
     mocks.upsertTaskRollup.mockImplementation(async (data: unknown) => data)
   })
 
-  it('serves stored rollups when nothing changed', async () => {
+  it('serves stored rollups when nothing changed, with the value of today', async () => {
     const stored = [{ taskId: 'itask_1', computedAt: 2000n }]
     mocks.listTaskRollupsByRun.mockResolvedValue(stored)
+    mocks.findUsage.mockResolvedValue([
+      {
+        executionId: 'agex_1',
+        apiValue: new Prisma.Decimal('0.5'),
+        apiValueCurrency: 'USD',
+      },
+    ])
     mocks.maxItemStartedAt.mockResolvedValue(1500n)
     mocks.listAttemptsByRun.mockResolvedValue({
       data: [attempt({ updatedAt: 1500 })],
@@ -247,7 +303,9 @@ describe('getTaskRollups', () => {
 
     const result = await service.getTaskRollups('org_1', 'imprun_1')
     expect(result.error).toBeNull()
-    expect(result.data).toEqual(stored)
+    expect(result.data).toEqual([
+      { ...stored[0], apiValue: '0.5', currency: 'USD' },
+    ])
     expect(mocks.upsertTaskRollup).not.toHaveBeenCalled()
   })
 

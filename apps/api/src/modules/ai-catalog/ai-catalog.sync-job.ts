@@ -12,6 +12,10 @@ import {
   type AiCatalogPlanSeedSummary,
 } from './ai-catalog.seed.js'
 import {
+  syncExtraRates,
+  type ExtraRatesSummary,
+} from './sources/extra-rates.js'
+import {
   syncModelsDevCatalog,
   type ModelsDevSyncSummary,
 } from './sources/models-dev.sync.js'
@@ -34,7 +38,7 @@ export type SyncStepResult<T> =
   | { status: 'succeeded'; summary: T; error: null }
   | { status: 'failed'; summary: null; error: string }
 
-async function runIsolatedStep<T>(
+export async function runIsolatedStep<T>(
   work: () => Promise<T>
 ): Promise<SyncStepResult<T>> {
   try {
@@ -81,6 +85,7 @@ export type AiCatalogSyncDeps = {
   runBackfill?: typeof backfillCatalogExecutions
   runModelsDevSync?: () => Promise<ModelsDevSyncSummary>
   runOpenRouterSync?: () => Promise<OpenRouterSyncSummary>
+  runExtraRates?: () => Promise<ExtraRatesSummary>
   runClaudeBindings?: () => Promise<ClaudeBindingSummary>
   runSeedPlans?: () => Promise<AiCatalogPlanSeedSummary>
   runLogoBackfill?: () => Promise<BackfillCatalogLogosSummary>
@@ -89,6 +94,7 @@ export type AiCatalogSyncDeps = {
 export type AiCatalogSyncOutcome = {
   runs: (ModelsDevSyncSummary | OpenRouterSyncSummary)[]
   reconciliation: ExactReconciliationTotals
+  extraRates: SyncStepResult<ExtraRatesSummary>
   claudeBindings: SyncStepResult<ClaudeBindingSummary>
   plans: SyncStepResult<AiCatalogPlanSeedSummary>
   logos: SyncStepResult<BackfillCatalogLogosSummary>
@@ -96,8 +102,9 @@ export type AiCatalogSyncOutcome = {
 }
 
 /**
- * The scheduled catalog sync: models.dev, OpenRouter, Claude harness bindings
- * for models those added, shared plans, logos and the execution backfill.
+ * The scheduled catalog sync: models.dev, OpenRouter, the rates that neither
+ * has, Claude harness bindings for models those added, shared plans, logos and
+ * the execution backfill.
  * Both the Worker cron and the internal route run it, and it holds the
  * session advisory lock so overlapping runs skip.
  */
@@ -112,6 +119,7 @@ export async function runAiCatalogSync(
     deps.runModelsDevSync ?? (() => syncModelsDevCatalog({ apply: true }))
   const runOpenRouterSync =
     deps.runOpenRouterSync ?? (() => syncOpenRouterCatalog({ apply: true }))
+  const runExtraRates = deps.runExtraRates ?? (() => syncExtraRates())
   const runClaudeBindings = deps.runClaudeBindings ?? bindNewClaudeModels
   const runSeedPlans =
     deps.runSeedPlans ?? (() => applySeedPlans({ apply: true }))
@@ -131,10 +139,19 @@ export async function runAiCatalogSync(
         modelsDev.reconciliation.executionsUpdated +
         openRouter.reconciliation.executionsUpdated,
     }
+    const extraRates = await runIsolatedStep(runExtraRates)
     const claudeBindings = await runIsolatedStep(runClaudeBindings)
     const plans = await runIsolatedStep(runSeedPlans)
     const logos = await runIsolatedStep(runLogoBackfill)
     const backfill = await runBackfill()
-    return { runs, reconciliation, claudeBindings, plans, logos, backfill }
+    return {
+      runs,
+      reconciliation,
+      extraRates,
+      claudeBindings,
+      plans,
+      logos,
+      backfill,
+    }
   })
 }

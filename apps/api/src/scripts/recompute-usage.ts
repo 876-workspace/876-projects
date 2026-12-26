@@ -1,16 +1,25 @@
 /**
- * Recompute ExecutionUsage rollups for executions with observations since a date.
+ * Recompute ExecutionUsage and the daily totals of every execution, or of those
+ * with usage since a date.
  *
  * Usage:
  *   pnpm --filter @876/projects-api usage:recompute [--since YYYY-MM-DD] [--apply]
  *
- * Default is a dry run that counts matching executions in pages of 200 without
- * mutating ExecutionUsage. Pass --apply to run recomputeExecutionUsage for each.
+ * Default is a dry run that counts how many executions would change. Pass --apply
+ * to write them. It reads in pages of 200 and writes one execution at a time, so
+ * it can be stopped and started again: what is up to date is not written twice.
  */
 import { pathToFileURL } from 'node:url'
 import { Prisma } from '../db/generated/prisma/client.js'
 import { disconnectDb, prisma } from '../db/index.js'
-import { recomputeExecutionUsage } from '../modules/delivery/delivery.usage.js'
+import {
+  assignMissingFunding,
+  lockExecutions,
+} from '../modules/delivery/delivery.usage-records.js'
+import {
+  isUsageOutdated,
+  recomputeExecutionUsage,
+} from '../modules/delivery/delivery.usage.js'
 
 const DEFAULT_PAGE_SIZE = 200
 
@@ -24,7 +33,8 @@ export type RecomputeUsageResult = {
   since: string | null
   pages: number
   examined: number
-  recomputed: number
+  /** Executions that changed, or would change without --apply. */
+  changed: number
 }
 
 function parseCalendarDateSeconds(value: string): bigint {
@@ -67,6 +77,27 @@ export function parseRecomputeUsageArgs(
   return { since, apply }
 }
 
+/** Returns whether the execution was, or is, out of date. */
+async function bringUpToDate(
+  tenantId: string,
+  executionId: string,
+  apply: boolean
+): Promise<boolean> {
+  // Records of the earlier reader say nothing about their payment.
+  const funded = await assignMissingFunding(tenantId, executionId, apply)
+  if (!apply)
+    return funded > 0 || (await isUsageOutdated(tenantId, executionId))
+  return prisma.$transaction(
+    async (tx) => {
+      await lockExecutions(tx, tenantId, [executionId])
+      if (!(await isUsageOutdated(tenantId, executionId, tx))) return false
+      await recomputeExecutionUsage(tenantId, executionId, {}, tx)
+      return true
+    },
+    { timeout: 30_000, maxWait: 10_000 }
+  )
+}
+
 export async function recomputeUsageBackfill(options: {
   since?: string | null
   apply: boolean
@@ -80,28 +111,22 @@ export async function recomputeUsageBackfill(options: {
   let lastExecutionId: string | null = null
   let pages = 0
   let examined = 0
-  let recomputed = 0
+  let changed = 0
 
   for (;;) {
-    const conditions: Prisma.Sql[] = [
-      Prisma.sql`quality IN ('reported', 'estimated')`,
-    ]
-    if (sinceSeconds !== null) {
-      conditions.push(Prisma.sql`observed_at >= ${sinceSeconds}`)
-    }
-    if (lastTenantId !== null && lastExecutionId !== null) {
-      conditions.push(
-        Prisma.sql`(tenant_id, execution_id) > (${lastTenantId}, ${lastExecutionId})`
-      )
-    }
-
-    const whereClause = Prisma.join(conditions, ' AND ')
+    const after: Prisma.Sql =
+      lastTenantId !== null && lastExecutionId !== null
+        ? Prisma.sql`AND (tenant_id, execution_id) > (${lastTenantId}, ${lastExecutionId})`
+        : Prisma.empty
+    // Daily totals too: an execution whose records are gone loses them.
     const rows = await prisma.$queryRaw<
       { tenant_id: string; execution_id: string }[]
     >(Prisma.sql`
-      SELECT DISTINCT tenant_id, execution_id
-      FROM projects_usage_observations
-      WHERE ${whereClause}
+      SELECT tenant_id, execution_id FROM projects_usage_observations
+      WHERE ${sinceSeconds === null ? Prisma.sql`true` : Prisma.sql`observed_at >= ${sinceSeconds}`} ${after}
+      UNION
+      SELECT tenant_id, execution_id FROM projects_usage_daily_totals
+      WHERE ${since === null ? Prisma.sql`true` : Prisma.sql`day >= ${since}`} ${after}
       ORDER BY tenant_id ASC, execution_id ASC
       LIMIT ${pageSize}
     `)
@@ -110,12 +135,9 @@ export async function recomputeUsageBackfill(options: {
     pages += 1
     examined += rows.length
 
-    if (options.apply) {
-      for (const row of rows) {
-        await recomputeExecutionUsage(row.tenant_id, row.execution_id)
-        recomputed += 1
-      }
-    }
+    for (const row of rows)
+      if (await bringUpToDate(row.tenant_id, row.execution_id, options.apply))
+        changed += 1
 
     const last = rows[rows.length - 1]!
     lastTenantId = last.tenant_id
@@ -129,7 +151,7 @@ export async function recomputeUsageBackfill(options: {
     since,
     pages,
     examined,
-    recomputed,
+    changed,
   }
 }
 

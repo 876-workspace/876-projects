@@ -32,21 +32,16 @@ export type DeliveryRunDetail = {
   activity: Response<Delivery['runs']['activity']>
   development: Response<ProjectsServiceClient['developmentLinks']['list']>
   taskRollups?: Response<ProjectsServiceClient['runtime']['taskRollups']>
-  usageSummary?: Response<Delivery['usage']['summary']>
 }
 export type DeliveryRunResult = Result<DeliveryRunDetail>
 
 export type DeliveryRunSources = {
-  [Key in Exclude<
-    keyof DeliveryRunDetail,
-    'run' | 'taskRollups' | 'usageSummary'
-  >]: Promise<DeliveryRunDetail[Key]>
+  [Key in Exclude<keyof DeliveryRunDetail, 'run' | 'taskRollups'>]: Promise<DeliveryRunDetail[Key]>
 } & {
   run: Promise<Result<Run>>
   taskRollups: Promise<
     Response<ProjectsServiceClient['runtime']['taskRollups']>
   >
-  usageSummary: Promise<Response<Delivery['usage']['summary']>>
   transcripts: Promise<Response<AgentArtifacts['listTranscriptsForRun']>>
   traces: Promise<Response<AgentArtifacts['listTracesForRun']>>
   capturePolicy: Promise<Response<Delivery['policy']['retrieve']> | null>

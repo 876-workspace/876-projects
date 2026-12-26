@@ -34,6 +34,7 @@ export function createAiCatalogInternalRouter(
         object: 'ai_catalog_sync',
         runs: outcome.value.runs,
         reconciliation: outcome.value.reconciliation,
+        extraRates: outcome.value.extraRates,
         claudeBindings: outcome.value.claudeBindings,
         plans: outcome.value.plans,
         logos: outcome.value.logos,

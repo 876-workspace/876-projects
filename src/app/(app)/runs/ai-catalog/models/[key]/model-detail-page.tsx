@@ -6,7 +6,6 @@ import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/identity'
 import type {
   AiHarnessModel,
   AiModelPrice,
-  CostBasis,
 } from '@876/projects/contracts'
 
 import {
@@ -27,10 +26,15 @@ import {
   isNewModel,
 } from '@/ai/catalog/format'
 import {
-  costBasisLabel,
   formatCacheHitRate,
-  formatUsd,
+  formatCacheSavings,
 } from '@/features/delivery/components/timeline/timeline-model'
+import {
+  API_PRICE_LABEL,
+  formatApiValue,
+  paidAmount,
+  unpricedNote,
+} from '@/features/usage/usage-amounts'
 import {
   Table,
   TableBody,
@@ -161,7 +165,7 @@ function PricesByProviderSection({
                     )}
                     {isApiEquivalentRoute ? (
                       <Badge variant="pill" tone="info">
-                        Used for API-equivalent cost
+                        Used for API-price value
                       </Badge>
                     ) : null}
                   </div>
@@ -240,7 +244,7 @@ function PricesByProviderSection({
                 ) : null}
                 {isApiEquivalentRoute ? (
                   <Badge variant="pill" tone="info">
-                    Used for API-equivalent cost
+                    Used for API-price value
                   </Badge>
                 ) : null}
               </div>
@@ -562,18 +566,15 @@ export async function ModelDetailData({
     : (usageSummaryResult.data.groups.find(
         (group) => group.key === model.key
       ) ?? null)
-  const costBasis: CostBasis = modelCostGroup?.costBasis ?? 'unknown'
-  const formattedCost =
-    modelCostGroup && modelCostGroup.cost !== null && costBasis !== 'unknown'
-      ? formatUsd(modelCostGroup.cost, modelCostGroup.currency ?? 'USD')
-      : null
+  const apiValue = modelCostGroup ? formatApiValue(modelCostGroup) : null
+  const paid = modelCostGroup ? paidAmount(modelCostGroup) : null
+  const unpriced = unpricedNote(modelCostGroup?.unpricedRequests ?? 0)
   const formattedCacheHit = modelCostGroup
     ? formatCacheHitRate(modelCostGroup.cacheHitRate)
     : null
-  const formattedCacheSavings =
-    modelCostGroup && modelCostGroup.cacheSavings !== null
-      ? formatUsd(modelCostGroup.cacheSavings, modelCostGroup.currency ?? 'USD')
-      : null
+  const cacheSavings = modelCostGroup
+    ? formatCacheSavings(modelCostGroup.cacheSavings, modelCostGroup.currency)
+    : null
 
   const modelsDevUrl = model.upstreamModelId
     ? `https://models.dev/?q=${encodeURIComponent(model.upstreamModelId)}`
@@ -821,17 +822,19 @@ export async function ModelDetailData({
                   </div>
                   <div className="border-line rounded-control border p-3">
                     <dt className="text-fg-muted text-caption">
-                      {formattedCost
-                        ? costBasisLabel(costBasis)
-                        : 'API-equivalent cost'}
+                      {API_PRICE_LABEL}
                     </dt>
                     <dd className="text-fg text-heading mt-1 font-medium">
-                      {formattedCost ?? 'Unknown'}
+                      {apiValue ?? 'Unknown'}
                     </dd>
-                    {modelCostGroup &&
-                    modelCostGroup.unpricedObservations > 0 ? (
+                    {paid ? (
                       <p className="text-fg-muted text-caption mt-0.5">
-                        excludes {modelCostGroup.unpricedObservations} unpriced
+                        {paid.label}: {paid.amount}
+                      </p>
+                    ) : null}
+                    {unpriced ? (
+                      <p className="text-fg-muted text-caption mt-0.5">
+                        {unpriced}
                       </p>
                     ) : null}
                   </div>
@@ -839,8 +842,8 @@ export async function ModelDetailData({
                     <dt className="text-fg-muted text-caption">Cache</dt>
                     <dd className="text-fg text-small mt-1 font-medium">
                       {formattedCacheHit ?? '—'}
-                      {formattedCacheSavings
-                        ? ` · ${formattedCacheSavings} saved`
+                      {cacheSavings
+                        ? ` · ${cacheSavings.amount} ${cacheSavings.isCost ? 'cost' : 'saved'}`
                         : ''}
                     </dd>
                   </div>

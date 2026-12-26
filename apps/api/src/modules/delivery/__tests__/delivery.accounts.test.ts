@@ -170,6 +170,25 @@ vi.mock('../delivery.fleet-repository.js', async () => {
   })
 })
 
+// Only the limits of an account matter here.
+vi.mock('../delivery.usage-aggregate.js', async (original) => {
+  const usage = { tokens: {}, webSearchRequests: null }
+  const actual =
+    await original<typeof import('../delivery.usage-aggregate.js')>()
+  const { sumMoney } = await import('../delivery.usage-money.js')
+  return {
+    ...actual,
+    aggregateUsage: async () => ({
+      total: {
+        usage: { ...usage, money: sumMoney([]) },
+        states: [],
+        restricted: false,
+      },
+      groups: new Map(),
+    }),
+  }
+})
+
 vi.mock('../../../db/index.js', () => {
   const database = {
     $transaction: async <T>(run: (tx: unknown) => Promise<T>): Promise<T> =>
@@ -407,9 +426,6 @@ vi.mock('../../../db/index.js', () => {
           )
         })
       ),
-    },
-    usageObservation: {
-      findMany: vi.fn(async () => []),
     },
     execution: {
       findMany: vi.fn(async () => []),

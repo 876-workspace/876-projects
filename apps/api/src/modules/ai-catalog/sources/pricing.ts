@@ -21,6 +21,7 @@ export type ContextPricingRule = {
   output?: string | number
   cacheRead?: string | number
   cacheWrite?: string | number
+  cacheWrite1h?: string | number
 }
 
 export type DesiredPricingRow = {
@@ -125,6 +126,7 @@ function buildContextRuleFromCost(
   const cacheWrite = toNonNegativeDecimal(
     raw['cache_write'] ?? raw['cacheWrite']
   )
+  const cacheWrite1h = toNonNegativeDecimal(raw['cacheWrite1h'])
   if (!input && !output && !cacheRead && !cacheWrite) return null
   const rule: ContextPricingRule = {
     type: 'context',
@@ -134,6 +136,7 @@ function buildContextRuleFromCost(
   if (output) rule.output = output.toString()
   if (cacheRead) rule.cacheRead = cacheRead.toString()
   if (cacheWrite) rule.cacheWrite = cacheWrite.toString()
+  if (cacheWrite1h) rule.cacheWrite1h = cacheWrite1h.toString()
   return rule
 }
 
@@ -179,6 +182,7 @@ export function parseStoredPricingRules(raw: unknown): ContextPricingRule[] {
   return [...byAbove.values()].sort((a, b) => a.above - b.above)
 }
 
+/** Compares the rates of the price list; `extra-rates.ts` owns the one-hour write. */
 export function pricingRulesEqual(a: unknown, b: unknown): boolean {
   const rulesA = parseStoredPricingRules(a)
   const rulesB = parseStoredPricingRules(b)
@@ -284,6 +288,11 @@ function pricingTripleKey(
   return `${modelKey}\0${routeKey}\0${serviceTier ?? ''}`
 }
 
+/**
+ * Whether the price list still says what the stored row says. The one-hour
+ * write and the search price come from another file; `extra-rates.ts` compares
+ * them and starts a new dated row when one of them changes.
+ */
 function pricingRowMatches(
   existing: {
     providerKey: string | null

@@ -3,6 +3,9 @@ import { projectMetadata } from '@/lib/metadata/record-titles'
 import { Suspense } from 'react'
 import { parseActivityParams } from '@/features/activity/activity-params'
 import { PlanHistory } from '@/features/activity/plan-history'
+import { loadWorkUsage } from '@/features/usage/load-work-usage'
+import { WorkUsageData } from '@/features/usage/work-usage-data'
+import { stageLines } from '@/features/usage/work-usage-model'
 import { PlanData } from '@/features/collaboration/components/plans-data'
 import {
   requireAppAccess,
@@ -50,6 +53,19 @@ export default async function PlanPage({
           canEdit={canAccess(access, 'projects.edit')}
         />
       </Suspense>
+      {canAccess(access, 'delivery.view') ? (
+        <Suspense fallback={<Skeleton className="h-40" />}>
+          <WorkUsageData
+            orgId={orgId}
+            projectId={projectId}
+            usage={loadWorkUsage(
+              orgId,
+              { planId, projectId, groupBy: 'stage' },
+              stageLines
+            )}
+          />
+        </Suspense>
+      ) : null}
       <Suspense
         key={JSON.stringify(activity)}
         fallback={<Skeleton className="h-40" />}

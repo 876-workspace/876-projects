@@ -43,7 +43,7 @@ describe('organization AI metric runners', () => {
       breakdown: 'model-developer',
     })
     expect(sql.totals.sql).toContain(
-      'SUM(COALESCE(u.reported_cost, u.calculated_cost)) * 100'
+      'SUM(u.api_value) * 100'
     )
     expect(sql.totals.sql).toContain('::bigint::text')
     expect(sql.breakdown('model-developer').sql).toContain(

@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { usageFigures, usageSummaryOf } from '@/features/usage/usage-figures-fixtures'
 
 const { projectsMock } = vi.hoisted(() => ({
   projectsMock: {
@@ -184,28 +185,12 @@ beforeEach(() => {
   })
   projectsMock.delivery.usage.summary.mockResolvedValue({
     error: null,
-    data: {
-      since: '2026-11-06',
-      until: '2026-12-06',
-      groupBy: 'model',
-      groups: [
-        {
-          key: 'claude-sonnet-5-5',
-          inputTokens: 1000000,
-          cachedInputTokens: 400000,
-          cacheWriteTokens: 0,
-          outputTokens: 50000,
-          reasoningTokens: 0,
-          cost: 4.12,
-          costBasis: 'api-equivalent',
-          currency: 'USD',
-          unpricedObservations: 2,
-          cacheHitRate: 0.4,
-          cacheSavings: 1.08,
-        },
-      ],
-      accountLimits: [],
-    },
+    data: usageSummaryOf('model', [
+      {
+        key: 'claude-sonnet-5-5',
+        ...usageFigures({ inputTokens: 1_000_000, apiValue: '4.12' }),
+      },
+    ]),
   })
 })
 

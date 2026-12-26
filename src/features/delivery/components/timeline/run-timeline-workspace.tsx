@@ -11,20 +11,22 @@ import type {
   RunStep,
   RunTask,
   TaskRollupContract,
-  UsageSummary,
   Verification,
 } from '@876/projects/contracts'
 import { AgentTimeline } from './agent-timeline.js'
 import {
+  averageLatencyMs,
   buildAgentTimelineData,
-  buildUsageBreakdown,
   type TimelineBar,
 } from './timeline-model.js'
 import {
   TimelineStepList,
   type StepListTab,
 } from './timeline-step-list.js'
-import { TimelineUsageCard } from './timeline-usage-card.js'
+import {
+  TimelineUsageCard,
+  type UsageBySession,
+} from './timeline-usage-card.js'
 
 export type RunTimelineWorkspaceProps = {
   run: Run | null
@@ -37,7 +39,8 @@ export type RunTimelineWorkspaceProps = {
   checks?: readonly Verification[]
   taskRollups?: readonly TaskRollupContract[]
   initialRuntimeTimelines?: Readonly<Record<string, ExecutionTimelineContract>>
-  usageSummary?: UsageSummary | null
+  /** Read apart from the rest, so that the page does not wait for it. */
+  usage: Promise<UsageBySession>
   now: number
   /** Pre-selected execution lane (defaults to the first lane, orchestrator first). */
   initialExecutionId?: string | null
@@ -69,7 +72,7 @@ export function RunTimelineWorkspace({
   checks = [],
   taskRollups = [],
   initialRuntimeTimelines = {},
-  usageSummary = null,
+  usage,
   now,
   initialExecutionId = null,
   currentExecutionId = null,
@@ -94,7 +97,6 @@ export function RunTimelineWorkspace({
         checks,
         taskRollups,
         runtimeTimelinesByExecution: runtimeTimelines,
-        usageSummary,
         now,
       }),
     [
@@ -108,7 +110,6 @@ export function RunTimelineWorkspace({
       checks,
       taskRollups,
       runtimeTimelines,
-      usageSummary,
       now,
     ]
   )
@@ -154,19 +155,6 @@ export function RunTimelineWorkspace({
     }
     return laneRows
   }, [data.stepRowsByLane, data.unassignedRows, isRootLane, selectedLane])
-
-  const usage = useMemo(
-    () =>
-      buildUsageBreakdown({
-        selectedLane,
-        runtimeTimeline: selectedLane
-          ? (runtimeTimelines[selectedLane.id] ?? null)
-          : null,
-        taskRollups,
-        usageSummary,
-      }),
-    [selectedLane, runtimeTimelines, taskRollups, usageSummary]
-  )
 
   const handleSelectLane = useCallback((laneId: string) => {
     setSelectedLaneId(laneId)
@@ -245,7 +233,13 @@ export function RunTimelineWorkspace({
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <TimelineUsageCard usage={usage} />
+          {selectedLane ? (
+            <TimelineUsageCard
+              lane={selectedLane}
+              usage={usage}
+              latencyMs={averageLatencyMs(runtimeTimelines[selectedLane.id])}
+            />
+          ) : null}
           {rightColumnExtra}
         </div>
       </div>

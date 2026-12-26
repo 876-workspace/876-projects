@@ -652,10 +652,8 @@ export async function readHarnessUsage(
             },
           }),
           {
-            sessionId: 'reader',
             machineId: deps.machineId ?? 'reader',
             accountRef: subject.accountRef,
-            fingerprint: 'reader',
             buckets: deps.buckets,
             confidence,
           }

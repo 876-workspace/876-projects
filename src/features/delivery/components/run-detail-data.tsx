@@ -7,7 +7,12 @@ import type {
   DeliveryRunQuery,
   DeliveryRunSources,
 } from '@/types/delivery-run-detail'
-import { startDeliveryRun } from '../lib/load-run-detail.js'
+import {
+  loadRunUsageBySession,
+  loadRunWorkUsage,
+  startDeliveryRun,
+} from '../lib/load-run-detail.js'
+import { WorkUsageData } from '@/features/usage/work-usage-data'
 import { LinkedDocumentsData } from './linked-documents-data.js'
 import { AuthorizationEvidenceData } from './authorization-evidence-data.js'
 import {
@@ -73,7 +78,6 @@ async function RunPanelData({
         reports,
         tracking,
         taskRollups,
-        usageSummary,
         members,
       ] = await Promise.all([
         sources.issue,
@@ -88,7 +92,6 @@ async function RunPanelData({
         sources.reports,
         sources.trackingContext,
         sources.taskRollups,
-        sources.usageSummary,
         loadMemberLabels(orgId),
       ])
       return (
@@ -106,8 +109,17 @@ async function RunPanelData({
             criteria,
             reports,
             taskRollups,
-            usageSummary,
           }}
+          usage={loadRunUsageBySession(orgId, run.id)}
+          usagePanel={
+            <Suspense fallback={<Skeleton className="h-40" />}>
+              <WorkUsageData
+                orgId={orgId}
+                projectId={run.projectId}
+                usage={loadRunWorkUsage(orgId, run.id)}
+              />
+            </Suspense>
+          }
           trackingHealth={
             tracking && !tracking.error ? tracking.data.trackingHealth : null
           }

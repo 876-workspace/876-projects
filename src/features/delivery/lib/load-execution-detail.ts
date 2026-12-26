@@ -1,7 +1,5 @@
 import 'server-only'
-import type { Run } from '@876/projects/contracts'
 import { projects } from '@/lib/clients/projects'
-import { buildUsageSummaryQueryForRun } from '../components/timeline/timeline-model.js'
 
 /** Resolve the tenant-scoped primary resource before requesting its evidence. */
 export async function loadExecutionDetail(
@@ -49,37 +47,29 @@ export async function loadExecutionDetail(
   } as const
 }
 
+/** What one session used. */
+export const loadExecutionUsage = (orgId: string, executionId: string) =>
+  projects.delivery.usage.retrieve(orgId, executionId)
+
 /**
- * Load timeline, step/task, decision, rollup, and usage context for the
+ * Load timeline, step/task, decision and rollup context for the
  * Execution detail workspace after the primary execution has been authorized.
  */
 export async function loadExecutionTimelineContext(
   orgId: string,
   runId: string,
-  executionId: string,
-  run: Run | null,
-  now: number
+  executionId: string
 ) {
   const delivery = projects.delivery
-  const [
-    runtimeTimeline,
-    taskRollups,
-    steps,
-    tasks,
-    briefs,
-    decisions,
-    usageSummary,
-  ] = await Promise.all([
-    projects.runtime.timeline(orgId, executionId, { limit: 1000 }),
-    projects.runtime.taskRollups(orgId, runId),
-    delivery.steps.list(orgId, runId),
-    delivery.tasks.list(orgId, runId),
-    delivery.briefs.list(orgId, runId),
-    delivery.decisions.list(orgId, runId),
-    run
-      ? delivery.usage.summary(orgId, buildUsageSummaryQueryForRun(run, now))
-      : Promise.resolve({ data: null, error: null }),
-  ])
+  const [runtimeTimeline, taskRollups, steps, tasks, briefs, decisions] =
+    await Promise.all([
+      projects.runtime.timeline(orgId, executionId, { limit: 1000 }),
+      projects.runtime.taskRollups(orgId, runId),
+      delivery.steps.list(orgId, runId),
+      delivery.tasks.list(orgId, runId),
+      delivery.briefs.list(orgId, runId),
+      delivery.decisions.list(orgId, runId),
+    ])
   return {
     runtimeTimeline,
     taskRollups,
@@ -87,6 +77,5 @@ export async function loadExecutionTimelineContext(
     tasks,
     briefs,
     decisions,
-    usageSummary,
   } as const
 }

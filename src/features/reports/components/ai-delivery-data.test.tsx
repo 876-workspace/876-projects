@@ -1,6 +1,10 @@
 import { encodeFilterParam, type ViewCondition } from '@876/projects/views'
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  usageFigures,
+  usageSummaryOf,
+} from '@/features/usage/usage-figures-fixtures'
 
 import type { ReportRunQuery } from '@876/projects/reports'
 import { reportResult } from '@/test/report-results'
@@ -143,9 +147,14 @@ const MODEL_ROW = {
   'cached-input-tokens': 60_000,
   'output-tokens': 25_000,
   'reasoning-tokens': 5_000,
-  cost: '2.50000000',
-  'unpriced-executions': 1,
-  'cost-basis': 'api-equivalent',
+  'api-value': '2.5',
+  currency: 'USD',
+  'unpriced-requests': 1,
+  cash: null,
+  'cash-currency': null,
+  'cash-state': 'unknown',
+  'unknown-funding-requests': 0,
+  restricted: false,
 }
 
 function ok() {
@@ -160,29 +169,17 @@ function ok() {
     mocks.usageRoute,
   ])
     mock.mockResolvedValue(answer([]))
+  const figures = usageFigures({
+    inputTokens: 100_000,
+    cachedInputTokens: 60_000,
+    outputTokens: 25_000,
+    reasoningTokens: 5_000,
+    apiValue: '2.5',
+    unpricedRequests: 1,
+    cacheHitRate: 0.6,
+  })
   mocks.usageSummary.mockResolvedValue({
-    data: {
-      since: '1970-01-01',
-      until: '1970-01-01',
-      groupBy: 'model',
-      groups: [
-        {
-          key: 'model-a',
-          inputTokens: 100_000,
-          cachedInputTokens: 60_000,
-          cacheWriteTokens: 0,
-          outputTokens: 25_000,
-          reasoningTokens: 5_000,
-          cost: 2.5,
-          costBasis: 'api-equivalent',
-          currency: 'USD',
-          unpricedObservations: 1,
-          cacheHitRate: 0.6,
-          cacheSavings: 0.45,
-        },
-      ],
-      limits: [],
-    },
+    data: usageSummaryOf('model', [{ key: 'model-a', ...figures }]),
     error: null,
   })
   mocks.catalogFamily.mockResolvedValue({ data: null, error: null })
@@ -309,14 +306,14 @@ it('preserves project scope in CSV and report-history links', async () => {
 })
 
 describe('AiDeliveryHeadlineData and AiDeliveryBreakdownData', () => {
-  it('renders headline KPIs including executions, models used, API-equivalent cost with unpriced note, and cache hit rate', async () => {
+  it('renders headline KPIs including executions, models used, API-price value with what it leaves out, and cache hit rate', async () => {
     render(await AiDeliveryHeadlineData({ orgId: 'org_1', period: PERIOD }))
     expect(screen.getByText('Executions')).toBeInTheDocument()
     expect(screen.getByText('Models used')).toBeInTheDocument()
-    expect(screen.getByText('API-equivalent cost')).toBeInTheDocument()
-    expect(screen.getByText('$2.50')).toBeInTheDocument()
+    expect(screen.getByText('API-price value')).toBeInTheDocument()
+    expect(screen.getByText('2.50 USD')).toBeInTheDocument()
     expect(
-      screen.getByText('API-equivalent · excludes 1 unpriced')
+      screen.getByText('1 request has no price and is not included.')
     ).toBeInTheDocument()
     expect(screen.getByText('Cache hit rate')).toBeInTheDocument()
     expect(screen.getByText('60%')).toBeInTheDocument()
@@ -359,9 +356,9 @@ describe('AiDeliveryHeadlineData and AiDeliveryBreakdownData', () => {
           key: 'high',
           label: 'high',
           requested: true,
-          cost: null,
-          'cost-basis': 'unknown',
-          'unpriced-executions': 3,
+          'api-value': null,
+          currency: null,
+          'unpriced-requests': 3,
         },
       ])
     )
@@ -390,7 +387,9 @@ describe('AiDeliveryHeadlineData and AiDeliveryBreakdownData', () => {
     )
     expect(screen.getByText('(requested)')).toBeInTheDocument()
     expect(screen.getByText('Unknown')).toBeInTheDocument()
-    expect(screen.getByText('excludes 3 unpriced')).toBeInTheDocument()
+    expect(
+      screen.getByText('3 requests have no price and are not included.')
+    ).toBeInTheDocument()
   })
 
   it('drills developer rows to family and root family rows with children to child families', async () => {

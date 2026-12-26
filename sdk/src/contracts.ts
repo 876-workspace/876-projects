@@ -15,6 +15,7 @@ export * from './route-health.js'
 export * from './machines.js'
 export * from './execution-requests.js'
 export * from './usage-ledger.js'
+export * from './usage-math.js'
 export * from './fleet-readiness.js'
 export * from './fleet-time.js'
 export * from './usage-summary.js'
@@ -124,6 +125,7 @@ export {
   REASONING_EFFORTS,
   reasoningEffortSchema,
   EXECUTION_STATUSES,
+  FAILED_EXECUTION_STATUSES,
   executionStatusSchema,
   REPORT_RESULTS,
   reportResultSchema,
@@ -475,8 +477,20 @@ export {
   limitSnapshotInputSchema,
   recordLimitSnapshotsInputSchema,
   recordLimitSnapshotsResultSchema,
-  costBasisSchema,
+  usageCashStateSchema,
+  usageMissingRateSchema,
+  usageFiguresSchema,
+  subscriptionShareSchema,
+  executionAgentUsageSchema,
+  executionUsageReadSchema,
   executionUsageRollupSchema,
+  usageCompletenessSchema,
+  usageIncompleteReasonSchema,
+  OTHER_USAGE_GROUP,
+  PRIVATE_ACCOUNT_GROUP,
+  USAGE_STAGES,
+  usageRankBySchema,
+  usageSplitBySchema,
   usageSummaryGroupBySchema,
   usageSummaryGroupSchema,
   usageSummaryQuerySchema,
@@ -952,8 +966,18 @@ export type {
   LimitSnapshotInput,
   RecordLimitSnapshotsInput,
   RecordLimitSnapshotsResult,
-  CostBasis,
+  UsageCashState,
+  UsageMissingRate,
+  UsageFigures,
+  SubscriptionShare,
+  ExecutionAgentUsage,
+  ExecutionUsageRead,
   ExecutionUsageRollup,
+  UsageCompleteness,
+  UsageIncompleteReason,
+  UsageRankBy,
+  UsageSplitBy,
+  UsageStage,
   UsageSummaryGroupBy,
   UsageSummaryGroup,
   UsageSummaryQuery,

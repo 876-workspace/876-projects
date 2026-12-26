@@ -25,12 +25,12 @@ import { BriefSizeBadge } from '../brief-size-badge.js'
 import { runLabel } from '../lib/run-label'
 import { RunTimelineWorkspace } from './timeline/run-timeline-workspace.js'
 import { TimelineHeader } from './timeline/timeline-header.js'
+import type { UsageBySession } from './timeline/timeline-usage-card.js'
 import { DELIVERY_RUN_SECTIONS, resolveRunSection } from '../lib/run-sections'
 import { RunSectionTabs } from './run-section-tabs.js'
 import {
   formatTimelineDuration,
   formatTimestampUtc,
-  summarizeUsageTotals,
 } from './timeline/timeline-model.js'
 import { EntityChip } from '@/components/patterns/entity-chip'
 import { UNKNOWN_PERSON } from '@/lib/people/display'
@@ -106,6 +106,8 @@ export function RunOverviewPanel({
   now,
   userLabels = {},
   canDecide = false,
+  usage,
+  usagePanel,
 }: {
   detail: Pick<
     DeliveryRunDetail,
@@ -120,18 +122,16 @@ export function RunOverviewPanel({
     Partial<
       Pick<
         DeliveryRunDetail,
-        | 'steps'
-        | 'tasks'
-        | 'briefs'
-        | 'decisions'
-        | 'taskRollups'
-        | 'usageSummary'
+        'steps' | 'tasks' | 'briefs' | 'decisions' | 'taskRollups'
       >
     >
   trackingHealth?: TrackingHealthResult | null
   now: number
   userLabels?: Readonly<Record<string, string>>
   canDecide?: boolean
+  /** Read apart from the rest, so that the page does not wait for it. */
+  usage: Promise<UsageBySession>
+  usagePanel?: ReactNode
 }) {
   const {
     run,
@@ -146,7 +146,6 @@ export function RunOverviewPanel({
     briefs,
     decisions,
     taskRollups,
-    usageSummary,
   } = detail
 
   const owner =
@@ -217,6 +216,7 @@ export function RunOverviewPanel({
 
   const rightColumnExtra = (
     <>
+      {usagePanel}
       {issue.error ? (
         <Callout
           tone="negative"
@@ -384,7 +384,7 @@ export function RunOverviewPanel({
       reports={reports.data?.data ?? []}
       checks={checks.data?.data ?? []}
       taskRollups={taskRollups?.data ?? []}
-      usageSummary={usageSummary?.data ?? null}
+      usage={usage}
       now={now}
       canDecide={canDecide}
       rightColumnExtra={rightColumnExtra}
@@ -1224,10 +1224,6 @@ export function RunDetailSections({
     run.startedAt !== null
       ? Math.max(0, (run.completedAt ?? now) - run.startedAt)
       : null
-  const usageTotals = summarizeUsageTotals(
-    detail.usageSummary?.error ? null : detail.usageSummary?.data,
-    detail.taskRollups?.error ? [] : (detail.taskRollups?.data ?? [])
-  )
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <TimelineHeader
@@ -1258,15 +1254,15 @@ export function RunDetailSections({
         startedAt={run.startedAt ?? run.createdAt}
         durationSeconds={durationSeconds}
         agentCount={detail.executions.data?.data.length ?? null}
-        totalTokens={usageTotals.totalTokens}
-        totalCostUsd={usageTotals.totalCostUsd}
-        costCurrency={usageTotals.costCurrency}
-        costBasis={usageTotals.costBasis}
       />
       <RunSectionTabs runId={detail.run.id} />
       <section aria-label={activeLabel} className="mt-4">
         {activeSection === 'overview' ? (
-          <RunOverviewPanel detail={detail} now={now} />
+          <RunOverviewPanel
+            detail={detail}
+            now={now}
+            usage={Promise.resolve(null)}
+          />
         ) : activeSection === 'plan' ? (
           <RunPlanPanel detail={detail} query={query} />
         ) : activeSection === 'steps' ? (
@@ -1288,7 +1284,11 @@ export function RunDetailSections({
         ) : activeSection === 'activity' ? (
           <RunActivityPanel detail={detail} query={query} />
         ) : (
-          <RunOverviewPanel detail={detail} now={now} />
+          <RunOverviewPanel
+            detail={detail}
+            now={now}
+            usage={Promise.resolve(null)}
+          />
         )}
       </section>
     </div>

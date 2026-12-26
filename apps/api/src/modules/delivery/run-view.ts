@@ -220,7 +220,7 @@ export const runList = resourceListHandlers<ProjectScopeQuery, RunListRow>({
         durationSeconds:
           startedAt === null ? null : Math.max(endedAt - startedAt, 0),
         tokens: usage.get(row.id)?.tokens ?? null,
-        cost: usage.get(row.id)?.cost ?? null,
+        apiValue: usage.get(row.id)?.apiValue ?? null,
         tasks: {
           total: tasks.length,
           completed: tasks.filter((task) => task.status === 'completed').length,

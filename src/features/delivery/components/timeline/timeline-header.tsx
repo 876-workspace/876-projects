@@ -1,23 +1,13 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import type { CostBasis } from '@876/projects/contracts'
-import {
-  ChevronRight,
-  Clock,
-  Hash,
-  Sparkles,
-  Users,
-} from '@/components/ui/icons'
+import { ChevronRight, Clock, Hash, Users } from '@/components/ui/icons'
 import { PageHeader, PageTitle } from '@/design-system/layout/page'
 import { PageChrome } from '@/design-system/adaptive/shell/page-chrome'
 import { Badge } from '@/design-system/primitives/badge'
 import { cn } from '@/lib/utils'
 import {
-  costBasisLabel,
-  formatCompactNumber,
   formatTimelineDuration,
   formatTimestampUtc,
-  formatUsd,
   statusBadgeTone,
 } from './timeline-model.js'
 
@@ -42,24 +32,12 @@ export type TimelineHeaderProps = {
   startedAt: number | null
   durationSeconds?: number | null
   agentCount?: number | null
-  totalTokens?: number | null
-  totalCostUsd?: number | null
-  costCurrency?: string
-  costBasis?: CostBasis
   className?: string
 }
 
 type TimelineFacts = Pick<
   TimelineHeaderProps,
-  | 'recordId'
-  | 'trigger'
-  | 'startedAt'
-  | 'durationSeconds'
-  | 'agentCount'
-  | 'totalTokens'
-  | 'totalCostUsd'
-  | 'costCurrency'
-  | 'costBasis'
+  'recordId' | 'trigger' | 'startedAt' | 'durationSeconds' | 'agentCount'
 >
 
 /** A record's ID, trigger, start, agents and spend, one element for each. */
@@ -69,17 +47,7 @@ export function timelineFacts({
   startedAt,
   durationSeconds = null,
   agentCount = null,
-  totalTokens = null,
-  totalCostUsd = null,
-  costCurrency = 'USD',
-  costBasis = 'unknown',
 }: TimelineFacts): ReactNode[] {
-  const formattedCost =
-    costBasis === 'unknown' ? null : formatUsd(totalCostUsd, costCurrency)
-  const costSuffix =
-    costBasis === 'api-equivalent' || costBasis === 'mixed'
-      ? ` ${costBasisLabel(costBasis)}`
-      : ''
   return [
     <span key="id" className="inline-flex items-center gap-1 font-mono text-xs">
       <Hash aria-hidden="true" className="text-fg-faint size-3.5" />
@@ -111,23 +79,6 @@ export function timelineFacts({
         </span>
       </span>
     ) : null,
-    totalTokens !== null ? (
-      <span key="spend" className="inline-flex items-center gap-1.5">
-        <Sparkles aria-hidden="true" className="text-fg-faint size-3.5" />
-        <span>{formatCompactNumber(totalTokens)} tokens</span>
-        {formattedCost ? (
-          <span>
-            · {formattedCost}
-            {costSuffix}
-          </span>
-        ) : null}
-      </span>
-    ) : formattedCost ? (
-      <span key="spend">
-        {formattedCost}
-        {costSuffix}
-      </span>
-    ) : null,
   ]
 }
 
@@ -147,10 +98,6 @@ export function TimelineHeader({
   startedAt,
   durationSeconds = null,
   agentCount = null,
-  totalTokens = null,
-  totalCostUsd = null,
-  costCurrency = 'USD',
-  costBasis = 'unknown',
   className,
 }: TimelineHeaderProps) {
   const formattedStatus = status.replaceAll('-', ' ').replaceAll('_', ' ')
@@ -211,10 +158,6 @@ export function TimelineHeader({
             startedAt,
             durationSeconds,
             agentCount,
-            totalTokens,
-            totalCostUsd,
-            costCurrency,
-            costBasis,
           })}
         </div>
       </PageHeader>

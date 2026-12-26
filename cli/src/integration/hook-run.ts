@@ -1,3 +1,4 @@
+import { configDirField } from '../daemon/session-artifacts.js'
 import {
   cursorOf,
   fleetDigestFor,
@@ -2074,6 +2075,7 @@ export async function runHook(
                   null,
                 cwd: deps.env.PWD ?? process.cwd(),
                 registeredAt: Date.now(),
+                ...configDirField(nativeRef, { ...process.env, ...deps.env }),
                 ...(deps.env.REX_BLOCK ? { rexBlock: deps.env.REX_BLOCK } : {}),
               })
               await startDaemonForHook({

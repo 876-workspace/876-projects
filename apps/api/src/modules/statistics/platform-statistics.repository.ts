@@ -187,14 +187,14 @@ export async function queryPlatformAiOrganizationsByModel(
   ]
 }
 
-const PLATFORM_COST_MINOR_SQL = Prisma.sql`COALESCE(ROUND(SUM(COALESCE(u.reported_cost, u.calculated_cost)) * 100), 0)::bigint::text`
-const PLATFORM_COST_CURRENCY_SQL = Prisma.sql`COALESCE(u.reported_currency, u.calculated_currency, 'USD')`
+const PLATFORM_COST_MINOR_SQL = Prisma.sql`COALESCE(ROUND(SUM(u.api_value) * 100), 0)::bigint::text`
+const PLATFORM_COST_CURRENCY_SQL = Prisma.sql`COALESCE(u.api_value_currency, 'USD')`
 
 export function buildPlatformAiCostSql(
   window: PlatformWindow,
   breakdown: string | null
 ) {
-  const priced = Prisma.sql`(u.reported_cost IS NOT NULL OR u.calculated_cost IS NOT NULL)`
+  const priced = Prisma.sql`u.api_value IS NOT NULL`
   const totals = Prisma.sql`
     SELECT ${PLATFORM_COST_CURRENCY_SQL} AS currency,
       ${PLATFORM_COST_MINOR_SQL} AS value
@@ -218,7 +218,7 @@ export function buildPlatformAiCostSql(
     ${spec.join}
     WHERE ${between(Prisma.raw('e.created_at'), window)} AND ${priced}
     GROUP BY ${PLATFORM_COST_CURRENCY_SQL}, ${spec.key}
-    ORDER BY currency ASC, SUM(COALESCE(u.reported_cost, u.calculated_cost)) DESC, key ASC`
+    ORDER BY currency ASC, SUM(u.api_value) DESC, key ASC`
 
   return { totals, breakdown: breakdownSql }
 }

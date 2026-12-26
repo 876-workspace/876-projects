@@ -15,11 +15,15 @@ import {
 import { getError, type ProjectsError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
+import { NO_MONEY_VIEWER, type UsageMoneyViewer } from '../delivery/index.js'
 import type { StatisticsAccess } from '../statistics/index.js'
 import { MetricUnavailableError } from '../statistics/statistics.types.js'
 import * as tenants from '../tenants/index.js'
 import { reportExecutors } from './executors/index.js'
 import { decodeCursor, shapeReport } from './report-result.js'
+
+/** Without `money`, what was paid is not shown. */
+export type ReportAccess = StatisticsAccess & { money?: UsageMoneyViewer }
 
 const DEFAULT_TIMEZONE = 'UTC'
 const MAX_RANGE_SECONDS = 5 * 366 * 86_400
@@ -99,7 +103,7 @@ async function execute(
   organizationId: string,
   input: ReportRunQuery,
   modules: readonly string[],
-  access: StatisticsAccess,
+  access: ReportAccess,
   paged: boolean
 ): Promise<ServiceResult<ReportResult>> {
   const definition: ReportDefinition | undefined = projectsReportRegistry.get(
@@ -154,6 +158,7 @@ async function execute(
       tenantId: tenant.id,
       scope: query.scope,
       access: access.readable,
+      money: access.money ?? NO_MONEY_VIEWER,
       now,
       window: period.data
         ? { from: period.data.from, to: period.data.to }
@@ -201,7 +206,7 @@ export function runReport(
   organizationId: string,
   query: ReportRunQuery,
   modules: readonly string[],
-  access: StatisticsAccess
+  access: ReportAccess
 ) {
   return execute(organizationId, query, modules, access, true)
 }
@@ -211,7 +216,7 @@ export async function exportReport(
   organizationId: string,
   query: ReportRunQuery,
   modules: readonly string[],
-  access: StatisticsAccess
+  access: ReportAccess
 ): Promise<ServiceResult<{ filename: string; csv: string }>> {
   const result = await execute(organizationId, query, modules, access, false)
   if (result.error !== null) return { data: null, error: result.error }
