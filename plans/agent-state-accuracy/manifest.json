@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1798310215,
+  "importedAt": 1798310501,
   "project": "PROJ",
   "planId": "wpg_01a2b3a4063c776a95075b3a89892919",
   "runId": "imprun_01a2b3a40cf575799c1421e5b02025c4",
@@ -12,10 +12,10 @@
     "plan.md": {
       "kind": "plan",
       "id": "wpg_01a2b3a4063c776a95075b3a89892919",
-      "action": "created",
+      "action": "updated",
       "base": {
         "title": "Accurate agent state across the live view and the fleet board",
-        "body": "\nBase: `main` at `e191579df` (2026-12-26).\nIntegration branch: `feature/agent-state-accuracy`\nGoal: `agent-and-fleet-defect-repairs`. Plan Issue: PROJ-1442\n\n## Summary\n\nThe live view, the fleet board, the command line and MCP read the same records, but some of those records are wrong. Finished work is recorded as failed, ended processes and old claims stay, and a plan with ten merged phases shows one. This plan repairs the records where they are written, so every reader is right without a change of its own. The queue and messages plan reads the same records, so this comes first.\n\n## Decisions\n\n- [Separate facts about an agent](decisions/D01-separate-facts-about-an-agent.md)\n\n## Phases\n\n| Phase | Name | Issue | Needs | Brief |\n| --- | --- | --- | --- | --- |\n| 1 | Plan phases and their Issues | PROJ-1438, PROJ-1437 | none | briefs/01-plan-phases-and-their-issues.md |\n| 2 | Worker outcome, launches and claims | PROJ-1416, PROJ-1442, PROJ-1440 | none | briefs/02-worker-outcome-launches-and-claims.md |\n| 3 | Current activity and observed processes | PROJ-1083, PROJ-1439 | none | briefs/03-current-activity-and-observed-processes.md |\n| 4 | Own milestones and shorter My Work reads | PROJ-1441, PROJ-1443 | none | briefs/04-own-milestones-and-my-work-reads.md |\n\nThe four phases change different files and run at the same time.\n\n## Risks\n\n- Phases 2 and 3 change what ends a session or a claim. A mistake there ends live work, so each Brief lists the cases that must stay open.\n- Existing wrong records stay until something repairs them. Phases 1 and 2 repair them through the paths that already run, not with a script.\n\n## Verification\n\n1. Changed tests and the typecheck of each changed package pass.\n2. After the release: `eight76 live` lists no finished session, `eight76 fleet board` lists no process missing from `/proc` and no claim of a dead session.\n3. A new worker shows its tool, files and tokens while it runs (PROJ-1436), the Issue of its phase, and only its own milestones.\n4. My Work answers in 0.5 seconds or less on live data.\n"
+        "body": "Base: `main` at `e191579df` (2026-12-26).\nIntegration branch: `feature/agent-state-accuracy`\nGoal: `agent-and-fleet-defect-repairs`. Plan Issue: PROJ-1442\n\n## Summary\n\nThe live view, the fleet board, the command line and MCP read the same records, but some of those records are wrong. Finished work is recorded as failed, ended processes and old claims stay, and a plan with ten merged phases shows one. This plan repairs the records where they are written, so every reader is right without a change of its own. The queue and messages plan reads the same records, so this comes first.\n\n## Decisions\n\n- [Separate facts about an agent](decisions/D01-separate-facts-about-an-agent.md)\n\n## Phases\n\n| Phase | Name | Issue | Needs | Brief |\n| --- | --- | --- | --- | --- |\n| 1 | Plan phases and their Issues | PROJ-1438, PROJ-1437 | none | briefs/01-plan-phases-and-their-issues.md |\n| 2 | Worker outcome, launches and claims | PROJ-1416, PROJ-1442, PROJ-1440 | none | briefs/02-worker-outcome-launches-and-claims.md |\n| 3 | Current activity and observed processes | PROJ-1083, PROJ-1439 | none | briefs/03-current-activity-and-observed-processes.md |\n| 4 | Own milestones and shorter My Work reads | PROJ-1441, PROJ-1443 | none | briefs/04-own-milestones-and-my-work-reads.md |\n| 5 | Native to-do lists of every agent | PROJ-1444 | 2, 3 | briefs/05-native-to-do-lists.md |\n\nPhases 1 to 4 change different files and run at the same time. Phase 5 changes the hooks after Phases 2 and 3.\n\n## Risks\n\n- Phases 2 and 3 change what ends a session or a claim. A mistake there ends live work, so each Brief lists the cases that must stay open.\n- Existing wrong records stay until something repairs them. Phases 1 and 2 repair them through the paths that already run, not with a script.\n\n## Verification\n\n1. Changed tests and the typecheck of each changed package pass.\n2. After the release: `eight76 live` lists no finished session, `eight76 fleet board` lists no process missing from `/proc` and no claim of a dead session.\n3. A new worker shows its tool, files and tokens while it runs (PROJ-1436), the Issue of its phase, and only its own milestones.\n4. My Work answers in 0.5 seconds or less on live data."
       }
     },
     "plan.md#goal": {
@@ -31,7 +31,7 @@
     "briefs/01-plan-phases-and-their-issues.md": {
       "kind": "brief",
       "id": "impbrf_01a2b3a428e371d9b0806b8357835855",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Plan phases and their Issues",
         "objective": "A phase keeps the Issue its plan names, also in another project, and is completed when its Issues are Done. Follow D01 and `guidance/01-worker-rules.md`.",
@@ -51,7 +51,7 @@
     "briefs/02-worker-outcome-launches-and-claims.md": {
       "kind": "brief",
       "id": "impbrf_01a2b3a42d7175619ca0b514b41c159f",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Worker outcome, launches and claims",
         "objective": "Finished work is recorded as finished, and what a dead session leaves behind closes with it. Follow D01 and `guidance/01-worker-rules.md`.",
@@ -74,7 +74,7 @@
     "briefs/03-current-activity-and-observed-processes.md": {
       "kind": "brief",
       "id": "impbrf_01a2b3a431fe70f7819e6573046eeb93",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Current activity and observed processes",
         "objective": "The live view says what an agent does now, and the fleet board lists only processes that exist. Follow D01 and `guidance/01-worker-rules.md`.",
@@ -96,7 +96,7 @@
     "briefs/04-own-milestones-and-my-work-reads.md": {
       "kind": "brief",
       "id": "impbrf_01a2b3a4370674919229c46597adf305",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Own milestones and shorter My Work reads",
         "objective": "A worker shows its own milestones, and My Work answers in 0.5 seconds or less. Follow D01 and `guidance/01-worker-rules.md`.",
@@ -116,7 +116,7 @@
     "decisions/D01-separate-facts-about-an-agent.md": {
       "kind": "decision",
       "id": "impdec_01a2b3a43ba97781a42e136d9f2149af",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Separate facts about an agent",
         "body": "Several defects come from reading one fact as another. A process that exits with code 0 and no report is recorded as failed work. A quiet hook is shown as \"Waiting for the next prompt\". An open launch request keeps a finished session alive.\n\nEach fact has one source, and no fact is worked out from another unless this table says so.\n\n| Fact | Source | Never worked out from |\n| --- | --- | --- |\n| Outcome of the work | The final report, or the outcome the worker gave when it ended its session | The exit code alone |\n| Process is alive | The daemon's observation of the process | Hooks, reports |\n| Current activity | The newest prompt, tool or turn event | Session state |\n| Progress of a task | The worker's todo list | Activity |\n| Progress of a plan | The phase's Issues and final reports | The number of workers |\n| Ownership of an Issue | A claim of an open session | The status of the Issue |\n| Freshness | The time of the newest signal of that fact | The time of the request |\n\nA fact with no fresh source is \"unknown\". It is never shown as idle, waiting or failed.",
@@ -128,13 +128,38 @@
       "id": "pdoc_01a2b3a4079e759ab277af896c9b4f57",
       "action": "unchanged",
       "base": {
-        "body": "# Runbook\n\n## Roles\n\n- **Workers** write the phases: Claude Sonnet 5.6 at high effort, on powerhouse, one checkout each, launched with `eight76 delegate --brief`. They edit and report.\n- **The orchestrator** reviews each diff, commits, merges into `feature/agent-state-accuracy`, and releases the API and the tools once.\n\n## Status\n\n| Phase | Branch | Needs | Worker | Pull request | Status |\n| --- | --- | --- | --- | --- | --- |\n| 1 | `feature/agent-state-accuracy-01-phases` | | | | |\n| 2 | `feature/agent-state-accuracy-02-outcomes` | | | | |\n| 3 | `feature/agent-state-accuracy-03-activity` | | | | |\n| 4 | `feature/agent-state-accuracy-04-reads` | | | | |\n\n## Release\n\n1. Merge the four phases, run the typechecks of `apps/api`, `cli`, `sdk` and `mcp`, and the changed tests.\n2. Merge to `main`, deploy the API, let both machines rebuild their tools, and restart both daemons.\n3. Check what Verification in the plan lists, then close the Issues.\n"
+        "body": "# Runbook\n\n## Roles\n\n- **Workers** write the phases: Claude Sonnet 5.6 at high effort, on powerhouse, one checkout each, launched with `eight76 delegate --brief`. They edit and report.\n- **The orchestrator** reviews each diff, commits, merges into `feature/agent-state-accuracy`, and releases the API and the tools once.\n\n## Status\n\n| Phase | Branch | Needs | Worker | Pull request | Status |\n| --- | --- | --- | --- | --- | --- |\n| 1 | `feature/agent-state-accuracy-01-phases` | | | | |\n| 2 | `feature/agent-state-accuracy-02-outcomes` | | | | |\n| 3 | `feature/agent-state-accuracy-03-activity` | | | | |\n| 4 | `feature/agent-state-accuracy-04-reads` | | | | |\n| 5 | `feature/agent-state-accuracy-05-to-do-lists` | 2, 3 | | | |\n\n## Release\n\n1. Merge the five phases, run the typechecks of `apps/api`, `cli`, `sdk` and `mcp`, and the changed tests.\n2. Merge to `main`, deploy the API, let both machines rebuild their tools, and restart both daemons.\n3. Check what Verification in the plan lists, then close the Issues.\n"
       }
     },
     "guidance/01-worker-rules.md": {
       "kind": "guidance",
       "id": "pdoc_01a2b3a40736743a84f197c552c1deab",
       "action": "unchanged"
+    },
+    "briefs/05-native-to-do-lists.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b3a8957c7616944a42fdefe51194",
+      "action": "created",
+      "base": {
+        "title": "Native to-do lists of every agent",
+        "objective": "An agent keeps its to-do list in its own harness, 876 syncs it without a call by the agent, and a card without a list says why. Follow D01 and `guidance/01-worker-rules.md`.",
+        "body": "## Objective\n\nAn agent keeps its to-do list in its own harness, 876 syncs it without a call by the agent, and a card without a list says why. Follow D01 and `guidance/01-worker-rules.md`.\n\n## Scope\n\n- `cli/src/integration/hook-config.ts`\n- `cli/src/integration/hook-todos.ts`\n- `cli/src/integration/hook-run.ts`\n- `cli/src/integration/setup.ts`\n- `cli/src/integration/doctor.ts`\n- `cli/src/daemon/launch/worker-prompt.ts`\n- `sdk/src/agent-types.ts`\n- `sdk/src/types/live-records.ts`\n- `apps/api/src/modules/agent-sessions/live-record.mapper.ts`\n\n## Today\n\n- Claude Code 2.1.358 offers `TaskCreate` and `TaskUpdate` to Sonnet 5.6 only when `CLAUDE_CODE_ENABLE_TODO_TOOLS` is `1`. Checked on 2026-12-26: without it they are missing, and `CLAUDE_CODE_ENABLE_TASKS` changes nothing. A running session loads them as deferred tools when the setting is added.\n- The hooks already sync `TodoWrite`, `TaskCreate`, `TaskUpdate`, `update_plan`, `update_steps` and `todowrite`. An orchestrator's native list of five items reached the live view that way.\n- The variable was added by hand to `settings.json` of five Claude accounts on both machines.\n- `todoWithSession` in `sdk/src/agent-types.ts` tells a Claude worker to send its list with `projects_session`, because it had no native tool.\n- `todoReminderText` in `hook-run.ts` reminds only a launched worker.\n\n## Requirements\n\n1. `eight76 setup` writes the variable into the `env` of each Claude settings file it manages and keeps every other key. `eight76 doctor` reports an account without it. A launch sets it for Claude Code too, so that it does not depend on the settings file.\n2. The launch prompt of a Claude worker names the native tools first, says that they may need loading, and gives `projects_session` only as the way out when they are missing. A list goes out once, not both ways.\n3. The reminder covers root sessions and launched workers. A root session gets it after 15 minutes of tool use without a list, or with an old one, at most once every 15 minutes. A session that only answers questions, with fewer than ten tool uses, never gets it. Sub-agents stay without it.\n4. The reminder names the native tool when the session has used it, or when the variable is set.\n5. A session that resumes keeps the list it had. After a compaction the next native update must not replace the stored list with one item. Read `applyTaskTool` for how tasks without a known id are placed.\n6. The live record says why there is no list, with one field `todo_state`:\n\n| Value | When |\n| --- | --- |\n| `synced` | A list was received |\n| `none` | The harness has a to-do tool and no list was received |\n| `unsupported` | The harness has none, by the table that `hook-config.ts` already implies |\n\nAn old list is not a state: `updated_at` of the newest to-do says it. Do not add a \"failed\" value, because the server cannot see a failed hook.\n\n7. No change to how a card looks. The owner designs that.\n\n## Cases to test\n\n| Case | Result |\n| --- | --- |\n| Settings file with other `env` keys | Kept, variable added, second run changes nothing |\n| Root session, 20 minutes and 30 tool uses, no list | One reminder |\n| Root session, 20 minutes and 3 tool uses | None |\n| Resume, then `TaskUpdate` of a known task | Whole list kept |\n| Codex, Claude Code and a harness without a tool, no list | `none`, `none`, `unsupported` |\n\n## Verification\n\nThe changed tests, and the typechecks of `cli`, `sdk` and `apps/api`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "cli/src/integration/hook-config.ts",
+          "cli/src/integration/hook-todos.ts",
+          "cli/src/integration/hook-run.ts",
+          "cli/src/integration/setup.ts",
+          "cli/src/integration/doctor.ts",
+          "cli/src/daemon/launch/worker-prompt.ts",
+          "sdk/src/agent-types.ts",
+          "sdk/src/types/live-records.ts",
+          "apps/api/src/modules/agent-sessions/live-record.mapper.ts"
+        ],
+        "forbiddenPaths": []
+      }
     }
   }
 }

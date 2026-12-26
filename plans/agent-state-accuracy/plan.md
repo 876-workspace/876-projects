@@ -1,7 +1,6 @@
 ---
 title: Accurate agent state across the live view and the fleet board
 ---
-
 Base: `main` at `e191579df` (2026-12-26).
 Integration branch: `feature/agent-state-accuracy`
 Goal: `agent-and-fleet-defect-repairs`. Plan Issue: PROJ-1442
