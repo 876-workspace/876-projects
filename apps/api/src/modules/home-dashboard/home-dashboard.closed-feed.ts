@@ -1,5 +1,6 @@
 import type { RecentlyCompleted } from '@876/projects/contracts'
 import type { ClosingPerson } from './home-dashboard.closed-feed-actors.js'
+import type { ClosedFeedData } from './home-dashboard.closed-feed.repository.js'
 
 type Row = RecentlyCompleted['rows'][number]
 type Rollup = Extract<Row, { type: 'rollup' }>
@@ -239,4 +240,20 @@ export function rollUpCompletedIssues(
     })
   }
   return rows.sort(compareNewestRow).slice(0, ROW_LIMIT)
+}
+
+/** The closes of a longer read that are newer than `since`, counted again. */
+export function closedSince(
+  { issues }: ClosedFeedData,
+  since: number
+): ClosedFeedData {
+  const rows = issues.filter((row) => row.completedAt > since)
+  return {
+    counts: {
+      issues: rows.length,
+      agents: rows.filter((row) => row.closedByAgent).length,
+      people: rows.filter((row) => row.personId !== null).length,
+    },
+    issues: rows,
+  }
 }

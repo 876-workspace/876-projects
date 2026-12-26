@@ -68,6 +68,62 @@ async function audit(
     },
   })
 }
+type StoredTeam = NonNullable<
+  Awaited<ReturnType<TeamTransaction['team']['findFirst']>>
+>
+/** What the parents of a Team decide about it, read from the root down. */
+type Ancestry = { inheritedOwner: boolean; parentReadable: boolean }
+
+const NO_ANCESTRY: Ancestry = { inheritedOwner: false, parentReadable: true }
+
+function hasReadableAncestry(team: StoredTeam) {
+  return Boolean(
+    team.parentTeamId && team.visibilityUnderPrivateParent !== 'fully_private'
+  )
+}
+
+/** `sources` is null when the person is not an active member of the parent. */
+function throughParent(
+  p: HumanPrincipal,
+  parent: StoredTeam,
+  sources: readonly MembershipSource[] | null,
+  above: Ancestry
+): Ancestry {
+  const directRole = sources ? effectiveRole(sources) : null
+  const inheritedOwner = above.inheritedOwner || directRole === 'owner'
+  const resolved: AccessTeam = {
+    ...parent,
+    accessMode: parent.accessMode as AccessTeam['accessMode'],
+    nonMemberAccess: parent.nonMemberAccess as AccessTeam['nonMemberAccess'],
+    status: parent.status as AccessTeam['status'],
+    parentReadable: above.parentReadable,
+    role: directRole === 'owner' || inheritedOwner ? 'owner' : directRole,
+  }
+  return { inheritedOwner, parentReadable: canReadTeam(p, resolved) }
+}
+
+/** One Team as the access rules see it for this person. */
+function accessTeam(
+  team: StoredTeam,
+  sources: readonly MembershipSource[],
+  above: Ancestry
+): AccessTeam {
+  const fullyPrivate = team.visibilityUnderPrivateParent === 'fully_private'
+  return {
+    ...team,
+    accessMode: fullyPrivate
+      ? 'private'
+      : (team.accessMode as AccessTeam['accessMode']),
+    nonMemberAccess: team.nonMemberAccess as AccessTeam['nonMemberAccess'],
+    status: team.status as AccessTeam['status'],
+    parentReadable: fullyPrivate ? true : above.parentReadable,
+    role:
+      above.inheritedOwner || effectiveRole(sources) === 'owner'
+        ? 'owner'
+        : effectiveRole(sources),
+  }
+}
+
 async function access(tx: TeamTransaction, p: HumanPrincipal, teamId: string) {
   const team = await tx.team.findFirst({
     where: { id: teamId, tenantId: p.tenantId },
@@ -79,16 +135,10 @@ async function access(tx: TeamTransaction, p: HumanPrincipal, teamId: string) {
     },
   })
   if (!team) return fail('projects/team-not-found')
-  let inheritedOwner = false
-  let parentReadable = true
-  if (
-    team.parentTeamId &&
-    team.visibilityUnderPrivateParent !== 'fully_private'
-  ) {
+  let above = NO_ANCESTRY
+  if (hasReadableAncestry(team)) {
     const hierarchy = await teamHierarchyMap(tx, p.tenantId)
-    const ancestry = ancestorIds(hierarchy, teamId).reverse()
-    for (const parentId of ancestry) {
-      const parentTeam = hierarchy.get(parentId)!
+    for (const parentId of ancestorIds(hierarchy, teamId).reverse()) {
       const parentMember = await tx.teamMembership.findUnique({
         where: {
           teamId_membershipId: {
@@ -98,47 +148,116 @@ async function access(tx: TeamTransaction, p: HumanPrincipal, teamId: string) {
         },
         include: { sources: true },
       })
-      const directRole =
+      above = throughParent(
+        p,
+        hierarchy.get(parentId)!,
         parentMember?.status === 'active'
-          ? effectiveRole(parentMember.sources as MembershipSource[])
-          : null
-      if (directRole === 'owner') inheritedOwner = true
-      const parentResolved: AccessTeam = {
-        ...parentTeam,
-        accessMode: parentTeam.accessMode as AccessTeam['accessMode'],
-        nonMemberAccess:
-          parentTeam.nonMemberAccess as AccessTeam['nonMemberAccess'],
-        status: parentTeam.status as AccessTeam['status'],
-        parentReadable,
-        role: directRole === 'owner' || inheritedOwner ? 'owner' : directRole,
-      }
-      parentReadable = canReadTeam(p, parentResolved)
+          ? (parentMember.sources as MembershipSource[])
+          : null,
+        above
+      )
     }
   }
-  const resolved: AccessTeam = {
-    ...team,
-    accessMode:
-      team.visibilityUnderPrivateParent === 'fully_private'
-        ? 'private'
-        : (team.accessMode as AccessTeam['accessMode']),
-    nonMemberAccess: team.nonMemberAccess as AccessTeam['nonMemberAccess'],
-    status: team.status as AccessTeam['status'],
-    parentReadable:
-      team.visibilityUnderPrivateParent === 'fully_private'
-        ? true
-        : parentReadable,
-    role:
-      inheritedOwner ||
-      effectiveRole(
-        (team.memberships[0]?.sources ?? []) as MembershipSource[]
-      ) === 'owner'
-        ? 'owner'
-        : effectiveRole(
-            (team.memberships[0]?.sources ?? []) as MembershipSource[]
-          ),
-  }
+  const resolved = accessTeam(
+    team,
+    (team.memberships[0]?.sources ?? []) as MembershipSource[],
+    above
+  )
   return { team, resolved }
 }
+
+/** Everything one person may do with every Team of their organization. */
+export type TeamAccess = {
+  /** Undefined for a Team that is not in the organization. */
+  canRead(teamId: string): boolean | undefined
+  canEdit(teamId: string): boolean | undefined
+  /** Active Teams the person may read. */
+  readable: string[]
+  /** The readable Teams the person has a role in. */
+  member: string[]
+  /** Active Teams by name, whether or not the person may read them. */
+  activeTeams: { id: string; name: string }[]
+}
+
+/**
+ * The rule of `access` over one read of all Teams and of the person's own
+ * memberships, so the reads do not grow with the number of Teams.
+ */
+export async function loadTeamAccess(p: HumanPrincipal): Promise<TeamAccess> {
+  const own = { tenantId: p.tenantId, membershipId: p.membershipId }
+  const [teams, memberships, sources] = await Promise.all([
+    prisma.team.findMany({
+      where: { tenantId: p.tenantId },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.teamMembership.findMany({
+      where: { ...own, status: 'active' },
+      select: { id: true, teamId: true },
+    }),
+    prisma.teamMembershipSource.findMany({
+      where: { tenantId: p.tenantId, teamMembership: own },
+    }),
+  ])
+  const hierarchy = new Map(teams.map((team) => [team.id, team]))
+  const sourcesOf = new Map(
+    memberships.map((membership) => [
+      membership.teamId,
+      sources.filter(
+        (source) => source.teamMembershipId === membership.id
+      ) as MembershipSource[],
+    ])
+  )
+  const resolvedTeams = new Map<string, AccessTeam>()
+  function resolve(teamId: string): AccessTeam | undefined {
+    const known = resolvedTeams.get(teamId)
+    if (known) return known
+    const team = hierarchy.get(teamId)
+    if (!team) return undefined
+    let above = NO_ANCESTRY
+    if (hasReadableAncestry(team))
+      for (const parentId of ancestorIds(hierarchy, teamId).reverse())
+        above = throughParent(
+          p,
+          hierarchy.get(parentId)!,
+          sourcesOf.get(parentId) ?? null,
+          above
+        )
+    const resolved = accessTeam(team, sourcesOf.get(teamId) ?? [], above)
+    resolvedTeams.set(teamId, resolved)
+    return resolved
+  }
+
+  const activeTeams = teams.filter((team) => team.status === 'active')
+  const readable: string[] = []
+  const member: string[] = []
+  for (const team of activeTeams) {
+    const resolved = resolve(team.id)!
+    if (!canReadTeam(p, resolved)) continue
+    readable.push(team.id)
+    if (resolved.role) member.push(team.id)
+  }
+  return {
+    canRead(teamId) {
+      const team = resolve(teamId)
+      return team && canReadTeam(p, team)
+    },
+    canEdit(teamId) {
+      const team = resolve(teamId)
+      return (
+        team &&
+        canEditIssue(
+          p,
+          { id: '', tenantId: p.tenantId, team },
+          nowUnixSeconds()
+        )
+      )
+    },
+    readable,
+    member,
+    activeTeams: activeTeams.map(({ id, name }) => ({ id, name })),
+  }
+}
+
 async function requireOwner(
   tx: TeamTransaction,
   p: HumanPrincipal,
@@ -484,26 +603,17 @@ export async function listReadableTeamIds(
   return readable
 }
 
-/** My Work separates observable Team work from the Teams this person belongs to. */
-export async function listMyWorkTeamScope(p: HumanPrincipal) {
-  const teams = await prisma.team.findMany({
-    where: { tenantId: p.tenantId, status: 'active' }, select: { id: true },
-  })
-  const readable: string[] = []
-  const member: string[] = []
-  for (const team of teams) {
-    const { resolved } = await access(prisma, p, team.id)
-    if (!canReadTeam(p, resolved)) continue
-    readable.push(team.id)
-    if (resolved.role) member.push(team.id)
-  }
-  return { readable, member }
-}
-
 /** An active Team member may use Team-owned templates, not merely see the Team. */
-export async function isActiveTemplateTeamMember(p: HumanPrincipal, teamId: string) {
+export async function isActiveTemplateTeamMember(
+  p: HumanPrincipal,
+  teamId: string
+) {
   const { resolved } = await access(prisma, p, teamId)
-  return resolved.status === 'active' && Boolean(resolved.role) && canReadTeam(p, resolved)
+  return (
+    resolved.status === 'active' &&
+    Boolean(resolved.role) &&
+    canReadTeam(p, resolved)
+  )
 }
 
 /** A template must not make a Project with Team-restricted readership more public. */
@@ -516,8 +626,10 @@ export async function canShareProjectSourceWithTemplateScope(
     where: { tenantId, projectId },
     select: { teamId: true },
   })
-  return linkedTeams.length === 0 ||
+  return (
+    linkedTeams.length === 0 ||
     (teamId !== null && linkedTeams.some((link) => link.teamId === teamId))
+  )
 }
 
 export async function canReadTeamIssue(p: HumanPrincipal, teamId: string) {
@@ -582,9 +694,8 @@ export async function update(
     const { team: current } = await requireOwner(tx, p, teamId)
     if (input.triageEnabled === true) {
       // Loaded lazily: work-structure depends on Teams for access checks.
-      const { ensureTeamTriageState } = await import(
-        '../work-structure/index.js'
-      )
+      const { ensureTeamTriageState } =
+        await import('../work-structure/index.js')
       await ensureTeamTriageState(tx, p.tenantId, teamId, now())
     }
     if (
