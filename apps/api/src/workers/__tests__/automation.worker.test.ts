@@ -73,6 +73,19 @@ vi.mock('../../modules/calendar/index.js', () => calendar)
 vi.mock('../../modules/automation/webhook.js', () => webhook)
 vi.mock('../../modules/webhooks/index.js', () => platformWebhooks)
 vi.mock('../../platform/secure-field.js', () => secureField)
+// The rule author check runs for real, against a fake directory and database.
+const identity = vi.hoisted(() => ({
+  loadCoreTeamPeople: vi.fn(),
+  organizationModules: vi.fn(),
+}))
+vi.mock('../../platform/team-identity.js', () => identity)
+vi.mock('../../http/module-access.js', () => identity)
+const db = vi.hoisted(() => ({
+  project: { findFirst: vi.fn() },
+  projectMember: { findMany: vi.fn() },
+  projectTeam: { findMany: vi.fn() },
+}))
+vi.mock('../../db/index.js', () => ({ prisma: db }))
 
 const worker = await import('../automation.js')
 
@@ -653,24 +666,6 @@ describe('automation actions', () => {
     )
   })
 
-  it('creates events in the subject project', async () => {
-    const counts = await runAction({
-      type: 'create-event',
-      title: 'Release review',
-      startsAt: 2000,
-    })
-
-    expect(counts.succeeded).toBe(1)
-    expect(calendar.createEvent).toHaveBeenCalledWith(
-      'org_1',
-      expect.objectContaining({
-        projectId: 'prj_1',
-        issueId: 'iss_1',
-        title: 'Release review',
-      })
-    )
-  })
-
   it('signs webhook calls without ever logging the secret', async () => {
     repository.listRules.mockResolvedValue([
       ruleRow({
@@ -864,5 +859,156 @@ describe('drainAutomation', () => {
     })
     expect(platformWebhooks.drainWebhookDeliveries).toHaveBeenCalled()
     expect(result.webhooks).toMatchObject({ claimed: 2, delivered: 2 })
+  })
+})
+
+describe('create event actions', () => {
+  const createEvent = {
+    type: 'create-event',
+    title: 'Release review',
+    startsAt: 2000,
+  }
+  const author = {
+    membershipId: 'mem_1',
+    userId: 'usr_author',
+    organizationRole: 'member',
+    status: 'active',
+    memberType: 'member',
+    projectsAccess: true,
+    permissions: ['projects.view', 'projects.edit'],
+  }
+
+  function arrange(
+    rule: Record<string, unknown> = {},
+    actions: Record<string, unknown>[] = [createEvent]
+  ) {
+    repository.listRules.mockResolvedValue([
+      ruleRow({
+        conditions: [],
+        savedByUserId: 'usr_author',
+        actions,
+        ...rule,
+      }),
+    ])
+  }
+
+  beforeEach(() => {
+    identity.organizationModules.mockResolvedValue(['calendar'])
+    identity.loadCoreTeamPeople.mockResolvedValue([author])
+    db.project.findFirst.mockResolvedValue({
+      id: 'prj_1',
+      tenantId,
+      visibility: 'organization',
+    })
+    db.projectMember.findMany.mockResolvedValue([])
+    db.projectTeam.findMany.mockResolvedValue([])
+  })
+
+  it('creates the event as the person who last saved the rule', async () => {
+    arrange()
+
+    const counts = await worker.processAutomationEvent(eventRow())
+
+    expect(counts.succeeded).toBe(1)
+    expect(calendar.createEvent).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({ projectId: 'prj_1', title: 'Release review' }),
+      'usr_author'
+    )
+  })
+
+  it.each([
+    [
+      'has no saved author',
+      'automation/rule-author-missing',
+      () => {
+        arrange({ savedByUserId: null })
+      },
+    ],
+    [
+      'has an author who left',
+      'automation/rule-author-not-allowed',
+      () => {
+        arrange()
+        identity.loadCoreTeamPeople.mockResolvedValue([])
+      },
+    ],
+    [
+      'has an inactive author',
+      'automation/rule-author-not-allowed',
+      () => {
+        arrange()
+        identity.loadCoreTeamPeople.mockResolvedValue([
+          { ...author, status: 'inactive' },
+        ])
+      },
+    ],
+    [
+      'has an author without projects.edit',
+      'automation/rule-author-not-allowed',
+      () => {
+        arrange()
+        identity.loadCoreTeamPeople.mockResolvedValue([
+          { ...author, permissions: ['projects.view'] },
+        ])
+      },
+    ],
+    [
+      'has an author who lost the project',
+      'automation/rule-author-not-allowed',
+      () => {
+        arrange()
+        db.project.findFirst.mockResolvedValue({
+          id: 'prj_1',
+          tenantId,
+          visibility: 'private',
+        })
+      },
+    ],
+    [
+      'runs with the calendar off',
+      'automation/calendar-off',
+      () => {
+        arrange()
+        identity.organizationModules.mockResolvedValue([])
+      },
+    ],
+  ])('creates nothing when the rule %s', async (_case, errorCode, setup) => {
+    setup()
+
+    const counts = await worker.processAutomationEvent(eventRow())
+
+    expect(counts.failed).toBe(1)
+    expect(calendar.createEvent).not.toHaveBeenCalled()
+    expect(repository.recordRun).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'failed', errorCode })
+    )
+  })
+
+  it('runs the other actions of a refused rule once, without retrying', async () => {
+    arrange({ savedByUserId: null }, [
+      createEvent,
+      { type: 'notify', userId: 'user_9', title: 'Shipped' },
+    ])
+
+    await worker.processAutomationEvent(eventRow())
+    repository.findRun.mockResolvedValue({
+      status: 'failed',
+      errorCode: 'automation/rule-author-missing',
+    })
+    await worker.processAutomationEvent(eventRow())
+
+    expect(automationService.createNotificationRecord).toHaveBeenCalledTimes(1)
+    expect(repository.recordEventAttempt).not.toHaveBeenCalled()
+  })
+
+  it('retries, and creates nothing, when the directory cannot be read', async () => {
+    arrange()
+    identity.loadCoreTeamPeople.mockRejectedValue(new Error('unavailable'))
+
+    await worker.processAutomationEvent(eventRow())
+
+    expect(calendar.createEvent).not.toHaveBeenCalled()
+    expect(repository.recordEventAttempt).toHaveBeenCalledTimes(1)
   })
 })

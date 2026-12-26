@@ -17,45 +17,70 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
-it('persists calendars, events and reminders with tenant isolation and context filters', async () => {
+const record = { context: workLocal.projectsProjectWorkContext('prj_local') }
+const acting = { ...record, actingUserId: 'user_local' }
+const timed = { allDay: false as const, startAt: 1792929600, endAt: 1792933200, timeZone: 'UTC' }
+
+it('persists primary calendars, events and reminders with tenant isolation', async () => {
   const client = workLocal.workClient()
-  const calendarId = await workLocal.resolveProjectsCalendarId('org_local', 'user_local')
-  expect(await workLocal.resolveProjectsCalendarId('org_local', 'user_local')).toBe(calendarId)
-  expect((await client.calendars.list('org_local')).data?.data).toHaveLength(1)
-  const another = await client.calendars.create('org_local', { name: 'Planning', timeZone: 'UTC', createdBy: 'user_local' })
-  expect(another.data?.name).toBe('Planning')
-  const context = workLocal.projectsIssueWorkContext('issue_local')
-  const event = await client.events.create('org_local', { calendarId: calendarId as string, title: 'Planning', allDay: false,
-    startAt: 1792929600, endAt: 1792933200, timeZone: 'UTC', createdBy: 'user_local', context })
+  const calendarId = await workLocal.ensurePrimaryCalendarId('org_local', 'user_local') as string
+  expect(await workLocal.ensurePrimaryCalendarId('org_local', 'user_local')).toBe(calendarId)
+  expect(await workLocal.ensurePrimaryCalendarId('org_local', 'user_other')).not.toBe(calendarId)
+  const event = await client.events.create('org_local', { calendarId, title: 'Planning', ...timed, createdBy: 'user_local' }, record)
   expect(event.error).toBeNull()
   const id = event.data!.id
-  expect((await client.events.retrieve('org_other', id)).error?.code).toBe('work/event-not-found')
-  expect((await client.events.update('org_other', id, { title: 'Cross tenant' })).error).not.toBeNull()
-  expect((await client.events.list('org_local', { context })).data?.data).toHaveLength(1)
-  expect((await client.events.list('org_local', { context: { ...context, id: 'different' } })).data?.data).toEqual([])
-  expect((await client.events.update('org_local', id, { title: 'Updated' })).data?.title).toBe('Updated')
+  expect((await client.events.retrieve('org_other', id, record)).error?.code).toBe('work/event-not-found')
+  expect((await client.events.update('org_other', id, { title: 'Cross tenant' }, acting)).error).not.toBeNull()
+  expect((await client.events.list('org_local', {}, record)).data?.data).toHaveLength(1)
+  expect((await client.events.update('org_local', id, { title: 'Updated' }, acting)).data?.title).toBe('Updated')
   const reminder = await client.reminders.create('org_local', { title: 'Review', userId: 'user_local', createdBy: 'user_local', remindAt: 1792929600 })
   expect(reminder.error).toBeNull()
   expect((await client.reminders.list('org_local', { userId: 'user_other' })).data?.data).toEqual([])
   expect((await client.reminders.retrieve('org_local', reminder.data!.id)).data?.title).toBe('Review')
   expect((await client.reminders.update('org_local', reminder.data!.id, { status: 'DISMISSED' })).data?.status).toBe('DISMISSED')
   expect((await client.reminders.delete('org_local', reminder.data!.id, 'user_local')).data?.deleted).toBe(true)
-  expect((await client.events.delete('org_local', id, 'user_local')).data?.deleted).toBe(true)
-  expect((await client.events.retrieve('org_local', id)).error?.code).toBe('work/event-not-found')
+  expect((await client.events.delete('org_local', id, 'user_local', record)).data?.deleted).toBe(true)
+  expect((await client.events.retrieve('org_local', id, record)).error?.code).toBe('work/event-not-found')
+})
+it('answers for an event only to its own record, and refuses another person\'s calendar', async () => {
+  const client = workLocal.workClient()
+  const calendarId = await workLocal.ensurePrimaryCalendarId('org_local', 'user_local') as string
+  const input = { calendarId, title: 'Planning', ...timed, createdBy: 'user_local' }
+  expect((await client.events.create('org_local', { ...input, createdBy: 'user_other' }, record)).error?.code).toBe('work/calendar-not-found')
+  const id = (await client.events.create('org_local', input, record)).data!.id
+  const participant = (await client.eventParticipants.create('org_local', id, { kind: 'USER', participantId: 'user_local' }, acting)).data!
+  const other = { context: workLocal.projectsProjectWorkContext('prj_other') }
+  const changing = { ...other, actingUserId: 'user_local' }
+  const refused = [
+    await client.events.retrieve('org_local', id, other),
+    await client.events.update('org_local', id, { title: 'Taken' }, changing),
+    await client.events.delete('org_local', id, 'user_local', other),
+    await client.events.recurrence.retrieve('org_local', id, other),
+    await client.events.recurrence.set('org_local', id, { frequency: 'WEEKLY', timeZone: 'UTC' }, changing),
+    await client.events.recurrence.clear('org_local', id, changing),
+    await client.eventParticipants.create('org_local', id, { kind: 'USER', participantId: 'user_other' }, changing),
+    await client.eventParticipants.update('org_local', id, participant.id, { status: 'ACCEPTED' }, changing),
+    await client.eventParticipants.delete('org_local', id, participant.id, changing),
+  ]
+  expect(refused.map((result) => result.error?.code)).toEqual(refused.map(() => 'work/event-not-found'))
+  expect((await client.events.list('org_local', {}, other)).data?.data).toEqual([])
+  const kept = (await client.events.retrieve('org_local', id, record)).data!
+  expect(kept.title).toBe('Planning')
+  expect(kept.participants.map((row) => row.status)).toEqual(['NEEDS_ACTION'])
 })
 it('supports recurrence and event participants, binding participants to their parent event', async () => {
   const client = workLocal.workClient()
-  const calendarId = await workLocal.resolveProjectsCalendarId('org_local', 'user_local') as string
-  const event = (await client.events.create('org_local', { calendarId, title: 'Planning', allDay: true, startDate: '2026-10-25', endDate: '2026-10-26', createdBy: 'user_local' })).data!
-  expect((await client.events.recurrence.retrieve('org_local', event.id)).data).toBeNull()
-  expect((await client.events.recurrence.set('org_local', event.id, { frequency: 'WEEKLY', timeZone: 'UTC' })).data?.frequency).toBe('WEEKLY')
-  expect((await client.events.recurrence.retrieve('org_local', event.id)).data?.frequency).toBe('WEEKLY')
-  expect((await client.events.recurrence.clear('org_local', event.id)).data?.recurrenceRuleId).toBeNull()
-  const participant = await client.eventParticipants.create('org_local', event.id, { kind: 'USER', participantId: 'user_local' })
+  const calendarId = await workLocal.ensurePrimaryCalendarId('org_local', 'user_local') as string
+  const event = (await client.events.create('org_local', { calendarId, title: 'Planning', allDay: true, startDate: '2026-10-25', endDate: '2026-10-26', createdBy: 'user_local' }, record)).data!
+  expect((await client.events.recurrence.retrieve('org_local', event.id, record)).data).toBeNull()
+  expect((await client.events.recurrence.set('org_local', event.id, { frequency: 'WEEKLY', timeZone: 'UTC' }, acting)).data?.frequency).toBe('WEEKLY')
+  expect((await client.events.recurrence.retrieve('org_local', event.id, record)).data?.frequency).toBe('WEEKLY')
+  expect((await client.events.recurrence.clear('org_local', event.id, acting)).data?.recurrenceRuleId).toBeNull()
+  const participant = await client.eventParticipants.create('org_local', event.id, { kind: 'USER', participantId: 'user_local' }, acting)
   expect(participant.data?.status).toBe('NEEDS_ACTION')
-  expect((await client.eventParticipants.update('org_local', 'wrong-event', participant.data!.id, { status: 'ACCEPTED' })).error).not.toBeNull()
-  expect((await client.eventParticipants.update('org_local', event.id, participant.data!.id, { status: 'ACCEPTED' })).data?.status).toBe('ACCEPTED')
-  expect((await client.eventParticipants.delete('org_local', event.id, participant.data!.id)).data?.deleted).toBe(true)
+  expect((await client.eventParticipants.update('org_local', 'wrong-event', participant.data!.id, { status: 'ACCEPTED' }, acting)).error).not.toBeNull()
+  expect((await client.eventParticipants.update('org_local', event.id, participant.data!.id, { status: 'ACCEPTED' }, acting)).data?.status).toBe('ACCEPTED')
+  expect((await client.eventParticipants.delete('org_local', event.id, participant.data!.id, acting)).data?.deleted).toBe(true)
   const reminder = (await client.reminders.create('org_local', { title: 'Review', userId: 'user_local', createdBy: 'user_local', remindAt: 1792929600 })).data!
   expect((await client.reminders.recurrence.set('org_local', reminder.id, { frequency: 'DAILY', timeZone: 'UTC' })).error).toBeNull()
   expect((await client.reminders.recurrence.retrieve('org_local', reminder.id)).data?.frequency).toBe('DAILY')

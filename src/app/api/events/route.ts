@@ -45,10 +45,7 @@ export async function POST(request: Request) {
   if (!parsed.success)
     return apiJson({ error: 'Enter valid event details.' }, { status: 422 })
 
-  const result = await projects.events.create(auth.orgId, {
-    ...parsed.data,
-    createdBy: auth.userId,
-  })
+  const result = await projects.events.create(auth.orgId, parsed.data)
   if (result.error)
     return apiJson({ error: result.error.message }, { status: 400 })
 

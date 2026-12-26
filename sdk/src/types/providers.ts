@@ -240,9 +240,10 @@ export interface ProjectInvoiceDraftEntries {
 
 export interface WorkProvider<TError extends ProviderError = ProviderError> {
   workClient(): WorkOperations
-  resolveProjectsCalendarId(
+  /** The calendar a person's new events go on: their primary one. */
+  ensurePrimaryCalendarId(
     organizationId: string,
-    createdBy: string
+    userId: string
   ): Promise<string | TError>
   workErrorToProjects(error: ClientError | null | undefined): TError
   projectsIssueWorkContext(issueId: string): {

@@ -60,13 +60,10 @@ describe('POST /api/events', () => {
     })
   })
 
-  it('binds the creator from the session, never from the body', async () => {
+  it('names no creator: the API takes the signed-in person', async () => {
     await POST(request(validBody()))
 
-    expect(mocks.create).toHaveBeenCalledWith('org_1', {
-      ...validBody(),
-      createdBy: 'usr_1',
-    })
+    expect(mocks.create).toHaveBeenCalledWith('org_1', validBody())
   })
 
   it('rejects a body that tries to choose the creator', async () => {

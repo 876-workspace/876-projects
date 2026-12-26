@@ -67,12 +67,11 @@ export async function listEvents(req: Request, res: Response) {
       throw error
     }
   }
-  const result = await service.listEvents(params.organizationId, query)
-  if (result.error === null && scope && !scope.unrestricted) {
-    result.data = result.data.filter((event) =>
-      scope.readableIds.has(event.projectId)
-    )
-  }
+  const result = await service.listEvents(
+    params.organizationId,
+    query,
+    scope && !scope.unrestricted ? scope.readableIds : null
+  )
   return sendProjectsList(
     res,
     result,
@@ -99,7 +98,11 @@ export async function createEvent(req: Request, res: Response) {
   }
   return sendProjectsResult(
     res,
-    await service.createEvent(params.organizationId, body),
+    await service.createEvent(
+      params.organizationId,
+      body,
+      getSessionUserId(res)
+    ),
     201
   )
 }
@@ -119,7 +122,8 @@ export async function updateEvent(req: Request, res: Response) {
     await service.updateEvent(
       params.organizationId,
       params.eventId,
-      updateEventBodySchema.parse(req.body)
+      updateEventBodySchema.parse(req.body),
+      getSessionUserId(res)
     )
   )
 }
@@ -128,7 +132,11 @@ export async function removeEvent(req: Request, res: Response) {
   const params = eventParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.removeEvent(params.organizationId, params.eventId)
+    await service.removeEvent(
+      params.organizationId,
+      params.eventId,
+      getSessionUserId(res)
+    )
   )
 }
 
@@ -139,7 +147,8 @@ export async function addAttendee(req: Request, res: Response) {
     await service.addAttendee(
       params.organizationId,
       params.eventId,
-      addAttendeeBodySchema.parse(req.body)
+      addAttendeeBodySchema.parse(req.body),
+      getSessionUserId(res)
     ),
     201
   )
@@ -153,7 +162,8 @@ export async function respondAttendee(req: Request, res: Response) {
       params.organizationId,
       params.eventId,
       params.userId,
-      respondAttendeeBodySchema.parse(req.body)
+      respondAttendeeBodySchema.parse(req.body),
+      getSessionUserId(res)
     )
   )
 }
@@ -165,7 +175,8 @@ export async function removeAttendee(req: Request, res: Response) {
     await service.removeAttendee(
       params.organizationId,
       params.eventId,
-      params.userId
+      params.userId,
+      getSessionUserId(res)
     )
   )
 }
@@ -264,7 +275,8 @@ export async function getCalendar(req: Request, res: Response) {
   const result = await service.getCalendar(
     params.organizationId,
     query,
-    modules
+    modules,
+    scope && !scope.unrestricted ? scope.readableIds : null
   )
   if (result.error === null && scope && !scope.unrestricted) {
     result.data = {
