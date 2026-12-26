@@ -22,8 +22,9 @@ The live view, the fleet board, the command line and MCP read the same records, 
 | 2 | Worker outcome, launches and claims | PROJ-1416, PROJ-1442, PROJ-1440 | none | briefs/02-worker-outcome-launches-and-claims.md |
 | 3 | Current activity and observed processes | PROJ-1083, PROJ-1439 | none | briefs/03-current-activity-and-observed-processes.md |
 | 4 | Own milestones and shorter My Work reads | PROJ-1441, PROJ-1443 | none | briefs/04-own-milestones-and-my-work-reads.md |
+| 5 | Native to-do lists of every agent | PROJ-1444 | 2, 3 | briefs/05-native-to-do-lists.md |
 
-The four phases change different files and run at the same time.
+Phases 1 to 4 change different files and run at the same time. Phase 5 changes the hooks after Phases 2 and 3.
 
 ## Risks
 

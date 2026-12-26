@@ -13,9 +13,10 @@
 | 2 | `feature/agent-state-accuracy-02-outcomes` | | | | |
 | 3 | `feature/agent-state-accuracy-03-activity` | | | | |
 | 4 | `feature/agent-state-accuracy-04-reads` | | | | |
+| 5 | `feature/agent-state-accuracy-05-to-do-lists` | 2, 3 | | | |
 
 ## Release
 
-1. Merge the four phases, run the typechecks of `apps/api`, `cli`, `sdk` and `mcp`, and the changed tests.
+1. Merge the five phases, run the typechecks of `apps/api`, `cli`, `sdk` and `mcp`, and the changed tests.
 2. Merge to `main`, deploy the API, let both machines rebuild their tools, and restart both daemons.
 3. Check what Verification in the plan lists, then close the Issues.
