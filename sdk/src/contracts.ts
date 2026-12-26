@@ -5,6 +5,7 @@ export {
   missingIssueTemplateFields,
 } from './types.js'
 export * from './types/agent-sessions.js'
+export * from './types/live-records.js'
 export * from './types/issue-claims.js'
 export * from './delegations.js'
 export * from './delivery/launch-recipe.js'
