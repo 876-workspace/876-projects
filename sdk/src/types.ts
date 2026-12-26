@@ -7906,6 +7906,8 @@ const runFinalizeMergeEvidenceSchema = z.strictObject({
 })
 
 export const runFinalizeInputSchema = z.strictObject({
+  callerExecutionId: z.string().trim().min(1).optional(),
+  endSession: z.boolean().optional(),
   mergeEvidence: runFinalizeMergeEvidenceSchema.nullable().optional(),
   prTitle: z.string().max(2000).nullable().optional(),
   prBody: z.string().max(100000).nullable().optional(),

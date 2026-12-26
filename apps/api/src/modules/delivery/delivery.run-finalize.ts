@@ -745,8 +745,6 @@ export async function finalizeRun(
         organizationId,
         tenantId,
         runId: run.id,
-        runIssueId: run.issueId,
-        prTitle: input.prTitle,
         prBody: input.prBody,
         mergeSource: confirmedByClient ? 'client-gh' : 'GitHub reconcile',
         dryRun,
@@ -775,6 +773,12 @@ export async function finalizeRun(
         e.role === 'orchestrator')
   )
 
+  // Older clients omit the caller. Protect the running root in that case.
+  const keepId = input.endSession
+    ? undefined
+    : (input.callerExecutionId ?? runningRoot?.id)
+  const keepIds = keepId ? [keepId] : []
+  const preserveRoot = Boolean(keepId && runningRoot?.id === keepId)
   let currentRunStatus: string = run.status
   let completionBlocker: string | null = null
   const endedSessionIds: string[] = []
@@ -784,13 +788,10 @@ export async function finalizeRun(
     )
   }
   if (!dryRun && mergeConfirmed) {
-    // Open sessions would block completion; the finalizing root stays open so
-    // completion can close it with the Run.
-    await endSessions(
-      runningRoot && !isTerminalRunStatus(currentRunStatus)
-        ? [runningRoot.id]
-        : []
-    )
+    const keep = new Set(keepIds)
+    if (runningRoot && !isTerminalRunStatus(currentRunStatus))
+      keep.add(runningRoot.id)
+    await endSessions([...keep])
   }
   if (!dryRun && mergeConfirmed && !isTerminalRunStatus(currentRunStatus)) {
     const hops = TRANSITIONS_TO_VERIFYING[currentRunStatus] ?? []
@@ -831,7 +832,9 @@ export async function finalizeRun(
         null,
         false,
         undefined,
-        !runningRoot
+        !runningRoot,
+        null,
+        { preserveRoot }
       )
       if (completeRes.error) {
         const blockerDetails = completeRes.error.blockers?.length
@@ -840,10 +843,11 @@ export async function finalizeRun(
         completionBlocker = `Run ${run.id} could not be completed: ${completeRes.error.message}${blockerDetails}`
       } else {
         currentRunStatus = completeRes.data.status
-        if (runningRoot) endedSessionIds.push(runningRoot.id)
+        if (runningRoot && !preserveRoot) endedSessionIds.push(runningRoot.id)
       }
     }
-    if (currentRunStatus !== 'completed') await endSessions([])
+    if (currentRunStatus !== 'completed' && runningRoot && !preserveRoot)
+      await endSessions(keepIds)
   }
 
   steps.push(
@@ -857,7 +861,7 @@ export async function finalizeRun(
         ? {
             name: 'sessions',
             status: 'skipped',
-            detail: `Dry run: would end ${openSessionIds.length} open session(s).`,
+            detail: `Dry run: would end ${openSessionIds.filter((id) => id !== keepId).length} open session(s).`,
           }
         : {
             name: 'sessions',
@@ -865,7 +869,7 @@ export async function finalizeRun(
             detail:
               endedSessionIds.length > 0
                 ? `Ended ${endedSessionIds.length} open session(s): ${endedSessionIds.join(', ')}.`
-                : 'No open sessions on the Run.',
+                : 'No sessions ended.',
           }
   )
 
@@ -879,9 +883,14 @@ export async function finalizeRun(
           ? `Run ${run.id} is ${currentRunStatus} (not completed): PR state is stored (not reconciled); refusing cleanup receipt and plan-folder removal.`
           : `Run ${run.id} is ${currentRunStatus} (not completed): PR is not merged (PR state: ${prState ?? 'unknown'}); complete the Run or merge the PR before finalizing.`))
 
-  const allExecutionIds = ownExecutions.map((e) => e.id)
+  const allExecutionIds = ownExecutions
+    .filter((e) => e.id !== keepId)
+    .map((e) => e.id)
   const openChildren = ownExecutions.filter(
-    (e) => e.parentExecutionId !== null && !isTerminalExecutionStatus(e.status)
+    (e) =>
+      e.id !== keepId &&
+      e.parentExecutionId !== null &&
+      !isTerminalExecutionStatus(e.status)
   )
   const runtimeBindings = await repository.listRuntimeBindingsByExecutionIds(
     tenantId,
