@@ -48,7 +48,9 @@ const WORK_DAY_TO_NUMBER = {
   SU: 0,
 } as const
 
-export function workReminderTarget(reminder: WorkReminder): WorkReminderTarget {
+export function workReminderTarget(
+  reminder: Pick<WorkReminder, 'context'>
+): WorkReminderTarget {
   const context = reminder.context
   const isProjects = context?.service === 'projects'
   return {
@@ -337,7 +339,7 @@ export function serializeWorkEvent(
 }
 
 export function serializeReminder(
-  reminder: WorkReminder,
+  reminder: WorkReminder & { offsetMinutesBeforeDue?: number | null },
   tenantId: string,
   rule: WorkRecurrenceRule | null
 ): SerializedReminder {
@@ -349,8 +351,9 @@ export function serializeReminder(
     issueId: target.issueId,
     goalId: target.goalId,
     eventId: target.eventId,
-    remindAt: reminder.remindAt,
-    offsetMinutesBeforeDue: reminder.offsetMinutesBeforeDue,
+    remindAt:
+      reminder.offsetMinutesBeforeDue == null ? reminder.remindAt : null,
+    offsetMinutesBeforeDue: reminder.offsetMinutesBeforeDue ?? null,
     recurrence: serializeWorkRecurrence(rule),
     channel: reminder.channel,
     createdBy: reminder.createdBy,
@@ -361,7 +364,7 @@ export function serializeReminder(
 }
 
 export function serializeDueReminder(
-  reminder: WorkReminder,
+  reminder: WorkReminder & { offsetMinutesBeforeDue?: number | null },
   tenantId: string,
   rule: WorkRecurrenceRule | null,
   dueAt: number

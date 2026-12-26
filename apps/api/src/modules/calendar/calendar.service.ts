@@ -1,3 +1,4 @@
+import * as offsets from './reminder-offset.repository.js'
 import type {
   WorkActingCaller,
   WorkEventResource,
@@ -233,7 +234,12 @@ async function listProjectReminders(
   let startingAfter: string | undefined
   for (let page = 0; page < 20; page += 1) {
     const result = await workClient().reminders.list(organizationId, {
-      ...(filter.userId ? { userId: filter.userId } : {}),
+      ...(filter.userId
+        ? { userId: filter.userId, actingUserId: filter.userId }
+        : {
+            callerService: 'projects',
+            callerResources: ['issue', 'goal', 'event'],
+          }),
       ...(filter.status ? { status: filter.status } : {}),
       limit: 100,
       ...(startingAfter ? { startingAfter } : {}),
@@ -258,11 +264,13 @@ type WorkRuleResult =
 
 async function retrieveWorkRule(
   organizationId: string,
-  reminderId: string
+  reminderId: string,
+  actingUserId: string
 ): Promise<WorkRuleResult> {
   const result = await workClient().reminders.recurrence.retrieve(
     organizationId,
-    reminderId
+    reminderId,
+    { actingUserId }
   )
   if (result.error)
     return { rule: null, error: workErrorToProjects(result.error) }
@@ -818,7 +826,7 @@ function checkReminderOwner(
   reminder: WorkReminder,
   userId: string
 ): ProjectsError | null {
-  if (reminder.createdBy !== userId)
+  if (reminder.createdBy !== userId || reminder.userId !== userId)
     return getError('projects/reminder-forbidden')
   return null
 }
@@ -834,12 +842,27 @@ export async function listReminders(
     userId: createdBy,
   })
   if (page.error) return { data: null, error: page.error }
+  const minutes = await offsets.readOffsets(
+    resolved.tenant.id,
+    page.reminders.map((item) => item.id)
+  )
   const data: SerializedReminder[] = []
   for (const reminder of page.reminders) {
-    if (reminder.createdBy !== createdBy) continue
-    const rule = await retrieveWorkRule(organizationId, reminder.id)
+    if (reminder.createdBy !== createdBy || reminder.userId !== createdBy)
+      continue
+    const rule = await retrieveWorkRule(
+      organizationId,
+      reminder.id,
+      reminder.userId
+    )
     if (rule.error) return { data: null, error: rule.error }
-    data.push(serializeReminder(reminder, resolved.tenant.id, rule.rule))
+    data.push(
+      serializeReminder(
+        { ...reminder, offsetMinutesBeforeDue: minutes.get(reminder.id) },
+        resolved.tenant.id,
+        rule.rule
+      )
+    )
   }
   return { data, error: null }
 }
@@ -851,29 +874,57 @@ export async function createReminder(
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
     return { data: null, error: resolved.error }
+  const context = workContextForTarget(body)
+  const minutes = body.offsetMinutesBeforeDue ?? null
+  const timing = await reminderTime(
+    organizationId,
+    resolved.tenant.id,
+    context,
+    minutes,
+    body.remindAt
+  )
+  if (timing.error) return { data: null, error: timing.error }
+  if (!context)
+    return { data: null, error: getError('projects/invalid-request') }
   const created = await workClient().reminders.create(organizationId, {
-    context: workContextForTarget(body),
+    context,
     title: reminderTitleForTarget(body),
-    remindAt: body.remindAt ?? null,
-    offsetMinutesBeforeDue: body.offsetMinutesBeforeDue ?? null,
+    remindAt: timing.data,
+    ...(body.active === false ? { status: 'CANCELLED' as const } : {}),
     channel: body.channel ?? 'in-app',
     userId: body.createdBy,
     createdBy: body.createdBy,
   })
   if (created.error)
     return { data: null, error: workErrorToProjects(created.error) }
+  if (minutes !== null) {
+    await offsets.saveOffset({
+      tenantId: resolved.tenant.id,
+      reminderId: created.data.id,
+      targetKind: context.resource,
+      targetId: context.id,
+      userId: body.createdBy,
+      minutes,
+      paused: false,
+    })
+  }
   let rule: WorkRecurrenceRule | null = null
   if (body.recurrence) {
     const set = await workClient().reminders.recurrence.set(
       organizationId,
       created.data.id,
-      toWorkRecurrenceDraft(body.recurrence)
+      toWorkRecurrenceDraft(body.recurrence),
+      { context, actingUserId: body.createdBy }
     )
     if (set.error) return { data: null, error: workErrorToProjects(set.error) }
     rule = set.data
   }
   return {
-    data: serializeReminder(created.data, resolved.tenant.id, rule),
+    data: serializeReminder(
+      { ...created.data, offsetMinutesBeforeDue: minutes },
+      resolved.tenant.id,
+      rule
+    ),
     error: null,
   }
 }
@@ -889,10 +940,13 @@ export async function updateReminder(
     return { data: null, error: resolved.error }
   const existing = await workClient().reminders.retrieve(
     organizationId,
-    reminderId
+    reminderId,
+    { actingUserId: userId }
   )
-  if (existing.error?.code === 'work/reminder-not-found')
+  if (existing.error?.code === 'work/reminder-not-found') {
+    await offsets.forgetOffset(resolved.tenant.id, reminderId)
     return { data: null, error: getError('projects/reminder-not-found') }
+  }
   if (existing.error)
     return { data: null, error: workErrorToProjects(existing.error) }
   if (existing.data.context?.service !== 'projects')
@@ -907,22 +961,40 @@ export async function updateReminder(
     body.issueId !== undefined ||
     body.goalId !== undefined ||
     body.eventId !== undefined
+  const tenantId = resolved.tenant.id
+  const caller = { context: existing.data.context, actingUserId: userId }
+  const previous =
+    (await offsets.readOffsets(tenantId, [reminderId])).get(reminderId) ?? null
+  const minutes =
+    body.offsetMinutesBeforeDue !== undefined
+      ? body.offsetMinutesBeforeDue
+      : body.remindAt != null
+        ? null
+        : previous
+  const context = targetsTouched
+    ? workContextForTarget(body)
+    : existing.data.context
+  if (!context)
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        message: 'Choose a reminder target.',
+      }),
+    }
+  const changesTime =
+    body.remindAt !== undefined ||
+    body.offsetMinutesBeforeDue !== undefined ||
+    (minutes !== null && (targetsTouched || body.active === true))
+  const absolute =
+    body.remindAt === undefined ? existing.data.remindAt : body.remindAt
+  const timing = changesTime
+    ? await reminderTime(organizationId, tenantId, context, minutes, absolute)
+    : null
+  if (timing?.error) return { data: null, error: timing.error }
   let updated = existing.data
   const patch = {
-    ...(targetsTouched
-      ? {
-          context:
-            workContextForTarget({
-              issueId: body.issueId ?? null,
-              goalId: body.goalId ?? null,
-              eventId: body.eventId ?? null,
-            }) ?? null,
-        }
-      : {}),
-    ...(body.remindAt !== undefined ? { remindAt: body.remindAt } : {}),
-    ...(body.offsetMinutesBeforeDue !== undefined
-      ? { offsetMinutesBeforeDue: body.offsetMinutesBeforeDue }
-      : {}),
+    ...(targetsTouched ? { context } : {}),
+    ...(timing && timing.data !== null ? { remindAt: timing.data } : {}),
     ...(body.active !== undefined
       ? {
           status: body.active ? ('SCHEDULED' as const) : ('CANCELLED' as const),
@@ -933,20 +1005,37 @@ export async function updateReminder(
     const result = await workClient().reminders.update(
       organizationId,
       reminderId,
-      patch
+      patch,
+      caller
     )
     if (result.error?.code === 'work/reminder-not-found')
       return { data: null, error: getError('projects/reminder-not-found') }
     if (result.error)
       return { data: null, error: workErrorToProjects(result.error) }
     updated = result.data
+    if (
+      minutes !== null &&
+      (changesTime || targetsTouched || body.active !== undefined)
+    ) {
+      await offsets.saveOffset({
+        tenantId,
+        reminderId,
+        targetKind: context.resource,
+        targetId: context.id,
+        userId,
+        minutes,
+        paused: false,
+      })
+    } else if (minutes === null && previous !== null)
+      await offsets.forgetOffset(tenantId, reminderId)
   }
   let rule: WorkRecurrenceRule | null = null
   if (body.recurrence !== undefined) {
     if (body.recurrence === null) {
       const cleared = await workClient().reminders.recurrence.clear(
         organizationId,
-        reminderId
+        reminderId,
+        caller
       )
       if (cleared.error?.code === 'work/reminder-not-found')
         return { data: null, error: getError('projects/reminder-not-found') }
@@ -954,12 +1043,17 @@ export async function updateReminder(
         return { data: null, error: workErrorToProjects(cleared.error) }
       updated = cleared.data
     } else {
-      const currentRule = await retrieveWorkRule(organizationId, reminderId)
+      const currentRule = await retrieveWorkRule(
+        organizationId,
+        reminderId,
+        userId
+      )
       if (currentRule.error) return { data: null, error: currentRule.error }
       const set = await workClient().reminders.recurrence.set(
         organizationId,
         reminderId,
-        toWorkRecurrenceDraft(body.recurrence, currentRule.rule)
+        toWorkRecurrenceDraft(body.recurrence, currentRule.rule),
+        caller
       )
       if (set.error?.code === 'work/reminder-not-found')
         return { data: null, error: getError('projects/reminder-not-found') }
@@ -968,12 +1062,20 @@ export async function updateReminder(
       rule = set.data
     }
   } else {
-    const currentRule = await retrieveWorkRule(organizationId, reminderId)
+    const currentRule = await retrieveWorkRule(
+      organizationId,
+      reminderId,
+      userId
+    )
     if (currentRule.error) return { data: null, error: currentRule.error }
     rule = currentRule.rule
   }
   return {
-    data: serializeReminder(updated, resolved.tenant.id, rule),
+    data: serializeReminder(
+      { ...updated, offsetMinutesBeforeDue: minutes },
+      resolved.tenant.id,
+      rule
+    ),
     error: null,
   }
 }
@@ -990,10 +1092,13 @@ export async function removeReminder(
     return { data: null, error: resolved.error }
   const existing = await workClient().reminders.retrieve(
     organizationId,
-    reminderId
+    reminderId,
+    { actingUserId: userId }
   )
-  if (existing.error?.code === 'work/reminder-not-found')
+  if (existing.error?.code === 'work/reminder-not-found') {
+    await offsets.forgetOffset(resolved.tenant.id, reminderId)
     return { data: null, error: getError('projects/reminder-not-found') }
+  }
   if (existing.error)
     return { data: null, error: workErrorToProjects(existing.error) }
   if (existing.data.context?.service !== 'projects')
@@ -1003,22 +1108,17 @@ export async function removeReminder(
   const result = await workClient().reminders.delete(
     organizationId,
     reminderId,
-    userId
+    userId,
+    { context: existing.data.context, actingUserId: userId }
   )
-  if (result.error?.code === 'work/reminder-not-found')
-    return { data: null, error: getError('projects/reminder-not-found') }
-  if (result.error)
+  if (result.error && result.error.code !== 'work/reminder-not-found')
     return { data: null, error: workErrorToProjects(result.error) }
+  await offsets.forgetOffset(resolved.tenant.id, reminderId)
   return {
     data: { object: 'projects.reminder', id: reminderId, deleted: true },
     error: null,
   }
 }
-
-type ReadLinkedEvent = (
-  organizationId: string,
-  link: ProjectEventLinkRow
-) => Promise<ServiceResult<WorkEventResource>>
 
 async function retrieveLinkedEvent(
   organizationId: string,
@@ -1034,28 +1134,10 @@ async function retrieveLinkedEvent(
   return { data: result.data, error: null }
 }
 
-/**
- * Takes the event from its project's list, which My Work reads anyway, so a
- * reminder costs no call of its own. A link the list does not hold is asked
- * for by itself, which gives Work's own answer about it.
- */
-async function findListedEvent(
-  organizationId: string,
-  link: ProjectEventLinkRow
-): Promise<ServiceResult<WorkEventResource>> {
-  const listed = await listWorkEventsOfProject(organizationId, link.projectId)
-  if (listed.error) return listed
-  const event = listed.data.find((entry) => entry.id === link.eventId)
-  return event
-    ? { data: event, error: null }
-    : retrieveLinkedEvent(organizationId, link)
-}
-
 async function resolveWorkReminderTargetDueAt(
   organizationId: string,
   tenantId: string,
-  reminder: WorkReminder,
-  readEvent: ReadLinkedEvent
+  reminder: Pick<WorkReminder, 'context'>
 ): Promise<{ dueAt: number | null; error: ProjectsError | null }> {
   const target = workReminderTarget(reminder)
   if (target.issueId) {
@@ -1075,7 +1157,7 @@ async function resolveWorkReminderTargetDueAt(
   if (target.eventId) {
     const link = await repository.retrieveEventLink(tenantId, target.eventId)
     if (!link) return { dueAt: null, error: null }
-    const result = await readEvent(organizationId, link)
+    const result = await retrieveLinkedEvent(organizationId, link)
     if (result.error) return { dueAt: null, error: result.error }
     if (!belongsToProjectEvent(result.data, link))
       return { dueAt: null, error: null }
@@ -1092,32 +1174,135 @@ async function resolveWorkReminderTargetDueAt(
   return { dueAt: null, error: null }
 }
 
-async function effectiveWorkReminderBase(
+async function reminderTime(
   organizationId: string,
   tenantId: string,
-  reminder: WorkReminder,
-  readEvent: ReadLinkedEvent
-): Promise<{ base: number | null; error: ProjectsError | null }> {
-  if (reminder.remindAt !== null)
-    return { base: reminder.remindAt, error: null }
-  if (reminder.offsetMinutesBeforeDue === null)
-    return { base: null, error: null }
+  context: WorkReminder['context'] | undefined,
+  minutes: number | null,
+  absolute?: number | null
+): Promise<ServiceResult<number>> {
+  if (minutes === null) {
+    if (absolute == null)
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          message: 'Choose a reminder time.',
+        }),
+      }
+    return { data: absolute, error: null }
+  }
   const target = await resolveWorkReminderTargetDueAt(
     organizationId,
     tenantId,
-    reminder,
-    readEvent
+    { context: context ?? null }
   )
-  if (target.error) return { base: null, error: target.error }
-  if (target.dueAt === null) return { base: null, error: null }
+  if (target.error) return { data: null, error: target.error }
+  if (target.dueAt === null)
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        message: 'Set a due date before adding a relative reminder.',
+      }),
+    }
+  const time = target.dueAt - minutes * 60
+  if (time <= nowUnixSeconds())
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        message: 'Choose a reminder time in the future.',
+      }),
+    }
+  return { data: time, error: null }
+}
+
+async function syncOffset(
+  row: Awaited<ReturnType<typeof offsets.pendingOffsets>>[number]
+) {
+  const org = row.tenant.organizationId
+  const caller = {
+    context: {
+      service: 'projects',
+      resource: row.targetKind,
+      id: row.targetId,
+    },
+    actingUserId: row.userId,
+  }
+  const client = workClient().reminders
+  const current = await client.retrieve(org, row.reminderId, {
+    context: caller.context,
+  })
+  if (current.error) {
+    if (current.error.code !== 'work/reminder-not-found') return false
+    await offsets.finishOffset(row, true, false)
+    return true
+  }
+  const reminder = current.data
+  if (
+    reminder.context?.service !== 'projects' ||
+    reminder.context.resource !== row.targetKind ||
+    reminder.context.id !== row.targetId ||
+    reminder.userId !== row.userId ||
+    reminder.status === 'SENT' ||
+    reminder.status === 'DISMISSED'
+  ) {
+    await offsets.finishOffset(row, true, false)
+    return true
+  }
+  const target = await resolveWorkReminderTargetDueAt(
+    org,
+    row.tenantId,
+    reminder
+  )
+  if (target.error && target.error.code !== 'projects/event-not-found')
+    return false
+  const deleted =
+    target.error !== null ||
+    (target.dueAt === null && !(await offsets.targetExists(row)))
+  const time = target.dueAt === null ? null : target.dueAt - row.minutes * 60
+  const paused = time === null || time <= nowUnixSeconds()
+  // Resume only cancellations made by this synchronizer. A person can
+  // disable a reminder even while its target still has a date.
+  if (reminder.status === 'SCHEDULED' || row.paused) {
+    const patch =
+      time !== null && !paused
+        ? { status: 'SCHEDULED' as const, remindAt: time }
+        : { status: 'CANCELLED' as const }
+    if (
+      reminder.status !== patch.status ||
+      (!paused && reminder.remindAt !== time)
+    ) {
+      const result = await client.update(org, row.reminderId, patch, caller)
+      if (result.error && result.error.code !== 'work/reminder-not-found')
+        return false
+      if (result.error) {
+        await offsets.finishOffset(row, true, false)
+        return true
+      }
+    }
+  }
+  await offsets.finishOffset(
+    row,
+    deleted,
+    paused && (row.paused || reminder.status === 'SCHEDULED')
+  )
+  return true
+}
+
+export async function drainReminderOffsets(limit: number) {
+  const rows = await offsets.pendingOffsets(limit)
+  // The claim expires after a minute. A transport exception leaves the row
+  // pending just like a Work error, without stopping the rest of the batch.
+  const results = await inGroups(rows, (row) =>
+    syncOffset(row).catch(() => false)
+  )
   return {
-    base: target.dueAt - reminder.offsetMinutesBeforeDue * 60,
-    error: null,
+    processed: results.length,
+    retrying: results.filter((result) => !result).length,
   }
 }
 
 type ScheduledReminder = {
-  reminder: WorkReminder
+  reminder: WorkReminder & { offsetMinutesBeforeDue?: number }
   base: number
   rule: WorkRecurrenceRule | null
 }
@@ -1133,10 +1318,7 @@ type ScheduledReminders =
 async function listScheduledReminders(
   organizationId: string,
   createdBy?: string,
-  {
-    through = Number.POSITIVE_INFINITY,
-    readEvent = retrieveLinkedEvent,
-  }: { through?: number; readEvent?: ReadLinkedEvent } = {}
+  { through = Number.POSITIVE_INFINITY }: { through?: number } = {}
 ): Promise<ScheduledReminders> {
   const failed = (error: ProjectsError) =>
     ({ tenantId: null, reminders: null, error }) as const
@@ -1152,18 +1334,21 @@ async function listScheduledReminders(
     createdBy === undefined
       ? page.reminders
       : page.reminders.filter((reminder) => reminder.createdBy === createdBy)
-  const read = await inGroups(scoped, async (reminder) => {
-    const { base, error } = await effectiveWorkReminderBase(
-      organizationId,
-      tenantId,
-      reminder,
-      readEvent
-    )
-    if (error) return { error }
+  const minutes = await offsets.readOffsets(
+    tenantId,
+    scoped.map((item) => item.id)
+  )
+  const read = await inGroups(scoped, async (item) => {
+    const reminder = { ...item, offsetMinutesBeforeDue: minutes.get(item.id) }
+    const base = reminder.remindAt
     if (base === null || base > through) return { error: null, scheduled: null }
     if (!reminder.recurrenceRuleId)
       return { error: null, scheduled: { reminder, base, rule: null } }
-    const rule = await retrieveWorkRule(organizationId, reminder.id)
+    const rule = await retrieveWorkRule(
+      organizationId,
+      reminder.id,
+      reminder.userId
+    )
     if (rule.error) return { error: rule.error }
     return { error: null, scheduled: { reminder, base, rule: rule.rule } }
   })
@@ -1507,7 +1692,6 @@ export async function getMyWork(
       ? listScheduledReminders(organizationId, userId, {
           // The agenda looks furthest ahead.
           through: endOfTomorrow,
-          readEvent: findListedEvent,
         })
       : null,
   ])
