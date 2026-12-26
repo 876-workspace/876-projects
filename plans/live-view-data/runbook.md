@@ -18,7 +18,7 @@
 | 8 | `feature/live-view-data-08-home-refresh` | | Sonnet | #663 | Merged |
 | 10 | `feature/live-view-data-10-old-view-removal` | 3 to 6 | Sonnet | #670 | Merged |
 | 9 | `feature/live-view-data-09-home-snapshot` | | Sonnet | | In progress |
-| 11 | `feature/live-view-data-11-sub-agent-sessions` | | Sonnet | | In progress |
+| 11 | `feature/live-view-data-11-sub-agent-sessions` | | Sonnet | #671 | Merged |
 | 7 | None | All, released | The orchestrator | | After the release |
 
 Every pull request goes into `feature/live-view-data`. Phases 5 and 6 can be written without each other, but Phase 5 renames a type that Phase 6 uses, so Phase 6 comes second.
