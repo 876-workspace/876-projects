@@ -9,18 +9,19 @@
 
 | Phase | Branch | Needs | Pull request | Status |
 | --- | --- | --- | --- | --- |
-| 1 | `feature/ai-usage-accounting-01-token-totals` | | | In review |
-| 2 | `feature/ai-usage-accounting-02-usage-records` | 1 | | In review |
-| 3 | `feature/ai-usage-accounting-03-claude-sessions` | 2 | | In review |
-| 4 | `feature/ai-usage-accounting-04-codex-sessions` | 3 | | In review |
-| 5 | `feature/ai-usage-accounting-05-other-tools` | 4 | | In review |
-| 6 | `feature/ai-usage-accounting-06-prices-and-cost` | 1, 2 | | In review |
-| 7 | `feature/ai-usage-accounting-07-telemetry` | 3, 6 | | In review |
-| 8 | `feature/ai-usage-accounting-08-daily-totals` | 6 | | In review |
-| 9 | `feature/ai-usage-accounting-09-groupings` | 8 | | In review |
-| 10 | `feature/ai-usage-accounting-10-panels` | 9 | | In review |
-| 11 | `feature/ai-usage-accounting-11-history` | 10 | | In review |
+| 1 | `feature/ai-usage-accounting-01-token-totals` | | #646 | In review |
+| 2 | `feature/ai-usage-accounting-02-usage-records` | 1 | #647 | In review |
+| 3 | `feature/ai-usage-accounting-03-claude-sessions` | 2 | #648 | In review |
+| 4 | `feature/ai-usage-accounting-04-codex-sessions` | 3 | #649 | In review |
+| 5 | `feature/ai-usage-accounting-05-other-tools` | 4 | #650 | In review |
+| 6 | `feature/ai-usage-accounting-06-prices-and-cost` | 1, 2 | #651 | In review |
+| 7 | `feature/ai-usage-accounting-07-telemetry` | 3, 6 | #652 | In review |
+| 8 | `feature/ai-usage-accounting-08-daily-totals` | 6 | #653 | In review |
+| 9 | `feature/ai-usage-accounting-09-groupings` | 8 | #654 | In review |
+| 10 | `feature/ai-usage-accounting-10-panels` | 9 | #656 | In review |
+| 11 | `feature/ai-usage-accounting-11-history` | 10 | #657 | In review |
 | 12 | None | Release | | After the release |
+| 13 | `review/ai-usage-accounting` | 1 to 11 | | In progress |
 
 Every pull request goes into `feature/ai-usage-accounting`. Each branch starts from the one before it when that one is not merged yet.
 

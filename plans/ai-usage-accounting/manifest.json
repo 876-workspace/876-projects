@@ -1,21 +1,21 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1798194770,
+  "importedAt": 1798262700,
   "project": "PROJ",
   "planId": "wpg_01a2acc232b872f885a44898c94a8b7a",
   "runId": "imprun_01a2acc2387376f2a78ed0a8fc316868",
   "issueId": "iss_01a2acbad6d677078c3e05052a264459",
   "issue": "PROJ-1309",
-  "goal": "ai-usage-accounting",
+  "goal": "ms_01a2acb9929576daac479de0456e7824",
   "goalId": "ms_01a2acb9929576daac479de0456e7824",
   "files": {
     "plan.md": {
       "kind": "plan",
       "id": "wpg_01a2acc232b872f885a44898c94a8b7a",
-      "action": "created",
+      "action": "updated",
       "base": {
         "title": "AI usage and cost accounting",
-        "body": "## Summary\n\nProjects records token usage, prices it and shows it on several screens. The figures are not yet correct or complete, and money that was paid is mixed with what the tokens would cost at API prices. This plan corrects the figures first, then captures what is missing, then separates the money, and only then adds groupings and screens.\n\nIt extends what exists: the usage ledger, the versioned price catalog, the usage summary, the reports and the execution tree. It adds no second accounting system.\n\nWhat was checked on 2026-12-25, in the code at `eea714391` and in the session files of one machine (counts only, no content):\n\n| Finding | Evidence |\n| --- | --- |\n| Token totals count some tokens twice | `ai-usage-summary.tsx`, `ai-delivery-drilldown.ts`, `ai-delivery-cost-data.tsx`, `runs-grid-model.ts` |\n| Five places calculate cost, with three different rules | Usage summary, AI reports, two statistics queries, runtime rollup |\n| Only the default account folder is read | `findTranscript` in `cli/src/daemon/session-artifacts.ts` |\n| Claude sub-agent files are never read | 59 million tokens in the 2,500 newest files |\n| Claude main sessions write only one-hour cache entries | 64.9 million of 64.9 million write tokens, priced as five-minute writes |\n| Codex repeats events | The reader's sum equals the file's own total in 446 of 516 sessions; without repeats it is 516 of 516 |\n| Codex now stores exact records per response | `token_usage_record` in 516 of 593 files, with 1.85 million tokens the events leave out |\n| Session files copied to a second project folder | 136 sessions; one copy always holds every request, and it is not always the first one found |\n| Grok, OpenCode and Antigravity report tokens themselves | `usage.json`, `opencode.db`, `--output-format json` |\n\nOne suspicion was not confirmed: that Claude Code's first line per request holds a partial output count. It held the full count in all but 2 of about 81,000 local requests. Other people report it for other versions, so the readers keep the largest count anyway.\n\nThe research, with links and licences, is in [How coding tools report token usage](research/01-how-coding-tools-report-usage.md).\n\n## Decisions\n\n- [Meaning of token counts](decisions/D01-meaning-of-token-counts.md)\n- [Identity of a usage record](decisions/D02-identity-of-a-usage-record.md)\n- [Owner of a request in a shared session](decisions/D03-owner-of-a-request-in-a-shared-session.md)\n- [Usage source of each coding tool](decisions/D04-usage-source-of-each-coding-tool.md)\n- [Three amounts of money](decisions/D05-three-amounts-of-money.md)\n- [How a request was paid](decisions/D06-how-a-request-was-paid.md)\n- [Sources of model prices](decisions/D07-sources-of-model-prices.md)\n- [Complete, partial and unavailable usage](decisions/D08-complete-partial-and-unavailable-usage.md)\n- [Budgets warn and never refuse](decisions/D09-budgets-warn-and-never-refuse.md)\n- [Who sees usage money](decisions/D10-who-sees-usage-money.md)\n- [Use of open source usage tools](decisions/D11-use-of-open-source-usage-tools.md)\n- [Work left for later](decisions/D12-work-left-for-later.md)\n\n## Phases\n\n| Phase | Name | Issues | Brief |\n| --- | --- | --- | --- |\n| 1 | Token totals and cache savings | PROJ-1310, PROJ-1311 | briefs/01-token-totals-and-cache-savings.md |\n| 2 | Usage records by request | PROJ-1312, PROJ-1313 | briefs/02-usage-records-by-request.md |\n| 3 | Claude Code session usage | PROJ-1314, PROJ-1315, PROJ-1317 | briefs/03-claude-code-session-usage.md |\n| 4 | Codex session usage | PROJ-1316 | briefs/04-codex-session-usage.md |\n| 5 | Grok, OpenCode and Antigravity usage | PROJ-1318 | briefs/05-grok-opencode-and-antigravity-usage.md |\n| 6 | Prices and one cost calculation | PROJ-1319, PROJ-1320, PROJ-1321 | briefs/06-prices-and-one-cost-calculation.md |\n| 7 | Request telemetry and interactive sessions | PROJ-1322, PROJ-1323 | briefs/07-request-telemetry-and-interactive-sessions.md |\n| 8 | Daily totals and budget warnings | PROJ-1324, PROJ-1325 | briefs/08-daily-totals-and-budget-warnings.md |\n| 9 | Usage by brief, phase, plan, session and agent | PROJ-1326 | briefs/09-usage-by-brief-phase-plan-session-and-agent.md |\n| 10 | Usage panels | PROJ-1327 | briefs/10-usage-panels.md |\n| 11 | Usage history | PROJ-1328 | briefs/11-usage-history.md |\n| 12 | Usage and cost guide | PROJ-1329 | briefs/12-usage-and-cost-guide.md |\n\nPhase 3 needs Phase 2. Phases 4 and 5 need Phase 3. Phase 6 needs Phases 1 and 2. Phase 7 needs Phases 3 and 6. Phase 8 needs Phase 6. Phase 9 needs Phase 8. Phase 10 needs Phase 9. Phase 11 needs Phases 9 and 10. Phase 12 comes after the release.\n\nClaude Duet writes Phases 1 to 11 in the cloud, from this folder. The orchestrator reviews, merges, releases, runs the machine steps in the runbook, and writes Phase 12.\n\n## Impact\n\n| Area | Status | What changes |\n| --- | --- | --- |\n| Usage ledger and `ExecutionUsage` | Affected | Phases 2, 6 and 8 |\n| Price catalog | Affected | Phase 6 adds two rates and a second price source |\n| Session readers in the CLI | Affected | Phases 3, 4, 5 and 7 |\n| Preferences | Affected | Phase 8 changes `usage.budget` |\n| Reports and statistics | Affected | Phase 6 |\n| MCP `usage.summary` | Affected | Phases 6 and 9 |\n| Fleet limits, Token Pass and quota readings | Reused | They measure what is left, not what was spent, and stay separate |\n| Transcript upload | Not applicable | Usage sends counts only and never depends on it |\n| Billing service | Not applicable | These amounts are estimates for people, not invoices |\n\n## Risks\n\n- **The API must be released before main moves.** Installed tools rebuild from main and would send fields that the live API refuses.\n- **The local evidence disappears.** Claude Code deletes old session files, after 30 days unless `cleanupPeriodDays` says otherwise. The re-read has to run soon after the release.\n- **Totals will change.** Some screens go down by almost half, and costs of cache writes go up. The release note says why.\n- **Another delivery changes the same files.** `feature/low-friction-agent-launches` touches `rex-forwarder.ts`, `run-command.ts`, `runtime.ingest.service.ts`, `delivery.prisma` and the preference catalog. Each phase merges main first.\n- **Tool formats are not promised.** Each reader is tested on real records and reports what it does not know instead of guessing.\n\n## Acceptance criteria\n\n- [ ] The same execution shows the same tokens and money on every screen, in reports and through MCP.\n- [ ] Reasoning and cached tokens are counted once.\n- [ ] A repeated or corrected reading updates one record.\n- [ ] A model switch prices each request by its own model.\n- [ ] Five-minute and one-hour cache writes have different prices.\n- [ ] A session total never reaches the long-context price.\n- [ ] Sub-agent usage appears once, under its parent.\n- [ ] A resumed, copied or forked session adds only new requests.\n- [ ] A later price change leaves earlier amounts unchanged.\n- [ ] A tool without a reader shows unavailable, not zero.\n- [ ] A run paid by a subscription shows no cash and a non-zero API-price value.\n\n## Verification\n\n- Each phase runs the test files its Brief names and the typecheck of each package it touches.\n- The orchestrator runs the full typecheck and the database tests on the integration branch before the main pull request.\n- After the release, the orchestrator compares three real sessions with an independent count, as the runbook describes.\n"
+        "body": "## Summary\n\nProjects records token usage, prices it and shows it on several screens. The figures are not yet correct or complete, and money that was paid is mixed with what the tokens would cost at API prices. This plan corrects the figures first, then captures what is missing, then separates the money, and only then adds groupings and screens.\n\nIt extends what exists: the usage ledger, the versioned price catalog, the usage summary, the reports and the execution tree. It adds no second accounting system.\n\nWhat was checked on 2026-12-25, in the code at `eea714391` and in the session files of one machine (counts only, no content):\n\n| Finding | Evidence |\n| --- | --- |\n| Token totals count some tokens twice | `ai-usage-summary.tsx`, `ai-delivery-drilldown.ts`, `ai-delivery-cost-data.tsx`, `runs-grid-model.ts` |\n| Five places calculate cost, with three different rules | Usage summary, AI reports, two statistics queries, runtime rollup |\n| Only the default account folder is read | `findTranscript` in `cli/src/daemon/session-artifacts.ts` |\n| Claude sub-agent files are never read | 59 million tokens in the 2,500 newest files |\n| Claude main sessions write only one-hour cache entries | 64.9 million of 64.9 million write tokens, priced as five-minute writes |\n| Codex repeats events | The reader's sum equals the file's own total in 446 of 516 sessions; without repeats it is 516 of 516 |\n| Codex now stores exact records per response | `token_usage_record` in 516 of 593 files, with 1.85 million tokens the events leave out |\n| Session files copied to a second project folder | 136 sessions; one copy always holds every request, and it is not always the first one found |\n| Grok, OpenCode and Antigravity report tokens themselves | `usage.json`, `opencode.db`, `--output-format json` |\n\nOne suspicion was not confirmed: that Claude Code's first line per request holds a partial output count. It held the full count in all but 2 of about 81,000 local requests. Other people report it for other versions, so the readers keep the largest count anyway.\n\nThe research, with links and licences, is in [How coding tools report token usage](research/01-how-coding-tools-report-usage.md).\n\n## Decisions\n\n- [Meaning of token counts](decisions/D01-meaning-of-token-counts.md)\n- [Identity of a usage record](decisions/D02-identity-of-a-usage-record.md)\n- [Owner of a request in a shared session](decisions/D03-owner-of-a-request-in-a-shared-session.md)\n- [Usage source of each coding tool](decisions/D04-usage-source-of-each-coding-tool.md)\n- [Three amounts of money](decisions/D05-three-amounts-of-money.md)\n- [How a request was paid](decisions/D06-how-a-request-was-paid.md)\n- [Sources of model prices](decisions/D07-sources-of-model-prices.md)\n- [Complete, partial and unavailable usage](decisions/D08-complete-partial-and-unavailable-usage.md)\n- [Budgets warn and never refuse](decisions/D09-budgets-warn-and-never-refuse.md)\n- [Who sees usage money](decisions/D10-who-sees-usage-money.md)\n- [Use of open source usage tools](decisions/D11-use-of-open-source-usage-tools.md)\n- [Work left for later](decisions/D12-work-left-for-later.md)\n\n## Phases\n\n| Phase | Name | Issues | Brief |\n| --- | --- | --- | --- |\n| 1 | Token totals and cache savings | PROJ-1310, PROJ-1311 | briefs/01-token-totals-and-cache-savings.md |\n| 2 | Usage records by request | PROJ-1312, PROJ-1313 | briefs/02-usage-records-by-request.md |\n| 3 | Claude Code session usage | PROJ-1314, PROJ-1315, PROJ-1317 | briefs/03-claude-code-session-usage.md |\n| 4 | Codex session usage | PROJ-1316 | briefs/04-codex-session-usage.md |\n| 5 | Grok, OpenCode and Antigravity usage | PROJ-1318 | briefs/05-grok-opencode-and-antigravity-usage.md |\n| 6 | Prices and one cost calculation | PROJ-1319, PROJ-1320, PROJ-1321 | briefs/06-prices-and-one-cost-calculation.md |\n| 7 | Request telemetry and interactive sessions | PROJ-1322, PROJ-1323 | briefs/07-request-telemetry-and-interactive-sessions.md |\n| 8 | Daily totals and budget warnings | PROJ-1324, PROJ-1325 | briefs/08-daily-totals-and-budget-warnings.md |\n| 9 | Usage by brief, phase, plan, session and agent | PROJ-1326 | briefs/09-usage-by-brief-phase-plan-session-and-agent.md |\n| 10 | Usage panels | PROJ-1327 | briefs/10-usage-panels.md |\n| 11 | Usage history | PROJ-1328 | briefs/11-usage-history.md |\n| 12 | Usage and cost guide | PROJ-1329 | briefs/12-usage-and-cost-guide.md |\n| 13 | Usage corrections before the release | PROJ-1404, PROJ-1405, PROJ-1406 | briefs/13-release-corrections.md |\n\nPhase 3 needs Phase 2. Phases 4 and 5 need Phase 3. Phase 6 needs Phases 1 and 2. Phase 7 needs Phases 3 and 6. Phase 8 needs Phase 6. Phase 9 needs Phase 8. Phase 10 needs Phase 9. Phase 11 needs Phases 9 and 10. Phase 12 comes after the release. Phase 13 needs Phases 1 to 11 and comes before the release.\n\nClaude Duet writes Phases 1 to 11 in the cloud, from this folder. The orchestrator reviews, merges, releases, runs the machine steps in the runbook, and writes Phase 12.\n\n## Impact\n\n| Area | Status | What changes |\n| --- | --- | --- |\n| Usage ledger and `ExecutionUsage` | Affected | Phases 2, 6 and 8 |\n| Price catalog | Affected | Phase 6 adds two rates and a second price source |\n| Session readers in the CLI | Affected | Phases 3, 4, 5 and 7 |\n| Preferences | Affected | Phase 8 changes `usage.budget` |\n| Reports and statistics | Affected | Phase 6 |\n| MCP `usage.summary` | Affected | Phases 6 and 9 |\n| Fleet limits, Token Pass and quota readings | Reused | They measure what is left, not what was spent, and stay separate |\n| Transcript upload | Not applicable | Usage sends counts only and never depends on it |\n| Billing service | Not applicable | These amounts are estimates for people, not invoices |\n\n## Risks\n\n- **The API must be released before main moves.** Installed tools rebuild from main and would send fields that the live API refuses.\n- **The local evidence disappears.** Claude Code deletes old session files, after 30 days unless `cleanupPeriodDays` says otherwise. The re-read has to run soon after the release.\n- **Totals will change.** Some screens go down by almost half, and costs of cache writes go up. The release note says why.\n- **Another delivery changes the same files.** `feature/low-friction-agent-launches` touches `rex-forwarder.ts`, `run-command.ts`, `runtime.ingest.service.ts`, `delivery.prisma` and the preference catalog. Each phase merges main first.\n- **Tool formats are not promised.** Each reader is tested on real records and reports what it does not know instead of guessing.\n\n## Acceptance criteria\n\n- [ ] The same execution shows the same tokens and money on every screen, in reports and through MCP.\n- [ ] Reasoning and cached tokens are counted once.\n- [ ] A repeated or corrected reading updates one record.\n- [ ] A model switch prices each request by its own model.\n- [ ] Five-minute and one-hour cache writes have different prices.\n- [ ] A session total never reaches the long-context price.\n- [ ] Sub-agent usage appears once, under its parent.\n- [ ] A resumed, copied or forked session adds only new requests.\n- [ ] A later price change leaves earlier amounts unchanged.\n- [ ] A tool without a reader shows unavailable, not zero.\n- [ ] A run paid by a subscription shows no cash and a non-zero API-price value.\n\n## Verification\n\n- Each phase runs the test files its Brief names and the typecheck of each package it touches.\n- The orchestrator runs the full typecheck and the database tests on the integration branch before the main pull request.\n- After the release, the orchestrator compares three real sessions with an independent count, as the runbook describes.\n"
       }
     },
     "plan.md#goal": {
@@ -31,7 +31,7 @@
     "briefs/01-token-totals-and-cache-savings.md": {
       "kind": "brief",
       "id": "impbrf_01a2acc2435d75048759dacc94e56d7e",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Token totals and cache savings",
         "objective": "Every screen shows the same token total for the same work, and cache savings include what the cache writes cost.",
@@ -46,7 +46,7 @@
     "briefs/02-usage-records-by-request.md": {
       "kind": "brief",
       "id": "impbrf_01a2acc2470c715fb52251dc69b13fd8",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Usage records by request",
         "objective": "A usage record is one provider request with its own identity. The same request from any source, file or upload is stored once, and a count that nobody reported stays unknown.",
@@ -68,7 +68,7 @@
     "briefs/03-claude-code-session-usage.md": {
       "kind": "brief",
       "id": "impbrf_01a2acc24b43763f85444d10cb0d7a7d",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Claude Code session usage",
         "objective": "Projects captures every request in the session files of Claude Code, for every account on the machine and for every sub-agent, and can read old sessions again.",
@@ -92,7 +92,7 @@
     "briefs/04-codex-session-usage.md": {
       "kind": "brief",
       "id": "impbrf_01a2acc24f7c72228f082068c10ba22c",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Codex session usage",
         "objective": "Each Codex response counts once, with the model that produced it, also in resumed, forked and sub-agent sessions.",
@@ -111,7 +111,7 @@
     "briefs/05-grok-opencode-and-antigravity-usage.md": {
       "kind": "brief",
       "id": "impbrf_01a2acc260e67139b0119616fe528dcd",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Grok, OpenCode and Antigravity usage",
         "objective": "Sessions of these three tools show the token counts that the tools themselves record. Any other tool shows that its usage is unavailable.",
@@ -129,7 +129,7 @@
     "briefs/06-prices-and-one-cost-calculation.md": {
       "kind": "brief",
       "id": "impbrf_01a2acc264ec7007b6affa4bf0b60150",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Prices and one cost calculation",
         "objective": "One function decides what a request is worth and what was paid. The summary, the reports, the statistics, the run timeline and MCP all show its result.",
@@ -155,7 +155,7 @@
     "briefs/07-request-telemetry-and-interactive-sessions.md": {
       "kind": "brief",
       "id": "impbrf_01a2acc2691371869ef0b3453c841d79",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Request telemetry and interactive sessions",
         "objective": "A run shows the usage of the orchestrator that a person started by hand, and Claude requests that never reach a session file are counted.",
@@ -177,7 +177,7 @@
     "briefs/08-daily-totals-and-budget-warnings.md": {
       "kind": "brief",
       "id": "impbrf_01a2acc26d0673d9bc62b7d03e987ce1",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Daily totals and budget warnings",
         "objective": "Long date ranges and budget checks read daily totals instead of every record. A budget warns about money that was paid, and never refuses a worker.",
@@ -199,7 +199,7 @@
     "briefs/09-usage-by-brief-phase-plan-session-and-agent.md": {
       "kind": "brief",
       "id": "impbrf_01a2acc27c057201ba1ff33273d7241c",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Usage by brief, phase, plan, session and agent",
         "objective": "The API, the client and MCP answer what a brief, phase, plan, session or single agent used, for itself and with everything below it.",
@@ -218,7 +218,7 @@
     "briefs/10-usage-panels.md": {
       "kind": "brief",
       "id": "impbrf_01a2acc27fcc773b8f150a93d3663fbe",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Usage panels",
         "objective": "The page of a run, execution, brief, phase or plan shows what that work used, in one form that people recognise on each page.",
@@ -239,7 +239,7 @@
     "briefs/11-usage-history.md": {
       "kind": "brief",
       "id": "impbrf_01a2acc283df778e971d01b00b6314c5",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Usage history",
         "objective": "A person can see their organization's AI usage over weeks and months, in tokens, API-price value or cash, and find what caused a change.",
@@ -259,7 +259,7 @@
     "briefs/12-usage-and-cost-guide.md": {
       "kind": "brief",
       "id": "impbrf_01a2acc28772721096d321d5aa66ad26",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Usage and cost guide",
         "objective": "A person understands each usage figure, knows which tools report usage, and does not take an API-price value for a bill.",
@@ -274,7 +274,7 @@
     "decisions/D01-meaning-of-token-counts.md": {
       "kind": "decision",
       "id": "impdec_01a2acc290b770eb8bbfad4dabb65e3c",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Meaning of token counts",
         "body": "Tools count differently. Claude Code reports input without cache, Codex includes it, and OpenCode keeps reasoning outside output. Four screens add counts that already contain each other.\n\n| Count | Meaning |\n| --- | --- |\n| Input | Everything sent to the model, cache reads and cache writes included |\n| Cached input | The part of input read from the cache |\n| Cache write, five minutes and one hour | The parts of input written to the cache |\n| Output | Everything the model produced, reasoning included |\n| Reasoning | The part of output spent on reasoning |\n| Total | Input plus output |\n\nEach reader converts to this meaning. Nothing after the reader adds the parts again. Uncached input is input minus cached input minus both kinds of cache write.\n\nIt is what the ledger and its price calculation already use, and what Codex and Grok report.",
@@ -284,7 +284,7 @@
     "decisions/D02-identity-of-a-usage-record.md": {
       "kind": "decision",
       "id": "impdec_01a2acc291d8762283411aae301bda83",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Identity of a usage record",
         "body": "A record is keyed by its source and often by its position in a file. Two sources for one request give two records, and a corrected reading is refused as a duplicate.\n\n- Every record has a `requestKey` that is unique in the organization and comes from the provider's own id where there is one.\n- A reading with a known `requestKey` updates the record. Between two sources, each count keeps the larger value that is not null.\n- A record says what it measures in `grain`: `request`, `turn` or `session-total`.\n- A finished re-read of a session replaces everything stored for that session by a reader.\n- A `requestKey` of another session is never overwritten. It is reported as a conflict.\n\n| Tool | `requestKey` |\n| --- | --- |\n| Claude Code | `claude:<requestId>`, or `claude:msg:<message id>` without one |\n| Codex with records | `codex:<response_id>` |\n| Codex with events only | `codex:<root session>:<running total>:<running input>:<running output>` |\n| Grok | `grok:<session>:<turn number>` |\n| OpenCode | `opencode:<message id>` |\n| Antigravity | `agy:<execution>:<turn index>` |\n| Self-reported | `client:<execution>` |\n| Stored before this change | `legacy:<source>:<old id>` |\n\nA partial count is always lower than the final one, so the larger value is the later one. No reader revision number is needed, because a re-read replaces the session.",
@@ -294,7 +294,7 @@
     "decisions/D03-owner-of-a-request-in-a-shared-session.md": {
       "kind": "decision",
       "id": "impdec_01a2acc292f77083b5779117a2de5bf9",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Owner of a request in a shared session",
         "body": "One long orchestrator session can cover several executions. Today the first execution that uploads owns every request of the session.\n\nThe server chooses the owner by time. Among the executions with the same native session, the owner is the one that started last at or before the request. A request before the first start belongs to the first execution.\n\nA request stays with one owner. The cost of a session is never divided between Issues.\n\nThe start times are already stored, and the rule gives the same answer whichever execution uploads.",
@@ -304,7 +304,7 @@
     "decisions/D04-usage-source-of-each-coding-tool.md": {
       "kind": "decision",
       "id": "impdec_01a2acc293ca73da810c4dbe972521d7",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Usage source of each coding tool",
         "body": "A tool can report the same request in a session file, in telemetry, on its output and in its own total.\n\n| Tool | Main source | Second source | Only for checking |\n| --- | --- | --- | --- |\n| Claude Code | Session file and sub-agent files | `api_request` telemetry, also for background requests | `modelUsage` on the result line |\n| Codex | `token_usage_record` | `token_count` events in older files | Running total |\n| Grok | `turns` in `usage.json` | None | `session` in `usage.json` |\n| OpenCode | Messages in `opencode.db` | None | None |\n| Antigravity | Usage on the JSON output of a launched run | None | None |\n| Others | None: unavailable | Self-report | None |\n\n- A self-report counts only when nothing else exists for the execution.\n- A source for checking is never added. It decides whether usage is complete.\n- The live view keeps its own counts for display while a run is active. They are not stored as usage.\n\nLocal files held complete counts for Claude in this check, exist without setup, and can be read again. Telemetry is the only source for background requests.",
@@ -314,7 +314,7 @@
     "decisions/D05-three-amounts-of-money.md": {
       "kind": "decision",
       "id": "impdec_01a2acc299e2749381edb25688e1afe8",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Three amounts of money",
         "body": "One `cost` field holds a provider's charge for some work and a notional price for other work, and sums mix the two.\n\n| Amount | What it is | Where it comes from |\n| --- | --- | --- |\n| API-price value | What the tokens cost at the provider's public API price | Always calculated from the catalog price at the time of the request |\n| Cash | What was charged beyond a subscription | The billed amount when a provider gives one, otherwise the API-price value marked as estimated, and only for requests that are paid per use |\n| Subscription share | The part of a plan's price that this work used | Plan price of the period, times the work's API-price value, divided by all API-price value captured for that account in the period |\n\n- The amounts are never added together.\n- A tool's own estimate, such as `total_cost_usd`, is stored as `harnessEstimate` and shown nowhere as a charge.\n- Subscription share appears only in detail views, is marked as an estimate, and states how much usage was captured.\n- `costBasis`, `reportedCost` and `calculatedCost` are removed.\n\nExample: a plan costs 100 USD for the period, the account's captured API-price value is 800 USD, and a run used 40 USD of it. Its share is 100 × 40 ÷ 800 = 5 USD. Its cash is 0.\n\nPeople on a subscription want the value, and people who pay API prices want the cash. One figure cannot answer both.",
@@ -324,7 +324,7 @@
     "decisions/D06-how-a-request-was-paid.md": {
       "kind": "decision",
       "id": "impdec_01a2acc29b097232807eac2ae06398a2",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "How a request was paid",
         "body": "Who paid is guessed today from the launch route. A subscription can also continue on paid credits in the middle of a session.\n\nEach record stores its account and its `funding`. The server decides in this order:\n\n1. The reading itself says so, for example `credits`.\n2. The route is a gateway: `gateway`.\n3. The model runs on a local provider: `local`.\n4. The account's kind is `subscription` or `api`: that value.\n5. The account's kind is `install` and it has an active subscription: `subscription`.\n6. Otherwise `unknown`.\n\n| Funding | Cash |\n| --- | --- |\n| `subscription`, `local` | 0 |\n| `api`, `gateway`, `credits` | Billed amount, or the API-price value marked as estimated |\n| `unknown` | Not known, and never 0 |\n\nThe account is known at launch and more reliable than the route.",
@@ -334,7 +334,7 @@
     "decisions/D07-sources-of-model-prices.md": {
       "kind": "decision",
       "id": "impdec_01a2acc29c267037a780fb7a50939f0d",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Sources of model prices",
         "body": "The catalog reads models.dev and OpenRouter. Neither has a price for one-hour cache writes.\n\n- models.dev stays the source of input, output, cache read, five-minute write and context tiers.\n- The LiteLLM price file adds two rates: one-hour cache write, and web search per request. It fills only these.\n- When an Anthropic model has no one-hour price in the file, it is 2 times the input price of the same tier. The row says that it was derived.\n- When another provider's model has no one-hour price, the write price is used.\n- Prices keep their dates. A correction creates a new row and does not change past amounts, except for the first fill of the new rates, which applies to existing rows because they were unknown before.\n\nThe file has the one-hour price for all 26 Anthropic models, is public and may be used under the MIT licence.",
@@ -344,7 +344,7 @@
     "decisions/D08-complete-partial-and-unavailable-usage.md": {
       "kind": "decision",
       "id": "impdec_01a2acc29d3776a1aa45b72afed09732",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Complete, partial and unavailable usage",
         "body": "Missing usage looks like no usage today.\n\nThe usage of an execution has one of three states.\n\n| State | When |\n| --- | --- |\n| `unavailable` | There is no record |\n| `partial` | At least one reason below applies |\n| `complete` | The session ended, its last read finished afterwards, and no reason applies |\n\n| Reason | Meaning |\n| --- | --- |\n| `running` | The session has not ended |\n| `older-reader` | Records remain from before the re-read |\n| `self-reported` | The only record is a session total from the agent |\n| `missing-counts` | A record has no input or no output count |\n| `tool-total-higher` | The tool's own total is higher than the captured sum |\n| `file-missing` | The session file no longer exists |\n\nA group is complete when all its executions are. Otherwise it is partial and says how many of them are not complete.\n\nThree states are enough to decide whether to trust a number.",
@@ -354,7 +354,7 @@
     "decisions/D09-budgets-warn-and-never-refuse.md": {
       "kind": "decision",
       "id": "impdec_01a2acc2a3887229819d48af40f09c48",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Budgets warn and never refuse",
         "body": "A budget in the mode `block-delegation` refuses a worker once the API-price value of subscription usage passes the amount, although nothing was charged.\n\n- A budget only warns. The mode and the refusal are removed.\n- A budget measures cash. A person can choose API-price value instead.\n- Requests with unknown funding are left out of the cash measure, and the warning states how many.\n\nThe owner decided that the orchestrator keeps the final say, and that usage figures never refuse a launch.",
@@ -364,7 +364,7 @@
     "decisions/D10-who-sees-usage-money.md": {
       "kind": "decision",
       "id": "impdec_01a2acc2a47470ef9d2ca1944952975b",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Who sees usage money",
         "body": "Accounts can be private to their owner. Usage amounts are now shown to everyone who can read the project.\n\n| Figure | Visible to |\n| --- | --- |\n| Tokens, completeness and API-price value | Everyone who can read the project, as today |\n| Cash and subscription share | The account's owner and organization administrators |\n| Name of a private account | The account's owner and organization administrators |\n\n- For everyone else the API returns null for cash and share, and `restricted: true`.\n- Usage of another person's private account still counts in project tokens. Its account group is named \"Private account\".\n\nAPI-price value follows from public prices and the tokens, and says nothing about what a person pays.",
@@ -374,7 +374,7 @@
     "decisions/D11-use-of-open-source-usage-tools.md": {
       "kind": "decision",
       "id": "impdec_01a2acc2a561737bb37fa7fa2e3677a9",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Use of open source usage tools",
         "body": "ccusage, codeburn and tokscale read the same files and are MIT licensed. They are applications with their own command line, cache and prices.\n\n- Projects keeps its own small readers in the CLI and adds no dependency on these tools.\n- Their documented rules are the reference for formats. The research file links them.\n- If a function is copied closely, its file names the project, the link and the MIT licence, and `THIRD_PARTY_NOTICES.md` lists it.\n- The LiteLLM price file is read as data by the catalog refresh.\n\nProjects needs records per execution with its own identity, not a report. Starting a second program on every machine adds an install and another thing to update.",
@@ -384,7 +384,7 @@
     "decisions/D12-work-left-for-later.md": {
       "kind": "decision",
       "id": "impdec_01a2acc2a66a771ebe53414c91f56b2f",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Work left for later",
         "body": "The first proposal listed many more features than are needed for correct figures.\n\n| Item | Comes back when |\n| --- | --- |\n| Tokenizer and size estimates of Briefs | Someone needs a size before the work is run |\n| Context window use and compactions | The figures here are trusted |\n| Exact gateway charges per request | A tool passes on the generation id |\n| Import of provider cost reports | An organization offers an administrator key |\n| Interactive Antigravity sessions | Google documents the storage format |\n| Forecasts, cost per finished Issue, efficiency scores | Three months of complete figures exist |\n| Cost centers and cost divided between Issues | An organization asks for it |\n| Export to CSV | Someone asks for it; the history page has a table |\n\nLeaderboards are not planned.\n\nEach item depends on correct and complete figures.",
@@ -396,7 +396,7 @@
       "id": "pdoc_01a2acc2b0a9701ab6b4d14f468e6ad0",
       "action": "unchanged",
       "base": {
-        "body": "# Runbook\n\n## Roles\n\n- **Claude Duet** writes Phases 1 to 11 in its cloud session, from this folder. It does not use 876 Projects, does not delegate, and does not merge.\n- **The orchestrator** reviews and merges each pull request, updates 876 Projects, releases, runs the machine steps below, and writes Phase 12.\n\n## Status\n\n| Phase | Branch | Needs | Pull request | Status |\n| --- | --- | --- | --- | --- |\n| 1 | `feature/ai-usage-accounting-01-token-totals` | | | Ready |\n| 2 | `feature/ai-usage-accounting-02-usage-records` | 1 | | Ready |\n| 3 | `feature/ai-usage-accounting-03-claude-sessions` | 2 | | After Phase 2 |\n| 4 | `feature/ai-usage-accounting-04-codex-sessions` | 3 | | After Phase 3 |\n| 5 | `feature/ai-usage-accounting-05-other-tools` | 4 | | After Phase 4 |\n| 6 | `feature/ai-usage-accounting-06-prices-and-cost` | 1, 2 | | After Phase 5 |\n| 7 | `feature/ai-usage-accounting-07-telemetry` | 3, 6 | | After Phase 6 |\n| 8 | `feature/ai-usage-accounting-08-daily-totals` | 6 | | After Phase 7 |\n| 9 | `feature/ai-usage-accounting-09-groupings` | 8 | | After Phase 8 |\n| 10 | `feature/ai-usage-accounting-10-panels` | 9 | | After Phase 9 |\n| 11 | `feature/ai-usage-accounting-11-history` | 10 | | After Phase 10 |\n| 12 | None | Release | | After the release |\n\nEvery pull request goes into `feature/ai-usage-accounting`. Each branch starts from the one before it when that one is not merged yet.\n\n## Review of each phase, by the orchestrator\n\n1. Read the report and the changed files, then the parts with risk: merge rules, money, access, migrations.\n2. Run the test files of the Brief and the typecheck of the touched packages. Database tests need a throwaway Postgres, never the live one.\n3. Merge, move the phase's Issues to Done, import the report, and update the table above.\n\n## Release, by the orchestrator\n\n1. Merge main into `feature/ai-usage-accounting`. Run the full typecheck, the unit tests of changed files and the delivery database tests.\n2. Show the owner the screenshots of Phases 10 and 11.\n3. Check with the other orchestrators who releases the repository, and that `feature/low-friction-agent-launches` is released or merged in.\n4. Back up the database. Apply the migrations and deploy the API from the integration branch.\n5. Refresh the catalog, so that the one-hour prices exist.\n6. Merge to main. Installed tools rebuild from it. Deploy the web app.\n\nBetween steps 4 and 6, old tools send the old usage fields and the API refuses them. The re-read below recovers that usage. Keep the gap short.\n\n## Machine steps after the release\n\nDo these within a day of the release, because the tools delete old session files.\n\n1. On each machine: `eight76 usage rescan --since <oldest session file>`, read the summary, then repeat with `--apply`.\n2. `pnpm --filter @876/projects-api usage:recompute`, first as a dry run, then with `--apply`.\n3. Compare three real sessions with an independent count, `npx ccusage@latest claude session --json` and its Codex counterpart: one Claude session with sub-agents, one resumed Claude session, one Codex session. Tokens agree within 1%. Record the figures in a report.\n4. Launch one Claude worker. Compare the telemetry and session-file records of one request, and check that a background request appears.\n5. Open one execution on the run, Issue, report and history pages and through `usage.summary`. All show the same figures.\n6. Check the request rate and processor time of `/runtime/otlp` after an hour of normal work. If it is too high, raise the export interval.\n\n## Resume\n\n1. Read this table and the open pull requests into `feature/ai-usage-accounting`.\n2. Review the oldest pull request that is in review.\n3. When Duet stopped, start it again with `duet-prompt.txt`. It continues at the first phase that is not in review.\n"
+        "body": "# Runbook\n\n## Roles\n\n- **Claude Duet** writes Phases 1 to 11 in its cloud session, from this folder. It does not use 876 Projects, does not delegate, and does not merge.\n- **The orchestrator** reviews and merges each pull request, updates 876 Projects, releases, runs the machine steps below, and writes Phase 12.\n\n## Status\n\n| Phase | Branch | Needs | Pull request | Status |\n| --- | --- | --- | --- | --- |\n| 1 | `feature/ai-usage-accounting-01-token-totals` | | #646 | In review |\n| 2 | `feature/ai-usage-accounting-02-usage-records` | 1 | #647 | In review |\n| 3 | `feature/ai-usage-accounting-03-claude-sessions` | 2 | #648 | In review |\n| 4 | `feature/ai-usage-accounting-04-codex-sessions` | 3 | #649 | In review |\n| 5 | `feature/ai-usage-accounting-05-other-tools` | 4 | #650 | In review |\n| 6 | `feature/ai-usage-accounting-06-prices-and-cost` | 1, 2 | #651 | In review |\n| 7 | `feature/ai-usage-accounting-07-telemetry` | 3, 6 | #652 | In review |\n| 8 | `feature/ai-usage-accounting-08-daily-totals` | 6 | #653 | In review |\n| 9 | `feature/ai-usage-accounting-09-groupings` | 8 | #654 | In review |\n| 10 | `feature/ai-usage-accounting-10-panels` | 9 | #656 | In review |\n| 11 | `feature/ai-usage-accounting-11-history` | 10 | #657 | In review |\n| 12 | None | Release | | After the release |\n| 13 | `review/ai-usage-accounting` | 1 to 11 | | In progress |\n\nEvery pull request goes into `feature/ai-usage-accounting`. Each branch starts from the one before it when that one is not merged yet.\n\n## Review of each phase, by the orchestrator\n\n1. Read the report and the changed files, then the parts with risk: merge rules, money, access, migrations.\n2. Run the test files of the Brief and the typecheck of the touched packages. Database tests need a throwaway Postgres, never the live one.\n3. Merge, move the phase's Issues to Done, import the report, and update the table above.\n\n## Release, by the orchestrator\n\n1. Merge main into `feature/ai-usage-accounting`. Run the full typecheck, the unit tests of changed files and the delivery database tests.\n2. Show the owner the screenshots of Phases 10 and 11.\n3. Check with the other orchestrators who releases the repository, and that `feature/low-friction-agent-launches` is released or merged in.\n4. Back up the database. Apply the migrations and deploy the API from the integration branch.\n5. Refresh the catalog, so that the one-hour prices exist.\n6. Merge to main. Installed tools rebuild from it. Deploy the web app.\n\nBetween steps 4 and 6, old tools send the old usage fields and the API refuses them. The re-read below recovers that usage. Keep the gap short.\n\n## Machine steps after the release\n\nDo these within a day of the release, because the tools delete old session files.\n\n1. On each machine: `eight76 usage rescan --since <oldest session file>`, read the summary, then repeat with `--apply`.\n2. `pnpm --filter @876/projects-api usage:recompute`, first as a dry run, then with `--apply`.\n3. Compare three real sessions with an independent count, `npx ccusage@latest claude session --json` and its Codex counterpart: one Claude session with sub-agents, one resumed Claude session, one Codex session. Tokens agree within 1%. Record the figures in a report.\n4. Launch one Claude worker. Compare the telemetry and session-file records of one request, and check that a background request appears.\n5. Open one execution on the run, Issue, report and history pages and through `usage.summary`. All show the same figures.\n6. Check the request rate and processor time of `/runtime/otlp` after an hour of normal work. If it is too high, raise the export interval.\n\n## Resume\n\n1. Read this table and the open pull requests into `feature/ai-usage-accounting`.\n2. Review the oldest pull request that is in review.\n3. When Duet stopped, start it again with `duet-prompt.txt`. It continues at the first phase that is not in review.\n"
       }
     },
     "research/01-how-coding-tools-report-usage.md": {
@@ -418,6 +418,28 @@
       "kind": "other",
       "id": "pdoc_01a2acc2aab5727da2f157c2cfd864ed",
       "action": "unchanged"
+    },
+    "briefs/13-release-corrections.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b0ce5d4474e6ba942a49a00b8acd",
+      "action": "created",
+      "base": {
+        "title": "Usage corrections before the release",
+        "objective": "Usage of a session that runs during the release counts once, pull requests can name their Issues, and the documentation unit tests match the current page rules.",
+        "body": "## Objective\n\nUsage of a session that runs during the release counts once, pull requests can name their Issues, and the documentation unit tests match the current page rules.\n\n## Scope\n\nThree separate corrections, found in the review of Phases 1 to 11. Work in `/root/wt/ai-usage-accounting`, which holds all eleven phases and main.\n\n- `apps/api/src/modules/delivery/delivery.usage-selection.ts` and a test for it\n- `apps/api/src/modules/delivery/delivery.usage-records.integration.test.ts`\n- `scripts/check-pr-policy.mjs`, `scripts/check-pr-policy.test.mjs`, `AGENTS.md`, `.agents/skills/git-workflow/references/procedure.md`, `.github/pull_request_template.md`\n- `apps/api/src/modules/docs/__tests__/docs.units.integration.test.ts`\n\nRead decisions D02 and D08 first.\n\n## Requirements\n\n### Records of the earlier reader\n\nThe migration `20261225230000_usage_records_by_request` keeps old records under keys such as:\n\n| Tool | Old key after the migration | New key |\n| --- | --- | --- |\n| Claude Code | `legacy:history-scan:claude:<session>:<message>:<request>` | `claude:<request>` |\n| Codex | `legacy:history-scan:codex:<session>:<n>` | `codex:<response>`, or `codex:<root>:<total>:<input>:<output>` |\n\nNothing merges the two. The new reader reads the whole file from its start, so a session that is still running after the release has every earlier request twice. Only a finished rescan (`removeUnseen` in `delivery.usage-records.ts`) removes the old records.\n\n`selectObservations` decides which records count. It already leaves out a self-report when an execution has another source. Extend it:\n\n- A record whose key starts with `LEGACY_KEY_PREFIX` does not count when the same execution has a record that is not old, has the source `transcript`, and has a `nativeSessionId` that stands in the old key between two colons (`:<session>:`). `removeUnseen` uses the same rule in SQL.\n- Everything else stays as it is. An old record of another session in the same execution still counts. Telemetry alone does not replace old records, because it holds only the requests since the launch.\n- Do not delete records here. The rescan does that.\n\nCheck every caller of `selectObservations`, so that the completeness, the daily rows, the execution totals and the agents of a session follow from the same selection. `older-reader` then disappears for an execution whose old records no longer count.\n\n| Records of one execution | Counts |\n| --- | --- |\n| Old records of session A | Old |\n| Old records of A, new transcript records of A | New only |\n| Old records of A, new transcript records of B | Both |\n| Old records of A, telemetry of A | Both |\n\n### Issue keys in pull requests\n\nPort the rule of the 876 repository, `scripts/check-pr-policy.mjs` in `/root/projects/876` at `origin/main` (`git -C /root/projects/876 show origin/main:scripts/check-pr-policy.mjs`), with its tests:\n\n- A body needs a line `Issues:` with keys, or `Issues: none` with a reason.\n- A title with a key is refused. A branch name is no longer checked.\n- Keep what only this repository has: the `develop` integration branch and `maxBuffer`.\n\nSay the same in `AGENTS.md`, in the procedure of the git workflow skill and in the pull request template. `AGENTS.md` now forbids keys in titles, bodies and branch names; keep them out of titles and branch names only.\n\n### Documentation unit tests\n\nThree tests of `docs.units.integration.test.ts` fail, also without this work: \"keeps readers and search on published content until approval, replacing pending revisions\", \"reports an unowned config and publishes another unit in the same batch\" and \"rolls the entire batch back when one unit fails content validation\". Their sample pages no longer meet the page rules. For example, a `config` unit has the heading \"Request\", and its headings are now Keys, Precedence and Examples.\n\n- Find the reason of each failure in the current code before changing anything.\n- When the test data is out of date, correct the data and keep what the test proves. Do not weaken an assertion.\n- When the code is wrong, stop on that test and say so in the report.\n\n## Constraints\n\n- Do not commit, push, or change a database other than the test one.\n- No version fields, no compatibility code beyond the rule above.\n- Add a test only where it would catch a realistic mistake. The table above needs one; so do the pull request rules.\n\n## Out of scope\n\nEverything else in the eleven phases.\n\n## Verification\n\n- `pnpm --filter @876/projects-api exec vitest run src/modules/delivery/delivery.usage`\n- `node --test scripts/check-pr-policy.test.mjs`\n- `pnpm --filter @876/projects-api typecheck`, and ESLint on the changed files\n- The orchestrator runs the database tests. This machine has no test database, so do not start one.\n\n## Deliverables\n\nThe changes, uncommitted, and the report `plans/ai-usage-accounting/reports/13-release-corrections.md` with the sections Summary, Cause, Fix, Changed files, Verification and Known limitations.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/modules/delivery/delivery.usage-selection.ts",
+          "apps/api/src/modules/delivery/delivery.usage-records.integration.test.ts",
+          "scripts/check-pr-policy.mjs",
+          "scripts/check-pr-policy.test.mjs",
+          ".github/pull_request_template.md",
+          "apps/api/src/modules/docs/__tests__/docs.units.integration.test.ts"
+        ],
+        "forbiddenPaths": []
+      }
     }
   }
 }
