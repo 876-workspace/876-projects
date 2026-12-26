@@ -142,7 +142,14 @@ export type LaunchProjectsClient = {
   mintObserverCredential(
     observerId: string,
     input: { ttlSeconds?: number }
-  ): Promise<LaunchResult<{ id: string; token: string; expiresAt: number }>>
+  ): Promise<
+    LaunchResult<{
+      id: string
+      token: string
+      expiresAt: number
+      acceptsLogs?: boolean
+    }>
+  >
   revokeObserverCredential(credentialId: string): Promise<LaunchResult<boolean>>
   ingestRuntimeEvents(
     token: string,

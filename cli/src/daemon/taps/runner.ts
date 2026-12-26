@@ -49,6 +49,8 @@ export interface TapSink {
   onActivity?(atMs: number): void
   /** Called when the harness reports its own token total. */
   onHarnessTotal?(tokens: number): void
+  /** Called once, when the harness first names its own session. */
+  onNativeSession?(nativeSessionId: string): Promise<void>
   /** Called with usage that the harness printed and keeps nowhere else. */
   onUsage?(usage: OutputUsage): void
   /** Called when a parsed stream line reports that the harness hit its quota limit. */
@@ -283,8 +285,9 @@ export class TapRunner {
       return
     }
     const parsedSessionId = parsed.nativeSessionId?.trim()
-    if (parsedSessionId) {
+    if (parsedSessionId && parsedSessionId !== this.nativeSessionId) {
       this.nativeSessionId = parsedSessionId
+      await this.options.sink.onNativeSession?.(parsedSessionId)
     }
     if (!this.markedTapped && this.nativeSessionId) {
       await this.markSessionTapped(this.nativeSessionId)

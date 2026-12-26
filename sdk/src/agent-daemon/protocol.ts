@@ -52,6 +52,8 @@ export type WatchRegisterParams = {
   rexBlock?: string
   t3Thread?: boolean
   threadRef?: string
+  /** The tool folder of the session; it never leaves the machine. */
+  configDir?: string
 }
 export type LaunchTapParams = {
   harness: string

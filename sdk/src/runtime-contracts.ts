@@ -21,6 +21,8 @@ export const runtimeObserverCredentialSchema = z.object({
   id: z.string(),
   token: z.string(),
   expiresAt: z.number(),
+  /** The API reads OTLP log records sent with this credential. */
+  acceptsLogs: z.boolean().optional(),
 })
 
 /**

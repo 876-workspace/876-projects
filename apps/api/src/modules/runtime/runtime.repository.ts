@@ -466,6 +466,19 @@ export async function findBindingByExecution(
   return row as RuntimeSessionBindingRow | null
 }
 
+/** The execution that an observer works for, whatever happened to its session since. */
+export async function findObservedExecution(
+  tenantId: string,
+  observerInstanceId: string
+): Promise<string | null> {
+  const row = await runtimeDatabase().runtimeSessionBinding.findFirst({
+    where: { tenantId, observerInstanceId, executionId: { not: null } },
+    orderBy: { bindingGeneration: 'desc' },
+    select: { executionId: true },
+  })
+  return row?.executionId ?? null
+}
+
 export async function createBinding(
   data: Omit<RuntimeSessionBindingRow, 'endedAt'> & {
     endedAt?: bigint | null

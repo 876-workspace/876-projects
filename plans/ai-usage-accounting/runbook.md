@@ -15,7 +15,7 @@
 | 4 | `feature/ai-usage-accounting-04-codex-sessions` | 3 | | In review |
 | 5 | `feature/ai-usage-accounting-05-other-tools` | 4 | | In review |
 | 6 | `feature/ai-usage-accounting-06-prices-and-cost` | 1, 2 | | In review |
-| 7 | `feature/ai-usage-accounting-07-telemetry` | 3, 6 | | After Phase 6 |
+| 7 | `feature/ai-usage-accounting-07-telemetry` | 3, 6 | | In review |
 | 8 | `feature/ai-usage-accounting-08-daily-totals` | 6 | | After Phase 7 |
 | 9 | `feature/ai-usage-accounting-09-groupings` | 8 | | After Phase 8 |
 | 10 | `feature/ai-usage-accounting-10-panels` | 9 | | After Phase 9 |

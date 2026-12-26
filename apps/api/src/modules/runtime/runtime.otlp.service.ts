@@ -19,11 +19,12 @@ import {
   resolveHarnessIdentity,
   scopeServiceIdentity,
   type OtlpMapperContext,
+  type OtlpMapperResult,
   type OtlpMapperWarning,
 } from '@876/projects/runtime/otlp-shared'
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
-import { resolveEnabledTenant } from '../delivery/index.js'
+import { recordUsage, resolveEnabledTenant } from '../delivery/index.js'
 import {
   ingestRuntimeEvents,
   type IngestedEventResult,
@@ -39,6 +40,7 @@ import {
   OtlpDecodeError,
   type OtlpSignal,
 } from './runtime.otlp.protobuf.js'
+import { decodeOtlpLogsJson } from './runtime.otlp.json.js'
 import * as repository from './runtime.repository.js'
 import {
   observerCoverageInputs,
@@ -47,6 +49,8 @@ import {
 
 export const OTLP_MAX_BYTES = 4 * 1024 * 1024
 export const OTLP_PROTOBUF_CONTENT_TYPE = 'application/x-protobuf'
+/** Only log records are read as JSON. */
+const OTLP_JSON_CONTENT_TYPE = 'application/json'
 const DIAGNOSTIC_CAP = 25
 
 const KNOWN_SERVICE_NAMES: Record<string, string> = {
@@ -75,6 +79,8 @@ export type OtlpDiagnostics = {
   harnessVersion: string | null
   accepted: number
   duplicates: number
+  /** Provider requests that the usage ledger took. */
+  requests: number
   warnings: OtlpMapperWarning[]
   unrecognizedClasses: string[]
 }
@@ -96,9 +102,40 @@ function scopeSessionId(scope: OtlpScopeRecords): string | null {
   return null
 }
 
+/** The most requests that the usage ledger takes at once. */
+const USAGE_BATCH = 1000
+
+/** Stores the requests for the execution that the credential belongs to. */
+async function storeRequests(
+  organizationId: string,
+  tenantId: string,
+  observerId: string,
+  mapped: OtlpMapperResult
+): Promise<ServiceResult<number>> {
+  if (mapped.usage.length === 0) return { data: 0, error: null }
+  const executionId = await repository.findObservedExecution(
+    tenantId,
+    observerId
+  )
+  if (executionId === null) {
+    mapped.warnings.push({
+      code: 'unbound-usage',
+      detail: `${mapped.usage.length} request(s) of a session without an execution`,
+    })
+    return { data: 0, error: null }
+  }
+  for (let offset = 0; offset < mapped.usage.length; offset += USAGE_BATCH) {
+    const stored = await recordUsage(organizationId, executionId, {
+      observations: mapped.usage.slice(offset, offset + USAGE_BATCH),
+    })
+    if (stored.error !== null) return { data: null, error: stored.error }
+  }
+  return { data: mapped.usage.length, error: null }
+}
+
 /**
  * Authenticated OTLP ingestion. One signal per request, one native
- * session per batch, one verified mapper per harness version.
+ * session per batch of events, one verified mapper per harness version.
  * Anything unrecognized is counted and reported, never ingested.
  */
 export async function receiveOtlp(
@@ -106,9 +143,12 @@ export async function receiveOtlp(
   rawToken: string,
   input: OtlpReceiveInput
 ): Promise<ServiceResult<OtlpDiagnostics>> {
+  const json =
+    input.contentType?.startsWith(OTLP_JSON_CONTENT_TYPE) === true &&
+    input.signal !== 'traces'
   if (
-    input.contentType === null ||
-    !input.contentType.startsWith(OTLP_PROTOBUF_CONTENT_TYPE)
+    !json &&
+    input.contentType?.startsWith(OTLP_PROTOBUF_CONTENT_TYPE) !== true
   )
     return {
       data: null,
@@ -138,7 +178,12 @@ export async function receiveOtlp(
 
   let decoded: { signal: OtlpSignal; scopes: OtlpScopeRecords[] }
   try {
-    if (input.signal === 'traces')
+    if (json)
+      decoded = {
+        signal: 'logs',
+        scopes: decodeOtlpLogsJson(input.body).scopes,
+      }
+    else if (input.signal === 'traces')
       decoded = {
         signal: 'traces',
         scopes: decodeOtlpTraces(input.body).scopes,
@@ -185,18 +230,6 @@ export async function receiveOtlp(
     }
     throw error
   }
-
-  const sessions = new Set(
-    decoded.scopes
-      .map(scopeSessionId)
-      .filter((session): session is string => session !== null)
-  )
-  if (sessions.size !== 1)
-    return {
-      data: null,
-      error: getError('projects/runtime-session-missing'),
-    }
-  const externalSessionId = [...sessions][0] as string
 
   // Check every scope before aggregation. Collapsing mixed resource names to
   // null would let a header hide a contradictory harness in the same batch.
@@ -270,10 +303,30 @@ export async function receiveOtlp(
       data: null,
       error: getError('projects/runtime-observer-not-found'),
     }
-  if (
-    observer.externalSessionId !== externalSessionId ||
-    observer.harnessKey !== identity.harnessKey
+  if (observer.harnessKey !== identity.harnessKey)
+    return {
+      data: null,
+      error: getError('projects/runtime-cross-session-denied'),
+    }
+
+  // Claude's log records make no events, only requests for the execution of the
+  // credential. A session that they name decides nothing.
+  const onlyUsage =
+    decoded.signal === 'logs' && identity.harnessKey === CLAUDE_HARNESS_KEY
+  const sessions = new Set(
+    decoded.scopes
+      .map(scopeSessionId)
+      .filter((session): session is string => session !== null)
   )
+  if (!onlyUsage && sessions.size !== 1)
+    return {
+      data: null,
+      error: getError('projects/runtime-session-missing'),
+    }
+  const externalSessionId = onlyUsage
+    ? observer.externalSessionId
+    : ([...sessions][0] as string)
+  if (observer.externalSessionId !== externalSessionId)
     return {
       data: null,
       error: getError('projects/runtime-cross-session-denied'),
@@ -295,6 +348,14 @@ export async function receiveOtlp(
         : mapCodexScope(mapperContext, scope)
     )
   )
+
+  const requests = await storeRequests(
+    organizationId,
+    tenantId,
+    observer.id,
+    mapped
+  )
+  if (requests.error !== null) return requests
 
   const ingested: IngestedEventResult[] = []
   for (let offset = 0; offset < mapped.events.length; offset += 200) {
@@ -338,6 +399,7 @@ export async function receiveOtlp(
       harnessVersion: identity.harnessVersion,
       accepted,
       duplicates,
+      requests: requests.data,
       warnings: mapped.warnings.slice(0, DIAGNOSTIC_CAP),
       unrecognizedClasses: [...new Set(mapped.unrecognizedClasses)].slice(
         0,

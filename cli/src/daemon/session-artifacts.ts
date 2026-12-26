@@ -4,6 +4,7 @@ import { readdir, realpath, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
 import type { AgentSession, RuntimeCapabilities } from '@876/projects'
+import { parseNativeRef } from '@876/projects/agent-lineage'
 
 import { inspectAgentToolsBuilds } from '../build-currency.js'
 import { expandConfigLocation, readAccountsConfig } from './accounts.js'
@@ -78,7 +79,7 @@ export function opencodeDataDir(
 /** The tool folder that a launch used, from its non-secret environment. */
 export function launchConfigDir(
   harness: string,
-  env: Record<string, string> | null | undefined
+  env: Readonly<Record<string, string | undefined>> | null | undefined
 ): string | null {
   if (!env) return null
   const inHome = (name: string) => (env.HOME ? join(env.HOME, name) : null)
@@ -88,6 +89,31 @@ export function launchConfigDir(
   if (tool === 'claude') return env.CLAUDE_CONFIG_DIR || inHome('.claude')
   if (tool === 'codex') return env.CODEX_HOME || inHome('.codex')
   return null
+}
+
+/** The tool folder of a session: its launch's, or the one its hook reported. */
+export function sessionConfigDir(
+  harness: string,
+  entry: {
+    launch: { installEnv?: Record<string, string> } | null
+    configDir?: string
+  }
+): string | null {
+  return (
+    launchConfigDir(harness, entry.launch?.installEnv) ??
+    entry.configDir ??
+    null
+  )
+}
+
+/** The folder of the session that this process runs in, from its environment. */
+export function configDirField(
+  nativeRef: string,
+  env: Readonly<Record<string, string | undefined>>
+): { configDir?: string } {
+  const ref = parseNativeRef(nativeRef)
+  const configDir = ref ? launchConfigDir(ref.harness, env) : null
+  return configDir ? { configDir } : {}
 }
 
 export const entriesOf = (dir: string) =>
@@ -362,7 +388,10 @@ export function createSessionArtifacts(options: SessionArtifactsOptions) {
   }
 
   return async (
-    entry: Pick<Entry, 'nativeRef' | 'launch' | 'cwd' | 'executionId'>,
+    entry: Pick<
+      Entry,
+      'nativeRef' | 'launch' | 'cwd' | 'executionId' | 'configDir'
+    >,
     session: Pick<AgentSession, 'projectId' | 'runId'> | null
   ): Promise<Record<string, unknown> | null> => {
     const identity = identifySession(entry)
@@ -375,7 +404,7 @@ export function createSessionArtifacts(options: SessionArtifactsOptions) {
     const files = await findSessionFiles({
       homeDir: options.homeDir,
       ...identity,
-      configDir: launchConfigDir(identity.harness, entry.launch?.installEnv),
+      configDir: sessionConfigDir(identity.harness, entry),
     })
     const transcriptPath = files.main[0] ?? null
     // Only a worker that was asked for a goal can be missing one.

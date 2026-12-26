@@ -443,6 +443,8 @@ export type MintedObserverCredential = {
   token: string
   scopes: string[]
   expiresAt: number
+  /** An older API does not say this, and then a tool sends no log records. */
+  acceptsLogs: true
 }
 
 /**
@@ -504,6 +506,7 @@ export async function mintObserverCredential(
       token: rawToken,
       scopes: [...OBSERVER_CREDENTIAL_SCOPES],
       expiresAt,
+      acceptsLogs: true,
     },
     error: null,
   }

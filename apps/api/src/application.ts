@@ -34,7 +34,7 @@ export function createApp(
   const docsJson = express.json({ limit: '4mb' })
   const githubRaw = express.raw({ type: 'application/json', limit: '4mb' })
   const otlpRaw = express.raw({
-    type: 'application/x-protobuf',
+    type: ['application/x-protobuf', 'application/json'],
     limit: '4mb',
   })
   // Takes any type here, so that the route can answer a wrong one in a sentence.

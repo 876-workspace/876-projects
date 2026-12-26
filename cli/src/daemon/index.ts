@@ -629,7 +629,18 @@ export async function runDaemon(
     delegations: activeDelegationsOf(() => running),
     stateFile: join(paths.dir, 'rex-forwarder.json'),
     registrations: async () => (await scanPidRegistry(options.homeDir)).flatMap((entry) =>
-      entry.rexBlock && entry.executionId ? [[entry.rexBlock, entry.executionId] as const] : []),
+      entry.rexBlock && entry.executionId
+        ? [
+            [
+              entry.rexBlock,
+              entry.executionId,
+              {
+                nativeRef: entry.nativeRef,
+                ...(entry.configDir ? { configDir: entry.configDir } : {}),
+              },
+            ] as const,
+          ]
+        : []),
     log: (message) => void log(message),
     onTerminal: async (executionId, terminal) => {
       const api = await delegationApi()
@@ -1139,7 +1150,14 @@ export async function runDaemon(
     }),
     'watch.register': async (params) => {
       if (params.rexBlock) {
-        if (params.executionId) void rex.register(params.rexBlock, params.executionId).catch((error) => log(String(error)))
+        // A session inside the block's session is not the block's own.
+        if (params.executionId && !params.parentExecutionId)
+          void rex
+            .register(params.rexBlock, params.executionId, {
+              ...(params.nativeRef ? { nativeRef: params.nativeRef } : {}),
+              ...(params.configDir ? { configDir: params.configDir } : {}),
+            })
+            .catch((error) => log(String(error)))
       } else await running.register(params)
       return { watching: true }
     },

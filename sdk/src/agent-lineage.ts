@@ -159,6 +159,8 @@ export type PidEntry = {
   cwd: string
   registeredAt: number
   rexBlock?: string
+  /** The tool folder of the session; it never leaves the machine. */
+  configDir?: string
 }
 export const pidRegistryDir = (homeDir: string) => join(homeDir, '.876', 'pids')
 /** Injectable process I/O keeps ancestry tests independent of the host. */

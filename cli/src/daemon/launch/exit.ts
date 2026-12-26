@@ -48,6 +48,8 @@ export type ActiveDelegation = {
   tokenId: string
   observerId: string | null
   observerCredentialId: string | null
+  /** The credential in the worker's own environment. */
+  telemetryCredentialId: string | null
   stopRefresh: () => Promise<void>
   usage: UsageStepDeps
   options: StartDelegationOptions
@@ -130,6 +132,8 @@ export async function settleDelegation(
         : delegation.observerId
       : null)
   if (credentialId) await api.launch.revokeObserverCredential(credentialId)
+  if (delegation.telemetryCredentialId)
+    await api.launch.revokeObserverCredential(delegation.telemetryCredentialId)
   if (delegation.observerId) observerTokens?.forget(delegation.observerId)
   return delegation
 }

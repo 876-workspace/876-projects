@@ -1,5 +1,10 @@
 import { prepareObserverRegistration } from '../projects.js'
 import type { LaunchTapParams } from '@876/projects/agent-daemon'
+import {
+  formatNativeRef,
+  harnessRefKey,
+  parseNativeRef,
+} from '@876/projects/agent-lineage'
 import { handleHookEvent } from '../integration/hook-run.js'
 import type { HookEvent, HookHarness } from '../integration/hook-normalize.js'
 import { runtimeEventsKey, type Outbox } from './outbox.js'
@@ -52,6 +57,8 @@ export type LaunchTapSinkHooks = {
   onHarnessTotal?: (tokens: number) => void
   /** Usage that the tool printed and keeps nowhere else. */
   onUsage?: (usage: OutputUsage) => void
+  /** The session that the tool named on its output. */
+  onNativeRef?: (nativeRef: string) => Promise<void>
   onModelTurnSucceeded?: (observedAt: number) => Promise<void>
   onQuotaExhausted?: (info: { at: number; resetsAt?: number }) => Promise<void>
 }
@@ -163,6 +170,18 @@ export function createLaunchTap(input: LaunchTapContext): LaunchTap | null {
       ? { onHarnessTotal: input.sink.onHarnessTotal }
       : {}),
     ...(input.sink.onUsage ? { onUsage: input.sink.onUsage } : {}),
+    ...(input.sink.onNativeRef
+      ? {
+          onNativeSession: async (nativeSessionId: string) => {
+            const key = harnessRefKey(input.tap.harness)
+            const nativeRef = key
+              ? formatNativeRef({ harness: key, nativeSessionId })
+              : ''
+            if (parseNativeRef(nativeRef))
+              await input.sink.onNativeRef!(nativeRef)
+          },
+        }
+      : {}),
     ...(input.sink.onQuotaExhausted
       ? { onQuotaExhausted: input.sink.onQuotaExhausted }
       : {}),
