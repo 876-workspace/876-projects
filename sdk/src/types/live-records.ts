@@ -101,6 +101,7 @@ interface LiveSession {
   /** Absent when the viewer may not see it, null when it is not known. */
   account?: string | null
   agent_counts: LiveAgentCounts
+  todo_state: 'synced' | 'none' | 'unsupported'
   todo_counts: LiveTodoCounts
   /** The first todo in progress by position. */
   current_todo: { id: string; title: string } | null
@@ -216,6 +217,7 @@ export const LIVE_SIZES = {
 export const LIVE_TEXT = {
   title: 120,
   activity: 120,
+  queueDetail: 100,
   todoTitle: 300,
   reportSummary: 600,
 } as const

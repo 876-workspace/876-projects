@@ -128,6 +128,7 @@ export function leanClaudeSettings(configDir: string): string {
       Object.keys(enabled).map((name) => [name, false])
     ),
     autoMemoryEnabled: false,
+    env: { CLAUDE_CODE_ENABLE_TODO_TOOLS: '1' },
     claudeMdExcludes: [join(configDir, 'CLAUDE.md')],
   })
 }

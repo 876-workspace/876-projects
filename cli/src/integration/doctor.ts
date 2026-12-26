@@ -50,6 +50,7 @@ import { probeMcpLoading } from './mcp-loading.js'
 import { findMcpRepoRoot, mcpDotEnvMismatches } from './mcp-connection.js'
 import {
   detectTargets,
+  claudeTodosEnabled,
   hasHooks,
   staleHooks,
   hasMcpEntry,
@@ -301,7 +302,7 @@ export async function runDoctor(
         detail: problem,
       })
   }
-  const detected = await detectTargets(env)
+  const detected = await detectTargets(env, processEnv)
   const codexHomes = new Set([
     resolve(
       expandConfigLocation(
@@ -408,6 +409,12 @@ export async function runDoctor(
     if (target.hooks && target.hooksFile) {
       const hooks = await readOptional(target.hooksFile(env.homeDir))
       const ok = hasHooks(target.id as HookHarness, hooks)
+      if (target.id === 'claude-code')
+        checks.push({
+          name: `${target.name} CLAUDE_CODE_ENABLE_TODO_TOOLS`,
+          ok: claudeTodosEnabled(hooks),
+          detail: target.hooksFile(env.homeDir),
+        })
       // OpenCode reads plugins from two folders; more than one managed copy
       // forwards every event twice.
       const copies =
@@ -415,7 +422,7 @@ export async function runDoctor(
           ? await managedOpenCodePlugins(env.homeDir)
           : []
       checks.push({
-        name: `${target.id} hooks`,
+        name: `${target.id === 'claude-code' ? target.name : target.id} hooks`,
         ok: ok && copies.length <= 1,
         detail: !ok
           ? 'missing; run eight76 setup'

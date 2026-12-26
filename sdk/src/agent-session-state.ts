@@ -37,7 +37,7 @@ export interface SessionState {
     status: 'pending' | 'in_progress' | 'done' | 'skipped'
     activeForm?: string
   }[]
-  /** When this session last sent its todo list, for the reminder of launched Claude workers. */
+  /** When this session last sent its todo list, for the session reminder. */
   todoList?: {
     /** Time (ms) of the last list, or of the first tool use when there is no list yet. */
     at: number
@@ -45,6 +45,8 @@ export interface SessionState {
     current?: string
     /** False until a list was sent. */
     sent: boolean
+    uses?: number
+    native?: boolean
     remindedAt?: number
   }
   /** Plans of sub-agents rebuilt the same way, keyed by the harness subagent id. */

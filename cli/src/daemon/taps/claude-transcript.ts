@@ -41,6 +41,8 @@ export interface ClaudeTranscriptParserOptions extends StreamParserOptions {
 }
 
 interface OpenTranscriptTool {
+  taskInput?: unknown
+  taskOwner?: string
   name: string
   isAgent: boolean
   subagentType?: string
@@ -307,7 +309,11 @@ export function createClaudeTranscriptParser(
       const subagentType = isAgent ? asString(inputObj.subagent_type) : undefined
       const description = isAgent ? asString(inputObj.description) : undefined
 
+      const incremental = toolName === 'TaskCreate' || toolName === 'TaskUpdate'
       openTools.set(toolId, {
+        ...(incremental
+          ? { taskInput: item.input, taskOwner: lineAgentId }
+          : {}),
         name: toolName,
         isAgent,
         ...(subagentType ? { subagentType } : {}),
@@ -330,6 +336,7 @@ export function createClaudeTranscriptParser(
         )
       )
 
+      if (incremental) continue
       hooks.push({
         kind: 'tool',
         nativeId: sessionId,
@@ -425,6 +432,24 @@ export function createClaudeTranscriptParser(
       agentByToolUseId.delete(toolUseId)
 
       const isError = item.is_error === true
+      if (!isError && open?.taskInput !== undefined) {
+        const owner = open.taskOwner ?? lineAgentId
+        const content = Array.isArray(item.content)
+          ? item.content
+              .map((part) => asString(asRecord(part)?.text))
+              .join('\n')
+          : item.content
+        hooks.push({
+          kind: 'tool',
+          nativeId: sessionId,
+          toolName: open.name,
+          toolInput: open.taskInput,
+          toolResponse: obj.toolUseResult ?? content,
+          toolUseId,
+          ...(owner ? { agentId: owner } : {}),
+          ...(transcriptPath ? { transcriptPath } : {}),
+        })
+      }
       const status = isError ? 'failed' : 'completed'
 
       taps.push(

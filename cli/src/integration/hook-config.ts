@@ -239,6 +239,27 @@ export function mergeHooks(
   return hooks
 }
 
+export function claudePlanHooksPresent(hooks: unknown): boolean {
+  const post = (hooks as Hooks | undefined)?.PostToolUse
+  if (!Array.isArray(post)) return false
+  let tasks = false
+  let notices = false
+  for (const entry of post) {
+    if (!isOursNested(entry, 'claude-code')) continue
+    const group = entry as { matcher?: string; hooks: { command?: unknown }[] }
+    if (group.matcher === TODO_MATCHER_CLAUDE) tasks = true
+    if (
+      group.hooks.some(
+        (hook) =>
+          typeof hook?.command === 'string' &&
+          hook.command.endsWith(' ' + NOTICES_ARG.PostToolUse)
+      )
+    )
+      notices = true
+  }
+  return tasks && notices
+}
+
 export function hooksPresent(harness: HookHarness, hooks: unknown): boolean {
   if (typeof hooks !== 'object' || hooks === null) return false
   const entries = Object.values(hooks as Hooks).flat()

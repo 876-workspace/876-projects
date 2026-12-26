@@ -39,7 +39,7 @@ describe('buildLaunchPreamble', () => {
   })
 
   it.each(['claude', 'Claude Code'])(
-    'tells %s to send its todo list itself',
+    'puts native tools first for %s',
     (harness) => {
       const lines = buildLaunchPreamble({
         type: AGENT_TYPES.implementer,
@@ -47,12 +47,15 @@ describe('buildLaunchPreamble', () => {
         cwd: '/w',
         harness,
       }).split('\n')
-      expect(lines).toContain(SHARED_AGENT_LINES.todoWithSession)
+      expect(lines).toContain(SHARED_AGENT_LINES.claudeTodo)
+      expect(lines.indexOf(SHARED_AGENT_LINES.todoWithSession)).toBeGreaterThan(
+        lines.indexOf(SHARED_AGENT_LINES.claudeTodo)
+      )
       expect(lines).not.toContain(SHARED_AGENT_LINES.todo)
     }
   )
 
-  it('gives Claude Code without 876 tools no todo line', () => {
+  it('keeps native tools available without MCP', () => {
     const lines = buildLaunchPreamble({
       type: AGENT_TYPES.implementer,
       brief,
@@ -60,6 +63,7 @@ describe('buildLaunchPreamble', () => {
       harness: 'claude',
       includeBriefBody: true,
     }).split('\n')
+    expect(lines).toContain(SHARED_AGENT_LINES.claudeTodo)
     expect(lines).not.toContain(SHARED_AGENT_LINES.todoWithSession)
     expect(lines).not.toContain(SHARED_AGENT_LINES.todo)
   })

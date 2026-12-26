@@ -81,6 +81,7 @@ const orchestrator = {
     failed: 0,
     total: 1,
   },
+  todo_state: 'none',
   todo_counts: { done: 0, total: 0 },
   current_todo: null,
   activity: null,

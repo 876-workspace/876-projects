@@ -130,6 +130,7 @@ const sessionShape = {
   machine: z.string().nullable().optional(),
   account: z.string().nullable().optional(),
   ...countsShape,
+  todo_state: z.enum(['synced', 'none', 'unsupported']),
   current_todo: z.looseObject({ id: z.string(), title: z.string() }).nullable(),
   activity: z
     .looseObject({

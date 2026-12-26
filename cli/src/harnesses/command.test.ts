@@ -391,6 +391,7 @@ describe('structured delegation commands', () => {
     expect(JSON.parse(leanSettings)).toEqual({
       enabledPlugins: { 'a@x': false, 'b@y': false },
       autoMemoryEnabled: false,
+      env: { CLAUDE_CODE_ENABLE_TODO_TOOLS: '1' },
       claudeMdExcludes: [join(claudeConfigDir, 'CLAUDE.md')],
     })
     expect(JSON.parse(leanClaudeSettings('/nonexistent-dir')).enabledPlugins).toEqual({})
