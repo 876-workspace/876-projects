@@ -31,7 +31,10 @@ const { issuesService, commentsService, calendarService, automationService } =
       update: vi.fn(),
     },
     commentsService: { create: vi.fn() },
-    calendarService: { getMyWork: vi.fn() },
+    calendarService: {
+      getMyWork: vi.fn(),
+      startEventListReads: vi.fn(async () => {}),
+    },
     automationService: { listNotifications: vi.fn() },
   }))
 

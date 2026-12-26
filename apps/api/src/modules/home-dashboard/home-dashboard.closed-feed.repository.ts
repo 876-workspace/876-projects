@@ -47,6 +47,7 @@ export type ClosedFeedRow = {
   canonicalModelKey: string | null
   rawModelIdentifier: string | null
   harnessKey: string | null
+  closedByAgent?: boolean
 }
 
 export type ClosedFeedData = {
@@ -61,7 +62,12 @@ export function membership(column: Prisma.Sql, values: readonly string[]) {
 }
 
 /** Mirrors issues.repository.buildWhereClause for tenant, readable project/team and live rows. */
-export function visibility(input: Limits) {
+export function visibility(
+  input: Pick<
+    Limits,
+    'readableProjectIds' | 'readableTeamIds' | 'allowUnassignedWorkspace'
+  >
+) {
   const teamMatch = membership(
     Prisma.sql`i.team_id`,
     input.readableTeamIds ?? []
@@ -236,6 +242,7 @@ export async function readClosedFeed(input: Limits): Promise<ClosedFeedData> {
         'project', ${projectJson},
         'goal', CASE WHEN g.id IS NOT NULL THEN jsonb_build_object('id', g.id, 'key', g.key, 'name', g.name) END,
         'team', ${teamJson},
+        'closedByAgent', a.closed_by_agent,
         ${closeFields}
       ) ORDER BY a.completed_at DESC, a.id DESC)
       FROM attributed a
@@ -248,17 +255,4 @@ export async function readClosedFeed(input: Limits): Promise<ClosedFeedData> {
   `)
   if (!data) throw new Error('Closed issue aggregate returned no snapshot.')
   return data
-}
-
-/** Names for the Team views, in display order. */
-export async function readActiveTeams(
-  tenantId: string,
-  teamIds: readonly string[]
-): Promise<{ id: string; name: string }[]> {
-  if (!teamIds.length) return []
-  return prisma.team.findMany({
-    where: { tenantId, status: 'active', id: { in: [...teamIds] } },
-    select: { id: true, name: true },
-    orderBy: [{ name: 'asc' }, { id: 'asc' }],
-  })
 }

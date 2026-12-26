@@ -174,6 +174,20 @@ export async function listModels(): Promise<AiModelRow[]> {
   return rows as AiModelRow[]
 }
 
+/** The columns that name a model, for a read that shows nothing else of it. */
+export function listModelNames() {
+  return db().aiModel.findMany({
+    select: {
+      key: true,
+      name: true,
+      aliases: true,
+      developerOrgKey: true,
+      providerKey: true,
+    },
+    orderBy: [{ key: 'asc' }, { id: 'asc' }],
+  })
+}
+
 export async function listRoutes(): Promise<AiRouteRow[]> {
   const rows = await db().aiRoute.findMany({
     orderBy: [{ key: 'asc' }, { id: 'asc' }],

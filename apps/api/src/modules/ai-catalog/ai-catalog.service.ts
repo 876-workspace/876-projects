@@ -126,6 +126,17 @@ export async function listModels(
   }
 }
 
+/** `listModels` without the columns a name does not need. */
+export async function listModelNames(organizationId: string) {
+  const [tenantResolution, rows] = await Promise.all([
+    resolveEnabledTenant(organizationId),
+    repository.listModelNames(),
+  ])
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  return { data: rows, error: null }
+}
+
 export async function listRoutes(
   organizationId: string
 ): Promise<ServiceResult<AiRoute[]>> {
@@ -750,7 +761,9 @@ function parseDecimalOrNull(
 ): Prisma.Decimal | null {
   if (value === null || value === undefined) return null
   try {
-    return new Prisma.Decimal(typeof value === 'string' ? value : value.toString())
+    return new Prisma.Decimal(
+      typeof value === 'string' ? value : value.toString()
+    )
   } catch {
     return null
   }

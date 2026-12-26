@@ -13,12 +13,11 @@ import {
 } from '@876/projects/project-identity'
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
+import { sharedCached } from '../../http/shared-cache.js'
 import { getLogger } from '../../platform/logger.js'
 import { providers } from '../../providers/index.js'
-import { listModels } from '../ai-catalog/index.js'
-import { list as listIssues } from '../issues/index.js'
-import { list as listProjects } from '../projects/index.js'
-import { listMyWorkTeamScope } from '../teams/index.js'
+import { listModelNames } from '../ai-catalog/index.js'
+import { loadTeamAccess, type TeamAccess } from '../teams/index.js'
 import {
   resolveClosingModel,
   type CloserCatalog,
@@ -28,21 +27,22 @@ import {
   type AccessibleProjectScope,
   canReadSharedScope,
   effectiveTeamPrincipal,
+  hiddenProjectIds,
+  isEffectiveAdmin,
+  isPlainService,
   type KnowledgeActor,
-  readableTeamIdsFor,
 } from '../software/project-access.js'
-import { listWorkflowStates } from '../work-structure/index.js'
 
 import { resolveTenant } from '../tenants/index.js'
 import {
   CLOSED_WINDOW_SECONDS,
   QUIET_WINDOW_SECONDS,
-  readActiveTeams,
   readClosedFeed,
   type ClosedFeedData,
   type ClosedFeedProject,
 } from './home-dashboard.closed-feed.repository.js'
 import {
+  closedSince,
   composeCompletedRows,
   goalRow,
   releaseRow,
@@ -53,13 +53,26 @@ import {
   type CompletedHighlights,
   type GoalCloseRow,
 } from './home-dashboard.completed-highlights.repository.js'
+import {
+  HOME_ISSUE_LIMIT,
+  readHomeLists,
+  type HomeIssueRow,
+  type HomeProjectRow,
+} from './home-dashboard.lists.repository.js'
 
-const ISSUE_LIMIT = 100
-const PROJECT_FETCH_LIMIT = 100
 const HOME_PROJECT_LIMIT = 5
 const WEEK_SECONDS = 7 * 24 * 60 * 60
 /** Fewer rows than this in a day widens the completed card to a week. */
 const QUIET_DAY_ROWS = 3
+/** A person's name and picture may be this old. */
+const PERSON_TTL_MS = 5 * 60_000
+const PRIORITY_ORDER: Record<string, number> = {
+  urgent: 1,
+  high: 2,
+  medium: 3,
+  low: 4,
+  none: 5,
+}
 
 const log = getLogger('home-dashboard-service')
 
@@ -67,7 +80,7 @@ async function loadCloserCatalog(
   organizationId: string
 ): Promise<CloserCatalog> {
   try {
-    const result = await listModels(organizationId)
+    const result = await listModelNames(organizationId)
     return { models: result.data ?? [] }
   } catch (error) {
     log.warn({ err: error }, 'home_dashboard_catalog_lookup_failed')
@@ -103,23 +116,19 @@ async function loadClosingPeople(
     log.warn({ err: error }, 'home_dashboard_people_client_unavailable')
     return people
   }
+  // The identity service has no read by a list of ids: one call for each
+  // person, all together, and none for a person read in the last minutes.
   await Promise.all(
     uniqueIds.map(async (userId) => {
       try {
-        const result = await client.users.retrieve({ id: userId })
-        if (result.error || !result.data) return
-        const name =
-          [result.data.first_name, result.data.last_name]
-            .map((part) => part?.trim())
-            .filter(Boolean)
-            .join(' ') ||
-          ''
-        if (!name) return
-        people.set(userId, {
+        const person = await sharedCached(
+          'home-closing-person',
           userId,
-          name,
-          avatar: result.data.avatar?.trim() || null,
-        })
+          PERSON_TTL_MS,
+          () => retrievePerson(client, userId),
+          (found) => found !== null
+        )
+        if (person) people.set(userId, person)
       } catch (error) {
         log.warn({ err: error, userId }, 'home_dashboard_person_lookup_failed')
       }
@@ -128,21 +137,33 @@ async function loadClosingPeople(
   return people
 }
 
+async function retrievePerson(
+  client: ReturnType<typeof providers.identity.createHostPlatformClient>,
+  userId: string
+): Promise<ClosingPerson | null> {
+  const result = await client.users.retrieve({ id: userId })
+  if (result.error || !result.data) return null
+  const name = [result.data.first_name, result.data.last_name]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(' ')
+  if (!name) return null
+  return { userId, name, avatar: result.data.avatar?.trim() || null }
+}
+
 /**
  * The completed-work views a viewer may pick, default first, and the one to
  * read. `null` when the request names a view this viewer is not offered.
  */
-async function resolveCompletedView(
-  tenantId: string,
+function resolveCompletedView(
   requested: CompletedScope | undefined,
-  actor: KnowledgeActor | null | undefined,
-  unrestricted: boolean
+  unrestricted: boolean,
+  teamAccess: TeamAccess | undefined
 ) {
-  const principal = effectiveTeamPrincipal(actor)
-  const teams =
-    principal?.tenantId === tenantId
-      ? await listMyWorkTeamScope(principal)
-      : { readable: [], member: [] }
+  const teams: Pick<TeamAccess, 'readable' | 'member' | 'activeTeams'> =
+    teamAccess ?? { readable: [], member: [], activeTeams: [] }
+  const activeTeams = (teamIds: readonly string[]) =>
+    teams.activeTeams.filter((team) => teamIds.includes(team.id))
 
   const teamOption = (
     team: { id: string; name: string },
@@ -167,8 +188,8 @@ async function resolveCompletedView(
     label: 'Everyone',
     placement: unrestricted ? 'tab' : 'overflow',
   }
-  const memberTeams = (await readActiveTeams(tenantId, teams.member)).map(
-    (team, index) => teamOption(team, index < 2 ? 'tab' : 'overflow')
+  const memberTeams = activeTeams(teams.member).map((team, index) =>
+    teamOption(team, index < 2 ? 'tab' : 'overflow')
   )
   const scopes: CompletedScopeOption[] = unrestricted
     ? [everyone, mine, ...memberTeams, myProjects]
@@ -185,7 +206,7 @@ async function resolveCompletedView(
     // A link may name a Team the viewer can read without belonging to it.
     const teamId = scope.startsWith('team:') ? scope.slice('team:'.length) : ''
     if (!teams.readable.includes(teamId)) return null
-    const [team] = await readActiveTeams(tenantId, [teamId])
+    const [team] = activeTeams([teamId])
     if (!team) return null
     scopes.push(teamOption(team, 'overflow'))
   }
@@ -296,12 +317,14 @@ async function loadClosingLookups(
 
 async function loadClosedFeed(
   organizationId: string,
+  tenantId: string | undefined,
   requested: CompletedScope | undefined,
   modules: readonly string[],
   access: {
     actor?: KnowledgeActor | null
     scope?: AccessibleProjectScope | null
   },
+  teamAccess: TeamAccess | undefined,
   readableTeamIds: readonly string[] | undefined,
   issueScope:
     | { readableProjectIds: string[]; allowUnassignedWorkspace: boolean }
@@ -320,22 +343,19 @@ async function loadClosedFeed(
   })
   if (!modules.includes('issues') || !access.scope || access.actor?.denied)
     return empty()
+  if (!tenantId) return empty()
 
-  const tenant = await resolveTenant(organizationId)
-  if (!tenant) return empty()
-
-  const view = await resolveCompletedView(
-    tenant.id,
+  const view = resolveCompletedView(
     requested,
-    access.actor,
-    access.scope.unrestricted
+    access.scope.unrestricted,
+    teamAccess
   )
   if (!view)
     return { data: null, error: getError('projects/invalid-issue-filter') }
   const { scope, scopes, memberTeamIds } = view
 
   const limits = {
-    tenantId: tenant.id,
+    tenantId,
     now,
     scope,
     memberTeamIds,
@@ -345,11 +365,11 @@ async function loadClosedFeed(
     readableTeamIds,
     ...issueScope,
   }
-  // Goals and releases are read once for the wider window and cut to the day,
-  // so a quiet day costs one more query. Releases have no module of their own:
+  // Everything is read once for the wider window and cut to the day, so a
+  // quiet day costs no further step. Releases have no module of their own:
   // their list is gated by `projects`.
-  const [day, week] = await Promise.all([
-    readClosedFeed(limits),
+  const [week, weekHighlights] = await Promise.all([
+    readClosedFeed({ ...limits, windowSeconds: QUIET_WINDOW_SECONDS }),
     readCompletedHighlights(
       { ...limits, windowSeconds: QUIET_WINDOW_SECONDS },
       {
@@ -362,17 +382,17 @@ async function loadClosedFeed(
     completedAt > now - CLOSED_WINDOW_SECONDS
 
   let windowSeconds: RecentlyCompleted['windowSeconds'] = CLOSED_WINDOW_SECONDS
-  let feed = day
+  let feed = closedSince(week, now - CLOSED_WINDOW_SECONDS)
   let highlights: CompletedHighlights = {
-    goals: week.goals.filter(inDay),
-    releases: week.releases.filter(inDay),
+    goals: weekHighlights.goals.filter(inDay),
+    releases: weekHighlights.releases.filter(inDay),
   }
   if (
     completedRows(feed.issues, highlights, NO_LOOKUPS).length < QUIET_DAY_ROWS
   ) {
     windowSeconds = QUIET_WINDOW_SECONDS
-    feed = await readClosedFeed({ ...limits, windowSeconds })
-    highlights = week
+    feed = week
+    highlights = weekHighlights
   }
 
   const lookups = await loadClosingLookups(
@@ -396,6 +416,38 @@ async function loadClosedFeed(
   }
 }
 
+function byPriority(a: HomeIssueRow, b: HomeIssueRow) {
+  return (
+    (PRIORITY_ORDER[a.priority] ?? 6) - (PRIORITY_ORDER[b.priority] ?? 6) ||
+    b.updatedAt - a.updatedAt
+  )
+}
+
+function homeProjects(rows: HomeProjectRow[]) {
+  return rows
+    .map((row) => ({
+      id: row.id,
+      key: row.key,
+      name: row.name,
+      // An invalid stored identity fails the read, as in the Project list.
+      identity: resolveProjectIdentity(
+        row.manualIdentity == null
+          ? null
+          : storedProjectIdentitySchema.parse(row.manualIdentity),
+        row.detectedIdentity == null
+          ? null
+          : projectIdentitySchema.parse(row.detectedIdentity),
+        row
+      ),
+      status: row.status,
+      targetDate: row.targetDate,
+      updatedAt: row.updatedAt,
+    }))
+    .filter((project) => !['completed', 'canceled'].includes(project.status))
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, HOME_PROJECT_LIMIT)
+}
+
 export async function retrieveHomeDashboard(
   organizationId: string,
   query: HomeDashboardQuery,
@@ -408,145 +460,101 @@ export async function retrieveHomeDashboard(
   const issuesEnabled = modules.includes('issues')
   const projectsEnabled = modules.includes('projects')
 
-  let statusIds = ''
-  if (issuesEnabled) {
-    const workflowResult = await listWorkflowStates(organizationId)
-    if (workflowResult.error) return workflowResult
+  const tenant = await resolveTenant(organizationId)
+  if (!tenant && (issuesEnabled || projectsEnabled))
+    return { data: null, error: getError('projects/tenant-not-found') }
 
-    const openStatusIds = workflowResult.data
-      .filter((state) => !['completed', 'canceled'].includes(state.category))
-      .map((state) => state.id)
-    statusIds = openStatusIds.join(',')
-    if (!statusIds) {
-      return {
-        data: null,
-        error: getError('projects/workflow-state-not-found'),
-      }
-    }
-  }
-
-  const emptyIssues = {
-    data: { items: [], hasMore: false, totalCount: 0 },
-    error: null,
-  } as const
-  const emptyProjects = {
-    data: { items: [], hasMore: false, totalCount: 0 },
-    error: null,
-  } as const
-
-  const scope = access.scope
-  const readableTeamIds =
-    scope && !scope.unrestricted
-      ? await readableTeamIdsFor(access.actor)
+  const { actor, scope } = access
+  const restricted = Boolean(scope && !scope.unrestricted)
+  const principal = effectiveTeamPrincipal(actor)
+  // The access check already read the Team rules when the scope needed them.
+  const teamAccess =
+    principal && principal.tenantId === tenant?.id
+      ? (scope?.teamAccess ?? loadTeamAccess(principal))
       : undefined
+  const teams = await teamAccess
+  const readableTeamIds =
+    !restricted || isEffectiveAdmin(actor) || (actor && isPlainService(actor))
+      ? undefined
+      : (teams?.readable ?? [])
   const issueScope =
-    scope && !scope.unrestricted
+    scope && restricted
       ? {
           readableProjectIds: [...scope.readableIds],
-          allowUnassignedWorkspace: canReadSharedScope(access.actor),
+          allowUnassignedWorkspace: canReadSharedScope(actor),
         }
       : undefined
 
-  const memberUserId =
-    access.actor?.userId ?? access.actor?.attestedUserId ?? query.assigneeUserId
+  const actorUserId = actor?.userId ?? actor?.attestedUserId
+  const memberUserId = actorUserId ?? query.assigneeUserId
 
   const now = Math.floor(Date.now() / 1000)
 
-  const [
-    issuesResult,
-    mineResult,
-    projectsResult,
-    recentlyCompleted,
-  ] =
-    await Promise.all([
+  const readLists = async () => {
+    if (!tenant) return null
+    return readHomeLists(
+      tenant.id,
       issuesEnabled
-        ? listIssues(
-            organizationId,
-            {
-              status_ids: statusIds,
-              limit: ISSUE_LIMIT,
-              order: 'updated',
-            },
+        ? {
+            assignee: query.assigneeUserId,
             readableTeamIds,
-            issueScope ?? {}
-          )
-        : Promise.resolve(emptyIssues),
-      issuesEnabled
-        ? listIssues(
-            organizationId,
-            {
-              status_ids: statusIds,
-              assignee: query.assigneeUserId,
-              limit: ISSUE_LIMIT,
-              order: 'priority',
-            },
-            readableTeamIds,
-            issueScope ?? {}
-          )
-        : Promise.resolve(emptyIssues),
+            ...issueScope,
+            dueBefore: now + WEEK_SECONDS,
+          }
+        : null,
       projectsEnabled
-        ? listProjects(
-            organizationId,
-            { limit: PROJECT_FETCH_LIMIT, memberUserId },
-            access.actor ?? undefined
-          )
-        : Promise.resolve(emptyProjects),
-      loadClosedFeed(
-        organizationId,
-        query.completedScope,
-        modules,
-        access,
-        readableTeamIds,
-        issueScope,
-        now
-      ),
-    ])
+        ? {
+            memberUserId,
+            memberMembershipId:
+              memberUserId && actorUserId === memberUserId
+                ? (actor?.membershipId ?? undefined)
+                : undefined,
+            excludeIds: actor
+              ? (scope?.hiddenIds ?? (await hiddenProjectIds(tenant.id, actor)))
+              : [],
+          }
+        : null
+    )
+  }
+  const [lists, recentlyCompleted] = await Promise.all([
+    readLists(),
+    loadClosedFeed(
+      organizationId,
+      tenant?.id,
+      query.completedScope,
+      modules,
+      access,
+      teams,
+      readableTeamIds,
+      issueScope,
+      now
+    ),
+  ])
 
-  if (issuesResult.error) return { data: null, error: issuesResult.error }
-  if (mineResult.error) return { data: null, error: mineResult.error }
-  if (projectsResult.error) return { data: null, error: projectsResult.error }
+  if (lists && !lists.hasOpenStates)
+    return { data: null, error: getError('projects/workflow-state-not-found') }
   if (recentlyCompleted.error)
     return { data: null, error: recentlyCompleted.error }
 
-  const openIssues = issuesResult.data.items
-  const dueSoon = openIssues.filter(
-    (issue) => issue.dueDate !== null && issue.dueDate <= now + WEEK_SECONDS
-  ).length
-  const projects = projectsResult.data.items
-    .filter((project) => !['completed', 'canceled'].includes(project.status))
-    .map((project) => ({
-      id: project.id,
-      key: project.key,
-      name: project.name,
-      identity: project.identity,
-      status: project.status,
-      targetDate: project.targetDate,
-      updatedAt: project.updatedAt,
-    }))
-    .sort((a, b) => b.updatedAt - a.updatedAt)
-    .slice(0, HOME_PROJECT_LIMIT)
+  const mine = lists?.mine
 
   return {
     data: homeDashboardSchema.parse({
       object: 'projects.home-dashboard',
       generatedAt: now,
       summary: {
-        mine: mineResult.data.totalCount ?? mineResult.data.items.length,
-        open: issuesResult.data.totalCount ?? openIssues.length,
-        dueSoon,
+        mine: mine?.total ?? 0,
+        open: lists?.open.total ?? 0,
+        dueSoon: lists?.open.dueSoon ?? 0,
       },
-      myIssues: mineResult.data.items.map((issue) => ({
-        id: issue.id,
-        identifier: issue.identifier,
-        title: issue.title,
-        status: issue.status,
-        priority: issue.priority,
-        dueDate: issue.dueDate,
-        startedAt: issue.startedAt,
-        updatedAt: issue.updatedAt,
-        blocked: issue.blocked,
-      })),
-      projects,
+      myIssues: [...(mine?.rows ?? [])]
+        .sort(byPriority)
+        .slice(0, HOME_ISSUE_LIMIT)
+        .map((issue) => ({
+          ...issue,
+          blocked: mine!.blockedIds.has(issue.id),
+        })),
+      projects: homeProjects(lists?.projects ?? []),
       recentlyCompleted: recentlyCompleted.data,
     }),
     error: null,

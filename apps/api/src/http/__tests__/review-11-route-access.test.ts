@@ -74,6 +74,7 @@ const mocks = vi.hoisted(() => ({
   resolveTenant: vi.fn(),
   resolveProject: vi.fn(),
   issuesList: vi.fn(),
+  readHomeLists: vi.fn(),
   listExecutionReports: vi.fn(),
   listProjects: vi.fn(),
   listWorkflowStates: vi.fn(),
@@ -223,9 +224,10 @@ vi.mock('../../modules/teams/index.js', () => ({
   canReadTeamIssue: mocks.canReadTeamIssue,
   canEditTeamIssue: mocks.canEditTeamIssue,
   listReadableTeamIds: mocks.listReadableTeamIds,
-  listMyWorkTeamScope: vi.fn(async () => ({
+  loadTeamAccess: vi.fn(async () => ({
     readable: ['team_open'],
     member: [],
+    activeTeams: [],
   })),
   TeamOperationError: class extends Error {
     constructor(public code: string) {
@@ -233,6 +235,11 @@ vi.mock('../../modules/teams/index.js', () => ({
     }
   },
 }))
+
+vi.mock(
+  '../../modules/home-dashboard/home-dashboard.lists.repository.js',
+  () => ({ HOME_ISSUE_LIMIT: 100, readHomeLists: mocks.readHomeLists })
+)
 
 vi.mock('../../modules/tenants/index.js', () => ({
   resolveTenant: mocks.resolveTenant,
@@ -778,10 +785,11 @@ describe('Review 11 route & service access regressions (Wave 2)', () => {
     })
 
     // The home dashboard reads the same issues with the same Team filter.
-    mocks.issuesList.mockClear()
-    mocks.listWorkflowStates.mockResolvedValue({
-      data: [{ id: 'wfs_todo', key: 'todo', category: 'unstarted' }],
-      error: null,
+    mocks.readHomeLists.mockResolvedValue({
+      hasOpenStates: true,
+      open: { total: 0, dueSoon: 0 },
+      mine: { total: 0, rows: [], blockedIds: new Set() },
+      projects: [],
     })
     await retrieveHomeDashboard(
       ORG,
@@ -789,14 +797,15 @@ describe('Review 11 route & service access regressions (Wave 2)', () => {
       ['issues'],
       { scope, actor: guestAgent }
     )
-    expect(mocks.issuesList).toHaveBeenCalledTimes(2)
-    for (const [, , teamIds, issueScope] of mocks.issuesList.mock.calls) {
-      expect(teamIds).toEqual(['team_open'])
-      expect(issueScope).toMatchObject({
+    expect(mocks.readHomeLists).toHaveBeenCalledWith(
+      TENANT,
+      expect.objectContaining({
+        readableTeamIds: ['team_open'],
         readableProjectIds: [PUB.id],
         allowUnassignedWorkspace: false,
-      })
-    }
+      }),
+      null
+    )
   })
 
   it('S6: inline controller resolveProjectActor calls return 503 on SessionIdentityUnavailable (not 500)', async () => {
