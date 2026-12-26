@@ -640,6 +640,9 @@ describe('projects_session', () => {
         'agex_parent'
       )
       expect(textOf(joined)).toContain('session: agex_child')
+      expect(textOf(joined)).toContain(
+        'Send `session: agex_child` with every later projects_session update and end.'
+      )
       expect(textOf(joined)).toContain('execution: agex_child')
       expect(
         (
@@ -851,7 +854,12 @@ describe('projects_session', () => {
       // Ending parent keeps c1 and c2 active without c1 adopting currentSession; stranger is refused
       const endP2 = await g.client.callTool({
         name: 'projects_session',
-        arguments: { action: 'end', outcome: 'completed', summary: 'P2 done' },
+        arguments: {
+          action: 'end',
+          session: 'agex_p2',
+          outcome: 'completed',
+          summary: 'P2 done',
+        },
       })
       expect(endP2.isError).not.toBe(true)
       expect(getCurrentSession()).toBeUndefined()

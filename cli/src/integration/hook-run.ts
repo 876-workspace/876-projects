@@ -1824,9 +1824,11 @@ async function handle(
         ? contextOutput(
             harness,
             event.kind,
-            harness === 'claude-code'
-              ? `876 session ${childId} is active. Do not start another session. Keep your plan with your todo tool if you have one; otherwise send it as tasks in projects_session update.`
-              : ACTIVE_LINE(childId)
+            `${
+              harness === 'claude-code'
+                ? `876 session ${childId} is active. Do not start another session. Keep your plan with your todo tool if you have one; otherwise send it as tasks in projects_session update.`
+                : ACTIVE_LINE(childId)
+            } Send \`session: ${childId}\` with every projects_session update and end.`
           )
         : ''
     }
