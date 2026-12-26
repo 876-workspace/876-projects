@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import type { FleetAccount, FleetStatus } from '@876/projects'
-import { busyAccountWarning } from './account-launch-feedback.js'
+import {
+  busyAccountWarning,
+  signedOutInstall,
+} from './account-launch-feedback.js'
 import { commandUsage } from './usage-command.js'
 
 const machineId = 'machine'
@@ -40,6 +43,21 @@ function fleet(accounts: FleetAccount[]): FleetStatus {
     suspendedRoutes: [],
   } as unknown as FleetStatus
 }
+
+it('attributes a signed-out reading only to the machine that collected it', () => {
+  const shared = account('claude3', {
+    machines: [machineId, 'other'],
+    collector: { machineId, expiresAt: 123 },
+    readiness: {
+      state: 'signed-out',
+      detail: null,
+      opensAt: null,
+      observedAt: null,
+    },
+  })
+  expect(signedOutInstall(fleet([shared]), 'claude3', machineId)).toBe(shared)
+  expect(signedOutInstall(fleet([shared]), 'claude3', 'other')).toBeUndefined()
+})
 
 it('reports a known busy account and only suggests a ready unused alternative on the same machine', () => {
   const active = account('agy1')

@@ -187,7 +187,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           runId,
           key: 'phase-1',
           title: 'Later phase',
-          sourceRef: phaseId,
+          sourceRef: `${runId}:${phaseId}`,
           createdAt: at,
           updatedAt: at,
         },
@@ -265,6 +265,29 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(outcomes.get(briefed)).toMatchObject({ reason: 'brief-open' })
       for (const id of [busy, later, briefed])
         expect((await stored(id)).status).toBe('implementing')
+
+      await prisma.workItemDevelopmentLink.create({
+        data: {
+          id: `link_${suffix}`,
+          tenantId,
+          runId: briefed,
+          workItemId: done,
+          kind: 'pull-request',
+          state: 'merged',
+          tier: 'closing',
+          externalId: suffix,
+          url: 'https://github.com/876/repo/pull/42',
+          createdAt: at,
+          updatedAt: at,
+        },
+      })
+      expect((await sweep(true)).get(briefed)?.action).toBe('completed')
+      expect((await stored(briefed)).status).toBe('implementing')
+      expect((await sweep()).get(briefed)?.action).toBe('completed')
+      const closed = await prisma.run.findUniqueOrThrow({
+        where: { id: briefed },
+      })
+      expect(closed.completionSummary).toContain(`brief_${suffix}`)
     })
 
     it('closes Runs that only name the Issue once it closes, and names them', async () => {

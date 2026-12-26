@@ -1,6 +1,9 @@
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { CANONICAL_PROJECTS_MCP } from './canonical.js'
+import { resolveMcpLaunch, CANONICAL_PROJECTS_MCP } from './canonical.js'
 import {
   canonicalEntry,
   entryLaunchProblem,
@@ -121,4 +124,33 @@ describe('entryLaunchProblem', () => {
       entryLaunchProblem({ command: 'node', args: ['dist/index.js'] }, false)
     ).toMatch(/does not exist/)
   })
+})
+
+it('reports missing and outdated MCP wrapper targets and avoids syncing them', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mcp-wrapper-'))
+  try {
+    const command = join(dir, '876-projects-mcp')
+    writeFileSync(
+      command,
+      `#!/bin/sh
+recorded='${dir}/old'
+repo="\${PROJECTS_REPO_DIR:-$recorded}"
+cd "$repo/mcp"
+exec node dist/index.js
+`,
+      { mode: 0o755 }
+    )
+    expect(entryLaunchProblem({ command }, false)).toContain(
+      join(dir, 'old/mcp/dist/index.js')
+    )
+    const old = join(dir, 'old/mcp/dist')
+    mkdirSync(old, { recursive: true })
+    writeFileSync(join(old, 'index.js'), '')
+    expect(entryLaunchProblem({ command }, false)).toContain(
+      join(old, 'index.js')
+    )
+    expect(resolveMcpLaunch({ PATH: dir }).command).not.toBe(command)
+  } finally {
+    rmSync(dir, { recursive: true })
+  }
 })

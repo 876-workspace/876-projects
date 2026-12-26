@@ -30,7 +30,10 @@ describe('confirmLaunch', () => {
   it('confirms a connected worker with a live local pid', async () => {
     const result = await confirmLaunch({
       retrieve: async () => ({
-        data: { processStatus: 'connected', runtime: { pid: 42, machineId: 'm' } },
+        data: {
+          processStatus: 'connected',
+          runtime: { pid: 42, machineId: 'm' },
+        },
       }),
       timeoutMs: 2000,
       local: true,
@@ -98,6 +101,10 @@ describe('confirmLaunch', () => {
       },
       'crashed',
     ],
+    [
+      { processStatus: 'startup_failed', title: 'Review the code' },
+      'startup-failed: The worker ended before it connected. The launcher reported no detail.',
+    ],
     [{ state: 'ended', summary: 'Ended early' }, 'Ended early'],
   ])('reports a failed start for %j', async (session, reason) => {
     const result = await confirmLaunch({
@@ -125,23 +132,20 @@ describe('confirmLaunch', () => {
       'running',
     ],
     ['is still running', running, 'running'],
-  ])(
-    'watches a running worker that %s',
-    async (_case, later, status) => {
-      const result = await confirmLaunch({
-        retrieve: vi
-          .fn()
-          .mockResolvedValueOnce({ data: running })
-          .mockResolvedValue({ data: later }),
-        timeoutMs: 30_000,
-        settleMs: 15_000,
-        local: true,
-        pidAlive: () => true,
-        ...clock(),
-      })
-      expect(result.status).toBe(status)
-    }
-  )
+  ])('watches a running worker that %s', async (_case, later, status) => {
+    const result = await confirmLaunch({
+      retrieve: vi
+        .fn()
+        .mockResolvedValueOnce({ data: running })
+        .mockResolvedValue({ data: later }),
+      timeoutMs: 30_000,
+      settleMs: 15_000,
+      local: true,
+      pidAlive: () => true,
+      ...clock(),
+    })
+    expect(result.status).toBe(status)
+  })
 
   it('times out unconfirmed and keeps polling through errors', async () => {
     const retrieve = vi.fn().mockRejectedValue(new Error('offline'))

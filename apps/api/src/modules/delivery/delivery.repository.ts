@@ -4759,16 +4759,19 @@ export async function restartExecutionRuntime(params: {
   return result ?? { kind: 'not-found' }
 }
 
-export async function upsertExecutionUsage(
-  params: Prisma.ExecutionUsageUncheckedCreateInput,
-  db: Prisma.TransactionClient | typeof prisma = prisma
+/** Writes usage rows whole. The caller holds the locks of their executions. */
+export async function replaceExecutionUsages(
+  tenantId: string,
+  rows: Prisma.ExecutionUsageCreateManyInput[],
+  tx: Prisma.TransactionClient
 ): Promise<void> {
-  const { id, tenantId, executionId, createdAt, ...shared } = params
-  await db.executionUsage.upsert({
-    where: { tenantId_executionId: { tenantId, executionId } },
-    create: { id, tenantId, executionId, createdAt, ...shared },
-    update: shared,
+  await tx.executionUsage.deleteMany({
+    where: {
+      tenantId,
+      executionId: { in: rows.map((row) => row.executionId) },
+    },
   })
+  await tx.executionUsage.createMany({ data: rows })
 }
 
 type ExecutionMutationEvent = {

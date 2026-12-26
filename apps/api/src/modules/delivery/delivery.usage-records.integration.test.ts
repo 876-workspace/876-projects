@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { RecordUsageInput } from '@876/projects'
+import { Prisma } from '../../db/generated/prisma/client.js'
 import { disconnectDb, prisma } from '../../db/index.js'
+import { withDatabaseQueryCount } from '../../db/query-count.js'
 import { listNativeOnMachine } from '../agent-sessions/agent-session.machine-reads.js'
 import {
   createUsageOrganization,
@@ -473,6 +475,152 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         completeness: 'complete',
       })
     })
+
+    it('stores a session of 206 executions in at most 40 queries, the same again and in a race', async () => {
+      const maker = org.id('bulk_maker')
+      const model = org.id('bulk_model')
+      await prisma.aiProvider.create({
+        data: { id: org.id('aiprv'), key: maker, name: 'Maker', ...org.stamps },
+      })
+      await prisma.aiModel.create({
+        data: {
+          id: org.id('aimdl'),
+          key: model,
+          name: 'Model',
+          providerKey: maker,
+          aliases: [],
+          ...org.stamps,
+        },
+      })
+      await prisma.aiRoute.create({
+        data: {
+          id: org.id('airte'),
+          key: `direct:${maker}`,
+          name: 'Direct',
+          ...org.stamps,
+        },
+      })
+      await prisma.aiModelRoutePricing.create({
+        data: {
+          id: org.id('aimrp'),
+          modelKey: model,
+          routeKey: `direct:${maker}`,
+          providerKey: maker,
+          inputPerMillion: 2,
+          outputPerMillion: 10,
+          effectiveFrom: 0n,
+          createdAt: org.stamps.createdAt,
+        },
+      })
+
+      /** 477 requests in the first 150 executions; the other 56 own none. */
+      async function resumedSession(name: string) {
+        const executions: string[] = []
+        for (let index = 0; index < 206; index += 1)
+          executions.push(
+            await org.addExecution(`${name}_${index}`, {
+              nativeRef: `claude-code:${name}`,
+              startedAt: BigInt(org.at + index * 100),
+              finishedAt: BigInt(org.at + index * 100 + 50),
+            })
+          )
+        const body: RecordUsageInput = {
+          observations: Array.from({ length: 477 }, (_, index) =>
+            reading(`claude:${org.id(`${name}${index}`)}`, {
+              rawModel: model,
+              nativeSessionId: name,
+              observedAt: org.at + (index % 150) * 100 + 10,
+            })
+          ),
+          scan: { id: randomUUID(), nativeSessionId: name, done: true },
+          final: true,
+          harnessTotalTokens: 477 * 1_001,
+        }
+        return { executions, body, uploading: executions[149]! }
+      }
+
+      const stored = async (executions: string[]) => {
+        const where = {
+          tenantId: org.tenantId,
+          executionId: { in: executions },
+        }
+        const [usage, days] = await Promise.all([
+          prisma.executionUsage.findMany({ where }),
+          prisma.usageDailyTotal.findMany({ where }),
+        ])
+        const byExecution = new Map(usage.map((row) => [row.executionId, row]))
+        return {
+          usage: executions.map((id) => {
+            const row = byExecution.get(id)
+            return [
+              row?.completeness,
+              row?.incompleteReasons,
+              row?.requestCount,
+              Number(row?.inputTokens),
+              row?.apiValue?.toFixed(),
+              row?.lastReadAt !== null,
+            ]
+          }),
+          dailyRequests: days.reduce((sum, row) => sum + row.requests, 0),
+        }
+      }
+      const expected = {
+        usage: Array.from({ length: 206 }, (_, index) => {
+          const requests = index < 27 ? 4 : index < 150 ? 3 : 0
+          return requests
+            ? [
+                'complete',
+                [],
+                requests,
+                requests * 1_000,
+                new Prisma.Decimal(requests).mul('0.00201').toFixed(),
+                true,
+              ]
+            : ['unavailable', [], 0, 0, undefined, true]
+        }),
+        dailyRequests: 477,
+      }
+
+      async function measured(uploading: string, body: RecordUsageInput) {
+        const started = performance.now()
+        return withDatabaseQueryCount(async (count) => {
+          const result = await send(uploading, body)
+          return { result, queries: count.queries }
+        })
+      }
+
+      try {
+        const long = await resumedSession('bulk')
+        const first = await measured(long.uploading, long.body)
+        expect(first.result).toMatchObject({ inserted: 477, conflicts: 0 })
+        expect(await stored(long.executions)).toEqual(expected)
+        expect.soft(first.queries).toBeLessThanOrEqual(40)
+
+        const again = await measured(long.uploading, long.body)
+        expect(again.result).toMatchObject({
+          inserted: 0,
+          updated: 0,
+          unchanged: 477,
+        })
+        expect(await stored(long.executions)).toEqual(expected)
+        expect.soft(again.queries).toBeLessThanOrEqual(40)
+
+        const race = await resumedSession('bulkrace')
+        const both = await Promise.all([
+          send(race.uploading, race.body),
+          send(race.executions[0]!, race.body),
+        ])
+        expect(both[0].inserted + both[1].inserted).toBe(477)
+        expect(await stored(race.executions)).toEqual(expected)
+      } finally {
+        await prisma.aiModelRoutePricing.deleteMany({
+          where: { modelKey: model },
+        })
+        await prisma.aiModel.delete({ where: { key: model } })
+        await prisma.aiRoute.delete({ where: { key: `direct:${maker}` } })
+        await prisma.aiProvider.delete({ where: { key: maker } })
+      }
+    }, 120_000)
 
     it('takes the speed from the launch when the tool does not write it', async () => {
       const execution = await org.addExecution('fast', {

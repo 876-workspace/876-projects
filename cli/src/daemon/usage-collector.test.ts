@@ -164,7 +164,11 @@ describe('turn-free usage readers', () => {
       .mockResolvedValueOnce(output('{"loggedIn":true}'))
     expect(
       await readHarnessUsage({ ...subject, harness: 'claude' }, deps)
-    ).toMatchObject({ status: 'failed' })
+    ).toMatchObject({
+      status: 'failed',
+      message:
+        'Claude returned no usage limits. Run /usage in Claude Code for this account.',
+    })
     expect(deps.run).toHaveBeenCalledTimes(2)
   })
 
@@ -207,7 +211,7 @@ describe('turn-free usage readers', () => {
     ).toEqual({
       status: 'rate-limited',
       retryAt: null,
-      message: '{"id":2,"error":{"message":"rate limited"}}',
+      message: 'rate limited',
     })
   })
 
@@ -240,7 +244,8 @@ describe('turn-free usage readers', () => {
     )
     expect(await readHarnessUsage(subject, deps)).toEqual({
       status: 'failed',
-      message: expect.stringContaining('input_tokens'),
+      message:
+        'No usage limits were found. Check the account in the provider CLI and retry.',
     })
     expect(deps.run).toHaveBeenCalledTimes(1)
   })

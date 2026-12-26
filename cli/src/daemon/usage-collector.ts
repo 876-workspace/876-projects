@@ -319,12 +319,24 @@ export function usageErrorMessage(...texts: string[]): string | null {
   const lines = texts
     .join('\n')
     .replace(/\u001b\[[0-9;]*[a-zA-Z]/g, '')
-    .replace(/https?:\/\/\S+/gi, '[url]')
     .split(/\r?\n/)
     .map((line) => line.trim())
+    .map((line) => {
+      if (!line.startsWith('{') && !line.startsWith('[')) return line
+      try {
+        const reply = JSON.parse(line)
+        const reason = reply?.error?.message ?? reply?.message ?? reply?.error
+        return typeof reason === 'string' ? reason : ''
+      } catch {
+        return ''
+      }
+    })
     .filter(Boolean)
   return sanitizeActivityText(
-    lines.slice(0, 3).join(' '),
+    lines
+      .slice(0, 3)
+      .join(' ')
+      .replace(/https?:\/\/\S+/gi, '[url]'),
     USAGE_ERROR_MESSAGE_MAX
   )
 }
@@ -399,9 +411,11 @@ export async function readHarnessUsage(
     const output = `${result.stdout}\n${result.stderr}`
     const message =
       usageErrorMessage(result.stderr, result.stdout) ??
-      (result.exitCode === null
-        ? undefined
-        : `The reader exited with code ${result.exitCode}`)
+      (result.exitCode === 0
+        ? 'No usage limits were found. Check the account in the provider CLI and retry.'
+        : result.exitCode === null
+          ? undefined
+          : `The reader exited with code ${result.exitCode}`)
     if (READ_LIMITED_RE.test(output) && !QUOTA_SPENT_RE.test(output))
       return {
         status: 'rate-limited',
@@ -583,7 +597,12 @@ export async function readHarnessUsage(
       .catch(() => null)
     if (auth && !auth.timedOut && /"loggedIn"\s*:\s*false/.test(auth.stdout))
       return { status: 'auth-required' }
-    return failure(result)
+    const diagnosis = failure(result)
+    if (diagnosis.status !== 'failed' || diagnosis.rows?.length)
+      return diagnosis
+    return failed(
+      'Claude returned no usage limits. Run /usage in Claude Code for this account.'
+    )
   }
   if (subject.harness === 'codex') {
     // OpenAI App Server account/rateLimits/read, verified 2026-11-15:

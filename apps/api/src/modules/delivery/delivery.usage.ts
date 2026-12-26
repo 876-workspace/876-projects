@@ -80,38 +80,128 @@ export type UsageReadUpdate = {
   harnessTotalTokens?: number
 }
 
+const sessionsOf = (rows: readonly UsageRecordRow[]) =>
+  new Set(rows.flatMap((row) => row.nativeSessionId ?? []))
+
 /**
- * Everything stored for the native sessions of an execution. The tool's own
+ * For each execution: everything stored for its native sessions. The tool's own
  * total of a resumed session holds what earlier executions spent in it.
  */
 async function sessionTotalTokens(
   db: UsageDb,
   tenantId: string,
-  executionId: string,
-  observations: UsageRecordRow[]
-): Promise<bigint> {
-  const own = totalTokens(
-    observations.reduce((totals, row) => {
-      addTokenCounts(totals, row)
-      return totals
-    }, emptyTokenCounts())
+  observations: ReadonlyMap<string, UsageRecordRow[]>
+): Promise<Map<string, bigint>> {
+  const sessions = sessionsOf([...observations.values()].flat())
+  const stored =
+    sessions.size === 0
+      ? []
+      : await db.usageObservation.groupBy({
+          by: ['nativeSessionId', 'executionId'],
+          where: { tenantId, nativeSessionId: { in: [...sessions] } },
+          _sum: { inputTokens: true, outputTokens: true },
+        })
+  return new Map(
+    [...observations].map(([executionId, rows]) => {
+      const own = totalTokens(
+        rows.reduce((totals, row) => {
+          addTokenCounts(totals, row)
+          return totals
+        }, emptyTokenCounts())
+      )
+      const ran = sessionsOf(rows)
+      let total = BigInt(own ?? 0)
+      for (const other of stored)
+        if (
+          other.executionId !== executionId &&
+          ran.has(other.nativeSessionId!)
+        )
+          total +=
+            BigInt(other._sum.inputTokens ?? 0) +
+            BigInt(other._sum.outputTokens ?? 0)
+      return [executionId, total]
+    })
   )
-  const sessions = new Set(
-    observations.flatMap((row) => row.nativeSessionId ?? [])
+}
+
+/**
+ * Everything about the usage of executions, from their records. Many cost as
+ * many queries as one.
+ */
+async function computeUsages(
+  tenantId: string,
+  updates: ReadonlyMap<string, UsageReadUpdate>,
+  db: UsageDb
+) {
+  const executionIds = [...updates.keys()]
+  const where = { tenantId, executionId: { in: executionIds } }
+  const [executions, stored, existingRows] = await Promise.all([
+    db.execution.findMany({
+      where: { tenantId, id: { in: executionIds } },
+      select: { id: true, routeKey: true, runtimeConfiguration: true },
+    }),
+    db.usageObservation.findMany({ where }),
+    db.executionUsage.findMany({ where }),
+  ])
+  const observations = selectObservations(stored)
+  const books = await loadPriceBooks(observations, executions, db)
+  const existingOf = new Map(existingRows.map((row) => [row.executionId, row]))
+  const observationsOf = new Map<string, UsageRecordRow[]>(
+    executionIds.map((id) => [id, []])
   )
-  if (sessions.size === 0) return BigInt(own ?? 0)
-  const others = await db.usageObservation.aggregate({
-    where: {
-      tenantId,
-      nativeSessionId: { in: [...sessions] },
-      executionId: { not: executionId },
-    },
-    _sum: { inputTokens: true, outputTokens: true },
-  })
-  return (
-    BigInt(own ?? 0) +
-    BigInt(others._sum.inputTokens ?? 0) +
-    BigInt(others._sum.outputTokens ?? 0)
+  for (const row of observations) observationsOf.get(row.executionId)!.push(row)
+  const harnessTotalOf = new Map(
+    [...updates].map(([id, update]) => [
+      id,
+      update.harnessTotalTokens !== undefined
+        ? BigInt(update.harnessTotalTokens)
+        : (existingOf.get(id)?.harnessTotalTokens ?? null),
+    ])
+  )
+  const captured = await sessionTotalTokens(
+    db,
+    tenantId,
+    new Map(
+      [...observationsOf].filter(([id]) => harnessTotalOf.get(id) !== null)
+    )
+  )
+  const now = toDbUnixSeconds(nowUnixSeconds())
+
+  return new Map(
+    [...updates].map(([executionId, update]) => {
+      const records = observationsOf.get(executionId)!
+      const existing = existingOf.get(executionId)
+      const priced = records.map((record) => ({
+        record,
+        money: moneyOf(record, books),
+      }))
+      const lastReadAt =
+        update.read === 'finished'
+          ? now
+          : update.read === 'open'
+            ? null
+            : (existing?.lastReadAt ?? null)
+      const harnessTotalTokens = harnessTotalOf.get(executionId)!
+      const state = completenessOf({
+        records,
+        finalRead: lastReadAt !== null,
+        fileMissing:
+          update.fileMissing ??
+          existing?.incompleteReasons.includes('file-missing') ??
+          false,
+        harnessTotalTokens,
+        capturedTotalTokens: captured.get(executionId) ?? 0n,
+      })
+      const computed = {
+        priced,
+        rows: dailyRowsOf(priced),
+        lastReadAt,
+        harnessTotalTokens,
+        state,
+        existing,
+      }
+      return [executionId, computed]
+    })
   )
 }
 
@@ -122,65 +212,12 @@ export async function computeExecutionUsage(
   update: UsageReadUpdate = {},
   db: UsageDb = prisma
 ) {
-  const [execution, stored, existingUsage] = await Promise.all([
-    db.execution.findFirst({
-      where: { id: executionId, tenantId },
-      select: { id: true, routeKey: true, runtimeConfiguration: true },
-    }),
-    db.usageObservation.findMany({
-      where: { tenantId, executionId },
-    }),
-    db.executionUsage.findFirst({
-      where: { tenantId, executionId },
-      select: {
-        lastReadAt: true,
-        harnessTotalTokens: true,
-        incompleteReasons: true,
-      },
-    }),
-  ])
-  const observations = selectObservations(stored)
-  const books = await loadPriceBooks(
-    observations,
-    execution ? [execution] : [],
+  const computed = await computeUsages(
+    tenantId,
+    new Map([[executionId, update]]),
     db
   )
-  const priced = observations.map((record) => ({
-    record,
-    money: moneyOf(record, books),
-  }))
-
-  const lastReadAt =
-    update.read === 'finished'
-      ? toDbUnixSeconds(nowUnixSeconds())
-      : update.read === 'open'
-        ? null
-        : (existingUsage?.lastReadAt ?? null)
-  const harnessTotalTokens =
-    update.harnessTotalTokens !== undefined
-      ? BigInt(update.harnessTotalTokens)
-      : (existingUsage?.harnessTotalTokens ?? null)
-  const state = completenessOf({
-    records: observations,
-    finalRead: lastReadAt !== null,
-    fileMissing:
-      update.fileMissing ??
-      existingUsage?.incompleteReasons.includes('file-missing') ??
-      false,
-    harnessTotalTokens,
-    capturedTotalTokens:
-      harnessTotalTokens === null
-        ? 0n
-        : await sessionTotalTokens(db, tenantId, executionId, observations),
-  })
-
-  return {
-    priced,
-    rows: dailyRowsOf(priced),
-    lastReadAt,
-    harnessTotalTokens,
-    state,
-  }
+  return computed.get(executionId)!
 }
 
 type ComputedUsage = Awaited<ReturnType<typeof computeExecutionUsage>>
@@ -207,40 +244,49 @@ function executionUsageColumns({
 }
 
 /**
- * Rebuilds ExecutionUsage and its daily totals from
- * the records. The caller holds the lock of the execution.
+ * Rebuilds ExecutionUsage and the daily totals of executions from their
+ * records, in as many queries for many as for one. The caller holds their locks.
  */
+export async function recomputeExecutionUsages(
+  tenantId: string,
+  updates: ReadonlyMap<string, UsageReadUpdate>,
+  tx: Prisma.TransactionClient
+): Promise<void> {
+  if (updates.size === 0) return
+  const computed = await computeUsages(tenantId, updates, tx)
+  const timestamp = toDbUnixSeconds(nowUnixSeconds())
+  await replaceDailyRows(tx, {
+    tenantId,
+    rows: new Map([...computed].map(([id, usage]) => [id, usage.rows])),
+    updatedAt: timestamp,
+  })
+  await repository.replaceExecutionUsages(
+    tenantId,
+    [...computed].map(([executionId, usage]) => ({
+      ...(usage.existing ?? {
+        id: generateId('executionUsage'),
+        tenantId,
+        executionId,
+        createdAt: timestamp,
+      }),
+      ...executionUsageColumns(usage),
+      durationMs:
+        updates.get(executionId)!.durationMs ?? usage.existing?.durationMs,
+      metadata: usage.existing?.metadata ?? undefined,
+      updatedAt: timestamp,
+    })),
+    tx
+  )
+}
+
+/** The same for one execution. */
 export async function recomputeExecutionUsage(
   tenantId: string,
   executionId: string,
   update: UsageReadUpdate = {},
   tx: Prisma.TransactionClient
 ): Promise<void> {
-  const computed = await computeExecutionUsage(
-    tenantId,
-    executionId,
-    update,
-    tx
-  )
-  const timestamp = toDbUnixSeconds(nowUnixSeconds())
-  await replaceDailyRows(tx, {
-    tenantId,
-    executionId,
-    rows: computed.rows,
-    updatedAt: timestamp,
-  })
-  await repository.upsertExecutionUsage(
-    {
-      id: generateId('executionUsage'),
-      tenantId,
-      executionId,
-      ...executionUsageColumns(computed),
-      durationMs: update.durationMs,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    },
-    tx
-  )
+  await recomputeExecutionUsages(tenantId, new Map([[executionId, update]]), tx)
 }
 
 /** Close reads whose only possible change is clearing the running reason. */
