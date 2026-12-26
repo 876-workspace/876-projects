@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
+import { applyTaskTool } from '../../integration/hook-normalize.js'
 import type { TapAttributes } from '@876/projects/runtime/tap'
 
 import {
@@ -414,4 +415,51 @@ describe('claude-transcript parser', () => {
       commandCategory: 'running',
     })
   })
+})
+
+it('replays successful native task results once and keeps their original agent', () => {
+  const assistant = (id: string, name: string, input: unknown) =>
+    JSON.stringify({
+      sessionId: 'root',
+      type: 'assistant',
+      isSidechain: true,
+      agentId: 'child',
+      message: { content: [{ type: 'tool_use', id, name, input }] },
+    })
+  const result = (id: string, content: string) =>
+    JSON.stringify({
+      sessionId: 'root',
+      type: 'user',
+      message: { content: [{ type: 'tool_result', tool_use_id: id, content }] },
+    })
+  const lines = [
+    assistant('a', 'TaskCreate', { subject: 'First' }),
+    result('a', 'Task #41 created'),
+    result('a', 'Task #41 created'),
+    assistant('b', 'TaskCreate', { subject: 'Second' }),
+    result('b', 'Task #52 created'),
+    assistant('c', 'TaskUpdate', { taskId: '41', status: 'completed' }),
+    result('c', 'OK'),
+  ]
+  let tasks: NonNullable<ReturnType<typeof applyTaskTool>> = []
+  for (let pass = 0; pass < 2; pass++) {
+    const parser = createClaudeTranscriptParser({ cwd: '/repo' })
+    const events = lines
+      .flatMap((line) => parser.push(line).hooks)
+      .filter((event) => event.kind === 'tool')
+    expect(events).toHaveLength(3)
+    for (const event of events) {
+      expect(event.agentId).toBe('child')
+      tasks = applyTaskTool(
+        event.toolName,
+        event.toolInput,
+        event.toolResponse,
+        tasks
+      )!
+    }
+    expect(tasks).toEqual([
+      { id: '41', title: 'First', status: 'done' },
+      { id: '52', title: 'Second', status: 'pending' },
+    ])
+  }
 })

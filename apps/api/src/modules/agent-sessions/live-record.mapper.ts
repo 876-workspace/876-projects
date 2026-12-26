@@ -2,6 +2,7 @@
  * Row to live record, pure. The formats and limits are those of
  * `@876/projects/contracts`.
  */
+import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import {
   compareLiveAgents,
   compareLiveOrchestrators,
@@ -304,6 +305,13 @@ function signals(source: RecordSource) {
   }
 }
 
+function supportsNativeTodos(harness: string | null): boolean {
+  if (!harness) return false
+  return ['claude', 'codex', 'agy', 'cursor', 'opencode', 'gemini'].includes(
+    launchHarnessId(harness) ?? harness
+  )
+}
+
 /** The fields both kinds of record hold. */
 function shared(source: RecordSource) {
   const { session, launch, state, detail } = source
@@ -322,6 +330,12 @@ function shared(source: RecordSource) {
     : null
   const { health, activity, lastActiveAt } = signals(source)
   const tasks = session?.tasks ?? []
+  const harness = identity?.harness.value ?? null
+  const todoState: LiveAgent['todo_state'] = tasks.length
+    ? 'synced'
+    : supportsNativeTodos(harness)
+      ? 'none'
+      : 'unsupported'
   const current = tasks.find(
     (task) => taskStatus(task.status) === 'in_progress'
   )
@@ -337,7 +351,7 @@ function shared(source: RecordSource) {
     project: source.projectId,
     run: session?.runId ?? launch!.runId,
     user: source.owner,
-    harness: identity?.harness.value ?? null,
+    harness,
     model: identity?.model.value ?? null,
     effort: identity?.reasoningEffort.value ?? null,
     ...(detail
@@ -347,6 +361,7 @@ function shared(source: RecordSource) {
         }
       : {}),
     agent_counts: source.counts,
+    todo_state: todoState,
     todo_counts: {
       done: tasks.filter((task) => taskStatus(task.status) === 'done').length,
       total: tasks.length,
@@ -403,7 +418,7 @@ export function agentRecord(
             ...(source.detail
               ? {
                   detail: launch?.reasonDetail
-                    ? liveText(launch.reasonDetail, LIVE_TEXT.activity)
+                    ? liveText(launch.reasonDetail, LIVE_TEXT.queueDetail)
                     : null,
                 }
               : {}),

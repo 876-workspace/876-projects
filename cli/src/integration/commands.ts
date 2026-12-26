@@ -246,7 +246,7 @@ async function setup(args: string[], env: HostEnvironment, io: IntegrationIo) {
     )
     return 1
   }
-  const detected = await detectTargets(env)
+  const detected = await detectTargets(env, io.env)
   const wanted = flagAll(args, '--harness')
   for (const w of wanted)
     if (!SETUP_TARGETS.some((t) => t.id === w)) {
@@ -264,7 +264,11 @@ async function setup(args: string[], env: HostEnvironment, io: IntegrationIo) {
     return 0
   }
   let chosen = wanted.length
-    ? SETUP_TARGETS.filter((t) => wanted.includes(t.id))
+    ? SETUP_TARGETS.filter((t) => wanted.includes(t.id)).flatMap((target) => {
+        if (target.id !== 'claude-code') return [target]
+        const accounts = detected.filter((d) => d.target.id === target.id)
+        return accounts.length ? accounts.map((d) => d.target) : [target]
+      })
     : detected.map((d) => d.target)
   if (!wanted.length && !yes) {
     if (!io.stdinIsTTY) {

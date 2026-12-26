@@ -130,6 +130,16 @@ describe('liveState', () => {
 })
 
 describe('live records', () => {
+  it.each([
+    ['claude-code', 'none'],
+    ['codex', 'none'],
+    ['custom', 'unsupported'],
+  ])('reports missing lists for %s', (harnessKey, expected) => {
+    expect(
+      orchestratorRecord(source({ session: session({ harnessKey }) }))
+        .todo_state
+    ).toBe(expected)
+  })
   it('shows a running agent whose process exited as stalled', () => {
     const exited = session()
     exited.binding!.runtimeStatus = 'exited'
@@ -208,6 +218,7 @@ describe('live records', () => {
       updatedAt: NOW,
     })
 
+    expect(agent.todo_state).toBe('synced')
     expect(orchestrator.issues).toHaveLength(5)
     expect(orchestrator.title).toHaveLength(LIVE_TEXT.title)
     expect(todo.title).toHaveLength(LIVE_TEXT.todoTitle)

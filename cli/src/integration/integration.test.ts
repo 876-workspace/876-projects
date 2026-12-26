@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
+import { writeAccountsConfig } from '../daemon/accounts.js'
 import type { HostEnvironment } from '../env.js'
 import {
   credentialsPath,
@@ -45,10 +46,16 @@ import { transcriptModel } from './hook-identity.js'
 import { readState, writeState } from '@876/projects/agent-session-state'
 import {
   detectTargets,
+  hasHooks,
   mcpLaunch,
   setupTarget,
   SETUP_TARGETS,
 } from './setup.js'
+
+vi.mock('@876/projects/agent-lineage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@876/projects/agent-lineage')>()),
+  findHarnessPid: async () => null,
+}))
 
 const home = () => mkdtempSync(join(tmpdir(), 'eight76-'))
 const envFor = (homeDir: string): HostEnvironment => ({
@@ -1127,6 +1134,62 @@ describe('setup', () => {
     expect(existsSync(join(h, '.gemini', 'config', 'hooks.json'))).toBe(false)
   })
 
+  it('repairs all registered Claude settings and the active override', async () => {
+    const h = home()
+    const instances = Object.fromEntries(
+      ['a', 'b', 'c', 'd', 'e'].map((id) => [
+        id,
+        {
+          id,
+          accountKey: id,
+          harness: 'claude',
+          configDir: join(h, id),
+        },
+      ])
+    )
+    await writeAccountsConfig(h, { accounts: {}, instances })
+    const env = envFor(h)
+    const targets = (
+      await detectTargets(env, { CLAUDE_CONFIG_DIR: join(h, 'a') })
+    ).filter(({ target }) => target.id === 'claude-code')
+    expect(targets).toHaveLength(5)
+    const doctor = () =>
+      runDoctor(env, vi.fn(), undefined, null, {
+        env: { CLAUDE_CONFIG_DIR: join(h, 'a') },
+      })
+    const before = await doctor()
+    expect(before).toContainEqual(
+      expect.objectContaining({ name: 'e hooks', ok: false })
+    )
+    expect(before).toContainEqual(
+      expect.objectContaining({
+        name: 'e CLAUDE_CODE_ENABLE_TODO_TOOLS',
+        ok: false,
+      })
+    )
+    for (const { target } of targets) {
+      const path = target.hooksFile!(h)
+      await setupTarget(target, env, { cli, launch })
+      expect(hasHooks('claude-code', read(path, 'utf8'))).toBe(true)
+      expect(
+        JSON.parse(read(path, 'utf8')).env.CLAUDE_CODE_ENABLE_TODO_TOOLS
+      ).toBe('1')
+      expect((await setupTarget(target, env, { cli, launch })).hooks).toBe(
+        'unchanged'
+      )
+    }
+    const after = await doctor()
+    expect(after).toContainEqual(
+      expect.objectContaining({ name: 'e hooks', ok: true })
+    )
+    expect(after).toContainEqual(
+      expect.objectContaining({
+        name: 'e CLAUDE_CODE_ENABLE_TODO_TOOLS',
+        ok: true,
+      })
+    )
+  })
+
   it('detects only harnesses present in HOME', async () => {
     const h = home()
     mkdirSync(join(h, '.claude'))
@@ -1143,6 +1206,7 @@ describe('setup', () => {
       settings,
       JSON.stringify({
         theme: 'dark',
+        env: { OTHER: 'kept' },
         hooks: {
           PostToolUse: [
             {
@@ -1164,6 +1228,10 @@ describe('setup', () => {
     const snapshot = read(settings, 'utf8')
     const parsed = JSON.parse(snapshot)
     expect(parsed.theme).toBe('dark')
+    expect(parsed.env).toEqual({
+      OTHER: 'kept',
+      CLAUDE_CODE_ENABLE_TODO_TOOLS: '1',
+    })
     expect(parsed.hooks.PostToolUse).toHaveLength(4)
     expect(parsed.hooks.SubagentStart).toBeDefined()
     expect(
