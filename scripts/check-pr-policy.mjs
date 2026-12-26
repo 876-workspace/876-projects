@@ -2,6 +2,22 @@ import { readFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
+const ISSUE_KEY = /\b[A-Z][A-Z0-9]{1,15}-\d+\b/
+const TITLE_KEY_ERROR = 'Put Issue keys in the PR body, not the title.'
+const ISSUE_REFERENCE_ERROR =
+  'PR body requires an "Issues:" line with 876 Projects keys, or "Issues: none" with a reason.'
+
+/** `Issues: CRM-308, CRM-309`, or `Issues: none, <reason>`. */
+function hasIssueReference(body) {
+  const line = body
+    .split('\n')
+    .map((entry) => entry.replace(/[*_`]/g, '').trim())
+    .find((entry) => /^issues?:/i.test(entry))
+  if (!line) return false
+  const value = line.replace(/^issues?:/i, '').trim()
+  return ISSUE_KEY.test(value) || /^none\b\W*\w/i.test(value)
+}
+
 export function checkPrPolicy(pr, files) {
   const errors = []
   const warnings = []
@@ -9,12 +25,8 @@ export function checkPrPolicy(pr, files) {
     /^(feat|fix|docs|style|refactor|perf|test|chore|revert|build|ci)\([a-z0-9-]+\)!?: .+$/
   if (!conventional.test(pr.title))
     errors.push('PR title must use Conventional Commit format.')
-  if (
-    /\b[A-Z][A-Z0-9]{1,15}-\d+\b/.test(
-      `${pr.title}\n${pr.body}\n${pr.head.ref}`
-    )
-  )
-    errors.push('Keep internal Projects identifiers out of PR metadata.')
+  if (ISSUE_KEY.test(pr.title)) errors.push(TITLE_KEY_ERROR)
+  if (!hasIssueReference(pr.body ?? '')) errors.push(ISSUE_REFERENCE_ERROR)
   for (const heading of ['Summary', 'Verification']) {
     if (
       !(pr.body ?? '')
@@ -48,9 +60,8 @@ export function checkPrPolicy(pr, files) {
     bodyComplete: !errors.some((error) =>
       error.startsWith('PR body requires:')
     ),
-    internalIdsAbsent: !errors.includes(
-      'Keep internal Projects identifiers out of PR metadata.'
-    ),
+    titleKeyAbsent: !errors.includes(TITLE_KEY_ERROR),
+    issueReferenced: !errors.includes(ISSUE_REFERENCE_ERROR),
     baseValid: !errors.some((error) => error.startsWith('This appears')),
     lockfileNoiseSuspected: warnings.length > 0,
     base: pr.base.ref,

@@ -59,8 +59,10 @@ The research, with links and licences, is in [How coding tools report token usag
 | 10 | Usage panels | PROJ-1327 | briefs/10-usage-panels.md |
 | 11 | Usage history | PROJ-1328 | briefs/11-usage-history.md |
 | 12 | Usage and cost guide | PROJ-1329 | briefs/12-usage-and-cost-guide.md |
+| 13 | Usage corrections before the release | PROJ-1404, PROJ-1405, PROJ-1406 | briefs/13-release-corrections.md |
+| 14 | Plan reads in usage and remaining corrections | PROJ-1326, PROJ-1405, PROJ-1406 | briefs/14-plan-reads-and-remaining-corrections.md |
 
-Phase 3 needs Phase 2. Phases 4 and 5 need Phase 3. Phase 6 needs Phases 1 and 2. Phase 7 needs Phases 3 and 6. Phase 8 needs Phase 6. Phase 9 needs Phase 8. Phase 10 needs Phase 9. Phase 11 needs Phases 9 and 10. Phase 12 comes after the release.
+Phase 3 needs Phase 2. Phases 4 and 5 need Phase 3. Phase 6 needs Phases 1 and 2. Phase 7 needs Phases 3 and 6. Phase 8 needs Phase 6. Phase 9 needs Phase 8. Phase 10 needs Phase 9. Phase 11 needs Phases 9 and 10. Phase 12 comes after the release. Phase 13 needs Phases 1 to 11 and comes before the release. Phase 14 needs Phase 13 and also comes before the release.
 
 Claude Duet writes Phases 1 to 11 in the cloud, from this folder. The orchestrator reviews, merges, releases, runs the machine steps in the runbook, and writes Phase 12.
 

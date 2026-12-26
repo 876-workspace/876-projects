@@ -4,22 +4,39 @@ import { checkPrPolicy } from './check-pr-policy.mjs'
 
 const pr = {
   title: 'feat(projects): derive runtime presence',
-  body: '## Summary\nTracks runtime presence.\n\n## Verification\n| Check | Result |\n| ----- | ------ |\n| Unit tests | Pass |',
-  head: { ref: 'feature/runtime' },
+  body: '## Summary\nTracks runtime presence.\n\nIssues: PROJ-123\n\n## Verification\n| Check | Result |\n| ----- | ------ |\n| Unit tests | Pass |',
+  head: { ref: 'feature/PROJ-123-runtime' },
   base: { ref: 'main' },
   additions: 20,
   deletions: 2,
   labels: [],
 }
 
-test('accepts standard metadata without a GitHub issue', () => {
+test('accepts standard metadata with an Issue key in the body and branch', () => {
   assert.equal(checkPrPolicy(pr, []).valid, true)
 })
 
-test('rejects nonconventional titles, internal IDs and missing body sections', () => {
+test('rejects nonconventional titles, Issue keys in titles and missing body sections', () => {
   const result = checkPrPolicy({ ...pr, title: 'Fix ABC-123', body: '' }, [])
   assert.equal(result.valid, false)
-  assert.equal(result.errors.length, 4)
+  assert.equal(result.errors.length, 5)
+})
+
+test('requires an Issue reference or a reason for having none', () => {
+  const withLine = (line) =>
+    checkPrPolicy(
+      { ...pr, body: `## Summary\nText\n\n${line}\n## Verification\nTests` },
+      []
+    )
+  for (const line of [
+    'Issues: CRM-308',
+    '**Issues:** CRM-308, INV-680',
+    'Issue: `CRM-308`',
+    'Issues: none, typo fix',
+  ])
+    assert.equal(withLine(line).valid, true, line)
+  for (const line of ['', 'Issues:', 'Issues: none', 'See CRM-308'])
+    assert.equal(withLine(line).issueReferenced, false, line)
 })
 
 test('requires reviewed integration delivery for multiple large domains', () => {
