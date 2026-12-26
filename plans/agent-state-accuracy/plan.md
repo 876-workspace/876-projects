@@ -1,0 +1,38 @@
+---
+title: Accurate agent state across the live view and the fleet board
+---
+
+Base: `main` at `e191579df` (2026-12-26).
+Integration branch: `feature/agent-state-accuracy`
+Goal: `agent-and-fleet-defect-repairs`. Plan Issue: PROJ-1442
+
+## Summary
+
+The live view, the fleet board, the command line and MCP read the same records, but some of those records are wrong. Finished work is recorded as failed, ended processes and old claims stay, and a plan with ten merged phases shows one. This plan repairs the records where they are written, so every reader is right without a change of its own. The queue and messages plan reads the same records, so this comes first.
+
+## Decisions
+
+- [Separate facts about an agent](decisions/D01-separate-facts-about-an-agent.md)
+
+## Phases
+
+| Phase | Name | Issue | Needs | Brief |
+| --- | --- | --- | --- | --- |
+| 1 | Plan phases and their Issues | PROJ-1438, PROJ-1437 | none | briefs/01-plan-phases-and-their-issues.md |
+| 2 | Worker outcome, launches and claims | PROJ-1416, PROJ-1442, PROJ-1440 | none | briefs/02-worker-outcome-launches-and-claims.md |
+| 3 | Current activity and observed processes | PROJ-1083, PROJ-1439 | none | briefs/03-current-activity-and-observed-processes.md |
+| 4 | Own milestones and shorter My Work reads | PROJ-1441, PROJ-1443 | none | briefs/04-own-milestones-and-my-work-reads.md |
+
+The four phases change different files and run at the same time.
+
+## Risks
+
+- Phases 2 and 3 change what ends a session or a claim. A mistake there ends live work, so each Brief lists the cases that must stay open.
+- Existing wrong records stay until something repairs them. Phases 1 and 2 repair them through the paths that already run, not with a script.
+
+## Verification
+
+1. Changed tests and the typecheck of each changed package pass.
+2. After the release: `eight76 live` lists no finished session, `eight76 fleet board` lists no process missing from `/proc` and no claim of a dead session.
+3. A new worker shows its tool, files and tokens while it runs (PROJ-1436), the Issue of its phase, and only its own milestones.
+4. My Work answers in 0.5 seconds or less on live data.
