@@ -164,7 +164,7 @@ describe('GitHub Overview logic', () => {
     ])
     mocks.createRule.mockResolvedValue({ data: {}, error: null })
 
-    const res = await applySuggestedRules('acme')
+    const res = await applySuggestedRules('acme', null)
     expect(res.error).toBeNull()
     expect(res.data).toEqual({ created: 2, existing: 1 })
     expect(mocks.createRule).toHaveBeenCalledTimes(2)

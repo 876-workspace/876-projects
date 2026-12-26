@@ -141,7 +141,11 @@ export async function createRule(req: Request, res: Response) {
         return sendProjectsResult(res, { data: null, error: shared.error })
     }
   }
-  const result = await service.createRule(params.organizationId, body)
+  const result = await service.createRule(
+    params.organizationId,
+    body,
+    getSessionUserId(res)
+  )
   return sendProjectsResult(res, result, 201)
 }
 
@@ -173,7 +177,8 @@ export async function updateRule(req: Request, res: Response) {
   const result = await service.updateRule(
     params.organizationId,
     params.id,
-    body
+    body,
+    getSessionUserId(res)
   )
   return sendProjectsResult(res, result)
 }

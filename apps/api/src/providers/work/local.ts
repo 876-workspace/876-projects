@@ -4,7 +4,7 @@ import {
   workCalendarSchema, workReminderSchema, workEventParticipantSchema, workRecurrenceRuleSchema, workEventResourceSchema,
   type WorkRecurrenceDraft,
 } from '@876/projects/shared/work/index'
-import type { WorkProvider } from './types.js'
+import type { WorkProvider, WorkRecordCaller } from './types.js'
 import { localWorkRepository as repository, type LocalWorkKind } from './local.repository.js'
 import { localSuccess as ok, localFailure as fail } from '../local-result.js'
 import { getError } from '../../http/errors.js'
@@ -65,7 +65,7 @@ function recurrence<T extends { id: string; recurrenceRuleId: string | null; cre
       if (current.error) return current
       return current.data.recurrenceRuleId ? read(org, 'recurrence_rule', current.data.recurrenceRuleId, workRecurrenceRuleSchema) : ok(null)
     },
-    async set(org: string, id: string, input: WorkRecurrenceDraft) {
+    async set(org: string, id: string, input: WorkRecurrenceDraft, setBy?: string) {
       const current = await read(org, kind, id, schema)
       if (current.error) return current
       const rule = workRecurrenceRuleSchema.parse({ object: 'recurrence_rule', id: current.data.recurrenceRuleId ?? generateId('localWorkRecurrenceRule'),
@@ -78,7 +78,7 @@ function recurrence<T extends { id: string; recurrenceRuleId: string | null; cre
           ...(input.count ? [`COUNT=${input.count}`] : []),
           ...(input.untilAt ? [`UNTIL=${new Date(input.untilAt * 1000).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`] : []),
           ...(input.weekStart ? [`WKST=${input.weekStart}`] : []),
-        ].join(';'), createdBy: current.data.createdBy, createdAt: now(), updatedAt: now() })
+        ].join(';'), createdBy: setBy ?? current.data.createdBy, createdAt: now(), updatedAt: now() })
       await save(org, 'recurrence_rule', rule)
       await update(org, kind, id, { recurrenceRuleId: rule.id }, schema)
       return ok(rule)
@@ -87,39 +87,78 @@ function recurrence<T extends { id: string; recurrenceRuleId: string | null; cre
   }
 }
 
+/** Like Work, an event answers only to the record it belongs to. */
+async function readEvent(org: string, id: string, caller: WorkRecordCaller) {
+  const result = await read(org, 'event', id, workEventResourceSchema)
+  if (result.error) return result
+  const { context } = result.data
+  return context?.service === caller.context.service && context.resource === caller.context.resource && context.id === caller.context.id
+    ? result : fail('work/event-not-found')
+}
+async function primaryCalendar(org: string, userId: string) {
+  return (await repository.list(org, 'calendar')).map((row) => workCalendarSchema.parse(row.data))
+    .find((calendar) => calendar.isPrimary && calendar.ownerUserId === userId)
+}
+const eventRules = recurrence('event', workEventResourceSchema)
+
 const client: Client = {
   calendars: {
-    list: (org, filter) => list(org, 'calendar', workCalendarSchema, filter),
-    async create(org, input) {
+    async ensurePrimary(org, { userId, timeZone }) {
+      const existing = await primaryCalendar(org, userId)
+      if (existing) return ok(existing)
       const id = generateId('localWorkCalendar')
-      return save(org, 'calendar', workCalendarSchema.parse({ object: 'calendar', id, uid: id, organizationId: org,
-        ownerUserId: null, description: null, visibility: 'ORGANIZATION', isPrimary: false, ...input, createdAt: now(), updatedAt: now() }))
+      await save(org, 'calendar', workCalendarSchema.parse({ object: 'calendar', id, uid: id, organizationId: org,
+        ownerUserId: userId, name: 'Calendar', description: null, timeZone, visibility: 'PRIVATE', isPrimary: true,
+        createdBy: userId, createdAt: now(), updatedAt: now() }))
+      // Concurrent first creates all answer with the same, earliest calendar.
+      return ok((await primaryCalendar(org, userId))!)
     },
   },
   events: {
-    async list(org, filter) {
-      const result = await list(org, 'event', workEventResourceSchema, filter)
+    async list(org, filter, caller) {
+      const result = await list(org, 'event', workEventResourceSchema, { ...filter, context: caller.context })
       return ok({ ...result.data, data: await Promise.all(result.data.data.map(hydrateEvent)) })
     },
-    async retrieve(org, id) {
-      const result = await read(org, 'event', id, workEventResourceSchema)
+    async retrieve(org, id, caller) {
+      const result = await readEvent(org, id, caller)
       return result.error ? result : ok(await hydrateEvent(result.data))
     },
-    async create(org, input) {
-      if (!await repository.get(org, 'calendar', input.calendarId)) return fail('work/calendar-not-found')
+    async create(org, input, caller) {
+      const calendar = await read(org, 'calendar', input.calendarId, workCalendarSchema)
+      if (calendar.error || (calendar.data.visibility === 'PRIVATE' && calendar.data.ownerUserId !== input.createdBy))
+        return fail('work/calendar-not-found')
       const id = generateId('localWorkEvent')
       return save(org, 'event', workEventResourceSchema.parse({ object: 'event', id, uid: id, organizationId: org,
-        context: null, description: null, location: null, meetingUrl: null, status: 'CONFIRMED', busyStatus: 'BUSY',
+        description: null, location: null, meetingUrl: null, status: 'CONFIRMED', busyStatus: 'BUSY',
         startAt: null, endAt: null, startDate: null, endDate: null, timeZone: null,
-        recurrenceRuleId: null, recurrenceId: null, participants: [], ...input, createdAt: now(), updatedAt: now() }))
+        recurrenceRuleId: null, recurrenceId: null, participants: [], ...input, context: caller.context,
+        createdAt: now(), updatedAt: now() }))
     },
-    async update(org, id, input) {
+    async update(org, id, input, caller) {
+      const current = await readEvent(org, id, caller)
+      if (current.error) return current
       if (input.calendarId && !await repository.get(org, 'calendar', input.calendarId)) return fail('work/calendar-not-found')
       const result = await update(org, 'event', id, input, workEventResourceSchema)
       return result.error ? result : ok(await hydrateEvent(result.data))
     },
-    delete: (org, id) => remove(org, 'event', id),
-    recurrence: recurrence('event', workEventResourceSchema),
+    async delete(org, id, _deletedBy, caller) {
+      const current = await readEvent(org, id, caller)
+      return current.error ? current : remove(org, 'event', id)
+    },
+    recurrence: {
+      async retrieve(org, id, caller) {
+        const current = await readEvent(org, id, caller)
+        return current.error ? current : eventRules.retrieve(org, id)
+      },
+      async set(org, id, input, caller) {
+        const current = await readEvent(org, id, caller)
+        return current.error ? current : eventRules.set(org, id, input, caller.actingUserId)
+      },
+      async clear(org, id, caller) {
+        const current = await readEvent(org, id, caller)
+        return current.error ? current : eventRules.clear(org, id)
+      },
+    },
   },
   reminders: {
     list: (org, filter) => list(org, 'reminder', workReminderSchema, filter),
@@ -132,30 +171,35 @@ const client: Client = {
     recurrence: recurrence('reminder', workReminderSchema),
   },
   eventParticipants: {
-    async create(org, eventId, input) {
-      if (!await repository.get(org, 'event', eventId)) return fail('work/event-not-found')
+    async create(org, eventId, input, caller) {
+      const event = await readEvent(org, eventId, caller)
+      if (event.error) return event
       return save(org, 'event_participant', workEventParticipantSchema.parse({ object: 'event_participant', id: generateId('localWorkEventParticipant'), eventId,
         participantId: null, email: null, name: null, role: 'REQUIRED', status: 'NEEDS_ACTION', delegatedTo: null,
         delegatedFrom: null, respondedAt: null, ...input, createdAt: now(), updatedAt: now() }), eventId)
     },
-    update: (org, eventId, id, input) => update(org, 'event_participant', id, input, workEventParticipantSchema, eventId),
-    delete: (org, eventId, id) => remove(org, 'event_participant', id, eventId),
+    async update(org, eventId, id, input, caller) {
+      const event = await readEvent(org, eventId, caller)
+      return event.error ? event : update(org, 'event_participant', id, input, workEventParticipantSchema, eventId)
+    },
+    async delete(org, eventId, id, caller) {
+      const event = await readEvent(org, eventId, caller)
+      return event.error ? event : remove(org, 'event_participant', id, eventId)
+    },
   },
 }
 
 export const workLocal: WorkProvider = {
   workClient: () => client,
-  async resolveProjectsCalendarId(org, createdBy) {
-    // Deterministic ID and upsert make concurrent first creates converge.
-    const id = `local-calendar-${org}`
-    if (!await repository.get(org, 'calendar', id)) await save(org, 'calendar', workCalendarSchema.parse({
-      object: 'calendar', id, uid: id, organizationId: org, ownerUserId: null, name: 'Projects', description: null,
-      timeZone: 'UTC', visibility: 'ORGANIZATION', isPrimary: false, createdBy, createdAt: now(), updatedAt: now(),
-    }))
-    return id
+  async ensurePrimaryCalendarId(org, userId) {
+    const calendar = await client.calendars.ensurePrimary(org, { userId, timeZone: 'UTC' })
+    return calendar.error ? workLocal.workErrorToProjects(calendar.error) : calendar.data.id
   },
   workErrorToProjects(error) {
     switch (error?.code) {
+      case 'work/caller-required':
+      case 'work/calendar-forbidden': return getError('projects/forbidden')
+      case 'work/calendar-not-found': return getError('projects/event-not-found')
       case 'work/event-not-found': return getError('projects/event-not-found')
       case 'work/reminder-not-found': return getError('projects/reminder-not-found')
       case 'work/event-participant-not-found': return getError('projects/attendee-not-found')

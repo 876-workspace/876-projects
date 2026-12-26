@@ -1,5 +1,7 @@
 import type {
+  WorkActingCaller,
   WorkEventResource,
+  WorkRecordCaller,
   WorkRecurrenceDraft,
   WorkRecurrenceRule,
   WorkReminder,
@@ -20,9 +22,9 @@ const projectsGoalWorkContext = (
 const projectsProjectWorkContext = (
   ...args: Parameters<typeof providers.work.projectsProjectWorkContext>
 ) => providers.work.projectsProjectWorkContext(...args)
-const resolveProjectsCalendarId = (
-  ...args: Parameters<typeof providers.work.resolveProjectsCalendarId>
-) => providers.work.resolveProjectsCalendarId(...args)
+const ensurePrimaryCalendarId = (
+  ...args: Parameters<typeof providers.work.ensurePrimaryCalendarId>
+) => providers.work.ensurePrimaryCalendarId(...args)
 const workClient = (...args: Parameters<typeof providers.work.workClient>) =>
   providers.work.workClient(...args)
 const workErrorToProjects = (
@@ -95,6 +97,19 @@ export type ServiceResult<T> =
 type TenantResolution =
   | { tenant: { id: string }; error: null }
   | { tenant: null; error: ProjectsError }
+
+/** Work answers an event call only for the record the event belongs to. */
+function eventRecord(projectId: string): WorkRecordCaller {
+  return { context: projectsProjectWorkContext(projectId) }
+}
+
+/** A change also names the signed-in person who makes it. */
+function eventChange(
+  projectId: string,
+  actingUserId: string
+): WorkActingCaller {
+  return { ...eventRecord(projectId), actingUserId }
+}
 
 async function resolveTenant(
   organizationId: string
@@ -256,11 +271,13 @@ async function retrieveWorkRule(
 
 async function retrieveWorkEventRule(
   organizationId: string,
-  eventId: string
+  eventId: string,
+  projectId: string
 ): Promise<WorkRuleResult> {
   const result = await workClient().events.recurrence.retrieve(
     organizationId,
-    eventId
+    eventId,
+    eventRecord(projectId)
   )
   if (result.error)
     return { rule: null, error: workErrorToProjects(result.error) }
@@ -284,7 +301,11 @@ async function serializeProjectWorkEvent(
   event: WorkEventResource,
   link: ProjectEventLinkRow
 ): Promise<ServiceResult<SerializedEvent>> {
-  const rule = await retrieveWorkEventRule(organizationId, event.id)
+  const rule = await retrieveWorkEventRule(
+    organizationId,
+    event.id,
+    link.projectId
+  )
   if (rule.error) return { data: null, error: rule.error }
   return { data: serializeWorkEvent(event, link, rule.rule), error: null }
 }
@@ -304,7 +325,11 @@ async function findProjectWorkEvent(
       link: null,
       error: getError('projects/event-not-found'),
     }
-  const result = await workClient().events.retrieve(organizationId, eventId)
+  const result = await workClient().events.retrieve(
+    organizationId,
+    eventId,
+    eventRecord(link.projectId)
+  )
   if (result.error)
     return { event: null, link: null, error: workErrorToProjects(result.error) }
   if (!belongsToProjectEvent(result.data, link))
@@ -351,38 +376,68 @@ const PROJECTS_ATTENDEE_TO_WORK = {
   tentative: 'TENTATIVE',
 } as const
 
+/** How many projects' events are read from Work at the same time. */
+const PROJECT_READS_AT_ONCE = 5
+
+/** Every event tied to one project's record, across Work's pages. */
+async function listWorkEventsOfProject(
+  organizationId: string,
+  projectId: string
+): Promise<ServiceResult<WorkEventResource[]>> {
+  const events: WorkEventResource[] = []
+  let startingAfter: string | undefined
+  for (let page = 0; page < 20; page += 1) {
+    const result = await workClient().events.list(
+      organizationId,
+      { limit: 100, ...(startingAfter ? { startingAfter } : {}) },
+      eventRecord(projectId)
+    )
+    if (result.error)
+      return { data: null, error: workErrorToProjects(result.error) }
+    events.push(...result.data.data)
+    if (!result.data.has_more) return { data: events, error: null }
+    const last = result.data.data.at(-1)
+    if (!last) break
+    startingAfter = last.id
+  }
+  return { data: null, error: getError('projects/internal-error') }
+}
+
+/**
+ * `readableProjectIds` is `null` when the caller may read every project.
+ * Projects the caller may not read are never asked of Work.
+ */
 export async function listEvents(
   organizationId: string,
-  query: ListEventsQuery
+  query: ListEventsQuery,
+  readableProjectIds: ReadonlySet<string> | null
 ): Promise<ServiceResult<SerializedEvent[]>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
     return { data: null, error: resolved.error }
-  const links = await repository.listEventLinks(
-    resolved.tenant.id,
-    query.projectId
+  const links = (
+    await repository.listEventLinks(resolved.tenant.id, query.projectId)
+  ).filter(
+    (link) => !readableProjectIds || readableProjectIds.has(link.projectId)
   )
   const linksByEventId = new Map(links.map((link) => [link.eventId, link]))
+  const projectIds = [...new Set(links.map((link) => link.projectId))]
   const events: WorkEventResource[] = []
-  let startingAfter: string | undefined
-  for (let page = 0; page < 20; page += 1) {
-    const result = await workClient().events.list(organizationId, {
-      ...(query.projectId
-        ? { context: projectsProjectWorkContext(query.projectId) }
-        : {}),
-      limit: 100,
-      ...(startingAfter ? { startingAfter } : {}),
-    })
-    if (result.error)
-      return { data: null, error: workErrorToProjects(result.error) }
-    events.push(...result.data.data)
-    if (!result.data.has_more) break
-    const last = result.data.data.at(-1)
-    if (!last) return { data: null, error: getError('projects/internal-error') }
-    startingAfter = last.id
+  for (
+    let start = 0;
+    start < projectIds.length;
+    start += PROJECT_READS_AT_ONCE
+  ) {
+    const pages = await Promise.all(
+      projectIds
+        .slice(start, start + PROJECT_READS_AT_ONCE)
+        .map((projectId) => listWorkEventsOfProject(organizationId, projectId))
+    )
+    for (const page of pages) {
+      if (page.error) return { data: null, error: page.error }
+      events.push(...page.data)
+    }
   }
-  if (startingAfter && events.length >= 2000)
-    return { data: null, error: getError('projects/internal-error') }
 
   const data: SerializedEvent[] = []
   for (const event of events) {
@@ -403,8 +458,10 @@ export async function listEvents(
 
 export async function createEvent(
   organizationId: string,
-  body: CreateEventBody
+  body: CreateEventBody,
+  personId: string | null
 ): Promise<ServiceResult<SerializedEvent>> {
+  if (!personId) return { data: null, error: getError('projects/forbidden') }
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
     return { data: null, error: resolved.error }
@@ -414,19 +471,21 @@ export async function createEvent(
   )
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
-  const createdBy = body.createdBy ?? 'system'
-  const calendarId = await resolveProjectsCalendarId(organizationId, createdBy)
+  const calendarId = await ensurePrimaryCalendarId(organizationId, personId)
   if (typeof calendarId !== 'string') return { data: null, error: calendarId }
-  const created = await workClient().events.create(organizationId, {
-    calendarId,
-    context: projectsProjectWorkContext(project.id),
-    title: body.title,
-    description: body.description ?? null,
-    location: body.location ?? null,
-    meetingUrl: body.meetingUrl ?? null,
-    createdBy,
-    ...workEventTiming(body),
-  })
+  const created = await workClient().events.create(
+    organizationId,
+    {
+      calendarId,
+      title: body.title,
+      description: body.description ?? null,
+      location: body.location ?? null,
+      meetingUrl: body.meetingUrl ?? null,
+      createdBy: personId,
+      ...workEventTiming(body),
+    },
+    eventRecord(project.id)
+  )
   if (created.error)
     return { data: null, error: workErrorToProjects(created.error) }
   const now = toDbUnixSeconds(nowUnixSeconds())
@@ -445,7 +504,8 @@ export async function createEvent(
     const set = await workClient().events.recurrence.set(
       organizationId,
       created.data.id,
-      toWorkRecurrenceDraft(body.recurrence)
+      toWorkRecurrenceDraft(body.recurrence),
+      eventChange(project.id, personId)
     )
     if (set.error) return { data: null, error: workErrorToProjects(set.error) }
     rule = set.data
@@ -472,8 +532,10 @@ export async function retrieveEvent(
 export async function updateEvent(
   organizationId: string,
   eventId: string,
-  body: UpdateEventBody
+  body: UpdateEventBody,
+  personId: string | null
 ): Promise<ServiceResult<SerializedEvent>> {
+  if (!personId) return { data: null, error: getError('projects/forbidden') }
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
     return { data: null, error: resolved.error }
@@ -510,7 +572,8 @@ export async function updateEvent(
     const result = await workClient().events.update(
       organizationId,
       eventId,
-      eventPatch
+      eventPatch,
+      eventChange(found.link.projectId, personId)
     )
     if (result.error)
       return { data: null, error: workErrorToProjects(result.error) }
@@ -531,23 +594,33 @@ export async function updateEvent(
   if (body.recurrence === null) {
     const cleared = await workClient().events.recurrence.clear(
       organizationId,
-      eventId
+      eventId,
+      eventChange(found.link.projectId, personId)
     )
     if (cleared.error)
       return { data: null, error: workErrorToProjects(cleared.error) }
     updated = cleared.data
   } else if (body.recurrence !== undefined) {
-    const previous = await retrieveWorkEventRule(organizationId, eventId)
+    const previous = await retrieveWorkEventRule(
+      organizationId,
+      eventId,
+      found.link.projectId
+    )
     if (previous.error) return { data: null, error: previous.error }
     const set = await workClient().events.recurrence.set(
       organizationId,
       eventId,
-      toWorkRecurrenceDraft(body.recurrence, previous.rule)
+      toWorkRecurrenceDraft(body.recurrence, previous.rule),
+      eventChange(found.link.projectId, personId)
     )
     if (set.error) return { data: null, error: workErrorToProjects(set.error) }
     rule = set.data
   } else {
-    const currentRule = await retrieveWorkEventRule(organizationId, eventId)
+    const currentRule = await retrieveWorkEventRule(
+      organizationId,
+      eventId,
+      found.link.projectId
+    )
     if (currentRule.error) return { data: null, error: currentRule.error }
     rule = currentRule.rule
   }
@@ -556,10 +629,12 @@ export async function updateEvent(
 
 export async function removeEvent(
   organizationId: string,
-  eventId: string
+  eventId: string,
+  personId: string | null
 ): Promise<
   ServiceResult<{ object: 'projects.event'; id: string; deleted: true }>
 > {
+  if (!personId) return { data: null, error: getError('projects/forbidden') }
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
     return { data: null, error: resolved.error }
@@ -572,7 +647,8 @@ export async function removeEvent(
   const deleted = await workClient().events.delete(
     organizationId,
     eventId,
-    found.event.createdBy
+    personId,
+    eventRecord(found.link.projectId)
   )
   if (deleted.error)
     return { data: null, error: workErrorToProjects(deleted.error) }
@@ -586,8 +662,10 @@ export async function removeEvent(
 export async function addAttendee(
   organizationId: string,
   eventId: string,
-  body: AddAttendeeBody
+  body: AddAttendeeBody,
+  personId: string | null
 ): Promise<ServiceResult<SerializedAttendee>> {
+  if (!personId) return { data: null, error: getError('projects/forbidden') }
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
     return { data: null, error: resolved.error }
@@ -610,7 +688,8 @@ export async function addAttendee(
       kind: 'USER',
       participantId: body.userId,
       status: PROJECTS_ATTENDEE_TO_WORK[body.response ?? 'invited'],
-    }
+    },
+    eventChange(found.link.projectId, personId)
   )
   if (created.error)
     return { data: null, error: workErrorToProjects(created.error) }
@@ -624,8 +703,10 @@ export async function respondAttendee(
   organizationId: string,
   eventId: string,
   userId: string,
-  body: RespondAttendeeBody
+  body: RespondAttendeeBody,
+  personId: string | null
 ): Promise<ServiceResult<SerializedAttendee>> {
+  if (!personId) return { data: null, error: getError('projects/forbidden') }
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
     return { data: null, error: resolved.error }
@@ -645,7 +726,8 @@ export async function respondAttendee(
     organizationId,
     eventId,
     existing.id,
-    { status: PROJECTS_ATTENDEE_TO_WORK[body.response] }
+    { status: PROJECTS_ATTENDEE_TO_WORK[body.response] },
+    eventChange(found.link.projectId, personId)
   )
   if (updated.error)
     return { data: null, error: workErrorToProjects(updated.error) }
@@ -658,7 +740,8 @@ export async function respondAttendee(
 export async function removeAttendee(
   organizationId: string,
   eventId: string,
-  userId: string
+  userId: string,
+  personId: string | null
 ): Promise<
   ServiceResult<{
     object: 'projects.event-attendee'
@@ -666,6 +749,7 @@ export async function removeAttendee(
     deleted: true
   }>
 > {
+  if (!personId) return { data: null, error: getError('projects/forbidden') }
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
     return { data: null, error: resolved.error }
@@ -684,7 +768,8 @@ export async function removeAttendee(
   const deleted = await workClient().eventParticipants.delete(
     organizationId,
     eventId,
-    existing.id
+    existing.id,
+    eventChange(found.link.projectId, personId)
   )
   if (deleted.error)
     return { data: null, error: workErrorToProjects(deleted.error) }
@@ -916,15 +1001,17 @@ async function resolveWorkReminderTargetDueAt(
     }
   }
   if (target.eventId) {
-    const link = await repository.retrieveEventStart(tenantId, target.eventId)
+    const link = await repository.retrieveEventLink(tenantId, target.eventId)
     if (!link) return { dueAt: null, error: null }
     const result = await workClient().events.retrieve(
       organizationId,
-      link.eventId
+      link.eventId,
+      eventRecord(link.projectId)
     )
     if (result.error)
       return { dueAt: null, error: workErrorToProjects(result.error) }
-    if (!result.data.context) return { dueAt: null, error: null }
+    if (!belongsToProjectEvent(result.data, link))
+      return { dueAt: null, error: null }
     const event = result.data
     if (event.allDay)
       return {
@@ -1113,7 +1200,8 @@ const CALENDAR_KIND_MODULES: Record<CalendarEntryKind, string> = {
 export async function getCalendar(
   organizationId: string,
   query: CalendarQuery,
-  modules: readonly string[]
+  modules: readonly string[],
+  readableProjectIds: ReadonlySet<string> | null
 ): Promise<ServiceResult<SerializedCalendar>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
@@ -1185,9 +1273,11 @@ export async function getCalendar(
   }
 
   if (wanted('event') || wanted('meeting')) {
-    const events = await listEvents(organizationId, {
-      ...(query.projectId ? { projectId: query.projectId } : {}),
-    })
+    const events = await listEvents(
+      organizationId,
+      { ...(query.projectId ? { projectId: query.projectId } : {}) },
+      readableProjectIds
+    )
     if (events.error) return { data: null, error: events.error }
     for (const event of events.data) {
       if (event.kind === 'meeting' && !wanted('meeting')) continue
@@ -1572,7 +1662,11 @@ export async function getMyWork(
 
   const upcomingEvents: SerializedMyWork['upcomingEvents'] = []
   if (calendarEnabled) {
-    const events = await listEvents(organizationId, {})
+    const events = await listEvents(
+      organizationId,
+      {},
+      access.readableProjectIds ? new Set(access.readableProjectIds) : null
+    )
     if (events.error) {
       sectionErrors.upcomingEvents = toClientError(events.error)
     } else

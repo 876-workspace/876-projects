@@ -3310,7 +3310,6 @@ export interface CreateEventInput {
   allDay?: boolean
   location?: string | null
   meetingUrl?: string | null
-  createdBy?: string | null
   recurrence?: RecurrenceInput | null
 }
 
