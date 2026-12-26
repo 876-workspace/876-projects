@@ -618,6 +618,7 @@ model Execution {
   transcriptSegments AgentTranscriptSegment[]
   traceArtifacts     AgentTraceArtifact[]
   usage              ExecutionUsage?
+  usageDailyTotals   UsageDailyTotal[]
   delegationTokens   DelegationToken[]
   handoffItems       WorkHandoffItem[]
   delegationClaims   DelegationClaim[]
@@ -1020,6 +1021,53 @@ model UsageObservation {
   @@index([tenantId, nativeSessionId])
   @@index([tenantId, accountId])
   @@map("projects_usage_observations")
+}
+
+/// Usage per UTC day, execution, model, account and funding. Derived from UsageObservation.
+model UsageDailyTotal {
+  tenantId               String   @map("tenant_id")
+  /// YYYY-MM-DD in UTC.
+  day                    String
+  executionId            String   @map("execution_id")
+  /// Catalog key, else the raw name, else `unknown`.
+  modelLabel             String   @map("model_label")
+  /// Empty when the account is not known.
+  accountId              String   @default("") @map("account_id")
+  funding                String
+  runId                  String?  @map("run_id")
+  projectId              String?  @map("project_id")
+  harnessKey             String?  @map("harness_key")
+  requests               Int
+  inputTokens            BigInt?  @map("input_tokens")
+  cachedInputTokens      BigInt?  @map("cached_input_tokens")
+  cacheWrite5mTokens     BigInt?  @map("cache_write_5m_tokens")
+  cacheWrite1hTokens     BigInt?  @map("cache_write_1h_tokens")
+  outputTokens           BigInt?  @map("output_tokens")
+  reasoningTokens        BigInt?  @map("reasoning_tokens")
+  webSearchRequests      BigInt?  @map("web_search_requests")
+  /// Null when no request has a price, or when their currencies differ.
+  apiValue               Decimal? @map("api_value") @db.Decimal(24, 12)
+  apiValueCurrency       String?  @map("api_value_currency")
+  cacheSavings           Decimal? @map("cache_savings") @db.Decimal(24, 12)
+  cash                   Decimal? @db.Decimal(24, 12)
+  cashCurrency           String?  @map("cash_currency")
+  /// `none`, `billed`, `estimated`, `mixed` or `unknown`.
+  cashState              String   @map("cash_state")
+  /// The part of `cash` that was charged; the rest is estimated.
+  billedCash             Decimal? @map("billed_cash") @db.Decimal(24, 12)
+  unpricedRequests       Int      @map("unpriced_requests")
+  unknownFundingRequests Int      @map("unknown_funding_requests")
+  missingRates           String[] @default([]) @map("missing_rates")
+  updatedAt              BigInt   @map("updated_at")
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  execution Execution @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, day, executionId, modelLabel, accountId, funding])
+  @@index([tenantId, projectId, day])
+  @@index([tenantId, executionId])
+  @@index([tenantId, accountId, day])
+  @@map("projects_usage_daily_totals")
 }
 
 /// A logical provider account shared across machines and harness installs.

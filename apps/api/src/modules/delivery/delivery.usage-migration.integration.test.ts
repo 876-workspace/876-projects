@@ -165,6 +165,49 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       }
     })
 
+    it('turns every stored budget into one that warns about paid usage', async () => {
+      const client = new Client({
+        connectionString: process.env.PROJECTS_DATABASE_URL,
+      })
+      await client.connect()
+      try {
+        await client.query(`
+          BEGIN;
+          CREATE SCHEMA budget_before;
+          SET LOCAL search_path = budget_before;
+          CREATE TABLE projects_tenants (id TEXT PRIMARY KEY);
+          CREATE TABLE projects_executions (
+            id TEXT, tenant_id TEXT, UNIQUE (tenant_id, id));
+          CREATE TABLE preference_values (id INTEGER, key TEXT, value JSONB);
+          INSERT INTO preference_values VALUES
+            (1, 'usage.budget', '{"amount": 5, "mode": "warn"}'),
+            (2, 'usage.budget', '{"amount": 6, "mode": "block-delegation"}'),
+            (3, 'usage.budget', 'null'),
+            (4, 'other', '{"mode": "warn"}');`)
+        await client.query(
+          await readFile(
+            new URL(
+              '../../../prisma/migrations/20261226120000_usage_daily_totals/migration.sql',
+              import.meta.url
+            ),
+            'utf8'
+          )
+        )
+        const { rows } = await client.query(
+          'SELECT value FROM preference_values ORDER BY id'
+        )
+        expect(rows.map((row) => row.value)).toEqual([
+          { amount: 5, measure: 'cash' },
+          { amount: 6, measure: 'cash' },
+          null,
+          { mode: 'warn' },
+        ])
+      } finally {
+        await client.query('ROLLBACK')
+        await client.end()
+      }
+    })
+
     it('treats a null model scope as one key', async () => {
       const row = (id: string) => ({
         id,

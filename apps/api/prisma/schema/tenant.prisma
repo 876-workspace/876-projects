@@ -178,6 +178,7 @@ model Tenant {
   executionReports                ExecutionReport[]
   executionUsages                 ExecutionUsage[]
   usageObservations               UsageObservation[]
+  usageDailyTotals                UsageDailyTotal[]
   agentLimitSnapshots             AgentLimitSnapshot[]
   agentLimitReadings              AgentLimitReading[]
   agentLimitReadingsHourly        AgentLimitReadingHourly[]

@@ -295,16 +295,16 @@ function usageMoneyColumns(restricted: Prisma.Sql) {
       ${restricted} AS restricted`
 }
 
-/** The rule of `hidesPayment` in SQL, for each execution. */
+/** The rule of `hiddenPayment` of the usage summary, for each execution. */
 function hiddenPaymentJoin(tenantId: string, userId: string | null) {
   return Prisma.sql`LEFT JOIN LATERAL (
       SELECT bool_or(CASE
-        WHEN o.account_id IS NULL THEN o.funding NOT IN ('unknown', 'local')
+        WHEN t.account_id = '' THEN t.funding NOT IN ('unknown', 'local')
         ELSE NOT COALESCE(a.owner_user_id = ${userId}, false)
       END) AS hidden
-      FROM projects_usage_observations o
-      LEFT JOIN projects_accounts a ON a.tenant_id = o.tenant_id AND a.id = o.account_id
-      WHERE o.tenant_id = ${tenantId} AND o.execution_id = e.id
+      FROM projects_usage_daily_totals t
+      LEFT JOIN projects_accounts a ON a.tenant_id = t.tenant_id AND a.id = t.account_id
+      WHERE t.tenant_id = ${tenantId} AND t.execution_id = e.id
     ) payment ON true`
 }
 

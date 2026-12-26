@@ -40,6 +40,7 @@ export default defineConfig({
       'src/modules/delivery/delivery.usage-migration.integration.test.ts',
       'src/modules/delivery/delivery.usage-records.integration.test.ts',
       'src/modules/delivery/delivery.usage-money.integration.test.ts',
+      'src/modules/delivery/delivery.usage-daily.integration.test.ts',
       'src/modules/runtime/runtime.usage-telemetry.integration.test.ts',
       'src/modules/delivery/delivery.fleet-ownership.integration.test.ts',
       'src/modules/execution-requests/execution-request.integration.test.ts',

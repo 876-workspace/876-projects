@@ -3,8 +3,6 @@ import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
-import { resolveForProject } from '../preferences/index.js'
-import { produceBudgetWarningNotice } from './delivery.notice-service.js'
 import { listAccounts } from './delivery.accounts-repository.js'
 import { buildUsageAccountLimits } from './delivery.quota-windows.js'
 import {
@@ -24,7 +22,6 @@ import type {
   RecordLimitSnapshotsInput,
   RecordLimitSnapshotsResult,
   SubscriptionShare,
-  TokenCounts,
   UsageAccountLimits,
   UsageFigures,
   UsageSummaryGroup,
@@ -38,18 +35,23 @@ import {
   type UsageState,
 } from './delivery.usage-completeness.js'
 import {
-  addMoney,
-  addWork,
-  emptyWork,
-  figuresOf,
-  hidesPayment,
-  type AccountOwners,
-  type WorkUsage,
-} from './delivery.usage-figures.js'
+  aggregateUsage,
+  groupFigures,
+  subscriptionWork,
+  type UsageScope,
+} from './delivery.usage-aggregate.js'
+import {
+  changedDays,
+  dailyRowsOf,
+  partOf,
+  replaceDailyRows,
+  storedText,
+  utcDay,
+} from './delivery.usage-daily.js'
+import { figuresOf, sumParts } from './delivery.usage-figures.js'
 import {
   loadPriceBooks,
   moneyOf,
-  ZERO,
   type UsageRecordRow,
 } from './delivery.usage-money.js'
 import { selectObservations } from './delivery.usage-selection.js'
@@ -102,20 +104,6 @@ async function sessionTotalTokens(
   )
 }
 
-async function accountOwners(
-  tenantId: string,
-  records: readonly Pick<UsageRecordRow, 'accountId'>[],
-  db: UsageDb = prisma
-): Promise<AccountOwners> {
-  const ids = [...new Set(records.flatMap((row) => row.accountId ?? []))]
-  if (ids.length === 0) return new Map()
-  const accounts = await db.account.findMany({
-    where: { tenantId, id: { in: ids } },
-    select: { id: true, ownerUserId: true },
-  })
-  return new Map(accounts.map((account) => [account.id, account]))
-}
-
 /** Everything about the usage of one execution, from its records. */
 export async function computeExecutionUsage(
   tenantId: string,
@@ -146,15 +134,10 @@ export async function computeExecutionUsage(
     execution ? [execution] : [],
     db
   )
-  const work = emptyWork()
-  const byModel: Record<string, TokenCounts> = {}
-  const priced = observations.map((record) => {
-    const money = moneyOf(record, books)
-    addWork(work, record, money, false)
-    const label = record.modelKey ?? record.rawModel ?? 'unknown'
-    addTokenCounts((byModel[label] ??= emptyTokenCounts()), record)
-    return { record, money }
-  })
+  const priced = observations.map((record) => ({
+    record,
+    money: moneyOf(record, books),
+  }))
 
   const lastReadAt =
     update.read === 'finished'
@@ -181,10 +164,7 @@ export async function computeExecutionUsage(
   })
 
   return {
-    work,
-    money: addMoney(work.money),
-    priced,
-    byModel,
+    rows: dailyRowsOf(priced),
     lastReadAt,
     harnessTotalTokens,
     state,
@@ -193,73 +173,80 @@ export async function computeExecutionUsage(
 
 type ComputedUsage = Awaited<ReturnType<typeof computeExecutionUsage>>
 
-/** The computed usage as one viewer may see it. */
-async function rollupFor(
-  tenantId: string,
-  executionId: string,
-  { work, money, state, priced }: ComputedUsage,
-  viewer: UsageMoneyViewer
-): Promise<ExecutionUsageRollup> {
-  const records = priced.map(({ record }) => record)
-  const owners = viewer.all ? new Map() : await accountOwners(tenantId, records)
-  const restricted =
-    !viewer.all &&
-    records.some((record) => hidesPayment(viewer, record, owners))
+/** The columns of ExecutionUsage that follow from the records: the sum of its days. */
+function executionUsageColumns({
+  rows,
+  lastReadAt,
+  harnessTotalTokens,
+  state,
+}: ComputedUsage) {
+  const { tokens, webSearchRequests, money } = sumParts(rows.map(partOf))
+  const { requests, currency, billedCash: _billed, ...amounts } = money
   return {
-    executionId,
-    ...figuresOf(
-      {
-        ...work,
-        restricted,
-        executionIds: new Set([executionId]),
-      },
-      money,
-      [state]
-    ),
+    ...tokens,
+    webSearchRequests,
+    requestCount: requests,
+    ...amounts,
+    apiValueCurrency: currency,
+    lastReadAt,
+    harnessTotalTokens,
+    ...state,
   }
 }
 
-/** The only writer of ExecutionUsage: derives it from this Execution's observations. */
+/**
+ * The only writer of ExecutionUsage and its daily totals: derives both from
+ * the records. The caller holds the lock of the execution.
+ */
 export async function recomputeExecutionUsage(
   tenantId: string,
   executionId: string,
   update: UsageReadUpdate = {},
-  db: UsageDb = prisma
+  tx: Prisma.TransactionClient
 ): Promise<void> {
   const computed = await computeExecutionUsage(
     tenantId,
     executionId,
     update,
-    db
+    tx
   )
-  const { work, money } = computed
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
+  await replaceDailyRows(tx, {
+    tenantId,
+    executionId,
+    rows: computed.rows,
+    updatedAt: timestamp,
+  })
   await repository.upsertExecutionUsage(
     {
       id: generateId('executionUsage'),
       tenantId,
       executionId,
-      ...work.tokens,
-      webSearchRequests: work.webSearchRequests,
-      requestCount: work.requests,
+      ...executionUsageColumns(computed),
       durationMs: update.durationMs,
-      apiValue: money.apiValue,
-      apiValueCurrency: money.currency,
-      cash: money.cash,
-      cashCurrency: money.cashCurrency,
-      cashState: money.cashState,
-      cacheSavings: money.cacheSavings,
-      unpricedRequests: money.unpricedRequests,
-      unknownFundingRequests: money.unknownFundingRequests,
-      missingRates: money.missingRates,
-      lastReadAt: computed.lastReadAt,
-      harnessTotalTokens: computed.harnessTotalTokens,
-      ...computed.state,
-      metadata: { byModel: computed.byModel },
       createdAt: timestamp,
       updatedAt: timestamp,
     },
-    db
+    tx
+  )
+}
+
+/** Whether a recompute would change what is stored for an execution. */
+export async function isUsageOutdated(
+  tenantId: string,
+  executionId: string,
+  db: UsageDb = prisma
+): Promise<boolean> {
+  const where = { tenantId, executionId }
+  const [computed, usage, days] = await Promise.all([
+    computeExecutionUsage(tenantId, executionId, {}, db),
+    db.executionUsage.findFirst({ where }),
+    db.usageDailyTotal.findMany({ where }),
+  ])
+  if (changedDays(days, computed.rows).size > 0) return true
+  return Object.entries(executionUsageColumns(computed)).some(
+    ([column, value]) =>
+      storedText(usage?.[column as keyof typeof usage]) !== storedText(value)
   )
 }
 
@@ -269,8 +256,31 @@ export async function readExecutionRollup(
   executionId: string,
   viewer: UsageMoneyViewer = NO_MONEY_VIEWER
 ): Promise<ExecutionUsageRollup> {
-  const computed = await computeExecutionUsage(tenantId, executionId)
-  return rollupFor(tenantId, executionId, computed, viewer)
+  const [{ groups }, stored] = await Promise.all([
+    aggregateUsage(
+      tenantId,
+      { executionId, descendants: false },
+      'execution',
+      viewer
+    ),
+    prisma.executionUsage.findFirst({
+      where: { tenantId, executionId },
+      select: { completeness: true, incompleteReasons: true },
+    }),
+  ])
+  // Without any request there is no group, but a reason can be stored.
+  const state = (stored ?? {
+    completeness: 'unavailable',
+    incompleteReasons: [],
+  }) as UsageState
+  const { usage, restricted } = groups.get(executionId) ?? {
+    usage: sumParts([]),
+    restricted: false,
+  }
+  return {
+    executionId,
+    ...figuresOf(usage, [{ ...state, executions: 1 }], restricted),
+  }
 }
 
 export async function getExecutionUsage(
@@ -284,10 +294,16 @@ export async function getExecutionUsage(
   const execution = await repository.retrieveExecution(tenantId, executionId)
   if (!execution)
     return { data: null, error: getError('projects/execution-not-found') }
-  const computed = await computeExecutionUsage(tenantId, executionId)
   const [rollup, subscriptionShare] = await Promise.all([
-    rollupFor(tenantId, executionId, computed, viewer),
-    subscriptionShareOf({ tenantId, work: computed.priced, viewer }),
+    readExecutionRollup(tenantId, executionId, viewer),
+    subscriptionShareOf({
+      tenantId,
+      work: await subscriptionWork(tenantId, {
+        executionId,
+        descendants: false,
+      }),
+      viewer,
+    }),
   ])
   return { data: { ...rollup, subscriptionShare }, error: null }
 }
@@ -476,183 +492,12 @@ export type UsageSummary = {
   limits: UsageAccountLimits[]
 }
 
-type GroupBy = UsageSummary['groupBy']
-
-function dayStartSeconds(day: string): bigint {
-  return BigInt(Math.floor(Date.parse(`${day}T00:00:00.000Z`) / 1000))
-}
-
-type UsageGroup = {
-  work: WorkUsage
-  states: UsageState[]
-}
-
-type AggregatedUsage = {
-  total: UsageGroup
-  groups: Map<string, UsageGroup>
-  /** Every record with its money, for the share of a plan. */
-  priced: ComputedUsage['priced']
-}
-
-/** Groups the records of a range. The money of each record is calculated once. */
-async function aggregateUsage(
-  tenantId: string,
-  query: {
-    since: string
-    until: string
-    groupBy: GroupBy
-    projectId?: string
-    projectIds?: string[]
-    runId?: string
-    /** Only what was recorded for these Runs themselves. */
-    runIds?: string[]
-    issueId?: string
-    goalId?: string
-  },
-  viewer: UsageMoneyViewer
-): Promise<AggregatedUsage> {
-  const nothing = (): AggregatedUsage => ({
-    total: { work: emptyWork(), states: [] },
-    groups: new Map(),
-    priced: [],
-  })
-  const hasScopedFilter = Boolean(
-    query.projectId || query.runId || query.issueId || query.goalId
-  )
-
-  let executionIdFilter: { executionId: { in: string[] } } | null = null
-  if (hasScopedFilter) {
-    const executionIds = await repository.findExecutionIdsWithDescendants(
-      tenantId,
-      {
-        projectId: query.projectId,
-        projectIds: query.projectIds,
-        runId: query.runId,
-        issueId: query.issueId,
-        goalId: query.goalId,
-      }
-    )
-    if (executionIds.length === 0) return nothing()
-    executionIdFilter = { executionId: { in: executionIds } }
-  }
-
-  const stored = await prisma.usageObservation.findMany({
-    where: {
-      tenantId,
-      observedAt: {
-        gte: dayStartSeconds(query.since),
-        lt: dayStartSeconds(query.until) + 86400n,
-      },
-      ...(query.runIds ? { runId: { in: query.runIds } } : {}),
-      ...(executionIdFilter
-        ? executionIdFilter
-        : query.projectIds !== undefined
-          ? { projectId: { in: query.projectIds } }
-          : {}),
-    },
-  })
-  const observations = selectObservations(stored)
-  if (observations.length === 0) return nothing()
-
-  const executions = await prisma.execution.findMany({
-    where: {
-      tenantId,
-      id: { in: [...new Set(observations.map((row) => row.executionId))] },
-    },
-    select: {
-      id: true,
-      routeKey: true,
-      reasoningCanonical: true,
-      runtimeConfiguration: true,
-      harnessSession: { select: { userId: true } },
-      usage: { select: { completeness: true, incompleteReasons: true } },
-    },
-  })
-  const executionById = new Map(executions.map((exec) => [exec.id, exec]))
-  const [books, owners] = await Promise.all([
-    loadPriceBooks(observations, executions),
-    viewer.all
-      ? (new Map() as AccountOwners)
-      : accountOwners(tenantId, observations),
-  ])
-
-  function groupKeyOf(row: UsageRecordRow): string {
-    switch (query.groupBy) {
-      case 'day':
-        return new Date(Number(row.observedAt) * 1000)
-          .toISOString()
-          .slice(0, 10)
-      case 'model':
-        return row.modelKey ?? row.rawModel ?? 'unknown'
-      case 'harness':
-        return row.harnessKey ?? 'unknown'
-      case 'project':
-        return row.projectId ?? 'unknown'
-      case 'user':
-        return (
-          executionById.get(row.executionId)?.harnessSession?.userId ??
-          'unknown'
-        )
-      case 'run':
-        return row.runId ?? 'unknown'
-      case 'execution':
-        return row.executionId
-      case 'reasoning':
-        return (
-          executionById.get(row.executionId)?.reasoningCanonical ?? 'unknown'
-        )
-    }
-  }
-
-  const total = emptyWork()
-  const groups = new Map<string, WorkUsage>()
-  const priced = observations.map((record) => {
-    const key = groupKeyOf(record)
-    let group = groups.get(key)
-    if (!group) groups.set(key, (group = emptyWork()))
-    const money = moneyOf(record, books)
-    const hidden = !viewer.all && hidesPayment(viewer, record, owners)
-    addWork(group, record, money, hidden)
-    addWork(total, record, money, hidden)
-    return { record, money }
-  })
-  const withStates = (work: WorkUsage): UsageGroup => ({
-    work,
-    states: [...work.executionIds].map((id) =>
-      storedState(executionById.get(id)?.usage)
-    ),
-  })
-  return {
-    total: withStates(total),
-    groups: new Map([...groups].map(([key, work]) => [key, withStates(work)])),
-    priced,
-  }
-}
-
-const groupFigures = ({ work, states }: UsageGroup) =>
-  figuresOf(work, addMoney(work.money), states)
-
-/** The stored state; an execution whose usage was never added up is partial. */
-function storedState(
-  usage:
-    { completeness: string; incompleteReasons: string[] } | null | undefined
-): UsageState {
-  return (usage ?? {
-    completeness: 'partial',
-    incompleteReasons: [],
-  }) as UsageState
-}
-
 /** Tokens and API-price value of each Run, over its whole life. */
 export async function usageByRun(tenantId: string, runIds: string[]) {
   const { groups } = await aggregateUsage(
     tenantId,
-    {
-      since: '2000-01-01',
-      until: new Date(nowUnixSeconds() * 1000).toISOString().slice(0, 10),
-      groupBy: 'run',
-      runIds,
-    },
+    { runIds, descendants: false },
+    'run',
     NO_MONEY_VIEWER
   )
   return new Map(
@@ -721,30 +566,34 @@ export async function usageSummary(
 
   const now = nowUnixSeconds()
   const since = query.since
-  const until = query.until ?? new Date(now * 1000).toISOString().slice(0, 10)
+  const until = query.until ?? utcDay(now)
   const groupBy = query.groupBy ?? 'model'
 
-  const [aggregated, snapshots, accounts] = await Promise.all([
-    aggregateUsage(
-      tenantId,
-      {
-        since,
-        until,
-        groupBy,
-        projectId: query.projectId,
-        projectIds: readableProjectIds,
-        runId: query.runId,
-        issueId: query.issueId,
-        goalId: query.goalId,
-      },
-      moneyViewer
-    ),
-    prisma.agentLimitSnapshot.findMany({
-      where: { tenantId },
-      orderBy: { observedAt: 'desc' },
-    }),
-    listAccounts(tenantId),
-  ])
+  const scope: UsageScope = {
+    since,
+    until,
+    projectId: query.projectId,
+    projectIds: readableProjectIds,
+    runId: query.runId,
+    issueId: query.issueId,
+    goalId: query.goalId,
+  }
+  const [aggregated, subscriptionShare, snapshots, accounts] =
+    await Promise.all([
+      aggregateUsage(tenantId, scope, groupBy, moneyViewer),
+      query.include === 'share'
+        ? subscriptionShareOf({
+            tenantId,
+            work: await subscriptionWork(tenantId, scope),
+            viewer: moneyViewer,
+          })
+        : undefined,
+      prisma.agentLimitSnapshot.findMany({
+        where: { tenantId },
+        orderBy: { observedAt: 'desc' },
+      }),
+      listAccounts(tenantId),
+    ])
 
   // Another user's private account and its usage are not part of this viewer's summary.
   const visibleAccounts = accounts.filter((account) =>
@@ -766,15 +615,7 @@ export async function usageSummary(
         key,
         ...groupFigures(group),
       })),
-      ...(query.include === 'share'
-        ? {
-            subscriptionShare: await subscriptionShareOf({
-              tenantId,
-              work: aggregated.priced,
-              viewer: moneyViewer,
-            }),
-          }
-        : {}),
+      ...(subscriptionShare !== undefined ? { subscriptionShare } : {}),
       limits: buildUsageAccountLimits({
         accounts: visibleAccounts,
         snapshots: visibleSnapshots,
@@ -782,114 +623,5 @@ export async function usageSummary(
       }),
     },
     error: null,
-  }
-}
-
-type UsageBudgetValue = {
-  period: 'month'
-  amount: number
-  currency: string
-  warnAtPercent: number[]
-  mode: 'warn' | 'block-delegation'
-}
-
-export type BudgetStatus = {
-  budget: UsageBudgetValue
-  spent: Prisma.Decimal
-  scope: string
-  scopeKey: string
-  isOrgScope: boolean
-  month: string
-}
-
-/**
- * Preferences are stored under the organization id; usage rows under the tenant
- * id. Unpriced observations are not guessed: the priced subset is a lower bound,
- * so a warning is never raised that the real spend would not also justify.
- * A budget in another currency than the prices is skipped (null).
- */
-export async function budgetStatus(
-  organizationId: string,
-  tenantId: string,
-  projectId?: string | null
-): Promise<BudgetStatus | null> {
-  const resolvedList = await resolveForProject(
-    organizationId,
-    projectId ?? '',
-    ['usage.budget']
-  )
-  const resolved = resolvedList.find((r) => r.key === 'usage.budget')
-  const budget = (resolved?.value ?? null) as UsageBudgetValue | null
-  if (!budget || typeof budget.amount !== 'number' || budget.amount <= 0) {
-    return null
-  }
-
-  const isOrgScope = resolved?.source === 'organization' || !projectId
-  const nowIso = new Date(nowUnixSeconds() * 1000).toISOString()
-  const month = nowIso.slice(0, 7)
-
-  const { total } = await aggregateUsage(
-    tenantId,
-    {
-      since: `${month}-01`,
-      until: nowIso.slice(0, 10),
-      groupBy: 'project',
-      ...(isOrgScope ? {} : { projectId: projectId! }),
-    },
-    NO_MONEY_VIEWER
-  )
-  const money = addMoney(total.work.money)
-  if (
-    money.currency !== budget.currency &&
-    money.unpricedRequests < total.work.requests
-  )
-    return null
-  const spent = money.apiValue ?? ZERO
-
-  let scope = 'organization'
-  let scopeKey = 'org'
-  if (!isOrgScope && projectId) {
-    scopeKey = projectId
-    const project = await prisma.project.findFirst({
-      where: { id: projectId, tenantId },
-      select: { name: true },
-    })
-    scope = project?.name ?? projectId
-  }
-  return { budget, spent, scope, scopeKey, isOrgScope, month }
-}
-
-export async function checkBudgets(
-  organizationId: string,
-  tenantId: string,
-  projectId?: string | null
-): Promise<repository.ExecutionNoticeRow[]> {
-  try {
-    const status = await budgetStatus(organizationId, tenantId, projectId)
-    if (!status) return []
-    const { budget, spent: cost, scope, scopeKey, isOrgScope, month } = status
-
-    const created: repository.ExecutionNoticeRow[] = []
-    const amount = new Prisma.Decimal(budget.amount)
-    const thresholds = [...(budget.warnAtPercent ?? [])].sort((a, b) => a - b)
-    for (const percent of thresholds) {
-      if (cost.mul(100).lt(amount.mul(percent))) continue
-      created.push(
-        ...(await produceBudgetWarningNotice({
-          tenantId,
-          scopeKey,
-          scope,
-          month,
-          percent,
-          period: budget.period,
-          amount: budget.amount,
-          currency: budget.currency,
-          ...(isOrgScope ? {} : { projectId: projectId! }),
-        }))
-      )
-    }
-    return created
-  } catch {
-    return []
   }
 }

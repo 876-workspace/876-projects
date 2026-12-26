@@ -1,16 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { queryRaw, recomputeExecutionUsage } = vi.hoisted(() => ({
+const m = vi.hoisted(() => ({
   queryRaw: vi.fn(),
+  assignMissingFunding: vi.fn(),
+  isUsageOutdated: vi.fn(),
   recomputeExecutionUsage: vi.fn(),
 }))
 
 vi.mock('../../db/index.js', () => ({
-  prisma: { $queryRaw: queryRaw },
+  prisma: {
+    $queryRaw: m.queryRaw,
+    $transaction: (work: (tx: unknown) => unknown) => work('tx'),
+  },
   disconnectDb: vi.fn(),
 }))
 vi.mock('../../modules/delivery/delivery.usage.js', () => ({
-  recomputeExecutionUsage,
+  isUsageOutdated: m.isUsageOutdated,
+  recomputeExecutionUsage: m.recomputeExecutionUsage,
+}))
+vi.mock('../../modules/delivery/delivery.usage-records.js', () => ({
+  assignMissingFunding: m.assignMissingFunding,
+  lockExecutions: vi.fn(),
 }))
 
 import {
@@ -20,7 +30,8 @@ import {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  recomputeExecutionUsage.mockResolvedValue({})
+  m.assignMissingFunding.mockResolvedValue(0)
+  m.isUsageOutdated.mockImplementation(async (_tenant, id) => id !== 'ex2')
 })
 
 describe('recompute-usage script', () => {
@@ -38,50 +49,32 @@ describe('recompute-usage script', () => {
     )
   })
 
-  it('pages through matching executions and only recomputes when apply is true', async () => {
-    queryRaw
-      .mockResolvedValueOnce([
-        { tenant_id: 't1', execution_id: 'ex1' },
-        { tenant_id: 't1', execution_id: 'ex2' },
-      ])
-      .mockResolvedValueOnce([{ tenant_id: 't2', execution_id: 'ex3' }])
-
-    const dry = await recomputeUsageBackfill({
-      since: '2026-12-01',
-      apply: false,
-      pageSize: 2,
-    })
-    expect(dry).toEqual({
-      apply: false,
-      since: '2026-12-01',
-      pages: 2,
-      examined: 3,
-      recomputed: 0,
-    })
-    expect(recomputeExecutionUsage).not.toHaveBeenCalled()
-
-    queryRaw
-      .mockResolvedValueOnce([
-        { tenant_id: 't1', execution_id: 'ex1' },
-        { tenant_id: 't1', execution_id: 'ex2' },
-      ])
-      .mockResolvedValueOnce([{ tenant_id: 't2', execution_id: 'ex3' }])
-
-    const applied = await recomputeUsageBackfill({
-      since: '2026-12-01',
-      apply: true,
-      pageSize: 2,
-    })
-    expect(applied).toEqual({
-      apply: true,
-      since: '2026-12-01',
-      pages: 2,
-      examined: 3,
-      recomputed: 3,
-    })
-    expect(recomputeExecutionUsage).toHaveBeenCalledTimes(3)
-    expect(recomputeExecutionUsage).toHaveBeenNthCalledWith(1, 't1', 'ex1')
-    expect(recomputeExecutionUsage).toHaveBeenNthCalledWith(2, 't1', 'ex2')
-    expect(recomputeExecutionUsage).toHaveBeenNthCalledWith(3, 't2', 'ex3')
-  })
+  it.each([false, true])(
+    'pages through the executions and writes only outdated ones (apply: %s)',
+    async (apply) => {
+      m.queryRaw
+        .mockResolvedValueOnce([
+          { tenant_id: 't1', execution_id: 'ex1' },
+          { tenant_id: 't1', execution_id: 'ex2' },
+        ])
+        .mockResolvedValueOnce([{ tenant_id: 't2', execution_id: 'ex3' }])
+      expect(
+        await recomputeUsageBackfill({
+          since: '2026-12-01',
+          apply,
+          pageSize: 2,
+        })
+      ).toEqual({
+        apply,
+        since: '2026-12-01',
+        pages: 2,
+        examined: 3,
+        changed: 2,
+      })
+      expect(m.recomputeExecutionUsage.mock.calls.map(([, id]) => id)).toEqual(
+        apply ? ['ex1', 'ex3'] : []
+      )
+      expect(m.assignMissingFunding).toHaveBeenCalledWith('t1', 'ex1', apply)
+    }
+  )
 })

@@ -1,3 +1,4 @@
+import { prisma } from '../../db/index.js'
 import { usageWindowStatus } from '@876/projects/usage-ledger'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Prisma } from '../../db/generated/prisma/client.js'
@@ -9,28 +10,19 @@ import {
 const m = vi.hoisted(() => ({
   findMany: vi.fn(),
   executionFind: vi.fn(),
-  executionFindMany: vi.fn(),
   executionUsageFind: vi.fn(),
   pricingFind: vi.fn(),
   modelFind: vi.fn(),
   routeFindMany: vi.fn(),
-  runFindFirst: vi.fn(),
-  issueFindFirst: vi.fn(),
-  goalFindFirst: vi.fn(),
-  projectFind: vi.fn(),
   snapshotFind: vi.fn(),
   snapshotFindMany: vi.fn(),
   snapshotCreate: vi.fn(),
   snapshotUpdate: vi.fn(),
   upsertExecutionUsage: vi.fn(),
-  findExecutionIdsWithDescendants: vi.fn(),
-  retrieveExecution: vi.fn(),
-  findOpenParentExecutionIds: vi.fn(),
-  createExecutionNotice: vi.fn(),
+  createDays: vi.fn(),
   clearBucketRouteSuspensions: vi.fn(),
   listAccounts: vi.fn(),
   resolveEnabledTenant: vi.fn(),
-  resolveForProject: vi.fn(),
   recordReading: vi.fn(),
 }))
 
@@ -39,15 +31,17 @@ vi.mock('../../db/index.js', () => {
     usageObservation: {
       findMany: m.findMany,
     },
-    execution: { findFirst: m.executionFind, findMany: m.executionFindMany },
+    execution: { findFirst: m.executionFind },
+    usageDailyTotal: {
+      findMany: async () => [],
+      deleteMany: vi.fn(),
+      createMany: m.createDays,
+    },
+    $queryRaw: async () => [],
     executionUsage: { findFirst: m.executionUsageFind },
     aiModelRoutePricing: { findMany: m.pricingFind },
     aiModel: { findMany: m.modelFind },
     aiRoute: { findMany: m.routeFindMany },
-    run: { findFirst: m.runFindFirst },
-    issue: { findFirst: m.issueFindFirst },
-    goal: { findFirst: m.goalFindFirst },
-    project: { findFirst: m.projectFind },
     agentLimitSnapshot: {
       findFirst: m.snapshotFind,
       findMany: m.snapshotFindMany,
@@ -59,10 +53,6 @@ vi.mock('../../db/index.js', () => {
 })
 vi.mock('./delivery.repository.js', () => ({
   upsertExecutionUsage: m.upsertExecutionUsage,
-  findExecutionIdsWithDescendants: m.findExecutionIdsWithDescendants,
-  retrieveExecution: m.retrieveExecution,
-  findOpenParentExecutionIds: m.findOpenParentExecutionIds,
-  createExecutionNotice: m.createExecutionNotice,
   clearBucketRouteSuspensions: m.clearBucketRouteSuspensions,
 }))
 vi.mock('./delivery.usage-history.js', () => ({
@@ -74,12 +64,8 @@ vi.mock('./delivery.accounts-repository.js', () => ({
 vi.mock('./delivery.service.js', () => ({
   resolveEnabledTenant: m.resolveEnabledTenant,
 }))
-vi.mock('../preferences/index.js', () => ({
-  resolveForProject: m.resolveForProject,
-}))
 
 import {
-  checkBudgets,
   recomputeExecutionUsage,
   recordLimitSnapshots,
   usageSummary,
@@ -145,49 +131,27 @@ const price = {
 beforeEach(() => {
   vi.clearAllMocks()
   m.resolveEnabledTenant.mockResolvedValue({ data: { id: 't1' }, error: null })
-  m.retrieveExecution.mockResolvedValue({
-    id: 'ex1',
-    runId: 'r1',
-    harnessKey: 'claude-code',
-    modelKey: 'claude-x',
-    rawModelIdentifier: 'claude-x',
-  })
   m.executionFind.mockResolvedValue({
     id: 'ex1',
     routeKey: 'native',
     runtimeConfiguration: null,
   })
-  m.executionFindMany.mockResolvedValue([
-    {
-      id: 'ex1',
-      routeKey: 'native',
-      reasoningCanonical: 'high',
-      runtimeConfiguration: null,
-      harnessSession: { userId: 'u1' },
-      usage: null,
-    },
-  ])
   m.executionUsageFind.mockResolvedValue(null)
   m.modelFind.mockResolvedValue([{ key: 'claude-x', providerKey: 'anthropic' }])
   m.routeFindMany.mockResolvedValue([
     { key: 'native', kind: 'native', gatewayProviderKey: null },
   ])
-  m.findExecutionIdsWithDescendants.mockResolvedValue(['ex1'])
   m.pricingFind.mockResolvedValue([price])
   m.findMany.mockResolvedValue([stored()])
   m.snapshotFindMany.mockResolvedValue([])
   m.listAccounts.mockResolvedValue([])
   m.clearBucketRouteSuspensions.mockResolvedValue(0)
-  m.resolveForProject.mockResolvedValue([])
-  m.projectFind.mockResolvedValue({ name: 'Project Alpha' })
-  m.findOpenParentExecutionIds.mockResolvedValue(['ex_parent'])
-  m.createExecutionNotice.mockImplementation(async (n) => n)
 })
 
 describe('recomputeExecutionUsage', () => {
   /** What the only writer stored. */
   const recompute = async () => {
-    await recomputeExecutionUsage('t1', 'ex1')
+    await recomputeExecutionUsage('t1', 'ex1', {}, prisma as never)
     return m.upsertExecutionUsage.mock.lastCall![0]
   }
 
@@ -991,100 +955,5 @@ describe('usage summary query', () => {
         until: '2026-05-02',
       }).success
     ).toBe(true)
-  })
-})
-
-describe('checkBudgets', () => {
-  const budget = {
-    key: 'usage.budget',
-    value: {
-      period: 'month',
-      amount: 4,
-      currency: 'USD',
-      warnAtPercent: [50, 80],
-      mode: 'warn',
-    },
-    source: 'project',
-    locked: false,
-  }
-  const monthStart = Math.floor(
-    Date.parse(`${new Date().toISOString().slice(0, 7)}-01T00:00:00Z`) / 1000
-  )
-
-  beforeEach(() => {
-    m.findMany.mockResolvedValue([
-      stored({ observedAt: BigInt(monthStart + 60) }),
-    ])
-  })
-
-  it('produces nothing when no budget is configured', async () => {
-    m.resolveForProject.mockResolvedValue([
-      { key: 'usage.budget', value: null, source: 'default', locked: false },
-    ])
-    const notices = await checkBudgets('org', 't1', 'p1')
-    expect(notices).toEqual([])
-    expect(m.createExecutionNotice).not.toHaveBeenCalled()
-  })
-
-  it('resolves the budget by organization id and notifies the project orchestrators once per threshold', async () => {
-    m.resolveForProject.mockResolvedValue([budget])
-    const seen = new Set<string>()
-    m.createExecutionNotice.mockImplementation(async (n) => {
-      if (seen.has(n.dedupeKey)) return null
-      seen.add(n.dedupeKey)
-      return n
-    })
-
-    // One observation costs 3.96 USD: 99% of the 4 USD budget, past both thresholds.
-    const first = await checkBudgets('org', 't1', 'p1')
-    expect(m.resolveForProject).toHaveBeenCalledWith('org', 'p1', [
-      'usage.budget',
-    ])
-    expect(m.findOpenParentExecutionIds).toHaveBeenCalledWith(
-      expect.objectContaining({ tenantId: 't1', projectId: 'p1' })
-    )
-    expect(first).toHaveLength(2)
-    expect(first[0]).toMatchObject({
-      kind: 'usage.budget-warning',
-      recipientExecutionId: 'ex_parent',
-      summary:
-        'Estimated usage for Project Alpha reached 50% of the month budget (4 USD).',
-      dedupeKey: expect.stringMatching(/^budget:p1:\d{4}-\d{2}:50:ex_parent$/),
-    })
-    expect(first[1]).toMatchObject({
-      summary:
-        'Estimated usage for Project Alpha reached 80% of the month budget (4 USD).',
-    })
-
-    expect(await checkBudgets('org', 't1', 'p1')).toEqual([])
-  })
-
-  it('compares with Decimal arithmetic at the threshold', async () => {
-    // 3.96 USD is exactly 99% of 4 and below 100%.
-    m.resolveForProject.mockResolvedValue([
-      { ...budget, value: { ...budget.value, warnAtPercent: [99, 100] } },
-    ])
-    const notices = await checkBudgets('org', 't1', 'p1')
-    expect(notices.map((n) => n.dedupeKey.split(':')[3])).toEqual(['99'])
-  })
-
-  it('skips a budget whose currency differs from the prices', async () => {
-    m.resolveForProject.mockResolvedValue([
-      { ...budget, value: { ...budget.value, currency: 'EUR' } },
-    ])
-    expect(await checkBudgets('org', 't1', 'p1')).toEqual([])
-    expect(m.createExecutionNotice).not.toHaveBeenCalled()
-  })
-
-  it('does not count unpriced observations as spend', async () => {
-    m.resolveForProject.mockResolvedValue([budget])
-    m.findMany.mockResolvedValue([
-      stored({
-        observedAt: BigInt(monthStart + 60),
-        modelKey: null,
-        rawModel: 'mystery',
-      }),
-    ])
-    expect(await checkBudgets('org', 't1', 'p1')).toEqual([])
   })
 })

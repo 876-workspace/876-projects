@@ -6,15 +6,9 @@ import type { SubscriptionShare } from '@876/projects'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { canSeeMoney, type UsageMoneyViewer } from './delivery.fleet-access.js'
-import {
-  addMoney,
-  loadPriceBooks,
-  moneyOf,
-  ZERO,
-  type RequestMoney,
-  type UsageRecordRow,
-} from './delivery.usage-money.js'
-import { selectObservations } from './delivery.usage-selection.js'
+import type { SubscriptionWork } from './delivery.usage-aggregate.js'
+import { utcDay } from './delivery.usage-daily.js'
+import { ZERO } from './delivery.usage-money.js'
 
 const DAY = 86_400
 
@@ -191,25 +185,17 @@ async function subscriptionsOf(
   return byAccount
 }
 
-type WorkRecord = Pick<UsageRecordRow, 'accountId' | 'funding' | 'observedAt'>
-
 /**
  * The share of some work, over every subscription account that it ran on. Null
  * without a subscription or a price, and for a viewer who may not see it.
  */
 export async function subscriptionShareOf(input: {
   tenantId: string
-  work: readonly { record: WorkRecord; money: RequestMoney }[]
+  work: readonly SubscriptionWork[]
   viewer: UsageMoneyViewer
 }): Promise<SubscriptionShare | null> {
-  const { tenantId, viewer } = input
-  const work = input.work.filter(
-    ({ record, money }) =>
-      record.funding === 'subscription' &&
-      record.accountId !== null &&
-      money.apiValue !== null
-  )
-  const accountIds = [...new Set(work.map(({ record }) => record.accountId!))]
+  const { tenantId, work, viewer } = input
+  const accountIds = [...new Set(work.map(({ accountId }) => accountId))]
   if (accountIds.length === 0) return null
   const accounts = await prisma.account.findMany({
     where: { tenantId, id: { in: accountIds } },
@@ -220,67 +206,62 @@ export async function subscriptionShareOf(input: {
   const subscriptions = await subscriptionsOf(tenantId, accountIds)
   const uses = new Map<
     string,
-    { accountId: string; period: BilledPeriod; work: RequestMoney[] }
+    { accountId: string; period: BilledPeriod; work: SubscriptionWork[] }
   >()
-  for (const { record, money } of work) {
-    const accountId = record.accountId!
+  for (const part of work) {
     const period = billedPeriodAt(
-      subscriptions.get(accountId) ?? [],
-      record.observedAt
+      subscriptions.get(part.accountId) ?? [],
+      BigInt(Date.parse(part.day) / 1000)
     )
     if (!period) continue
     const key = `${period.subscriptionId}:${period.start}`
     const use = uses.get(key)
-    if (use) use.work.push(money)
-    else uses.set(key, { accountId, period, work: [money] })
+    if (use) use.work.push(part)
+    else uses.set(key, { accountId: part.accountId, period, work: [part] })
   }
   if (uses.size === 0) return null
 
+  // Everything captured for the account in each period; a period has whole days.
+  const captured = [...uses.values()].map(({ accountId, period }) => ({
+    tenantId,
+    accountId,
+    funding: 'subscription',
+    apiValue: { not: null },
+    day: { gte: utcDay(period.start), lt: utcDay(period.end) },
+  }))
   const shares: PeriodUse[] = []
-  const captured: RequestMoney[] = []
-  const executionIds = new Set<string>()
-  for (const { accountId, period, work: parts } of uses.values()) {
-    const records = selectObservations(
-      await prisma.usageObservation.findMany({
-        where: {
-          tenantId,
-          accountId,
-          funding: 'subscription',
-          observedAt: { gte: BigInt(period.start), lt: BigInt(period.end) },
-        },
-      })
-    )
-    const books = await loadPriceBooks(
-      records,
-      await prisma.execution.findMany({
-        where: {
-          tenantId,
-          id: { in: [...new Set(records.map((row) => row.executionId))] },
-        },
-        select: { id: true, routeKey: true, runtimeConfiguration: true },
-      })
-    )
-    const account = records.map((record) => moneyOf(record, books))
-    const used = addMoney(parts)
-    const total = addMoney(account)
+  let accountValue = ZERO
+  let currency: string | null = null
+  for (const [index, { period, work: parts }] of [...uses.values()].entries()) {
+    const totals = await prisma.usageDailyTotal.groupBy({
+      by: ['apiValueCurrency'],
+      where: captured[index]!,
+      _sum: { apiValue: true },
+    })
+    const total = totals[0]
+    // Amounts in different currencies cannot be divided.
     if (
-      used.apiValue === null ||
-      total.apiValue === null ||
-      used.currency !== total.currency
+      totals.length !== 1 ||
+      !total?._sum.apiValue ||
+      parts.some((part) => part.currency !== total.apiValueCurrency) ||
+      (currency !== null && currency !== total.apiValueCurrency)
     )
       return null
-    shares.push({ period, work: used.apiValue, account: total.apiValue })
-    captured.push(...account)
-    for (const record of records) executionIds.add(record.executionId)
+    currency = total.apiValueCurrency
+    accountValue = accountValue.add(total._sum.apiValue)
+    shares.push({
+      period,
+      work: parts.reduce((sum, part) => sum.add(part.apiValue), ZERO),
+      account: total._sum.apiValue,
+    })
   }
   const share = shareOfPeriods(shares)
-  const accountValue = addMoney(captured)
-  if (!share || accountValue.apiValue === null) return null
+  if (!share || currency === null) return null
   const incomplete = await prisma.executionUsage.count({
     where: {
       tenantId,
-      executionId: { in: [...executionIds] },
       completeness: { not: 'complete' },
+      execution: { usageDailyTotals: { some: { OR: captured } } },
     },
   })
   const plans = new Set([...uses.values()].map(({ period }) => period.planName))
@@ -288,8 +269,8 @@ export async function subscriptionShareOf(input: {
     amount: share.amount.toFixed(),
     currency: share.currency,
     planName: plans.size === 1 ? [...plans][0]! : null,
-    accountApiValue: accountValue.apiValue.toFixed(),
-    accountApiValueCurrency: accountValue.currency!,
+    accountApiValue: accountValue.toFixed(),
+    accountApiValueCurrency: currency,
     accountIncompleteExecutions: incomplete,
   }
 }
