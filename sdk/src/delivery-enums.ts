@@ -165,6 +165,13 @@ export const EXECUTION_STATUSES = [
   'interrupted',
 ] as const
 export const executionStatusSchema = z.enum(EXECUTION_STATUSES)
+/** Statuses that count as a failure. `canceled` is not one. */
+export const FAILED_EXECUTION_STATUSES = [
+  'failed',
+  'killed',
+  'interrupted',
+  'quota-exhausted',
+] as const satisfies readonly (typeof EXECUTION_STATUSES)[number][]
 export const REPORT_RESULTS = ['completed', 'partial', 'failed'] as const
 export const reportResultSchema = z.enum(REPORT_RESULTS)
 export const CHECK_KINDS = [

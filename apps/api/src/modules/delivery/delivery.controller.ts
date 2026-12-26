@@ -1242,6 +1242,12 @@ export async function reconcilePlans(req: Request, res: Response) {
   )
 }
 
+/** The projects that the caller may read; undefined for every project. */
+function readableProjectIdsOf(res: Response): string[] | undefined {
+  const scope = getRequestProjectAccessScope(res)
+  return scope && !scope.unrestricted ? [...scope.readableIds] : undefined
+}
+
 export async function getExecutionUsage(req: Request, res: Response) {
   const params = executionParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -1249,7 +1255,8 @@ export async function getExecutionUsage(req: Request, res: Response) {
     await usageService.getExecutionUsage(
       params.organizationId,
       params.executionId,
-      moneyViewerOf(await resolveProjectActor(req, res))
+      moneyViewerOf(await resolveProjectActor(req, res)),
+      readableProjectIdsOf(res)
     )
   )
 }
@@ -1280,15 +1287,12 @@ export async function recordLimitSnapshots(req: Request, res: Response) {
 
 export async function usageSummary(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
-  const scope = getRequestProjectAccessScope(res)
-  const readableProjectIds =
-    scope && !scope.unrestricted ? [...scope.readableIds] : undefined
   return sendProjectsResult(
     res,
     await usageService.usageSummary(
       params.organizationId,
       usageSummaryQuerySchema.parse(req.query),
-      readableProjectIds,
+      readableProjectIdsOf(res),
       { userId: getActorUserId(req, res) },
       moneyViewerOf(await resolveProjectActor(req, res))
     )

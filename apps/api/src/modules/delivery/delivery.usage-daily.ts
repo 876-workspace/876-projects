@@ -25,11 +25,12 @@ export const utcDay = (seconds: bigint | number) =>
 const big = (count: number | null) => (count === null ? null : BigInt(count))
 const plain = (count: bigint | null) => (count === null ? null : Number(count))
 
+/** A record that counts, with what it is worth and what was paid for it. */
+export type ValuedRecord = { record: UsageRecordRow; money: RequestMoney }
+
 /** The daily rows of one execution, from the records that count for it. */
-export function dailyRowsOf(
-  priced: readonly { record: UsageRecordRow; money: RequestMoney }[]
-): UsageDailyRow[] {
-  const groups = new Map<string, (typeof priced)[number][]>()
+export function dailyRowsOf(priced: readonly ValuedRecord[]): UsageDailyRow[] {
+  const groups = new Map<string, ValuedRecord[]>()
   for (const item of priced) {
     const { record } = item
     const key = [

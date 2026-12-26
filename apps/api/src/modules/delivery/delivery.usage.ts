@@ -30,16 +30,17 @@ import type {
 } from '@876/projects'
 import { addTokenCounts, emptyTokenCounts, totalTokens } from '@876/projects'
 import { USAGE_FRESH_SECONDS } from '@876/projects/usage-ledger'
-import {
-  completenessOf,
-  type UsageState,
-} from './delivery.usage-completeness.js'
+import { completenessOf } from './delivery.usage-completeness.js'
 import {
   aggregateUsage,
   groupFigures,
+  matchingExecutions,
   subscriptionWork,
+  type AggregatedUsage,
+  type UsageGroup,
   type UsageScope,
 } from './delivery.usage-aggregate.js'
+import { agentFigures, usageByAgent } from './delivery.usage-agents.js'
 import {
   changedDays,
   dailyRowsOf,
@@ -48,7 +49,9 @@ import {
   storedText,
   utcDay,
 } from './delivery.usage-daily.js'
-import { figuresOf, sumParts } from './delivery.usage-figures.js'
+import { sumParts } from './delivery.usage-figures.js'
+import { resolveUsageScope } from './delivery.usage-filters.js'
+import { usageLabels } from './delivery.usage-labels.js'
 import {
   loadPriceBooks,
   moneyOf,
@@ -164,6 +167,7 @@ export async function computeExecutionUsage(
   })
 
   return {
+    priced,
     rows: dailyRowsOf(priced),
     lastReadAt,
     harnessTotalTokens,
@@ -250,43 +254,53 @@ export async function isUsageOutdated(
   )
 }
 
+/**
+ * The usage of one execution, alone and with all that it started. One that
+ * never ran has no group, and its usage is not available.
+ */
+async function executionGroups(
+  tenantId: string,
+  scope: UsageScope & { executionId: string },
+  viewer: UsageMoneyViewer
+): Promise<{ own: UsageGroup; inclusive: UsageGroup }> {
+  const { total, groups } = await aggregateUsage(
+    tenantId,
+    scope,
+    'execution',
+    viewer
+  )
+  const own = groups.get(scope.executionId)
+  if (own) return { own, inclusive: total }
+  const unavailable = {
+    completeness: 'unavailable',
+    incompleteReasons: [],
+    executions: 1,
+  } as const satisfies UsageGroup['states'][number]
+  return {
+    own: { usage: sumParts([]), states: [unavailable], restricted: false },
+    inclusive: { ...total, states: [...total.states, unavailable] },
+  }
+}
+
 /** The usage of one execution for a viewer. Without a viewer, payments are hidden. */
 export async function readExecutionRollup(
   tenantId: string,
   executionId: string,
   viewer: UsageMoneyViewer = NO_MONEY_VIEWER
 ): Promise<ExecutionUsageRollup> {
-  const [{ groups }, stored] = await Promise.all([
-    aggregateUsage(
-      tenantId,
-      { executionId, descendants: false },
-      'execution',
-      viewer
-    ),
-    prisma.executionUsage.findFirst({
-      where: { tenantId, executionId },
-      select: { completeness: true, incompleteReasons: true },
-    }),
-  ])
-  // Without any request there is no group, but a reason can be stored.
-  const state = (stored ?? {
-    completeness: 'unavailable',
-    incompleteReasons: [],
-  }) as UsageState
-  const { usage, restricted } = groups.get(executionId) ?? {
-    usage: sumParts([]),
-    restricted: false,
-  }
-  return {
-    executionId,
-    ...figuresOf(usage, [{ ...state, executions: 1 }], restricted),
-  }
+  const { own } = await executionGroups(
+    tenantId,
+    { executionId, descendants: false },
+    viewer
+  )
+  return { executionId, ...groupFigures(own) }
 }
 
 export async function getExecutionUsage(
   organizationId: string,
   executionId: string,
-  viewer: UsageMoneyViewer = NO_MONEY_VIEWER
+  viewer: UsageMoneyViewer = NO_MONEY_VIEWER,
+  readableProjectIds?: string[]
 ): Promise<ServiceResult<ExecutionUsageRead>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
@@ -294,8 +308,13 @@ export async function getExecutionUsage(
   const execution = await repository.retrieveExecution(tenantId, executionId)
   if (!execution)
     return { data: null, error: getError('projects/execution-not-found') }
-  const [rollup, subscriptionShare] = await Promise.all([
-    readExecutionRollup(tenantId, executionId, viewer),
+  const [{ own, inclusive }, computed, subscriptionShare] = await Promise.all([
+    executionGroups(
+      tenantId,
+      { executionId, projectIds: readableProjectIds },
+      viewer
+    ),
+    computeExecutionUsage(tenantId, executionId),
     subscriptionShareOf({
       tenantId,
       work: await subscriptionWork(tenantId, {
@@ -305,7 +324,19 @@ export async function getExecutionUsage(
       viewer,
     }),
   ])
-  return { data: { ...rollup, subscriptionShare }, error: null }
+  return {
+    data: {
+      executionId,
+      own: groupFigures(own),
+      inclusive: groupFigures(inclusive),
+      agents: agentFigures(
+        await usageByAgent(tenantId, { ...computed, viewer })
+      ),
+      continuationOf: execution.continuationOfExecutionId ?? null,
+      subscriptionShare,
+    },
+    error: null,
+  }
 }
 
 export async function recordLimitSnapshots(
@@ -483,11 +514,12 @@ export async function recordLimitSnapshots(
 }
 
 export type UsageSummary = {
-  since: string
+  since: string | null
   until: string
   groupBy: UsageSummaryGroupBy
   total: UsageFigures
   groups: UsageSummaryGroup[]
+  rest: ({ groups: number } & UsageFigures) | null
   subscriptionShare?: SubscriptionShare | null
   limits: UsageAccountLimits[]
 }
@@ -517,6 +549,28 @@ export async function usageByRun(tenantId: string, runIds: string[]) {
   )
 }
 
+/** The agents of the execution that the scope names, when the scope holds it. */
+async function agentsOf(
+  tenantId: string,
+  scope: UsageScope,
+  viewer: UsageMoneyViewer,
+  limit?: number
+): Promise<AggregatedUsage> {
+  const { executionId, since, until, accountId } = scope
+  const matching = executionId ? await matchingExecutions(tenantId, scope) : []
+  if (!executionId || !matching.includes(executionId))
+    return aggregateUsage(tenantId, { ...scope, runIds: [] }, 'day', viewer)
+  const computed = await computeExecutionUsage(tenantId, executionId)
+  return usageByAgent(tenantId, {
+    ...computed,
+    viewer,
+    since,
+    until,
+    accountId,
+    limit,
+  })
+}
+
 export async function usageSummary(
   organizationId: string,
   query: UsageSummaryQuery,
@@ -528,59 +582,23 @@ export async function usageSummary(
   if (tenant.error) return tenant
   const tenantId = tenant.data.id
 
-  if (readableProjectIds !== undefined) {
-    if (query.projectId && !readableProjectIds.includes(query.projectId)) {
-      return { data: null, error: getError('projects/project-not-found') }
-    }
-    if (query.runId) {
-      const run = await prisma.run.findFirst({
-        where: { tenantId, id: query.runId },
-        select: { projectId: true },
-      })
-      if (!run || !readableProjectIds.includes(run.projectId)) {
-        return { data: null, error: getError('projects/run-not-found') }
-      }
-    }
-    if (query.issueId) {
-      const issue = await prisma.issue.findFirst({
-        where: { tenantId, id: query.issueId },
-        select: { projectId: true },
-      })
-      if (
-        !issue ||
-        (issue.projectId && !readableProjectIds.includes(issue.projectId))
-      ) {
-        return { data: null, error: getError('projects/issue-not-found') }
-      }
-    }
-    if (query.goalId) {
-      const goal = await prisma.goal.findFirst({
-        where: { tenantId, id: query.goalId },
-        select: { projectId: true },
-      })
-      if (!goal || !readableProjectIds.includes(goal.projectId)) {
-        return { data: null, error: getError('projects/goal-not-found') }
-      }
-    }
-  }
-
   const now = nowUnixSeconds()
   const since = query.since
   const until = query.until ?? utcDay(now)
   const groupBy = query.groupBy ?? 'model'
+  const { limit } = query
 
-  const scope: UsageScope = {
-    since,
-    until,
-    projectId: query.projectId,
-    projectIds: readableProjectIds,
-    runId: query.runId,
-    issueId: query.issueId,
-    goalId: query.goalId,
-  }
+  const resolved = await resolveUsageScope(
+    { tenantId, projectIds: readableProjectIds, money: moneyViewer },
+    query
+  )
+  if (resolved.error) return resolved
+  const scope: UsageScope = { ...resolved.data, since, until }
   const [aggregated, subscriptionShare, snapshots, accounts] =
     await Promise.all([
-      aggregateUsage(tenantId, scope, groupBy, moneyViewer),
+      groupBy === 'agent'
+        ? agentsOf(tenantId, scope, moneyViewer, limit)
+        : aggregateUsage(tenantId, scope, groupBy, moneyViewer, limit),
       query.include === 'share'
         ? subscriptionShareOf({
             tenantId,
@@ -595,6 +613,20 @@ export async function usageSummary(
       listAccounts(tenantId),
     ])
 
+  const labels = await usageLabels(
+    tenantId,
+    groupBy,
+    [...aggregated.groups.keys()],
+    { projectIds: readableProjectIds, money: moneyViewer }
+  )
+  const groups = [...aggregated.groups].map(([key, group]) => ({
+    key,
+    label: labels.get(key) ?? null,
+    ...groupFigures(group),
+  }))
+  if (groupBy === 'day') groups.sort((a, b) => a.key.localeCompare(b.key))
+  const { rest } = aggregated
+
   // Another user's private account and its usage are not part of this viewer's summary.
   const visibleAccounts = accounts.filter((account) =>
     canSee(viewer, account, 'fleet')
@@ -607,14 +639,12 @@ export async function usageSummary(
 
   return {
     data: {
-      since,
+      since: since ?? null,
       until,
       groupBy,
       total: groupFigures(aggregated.total),
-      groups: [...aggregated.groups].map(([key, group]) => ({
-        key,
-        ...groupFigures(group),
-      })),
+      groups,
+      rest: rest && { groups: rest.groups, ...groupFigures(rest.group) },
       ...(subscriptionShare !== undefined ? { subscriptionShare } : {}),
       limits: buildUsageAccountLimits({
         accounts: visibleAccounts,

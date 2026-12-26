@@ -8189,7 +8189,24 @@ export const executionUsageRollupSchema = z.object({
 })
 export type ExecutionUsageRollup = z.infer<typeof executionUsageRollupSchema>
 
-export const executionUsageReadSchema = executionUsageRollupSchema.extend({
+/** What one agent inside a session used. */
+export const executionAgentUsageSchema = z.object({
+  /** The tool's own id of a sub-agent. Null for the main thread. */
+  agentId: z.string().nullable(),
+  requests: z.number().int(),
+  figures: usageFiguresSchema,
+})
+export type ExecutionAgentUsage = z.infer<typeof executionAgentUsageSchema>
+
+export const executionUsageReadSchema = z.object({
+  executionId: z.string(),
+  own: usageFiguresSchema,
+  /** With everything it started, at any depth. The same as `own` without children. */
+  inclusive: usageFiguresSchema,
+  /** The parts of `own`, the main thread first. */
+  agents: z.array(executionAgentUsageSchema),
+  /** The earlier attempt that this one goes on from. Its usage is not included. */
+  continuationOf: z.string().nullable(),
   subscriptionShare: subscriptionShareSchema.nullable(),
 })
 export type ExecutionUsageRead = z.infer<typeof executionUsageReadSchema>
@@ -8259,10 +8276,43 @@ export const usageSummaryGroupBySchema = z.enum([
   'run',
   'execution',
   'reasoning',
+  'brief',
+  'phase',
+  'plan',
+  'session',
+  'role',
+  'account',
+  'funding',
+  'agent',
+  'stage',
 ])
 export type UsageSummaryGroupBy = z.infer<typeof usageSummaryGroupBySchema>
 
+/** The parts of a plan's work, in the order that a group of `stage` is chosen. */
+export const USAGE_STAGES = [
+  'failed',
+  'planning',
+  'implementation',
+  'review',
+  'other',
+] as const
+export type UsageStage = (typeof USAGE_STAGES)[number]
+
+/** The key of the group for accounts that the viewer may not know by name. */
+export const PRIVATE_ACCOUNT_GROUP = 'private'
+
 const USAGE_SUMMARY_MAX_DAYS = 366
+/** Filters that name some work. With one of them, the dates may be left out. */
+const USAGE_WORK_FILTERS = [
+  'runId',
+  'issueId',
+  'goalId',
+  'briefId',
+  'phaseId',
+  'planId',
+  'executionId',
+  'sessionId',
+] as const
 
 /** A YYYY-MM-DD string that is a real calendar date. */
 const calendarDateSchema = z
@@ -8278,26 +8328,60 @@ const calendarDateSchema = z
 
 export const usageSummaryQuerySchema = z
   .strictObject({
-    since: calendarDateSchema,
+    /** Without it, everything that the named work ever used. */
+    since: calendarDateSchema.optional(),
     until: calendarDateSchema.optional(),
     groupBy: usageSummaryGroupBySchema.default('model'),
     projectId: z.string().min(1).optional(),
     runId: z.string().min(1).optional(),
+    /** An id, or a key such as PROJ-12. */
     issueId: z.string().min(1).optional(),
     goalId: z.string().min(1).optional(),
+    /** An id, or a key that one Brief of the named plan, phase or Run has. */
+    briefId: z.string().min(1).optional(),
+    /** An id, or the number of a phase together with `planId`. */
+    phaseId: z.string().min(1).optional(),
+    /** An id or a key. */
+    planId: z.string().min(1).optional(),
+    executionId: z.string().min(1).optional(),
+    sessionId: z.string().min(1).optional(),
+    /** Only what ran on this account. */
+    accountId: z.string().min(1).optional(),
+    role: executionRoleSchema.optional(),
+    /** Whether what the matching sessions started counts too. */
+    descendants: z.enum(['include', 'exclude']).default('include'),
+    /** Return this many groups, the largest first, and the others as `rest`. */
+    limit: z.coerce.number<number>().int().min(1).max(200).optional(),
     /** `share` adds the subscription share of one Run. */
     include: z.literal('share').optional(),
   })
+  .refine(
+    (query) =>
+      query.since !== undefined ||
+      USAGE_WORK_FILTERS.some((filter) => query[filter] !== undefined),
+    {
+      message: 'since is needed unless a filter names some work.',
+      path: ['since'],
+    }
+  )
+  .refine(
+    (query) => query.groupBy !== 'agent' || query.executionId !== undefined,
+    { message: 'groupBy=agent needs executionId.', path: ['groupBy'] }
+  )
   .refine((query) => query.include === undefined || query.runId !== undefined, {
     message: 'include=share needs runId.',
     path: ['include'],
   })
-  .refine((query) => !query.until || query.since <= query.until, {
-    message: 'since must not be after until.',
-    path: ['since'],
-  })
+  .refine(
+    (query) => !query.since || !query.until || query.since <= query.until,
+    {
+      message: 'since must not be after until.',
+      path: ['since'],
+    }
+  )
   .refine(
     (query) =>
+      !query.since ||
       !query.until ||
       (Date.parse(query.until) - Date.parse(query.since)) / 86_400_000 <
         USAGE_SUMMARY_MAX_DAYS,
@@ -8310,6 +8394,8 @@ export type UsageSummaryQuery = z.input<typeof usageSummaryQuerySchema>
 
 export const usageSummaryGroupSchema = z.object({
   key: z.string(),
+  /** The name of the record behind the key. Null when there is none to show. */
+  label: z.string().nullable(),
   ...usageFiguresShape,
 })
 export type UsageSummaryGroup = z.infer<typeof usageSummaryGroupSchema>
@@ -8326,12 +8412,16 @@ export const usageAccountLimitsSchema = z.object({
 export type UsageAccountLimits = z.infer<typeof usageAccountLimitsSchema>
 
 export const usageSummarySchema = z.object({
-  since: z.string(),
+  /** Null when the query had no first day. */
+  since: z.string().nullable(),
   until: z.string(),
   groupBy: usageSummaryGroupBySchema,
   /** All groups together. An execution in several groups counts once here. */
   total: usageFiguresSchema,
+  /** Days in order; every other grouping by API-price value, the largest first. */
   groups: z.array(usageSummaryGroupSchema),
+  /** The groups that `limit` left out, added up. Null when none were. */
+  rest: z.object({ groups: z.number().int(), ...usageFiguresShape }).nullable(),
   /** Present when the query asked for it. */
   subscriptionShare: subscriptionShareSchema.nullable().optional(),
   limits: z.array(usageAccountLimitsSchema),

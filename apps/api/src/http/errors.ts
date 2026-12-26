@@ -842,6 +842,11 @@ export const PROJECTS_ERRORS = {
     message: 'The Plan phase could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/usage-filter-ambiguous': {
+    message:
+      'Several records have this key. Add the project, plan or Run, or use the id.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/plan-phase-number-conflict': {
     message: 'A phase with this number already exists in the Plan.',
     httpStatus: 409 as HttpStatusCode,
