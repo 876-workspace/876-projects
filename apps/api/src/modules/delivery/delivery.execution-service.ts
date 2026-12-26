@@ -52,7 +52,7 @@ import {
 import { reconcileAgentNotifications } from './delivery.agent-notifications.js'
 import * as repository from './delivery.repository.js'
 import { closeRunsOfEndedSessionsSafely } from './delivery.run-auto-close.js'
-import { recordClientUsage } from './delivery.usage.js'
+import { recordClientUsage } from './delivery.usage-records.js'
 import {
   deliveredGuidance,
   mergeSnapshotGuidance,

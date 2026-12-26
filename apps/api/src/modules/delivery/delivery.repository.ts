@@ -4757,62 +4757,13 @@ export async function restartExecutionRuntime(params: {
 }
 
 export async function upsertExecutionUsage(
-  params: {
-    id: string
-    tenantId: string
-    executionId: string
-    inputTokens: number
-    cachedInputTokens: number
-    outputTokens: number
-    reasoningTokens: number
-    cacheWrites: number
-    cacheReads: number
-    requestCount: number
-    durationMs?: number
-    reportedCost: Prisma.Decimal | null
-    reportedCurrency?: string | null
-    calculatedCost: Prisma.Decimal | null
-    calculatedCurrency: string | null
-    pricingId: string | null
-    metadata: Prisma.InputJsonValue
-    createdAt: bigint
-    updatedAt: bigint
-  },
+  params: Prisma.ExecutionUsageUncheckedCreateInput,
   db: Prisma.TransactionClient | typeof prisma = prisma
 ): Promise<void> {
-  const shared = {
-    inputTokens: params.inputTokens,
-    cachedInputTokens: params.cachedInputTokens,
-    outputTokens: params.outputTokens,
-    reasoningTokens: params.reasoningTokens,
-    cacheWrites: params.cacheWrites,
-    cacheReads: params.cacheReads,
-    requestCount: params.requestCount,
-    durationMs: params.durationMs,
-    reportedCost: params.reportedCost,
-    reportedCurrency: params.reportedCurrency,
-    calculatedCost: params.calculatedCost,
-    calculatedCurrency: params.calculatedCurrency,
-    pricingId: params.pricingId,
-    metadata: params.metadata,
-    updatedAt: params.updatedAt,
-  }
+  const { id, tenantId, executionId, createdAt, ...shared } = params
   await db.executionUsage.upsert({
-    where: {
-      tenantId_executionId: {
-        tenantId: params.tenantId,
-        executionId: params.executionId,
-      },
-    },
-    create: {
-      ...shared,
-      id: params.id,
-      tenantId: params.tenantId,
-      executionId: params.executionId,
-      reportedCurrency: params.reportedCurrency ?? null,
-      durationMs: params.durationMs ?? null,
-      createdAt: params.createdAt,
-    },
+    where: { tenantId_executionId: { tenantId, executionId } },
+    create: { id, tenantId, executionId, createdAt, ...shared },
     update: shared,
   })
 }

@@ -1,4 +1,8 @@
-import { totalTokens, type UsageSummary } from '@876/projects/contracts'
+import {
+  totalTokens,
+  type UsageSummary,
+  type UsageSummaryGroup,
+} from '@876/projects/contracts'
 
 import { ModelName } from '@/ai/catalog/model-name'
 import {
@@ -60,7 +64,7 @@ export function AiUsageSummaryView({
   if (executionCount <= 0 && groups.length === 0) return null
 
   const totals = summarizeUsageTotals(modelSummary)
-  const summaryTokens = totals.totalTokens ?? 0
+  const tokensOf = (group: UsageSummaryGroup) => totalTokens(group) ?? 0
   const isUnknownCost =
     totals.costBasis === 'unknown' || totals.totalCostUsd === null
   const costText = isUnknownCost
@@ -79,7 +83,7 @@ export function AiUsageSummaryView({
   const singleEffort = recordedEfforts.length === 1 ? recordedEfforts[0]! : null
 
   const sortedModels = [...groups]
-    .sort((a, b) => totalTokens(b) - totalTokens(a))
+    .sort((a, b) => tokensOf(b) - tokensOf(a))
     .slice(0, MAX_MODELS)
 
   const body = (
@@ -92,7 +96,7 @@ export function AiUsageSummaryView({
         <div>
           <dt className="text-fg-muted text-caption">Tokens</dt>
           <dd className="text-fg font-medium tabular-nums">
-            {formatCompactNumber(summaryTokens)}
+            {formatCompactNumber(totals.totalTokens)}
           </dd>
         </div>
         <div>
@@ -129,11 +133,9 @@ export function AiUsageSummaryView({
           </div>
           <ul className="flex flex-col gap-1.5">
             {sortedModels.map((group) => {
-              const tokens = totalTokens(group)
-              const share =
-                summaryTokens > 0
-                  ? Math.round((tokens / summaryTokens) * 100)
-                  : 0
+              const share = totals.totalTokens
+                ? Math.round((tokensOf(group) / totals.totalTokens) * 100)
+                : 0
               const modelKey = group.key === 'unknown' ? null : group.key
               return (
                 <li

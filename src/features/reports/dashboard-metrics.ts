@@ -90,11 +90,12 @@ export function previousPeriodOf(period: ReportPeriod): ReportPeriod | null {
 
 /** Compute a Console DeltaPill payload from real current + previous figures only. */
 export function computeDelta(
-  current: number | bigint,
+  current: number | bigint | null,
   previous: number | bigint | null | undefined,
   direction: MetricDirection
 ): KpiDelta | null {
-  if (previous === null || previous === undefined) return null
+  if (current === null || previous === null || previous === undefined)
+    return null
   const basisPoints = metricChangeBasisPoints(
     toIntString(current),
     toIntString(previous)
@@ -343,7 +344,8 @@ export function toUsageSummaryRange(period: ReportPeriod): {
 }
 
 /** Compact human-readable token count (`1.2M`, `42.5K`, `850`). */
-export function formatCompactTokens(tokens: number): string {
+export function formatCompactTokens(tokens: number | null): string {
+  if (tokens === null) return '—'
   if (!Number.isFinite(tokens) || tokens < 0) return '0'
   if (tokens < 1_000) return String(Math.round(tokens))
   return new Intl.NumberFormat('en-US', {

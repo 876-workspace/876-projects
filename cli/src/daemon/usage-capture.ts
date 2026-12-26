@@ -1,16 +1,14 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
 
 import type { AgentSession } from '@876/projects'
 import { identifySession } from './resume.js'
 import { findTranscript } from './session-artifacts.js'
 import {
-  buildFingerprint,
   readClaudeSession,
   readCodexRollout,
-  type HistoryUsageObservation,
   type LimitInput,
+  type UsageRecord,
 } from './usage-readers.js'
 import type { Outbox } from './outbox.js'
 import type { DaemonApi } from './api.js'
@@ -74,13 +72,7 @@ export async function captureUsage(input: {
     const content = await readFile(transcriptPath, 'utf8').catch(() => null)
     if (!content) return
 
-    const fingerprint = buildFingerprint(
-      deps.machineId,
-      identity.harness,
-      dirname(transcriptPath)
-    )
-
-    let observations: HistoryUsageObservation[] = []
+    let observations: UsageRecord[] = []
     let limits: LimitInput[] = []
 
     if (isCodex) {
@@ -90,7 +82,6 @@ export async function captureUsage(input: {
         machineId: deps.machineId,
         accountRef:
           entry.launch?.accountRef ?? entry.launch?.usageAccount ?? 'codex',
-        fingerprint,
         harnessKey: 'codex',
       })
       observations = parsed.observations
@@ -98,7 +89,6 @@ export async function captureUsage(input: {
     } else if (isClaude) {
       const parsed = readClaudeSession(content, {
         sessionId: identity.nativeSessionId,
-        fingerprint,
         harnessKey: 'claude-code',
       })
       observations = parsed.observations
@@ -106,9 +96,9 @@ export async function captureUsage(input: {
 
     const fresh = observations.slice(state.posted)
     if (fresh.length > 0) {
-      const lastEventId = fresh[fresh.length - 1]!.sourceEventId
-      const lastSha1 = createHash('sha1').update(lastEventId).digest('hex')
-      const chunks: HistoryUsageObservation[][] = []
+      const lastRequestKey = fresh[fresh.length - 1]!.requestKey
+      const lastSha1 = createHash('sha1').update(lastRequestKey).digest('hex')
+      const chunks: UsageRecord[][] = []
       for (let i = 0; i < fresh.length; i += 500)
         chunks.push(fresh.slice(i, i + 500))
       const baseKey = `usage:${executionId}:${lastSha1}`

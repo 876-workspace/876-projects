@@ -27,7 +27,8 @@ describe('tokenParts', () => {
     const row = {
       inputTokens: counts[0]!,
       cachedInputTokens: counts[1]!,
-      cacheWriteTokens: counts[2]!,
+      cacheWrite5mTokens: counts[2]!,
+      cacheWrite1hTokens: null,
       outputTokens: counts[3]!,
       reasoningTokens: counts[4]!,
     }
@@ -40,5 +41,28 @@ describe('tokenParts', () => {
       result.reasoning,
     ]).toEqual(parts)
     expect(parts.reduce((sum, part) => sum + part, 0)).toBe(totalTokens(row))
+  })
+
+  it('adds both kinds of cache write', () => {
+    expect(
+      tokenParts({
+        inputTokens: 100,
+        cachedInputTokens: null,
+        cacheWrite5mTokens: 20,
+        cacheWrite1hTokens: 30,
+        outputTokens: null,
+        reasoningTokens: null,
+      })
+    ).toMatchObject({ uncachedInput: 50, cacheWrite: 50, visibleOutput: 0 })
+  })
+})
+
+describe('totalTokens', () => {
+  it.each([
+    [null, null, null],
+    [10, null, 10],
+    [null, 0, 0],
+  ])('adds what is known of %s and %s', (inputTokens, outputTokens, total) => {
+    expect(totalTokens({ inputTokens, outputTokens })).toBe(total)
   })
 })

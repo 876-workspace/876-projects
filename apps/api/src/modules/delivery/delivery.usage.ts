@@ -3,7 +3,6 @@ import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
-import { resolveCatalogModel } from '../ai-catalog/index.js'
 import { parseStoredPricingRules } from '../ai-catalog/sources/pricing.js'
 import { resolveForProject } from '../preferences/index.js'
 import { produceBudgetWarningNotice } from './delivery.notice-service.js'
@@ -17,25 +16,31 @@ import {
 import { recordReadingIfChanged } from './delivery.usage-history.js'
 import * as repository from './delivery.repository.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
-import type { ExecutionUsageInput } from '@876/projects/ai-execution-runtime'
 import type {
   CostBasis,
   ExecutionUsageRollup,
   LimitSnapshotInput,
   RecordLimitSnapshotsInput,
   RecordLimitSnapshotsResult,
-  RecordUsageResult,
-  TokenCounts as Tokens,
+  TokenCounts,
   UsageAccountLimits,
-  UsageObservationInput,
   UsageSummaryGroup,
   UsageSummaryGroupBy,
   UsageSummaryQuery,
 } from '@876/projects'
-import { totalTokens, usageObservationInputSchema } from '@876/projects'
+import {
+  addCounts,
+  addTokenCounts,
+  emptyTokenCounts,
+  totalTokens,
+} from '@876/projects'
 import { USAGE_FRESH_SECONDS } from '@876/projects/usage-ledger'
+import {
+  completenessOf,
+  groupCompleteness,
+  type UsageState,
+} from './delivery.usage-completeness.js'
 
-const ROLLUP_QUALITIES = ['reported', 'estimated']
 const MILLION = new Prisma.Decimal(1_000_000)
 const ZERO = new Prisma.Decimal(0)
 
@@ -45,24 +50,6 @@ type Observation = Awaited<
 type PricingRow = Awaited<
   ReturnType<typeof prisma.aiModelRoutePricing.findMany>
 >[number]
-
-function emptyTokens(): Tokens {
-  return {
-    inputTokens: 0,
-    cachedInputTokens: 0,
-    cacheWriteTokens: 0,
-    outputTokens: 0,
-    reasoningTokens: 0,
-  }
-}
-
-function addTokens(into: Tokens, row: Tokens) {
-  into.inputTokens += row.inputTokens
-  into.cachedInputTokens += row.cachedInputTokens
-  into.cacheWriteTokens += row.cacheWriteTokens
-  into.outputTokens += row.outputTokens
-  into.reasoningTokens += row.reasoningTokens
-}
 
 export type PricingRoute = {
   key: string
@@ -187,7 +174,7 @@ export async function pricingRowsFor(
 }
 
 function resolveEffectiveRates(
-  row: Pick<Observation, 'inputTokens'>,
+  row: Pick<TokenCounts, 'inputTokens'>,
   price: ObservationCostPrice
 ): {
   inputRate: Prisma.Decimal
@@ -198,7 +185,7 @@ function resolveEffectiveRates(
   const rules = parseStoredPricingRules(price.pricingRules)
   let matchedRule: (typeof rules)[number] | null = null
   for (const rule of rules) {
-    if (rule.above < row.inputTokens) {
+    if (rule.above < (row.inputTokens ?? 0)) {
       if (!matchedRule || rule.above > matchedRule.above) {
         matchedRule = rule
       }
@@ -227,66 +214,66 @@ function resolveEffectiveRates(
   return { inputRate, outputRate, cachedRate, writeRate }
 }
 
+type PricedCounts = Omit<TokenCounts, 'reasoningTokens'>
+
+/** Both kinds of write have one price today. */
+function cacheWrites(
+  row: Pick<TokenCounts, 'cacheWrite5mTokens' | 'cacheWrite1hTokens'>
+): number {
+  return (row.cacheWrite5mTokens ?? 0) + (row.cacheWrite1hTokens ?? 0)
+}
+
 export function observationCost(
-  row: Pick<
-    Observation,
-    'inputTokens' | 'cachedInputTokens' | 'cacheWriteTokens' | 'outputTokens'
-  >,
+  row: PricedCounts,
   price: ObservationCostPrice,
   _serviceTier?: string | null
 ): Prisma.Decimal {
   const { inputRate, outputRate, cachedRate, writeRate } =
     resolveEffectiveRates(row, price)
   // `inputTokens` includes cache reads and cache writes; each is billed once, at its own rate.
-  const plainInput = Math.max(
-    0,
-    row.inputTokens - row.cachedInputTokens - row.cacheWriteTokens
-  )
+  const cached = row.cachedInputTokens ?? 0
+  const written = cacheWrites(row)
+  const plainInput = Math.max(0, (row.inputTokens ?? 0) - cached - written)
   return new Prisma.Decimal(plainInput)
     .mul(inputRate)
-    .add(new Prisma.Decimal(row.cachedInputTokens).mul(cachedRate))
-    .add(new Prisma.Decimal(row.cacheWriteTokens).mul(writeRate))
-    .add(new Prisma.Decimal(row.outputTokens).mul(outputRate))
+    .add(new Prisma.Decimal(cached).mul(cachedRate))
+    .add(new Prisma.Decimal(written).mul(writeRate))
+    .add(new Prisma.Decimal(row.outputTokens ?? 0).mul(outputRate))
     .div(MILLION)
 }
 
 /** What cache reads saved, less what cache writes cost above plain input. Can be negative. */
 export function observationCacheSavings(
-  row: Pick<
-    Observation,
-    'inputTokens' | 'cachedInputTokens' | 'cacheWriteTokens'
-  >,
+  row: Omit<PricedCounts, 'outputTokens'>,
   price: ObservationCostPrice
 ): Prisma.Decimal {
   const { inputRate, cachedRate, writeRate } = resolveEffectiveRates(row, price)
-  return new Prisma.Decimal(row.cachedInputTokens)
+  return new Prisma.Decimal(row.cachedInputTokens ?? 0)
     .mul(inputRate.sub(cachedRate))
-    .sub(new Prisma.Decimal(row.cacheWriteTokens).mul(writeRate.sub(inputRate)))
+    .sub(new Prisma.Decimal(cacheWrites(row)).mul(writeRate.sub(inputRate)))
     .div(MILLION)
 }
 
 function cacheHitRateOf(
-  inputTokens: number,
-  cachedInputTokens: number
+  inputTokens: number | null,
+  cachedInputTokens: number | null
 ): number | null {
-  if (inputTokens <= 0) return null
+  if (!inputTokens || cachedInputTokens === null) return null
   return new Prisma.Decimal(cachedInputTokens).div(inputTokens).toNumber()
 }
 
 /**
- * A client-supplied report describes the same session as a history scan or live
- * events; when an Execution has any other source, its client report is left out
- * so the tokens are not counted twice.
+ * A self-report describes the same session as the tool's own records; when an
+ * Execution has any other source, its self-report is left out so the tokens are
+ * not counted twice.
  */
 function selectObservations(rows: Observation[]): Observation[] {
   const withDirectSource = new Set(
-    rows
-      .filter((row) => row.source !== 'client-report')
-      .map((r) => r.executionId)
+    rows.filter((row) => row.source !== 'self-report').map((r) => r.executionId)
   )
   return rows.filter(
     (row) =>
-      row.source !== 'client-report' || !withDirectSource.has(row.executionId)
+      row.source !== 'self-report' || !withDirectSource.has(row.executionId)
   )
 }
 
@@ -317,7 +304,8 @@ function priceFor(
   serviceTier: string | null,
   pricing: PricingByRoute
 ): PricingRow | null {
-  if (!row.modelKey) return null
+  if (!row.modelKey || row.inputTokens === null || row.outputTokens === null)
+    return null
   const price = priceAt(
     pricing.get(pricingKey(row.modelKey, route)) ?? [],
     row.observedAt,
@@ -330,10 +318,20 @@ function priceFor(
 
 type Rollup = ExecutionUsageRollup
 
-async function computeExecutionUsage(
+/** What an upload says about the state of the read, beside its records. */
+export type UsageReadUpdate = {
+  durationMs?: number
+  /** `finished` after the last read of an ended session, `open` when more can come. */
+  read?: 'finished' | 'open'
+  /** The session file could not be found, or was found again. */
+  fileMissing?: boolean
+  harnessTotalTokens?: number
+}
+
+export async function computeExecutionUsage(
   tenantId: string,
   executionId: string,
-  extra: { durationMs?: number; reportedCurrency?: string } = {},
+  update: UsageReadUpdate = {},
   db: UsageDb = prisma
 ) {
   const [execution, stored, existingUsage] = await Promise.all([
@@ -342,11 +340,15 @@ async function computeExecutionUsage(
       select: { routeKey: true, runtimeConfiguration: true },
     }),
     db.usageObservation.findMany({
-      where: { tenantId, executionId, quality: { in: ROLLUP_QUALITIES } },
+      where: { tenantId, executionId },
     }),
     db.executionUsage.findFirst({
       where: { tenantId, executionId },
-      select: { reportedCurrency: true },
+      select: {
+        lastReadAt: true,
+        harnessTotalTokens: true,
+        incompleteReasons: true,
+      },
     }),
   ])
   const route: PricingRoute | null = execution?.routeKey
@@ -357,17 +359,18 @@ async function computeExecutionUsage(
     : null
   const serviceTier = executionServiceTier(execution?.runtimeConfiguration)
   const observations = selectObservations(stored)
-  const totals = emptyTokens()
-  const byModel: Record<string, Tokens> = {}
-  const fingerprints = new Set<string>()
+  const totals = emptyTokenCounts()
+  const byModel: Record<string, TokenCounts> = {}
   let reportedCost: Prisma.Decimal | null = null
+  let reportedCurrency: string | null = null
   for (const row of observations) {
-    addTokens(totals, row)
+    addTokenCounts(totals, row)
     const label = row.modelKey ?? row.rawModel ?? 'unknown'
-    addTokens((byModel[label] ??= emptyTokens()), row)
-    if (row.sourceFingerprint) fingerprints.add(row.sourceFingerprint)
-    if (row.reportedCost !== null)
-      reportedCost = (reportedCost ?? ZERO).add(row.reportedCost)
+    addTokenCounts((byModel[label] ??= emptyTokenCounts()), row)
+    if (row.billedCost !== null) {
+      reportedCost = (reportedCost ?? ZERO).add(row.billedCost)
+      reportedCurrency ??= row.billedCurrency
+    }
   }
 
   const pricing = await loadPricing(
@@ -401,15 +404,32 @@ async function computeExecutionUsage(
   const calculatedCurrency = complete ? [...currencies][0]! : null
   const pricingId = complete && used.size === 1 ? [...used.keys()][0]! : null
 
-  const reportedCurrency =
-    reportedCost === null
-      ? (extra.reportedCurrency ?? null)
-      : (extra.reportedCurrency ?? existingUsage?.reportedCurrency ?? 'USD')
+  const lastReadAt =
+    update.read === 'finished'
+      ? toDbUnixSeconds(nowUnixSeconds())
+      : update.read === 'open'
+        ? null
+        : (existingUsage?.lastReadAt ?? null)
+  const harnessTotalTokens =
+    update.harnessTotalTokens !== undefined
+      ? BigInt(update.harnessTotalTokens)
+      : (existingUsage?.harnessTotalTokens ?? null)
+  const state = completenessOf({
+    records: observations,
+    finalRead: lastReadAt !== null,
+    fileMissing:
+      update.fileMissing ??
+      existingUsage?.incompleteReasons.includes('file-missing') ??
+      false,
+    harnessTotalTokens,
+    capturedTotalTokens: BigInt(totalTokens(totals) ?? 0),
+  })
 
   const rollup: Rollup = {
     executionId,
     ...totals,
     requestCount: observations.length,
+    ...state,
     reportedCost: reportedCost === null ? null : reportedCost.toString(),
     calculatedCost: calculatedCost === null ? null : calculatedCost.toString(),
     calculatedCurrency,
@@ -422,7 +442,9 @@ async function computeExecutionUsage(
   return {
     totals,
     byModel,
-    fingerprints,
+    lastReadAt,
+    harnessTotalTokens,
+    state,
     requestCount: observations.length,
     reportedCost,
     reportedCurrency,
@@ -437,10 +459,15 @@ async function computeExecutionUsage(
 export async function recomputeExecutionUsage(
   tenantId: string,
   executionId: string,
-  extra: { durationMs?: number; reportedCurrency?: string } = {},
+  update: UsageReadUpdate = {},
   db: UsageDb = prisma
 ): Promise<Rollup> {
-  const computed = await computeExecutionUsage(tenantId, executionId, extra, db)
+  const computed = await computeExecutionUsage(
+    tenantId,
+    executionId,
+    update,
+    db
+  )
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
   const usagePayload = {
     id: generateId('executionUsage'),
@@ -450,19 +477,22 @@ export async function recomputeExecutionUsage(
     cachedInputTokens: computed.totals.cachedInputTokens,
     outputTokens: computed.totals.outputTokens,
     reasoningTokens: computed.totals.reasoningTokens,
-    cacheWrites: computed.totals.cacheWriteTokens,
+    cacheWrites: addCounts(
+      computed.totals.cacheWrite5mTokens,
+      computed.totals.cacheWrite1hTokens
+    ),
     cacheReads: computed.totals.cachedInputTokens,
     requestCount: computed.requestCount,
     reportedCost: computed.reportedCost,
     reportedCurrency: computed.reportedCurrency,
-    durationMs: extra.durationMs,
+    durationMs: update.durationMs,
     calculatedCost: computed.calculatedCost,
     calculatedCurrency: computed.calculatedCurrency,
     pricingId: computed.pricingId,
-    metadata: {
-      byModel: computed.byModel,
-      sources: [...computed.fingerprints],
-    },
+    lastReadAt: computed.lastReadAt,
+    harnessTotalTokens: computed.harnessTotalTokens,
+    ...computed.state,
+    metadata: { byModel: computed.byModel },
     createdAt: timestamp,
     updatedAt: timestamp,
   }
@@ -482,168 +512,6 @@ export async function getExecutionUsage(
     return { data: null, error: getError('projects/execution-not-found') }
   const computed = await computeExecutionUsage(tenantId, executionId)
   return { data: computed.rollup, error: null }
-}
-
-type ObservationInput = ReturnType<typeof usageObservationInputSchema.parse>
-
-type ObservationExecution = {
-  id: string
-  runId: string
-  harnessKey: string | null
-  modelKey: string | null
-  rawModelIdentifier: string | null
-}
-
-async function buildObservationRows(
-  tenantId: string,
-  execution: ObservationExecution,
-  observations: ObservationInput[]
-) {
-  const run = await repository.retrieveRun(tenantId, execution.runId)
-  const created = toDbUnixSeconds(nowUnixSeconds())
-  // An observation without its own model is priced as the Execution's model.
-  const executionModel = execution.rawModelIdentifier ?? execution.modelKey
-  const rawModelOf = (o: ObservationInput) => o.rawModel ?? executionModel
-  const models = new Map<string, string | null>()
-  for (const raw of new Set(
-    observations.flatMap((o) => {
-      const rawModel = rawModelOf(o)
-      return rawModel ? [rawModel] : []
-    })
-  )) {
-    const catalog = await resolveCatalogModel({
-      tenantId,
-      rawModelIdentifier: raw,
-      harnessKey: execution.harnessKey,
-      recordObservation: false,
-      matchPrefixedId: false,
-    })
-    models.set(raw, catalog.canonicalModelKey)
-  }
-  const projectId = run?.projectId ?? null
-  const rows = observations.map((o) => {
-    const rawModel = rawModelOf(o)
-    return {
-      id: generateId('usageObservation'),
-      tenantId,
-      executionId: execution.id,
-      runId: execution.runId,
-      projectId,
-      harnessKey: o.harnessKey ?? execution.harnessKey,
-      modelKey: rawModel ? (models.get(rawModel) ?? null) : null,
-      rawModel: rawModel ?? null,
-      source: o.source,
-      sourceEventId: o.sourceEventId,
-      sourceFingerprint: o.sourceFingerprint ?? null,
-      inputTokens: o.inputTokens,
-      cachedInputTokens: o.cachedInputTokens,
-      cacheWriteTokens: o.cacheWriteTokens,
-      outputTokens: o.outputTokens,
-      reasoningTokens: o.reasoningTokens,
-      reportedCost:
-        o.reportedCost === undefined
-          ? null
-          : new Prisma.Decimal(o.reportedCost),
-      quality: o.quality,
-      observedAt: toDbUnixSeconds(o.observedAt),
-      createdAt: created,
-    }
-  })
-  return { rows, projectId }
-}
-
-export async function recordUsage(
-  organizationId: string,
-  executionId: string,
-  body: { observations: UsageObservationInput[] }
-): Promise<ServiceResult<RecordUsageResult>> {
-  const tenant = await resolveEnabledTenant(organizationId)
-  if (tenant.error) return tenant
-  const tenantId = tenant.data.id
-  const execution = await repository.retrieveExecution(tenantId, executionId)
-  if (!execution)
-    return { data: null, error: getError('projects/execution-not-found') }
-  const observations = body.observations.map((o) =>
-    usageObservationInputSchema.parse(o)
-  )
-  const { rows, projectId } = await buildObservationRows(
-    tenantId,
-    execution,
-    observations
-  )
-  const { count: inserted } = await prisma.usageObservation.createMany({
-    skipDuplicates: true,
-    data: rows,
-  })
-  const rollup = await recomputeExecutionUsage(tenantId, executionId)
-  if (inserted > 0) await checkBudgets(organizationId, tenantId, projectId)
-  return {
-    data: { inserted, duplicates: observations.length - inserted, rollup },
-    error: null,
-  }
-}
-
-/** A client-supplied usage report is one replaceable observation per Execution. */
-export async function recordClientUsage(
-  tenantId: string,
-  executionId: string,
-  usage: ExecutionUsageInput
-): Promise<void> {
-  const execution = await repository.retrieveExecution(tenantId, executionId)
-  if (!execution) return
-  const cachedReadsInput = usage.cachedInputTokens ?? usage.cacheReads
-  const parsed = usageObservationInputSchema.safeParse({
-    source: 'client-report',
-    sourceEventId: `client:${executionId}`,
-    inputTokens: usage.inputTokens ?? 0,
-    cachedInputTokens: cachedReadsInput ?? 0,
-    cacheWriteTokens: usage.cacheWrites ?? 0,
-    outputTokens: usage.outputTokens ?? 0,
-    reasoningTokens: usage.reasoningTokens ?? 0,
-    reportedCost: usage.reportedCost,
-    quality: 'reported',
-    observedAt: nowUnixSeconds(),
-  })
-  // A malformed client report must not fail the Execution update that carried it.
-  if (!parsed.success) return
-  const { rows } = await buildObservationRows(tenantId, execution, [
-    parsed.data,
-  ])
-  const baseRow = rows[0]
-  if (!baseRow) return
-  await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`
-      SELECT id FROM projects_executions
-      WHERE tenant_id = ${tenantId} AND id = ${executionId} FOR UPDATE`
-    const existing = await tx.usageObservation.findFirst({
-      where: { tenantId, executionId, source: 'client-report' },
-    })
-    const mergedRow = {
-      ...baseRow,
-      inputTokens: usage.inputTokens ?? existing?.inputTokens ?? 0,
-      cachedInputTokens: cachedReadsInput ?? existing?.cachedInputTokens ?? 0,
-      cacheWriteTokens: usage.cacheWrites ?? existing?.cacheWriteTokens ?? 0,
-      outputTokens: usage.outputTokens ?? existing?.outputTokens ?? 0,
-      reasoningTokens: usage.reasoningTokens ?? existing?.reasoningTokens ?? 0,
-      reportedCost:
-        usage.reportedCost !== undefined
-          ? baseRow.reportedCost
-          : (existing?.reportedCost ?? null),
-    }
-    await tx.usageObservation.deleteMany({
-      where: { tenantId, executionId, source: 'client-report' },
-    })
-    await tx.usageObservation.createMany({ data: [mergedRow] })
-    await recomputeExecutionUsage(
-      tenantId,
-      executionId,
-      {
-        durationMs: usage.durationMs,
-        reportedCurrency: usage.reportedCurrency,
-      },
-      tx
-    )
-  })
 }
 
 export async function recordLimitSnapshots(
@@ -829,7 +697,8 @@ export type UsageSummary = {
 }
 
 type UsageGroup = {
-  tokens: Tokens
+  tokens: TokenCounts
+  executionIds: Set<string>
   /** Cost of the priced observations only. */
   cost: Prisma.Decimal
   currencies: Set<string>
@@ -838,6 +707,8 @@ type UsageGroup = {
   unpriced: number
   cacheSavings: Prisma.Decimal | null
 }
+
+type UsageGroupState = ReturnType<typeof groupCompleteness>
 
 type GroupBy = UsageSummary['groupBy']
 
@@ -860,7 +731,7 @@ async function aggregateUsage(
     issueId?: string
     goalId?: string
   }
-): Promise<Map<string, UsageGroup>> {
+): Promise<Map<string, UsageGroup & UsageGroupState>> {
   const hasScopedFilter = Boolean(
     query.projectId || query.runId || query.issueId || query.goalId
   )
@@ -884,7 +755,6 @@ async function aggregateUsage(
   const stored = await prisma.usageObservation.findMany({
     where: {
       tenantId,
-      quality: { in: ROLLUP_QUALITIES },
       observedAt: {
         gte: dayStartSeconds(query.since),
         lt: dayStartSeconds(query.until) + 86400n,
@@ -911,7 +781,7 @@ async function aggregateUsage(
       reasoningCanonical: true,
       runtimeConfiguration: true,
       harnessSession: { select: { userId: true } },
-      usage: { select: { reportedCurrency: true } },
+      usage: { select: { completeness: true, incompleteReasons: true } },
     },
   })
   const executionById = new Map(executions.map((exec) => [exec.id, exec]))
@@ -977,7 +847,8 @@ async function aggregateUsage(
     let group = groups.get(key)
     if (!group) {
       group = {
-        tokens: emptyTokens(),
+        tokens: emptyTokenCounts(),
+        executionIds: new Set(),
         cost: ZERO,
         currencies: new Set(),
         reportedCount: 0,
@@ -987,7 +858,8 @@ async function aggregateUsage(
       }
       groups.set(key, group)
     }
-    addTokens(group.tokens, row)
+    addTokenCounts(group.tokens, row)
+    group.executionIds.add(row.executionId)
     const route = routeOf(row)
     const serviceTier = serviceTierOf(row)
     const catalogPrice = priceFor(row, route, serviceTier, pricing)
@@ -996,12 +868,10 @@ async function aggregateUsage(
         observationCacheSavings(row, catalogPrice)
       )
     }
-    if (row.reportedCost !== null && isMeteredRoute(route)) {
+    if (row.billedCost !== null && isMeteredRoute(route)) {
       group.reportedCount += 1
-      group.cost = group.cost.add(row.reportedCost)
-      const reportedCurrency =
-        executionById.get(row.executionId)?.usage?.reportedCurrency ?? 'USD'
-      group.currencies.add(reportedCurrency)
+      group.cost = group.cost.add(row.billedCost)
+      group.currencies.add(row.billedCurrency ?? 'USD')
       continue
     }
     if (!catalogPrice) {
@@ -1012,7 +882,30 @@ async function aggregateUsage(
     group.currencies.add(catalogPrice.currency)
     group.cost = group.cost.add(observationCost(row, catalogPrice, serviceTier))
   }
-  return groups
+  return new Map(
+    [...groups].map(([key, group]) => [
+      key,
+      {
+        ...group,
+        ...groupCompleteness(
+          [...group.executionIds].map((id) =>
+            storedState(executionById.get(id)?.usage)
+          )
+        ),
+      },
+    ])
+  )
+}
+
+/** The stored state; an execution whose usage was never added up is partial. */
+function storedState(
+  usage:
+    { completeness: string; incompleteReasons: string[] } | null | undefined
+): UsageState {
+  return (usage ?? {
+    completeness: 'partial',
+    incompleteReasons: [],
+  }) as UsageState
 }
 
 /** The cost of a group, when it has a price in one currency. */
@@ -1137,6 +1030,9 @@ export async function usageSummary(
       return {
         key,
         ...g.tokens,
+        completeness: g.completeness,
+        incompleteReasons: g.incompleteReasons,
+        incompleteExecutions: g.incompleteExecutions,
         cost: cost?.amount ?? null,
         costBasis,
         currency: cost?.currency ?? null,

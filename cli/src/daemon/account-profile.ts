@@ -76,7 +76,6 @@ export async function readLatestCodexRolloutPlan(
         sessionId: 'profile',
         machineId: 'local',
         accountRef: 'codex',
-        fingerprint: 'profile',
       })
       if (parsed.planType) return parsed.planType
     } catch {

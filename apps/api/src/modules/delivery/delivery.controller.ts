@@ -66,6 +66,7 @@ import {
   usageSummaryQuerySchema,
 } from '@876/projects'
 import * as usageService from './delivery.usage.js'
+import { recordUsage as recordUsageService } from './delivery.usage-records.js'
 import {
   acceptExecutionBodySchema,
   attachExecutionBodySchema,
@@ -163,6 +164,7 @@ import {
   getRequestProjectAccessScope,
   isEffectiveAdmin,
   isPlainService,
+  projectWriteCheck,
   resolveProjectActor,
 } from '../software/project-access.js'
 
@@ -1254,10 +1256,11 @@ export async function recordUsage(req: Request, res: Response) {
   const params = executionParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await usageService.recordUsage(
+    await recordUsageService(
       params.organizationId,
       params.executionId,
-      recordUsageInputSchema.parse(req.body)
+      recordUsageInputSchema.parse(req.body),
+      { canWriteProject: projectWriteCheck(req, res, params.organizationId) }
     )
   )
 }

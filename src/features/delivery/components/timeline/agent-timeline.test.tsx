@@ -288,9 +288,13 @@ const usageSummary = usageSummarySchema.parse({
       key: 'claude-opus-4-6',
       inputTokens: 49000,
       cachedInputTokens: 22100,
-      cacheWriteTokens: 0,
+      cacheWrite5mTokens: 0,
+      cacheWrite1hTokens: 0,
       outputTokens: 9200,
       reasoningTokens: 0,
+      completeness: 'complete',
+      incompleteReasons: [],
+      incompleteExecutions: 0,
       cost: 0.16,
       costBasis: 'api-equivalent',
       currency: 'USD',
@@ -408,7 +412,7 @@ describe('timeline-model', () => {
       usageSummary: null,
     })
     expect(usage.hasUsage).toBe(false)
-    expect(usage.totalTokens).toBe(0)
+    expect(usage.totalTokens).toBeNull()
     expect(usage.costUsd).toBeNull()
   })
 
