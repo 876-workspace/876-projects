@@ -113,7 +113,7 @@ describe('claude-transcript parser', () => {
       kind: 'model.completed',
       at: Math.floor(Date.parse('2026-11-15T03:20:02.000Z') / 1000),
       nativeSessionId: '11111111-1111-4111-8111-111111111111',
-      turnId: 't1',
+      turnId: 'uuid-u0',
       attrs: {
         model: 'claude-fable-5-2',
         tokensIn: 450,
@@ -150,7 +150,7 @@ describe('claude-transcript parser', () => {
       at: Math.floor(Date.parse('2026-11-15T03:20:10.000Z') / 1000),
       nativeSessionId: '11111111-1111-4111-8111-111111111111',
       nativeAgentId: 'a1b2c3d4',
-      turnId: 't1',
+      turnId: 'uuid-u0',
       attrs: { role: 'Explore', title: 'x' },
     })
     expect(taps[21]).toEqual({
@@ -158,7 +158,7 @@ describe('claude-transcript parser', () => {
       at: Math.floor(Date.parse('2026-11-15T03:20:12.000Z') / 1000),
       nativeSessionId: '11111111-1111-4111-8111-111111111111',
       nativeAgentId: 'a1b2c3d4',
-      turnId: 't1',
+      turnId: 'uuid-u0',
       attrs: { status: 'completed' },
     })
     expect(results[14]?.hooks.map((h) => h.kind)).toEqual([
@@ -182,21 +182,21 @@ describe('claude-transcript parser', () => {
       },
     ])
 
-    // Turn boundaries via turn_duration + compact_boundary + <synthetic> skipped
+    // Turn boundaries via the answer's stop reason + compact_boundary + <synthetic> skipped
     expect(taps[23]).toMatchObject({
       kind: 'turn.completed',
-      turnId: 't1',
-      attrs: { durationMs: 12000 },
+      turnId: 'uuid-u0',
+      attrs: {},
     })
     expect(taps[27]).toMatchObject({
       kind: 'tool.failed',
-      turnId: 't2',
+      turnId: 'uuid-u7',
       itemId: 'toolu_tr_7',
       attrs: { toolName: 'Read', status: 'failed' },
     })
     expect(taps[31]).toMatchObject({
       kind: 'compaction.completed',
-      turnId: 't2',
+      turnId: 'uuid-u7',
       attrs: {},
     })
     expect(results[24]?.hooks).toEqual([
@@ -206,11 +206,41 @@ describe('claude-transcript parser', () => {
     expect(results[25]?.hooks).toEqual([])
     expect(taps[36]).toMatchObject({
       kind: 'turn.completed',
-      turnId: 't2',
-      attrs: { durationMs: 5000 },
+      turnId: 'uuid-u7',
+      attrs: {},
     })
 
     assertPrivacySafe(taps)
+  })
+
+  it('starts a new turn at the next prompt when the last one never ended', () => {
+    const parser = createClaudeTranscriptParser({ cwd: '/repo' })
+    const line = (uuid: string, type: string, content: unknown) =>
+      parser.push(
+        JSON.stringify({
+          type,
+          uuid,
+          sessionId: 's',
+          timestamp: '2026-11-15T03:20:00.000Z',
+          message: { role: type, content },
+        })
+      ).taps
+    const turns = [
+      ...line('p1', 'user', 'first'),
+      ...line('a1', 'assistant', [{ type: 'text', text: 'working' }]),
+      ...line('p2', 'user', 'second'),
+      ...line('i1', 'user', [
+        { type: 'text', text: '[Request interrupted by user]' },
+      ]),
+    ].flatMap((tap) =>
+      tap.kind.startsWith('turn.') ? [`${tap.kind} ${tap.turnId}`] : []
+    )
+    expect(turns).toEqual([
+      'turn.started p1',
+      'turn.completed p1',
+      'turn.started p2',
+      'turn.cancelled p2',
+    ])
   })
 
   it('parses claude-subagent.jsonl with nativeAgentId on all events and omits session.started', () => {
@@ -275,13 +305,13 @@ describe('claude-transcript parser', () => {
     expect(taps[0]).toMatchObject({
       kind: 'turn.started',
       nativeAgentId: 'a1b2c3d4',
-      turnId: 't1',
+      turnId: 'uuid-su0',
     })
     expect(taps[taps.length - 1]).toMatchObject({
       kind: 'turn.completed',
       nativeAgentId: 'a1b2c3d4',
-      turnId: 't1',
-      attrs: { durationMs: 2800 },
+      turnId: 'uuid-su0',
+      attrs: {},
     })
 
     // Also infers agentId from isSidechain line metadata when transcriptPath is omitted.

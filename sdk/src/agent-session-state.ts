@@ -70,8 +70,8 @@ export interface SessionState {
   created?: string[]
   /** The in-progress task's present-tense text per agent key (`_root` for the main session). */
   forms?: Record<string, string>
-  /** Last time (ms) a hook sent a throttled signal, keyed by 876 session id. */
-  sent?: Record<string, number>
+  /** When (ms) a hook last sent a throttled signal, and its activity kind, keyed by 876 session id. */
+  sent?: Record<string, { at: number; kind?: string }>
   /** The fleet digest this session last saw: injected only when its revision moves. */
   fleet?: { revision: string; values: Record<string, string>; checkedAt: number }
   /** Set when a daemon tap owns session bookkeeping so hooks skip duplicate updates. */

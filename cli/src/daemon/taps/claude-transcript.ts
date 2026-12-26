@@ -191,6 +191,7 @@ export function createClaudeTranscriptParser(
   let sessionStarted = Boolean(fixedAgentId)
   let turnActive = false
   let turnCount = 0
+  let turnId: string | undefined
 
   const countedMessages = new Set<string>()
   const openTools = new Map<string, OpenTranscriptTool>()
@@ -198,7 +199,7 @@ export function createClaudeTranscriptParser(
   const agentByToolUseId = new Map<string, string>()
 
   const currentTurnId = (): string | undefined =>
-    turnActive ? `t${turnCount}` : undefined
+    turnActive ? turnId : undefined
 
   const makeTap = (
     kind: RuntimeEventKind,
@@ -218,6 +219,40 @@ export function createClaudeTranscriptParser(
     ...(extra.itemId ? { itemId: extra.itemId } : {}),
     attrs,
   })
+
+  // The id is the opening line's own, so a parser that starts again never
+  // reopens a turn an earlier one left open.
+  const startTurn = (
+    obj: Record<string, unknown>,
+    at: number,
+    lineAgentId: string | undefined,
+    taps: ParsedTapEvent[]
+  ): void => {
+    turnActive = true
+    turnCount += 1
+    turnId = asString(obj.uuid) ?? `t${turnCount}`
+    taps.push(
+      makeTap('turn.started', at, {}, { nativeAgentId: lineAgentId, turnId })
+    )
+  }
+
+  const endTurn = (
+    kind: 'turn.completed' | 'turn.cancelled',
+    at: number,
+    lineAgentId: string | undefined,
+    taps: ParsedTapEvent[],
+    attrs: TapAttributes = {}
+  ): void => {
+    if (!turnActive) return
+    taps.push(
+      makeTap(kind, at, attrs, { nativeAgentId: lineAgentId, turnId })
+    )
+    turnActive = false
+  }
+
+  // A sub-agent's line in its parent's file says nothing about the parent's turn.
+  const ownsTurn = (obj: Record<string, unknown>) =>
+    Boolean(fixedAgentId) || obj.isSidechain !== true
 
   const maybeStartSession = (
     at: number,
@@ -254,18 +289,7 @@ export function createClaudeTranscriptParser(
 
     if (!isSynthetic) {
       maybeStartSession(at, obj.isSidechain === true, model, taps, hooks)
-      if (!turnActive) {
-        turnActive = true
-        turnCount += 1
-        taps.push(
-          makeTap(
-            'turn.started',
-            at,
-            {},
-            { nativeAgentId: lineAgentId, turnId: currentTurnId() }
-          )
-        )
-      }
+      if (!turnActive) startTurn(obj, at, lineAgentId, taps)
       const usage = asRecord(message.usage)
       if (messageId && usage && !countedMessages.has(messageId)) {
         countedMessages.add(messageId)
@@ -355,6 +379,16 @@ export function createClaudeTranscriptParser(
         })
       }
     }
+
+    // One message can span lines that all carry its stop reason: the line with
+    // the answer's text is the one that ends the turn.
+    if (
+      ownsTurn(obj) &&
+      !isSynthetic &&
+      message.stop_reason === 'end_turn' &&
+      message.content.some((block) => asRecord(block)?.type === 'text')
+    )
+      endTurn('turn.completed', at, lineAgentId, taps)
   }
 
   const handleProgress = (
@@ -408,7 +442,30 @@ export function createClaudeTranscriptParser(
     maybeStartSession(at, obj.isSidechain === true, undefined, taps, hooks)
 
     const message = asRecord(obj.message)
-    if (!message || !Array.isArray(message.content)) return
+    if (!message) return
+
+    const blocks = Array.isArray(message.content)
+      ? message.content.map(asRecord)
+      : []
+    // A prompt starts a new turn. Meta lines, command markers and compact
+    // summaries are written by the harness, not asked by anyone.
+    if (
+      ownsTurn(obj) &&
+      obj.isMeta !== true &&
+      obj.isCompactSummary !== true &&
+      !blocks.some((block) => block?.type === 'tool_result')
+    ) {
+      const text =
+        asString(message.content) ??
+        blocks.map((block) => asString(block?.text) ?? '').join('')
+      if (text.startsWith('[Request interrupted'))
+        endTurn('turn.cancelled', at, lineAgentId, taps)
+      else if (text && !text.startsWith('<')) {
+        endTurn('turn.completed', at, lineAgentId, taps)
+        startTurn(obj, at, lineAgentId, taps)
+      }
+    }
+    if (!Array.isArray(message.content)) return
 
     const sessionId = nativeSessionId ?? ''
     const turnId = currentTurnId()
@@ -470,19 +527,13 @@ export function createClaudeTranscriptParser(
     const subtype = asString(obj.subtype)
     const sessionId = nativeSessionId ?? ''
 
+    // Written for some turns only, so the answer's stop reason ends the others.
     if (subtype === 'turn_duration') {
-      const turnId = currentTurnId()
-      turnActive = false
       const durationMs =
         asNumber(obj.durationMs) ?? asNumber(obj.duration_ms)
-      taps.push(
-        makeTap(
-          'turn.completed',
-          at,
-          { ...(durationMs !== undefined ? { durationMs } : {}) },
-          { nativeAgentId: lineAgentId, turnId }
-        )
-      )
+      endTurn('turn.completed', at, lineAgentId, taps, {
+        ...(durationMs !== undefined ? { durationMs } : {}),
+      })
       return
     }
 
