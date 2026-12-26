@@ -48,7 +48,7 @@ export async function catchUpLinearIssue(
   }
   if (statusKey && statusKey !== existing.status) patch.status = statusKey
   if (Object.keys(patch).length === 1) return 'unchanged'
-  await issues.updateIssueForIntegration(tenantId, existing.id, patch)
+  await issues.updateIssueForIntegration(tenantId, existing, patch)
   await markLinearIssueSynced(tenantId, existing.id)
   return 'updated'
 }

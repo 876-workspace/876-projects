@@ -180,16 +180,28 @@ describe('eight76 delegate CLI', () => {
   })
 
   it.each([
-    [['unknown', '--brief', 'brief_cli'], 'Unknown option for delegate: unknown.'],
+    [
+      ['unknown', '--brief', 'brief_cli'],
+      'Unknown option for delegate: unknown.',
+    ],
     [['--brief', 'brief_cli', 'codex'], 'Unknown option for delegate: codex.'],
     [
       ['codex', '--harness', 'agy', '--brief', 'brief_cli'],
       'Unknown option for delegate: --harness agy.',
     ],
-    [['codex', '--brief', 'brief_cli', '--account'], '--account needs a value.'],
+    [
+      ['codex', '--brief', 'brief_cli', '--account'],
+      '--account needs a value.',
+    ],
     [['--task', 'x', '--issue'], '--issue needs an Issue key or ID.'],
-    [['--task', 'x', '--after'], '--after needs an Execution ID for each occurrence.'],
-    [['--task', 'x', '--bogus-flag'], 'Unknown option for delegate: --bogus-flag.'],
+    [
+      ['--task', 'x', '--after'],
+      '--after needs an Execution ID for each occurrence.',
+    ],
+    [
+      ['--task', 'x', '--bogus-flag'],
+      'Unknown option for delegate: --bogus-flag.',
+    ],
   ] satisfies [string[], string][])(
     'rejects invalid delegate arguments %j',
     async (args, message) => {
@@ -222,7 +234,8 @@ describe('eight76 delegate CLI', () => {
     expect(code).toBe(1)
     expect(printed()).toMatchObject({
       ok: false,
-      error: 'No calling session was found, and the launch names no Issue or Brief whose orchestrator could be its parent. Pass --parent <id>, or launch from your home machine with --machine <name>.',
+      error:
+        'No calling session was found, and the launch names no Issue or Brief whose orchestrator could be its parent. Pass --parent <id>, or launch from your home machine with --machine <name>.',
     })
     expectNothingCreated()
   })
@@ -243,35 +256,52 @@ describe('eight76 delegate CLI', () => {
     process.env.PROJECTS_EXECUTION_ID = 'agex_env_parent'
     fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
       data: null,
-      error: { code: 'agent-sessions/not-found', message: 'agex_gone is missing.' },
+      error: {
+        code: 'agent-sessions/not-found',
+        message: 'agex_gone is missing.',
+      },
     })
     const { code, printed } = await run('--task', 'x', '--parent', 'agex_gone')
     expect(code).toBe(1)
     expect(created()).toMatchObject({ parentExecutionId: 'agex_gone' })
-    expect(printed()).toMatchObject({ ok: false, error: 'agex_gone is missing.' })
+    expect(printed()).toMatchObject({
+      ok: false,
+      error: 'agex_gone is missing.',
+    })
     expect(recipeMock.buildLaunchRecipe).not.toHaveBeenCalled()
     expect(rexMock.launchRexRecipe).not.toHaveBeenCalled()
   })
 
   it.each([
-    { data: null, error: { code: 'agent-sessions/not-found', message: 'missing' } },
+    {
+      data: null,
+      error: { code: 'agent-sessions/not-found', message: 'missing' },
+    },
     { data: { id: 'agex_gone', state: 'ended' }, error: null },
-    { data: null, error: { code: 'projects/forbidden', message: 'not allowed' } },
-  ])('previews nothing for a requested parent that cannot be used', async (response) => {
-    process.env.PROJECTS_EXECUTION_ID = 'agex_env_parent'
-    fakeApi.projects.agentSessions.retrieveStatus.mockResolvedValueOnce(response)
-    const { code, out } = await run(
-      '--task',
-      'Use my explicit parent',
-      '--parent',
-      'agex_gone',
-      '--dry-run',
-      '--json'
-    )
-    expect(code).toBe(1)
-    expect(out.lines.join('\n')).toContain('Nothing was launched')
-    expectNothingCreated()
-  })
+    {
+      data: null,
+      error: { code: 'projects/forbidden', message: 'not allowed' },
+    },
+  ])(
+    'previews nothing for a requested parent that cannot be used',
+    async (response) => {
+      process.env.PROJECTS_EXECUTION_ID = 'agex_env_parent'
+      fakeApi.projects.agentSessions.retrieveStatus.mockResolvedValueOnce(
+        response
+      )
+      const { code, out } = await run(
+        '--task',
+        'Use my explicit parent',
+        '--parent',
+        'agex_gone',
+        '--dry-run',
+        '--json'
+      )
+      expect(code).toBe(1)
+      expect(out.lines.join('\n')).toContain('Nothing was launched')
+      expectNothingCreated()
+    }
+  )
 
   it('uses PROJECTS_PARENT_EXECUTION_ID over PROJECTS_EXECUTION_ID and honors --parent first', async () => {
     process.env.PROJECTS_EXECUTION_ID = 'agex_exec_fallback'
@@ -279,7 +309,8 @@ describe('eight76 delegate CLI', () => {
     expect((await run('--task', 'Check env precedence')).code).toBe(0)
     expect(created()).toMatchObject({ parentExecutionId: 'agex_parent_env' })
     expect(
-      (await run('--task', 'Check flag precedence', '--parent', 'agex_flag')).code
+      (await run('--task', 'Check flag precedence', '--parent', 'agex_flag'))
+        .code
     ).toBe(0)
     expect(created()).toMatchObject({ parentExecutionId: 'agex_flag' })
   })
@@ -305,6 +336,22 @@ describe('eight76 delegate CLI', () => {
       allowOpenDecisions: true,
       after: ['agex_first', 'agex_second'],
     })
+  })
+
+  it('refuses a signed-out install before creating an Execution', async () => {
+    process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+    const binary = join(tempHome, 'claude')
+    await writeFile(binary, '#!/bin/sh\necho \'{"loggedIn":false}\'\n', {
+      mode: 0o755,
+    })
+    env = { ...env, pathDirs: [tempHome] }
+    await writeInstalls(env, { profiles: { claude3: { harness: 'claude' } } })
+    const { code, printed } = await run('--task', 'x', '--account', 'claude3')
+    expect(code).toBe(1)
+    expect(printed()).toMatchObject({
+      error: expect.stringContaining('claude auth login'),
+    })
+    expectNothingCreated()
   })
 
   it('sends the requested account and effort as the target', async () => {
@@ -351,9 +398,18 @@ describe('eight76 delegate CLI', () => {
   })
 
   it('rejects worktree setup flags before creating a delegation when isolation is not selected', async () => {
-    for (const setup of [['--base', 'main'], ['--plan-folder', 'plans/rollout']]) {
+    for (const setup of [
+      ['--base', 'main'],
+      ['--plan-folder', 'plans/rollout'],
+    ]) {
       const out = collector()
-      expect(await runCli(['delegate', '--task', 'Isolated task', ...setup], env, out)).toBe(2)
+      expect(
+        await runCli(
+          ['delegate', '--task', 'Isolated task', ...setup],
+          env,
+          out
+        )
+      ).toBe(2)
       expect(out.lines.join(' ')).toContain('require --worktree')
     }
     expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
@@ -488,7 +544,8 @@ describe('eight76 delegate CLI', () => {
     expect(daemonMock.ensureDaemon).not.toHaveBeenCalled()
     expect(fakeClient.call).not.toHaveBeenCalled()
     const payload = JSON.parse(jsonOut.lines.join('\n'))
-    const warning = '3 workers running, hz-main allows 3; new launches wait for a slot.'
+    const warning =
+      '3 workers running, hz-main allows 3; new launches wait for a slot.'
     expect(payload).toMatchObject({
       ok: true,
       dryRun: true,

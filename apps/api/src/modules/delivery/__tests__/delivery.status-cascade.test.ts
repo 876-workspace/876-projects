@@ -217,14 +217,12 @@ const mocks = vi.hoisted(() => {
       findFirst: vi.fn(async () => null),
     },
     projectDevelopmentPolicy: {
-      findFirst: vi.fn(
-        async ({ where }: { where: { projectId: string } }) => {
-          const decisionApproval = store.decisionApprovalPolicies.get(
-            where.projectId
-          )
-          return decisionApproval !== undefined ? { decisionApproval } : null
-        }
-      ),
+      findFirst: vi.fn(async ({ where }: { where: { projectId: string } }) => {
+        const decisionApproval = store.decisionApprovalPolicies.get(
+          where.projectId
+        )
+        return decisionApproval !== undefined ? { decisionApproval } : null
+      }),
     },
     run: {
       findFirst: vi.fn(
@@ -235,11 +233,7 @@ const mocks = vi.hoisted(() => {
         }
       ),
       findMany: vi.fn(
-        async ({
-          where,
-        }: {
-          where: { tenantId: string; planId?: string }
-        }) => {
+        async ({ where }: { where: { tenantId: string; planId?: string } }) => {
           return [...store.runs.values()]
             .filter(
               (row) =>
@@ -462,7 +456,9 @@ const mocks = vi.hoisted(() => {
             )
             .map((row) => ({
               ...row,
-              reports: row.reports.filter((report) => report.status === 'final'),
+              reports: row.reports.filter(
+                (report) => report.status === 'final'
+              ),
             }))
         }
       ),
@@ -713,6 +709,12 @@ const mocks = vi.hoisted(() => {
       }),
     },
     goalEvent: {
+      findFirst: vi.fn(
+        async ({ where }: { where: Record<string, unknown> }) =>
+          store.goalEvents.find((event) =>
+            Object.entries(where).every(([key, value]) => event[key] === value)
+          ) ?? null
+      ),
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
         store.goalEvents.push(data)
         return data
@@ -933,11 +935,7 @@ beforeEach(() => {
   resetStore()
 
   mocks.updateDecision.mockImplementation(
-    async (
-      _orgId: string,
-      decisionId: string,
-      body: { status?: string }
-    ) => {
+    async (_orgId: string, decisionId: string, body: { status?: string }) => {
       const existing = mocks.store.decisions.get(decisionId)
       if (!existing) return { data: null, error: { code: 'not-found' } }
       const nextStatus = body.status ?? existing.status
@@ -956,7 +954,11 @@ beforeEach(() => {
   )
 
   mocks.transitionForDelivery.mockImplementation(
-    async (_orgId: string, issueId: string, category: 'started' | 'completed') => {
+    async (
+      _orgId: string,
+      issueId: string,
+      category: 'started' | 'completed'
+    ) => {
       const issue = mocks.store.issues.get(issueId)
       if (!issue) return { data: null, error: { code: 'not-found' } }
       if (
@@ -977,8 +979,12 @@ beforeEach(() => {
 describe('pure status cascade helpers', () => {
   it('computes Brief completion quorum', () => {
     expect(cascade.shouldCompleteFromBriefs([])).toBe(false)
-    expect(cascade.shouldCompleteFromBriefs([{ status: 'completed' }])).toBe(true)
-    expect(cascade.shouldCompleteFromBriefs([{ status: 'running' }])).toBe(false)
+    expect(cascade.shouldCompleteFromBriefs([{ status: 'completed' }])).toBe(
+      true
+    )
+    expect(cascade.shouldCompleteFromBriefs([{ status: 'running' }])).toBe(
+      false
+    )
     expect(
       cascade.shouldCompleteFromBriefs([
         { status: 'completed' },
@@ -1019,10 +1025,12 @@ describe('pure status cascade helpers', () => {
   it('derives Goal transitions per D03', () => {
     expect(cascade.deriveNextGoalStatus('open', [])).toBeNull()
     expect(cascade.deriveNextGoalStatus('open', ['canceled'])).toBeNull()
-    expect(cascade.deriveNextGoalStatus('open', ['completed', 'canceled'])).toBe(
-      'completed'
-    )
-    expect(cascade.deriveNextGoalStatus('open', ['completed', 'started'])).toBeNull()
+    expect(
+      cascade.deriveNextGoalStatus('open', ['completed', 'canceled'])
+    ).toBe('completed')
+    expect(
+      cascade.deriveNextGoalStatus('open', ['completed', 'started'])
+    ).toBeNull()
     expect(
       cascade.deriveNextGoalStatus('completed', ['completed', 'unstarted'])
     ).toBe('open')
@@ -1533,10 +1541,18 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
     seedExecution({ id: 'agex_b', runId: 'imprun_blk', briefId: 'impbrf_b' })
 
     expect(
-      await cascade.cascadeBriefExecutionBound(TENANT_ID, 'imprun_ver', 'agex_v')
+      await cascade.cascadeBriefExecutionBound(
+        TENANT_ID,
+        'imprun_ver',
+        'agex_v'
+      )
     ).toBeNull()
     expect(
-      await cascade.cascadeBriefExecutionBound(TENANT_ID, 'imprun_blk', 'agex_b')
+      await cascade.cascadeBriefExecutionBound(
+        TENANT_ID,
+        'imprun_blk',
+        'agex_b'
+      )
     ).toBeNull()
     expect(mocks.store.runs.get('imprun_ver')!.status).toBe('verifying')
     expect(mocks.store.runs.get('imprun_blk')!.status).toBe('blocked')
@@ -2117,8 +2133,7 @@ describe('Rule 4: Run completed -> Issue + Plan (+ Goal)', () => {
     expect(
       mocks.store.activityEvents.filter(
         (event) =>
-          event.entityType === 'plan' &&
-          event.entityId === 'wpg_null_complete'
+          event.entityType === 'plan' && event.entityId === 'wpg_null_complete'
       )
     ).toHaveLength(2)
   })
@@ -2247,6 +2262,14 @@ describe('Rule 5 (D03): Issue state change & Goal attachment -> Goal', () => {
   })
 
   it('reopens a completed Goal when a member Issue moves to a non-terminal state or a non-terminal Issue is attached', async () => {
+    mocks.store.goalEvents.push({
+      tenantId: TENANT_ID,
+      goalId: 'ms_reopen',
+      type: 'status-changed',
+      toValue: 'completed',
+      actorUserId: null,
+      createdAt: T0,
+    })
     seedGoal({ id: 'ms_reopen', status: 'completed', completedAt: T0 })
     seedIssue({
       id: 'iss_1',
@@ -2301,6 +2324,22 @@ describe('Rule 5 (D03): Issue state change & Goal attachment -> Goal', () => {
       nextStatus: 'open',
     })
     expect(mocks.store.goals.get('ms_reopen')!.status).toBe('open')
+  })
+
+  it('keeps a manually completed Goal closed when an open Issue is attached', async () => {
+    seedGoal({ status: 'completed', completedAt: T0 })
+    seedIssue({ goalId: 'ms_1', category: 'started' })
+    mocks.store.goalEvents.push({
+      tenantId: TENANT_ID,
+      goalId: 'ms_1',
+      type: 'status-changed',
+      toValue: 'completed',
+      actorUserId: 'usr_1',
+      createdAt: T0,
+    })
+    const result = await cascade.cascadeGoalStatus(TENANT_ID, 'ms_1')
+    expect(result.updated).toBe(false)
+    expect(mocks.store.goals.get('ms_1')!.status).toBe('completed')
   })
 
   it('never modifies a canceled Goal', async () => {
@@ -2388,6 +2427,14 @@ describe('Rule 5 (D03): Issue state change & Goal attachment -> Goal', () => {
     expect(mocks.store.goals.get('ms_fwd')!.status).toBe('completed')
     expect(mocks.store.goalEvents).toHaveLength(0)
 
+    mocks.store.goalEvents.push({
+      tenantId: TENANT_ID,
+      goalId: 'ms_fwd',
+      type: 'status-changed',
+      toValue: 'completed',
+      actorUserId: null,
+      createdAt: T0,
+    })
     // Live cascade (default allowReopen: true) still reopens the Goal.
     const live = await cascade.cascadeGoalStatus(TENANT_ID, 'ms_fwd', {
       organizationId: ORG_ID,
@@ -3056,7 +3103,11 @@ describe('decision-approval policy in cascadeImplementationStart', () => {
 
   it('rejects systemActor approval in updateDecision under human policy while still allowing a person', async () => {
     mocks.store.decisionApprovalPolicies.set(PROJECT_ID, 'human')
-    seedRun({ id: 'imprun_direct', projectId: PROJECT_ID, status: 'implementing' })
+    seedRun({
+      id: 'imprun_direct',
+      projectId: PROJECT_ID,
+      status: 'implementing',
+    })
     seedDecision({
       id: 'impdec_direct',
       projectId: PROJECT_ID,

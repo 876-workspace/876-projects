@@ -68,9 +68,7 @@ export type RunFinalizeChildCancelResult = {
   detail?: string
 }
 
-export type RunFinalizeCommit = NonNullable<
-  RunFinalizeInput['commits']
->[number]
+export type RunFinalizeCommit = NonNullable<RunFinalizeInput['commits']>[number]
 
 export type RunFinalizeApi = {
   organizationId: string
@@ -170,7 +168,10 @@ export type RunFinalizeCommandDeps = {
     relativePath: string,
     runId: string
   ) =>
-    | Promise<{ status: 'deleted' | 'already-removed' | 'refused'; detail?: string }>
+    | Promise<{
+        status: 'deleted' | 'already-removed' | 'refused'
+        detail?: string
+      }>
     | { status: 'deleted' | 'already-removed' | 'refused'; detail?: string }
 }
 
@@ -180,11 +181,12 @@ export type ParsedRunFinalizeArgs = {
   prUrl?: string
   planFolder?: string
   removePlanFolder: boolean
+  endSession?: boolean
   dryRun: boolean
 }
 
 export const RUN_FINALIZE_USAGE =
-  "Usage: eight76 run finalize [--run <id>] [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run] (pass --run, --pr or both; without --run the calling session's Run is used). Waits up to 5 minutes for the server; rerunning is safe"
+  "Usage: eight76 run finalize [--run <id>] [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--end-session] [--dry-run] (pass --run, --pr or both; without --run the calling session's Run is used). Waits up to 5 minutes for the server; rerunning is safe"
 
 const STEP_ORDER = [
   'plan-import',
@@ -227,7 +229,9 @@ function containsExactIdToken(text: string, id: string): boolean {
 function inside(targetPath: string, dir: string): boolean {
   const normTarget = path.resolve(targetPath)
   const normDir = path.resolve(dir)
-  return normTarget === normDir || normTarget.startsWith(`${normDir}${path.sep}`)
+  return (
+    normTarget === normDir || normTarget.startsWith(`${normDir}${path.sep}`)
+  )
 }
 
 export function buildRunFinalizeRecovery(
@@ -463,7 +467,10 @@ export function validatePlanFolderPath(
   }
   if (path.isAbsolute(trimmed)) {
     candidate = path.resolve(trimmed)
-  } else if (trimmed.startsWith(`plans${path.sep}`) || trimmed.startsWith('plans/')) {
+  } else if (
+    trimmed.startsWith(`plans${path.sep}`) ||
+    trimmed.startsWith('plans/')
+  ) {
     candidate = path.resolve(repoRoot, trimmed)
   } else if (
     !trimmed.includes('/') &&
@@ -723,9 +730,8 @@ export function extractGitHubRepoSlug(remoteUrl: string): string | null {
     .replace(/\.git$/i, '')
     .replace(/\/+$/, '')
   if (!trimmed) return null
-  const ssh = /^[\w.-]+@github\.com:([a-zA-Z0-9._-]+)\/([a-zA-Z0-9._-]+)$/i.exec(
-    trimmed
-  )
+  const ssh =
+    /^[\w.-]+@github\.com:([a-zA-Z0-9._-]+)\/([a-zA-Z0-9._-]+)$/i.exec(trimmed)
   if (ssh?.[1] && ssh[2]) return `${ssh[1]}/${ssh[2]}`.toLowerCase()
   const https =
     /^(?:https?|ssh):\/\/(?:[^@/]+@)?github\.com\/([a-zA-Z0-9._-]+)\/([a-zA-Z0-9._-]+)$/i.exec(
@@ -980,7 +986,9 @@ export async function collectPrCommitFromGitHub(
   if (!/^[0-9a-fA-F]{7,64}$/.test(sha)) return []
 
   const mergedMs =
-    typeof parsed.mergedAt === 'string' ? Date.parse(parsed.mergedAt) : Number.NaN
+    typeof parsed.mergedAt === 'string'
+      ? Date.parse(parsed.mergedAt)
+      : Number.NaN
   const committedAt = Number.isFinite(mergedMs)
     ? Math.floor(mergedMs / 1000)
     : Math.floor(Date.now() / 1000)
@@ -1051,9 +1059,7 @@ export async function listRunWorktreesFromHost(
   const ownedRecords = await ownedStore.load().catch(() => [])
   const ownedPaths = new Set(ownedRecords.map((entry) => entry.path))
 
-  const table = await (options.readProc ?? readProcfs)().catch(
-    () => new Map()
-  )
+  const table = await (options.readProc ?? readProcfs)().catch(() => new Map())
   const activeCwds = await liveCwds(table).catch(() => [] as string[])
   const runningEntryCwds = entries
     .filter((entry) => entry.exit === null && entry.phase !== 'finalized')
@@ -1281,6 +1287,7 @@ export function parseRunFinalizeArgs(
   let runId: string | undefined
   let prUrl: string | undefined
   let planFolder: string | undefined
+  let endSession = false
   let removePlanFolder = false
   let dryRun = false
 
@@ -1298,6 +1305,8 @@ export function parseRunFinalizeArgs(
       const val = args[++i]
       if (!val || val.startsWith('--')) return { error: RUN_FINALIZE_USAGE }
       planFolder = val
+    } else if (arg === '--end-session') {
+      endSession = true
     } else if (arg === '--remove-plan-folder') {
       removePlanFolder = true
     } else if (arg === '--dry-run') {
@@ -1318,6 +1327,7 @@ export function parseRunFinalizeArgs(
     ...(prUrl ? { prUrl: prUrl.trim() } : {}),
     ...(planFolder ? { planFolder: planFolder.trim() } : {}),
     removePlanFolder,
+    ...(endSession ? { endSession } : {}),
     dryRun,
   }
 }
@@ -1365,12 +1375,9 @@ async function isPullRequestRepository(
   mergeCommitFound: boolean
 ): Promise<boolean> {
   const remote = await runGit(repoRoot, ['remote', 'get-url', 'origin'])
-  const local =
-    remote.code === 0 ? extractGitHubRepoSlug(remote.stdout) : null
+  const local = remote.code === 0 ? extractGitHubRepoSlug(remote.stdout) : null
   const pr = prUrl ? parseGitHubPrUrl(prUrl) : null
-  return local && pr
-    ? local === pr.fullName.toLowerCase()
-    : mergeCommitFound
+  return local && pr ? local === pr.fullName.toLowerCase() : mergeCommitFound
 }
 
 /** Shown when the server's answer was lost, so its progress is unknown. */
@@ -1407,9 +1414,7 @@ export async function runFinalizeCommand(
     () => ({ code: 1, stdout: '' })
   )
   const repoRoot =
-    topLevel.code === 0 && topLevel.stdout.trim()
-      ? topLevel.stdout.trim()
-      : cwd
+    topLevel.code === 0 && topLevel.stdout.trim() ? topLevel.stdout.trim() : cwd
   const tmpRoot = deps.tmpRoot ?? '/tmp'
   const selfExecutionId =
     (deps.selfExecutionId !== undefined
@@ -1509,6 +1514,8 @@ export async function runFinalizeCommand(
     ...(pullRequest?.title ? { prTitle: pullRequest.title } : {}),
     ...(pullRequest?.body ? { prBody: pullRequest.body } : {}),
     ...(commits.length > 0 ? { commits } : {}),
+    ...(selfExecutionId ? { callerExecutionId: selfExecutionId } : {}),
+    ...(parsed.endSession ? { endSession: true } : {}),
     removePlanFolder: parsed.removePlanFolder,
     dryRun: parsed.dryRun,
   }
@@ -2167,11 +2174,7 @@ export async function runFinalizeCommand(
   let finalSteps: CleanupReceiptStep[] = [...mergedWithoutReceipt, receiptStep]
 
   if (!parsed.dryRun && !serverReceiptRefused) {
-    const recovery = buildRunFinalizeRecovery(
-      runId,
-      finalSteps,
-      remaining
-    )
+    const recovery = buildRunFinalizeRecovery(runId, finalSteps, remaining)
     try {
       const saved = await deps.api.upsertCleanupReceipt(
         deps.api.organizationId,

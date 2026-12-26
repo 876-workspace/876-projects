@@ -1979,13 +1979,20 @@ export const automationActionSchema = z.discriminatedUnion('type', [
     remindAt: z.number().optional(),
     offsetMinutesBeforeDue: z.number().optional(),
   }),
-  z.object({
-    type: z.literal('create-event'),
-    title: z.string(),
-    description: z.string().nullable().optional(),
-    startsAt: z.number(),
-    endsAt: z.number().nullable().optional(),
-  }),
+  z
+    .object({
+      type: z.literal('create-event'),
+      title: z.string(),
+      description: z.string().nullable().optional(),
+      startsAt: z.number().int().nonnegative().optional(),
+      daysFromNow: z.number().int().nonnegative().max(100000).optional(),
+      endsAt: z.number().int().nonnegative().nullable().optional(),
+    })
+    .refine(
+      (action) =>
+        (action.startsAt === undefined) !== (action.daysFromNow === undefined),
+      { message: 'Specify exactly one of startsAt or daysFromNow' }
+    ),
   z.object({
     type: z.literal('notify'),
     userId: z.string(),
@@ -2260,6 +2267,8 @@ export interface AddProjectMemberInput {
 }
 
 export interface ListIssuesQuery extends ResourceViewListParams {
+  /** true: `filter` narrows a saved view instead of replacing its conditions. */
+  keepViewFilter?: boolean
   statusIds?: string[]
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
@@ -7906,6 +7915,8 @@ const runFinalizeMergeEvidenceSchema = z.strictObject({
 })
 
 export const runFinalizeInputSchema = z.strictObject({
+  callerExecutionId: z.string().trim().min(1).optional(),
+  endSession: z.boolean().optional(),
   mergeEvidence: runFinalizeMergeEvidenceSchema.nullable().optional(),
   prTitle: z.string().max(2000).nullable().optional(),
   prBody: z.string().max(100000).nullable().optional(),

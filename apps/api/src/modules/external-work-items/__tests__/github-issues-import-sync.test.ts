@@ -1049,6 +1049,59 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
         })
       )
 
+      // Regression: PROJ-1150, mapped close and reopen must update Home.
+      for (const [remote, key, category, completedAt] of [
+        ['closed', 'shipped', 'completed', expect.any(BigInt)],
+        ['open', 'todo', 'unstarted', null],
+      ] as const) {
+        mockProvider.getIssue.mockResolvedValueOnce({
+          provider: 'github',
+          externalId: 'ext_valid_status',
+          number: 24,
+          title: 'Remote issue',
+          body: 'Remote body',
+          state: remote,
+          url: 'https://github.com/org/repo/issues/24',
+          updatedAt: 300,
+          labels: [],
+        })
+        vi.mocked(prisma.issue.findUnique).mockResolvedValueOnce({
+          id: 'iss_valid_status',
+          tenantId: 'tenant_1',
+          projectId: 'proj_1',
+          title: 'Title',
+          description: 'Desc',
+          updatedAt: 150n,
+          status: remote === 'open' ? 'shipped' : 'todo',
+          completedAt: remote === 'open' ? 100n : null,
+          workflowState: {
+            category: remote === 'open' ? 'completed' : 'unstarted',
+          },
+        } as any)
+        vi.mocked(prisma.gitHubProjectConfig.findFirst).mockResolvedValueOnce({
+          projectId: 'proj_1',
+          tenantId: 'tenant_1',
+          syncPolicies: {
+            repo_1: {
+              policy: 'two-way',
+              statusMappingEnabled: true,
+              statusMappings: { [remote]: key },
+            },
+          },
+        } as any)
+        vi.mocked(prisma.workflowState.findFirst).mockResolvedValueOnce({
+          id: 'ws_' + key,
+          key,
+          category,
+        } as any)
+        await syncIssueInbound('inst_1', 'gh_repo_1', 'ext_valid_status')
+        expect(prisma.issue.update).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ status: key, completedAt }),
+          })
+        )
+      }
+
       // Case 2: mapped workflow state does not exist -> leave status unchanged, do NOT fall back to 'done' or 'todo'
       mockProvider.getIssue.mockResolvedValueOnce({
         provider: 'github',

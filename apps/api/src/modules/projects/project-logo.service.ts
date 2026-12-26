@@ -54,9 +54,12 @@ export async function stageProjectLogo(
     logo.contentType,
     image.fileName
   )
-  return fileId
+  return typeof fileId === 'string'
     ? { data: fileId, error: null }
-    : { data: null, error: getError('projects/project-logo-unavailable') }
+    : {
+        data: null,
+        error: getError('projects/project-logo-unavailable', fileId),
+      }
 }
 
 export async function readProjectLogo(

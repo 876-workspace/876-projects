@@ -7,6 +7,7 @@ import {
   buildLaunchPreamble,
   type WorkerPreambleParams,
 } from './daemon/launch/worker-prompt.js'
+import { launchSessionId } from './daemon/launch/native-session.js'
 import {
   CHILD_SCOPED_VARS,
   STRIPPED_ORCHESTRATOR_VARS,
@@ -134,7 +135,9 @@ export async function buildNativeWorkerCommand(
       cwd: input.cwd,
       continuationNote: input.continuationNote,
       harness: route.harness,
-    })
+    }),
+    // No daemon here, so no telemetry, but the session still has a known id.
+    { nativeSessionId: launchSessionId(route.harness) }
   )
   input.onWarning?.(
     `Worker preferences cannot be verified for the native fallback; using ${access} access ${input.access ? 'as requested with --access' : "from the route's own profile in ~/.876/accounts.json"}.`

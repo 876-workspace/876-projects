@@ -802,6 +802,18 @@
             }
           },
           {
+            "name": "keep_view_filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
             "name": "github",
             "in": "query",
             "required": false,

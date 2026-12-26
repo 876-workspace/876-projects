@@ -91,6 +91,14 @@ export async function requireIntegrationClient(
     sendProjectsError(res, 'projects/unauthorized')
     return
   }
+  const expectedOrganization = req.header('x-projects-organization-id')
+  if (
+    expectedOrganization !== undefined &&
+    expectedOrganization !== row.organizationId
+  ) {
+    sendProjectsError(res, 'projects/forbidden')
+    return
+  }
   if (!checkIntegrationRateLimit(row.id)) {
     sendProjectsError(res, 'projects/rate-limited')
     return

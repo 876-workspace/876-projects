@@ -86,7 +86,8 @@ export async function claudeTelemetry(input: {
   }
   try {
     if (!(await input.trackingEnabled())) return null
-    if (await hasOwnTelemetry(input.env)) return null
+    if (await hasOwnTelemetry(input.env))
+      return off('Claude telemetry already configured')
     const observer = await input.registerObserver()
     if (!observer || !('id' in observer))
       return off(observer?.refused ?? 'no observer')

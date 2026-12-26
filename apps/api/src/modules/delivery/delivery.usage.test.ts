@@ -18,7 +18,7 @@ const m = vi.hoisted(() => ({
   snapshotFindMany: vi.fn(),
   snapshotCreate: vi.fn(),
   snapshotUpdate: vi.fn(),
-  upsertExecutionUsage: vi.fn(),
+  replaceExecutionUsages: vi.fn(),
   createDays: vi.fn(),
   clearBucketRouteSuspensions: vi.fn(),
   listAccounts: vi.fn(),
@@ -31,14 +31,14 @@ vi.mock('../../db/index.js', () => {
     usageObservation: {
       findMany: m.findMany,
     },
-    execution: { findFirst: m.executionFind },
+    execution: { findMany: m.executionFind },
     usageDailyTotal: {
       findMany: async () => [],
       deleteMany: vi.fn(),
       createMany: m.createDays,
     },
     $queryRaw: async () => [],
-    executionUsage: { findFirst: m.executionUsageFind },
+    executionUsage: { findMany: m.executionUsageFind },
     aiModelRoutePricing: { findMany: m.pricingFind },
     aiModel: { findMany: m.modelFind },
     aiRoute: { findMany: m.routeFindMany },
@@ -52,7 +52,7 @@ vi.mock('../../db/index.js', () => {
   return { prisma: client }
 })
 vi.mock('./delivery.repository.js', () => ({
-  upsertExecutionUsage: m.upsertExecutionUsage,
+  replaceExecutionUsages: m.replaceExecutionUsages,
   clearBucketRouteSuspensions: m.clearBucketRouteSuspensions,
 }))
 vi.mock('./delivery.usage-history.js', () => ({
@@ -131,12 +131,10 @@ const price = {
 beforeEach(() => {
   vi.clearAllMocks()
   m.resolveEnabledTenant.mockResolvedValue({ data: { id: 't1' }, error: null })
-  m.executionFind.mockResolvedValue({
-    id: 'ex1',
-    routeKey: 'native',
-    runtimeConfiguration: null,
-  })
-  m.executionUsageFind.mockResolvedValue(null)
+  m.executionFind.mockResolvedValue([
+    { id: 'ex1', routeKey: 'native', runtimeConfiguration: null },
+  ])
+  m.executionUsageFind.mockResolvedValue([])
   m.modelFind.mockResolvedValue([{ key: 'claude-x', providerKey: 'anthropic' }])
   m.routeFindMany.mockResolvedValue([
     { key: 'native', kind: 'native', gatewayProviderKey: null },
@@ -152,7 +150,7 @@ describe('recomputeExecutionUsage', () => {
   /** What the only writer stored. */
   const recompute = async () => {
     await recomputeExecutionUsage('t1', 'ex1', {}, prisma as never)
-    return m.upsertExecutionUsage.mock.lastCall![0]
+    return m.replaceExecutionUsages.mock.lastCall![1][0]
   }
 
   it('counts a self-report only when nothing else describes the Execution', async () => {

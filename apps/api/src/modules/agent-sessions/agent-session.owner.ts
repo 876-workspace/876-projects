@@ -1,4 +1,8 @@
+import { getLogger } from '../../platform/logger.js'
+import { providers } from '../../providers/index.js'
 import type { listOwnershipFacts } from './agent-session.repository.js'
+
+const log = getLogger('agent-sessions')
 
 export type OwnershipFacts = Awaited<
   ReturnType<typeof listOwnershipFacts>
@@ -20,4 +24,32 @@ export function ownerOf(
     parentOwner ??
     (machine?.visibility === 'private' ? machine.ownerUserId : null)
   )
+}
+
+/** Names the owners no claim named. The read still answers when Core does not. */
+export async function nameOwners(
+  organizationId: string,
+  people: readonly { userId: string; userName: string | null }[]
+) {
+  const unnamed = people.filter((person) => !person.userName)
+  if (!unnamed.length) return
+  try {
+    const members = await providers.identity
+      .createHostWorkspaceClient()
+      .members.list(organizationId)
+    if (members.error) return
+    const names = new Map(
+      members.data.data.map((person) => [
+        person.user_id,
+        [person.first_name, person.last_name].filter(Boolean).join(' ').trim(),
+      ])
+    )
+    for (const person of unnamed)
+      person.userName = names.get(person.userId) || null
+  } catch (error) {
+    log.warn(
+      { error_name: error instanceof Error ? error.name : typeof error },
+      'agent-session-live-names-unavailable'
+    )
+  }
 }

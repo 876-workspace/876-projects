@@ -2,7 +2,10 @@ import {
   appendActivityFilter,
   type ActivityFilterQuery,
 } from '../activity-kinds.js'
-import { launchRecipeSchema, type LaunchRecipeInput } from '../delivery/launch-recipe.js'
+import {
+  launchRecipeSchema,
+  type LaunchRecipeInput,
+} from '../delivery/launch-recipe.js'
 import type { RecordExternalExecutionInput } from '../external-execution.js'
 import {
   phaseNoteListSchema,
@@ -21,6 +24,7 @@ import {
   type MarkNoticesSeenInput,
 } from '../notices.js'
 import {
+  PROJECTS_API_DELEGATION_TIMEOUT_MS,
   PROJECTS_API_RUN_FINALIZE_TIMEOUT_MS,
   projectsApiLongTimeoutMs,
 } from '../request-timeout.js'
@@ -1519,12 +1523,16 @@ export function createDeliveryResource(
       input: RecordExternalExecutionInput,
       options: RequestOptions = {}
     ) {
-      return request(runtime, {
-        method: 'POST',
-        path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/external-executions`,
-        body: input,
-        signal: options.signal,
-      }, executionSchema)
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/external-executions`,
+          body: input,
+          signal: options.signal,
+        },
+        executionSchema
+      )
     },
     retrieve(
       organizationId: string,
@@ -2144,21 +2152,39 @@ export function createDeliveryResource(
           launchRecipeSchema
         )
       },
-      create(
+      async create(
         organizationId: string,
         input: CreateDelegationInput,
         options: RequestOptions = {}
       ) {
-        return request(
-          runtime,
-          {
-            method: 'POST',
-            path: `${base(organizationId)}/delegations`,
-            body: input,
-            signal: options.signal,
-          },
-          delegationStatusSchema
-        )
+        // One id for every attempt: a repeat answers with the first launch
+        // instead of starting a second worker.
+        const body = {
+          ...input,
+          clientRequestId: input.clientRequestId ?? crypto.randomUUID(),
+        }
+        for (let attempt = 1; ; attempt += 1) {
+          const result = await request(
+            runtime,
+            {
+              method: 'POST',
+              path: `${base(organizationId)}/delegations`,
+              body,
+              signal: options.signal,
+              timeoutMs: projectsApiLongTimeoutMs(
+                PROJECTS_API_DELEGATION_TIMEOUT_MS
+              ),
+            },
+            delegationStatusSchema
+          )
+          if (
+            result.error?.code !== 'projects/database-busy' ||
+            attempt >= 3 ||
+            options.signal?.aborted
+          )
+            return result
+          await new Promise((resolve) => setTimeout(resolve, attempt * 1_000))
+        }
       },
       list(
         organizationId: string,

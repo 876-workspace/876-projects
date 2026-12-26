@@ -39,7 +39,6 @@ import {
 } from '../docs/docs.reconcile.js'
 import { softwareModuleEnabled } from '../software/index.js'
 import { cascadeExecutionReportFinalSafely } from './delivery.status-cascade.js'
-import { advanceForDeliverySafely } from '../issues/index.js'
 
 const log = getLogger('delivery-report-service')
 
@@ -301,29 +300,9 @@ function sameSubmission(
   )
 }
 
-/** A final completed report means only review remains: move the Issues to In review (forward only). */
-export async function advanceIssuesForFinalReport(
-  tenantId: string,
-  organizationId: string,
-  executionId: string,
-  result: string | null
-) {
-  if (result !== 'completed') return
-  const execution = await delivery.retrieveExecution(tenantId, executionId)
-  if (!execution) return
-  const run = await delivery.retrieveRun(tenantId, execution.runId)
-  const issueIds = [execution.assignedIssueId, run?.issueId].filter(
-    (id): id is string => Boolean(id)
-  )
-  await advanceForDeliverySafely(organizationId, issueIds, 'in-review', {
-    type: 'agent',
-    id: executionId,
-  })
-}
-
 type WrittenExecutionReport = {
   result: ServiceResult<ExecutionReport>
-  /** Moves the Brief and the Issues on. Call it once the report is committed. */
+  /** Updates the Brief. Call it once the report is committed. */
   settle: () => Promise<void>
 }
 
@@ -479,8 +458,7 @@ export async function writeExecutionReport(
         sourceRef: body.sourceRef ?? null,
         artifactType: body.artifactType ?? null,
         artifactMetadata: body.artifactMetadata ?? null,
-        supersedesReportId:
-          body.supersedesReportId ?? comparable?.id ?? null,
+        supersedesReportId: body.supersedesReportId ?? comparable?.id ?? null,
         submittedAt: timestamp,
         finalizedAt: body.status === 'final' ? timestamp : null,
         createdAt: timestamp,
@@ -576,14 +554,6 @@ export async function writeExecutionReport(
         summary: result.data.summary,
         bodyMarkdown: result.data.bodyMarkdown,
       })
-    }
-    if (result?.data && createdFinal) {
-      await advanceIssuesForFinalReport(
-        tenant.data.id,
-        organizationId,
-        executionId,
-        result.data.result
-      )
     }
   }
   return result
@@ -692,14 +662,7 @@ export async function finalizeExecutionReport(
       result.data.result
     )
   }
-  if (result?.data && finalizedNow) {
-    await advanceIssuesForFinalReport(
-      tenant.data.id,
-      organizationId,
-      existing.executionId,
-      result.data.result
-    )
-  }
+
   if (result?.data) {
     void runMachineScan(organizationId, existing.executionId)
       .then((scan) => {

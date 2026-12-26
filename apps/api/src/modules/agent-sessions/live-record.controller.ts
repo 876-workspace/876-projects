@@ -18,7 +18,7 @@ import {
 } from './live-record.schemas.js'
 import * as service from './live-record.service.js'
 
-/** Who reads, as the live view of agent-session.controller.ts has it. */
+/** Who reads, and the Projects they can read. */
 async function viewerOf(req: Request, res: Response): Promise<service.Viewer> {
   const scope = getRequestProjectAccessScope(res)
   return {

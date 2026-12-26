@@ -312,6 +312,7 @@ describe.skipIf(!process.env.PROJECTS_RELEASES_DB_TESTS)(
       await prisma.decision.create({
         data: {
           id: decisionId,
+          number: 1,
           tenantId,
           runId,
           projectId,

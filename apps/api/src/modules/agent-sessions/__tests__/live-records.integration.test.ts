@@ -1,6 +1,6 @@
 import {
   LIVE_SIZES,
-  type LiveAgentRecord,
+  type LiveAgent,
   type LiveDeleted,
   type LiveOrchestrator,
 } from '@876/projects/contracts'
@@ -293,7 +293,7 @@ async function agentsPage(
 
 /** Every agent of an orchestrator, page by page. */
 async function everyAgent(of: Fixture, root: string, viewer = admin) {
-  const agents: LiveAgentRecord[] = []
+  const agents: LiveAgent[] = []
   for (;;) {
     const page = await agentsPage(
       of,
@@ -306,7 +306,7 @@ async function everyAgent(of: Fixture, root: string, viewer = admin) {
   }
 }
 
-const countsOf = (agents: readonly LiveAgentRecord[]) => {
+const countsOf = (agents: readonly LiveAgent[]) => {
   const counts = { queued: 0, running: 0, finished: 0, failed: 0, total: 0 }
   for (const agent of agents) {
     counts[agent.state]++
@@ -338,9 +338,9 @@ function clock(seconds: number) {
 }
 
 /** A list a caller holds, with one answer of `changes` applied. */
-function apply<T extends LiveOrchestrator | LiveAgentRecord>(
+function apply<T extends LiveOrchestrator | LiveAgent>(
   held: Map<string, T>,
-  changed: readonly (LiveOrchestrator | LiveAgentRecord | LiveDeleted)[],
+  changed: readonly (LiveOrchestrator | LiveAgent | LiveDeleted)[],
   object: T['object']
 ) {
   for (const record of changed) {

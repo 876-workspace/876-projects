@@ -12,7 +12,7 @@ import {
   parseLiveExpand,
   type AgentSession,
   type LiveAgentCounts,
-  type LiveAgentRecord,
+  type LiveAgent,
   type LiveCursorList,
   type LiveDeleted,
   type LiveHealth,
@@ -25,8 +25,11 @@ import type { Prisma } from '../../db/generated/prisma/client.js'
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import { isHandoffSession } from '../delivery/handoff-runtime.js'
-import { nameOwners } from './agent-session.live.js'
-import { ownerOf, type OwnershipFacts } from './agent-session.owner.js'
+import {
+  nameOwners,
+  ownerOf,
+  type OwnershipFacts,
+} from './agent-session.owner.js'
 import * as sessionRepository from './agent-session.repository.js'
 import {
   ENDED_SESSION_WINDOW_SECONDS,
@@ -61,7 +64,7 @@ import type {
   RetrieveRecordInput,
 } from './live-record.schemas.js'
 
-/** Who reads: the rules of the present live view. */
+/** Who reads the live records, and what that decides. */
 export type Viewer = {
   userId: string | null
   admin: boolean
@@ -244,12 +247,12 @@ const subjectOf = (node: Node, root: Node): Subject => ({
 
 /** The records of a page, and those of the agent lists they expand. */
 type Loaded = {
-  records: (LiveOrchestrator | LiveAgentRecord)[]
+  records: (LiveOrchestrator | LiveAgent)[]
   /** By orchestrator id. */
-  agents: Map<string, { records: LiveAgentRecord[]; hasMore: boolean }>
+  agents: Map<string, { records: LiveAgent[]; hasMore: boolean }>
   found: Omit<Expansions, 'users'>
   /** The people named by a claim, or not yet named. */
-  people: { userId: string; userName: string | null; workers: [] }[]
+  people: { userId: string; userName: string | null }[]
 }
 
 type Context = {
@@ -320,7 +323,7 @@ async function load(
     [...lists].map(([id, list]) => [
       id,
       {
-        records: list.subjects.map(record) as LiveAgentRecord[],
+        records: list.subjects.map(record) as LiveAgent[],
         hasMore: list.hasMore,
       },
     ])
@@ -335,7 +338,7 @@ async function load(
   }
   const people = new Set<string>()
   const collect = (
-    of: LiveOrchestrator | LiveAgentRecord,
+    of: LiveOrchestrator | LiveAgent,
     expanded: ReadonlySet<string>
   ) => {
     if (expanded.has('project')) wanted.project.add(of.project as string)
@@ -439,7 +442,6 @@ async function load(
     people: [...people].map((userId) => ({
       userId,
       userName: claimName(userId),
-      workers: [],
     })),
   }
 }
@@ -448,7 +450,7 @@ async function load(
 async function expanded(
   context: Pick<Context, 'organizationId' | 'paths'>,
   loaded: Loaded
-): Promise<(LiveOrchestrator | LiveAgentRecord)[]> {
+): Promise<(LiveOrchestrator | LiveAgent)[]> {
   const { organizationId, paths } = context
   await nameOwners(organizationId, loaded.people)
   const found: Expansions = {
@@ -720,7 +722,7 @@ export async function listOrchestrators(
 }
 
 /** One record, an orchestrator or an agent under one. */
-async function retrieve<T extends LiveOrchestrator | LiveAgentRecord>(
+async function retrieve<T extends LiveOrchestrator | LiveAgent>(
   organizationId: string,
   id: string,
   viewer: Viewer,
@@ -777,7 +779,7 @@ export const retrieveAgent = (
   id: string,
   viewer: Viewer,
   query: RetrieveRecordInput
-) => retrieve<LiveAgentRecord>(organizationId, id, viewer, query, 'agent')
+) => retrieve<LiveAgent>(organizationId, id, viewer, query, 'agent')
 
 /**
  * The agents of one orchestrator: running, queued, failed, finished. The page
@@ -788,7 +790,7 @@ export async function listAgents(
   orchestratorId: string,
   viewer: Viewer,
   query: ListAgentsInput
-): Promise<ServiceResult<LiveCursorList<LiveAgentRecord>>> {
+): Promise<ServiceResult<LiveCursorList<LiveAgent>>> {
   const paths = expandPaths(query['expand[]'], LIVE_AGENT_EXPAND, true)
   if (paths.error !== null) return paths
   const limit = pageLimit(query.limit, LIVE_LIMITS.agents, paths.data)
@@ -834,7 +836,7 @@ export async function listAgents(
       url: agentsUrl(organizationId, orchestratorId),
       has_more: read.data.hasMore,
       cursor: liveCursor(Math.floor(at / 1000)),
-      data: (await expanded(context, read.data.loaded)) as LiveAgentRecord[],
+      data: (await expanded(context, read.data.loaded)) as LiveAgent[],
     },
     error: null,
   }
@@ -1027,9 +1029,7 @@ export async function listChanges(
   viewer: Viewer,
   query: ListChangesInput
 ): Promise<
-  ServiceResult<
-    LiveCursorList<LiveOrchestrator | LiveAgentRecord | LiveDeleted>
-  >
+  ServiceResult<LiveCursorList<LiveOrchestrator | LiveAgent | LiveDeleted>>
 > {
   // Taken before the first read: it is the new cursor.
   const at = Date.now()

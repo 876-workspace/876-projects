@@ -148,14 +148,18 @@ export function formatIssueLine(issue: Issue): string {
 
 export function formatIssueList(list: IssueList): string {
   if (list.data.length === 0) {
-    return '0 issues found.'
+    return list.total_count
+      ? '0 issues on this page of ' + list.total_count + ' matches.'
+      : '0 issues found.'
   }
   const count = list.data.length
   const countLabel = `${count} issue${count === 1 ? '' : 's'}`
   const moreLabel = list.has_more
     ? ' (more available — raise limit or narrow the filter)'
     : ''
-  const header = `${countLabel}${moreLabel}:`
+  const total =
+    list.total_count == null ? '' : ' of ' + list.total_count + ' matches'
+  const header = `${countLabel}${total}${moreLabel}:`
   const lines = list.data.map(formatIssueLine)
   return [header, ...lines].join('\n')
 }

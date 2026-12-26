@@ -55,7 +55,9 @@ vi.mock('../../issues/index.js', () => ({
     error: null,
   }),
 }))
-vi.mock('../delivery.serializers.js', () => ({ serializeRun: (row: unknown) => row }))
+vi.mock('../delivery.serializers.js', () => ({
+  serializeRun: (row: unknown) => row,
+}))
 vi.mock('../delivery.status-cascade.js', () => ({
   cascadeRunCompletedSafely: vi.fn(),
 }))
@@ -68,7 +70,11 @@ describe('finishing a Run whose workers left tasks open', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.complete.mockResolvedValue({ id: 'run_1', result: 'completed' })
-    mocks.tasks = [open('t1'), open('t2', 'in-progress'), open('t3', 'completed')]
+    mocks.tasks = [
+      open('t1'),
+      open('t2', 'in-progress'),
+      open('t3', 'completed'),
+    ]
     mocks.briefs = []
   })
 
@@ -85,6 +91,23 @@ describe('finishing a Run whose workers left tasks open', () => {
       expect.objectContaining({ kind: 'briefs', ids: ['brief_1'] }),
     ])
     expect(mocks.complete).not.toHaveBeenCalled()
+
+    const merged = await completeRun(
+      'org_1',
+      'run_1',
+      body,
+      null,
+      false,
+      undefined,
+      true,
+      null,
+      { preserveRoot: false }
+    )
+    expect(merged.error).toBeNull()
+    expect(mocks.complete.mock.calls[0]![1].completionSummary).toContain(
+      'unfinished Briefs (brief_1): Delivery confirmed by the merged pull request.'
+    )
+    mocks.complete.mockClear()
 
     const accepted = await completeRun(
       'org_1',
@@ -113,7 +136,9 @@ describe('finishing a Run whose workers left tasks open', () => {
       taskResolutions: { taskId: string; status: string; reason?: string }[]
       unresolvedWorkSnapshot: { tasks: { id: string }[] }
     }
-    expect(patch.taskResolutions.map((item) => [item.taskId, item.status])).toEqual([
+    expect(
+      patch.taskResolutions.map((item) => [item.taskId, item.status])
+    ).toEqual([
       ['t1', 'canceled'],
       ['t2', 'canceled'],
     ])

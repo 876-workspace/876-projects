@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import type { StoredEndReason } from '../agent-end-reason.js'
-import type { LiveAgent, LiveScope } from '../live-view.js'
 import { request } from '../request.js'
 import {
   claimOrCreateResultSchema,
@@ -387,41 +386,6 @@ const statusSchema: z.ZodType<AgentSessionStatus> = z
   })
   .loose()
 
-const liveAgentSchema: z.ZodType<LiveAgent> = z.lazy(() =>
-  z
-    .object({
-      executionId: z.string().min(1),
-      role: openEnum<LiveAgent['role']>(),
-      issueKey: z.string().nullable(),
-      title: z.string(),
-      harness: z.string().nullable(),
-      model: z.string().nullable(),
-      effort: z.string().nullable(),
-      state: openEnum<AgentSessionState>(),
-      startedAt: z.string(),
-      lastHeartbeatAt: z.string().nullable(),
-      userId: z.string().nullable(),
-      userName: z.string().nullable(),
-      parentId: z.string().optional(),
-      brief: z
-        .object({ id: z.string(), title: z.string() })
-        .nullable()
-        .optional(),
-      machineId: z.string().nullable().optional(),
-      account: z.string().nullable().optional(),
-      runtime: z
-        .object({
-          provider: z.string(),
-          pid: z.number().nullable(),
-          ref: z.string().nullable(),
-        })
-        .nullable()
-        .optional(),
-      workers: z.array(liveAgentSchema),
-    })
-    .loose()
-)
-
 export function createAgentSessionsResource(runtime: Runtime) {
   const root = (organizationId: string) =>
     `/v1/organizations/${encodeURIComponent(organizationId)}/delivery/agent-sessions`
@@ -465,29 +429,6 @@ export function createAgentSessionsResource(runtime: Runtime) {
           ...options,
         },
         z.object({ sessions: z.array(sessionSchema) }).loose()
-      )
-    },
-    /**
-     * The live view: running orchestrators with their running workers. `team`
-     * lists every running agent in the Projects the caller can read; machine,
-     * account and runtime appear only where the caller may see them.
-     */
-    live(
-      organizationId: string,
-      query: { scope?: LiveScope; machine?: string } = {},
-      options: RequestOptions = {}
-    ) {
-      return request(
-        runtime,
-        {
-          method: 'GET',
-          path: `${root(organizationId)}/live`,
-          query: { ...query },
-          ...options,
-        },
-        z
-          .object({ object: z.literal('list'), data: z.array(liveAgentSchema) })
-          .loose()
       )
     },
     /** Live Issue claims, one compact line each, for the context digest. */

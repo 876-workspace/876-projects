@@ -20,6 +20,7 @@ import {
 } from 'vitest'
 import { hostEnvironmentFromProcess } from '../env.js'
 import { buildLaunchRecipe, LaunchRecipeError } from './launch-recipe.js'
+import { readLaunchRecord } from './launch/launch-record.js'
 import { getHarnessAuthCheckCommand, runPreflight } from './preflight.js'
 import type { DelegationRejectReason, LaunchRecipeInput } from '@876/projects'
 import type { DelegationApi } from './delegations.js'
@@ -221,6 +222,52 @@ describe('build launch recipe', () => {
       ).toBe('fixture-secret')
     })
   }
+  for (const tracking of ['on', 'off']) {
+    it(`gives a Claude recipe a session id, and telemetry only with tracking ${tracking}`, async () => {
+      Object.assign(fixture, { harness: 'claude', model: 'claude-sonnet-5-5' })
+      // The person's own Claude settings must not decide the result.
+      vi.stubEnv('CLAUDE_CONFIG_DIR', home)
+      Object.assign(api, { userId: 'user_fixture' })
+      Object.assign(api.projects, {
+        preferences: {
+          list: async () =>
+            response([{ key: 'usage.tracking', value: tracking }]),
+        },
+      })
+      Object.assign(api.projects.delivery.runs, {
+        retrieve: async () =>
+          response({ createdByUserId: null, projectId: 'proj_fixture' }),
+      })
+      Object.assign(api.launch, {
+        registerObserver: async () => response({ id: 'observer_fixture' }),
+        mintObserverCredential: async () =>
+          response({
+            id: 'rtcred_fixture',
+            token: 'otlp-secret',
+            expiresAt: 1,
+            acceptsLogs: true,
+          }),
+        runtimeOtlpEndpoint: () => 'https://projects.example/otlp',
+      })
+      const recipe = await build(home, api)
+      const flag = recipe.command.indexOf('--session-id')
+      const sessionId = recipe.command[flag + 1]
+      expect(flag).toBeGreaterThan(-1)
+      expect(JSON.stringify(recipe)).not.toContain('otlp-secret')
+      const env = JSON.parse(await readFile(recipe.envFile, 'utf8'))
+      expect(env.CLAUDE_CODE_ENABLE_TELEMETRY).toBe(
+        tracking === 'on' ? '1' : undefined
+      )
+      expect(Boolean(env.OTEL_EXPORTER_OTLP_LOGS_HEADERS)).toBe(
+        tracking === 'on'
+      )
+      const record = await readLaunchRecord(home, 'exec_fixture')
+      expect(record?.nativeRef).toBe(`claude-code:${sessionId}`)
+      expect(record?.telemetryCredentialId).toBe(
+        tracking === 'on' ? 'rtcred_fixture' : undefined
+      )
+    })
+  }
   it('writes the environment under .876/run/env (0700) and reports when the credential expires', async () => {
     const recipe = await build(home, api)
     const dir = join(home, '.876', 'run', 'env')
@@ -394,6 +441,9 @@ describe('build launch recipe', () => {
       false
     )
     expect(recipe.advice.suggestion).toContain('claude3 has 58%')
+    expect(recipe.advice.suggestion).toContain(
+      new Date((now + 300) * 1000).toISOString()
+    )
     expect(recipe.advice.usage[2]?.stale).toBe(true)
   })
   it('fails when Projects is unavailable', async () => {

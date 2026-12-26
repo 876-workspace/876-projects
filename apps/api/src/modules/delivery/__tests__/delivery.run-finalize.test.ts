@@ -312,7 +312,7 @@ describe('delivery.run-finalize', () => {
     expect(first.data?.prState).toBe('merged')
     expect(mocks.advanceForDeliverySafely).toHaveBeenCalledWith(
       ORG_ID,
-      [expect.any(String)],
+      [],
       'done',
       { type: 'system', id: 'run-finalize' }
     )
@@ -342,17 +342,17 @@ describe('delivery.run-finalize', () => {
         runId: RUN_ID,
         openChildExecutionIds: ['agex_child_1'],
         nonOwnedOpenChildExecutionIds: [],
-        allExecutionIds: ['agex_root', 'agex_child_1', 'agex_child_done'],
+        allExecutionIds: ['agex_child_1', 'agex_child_done'],
       },
       {
         step: 'worktrees',
         runId: RUN_ID,
-        executionIds: ['agex_root', 'agex_child_1', 'agex_child_done'],
+        executionIds: ['agex_child_1', 'agex_child_done'],
       },
       {
         step: 'temp',
         runId: RUN_ID,
-        executionIds: ['agex_root', 'agex_child_1', 'agex_child_done'],
+        executionIds: ['agex_child_1', 'agex_child_done'],
       },
       {
         step: 'plan-folder',
@@ -561,7 +561,7 @@ describe('delivery.run-finalize', () => {
       runId: RUN_ID,
       openChildExecutionIds: ['agex_owned'],
       nonOwnedOpenChildExecutionIds: ['agex_t3'],
-      allExecutionIds: ['agex_root', 'agex_owned', 'agex_t3'],
+      allExecutionIds: ['agex_owned', 'agex_t3'],
     })
     expect(result.data?.remaining).toContain('execution:agex_t3')
   })
@@ -887,7 +887,9 @@ describe('delivery.run-finalize', () => {
       null,
       false,
       undefined,
-      true
+      true,
+      null,
+      { preserveRoot: false }
     )
     expect(result.data?.receipt?.id).toMatch(/^rcr_/)
     expect(mocks.upsertCleanupReceipt).toHaveBeenCalledTimes(1)
@@ -1113,13 +1115,7 @@ describe('delivery.run-finalize', () => {
           metadata: expect.objectContaining({ to: 'completed' }),
         })
       )
-      expect(mocks.transitionForDelivery).toHaveBeenCalledWith(
-        ORG_ID,
-        ISSUE_ID,
-        'completed',
-        fakeTx,
-        null
-      )
+      expect(mocks.transitionForDelivery).not.toHaveBeenCalled()
 
       // Without systemActor (default false), unattributed completion still fails
       const unattributed = await realCompleteRun(ORG_ID, RUN_ID, {
@@ -1468,7 +1464,7 @@ describe('delivery.run-finalize', () => {
         mergeEvidence: evidence,
         prTitle: 'Close out INV-37 and PROJ-1',
         // PROJ-2 is a phase Issue; it closes because the body names it.
-        prBody: 'Also PROJ-2, INV-41 and NOPE-999. Not a key: proj-5.',
+        prBody: 'Issues: PROJ-1, INV-37, PROJ-2, INV-41, NOPE-999',
       })
 
       expect(mocks.advanceForDeliverySafely).toHaveBeenCalledWith(
@@ -1493,18 +1489,17 @@ describe('delivery.run-finalize', () => {
         prUrl: PR_URL,
         mergeEvidence: evidence,
         prTitle: 'Close out INV-37',
-        prBody: '## Follow-up\n- PROJ-1\n- PROJ-2\n- NOPE-999',
+        prBody:
+          'Issues: none, see PROJ-8\n## Follow-up\n- PROJ-1\n- PROJ-2\n- NOPE-999',
       })
 
       expect(mocks.advanceForDeliverySafely).toHaveBeenCalledWith(
         ORG_ID,
-        [ISSUE_ID, 'iss_named'],
+        [],
         'done',
         { type: 'system', id: 'run-finalize' }
       )
-      expect(step(result, 'issues')?.detail).toContain(
-        'Left open (named as not delivered): PROJ-2, NOPE-999.'
-      )
+      expect(step(result, 'issues')?.detail).toContain('Moved to Done: none')
     })
 
     it('reports an Issue it could not close as a failed step', async () => {
@@ -1516,7 +1511,7 @@ describe('delivery.run-finalize', () => {
       const result = await finalizeRun(ORG_ID, RUN_ID, {
         prUrl: PR_URL,
         mergeEvidence: evidence,
-        prTitle: 'PROJ-2',
+        prBody: 'Issues: PROJ-1, PROJ-2',
       })
 
       expect(step(result, 'issues')?.status).toBe('failed')
@@ -1559,14 +1554,32 @@ describe('delivery.run-finalize', () => {
         mocks.advanceForDeliverySafely.mock.invocationCallOrder[0]!
       ).toBeLessThan(mocks.endOpenRunSessions.mock.invocationCallOrder[0]!)
       expect(step(result, 'sessions')?.detail).toBe(
-        'Ended 2 open session(s): agex_child, agex_root.'
+        'Ended 1 open session(s): agex_child.'
       )
       expect(
         result.data?.clientWork.find((w) => w.step === 'children')
       ).toMatchObject({ openChildExecutionIds: ['agex_child'] })
     })
 
-    it('ends the finalizing root too when the Run cannot be completed', async () => {
+    it('ends the root on explicit request', async () => {
+      mocks.listExecutionsByRun.mockResolvedValue([
+        {
+          id: 'agex_root',
+          runId: RUN_ID,
+          parentExecutionId: null,
+          status: 'running',
+        },
+      ])
+      const result = await finalizeRun(ORG_ID, RUN_ID, {
+        prUrl: PR_URL,
+        mergeEvidence: evidence,
+        callerExecutionId: 'agex_root',
+        endSession: true,
+      })
+      expect(step(result, 'sessions')?.detail).toContain('agex_root')
+    })
+
+    it('keeps the caller when completion is blocked', async () => {
       mocks.listExecutionsByRun.mockResolvedValue([
         {
           id: 'agex_root',
@@ -1588,7 +1601,7 @@ describe('delivery.run-finalize', () => {
       expect(mocks.endOpenRunSessions).toHaveBeenLastCalledWith(
         TENANT_ID,
         RUN_ID,
-        [],
+        ['agex_root'],
         expect.any(BigInt)
       )
     })
@@ -1597,7 +1610,7 @@ describe('delivery.run-finalize', () => {
       const result = await finalizeRun(ORG_ID, RUN_ID, {
         prUrl: PR_URL,
         mergeEvidence: evidence,
-        prTitle: 'INV-37',
+        prBody: 'Issues: PROJ-1, INV-37',
         dryRun: true,
       })
 

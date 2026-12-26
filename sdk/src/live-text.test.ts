@@ -6,7 +6,7 @@ import {
   formatLiveTodos,
 } from './live-text.js'
 import type {
-  LiveAgentRecord,
+  LiveAgent,
   LiveList,
   LiveOrchestrator,
   LiveTodo,
@@ -60,10 +60,7 @@ const orchestrator = (
   issue_keys: ['PROJ-1356'],
   ...extra,
 })
-const agent = (
-  n: number,
-  extra: Partial<LiveAgentRecord> = {}
-): LiveAgentRecord => ({
+const agent = (n: number, extra: Partial<LiveAgent> = {}): LiveAgent => ({
   ...session,
   object: 'live.agent',
   id: id(n),

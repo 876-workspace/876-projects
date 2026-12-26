@@ -13,7 +13,7 @@ import {
   type AgentSessionOutcome,
   type AgentSessionStage,
   type LiveAgentCounts,
-  type LiveAgentRecord,
+  type LiveAgent,
   type LiveBrief,
   type LiveGoal,
   type LiveHealth,
@@ -383,7 +383,7 @@ export function orchestratorRecord(source: RecordSource): LiveOrchestrator {
 export function agentRecord(
   source: RecordSource,
   place: { parent: string; orchestrator: string }
-): LiveAgentRecord {
+): LiveAgent {
   const { session, launch, state } = source
   const own = ownIssue(source)
   return {
@@ -446,7 +446,7 @@ const whole = <T>(found: ReadonlyMap<string, T>, id: unknown): T | string =>
 
 /** Puts the records that `paths` name in place of their ids. */
 export function expandRecord(
-  record: LiveOrchestrator | LiveAgentRecord,
+  record: LiveOrchestrator | LiveAgent,
   paths: ReadonlySet<string>,
   found: Expansions
 ): void {

@@ -118,6 +118,7 @@ async function skipEndedCommand(
 export function startCommandChannel(options: {
   api: () => DaemonApi | null
   machineId: string
+  ownsLock?: () => Promise<boolean>
   isDraining?: () => boolean
   prepare?: () => Promise<void>
   launchResume: ResumeLauncher
@@ -179,6 +180,7 @@ export function startCommandChannel(options: {
     running = true
     const run = (async () => {
       try {
+        if (options.ownsLock && !(await options.ownsLock())) return
         await options.prepare?.()
         if (controller.signal.aborted) return
         const api = options.api()
@@ -207,6 +209,8 @@ export function startCommandChannel(options: {
           options.machineId,
           controller.signal
         )
+        if (commands?.length && options.ownsLock && !(await options.ownsLock()))
+          return
         if (commands?.length) backoff.reset()
         for (const command of commands ?? []) {
           if (controller.signal.aborted) break

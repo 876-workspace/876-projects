@@ -99,10 +99,7 @@ function extractMountedRoutes(): ExtractedRoute[] {
     }
   }
 
-  walk(
-    (root as unknown as { stack: Parameters<typeof walk>[0] }).stack,
-    ''
-  )
+  walk((root as unknown as { stack: Parameters<typeof walk>[0] }).stack, '')
   return routes
 }
 
@@ -113,6 +110,78 @@ function extractMountedRoutes(): ExtractedRoute[] {
  * exercised in the project-access matrix OR explicitly justified here.
  */
 const NON_PROJECT_ORG_GET_ROUTES = new Set<string>([
+  // Team settings, organization navigation, intake and announcements.
+  '/v1/organizations/:organizationId/teams/:teamId/issue-auto-close',
+  '/v1/organizations/:organizationId/teams/:teamId/issue-retention',
+  '/v1/organizations/:organizationId/app-frame',
+  '/v1/organizations/:organizationId/issue-intake',
+  '/v1/organizations/:organizationId/issue-intake/:formId',
+  '/v1/organizations/:organizationId/announcements/visible',
+  '/v1/organizations/:organizationId/announcements',
+  // Organization feeds, delivery queues and catalog metadata.
+  '/v1/organizations/:organizationId/projects/activity',
+  '/v1/organizations/:organizationId/projects/neighbours',
+  '/v1/organizations/:organizationId/issues/neighbours',
+  '/v1/organizations/:organizationId/members',
+  '/v1/organizations/:organizationId/delivery/machines/:machineId/open-sessions',
+  '/v1/organizations/:organizationId/delivery/execution-requests',
+  '/v1/organizations/:organizationId/delivery/execution-requests/queue',
+  '/v1/organizations/:organizationId/delivery/release-queues',
+  '/v1/organizations/:organizationId/delivery/runs/neighbours',
+  '/v1/organizations/:organizationId/metrics/definitions',
+  '/v1/organizations/:organizationId/suggestions/next-issues',
+  '/v1/organizations/:organizationId/delivery/agent-sessions/live',
+  '/v1/organizations/:organizationId/delivery/issue-claims/index',
+  '/v1/organizations/:organizationId/delivery/issue-claims',
+  '/v1/organizations/:organizationId/delivery/ai-catalog/search',
+  '/v1/organizations/:organizationId/delivery/ai-catalog/families',
+  '/v1/organizations/:organizationId/delivery/ai-catalog/families/:key',
+  '/v1/organizations/:organizationId/delivery/ai-catalog/developers',
+  '/v1/organizations/:organizationId/delivery/ai-catalog/developers/:key',
+  '/v1/organizations/:organizationId/delivery/ai-catalog/sync-status',
+  '/v1/organizations/:organizationId/delivery/ai-catalog/deprecations',
+  '/v1/organizations/:organizationId/delivery/ai-catalog/model-prices',
+  '/v1/organizations/:organizationId/delivery/ai-catalog/models/:key/prices',
+  '/v1/organizations/:organizationId/goals/all/neighbours',
+  // Module settings and organization-wide document policy.
+  '/v1/organizations/:organizationId/custom-modules/:moduleId/intake-form/settings',
+  '/v1/organizations/:organizationId/custom-modules/:moduleId/intake-form',
+  '/v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons',
+  '/v1/organizations/:organizationId/docs/policy',
+  // Customer and delivery library resources have their own record identifiers.
+  '/v1/organizations/:organizationId/x/customers/customers/:customerId',
+  '/v1/organizations/:organizationId/x/customers/customer-links',
+  '/v1/organizations/:organizationId/x/customers/engagements/:engagementId',
+  '/v1/organizations/:organizationId/x/customers/engagements/:engagementId/close-readiness',
+  '/v1/organizations/:organizationId/x/customers/engagements/:engagementId/projects',
+  '/v1/organizations/:organizationId/x/customers/requests/:requestId',
+  '/v1/organizations/:organizationId/x/customers/engagements/:engagementId/requests',
+  '/v1/organizations/:organizationId/x/customers/engagements/:engagementId/baselines',
+  '/v1/organizations/:organizationId/x/customers/change-orders',
+  '/v1/organizations/:organizationId/x/customers/engagements/:engagementId/change-orders',
+  '/v1/organizations/:organizationId/x/customers/change-orders/:changeOrderId',
+  '/v1/organizations/:organizationId/x/customers/issues/:issueId/delegation-authorization',
+  '/v1/organizations/:organizationId/x/customers/approvals/:approvalId',
+  '/v1/organizations/:organizationId/x/customers/agreements/:agreementId',
+  '/v1/organizations/:organizationId/x/customers/deliverables',
+  '/v1/organizations/:organizationId/x/customers/engagements/:engagementId/deliverables',
+  '/v1/organizations/:organizationId/x/customers/deliverables/:deliverableId',
+  '/v1/organizations/:organizationId/x/customers/document-register/:entryId',
+  '/v1/organizations/:organizationId/x/customers/requests/:requestId/triage-context',
+  '/v1/organizations/:organizationId/x/customers/change-orders/:changeOrderId/estimate-context',
+  '/v1/organizations/:organizationId/x/customers/engagements/:engagementId/handover',
+  '/v1/organizations/:organizationId/x/customers/engagements/:engagementId/renewals',
+  '/v1/organizations/:organizationId/x/customers/engagements/:engagementId/changelog',
+  '/v1/organizations/:organizationId/x/customers/contact-access',
+  '/v1/organizations/:organizationId/x/delivery-library/catalog',
+  '/v1/organizations/:organizationId/x/delivery-library/offerings',
+  '/v1/organizations/:organizationId/x/delivery-library/offerings/:id',
+  '/v1/organizations/:organizationId/x/delivery-library/capabilities',
+  '/v1/organizations/:organizationId/x/delivery-library/capabilities/:id',
+  '/v1/organizations/:organizationId/x/delivery-library/selections',
+  '/v1/organizations/:organizationId/x/delivery-library/selections/:id',
+  '/v1/organizations/:organizationId/x/delivery-library/selections/:id/preview',
+  '/v1/organizations/:organizationId/x/delivery-library/resources',
   '/v1/organizations/:organizationId/module-state',
   '/v1/organizations/:organizationId/preferences',
   '/v1/organizations/:organizationId/reports/definitions',
@@ -159,11 +228,15 @@ const NON_PROJECT_ORG_GET_ROUTES = new Set<string>([
   '/v1/organizations/:organizationId/task-lists/counts',
   '/v1/organizations/:organizationId/task-lists/view-fields',
   // The same, in delivery-lists.integration.test.ts.
-  ...['delivery/plans', 'delivery/decisions', 'delivery/verifications', 'releases'].flatMap(
-    (list) =>
-      ['', '/counts', '/view-fields'].map(
-        (part) => `/v1/organizations/:organizationId/${list}${part}`
-      )
+  ...[
+    'delivery/plans',
+    'delivery/decisions',
+    'delivery/verifications',
+    'releases',
+  ].flatMap((list) =>
+    ['', '/counts', '/view-fields'].map(
+      (part) => `/v1/organizations/:organizationId/${list}${part}`
+    )
   ),
   // Rows of hidden and private projects stay out of these in
   // customer-lists.integration.test.ts and intake-lists.integration.test.ts.
@@ -329,7 +402,8 @@ const ALL_MODULES = [
   'reports',
   'automation',
   'integrations',
-  'portal',
+  'client-portal',
+  'delivery-library',
   'custom-data',
 ]
 
@@ -1106,7 +1180,8 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         executionId,
         {}
       )
-      if (mintedForFixture.error) throw new Error(mintedForFixture.error.message)
+      if (mintedForFixture.error)
+        throw new Error(mintedForFixture.error.message)
       const delegationTokenId = mintedForFixture.data.id
       const handoffId = generateId('workHandoff')
       await prisma.workHandoff.create({
@@ -1490,7 +1565,10 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         },
       })
       await prisma.timeEntry.updateMany({
-        where: { tenantId: TENANT_ID, id: { in: [pub.timeEntryId, prv.timeEntryId] } },
+        where: {
+          tenantId: TENANT_ID,
+          id: { in: [pub.timeEntryId, prv.timeEntryId] },
+        },
         data: { timesheetId: sharedTimesheetId },
       })
 
@@ -1681,10 +1759,19 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
     }
 
     // Collect every single-project-target GET route directly from `buildRoutes()`.
+    // The feed requires a person. Receipts conceal either inaccessible project.
+    const feedArticle =
+      '/v1/organizations/:organizationId/status-update-feed/:updateId'
+    const promotionReads = [
+      '/v1/organizations/:organizationId/milestone-promotions/origin/:projectId',
+      '/v1/organizations/:organizationId/milestone-promotions/:goalId/receipt',
+      '/v1/organizations/:organizationId/milestone-promotions/:goalId',
+    ]
     const SINGLE_PROJECT_GET_TEMPLATES = allGetRoutes
       .map((r) => r.path)
       .filter(
         (path) =>
+          !promotionReads.includes(path) &&
           !NON_PROJECT_ORG_GET_ROUTES.has(path) &&
           (path.includes(':projectId') ||
             path.includes(':issueRef') ||
@@ -1706,31 +1793,41 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
             path === '/v1/organizations/:organizationId/goals' ||
             path.startsWith('/v1/organizations/:organizationId/goals/:id') ||
             path.startsWith('/v1/organizations/:organizationId/cycles/:id') ||
-            path.startsWith('/v1/organizations/:organizationId/task-lists/:id') ||
+            path.startsWith(
+              '/v1/organizations/:organizationId/task-lists/:id'
+            ) ||
             path === '/v1/organizations/:organizationId/record-attachments' ||
             path ===
               '/v1/organizations/:organizationId/record-attachments/:fileId/content' ||
             path === '/v1/organizations/:organizationId/followers' ||
-            path === '/v1/organizations/:organizationId/followers/subscription' ||
+            path ===
+              '/v1/organizations/:organizationId/followers/subscription' ||
             path === '/v1/organizations/:organizationId/reactions' ||
             path === '/v1/organizations/:organizationId/reviews' ||
             path === '/v1/organizations/:organizationId/review-findings/:id' ||
-            path === '/v1/organizations/:organizationId/delivery/agent-sessions/:sessionId' ||
             path.startsWith(
               '/v1/organizations/:organizationId/delivery/live/orchestrators/:orchestratorId'
             ) ||
             path.startsWith(
               '/v1/organizations/:organizationId/delivery/live/agents/:agentId'
             ) ||
-            path === '/v1/organizations/:organizationId/delivery/access-requests/:requestId' ||
-            path === '/v1/organizations/:organizationId/delivery/work-handoffs/:handoffId' ||
+            path ===
+              '/v1/organizations/:organizationId/delivery/agent-sessions/:sessionId' ||
+            path ===
+              '/v1/organizations/:organizationId/delivery/access-requests/:requestId' ||
+            path ===
+              '/v1/organizations/:organizationId/delivery/work-handoffs/:handoffId' ||
             path === '/v1/organizations/:organizationId/automation-rules/:id' ||
-            path === '/v1/organizations/:organizationId/custom-modules/:moduleId' ||
-            path === '/v1/organizations/:organizationId/custom-modules/:moduleId/records' ||
-            path === '/v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId' ||
+            path ===
+              '/v1/organizations/:organizationId/custom-modules/:moduleId' ||
+            path ===
+              '/v1/organizations/:organizationId/custom-modules/:moduleId/records' ||
+            path ===
+              '/v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId' ||
             path === '/v1/organizations/:organizationId/import-jobs/:id' ||
             path === '/v1/organizations/:organizationId/glossary-terms/:id' ||
-            path === '/v1/organizations/:organizationId/delivery/work-context' ||
+            path ===
+              '/v1/organizations/:organizationId/delivery/work-context' ||
             path === '/v1/organizations/:organizationId/delivery/attribution')
       )
 
@@ -1757,7 +1854,11 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
     const ORG_LIST_GET_SURFACES: Array<{
       routeTemplate: string
       path: (actorUserId: string) => string
-      checkLeak: (bodyText: string, hidden: ProjectFixture, hiddenName: string) => void
+      checkLeak: (
+        bodyText: string,
+        hidden: ProjectFixture,
+        hiddenName: string
+      ) => void
       agentStatus?: number
     }> = [
       {
@@ -1781,14 +1882,19 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         // The updates people read need a person; agents are denied with 403.
         agentStatus: route.startsWith('status-update-feed') ? 403 : 200,
         path: () => `/v1/organizations/${ORG_ID}/${route}?${query}`,
-        checkLeak: (text: string, hidden: ProjectFixture, hiddenName: string) => {
+        checkLeak: (
+          text: string,
+          hidden: ProjectFixture,
+          hiddenName: string
+        ) => {
           expect(text).not.toContain(hidden.id)
           expect(text).not.toContain(hiddenName)
         },
       })),
       {
         routeTemplate: '/v1/organizations/:organizationId/issues',
-        path: () => `/v1/organizations/${ORG_ID}/issues?q=${encodeURIComponent(suffix)}`,
+        path: () =>
+          `/v1/organizations/${ORG_ID}/issues?q=${encodeURIComponent(suffix)}`,
         checkLeak: (text, hidden) => {
           expect(text).not.toContain(hidden.id)
           expect(text).not.toContain(hidden.issueIdentifier)
@@ -1804,7 +1910,8 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         },
       },
       {
-        routeTemplate: '/v1/organizations/:organizationId/exports/work-items.csv',
+        routeTemplate:
+          '/v1/organizations/:organizationId/exports/work-items.csv',
         path: () => `/v1/organizations/${ORG_ID}/exports/work-items.csv`,
         checkLeak: (text, hidden) => {
           expect(text).not.toContain(hidden.issueIdentifier)
@@ -1812,7 +1919,8 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         },
       },
       {
-        routeTemplate: '/v1/organizations/:organizationId/exports/time-entries.csv',
+        routeTemplate:
+          '/v1/organizations/:organizationId/exports/time-entries.csv',
         path: () => `/v1/organizations/${ORG_ID}/exports/time-entries.csv`,
         checkLeak: (text, hidden) => {
           expect(text).not.toContain(hidden.id)
@@ -2032,7 +2140,8 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       {
         routeTemplate:
           '/v1/organizations/:organizationId/delivery/agent-sessions',
-        path: () => `/v1/organizations/${ORG_ID}/delivery/agent-sessions?state=all`,
+        path: () =>
+          `/v1/organizations/${ORG_ID}/delivery/agent-sessions?state=all`,
         checkLeak: (text, hidden) => {
           expect(text).not.toContain(hidden.id)
           expect(text).not.toContain(hidden.executionId)
@@ -2064,7 +2173,8 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       {
         routeTemplate:
           '/v1/organizations/:organizationId/delivery/work-handoffs',
-        path: () => `/v1/organizations/${ORG_ID}/delivery/work-handoffs?state=all`,
+        path: () =>
+          `/v1/organizations/${ORG_ID}/delivery/work-handoffs?state=all`,
         checkLeak: (text, hidden, hiddenName) => {
           expect(text).not.toContain(hidden.handoffId)
           expect(text).not.toContain(hiddenName)
@@ -2187,6 +2297,8 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
 
     it('accounts for every mounted GET route in buildRoutes()', () => {
       const covered = new Set([
+        feedArticle,
+        ...promotionReads,
         ...SINGLE_PROJECT_GET_TEMPLATES,
         ...ORG_LIST_GET_SURFACES.map((s) => s.routeTemplate),
         ...NON_PROJECT_ORG_GET_ROUTES,
@@ -2218,6 +2330,70 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         .get(`${live}/changes?scope=team&since=${liveCursorNow()}`)
         .set(headersFor('admin'))
       expect(changed.text).toContain(prv.liveRootId)
+    })
+
+    it('hides individual updates outside the reader’s project scope', async () => {
+      for (const [actor, target] of [
+        ['member', prv],
+        ['guest', pub],
+        ['otherOrg', pub],
+        ['agentMember', prv],
+        ['workerToken', prv],
+      ] as const) {
+        const response = await request(app)
+          .get(fillParams(feedArticle, target))
+          .set(headersFor(actor))
+        expect(response.status).toBe(
+          actor === 'member' || actor === 'guest' ? 404 : 403
+        )
+        expect(response.body.data).toBeNull()
+        expect(JSON.stringify(response.body)).not.toContain(
+          target === prv ? 'PRV Update' : 'PUB Update'
+        )
+      }
+    })
+
+    it('conceals a promotion when either project is private to the reader', async () => {
+      const base = `/v1/organizations/${ORG_ID}/milestone-promotions`
+      await prisma.milestonePromotion.createMany({
+        data: [pub, prv].map((source) => ({
+          tenantId: TENANT_ID,
+          goalId: source.goalId,
+          sourceProjectId: source.id,
+          projectId: source === pub ? prv.id : pub.id,
+          createdByUserId: USERS.admin.userId,
+          createdAt: now,
+        })),
+      })
+      for (const source of [pub, prv]) {
+        const target = source === pub ? prv : pub
+        for (const path of [
+          `${base}/origin/${target.id}`,
+          `${base}/${source.goalId}/receipt`,
+        ]) {
+          const admin = await request(app).get(path).set(headersFor('admin'))
+          expect(admin.status).toBe(200)
+          expect(admin.body.data.receipt.project.id).toBe(target.id)
+          for (const actor of ['member', 'guest'] as const) {
+            const response = await request(app).get(path).set(headersFor(actor))
+            expect(response.status).toBe(200)
+            expect(response.body.data).toEqual({ receipt: null })
+          }
+          for (const actor of [
+            'otherOrg',
+            'agentMember',
+            'workerToken',
+          ] as const) {
+            const response = await request(app).get(path).set(headersFor(actor))
+            expect(response.status).toBe(403)
+            expect(JSON.stringify(response.body)).not.toContain(PRV_NAME)
+          }
+        }
+      }
+      const preview = await request(app)
+        .get(`${base}/${prv.goalId}`)
+        .set(headersFor('member'))
+      expect(preview.status).toBe(404)
     })
 
     it('keeps the runs of a private project rule from a member outside it', async () => {
@@ -2276,10 +2452,9 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         const workerPrv = await request(app)
           .get(prvPath)
           .set(headersFor('workerToken'))
-        expect(
-          [401, 403, 404],
-          `workerToken GET ${template} (PRV)`
-        ).toContain(workerPrv.status)
+        expect([401, 403, 404], `workerToken GET ${template} (PRV)`).toContain(
+          workerPrv.status
+        )
         expect(JSON.stringify(workerPrv.body)).not.toContain(PRV_NAME)
       }
     }, 120_000)
@@ -2402,9 +2577,7 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       // A report scoped to an explicit hidden Project is refused.
       for (const key of ['issue-details', 'execution-summary']) {
         const reportPath = `/v1/organizations/${ORG_ID}/reports/export?key=${key}&scope=project&scopeId=${prv.id}`
-        const res = await request(app)
-          .get(reportPath)
-          .set(headersFor('member'))
+        const res = await request(app).get(reportPath).set(headersFor('member'))
         expect(res.status, `member explicit PRV ${reportPath}`).toBe(403)
       }
     }, 60_000)
@@ -2490,7 +2663,11 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
           await request(app)
             .post(`/v1/organizations/${ORG_ID}/reviews`)
             .set(headersFor('member'))
-            .send({ execution: prv.executionId, verdict: 'accepted', summary: 'ok' })
+            .send({
+              execution: prv.executionId,
+              verdict: 'accepted',
+              summary: 'ok',
+            })
         ).status
       ).toBe(404)
       expect(
@@ -2498,7 +2675,11 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
           await request(app)
             .post(`/v1/organizations/${ORG_ID}/reviews`)
             .set(headersFor('viewer'))
-            .send({ execution: prv.executionId, verdict: 'accepted', summary: 'ok' })
+            .send({
+              execution: prv.executionId,
+              verdict: 'accepted',
+              summary: 'ok',
+            })
         ).status
       ).toBe(403)
       expect(
@@ -2506,7 +2687,11 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
           await request(app)
             .post(`/v1/organizations/${ORG_ID}/corrections`)
             .set(headersFor('member'))
-            .send({ findingIds: [prv.reviewFindingId], title: 'Fix', objective: 'Fix' })
+            .send({
+              findingIds: [prv.reviewFindingId],
+              title: 'Fix',
+              objective: 'Fix',
+            })
         ).status
       ).toBe(404)
 
@@ -2554,7 +2739,9 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       expect(
         (
           await request(app)
-            .post(`/v1/organizations/${ORG_ID}/captures/${pub.captureId}/promote`)
+            .post(
+              `/v1/organizations/${ORG_ID}/captures/${pub.captureId}/promote`
+            )
             .set(headersFor('member'))
             .send({ projectId: prv.id })
         ).status
@@ -2571,7 +2758,9 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       expect(
         (
           await request(app)
-            .patch(`/v1/organizations/${ORG_ID}/time-entries/${pub.timeEntryId}`)
+            .patch(
+              `/v1/organizations/${ORG_ID}/time-entries/${pub.timeEntryId}`
+            )
             .set(headersFor('member'))
             .send({ userId: USERS.member.userId, projectId: prv.id })
         ).status
@@ -2579,7 +2768,9 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       expect(
         (
           await request(app)
-            .patch(`/v1/organizations/${ORG_ID}/time-entries/${pub.timeEntryId}`)
+            .patch(
+              `/v1/organizations/${ORG_ID}/time-entries/${pub.timeEntryId}`
+            )
             .set(headersFor('viewer'))
             .send({ userId: USERS.viewer.userId, projectId: prv.id })
         ).status
@@ -2594,7 +2785,9 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       expect(initProjectsRes.body.data.total_count).toBe(1)
 
       const reorderRes = await request(app)
-        .put(`/v1/organizations/${ORG_ID}/initiatives/${initiativeId}/projects/order`)
+        .put(
+          `/v1/organizations/${ORG_ID}/initiatives/${initiativeId}/projects/order`
+        )
         .set(headersFor('member'))
         .send({ projectIds: [pub.id, prv.id] })
       expect(reorderRes.status).toBe(404)

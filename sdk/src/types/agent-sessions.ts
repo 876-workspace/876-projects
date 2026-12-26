@@ -106,7 +106,7 @@ export interface AgentSession {
    */
   launchedBy?: { sessionId: string; title: string | null } | null
   projectId: string
-  /** Who started the session. Absent until the server reports it; the live view then assumes the viewer. */
+  /** Who started the session. Absent until the server reports it; the Agents page then assumes the viewer. */
   userId?: string | null
   userName?: string | null
   issueId: string
@@ -156,8 +156,6 @@ export interface AgentSession {
     pidStartTime?: string | null
     /** Runtime attempt for this Execution; restarts increment it without a new Execution. */
     attemptNumber?: number
-    /** The account the runtime ran on. Only the live view's read fills it. */
-    account?: string | null
     previousRuntimeBindingId?: string | null
     restartReason?: string | null
     /** Daemon-written facts such as `resume` and `transcriptPath`. */

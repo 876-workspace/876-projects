@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react'
 import {
   compareLiveAgents,
   LIVE_LIMITS,
-  type LiveAgentRecord,
+  type LiveAgent,
   type LiveCursorList,
   type LiveDeleted,
   type LiveOrchestrator,
@@ -23,7 +23,7 @@ const QUIET_INTERVAL_MS = 60_000
 const FULL_READ_AFTER_MS = 10 * 60_000
 const MOST_RECORDS = 100
 
-type LiveRecord = LiveOrchestrator | LiveAgentRecord
+type LiveRecord = LiveOrchestrator | LiveAgent
 type Snapshot = {
   /** The list these records are of. */
   of: string
@@ -78,7 +78,7 @@ async function readPages<T extends LiveRecord>(
 /** The running and queued agents, and the first page of the others. */
 async function readAgents(orchestrator: string, signal: AbortSignal) {
   const path = `orchestrators/${encodeURIComponent(orchestrator)}/agents`
-  const busy = await readPages<LiveAgentRecord>(
+  const busy = await readPages<LiveAgent>(
     path,
     new URLSearchParams([
       ['state[]', 'running'],
@@ -87,7 +87,7 @@ async function readAgents(orchestrator: string, signal: AbortSignal) {
     LIVE_LIMITS.agents.max,
     signal
   )
-  const others = await read<LiveCursorList<LiveAgentRecord>>(
+  const others = await read<LiveCursorList<LiveAgent>>(
     path,
     new URLSearchParams([
       ['state[]', 'failed'],
@@ -180,8 +180,8 @@ export function useLiveRecords(
   options: LiveRecordsOptions<LiveOrchestrator> & { orchestrator?: undefined }
 ): LiveRecords<LiveOrchestrator>
 export function useLiveRecords(
-  options: LiveRecordsOptions<LiveAgentRecord> & { orchestrator: string }
-): LiveRecords<LiveAgentRecord>
+  options: LiveRecordsOptions<LiveAgent> & { orchestrator: string }
+): LiveRecords<LiveAgent>
 export function useLiveRecords({
   orchestrator,
   scope,

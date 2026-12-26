@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { LiveAgentRecord, LiveDeleted } from '@876/projects/contracts'
+import type { LiveAgent, LiveDeleted } from '@876/projects/contracts'
 import { applyLiveChanges } from './apply-live-changes'
 
 const agent = (
   id: string,
-  state: LiveAgentRecord['state'],
+  state: LiveAgent['state'],
   startedAt: number | null,
-  extra: Partial<LiveAgentRecord> = {}
+  extra: Partial<LiveAgent> = {}
 ) =>
   ({
     object: 'live.agent',
@@ -16,7 +16,7 @@ const agent = (
     started_at: startedAt,
     queue: state === 'queued' ? { reason: null, since: 50 } : null,
     ...extra,
-  }) as LiveAgentRecord
+  }) as LiveAgent
 
 const gone = (
   id: string,
