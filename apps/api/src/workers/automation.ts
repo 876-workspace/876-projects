@@ -23,8 +23,19 @@ import {
   type AutomationEventRow,
   type AutomationRuleRow,
 } from '../modules/automation/automation.serializers.js'
-import { matchesAutomationConditions, needsLayoutScope } from '../modules/automation/automation-record-scope.js'
-import { buttonRuleFingerprint, cleanChangedProperties, exactButtonModule, isInternalPropertyEvent, matchChangedProperties, PROPERTY_EVENT, RECORD_BUTTON_EVENT } from '../modules/automation/automation.property-controls.js'
+import {
+  matchesAutomationConditions,
+  needsLayoutScope,
+} from '../modules/automation/automation-record-scope.js'
+import {
+  buttonRuleFingerprint,
+  cleanChangedProperties,
+  exactButtonModule,
+  isInternalPropertyEvent,
+  matchChangedProperties,
+  PROPERTY_EVENT,
+  RECORD_BUTTON_EVENT,
+} from '../modules/automation/automation.property-controls.js'
 import type { AutomationAction } from '../modules/automation/automation.schemas.js'
 import { countCodeMetric } from '../platform/code-metrics.js'
 import { isDevelopmentTrigger } from '../modules/automation/automation.development.js'
@@ -39,7 +50,12 @@ import {
   createNotificationRecord,
   sweepAutomationEvents,
 } from '../modules/automation/automation.service.js'
-import { DATE_OFFSET_TRIGGER, dateOffsetPayloadSchema, dateOffsetRuleIsCurrent, isDateOffsetActionSupported } from '../modules/automation/date-offset.js'
+import {
+  DATE_OFFSET_TRIGGER,
+  dateOffsetPayloadSchema,
+  dateOffsetRuleIsCurrent,
+  isDateOffsetActionSupported,
+} from '../modules/automation/date-offset.js'
 import { scheduledAnchorIsCurrent } from '../modules/automation/date-offset.repository.js'
 import { sweepAllAgentNotifications } from '../modules/delivery/delivery.agent-notifications.js'
 import { postWebhook } from '../modules/automation/webhook.js'
@@ -48,9 +64,7 @@ import {
   enqueueWebhookDeliveries,
   type DrainWebhooksResult,
 } from '../modules/webhooks/index.js'
-import {
-  type LayoutCondition,
-} from '@876/projects/layout-rules'
+import { type LayoutCondition } from '@876/projects/layout-rules'
 
 export const AUTOMATION_MAX_DEPTH = 3
 
@@ -148,8 +162,10 @@ async function executeSetField(
       subject.subjectId,
       patch,
       {
-        automationRuleId: ctx.ruleId, causationDepth: ctx.causationDepth,
-        roleKeys: ctx.recordRoleKeys, expectedProjectId: ctx.expectedRecordProjectId,
+        automationRuleId: ctx.ruleId,
+        causationDepth: ctx.causationDepth,
+        roleKeys: ctx.recordRoleKeys,
+        expectedProjectId: ctx.expectedRecordProjectId,
       }
     )
     return result.error
@@ -324,18 +340,19 @@ async function executeCreateReminder(
 }
 
 async function executeCreateEvent(
-  action: {
-    title: string
-    description?: string | null
-    startsAt: number
-    endsAt?: number | null
-  },
+  action: Extract<AutomationAction, { type: 'create-event' }>,
   rule: AutomationRuleRow,
   subject: SubjectSnapshot,
   ctx: AutomationActionContext
 ): Promise<ActionResult> {
   if (!subject.projectId)
     return { ok: false, errorCode: 'automation/project-missing' }
+  let startsAt = action.startsAt
+  if (startsAt === undefined) {
+    if (action.daysFromNow === undefined)
+      return { ok: false, errorCode: 'automation/invalid-value' }
+    startsAt = nowUnixSeconds() + action.daysFromNow * 86400
+  }
   // The event is the author's: on their primary calendar, created by them.
   const authorId = rule.savedByUserId ?? null
   const refusal = await ruleAuthorRefusal({
@@ -355,7 +372,7 @@ async function executeCreateEvent(
       ...(subject.subjectType === 'goal' ? { goalId: subject.subjectId } : {}),
       title: action.title,
       description: action.description ?? null,
-      startsAt: action.startsAt,
+      startsAt,
       endsAt: action.endsAt ?? null,
     },
     authorId
@@ -461,7 +478,9 @@ export async function executeAutomationAction(
         userId: action.userId,
         kind: action.kind ?? 'automation',
         title: action.title,
-        ...(ctx.dedupeKey ? { dedupeKey: `${ctx.dedupeKey}:${action.userId}` } : {}),
+        ...(ctx.dedupeKey
+          ? { dedupeKey: `${ctx.dedupeKey}:${action.userId}` }
+          : {}),
         subjectType: subject.subjectType,
         subjectId: subject.subjectId,
       })
@@ -583,26 +602,41 @@ export async function processAutomationEvent(
             BigInt(computeRetryDelaySeconds(attempt))
         )
       : markEventProcessed(event.id, toDbUnixSeconds(nowUnixSeconds()))
-  const payload = typeof event.payload === 'object' && event.payload !== null
-    ? event.payload as Record<string, unknown> : {}
+  const payload =
+    typeof event.payload === 'object' && event.payload !== null
+      ? (event.payload as Record<string, unknown>)
+      : {}
   const button = event.type === RECORD_BUTTON_EVENT
   const property = (PROPERTY_EVENT as readonly string[]).includes(event.type)
-  const changedProperties = property ? cleanChangedProperties(payload.changedProperties) : []
+  const changedProperties = property
+    ? cleanChangedProperties(payload.changedProperties)
+    : []
   const scheduledType = event.type === DATE_OFFSET_TRIGGER
-  const parsedSchedule = scheduledType ? dateOffsetPayloadSchema.safeParse(event.payload) : null
+  const parsedSchedule = scheduledType
+    ? dateOffsetPayloadSchema.safeParse(event.payload)
+    : null
   if (scheduledType && !parsedSchedule?.success) {
     await settleEarly()
     return counts
   }
   const schedule = parsedSchedule?.success ? parsedSchedule.data : null
   const rules = (await listRules(event.tenantId)).filter(
-    (rule) => rule.enabled && rule.trigger === event.type &&
-      (!schedule || dateOffsetRuleIsCurrent(rule, schedule, event.subjectType, nowUnixSeconds())) &&
-      (!button || (
-        event.subjectType === 'custom-record' && rule.id === payload.ruleId &&
-        buttonRuleFingerprint(rule) === payload.buttonFingerprint &&
-        ruleActions(rule).length > 0 && ruleActions(rule).every((action) => action.type === 'set-field')
-      ))
+    (rule) =>
+      rule.enabled &&
+      rule.trigger === event.type &&
+      (!schedule ||
+        dateOffsetRuleIsCurrent(
+          rule,
+          schedule,
+          event.subjectType,
+          nowUnixSeconds()
+        )) &&
+      (!button ||
+        (event.subjectType === 'custom-record' &&
+          rule.id === payload.ruleId &&
+          buttonRuleFingerprint(rule) === payload.buttonFingerprint &&
+          ruleActions(rule).length > 0 &&
+          ruleActions(rule).every((action) => action.type === 'set-field')))
   )
   if (rules.length === 0) {
     await settleEarly()
@@ -642,7 +676,10 @@ export async function processAutomationEvent(
     return counts
   }
 
-  if (schedule && !(await scheduledAnchorIsCurrent(event.tenantId, event.subjectId, schedule))) {
+  if (
+    schedule &&
+    !(await scheduledAnchorIsCurrent(event.tenantId, event.subjectId, schedule))
+  ) {
     await settleEarly()
     return counts
   }
@@ -677,10 +714,7 @@ export async function processAutomationEvent(
 
   let eventFailed = false
   for (const rule of rules) {
-    if (
-      rule.projectId !== null &&
-      rule.projectId !== subject.projectId
-    )
+    if (rule.projectId !== null && rule.projectId !== subject.projectId)
       continue
     const existing = await findRun(rule.id, event.id)
     // A refused author changes only when someone saves the rule, and the rule's
@@ -694,13 +728,21 @@ export async function processAutomationEvent(
     }
     const conditions = ruleConditions(rule)
     const buttonScope = button ? exactButtonModule(conditions) : null
-    if ((button && (!buttonScope || buttonScope !== subject.values.module ||
+    if (
+      (button &&
+        (!buttonScope ||
+          buttonScope !== subject.values.module ||
           payload.projectId !== subject.projectId)) ||
-        (property && !matchChangedProperties(conditions, changedProperties)) ||
-        !matchesAutomationConditions(
-          property ? conditions.filter((condition) => condition.fieldKey !== 'changedProperty') : conditions,
-          subject.values,
-        )) {
+      (property && !matchChangedProperties(conditions, changedProperties)) ||
+      !matchesAutomationConditions(
+        property
+          ? conditions.filter(
+              (condition) => condition.fieldKey !== 'changedProperty'
+            )
+          : conditions,
+        subject.values
+      )
+    ) {
       await writeRun({
         tenantId: event.tenantId,
         ruleId: rule.id,
@@ -715,9 +757,13 @@ export async function processAutomationEvent(
     }
     if (schedule && rule.mode === 'shadow') {
       await writeRun({
-        tenantId: event.tenantId, ruleId: rule.id, eventId: event.id,
-        status: 'skipped', errorCode: 'automation/shadow-only',
-        attempt, startedAtMs: Date.now(),
+        tenantId: event.tenantId,
+        ruleId: rule.id,
+        eventId: event.id,
+        status: 'skipped',
+        errorCode: 'automation/shadow-only',
+        attempt,
+        startedAtMs: Date.now(),
       })
       counts.skipped += 1
       continue
@@ -729,16 +775,23 @@ export async function processAutomationEvent(
       ruleId: rule.id,
       causationDepth: event.causationDepth + 1,
       ...(button ? { expectedRecordProjectId: subject.projectId } : {}),
-      ...(button && Array.isArray(payload.roleKeys) ? {
-        recordRoleKeys: payload.roleKeys.filter((value): value is string => typeof value === 'string').slice(0, 100)
-      } : {}),
+      ...(button && Array.isArray(payload.roleKeys)
+        ? {
+            recordRoleKeys: payload.roleKeys
+              .filter((value): value is string => typeof value === 'string')
+              .slice(0, 100),
+          }
+        : {}),
     }
     let failure: string | null = null
     let refusal: string | null = null
     let responseCode: number | null = null
     try {
       for (const [index, action] of ruleActions(rule).entries()) {
-        if (schedule && !isDateOffsetActionSupported(action.type, schedule.dateOffset.field)) {
+        if (
+          schedule &&
+          !isDateOffsetActionSupported(action.type, schedule.dateOffset.field)
+        ) {
           failure = 'automation/unsupported-action'
           break
         }
@@ -747,7 +800,9 @@ export async function processAutomationEvent(
           rule,
           event,
           subject,
-          schedule ? { ...ctx, dedupeKey: `${event.id}:${rule.id}:${index}` } : ctx
+          schedule
+            ? { ...ctx, dedupeKey: `${event.id}:${rule.id}:${index}` }
+            : ctx
         )
         if (!actionResult.ok) {
           // The rule's other actions need no author, so they still run.
@@ -813,7 +868,12 @@ export async function processAutomationEvent(
 export type DrainResult = ProcessedEventCounts & {
   claimed: number
   processedEvents: number
-  swept: { tenants: number; dueApproaching: number; budgetThreshold: number; dateOffsets: number }
+  swept: {
+    tenants: number
+    dueApproaching: number
+    budgetThreshold: number
+    dateOffsets: number
+  }
   webhooks: DrainWebhooksResult
 }
 
@@ -842,15 +902,19 @@ export async function drainAutomation(
   }
   for (const event of claimed) {
     // These workflow-only events may carry role context or private property keys.
-    if (!isInternalPropertyEvent(event.type) && event.type !== DATE_OFFSET_TRIGGER) await enqueueWebhookDeliveries({
-      id: event.id,
-      tenantId: event.tenantId,
-      type: event.type,
-      subjectType: event.subjectType,
-      subjectId: event.subjectId,
-      payload: event.payload ?? {},
-      createdAt: Number(event.createdAt),
-    })
+    if (
+      !isInternalPropertyEvent(event.type) &&
+      event.type !== DATE_OFFSET_TRIGGER
+    )
+      await enqueueWebhookDeliveries({
+        id: event.id,
+        tenantId: event.tenantId,
+        type: event.type,
+        subjectType: event.subjectType,
+        subjectId: event.subjectId,
+        payload: event.payload ?? {},
+        createdAt: Number(event.createdAt),
+      })
     const counts = await processAutomationEvent({
       ...event,
       causationDepth: Number(event.causationDepth),

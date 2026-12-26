@@ -292,7 +292,6 @@ beforeEach(() => {
 })
 
 describe('project schemas', () => {
-
   it('still rejects empty project updates', () => {
     expect(schemas.updateProjectBodySchema.safeParse({}).success).toBe(false)
   })
@@ -323,6 +322,24 @@ describe('projects service', () => {
     beforeEach(() => {
       repository.retrieve.mockResolvedValue(row)
       logoStorage.uploadProjectLogo.mockResolvedValue('file_new')
+    })
+
+    it('reports the failed storage step without replacing the existing logo', async () => {
+      logoStorage.uploadProjectLogo.mockResolvedValueOnce({
+        message: 'Enable the projects.projectLogo upload route in Storage.',
+      })
+      const result = await service.update(
+        org,
+        projectId,
+        { logo: png },
+        undefined,
+        owner
+      )
+      expect(result.error).toMatchObject({
+        code: 'projects/project-logo-unavailable',
+        message: 'Enable the projects.projectLogo upload route in Storage.',
+      })
+      expect(repository.applyUpdate).not.toHaveBeenCalled()
     })
 
     it('uploads a file before switching references and retiring the former logo', async () => {
@@ -765,8 +782,9 @@ describe('projects service', () => {
 
   it('retrieves projects by opaque id or project key through the real service (Blocker 3)', async () => {
     // Repository retrieve matches strictly by id; retrieveByKey matches strictly by uppercase key.
-    repository.retrieve.mockImplementation(async (_tenantId: string, id: string) =>
-      id === mockProjectRow.id ? mockProjectRow : null
+    repository.retrieve.mockImplementation(
+      async (_tenantId: string, id: string) =>
+        id === mockProjectRow.id ? mockProjectRow : null
     )
     repository.retrieveByKey.mockImplementation(
       async (_tenantId: string, key: string) =>

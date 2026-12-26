@@ -1979,13 +1979,20 @@ export const automationActionSchema = z.discriminatedUnion('type', [
     remindAt: z.number().optional(),
     offsetMinutesBeforeDue: z.number().optional(),
   }),
-  z.object({
-    type: z.literal('create-event'),
-    title: z.string(),
-    description: z.string().nullable().optional(),
-    startsAt: z.number(),
-    endsAt: z.number().nullable().optional(),
-  }),
+  z
+    .object({
+      type: z.literal('create-event'),
+      title: z.string(),
+      description: z.string().nullable().optional(),
+      startsAt: z.number().int().nonnegative().optional(),
+      daysFromNow: z.number().int().nonnegative().max(100000).optional(),
+      endsAt: z.number().int().nonnegative().nullable().optional(),
+    })
+    .refine(
+      (action) =>
+        (action.startsAt === undefined) !== (action.daysFromNow === undefined),
+      { message: 'Specify exactly one of startsAt or daysFromNow' }
+    ),
   z.object({
     type: z.literal('notify'),
     userId: z.string(),

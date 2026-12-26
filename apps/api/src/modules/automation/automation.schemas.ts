@@ -91,13 +91,20 @@ export const createReminderActionSchema = z.strictObject({
   offsetMinutesBeforeDue: z.number().int().min(0).max(525600).optional(),
 })
 
-export const createEventActionSchema = z.strictObject({
-  type: z.literal('create-event'),
-  title: z.string().trim().min(1).max(200),
-  description: z.string().trim().max(10000).nullable().optional(),
-  startsAt: z.number().int().nonnegative(),
-  endsAt: z.number().int().nonnegative().nullable().optional(),
-})
+export const createEventActionSchema = z
+  .strictObject({
+    type: z.literal('create-event'),
+    title: z.string().trim().min(1).max(200),
+    description: z.string().trim().max(10000).nullable().optional(),
+    startsAt: z.number().int().nonnegative().optional(),
+    daysFromNow: z.number().int().nonnegative().max(100000).optional(),
+    endsAt: z.number().int().nonnegative().nullable().optional(),
+  })
+  .refine(
+    (action) =>
+      (action.startsAt === undefined) !== (action.daysFromNow === undefined),
+    { message: 'Specify exactly one of startsAt or daysFromNow' }
+  )
 
 export const notifyActionSchema = z.strictObject({
   type: z.literal('notify'),
@@ -204,7 +211,10 @@ export const updateRuleBodySchema = z
 
 export const testRuleBodySchema = z.strictObject({
   subjectId: z.string().trim().min(1),
-  changedProperties: z.array(z.string().trim().min(1).max(123)).max(100).optional(),
+  changedProperties: z
+    .array(z.string().trim().min(1).max(123))
+    .max(100)
+    .optional(),
 })
 
 export const listNotificationsQuerySchema = z.strictObject({
