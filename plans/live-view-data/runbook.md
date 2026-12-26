@@ -9,8 +9,8 @@
 
 | Phase | Branch | Needs | Who | Pull request | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `feature/live-view-data-01-todo-progress` | | Sonnet | | In progress |
-| 2 | `feature/live-view-data-02-record-contract` | | Sonnet | Merged | Merged |
+| 1 | `feature/live-view-data-01-todo-progress` | | Sonnet | #662 | Merged |
+| 2 | `feature/live-view-data-02-record-contract` | | Sonnet | #661 | Merged |
 | 3 | `feature/live-view-data-03-record-requests` | 2 | Sonnet | | In progress |
 | 4 | `feature/live-view-data-04-changes` | 3 | Codex or Sonnet | | After Phase 3 |
 | 5 | `feature/live-view-data-05-command-line-and-mcp` | 3, 4 | Codex or Sonnet | | After Phase 4 |
