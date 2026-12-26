@@ -511,12 +511,16 @@ describe('provider and local seed record IDs', () => {
     )
     expectUuidV7(participant.data!.id, 'evp')
 
-    const reminder = await client.reminders.create('org_1', {
-      title: 'Ping',
-      userId: 'user_1',
-      createdBy: 'user_1',
-      remindAt: 1795500000,
-    })
+    const reminder = await client.reminders.create(
+      'org_1',
+      {
+        title: 'Ping',
+        userId: 'user_1',
+        createdBy: 'user_1',
+        remindAt: 1795500000,
+      },
+      acting
+    )
     expectUuidV7(reminder.data!.id, 'rem')
   })
 })

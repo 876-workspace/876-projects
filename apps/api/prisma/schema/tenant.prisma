@@ -1,4 +1,5 @@
 model Tenant {
+  reminderOffsets ReminderOffset[]
   workspaceIdentity WorkspaceIdentity?
   workspaceUrlKeys WorkspaceUrlKey[]
   teamMembershipSources TeamMembershipSource[]
