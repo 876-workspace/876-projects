@@ -55,12 +55,23 @@ function capabilitiesFromRow(row: {
   return parsed.success ? parsed.data : []
 }
 
+/**
+ * Whether a resume names another project. One that names none has not stated
+ * it: a daemon resumes the observer a launch registered with its project.
+ */
+function namesAnotherProject(
+  existing: { projectId: string | null },
+  body: RegisterObserverBody
+): boolean {
+  return body.projectId != null && existing.projectId !== body.projectId
+}
+
 function sameObserverIntent(
   existing: { projectId: string | null; harnessKey: string },
   body: RegisterObserverBody
 ): boolean {
   return (
-    existing.projectId === (body.projectId ?? null) &&
+    !namesAnotherProject(existing, body) &&
     existing.harnessKey === body.harnessKey
   )
 }
@@ -265,13 +276,12 @@ export async function registerObserver(
         }),
       }
     if (!sameObserverIntent(existing, body)) {
-      const conflictParam =
-        existing.projectId !== (body.projectId ?? null)
-          ? 'projectId'
-          : 'harnessKey'
+      const conflictParam = namesAnotherProject(existing, body)
+        ? 'projectId'
+        : 'harnessKey'
       const reason =
         conflictParam === 'projectId'
-          ? `projectId "${body.projectId ?? 'null'}" conflicts with existing observer ${existing.id} (projectId "${existing.projectId ?? 'null'}").`
+          ? `projectId "${body.projectId}" conflicts with existing observer ${existing.id} (projectId "${existing.projectId ?? 'null'}").`
           : `harnessKey "${body.harnessKey}" conflicts with existing observer ${existing.id} (harnessKey "${existing.harnessKey}").`
       return {
         data: null,
