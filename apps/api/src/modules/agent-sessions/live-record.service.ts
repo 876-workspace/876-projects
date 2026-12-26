@@ -15,6 +15,7 @@ import {
   type LiveCursorList,
   type LiveList,
   type LiveOrchestrator,
+  type LiveState,
   type LiveTodo,
 } from '@876/projects/contracts'
 import type { Prisma } from '../../db/generated/prisma/client.js'
@@ -512,6 +513,26 @@ function pageStart(
   return index + 1
 }
 
+/**
+ * The agents after `starting_after`. One that has left the asked states since
+ * its page is taken where it was, among the first of them, so that the page
+ * after it does not come back empty.
+ */
+function agentsAfter(
+  all: readonly Node[],
+  startingAfter: string | undefined,
+  states: readonly LiveState[] | undefined
+): readonly Node[] {
+  const start = pageStart(all, startingAfter)
+  const last = startingAfter === undefined ? undefined : all[start - 1]
+  if (!last || !states || states.includes(last.state)) return all.slice(start)
+  const [first] = [...states].sort((a, b) =>
+    agentOrder({ ...last, state: a }, { ...last, state: b })
+  )
+  const place = { ...last, state: first! }
+  return all.filter((agent) => agentOrder(place, agent) < 0)
+}
+
 export async function listOrchestrators(
   organizationId: string,
   viewer: Viewer,
@@ -736,13 +757,11 @@ export async function listAgents(
     await readOwners(tx, tenantId, [root], context.ownership)
     const all = descendants(root).sort(agentOrder)
     const states = query['state[]']
-    const matching = all
-      .slice(pageStart(all, query.starting_after))
-      .filter(
-        (agent) =>
-          (!states || states.includes(agent.state)) &&
-          (!query.parent || agent.parentId === query.parent)
-      )
+    const matching = agentsAfter(all, query.starting_after, states).filter(
+      (agent) =>
+        (!states || states.includes(agent.state)) &&
+        (!query.parent || agent.parentId === query.parent)
+    )
     const loaded = await load(
       tx,
       tenantId,

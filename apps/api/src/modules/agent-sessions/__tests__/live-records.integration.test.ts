@@ -409,6 +409,31 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       await remove(of.tenantId)
     }, 60_000)
 
+    it('goes on with the running agents after one of them has ended', async () => {
+      const of = await fixture('e6', 1, { finished: 1, queued: 0, running: 3 })
+      const root = of.roots[0]!
+      const running = { 'state[]': ['running' as const] }
+      const before = (await agentsPage(of, root, running)).data
+      const [first, ...others] = before.map((agent) => agent.id)
+      await prisma.execution.update({
+        where: { id: first! },
+        data: {
+          status: 'completed',
+          sessionOutcome: 'completed',
+          finishedAt: BigInt(NOW),
+        },
+      })
+
+      const after = await agentsPage(of, root, {
+        ...running,
+        starting_after: first!,
+      })
+
+      expect(others).toHaveLength(2)
+      expect(after.data.map((agent) => agent.id)).toEqual(others)
+      await remove(of.tenantId)
+    }, 60_000)
+
     it('keeps the id of a queued launch when its Execution begins', async () => {
       const of = await fixture('e4', 1, { finished: 0, queued: 0, running: 0 })
       const root = of.roots[0]!

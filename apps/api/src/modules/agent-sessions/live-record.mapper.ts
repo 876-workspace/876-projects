@@ -3,7 +3,8 @@
  * `@876/projects/contracts`.
  */
 import {
-  LIVE_STATES,
+  compareLiveAgents,
+  compareLiveOrchestrators,
   LIVE_TEXT,
   liveText,
   UNTITLED_WORK,
@@ -122,22 +123,20 @@ export type Ordered = {
   createdAt: number
 }
 
+// A session that has not begun is placed by the time it was made.
+const ordered = ({ id, state, startedAt, createdAt }: Ordered) => ({
+  id,
+  state,
+  started_at: startedAt ?? createdAt,
+})
+
 /** Newest start first, then the id, so that activity does not move a page. */
 export const newestFirst = (a: Ordered, b: Ordered) =>
-  (b.startedAt ?? b.createdAt) - (a.startedAt ?? a.createdAt) ||
-  a.id.localeCompare(b.id)
-
-const STATE_ORDER: readonly LiveState[] = [
-  'running',
-  'queued',
-  'failed',
-  'finished',
-] satisfies (typeof LIVE_STATES)[number][]
+  compareLiveOrchestrators(ordered(a), ordered(b))
 
 /** The order of the agents of an orchestrator. */
 export const agentOrder = (a: Ordered, b: Ordered) =>
-  STATE_ORDER.indexOf(a.state) - STATE_ORDER.indexOf(b.state) ||
-  newestFirst(a, b)
+  compareLiveAgents(ordered(a), ordered(b))
 
 /** One session of a live view, with what its viewer may see of it. */
 export type RecordSource = {
