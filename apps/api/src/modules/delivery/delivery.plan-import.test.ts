@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { planCreateSchema } from '@876/projects/contracts'
 import { ZodError } from 'zod'
-import { importPlanningFolder } from './delivery.plan-import.js'
+import {
+  importPlanningFolder,
+  mirrorPlanPhasesToRunSteps,
+} from './delivery.plan-import.js'
 import type { PlanDocument } from '../../db/generated/prisma/client.js'
 
 const mocks = vi.hoisted(() => ({
@@ -297,7 +300,11 @@ describe('delivery.plan-import', () => {
       goal: 'G3: Storage access',
       files: [
         { path: 'plan.md', content: '# P10: Apply storage migrations' },
-        { path: 'briefs/01-migrate.md', content: '---\ntitle: Apply storage migrations\n---\n\n`briefs/02-backfill.md`' },
+        {
+          path: 'briefs/01-migrate.md',
+          content:
+            '---\ntitle: Apply storage migrations\n---\n\n`briefs/02-backfill.md`',
+        },
         { path: 'briefs/02-backfill.md', content: '# Backfill [urgent]' },
         { path: 'research/audit.md', content: '# Storage audit' },
       ],
@@ -307,10 +314,22 @@ describe('delivery.plan-import', () => {
       code: 'projects/plan-import-invalid',
       details: {
         violations: [
-          expect.objectContaining({ path: 'plan.md', message: expect.stringContaining('TITLE_LABEL_CODE') }),
-          expect.objectContaining({ path: 'plan.md#goal', message: expect.stringContaining('TITLE_LABEL_CODE') }),
-          expect.objectContaining({ path: 'briefs/01-migrate.md', message: expect.stringContaining('DESCRIPTION_FILE_POINTER') }),
-          expect.objectContaining({ path: 'briefs/02-backfill.md', message: expect.stringContaining('TITLE_LABEL_CODE') }),
+          expect.objectContaining({
+            path: 'plan.md',
+            message: expect.stringContaining('TITLE_LABEL_CODE'),
+          }),
+          expect.objectContaining({
+            path: 'plan.md#goal',
+            message: expect.stringContaining('TITLE_LABEL_CODE'),
+          }),
+          expect.objectContaining({
+            path: 'briefs/01-migrate.md',
+            message: expect.stringContaining('DESCRIPTION_FILE_POINTER'),
+          }),
+          expect.objectContaining({
+            path: 'briefs/02-backfill.md',
+            message: expect.stringContaining('TITLE_LABEL_CODE'),
+          }),
         ],
       },
     })
@@ -322,7 +341,8 @@ describe('delivery.plan-import', () => {
       mocks.deliveryCreateRun,
       mocks.planServiceCreateBrief,
       mocks.planServiceCreatePhaseBrief,
-    ]) expect(write).not.toHaveBeenCalled()
+    ])
+      expect(write).not.toHaveBeenCalled()
   })
 
   it('accepts numbered phases and open Decision titles and reports outcome claims as warnings', async () => {
@@ -331,16 +351,25 @@ describe('delivery.plan-import', () => {
       dryRun: true,
       files: [
         { path: 'plan.md', content: '# Storage enforcement works' },
-        { path: 'briefs/01-schema.md', content: '# Phase 1: Schema\n\nAdd storage quota tables.' },
-        { path: 'decisions/D01-quota.md', content: '# OPEN: Default storage quota\n\n## Decision\nChoose a workspace default.' },
+        {
+          path: 'briefs/01-schema.md',
+          content: '# Phase 1: Schema\n\nAdd storage quota tables.',
+        },
+        {
+          path: 'decisions/D01-quota.md',
+          content:
+            '# OPEN: Default storage quota\n\n## Decision\nChoose a workspace default.',
+        },
       ],
     })
 
     expect(result.error).toBeNull()
-    expect(result.data?.items).toEqual(expect.arrayContaining([
-      expect.objectContaining({ kind: 'brief', action: 'created' }),
-      expect.objectContaining({ kind: 'decision', action: 'created' }),
-    ]))
+    expect(result.data?.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'brief', action: 'created' }),
+        expect.objectContaining({ kind: 'decision', action: 'created' }),
+      ])
+    )
     expect(result.data?.problems).toContainEqual({
       path: 'plan.md',
       message: expect.stringContaining('TITLE_OUTCOME_CLAIM'),
@@ -733,21 +762,38 @@ describe('delivery.plan-import', () => {
       notUploaded: [],
     })
     expect(result.error).toBeNull()
-    expect(result.data?.items).toEqual(expect.arrayContaining([
-      expect.objectContaining({ kind: 'plan', action: 'created', id: null }),
-      expect.objectContaining({ kind: 'brief', action: 'created', id: null }),
-      expect.objectContaining({ kind: 'decision', action: 'created', id: null }),
-    ]))
+    expect(result.data?.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'plan', action: 'created', id: null }),
+        expect.objectContaining({ kind: 'brief', action: 'created', id: null }),
+        expect.objectContaining({
+          kind: 'decision',
+          action: 'created',
+          id: null,
+        }),
+      ])
+    )
     for (const write of [
-      mocks.plansCreate, mocks.plansUpdate, mocks.plansLinksUpdate,
-      mocks.issuesCreate, mocks.issuesUpdate, mocks.planPhasesCreatePhase,
-      mocks.deliveryCreateRun, mocks.deliveryUpdateRun,
-      mocks.planServiceCreateStep, mocks.planServiceCreateBrief,
-      mocks.planServiceCreatePhaseBrief, mocks.planServiceUpdateBrief,
-      mocks.planServiceCreateDependency, mocks.phaseServiceCreateScopedDecision,
-      mocks.executionServiceCreateExecution, mocks.reportServiceCreateExecutionReport,
-      mocks.documentCreate, mocks.documentUpdate,
-    ]) expect(write).not.toHaveBeenCalled()
+      mocks.plansCreate,
+      mocks.plansUpdate,
+      mocks.plansLinksUpdate,
+      mocks.issuesCreate,
+      mocks.issuesUpdate,
+      mocks.planPhasesCreatePhase,
+      mocks.deliveryCreateRun,
+      mocks.deliveryUpdateRun,
+      mocks.planServiceCreateStep,
+      mocks.planServiceCreateBrief,
+      mocks.planServiceCreatePhaseBrief,
+      mocks.planServiceUpdateBrief,
+      mocks.planServiceCreateDependency,
+      mocks.phaseServiceCreateScopedDecision,
+      mocks.executionServiceCreateExecution,
+      mocks.reportServiceCreateExecutionReport,
+      mocks.documentCreate,
+      mocks.documentUpdate,
+    ])
+      expect(write).not.toHaveBeenCalled()
     expect(mocks.documents.size).toBe(0)
   })
 
@@ -898,7 +944,11 @@ describe('delivery.plan-import', () => {
       runId: 'run_1',
       issueId: 'iss_1',
     })
-    expect(result.data?.items.filter((item) => item.kind === 'decision').map((item) => item.decisionNumber)).toEqual([41, 42])
+    expect(
+      result.data?.items
+        .filter((item) => item.kind === 'decision')
+        .map((item) => item.decisionNumber)
+    ).toEqual([41, 42])
 
     // The Plan is created with its source ref in one step, so a retry cannot duplicate it.
     expect(mocks.plansCreate).toHaveBeenCalledWith(
@@ -1026,7 +1076,12 @@ describe('delivery.plan-import', () => {
       updatedAt: 1000n,
     })
     mocks.plansRetrieve.mockResolvedValue(
-      ok({ page: { body: '# Delivery Plan\n\nPrevious body.', currentRevisionId: 'rev_1' } })
+      ok({
+        page: {
+          body: '# Delivery Plan\n\nPrevious body.',
+          currentRevisionId: 'rev_1',
+        },
+      })
     )
     mocks.repositoryRetrieveDecisionByNumber.mockResolvedValue({
       id: 'dec_original',
@@ -1044,17 +1099,20 @@ describe('delivery.plan-import', () => {
         { path: 'plan.md', content: '# Delivery Plan\n\nPrevious body.' },
         {
           path: 'decisions/D03-visibility.md',
-          content: '# Visibility\n\n## Decision\nKeep individual views private.',
+          content:
+            '# Visibility\n\n## Decision\nKeep individual views private.',
         },
       ],
       dryRun: true,
     })
     expect(result.error).toBeNull()
-    expect(result.data?.items).toContainEqual(expect.objectContaining({
-      path: 'decisions/D03-visibility.md',
-      kind: 'decision',
-      action: 'created',
-    }))
+    expect(result.data?.items).toContainEqual(
+      expect.objectContaining({
+        path: 'decisions/D03-visibility.md',
+        kind: 'decision',
+        action: 'created',
+      })
+    )
   })
 
   it('reports each created Brief with the id the Brief service returned', async () => {
@@ -1163,7 +1221,9 @@ describe('delivery.plan-import', () => {
         updatedAt: 1000n,
       })
       mocks.plansRetrieve.mockResolvedValue(
-        ok({ page: { body: minimalFiles[0]!.content, currentRevisionId: 'rev_1' } })
+        ok({
+          page: { body: minimalFiles[0]!.content, currentRevisionId: 'rev_1' },
+        })
       )
       mocks.planPhasesListPhases.mockResolvedValue(
         ok([{ id: 'phase_1', number: 1, title: 'Phase One' }])
@@ -1210,7 +1270,9 @@ describe('delivery.plan-import', () => {
           }),
           expect.objectContaining({
             path: 'briefs/01a-child.md',
-            message: expect.stringContaining('parent 01-alpha-replacement was blocked'),
+            message: expect.stringContaining(
+              'parent 01-alpha-replacement was blocked'
+            ),
           }),
         ])
       )
@@ -1443,7 +1505,9 @@ describe('delivery.plan-import', () => {
       expect.arrayContaining([
         expect.objectContaining({
           path: 'briefs/01-second-root.md',
-          message: expect.stringMatching(/already has|more than one top-level brief/i),
+          message: expect.stringMatching(
+            /already has|more than one top-level brief/i
+          ),
         }),
       ])
     )
@@ -2100,17 +2164,23 @@ describe('delivery.plan-import', () => {
       existingPlan('# Plan\n\nOld body.')
       const result = await importPlanningFolder(orgId, projectId, {
         folder: 'test-folder',
-        files: [{
-          path: 'plan.md',
-          content: '# Plan\n\nNew body.',
-          base: { title: 'Plan', body: '# Plan\n\nOld body.' },
-        }],
+        files: [
+          {
+            path: 'plan.md',
+            content: '# Plan\n\nNew body.',
+            base: { title: 'Plan', body: '# Plan\n\nOld body.' },
+          },
+        ],
         lastImportedAt: 1500,
       })
       expect(result.error).toBeNull()
-      expect(result.data?.items.find((i) => i.kind === 'plan')?.action).toBe('updated')
+      expect(result.data?.items.find((i) => i.kind === 'plan')?.action).toBe(
+        'updated'
+      )
       expect(mocks.plansUpdate).toHaveBeenCalledWith(
-        orgId, projectId, 'plan_1',
+        orgId,
+        projectId,
+        'plan_1',
         expect.objectContaining({ body: '# Plan\n\nNew body.' })
       )
       expect(result.data?.sync?.['plan.md']).toEqual({
@@ -2130,8 +2200,14 @@ describe('delivery.plan-import', () => {
         lastImportedAt: 1500,
       })
       expect(result.error).toBeNull()
-      expect(mocks.planImportRevisionAt).toHaveBeenCalledWith(tenantId, 'plan_1', 1500)
-      expect(result.data?.items.find((i) => i.kind === 'plan')?.action).toBe('updated')
+      expect(mocks.planImportRevisionAt).toHaveBeenCalledWith(
+        tenantId,
+        'plan_1',
+        1500
+      )
+      expect(result.data?.items.find((i) => i.kind === 'plan')?.action).toBe(
+        'updated'
+      )
       expect(mocks.plansUpdate).toHaveBeenCalled()
     })
 
@@ -2139,15 +2215,19 @@ describe('delivery.plan-import', () => {
       existingPlan('# Plan\n\nEdited in 876.')
       const result = await importPlanningFolder(orgId, projectId, {
         folder: 'test-folder',
-        files: [{
-          path: 'plan.md',
-          content: '# Plan\n\nOld body.',
-          base: { title: 'Plan', body: '# Plan\n\nOld body.' },
-        }],
+        files: [
+          {
+            path: 'plan.md',
+            content: '# Plan\n\nOld body.',
+            base: { title: 'Plan', body: '# Plan\n\nOld body.' },
+          },
+        ],
         lastImportedAt: 1500,
       })
       expect(result.error).toBeNull()
-      expect(result.data?.items.find((i) => i.kind === 'plan')?.action).not.toBe('conflict')
+      expect(
+        result.data?.items.find((i) => i.kind === 'plan')?.action
+      ).not.toBe('conflict')
       expect(mocks.plansUpdate).not.toHaveBeenCalled()
       expect(result.data?.sync?.['plan.md']?.repo).toEqual({
         title: 'Plan',
@@ -2157,24 +2237,39 @@ describe('delivery.plan-import', () => {
 
     it('shows a diff for a real conflict and resolves it with prefer', async () => {
       existingPlan('# Plan\n\nEdited in 876.')
-      const files = [{
-        path: 'plan.md',
-        content: '# Plan\n\nEdited in the repo.',
-        base: { title: 'Plan', body: '# Plan\n\nOld body.' },
-      }]
+      const files = [
+        {
+          path: 'plan.md',
+          content: '# Plan\n\nEdited in the repo.',
+          base: { title: 'Plan', body: '# Plan\n\nOld body.' },
+        },
+      ]
       const conflict = await importPlanningFolder(orgId, projectId, {
-        folder: 'test-folder', files, lastImportedAt: 1500,
+        folder: 'test-folder',
+        files,
+        lastImportedAt: 1500,
       })
-      expect(conflict.data?.items.find((i) => i.kind === 'plan')?.action).toBe('conflict')
-      expect(conflict.data?.sync?.['plan.md']?.diff).toContain('+Edited in 876.')
+      expect(conflict.data?.items.find((i) => i.kind === 'plan')?.action).toBe(
+        'conflict'
+      )
+      expect(conflict.data?.sync?.['plan.md']?.diff).toContain(
+        '+Edited in 876.'
+      )
       expect(mocks.plansUpdate).not.toHaveBeenCalled()
 
       const preferred = await importPlanningFolder(orgId, projectId, {
-        folder: 'test-folder', files, lastImportedAt: 1500, prefer: 'repo',
+        folder: 'test-folder',
+        files,
+        lastImportedAt: 1500,
+        prefer: 'repo',
       })
-      expect(preferred.data?.items.find((i) => i.kind === 'plan')?.action).toBe('updated')
+      expect(preferred.data?.items.find((i) => i.kind === 'plan')?.action).toBe(
+        'updated'
+      )
       expect(mocks.plansUpdate).toHaveBeenCalledWith(
-        orgId, projectId, 'plan_1',
+        orgId,
+        projectId,
+        'plan_1',
         expect.objectContaining({ body: '# Plan\n\nEdited in the repo.' })
       )
     })
@@ -2192,9 +2287,13 @@ describe('delivery.plan-import', () => {
         scopePaths: [],
         forbiddenPaths: [],
       }
-      mocks.planPhasesListPhases.mockResolvedValue(ok([{ id: 'phase_1', number: 1 }]))
+      mocks.planPhasesListPhases.mockResolvedValue(
+        ok([{ id: 'phase_1', number: 1 }])
+      )
       mocks.planServiceListBriefs.mockResolvedValue(ok([brief]))
-      mocks.planServiceUpdateBrief.mockResolvedValue(ok({ id: 'brief_1', currentRevision: 2 }))
+      mocks.planServiceUpdateBrief.mockResolvedValue(
+        ok({ id: 'brief_1', currentRevision: 2 })
+      )
       const result = await importPlanningFolder(orgId, projectId, {
         folder: 'test-folder',
         files: [
@@ -2203,15 +2302,22 @@ describe('delivery.plan-import', () => {
             path: 'briefs/01-phase-one.md',
             content: '# Phase 01: Phase One\n\nNew body',
             base: {
-              title: brief.title, body: 'Old body', size: null, parent: null,
-              parentSections: [], scopePaths: [], forbiddenPaths: [],
+              title: brief.title,
+              body: 'Old body',
+              size: null,
+              parent: null,
+              parentSections: [],
+              scopePaths: [],
+              forbiddenPaths: [],
             },
           },
         ],
         lastImportedAt: 1500,
       })
       expect(result.error).toBeNull()
-      expect(result.data?.items.find((i) => i.kind === 'brief')?.action).toBe('updated')
+      expect(result.data?.items.find((i) => i.kind === 'brief')?.action).toBe(
+        'updated'
+      )
     })
   })
 
@@ -2696,6 +2802,62 @@ describe('delivery.plan-import', () => {
     )
   })
 
+  it.each([true, false])(
+    'rejects another Issue before writes (dryRun=%s)',
+    async (dryRun) => {
+      await importThenMockStored()
+      mocks.issuesRetrieve.mockResolvedValue(ok({ id: 'iss_2', projectId }))
+      const result = await importPlanningFolder(orgId, projectId, {
+        folder: 'test-folder',
+        files: minimalFiles,
+        issue: 'PROJ-1207',
+        dryRun,
+      })
+      expect(result.error?.code).toBe('projects/plan-import-invalid')
+      expect(result.error?.message).toMatch(/plan_1.*iss_1.*run_1.*folder/i)
+      expect(mocks.plansUpdate).not.toHaveBeenCalled()
+      expect(mocks.planServiceCreateBrief).not.toHaveBeenCalled()
+    }
+  )
+
+  it('previews the cleaned Brief text that the service validates', async () => {
+    mockFresh()
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'preview',
+      files: [
+        { path: 'plan.md', content: '# Account settings' },
+        {
+          path: 'briefs/01-settings.md',
+          content:
+            '# Account names\n\nIssue: PROJ-1 · Owner: Team · Report: reports/01.md\n\n## Objective\n\nShow account names.',
+        },
+      ],
+      dryRun: true,
+    })
+    expect(result.error?.details).toMatchObject({
+      violations: [
+        expect.objectContaining({
+          path: 'briefs/01-settings.md',
+          field: 'description',
+          severity: 'error',
+        }),
+      ],
+    })
+  })
+
+  it('mirrors the same Phase into successive Runs without reusing a Step reference', async () => {
+    mockFresh()
+    const phase = { id: 'phase_1', number: 1, title: 'Account settings' }
+    for (const runId of ['planning', 'implementation']) {
+      const result = await mirrorPlanPhasesToRunSteps(orgId, runId, [phase])
+      expect(result.error).toBeNull()
+    }
+    const refs = mocks.planServiceCreateStep.mock.calls.map(
+      (call) => call[2].sourceRef
+    )
+    expect(refs).toEqual(['planning:phase_1', 'implementation:phase_1'])
+  })
+
   it('20. N06: refuses import before any plan, document, or run writes when expectRunId or expectPlanId mismatches', async () => {
     // 1. existingRunBySourceRef belongs to a different active Run -> error before any writes
     mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
@@ -2842,7 +3004,7 @@ describe('delivery.plan-import', () => {
       {
         key: 'phase-1',
         title: 'Schema',
-        sourceRef: 'phase_1',
+        sourceRef: 'run_1:phase_1',
         position: 1,
       }
     )
@@ -2853,7 +3015,7 @@ describe('delivery.plan-import', () => {
       {
         key: 'phase-2',
         title: 'Indexes',
-        sourceRef: 'phase_2',
+        sourceRef: 'run_1:phase_2',
         position: 2,
       }
     )
@@ -3233,7 +3395,8 @@ describe('delivery.plan-import', () => {
         violations: [
           expect.objectContaining({
             path: 'plan.md',
-            message: 'TITLE_LABEL_CODE: remove "OTHER-77" — see projects/titles',
+            message:
+              'TITLE_LABEL_CODE: remove "OTHER-77" — see projects/titles',
           }),
         ],
       },
@@ -3348,7 +3511,8 @@ describe('delivery.plan-import', () => {
       files: [
         {
           path: 'plan.md',
-          content: '---\nstatus: active\n---\n# Active Frontmatter Plan\n\nBody.',
+          content:
+            '---\nstatus: active\n---\n# Active Frontmatter Plan\n\nBody.',
         },
       ],
     })

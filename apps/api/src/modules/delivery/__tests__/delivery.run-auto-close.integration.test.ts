@@ -187,7 +187,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           runId,
           key: 'phase-1',
           title: 'Later phase',
-          sourceRef: phaseId,
+          sourceRef: `${runId}:${phaseId}`,
           createdAt: at,
           updatedAt: at,
         },

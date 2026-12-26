@@ -43,7 +43,11 @@ export async function readRunClosureFacts(tenantId: string, runId: string) {
 
   const phaseIds = [
     ...run.briefs.map((brief) => brief.phaseId),
-    ...run.steps.map((step) => step.sourceRef),
+    ...run.steps.map((step) =>
+      step.sourceRef?.startsWith(`${runId}:`)
+        ? step.sourceRef.slice(runId.length + 1)
+        : step.sourceRef
+    ),
   ].filter((id): id is string => Boolean(id))
   const phaseNumbers = run.steps.flatMap((step) => {
     const match = PHASE_STEP_KEY.exec(step.key)
@@ -133,6 +137,9 @@ export async function listOpenRunIdsNamingIssues(
           ? [
               { briefs: { some: { phaseId: { in: phaseIds } } } },
               { steps: { some: { sourceRef: { in: phaseIds } } } },
+              ...phaseIds.map((id) => ({
+                steps: { some: { sourceRef: { endsWith: `:${id}` } } },
+              })),
               ...phases.map((phase) => ({
                 planId: phase.planId,
                 steps: { some: { key: `phase-${phase.number}` } },
