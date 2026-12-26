@@ -441,6 +441,9 @@ describe('build launch recipe', () => {
       false
     )
     expect(recipe.advice.suggestion).toContain('claude3 has 58%')
+    expect(recipe.advice.suggestion).toContain(
+      new Date((now + 300) * 1000).toISOString()
+    )
     expect(recipe.advice.usage[2]?.stale).toBe(true)
   })
   it('fails when Projects is unavailable', async () => {

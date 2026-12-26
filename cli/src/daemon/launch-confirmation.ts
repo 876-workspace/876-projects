@@ -34,7 +34,7 @@ export type LaunchConfirmation =
   /** It ended at once, after filing its own report. */
   | { status: 'finished' }
   | { status: 'failed'; reason: string }
-  | { status: 'unconfirmed'; waitedMs: number }
+  | { status: 'unconfirmed'; waitedMs: number; lastStatus?: string }
   | { status: 'skipped' }
 
 type SessionLike = {
@@ -62,6 +62,8 @@ function failureReason(session: SessionLike): string {
   if (end?.detail) return `${end.reason}: ${end.detail}`
   if (end?.reason) return String(end.reason)
   if (session.summary) return session.summary
+  if (session.launchFailed || session.processStatus === 'startup_failed')
+    return 'startup-failed: The worker ended before it connected. The launcher reported no detail.'
   if (session.title) return session.title
   return session.processStatus ?? 'the worker ended before it ran'
 }
@@ -102,6 +104,7 @@ export async function confirmLaunch(options: {
   const started = now()
   let running: Extract<LaunchConfirmation, { status: 'running' }> | null = null
   let runningAt = 0
+  let lastStatus: string | undefined
   const stillAlive = () =>
     running !== null && (!options.local || alive(running.pid))
   for (;;) {
@@ -114,6 +117,7 @@ export async function confirmLaunch(options: {
     const session = result?.data
     if (session) {
       const status = session.processStatus ?? null
+      lastStatus = status ?? session.state
       const pid = session.runtime?.pid ?? null
       if (
         session.launchFailed ||
@@ -146,7 +150,11 @@ export async function confirmLaunch(options: {
     if (elapsed + pollMs > limit) {
       return running && stillAlive()
         ? running
-        : { status: 'unconfirmed', waitedMs: elapsed }
+        : {
+            status: 'unconfirmed',
+            waitedMs: elapsed,
+            ...(lastStatus ? { lastStatus } : {}),
+          }
     }
     await sleep(pollMs)
   }

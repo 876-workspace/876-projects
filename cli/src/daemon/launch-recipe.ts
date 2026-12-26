@@ -48,6 +48,7 @@ import {
 } from './delegation-access.js'
 import {
   getHarnessAuthCheckCommand,
+  harnessSignInCommand,
   runPreflight,
   runWorkspaceInstall,
 } from './preflight.js'
@@ -56,7 +57,11 @@ import {
   packageInstallCommand,
   packageStep,
 } from './launch/packages.js'
-import { detectAccounts, resolveRouteAccount } from './accounts.js'
+import {
+  detectAccounts,
+  readInstallRoutes,
+  resolveRouteAccount,
+} from './accounts.js'
 import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { launchModel } from '../model-token.js'
 import { buildChildEnv } from './child-env.js'
@@ -88,6 +93,52 @@ export class LaunchRecipeError extends Error {
     super(message)
     this.name = 'LaunchRecipeError'
   }
+}
+
+async function probeLogin(
+  host: HostEnvironment,
+  command: string[],
+  env: Record<string, string>
+) {
+  const result = await spawnRunner(host)(command, { env, timeoutMs: 10_000 })
+  const signedOut =
+    !result.timedOut &&
+    (/"loggedIn"\s*:\s*false/.test(result.stdout) ||
+      /not (?:logged|signed) in|please (?:log|sign) in/i.test(
+        `${result.stderr}\n${result.stdout}`
+      ))
+  return {
+    signedOut,
+    ok: !result.timedOut && result.exitCode === 0 && !signedOut,
+    detail: signedOut ? 'Not logged in.' : result.stderr || result.stdout,
+  }
+}
+
+/** A named install can be checked before Projects creates the child. */
+export async function checkNamedInstall(
+  host: HostEnvironment,
+  account: string
+) {
+  const installs = await readInstallRoutes(host.homeDir)
+  const route = Object.hasOwn(installs, account)
+    ? installs[account]
+    : Object.values(installs).find((item) => item.account === account)
+  if (!route || route.runtime === 't3' || (route.apiKeyEnv && !route.authCheck))
+    return
+  const command = route.authCheck ?? getHarnessAuthCheckCommand(route.harness)
+  if (!command) return
+  const { signedOut } = await probeLogin(
+    host,
+    command,
+    headlessInstallEnv(route)
+  )
+  const login = harnessSignInCommand(route.harness)
+  if (signedOut)
+    throw new LaunchRecipeError(
+      'auth-required',
+      `${account} is signed out on ${(await machineConfig(host.homeDir)).label}. ${login ? `Run ${login} for ${account}.` : 'Sign in there and retry.'}`,
+      'invalid-credentials'
+    )
 }
 
 export async function resolveRecipeModel(
@@ -399,17 +450,7 @@ export async function buildLaunchRecipe(input: {
     skipMcp: true,
     machineLabel: machine.label,
     probes: {
-      runAuthCheck: async (command, env) => {
-        const result = await spawnRunner(host)(command, {
-          env,
-          timeoutMs: 10_000,
-        })
-        const signedOut = /"loggedIn"\s*:\s*false/.test(result.stdout)
-        return {
-          ok: !result.timedOut && result.exitCode === 0 && !signedOut,
-          detail: signedOut ? 'Not logged in.' : result.stderr || result.stdout,
-        }
-      },
+      runAuthCheck: (command, env) => probeLogin(host, command, env),
     },
   })
   if (!preflight.ok) {
@@ -497,9 +538,8 @@ export async function buildLaunchRecipe(input: {
   const labelFor = (ref: string) =>
     fleet.accounts?.find((item) => item.accountRef === ref)?.label ?? ref
   const selectedAccount = labelFor(account.accountRef)
-  const usage: LaunchRecipe['advice']['usage'] = (
-    await ledger.read().catch(() => [])
-  ).map((row) => {
+  const readings = await ledger.read().catch(() => [])
+  const usage: LaunchRecipe['advice']['usage'] = readings.map((row) => {
     const stale = now - row.observedAt * 1000 > 300_000
     return {
       account: labelFor(row.accountRef),
@@ -533,14 +573,30 @@ export async function buildLaunchRecipe(input: {
         stale: true,
       })
   }
-  const exhausted = usage.find(
-    (row) => row.account === selectedAccount && row.state === 'exhausted'
+  const exhausted = readings.find(
+    (row, index) =>
+      row.accountRef === account.accountRef &&
+      usage[index]?.state === 'exhausted'
   )
   const alternative = usage.find(
-    (row) => row.account !== selectedAccount && row.state === 'available'
+    (row) =>
+      row.account !== selectedAccount &&
+      row.state === 'available' &&
+      row.usedPercent !== null &&
+      !usage.some(
+        (other) => other.account === row.account && other.state === 'exhausted'
+      )
   )
+  const reset = exhausted?.resetsAt
+  const resetTime = reset
+    ? `resets at ${new Date(reset * 1000).toISOString()}`
+    : 'reset time unknown'
+  const otherAccount =
+    alternative && alternative.usedPercent !== null
+      ? `; ${alternative.account} has ${100 - alternative.usedPercent}% remaining in its ${alternative.window} window`
+      : ''
   const suggestion = exhausted
-    ? `${exhausted.account} is exhausted${alternative ? `; ${alternative.account} has ${100 - (alternative.usedPercent ?? 0)}% remaining in its ${alternative.window} window` : ''}.`
+    ? `${selectedAccount} is exhausted (${exhausted.windowKind}, ${resetTime})${otherAccount}.`
     : null
   const issued = await api.launch.issueDelegationToken(executionId, {
     ttlSeconds,
