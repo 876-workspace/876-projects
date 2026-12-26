@@ -33,24 +33,28 @@ import * as statements from './knowledge.statements.js'
 import { entityUnderstanding } from './knowledge.understanding.js'
 
 const person: KnowledgeActor = {
+  memberType: 'member',
   kind: 'person',
   userId: 'user-1',
   executionId: null,
   delegatedProjectId: null,
 }
 const viewer: KnowledgeActor = {
+  memberType: 'member',
   kind: 'person',
   userId: 'user-viewer',
   executionId: null,
   delegatedProjectId: null,
 }
 const outsider: KnowledgeActor = {
+  memberType: 'member',
   kind: 'person',
   userId: 'user-9',
   executionId: null,
   delegatedProjectId: null,
 }
 const agent: KnowledgeActor = {
+  launcher: person,
   kind: 'agent',
   userId: null,
   executionId: 'agex_1',
@@ -1120,6 +1124,7 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
           executionId: null,
           delegatedProjectId: null,
           attestedUserId: 'user-9',
+          memberType: 'member',
         },
         a.org,
         {}
@@ -1273,10 +1278,18 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         ],
       })
       const oldDecRow = await prisma.decision.findFirstOrThrow({
-        where: { tenantId: a.tenant, projectId: a.project, sourceRef: 'apps/pub/.agents/adr/0007-old.md' },
+        where: {
+          tenantId: a.tenant,
+          projectId: a.project,
+          sourceRef: 'apps/pub/.agents/adr/0007-old.md',
+        },
       })
       const newDecRow = await prisma.decision.findFirstOrThrow({
-        where: { tenantId: a.tenant, projectId: a.project, sourceRef: 'apps/pub/.agents/adr/0008-new.md' },
+        where: {
+          tenantId: a.tenant,
+          projectId: a.project,
+          sourceRef: 'apps/pub/.agents/adr/0008-new.md',
+        },
       })
       expect(oldDecRow.supersededById).toBe(newDecRow.id)
 
