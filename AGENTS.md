@@ -18,8 +18,14 @@ and API, and `pnpm dev:mcp` starts MCP.
 server are its agent interface.
 
 - **Presence.** Establish your session before other work: hooks, a launcher or
-  `projects_context` provide it, otherwise call `projects_session start` once. Keep your
-  plan in your harness's todo list; hooks sync it.
+  `projects_context` provide it, otherwise call `projects_session start` once.
+- **To-do list, always.** Every orchestrator, worker and sub-agent writes a to-do list with
+  its harness's own tool before any work of more than two steps, and keeps it current for
+  the whole session: one item in progress, updated the moment an item starts, finishes or is
+  blocked. Hooks sync it to 876. If a deferred tool has it, load that first; if the harness
+  has none, send the list with `projects_session` (`update`, `tasks`). An orchestrator
+  without a current list is not ready to launch anyone. Prefer the harness's own tools for
+  reading, editing and searching files too.
 - **Issues.** Create an Issue only for work this repository owns that has its own
   deliverable and acceptance criteria and needs a durable change. Host, quota, network
   and install failures, checks that fail for an unknown cause and agent mistakes go in
