@@ -1697,6 +1697,27 @@ export async function findOpenModelRoutePricingBySources(sourceKeys: string[]) {
   })
 }
 
+/** Every row of these sources, open and closed. */
+export async function findModelRoutePricingBySources(sourceKeys: string[]) {
+  return db().aiModelRoutePricing.findMany({
+    where: { sourceKey: { in: sourceKeys } },
+    orderBy: [{ effectiveFrom: 'asc' }, { id: 'asc' }],
+  })
+}
+
+export async function updateModelRoutePricingRates(
+  id: string,
+  rates: Pick<
+    Prisma.AiModelRoutePricingUpdateManyMutationInput,
+    | 'cacheWrite1hPerMillion'
+    | 'webSearchPerRequest'
+    | 'derivedRates'
+    | 'pricingRules'
+  >
+) {
+  await db().aiModelRoutePricing.updateMany({ where: { id }, data: rates })
+}
+
 export async function findHistoricalModelRoutePricingTriples(
   sourceKeys: string[]
 ) {

@@ -9,6 +9,7 @@ import {
   usageLimitReadingSchema,
   usageSummaryGroupSchema,
   usageSummarySchema,
+  type UsageFigures,
 } from '@876/projects'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
@@ -16,7 +17,7 @@ import { resolveProjectId } from './handlers.js'
 
 export const USAGE_SUMMARY_TOOL_NAME = 'usage.summary'
 export const USAGE_SUMMARY_DESCRIPTION =
-  'Show token use and cost, grouped by day, model, harness, project, user or Run, and the latest subscription limit readings per harness. Costs may be reported or estimated at public model prices and are not your bill. Use it to plan how many workers to run and on which models.'
+  'Show token use, grouped by day, model, harness, project, user or Run, and the latest subscription limit readings per harness. API-price value is what the tokens would cost at public API prices. Paid is money charged beyond a subscription. Neither is an invoice. Use it to plan how many workers to run and on which models.'
 
 export const usageSummaryInputSchema = z.strictObject({
   since: z
@@ -53,28 +54,45 @@ function formatUtcTimestamp(unixSeconds: number): string {
     .replace('T', ' ')
 }
 
+const money = (amount: string, currency: string) =>
+  `${Number(amount).toFixed(2)} ${currency}`
+
+/** Tokens, then the amounts, each only when it is known, then what is missing. */
+export function formatUsageFigures(figures: UsageFigures): string {
+  const tokens = (count: number | null) => count ?? 'unknown'
+  const { apiValue, currency, cash } = figures
+  return [
+    `${tokens(figures.inputTokens)} in (${tokens(figures.cachedInputTokens)} cached) / ${tokens(figures.outputTokens)} out tokens`,
+    apiValue !== null && currency !== null
+      ? `API-price value ${money(apiValue, currency)}`
+      : 'API-price value unknown',
+    ...(figures.unpricedRequests > 0
+      ? [
+          figures.unpricedRequests === 1
+            ? '1 request without a price'
+            : `${figures.unpricedRequests} requests without a price`,
+        ]
+      : []),
+    ...(cash !== null
+      ? [
+          `paid ${money(cash, figures.cashCurrency ?? currency ?? 'USD')}${figures.cashState === 'estimated' ? ' (estimated)' : ''}`,
+        ]
+      : []),
+    ...(figures.completeness === 'complete'
+      ? []
+      : [
+          `partial: ${figures.incompleteExecutions} of ${figures.executions} sessions`,
+        ]),
+  ].join(', ')
+}
+
 /** guidance/runtime-text.md §15 */
 export function formatUsageSummary(summary: UsageSummaryOutput, now = Math.floor(Date.now() / 1000)): string {
   const lines = [
-    `Usage ${summary.since} to ${summary.until} by ${summary.groupBy} (reported or estimated costs, not a bill):`,
+    `Usage ${summary.since} to ${summary.until} by ${summary.groupBy}:`,
   ]
-  for (const group of summary.groups) {
-    const costPart =
-      group.cost !== null && group.currency && group.costBasis !== 'unknown'
-        ? `${group.cost.toFixed(2)} ${group.currency} (${group.costBasis})`
-        : 'cost unknown'
-    const unpricedPart = group.unpricedObservations > 0
-      ? `, excludes ${group.unpricedObservations} unpriced`
-      : ''
-    const tokens = (count: number | null) => count ?? 'unknown'
-    const partialPart =
-      group.completeness === 'complete'
-        ? ''
-        : `, partial: ${group.incompleteExecutions} sessions incomplete`
-    lines.push(
-      `- ${group.key}: ${tokens(group.inputTokens)} in / ${tokens(group.outputTokens)} out tokens (${tokens(group.cachedInputTokens)} cached), ${costPart}${unpricedPart}${partialPart}`
-    )
-  }
+  for (const group of summary.groups)
+    lines.push(`- ${group.key}: ${formatUsageFigures(group)}`)
   if (summary.limits.length > 0) {
     lines.push('Limits:')
     for (const account of summary.limits) {

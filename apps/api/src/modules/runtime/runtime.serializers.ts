@@ -1,3 +1,4 @@
+import type { TaskRollupWithValue } from './runtime.rollup.service.js'
 import type {
   ExecutionItemRow,
   ExecutionItemWithCallRow,
@@ -7,7 +8,6 @@ import type {
   RuntimeEventRow,
   RuntimeObserverRow,
   RuntimeSessionBindingRow,
-  TaskRuntimeRollupRow,
 } from './runtime.repository.js'
 import type { TimelineEntry } from './runtime.timeline.service.js'
 
@@ -265,12 +265,13 @@ export type SerializedTaskRollup = {
   filesTouched: number
   tokensIn: number | null
   tokensOut: number | null
-  costUsd: number | null
+  apiValue: string | null
+  currency: string | null
   derived: boolean
 }
 
 export function serializeTaskRollup(
-  row: TaskRuntimeRollupRow
+  row: TaskRollupWithValue
 ): SerializedTaskRollup {
   return {
     object: 'projects.task-rollup',
@@ -292,7 +293,8 @@ export function serializeTaskRollup(
     filesTouched: row.filesTouched,
     tokensIn: row.tokensIn,
     tokensOut: row.tokensOut,
-    costUsd: row.costUsd === null ? null : Number(row.costUsd),
+    apiValue: row.apiValue,
+    currency: row.currency,
     derived: row.derived,
   }
 }

@@ -160,6 +160,7 @@ import { isAgentCaller } from './delivery.decision-approval.js'
 import { prisma } from '../../db/index.js'
 import * as tenants from '../tenants/index.js'
 import {
+  moneyViewerOf,
   canReadSharedScope,
   getRequestProjectAccessScope,
   isEffectiveAdmin,
@@ -1247,7 +1248,8 @@ export async function getExecutionUsage(req: Request, res: Response) {
     res,
     await usageService.getExecutionUsage(
       params.organizationId,
-      params.executionId
+      params.executionId,
+      moneyViewerOf(await resolveProjectActor(req, res))
     )
   )
 }
@@ -1287,7 +1289,8 @@ export async function usageSummary(req: Request, res: Response) {
       params.organizationId,
       usageSummaryQuerySchema.parse(req.query),
       readableProjectIds,
-      { userId: getActorUserId(req, res) }
+      { userId: getActorUserId(req, res) },
+      moneyViewerOf(await resolveProjectActor(req, res))
     )
   )
 }

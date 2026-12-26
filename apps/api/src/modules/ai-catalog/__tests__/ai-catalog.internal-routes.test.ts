@@ -150,6 +150,14 @@ function fakeExecutionBackfillSummary() {
   }
 }
 
+const EXTRA_RATES = {
+  file: 'read' as const,
+  updated: 2,
+  replaced: 0,
+  unchanged: 5,
+  mismatched: [],
+}
+
 function buildApp(deps: {
   runModelsDevSync: () => Promise<ModelsDevSyncSummary>
   runOpenRouterSync?: () => Promise<OpenRouterSyncSummary>
@@ -165,6 +173,7 @@ function buildApp(deps: {
       runModelsDevSync: deps.runModelsDevSync,
       runOpenRouterSync:
         deps.runOpenRouterSync ?? (async () => fakeOpenRouterSummary()),
+      runExtraRates: async () => EXTRA_RATES,
       runSeedPlans: deps.runSeedPlans ?? (async () => fakePlanSeedSummary()),
       runClaudeBindings:
         deps.runClaudeBindings ?? (async () => ({ created: [] })),
@@ -295,6 +304,7 @@ describe('GET /internal/ai-catalog/sync', () => {
         resolved: 3,
         executionsUpdated: 8,
       },
+      extraRates: { status: 'succeeded', summary: EXTRA_RATES, error: null },
       claudeBindings: {
         status: 'succeeded',
         summary: claudeSummary,

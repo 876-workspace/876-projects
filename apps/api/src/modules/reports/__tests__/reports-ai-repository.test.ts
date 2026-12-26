@@ -84,24 +84,6 @@ it('limits a user filter to the Runs that user created', () => {
   expect(query.values).toContain('usr_1')
 })
 
-it('joins ExecutionUsage and computes decimal-string cost, tokens, unpriced count and costBasis', () => {
-  const query = buildAiUsageQuery('tenant', { from: 100, to: 200 }, 'model')
-  expect(query.text).toContain('LEFT JOIN projects_execution_usage u')
-  expect(query.text).toContain('u.input_tokens')
-  expect(query.text).toContain('u.cached_input_tokens')
-  expect(query.text).toContain('u.output_tokens')
-  expect(query.text).toContain('u.reasoning_tokens')
-  expect(query.text).toContain(
-    'sum(COALESCE(u.reported_cost, u.calculated_cost))::text'
-  )
-  expect(query.text).toContain('AS "unpricedExecutions"')
-  expect(query.text).toContain('AS "costBasis"')
-  expect(query.text).toContain("'api-equivalent'")
-  expect(query.text).toContain("'reported'")
-  expect(query.text).toContain("'mixed'")
-  expect(query.text).toContain("'unknown'")
-})
-
 it('filters by family and all recursive descendants using bound parameters', () => {
   const family = "claude'; DROP TABLE projects_ai_model_families;--"
   const query = buildAiUsageQuery(

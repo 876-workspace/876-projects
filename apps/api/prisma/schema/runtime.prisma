@@ -355,7 +355,6 @@ model TaskRuntimeRollup {
   filesTouched Int      @default(0) @map("files_touched")
   tokensIn     Int?     @map("tokens_in")
   tokensOut    Int?     @map("tokens_out")
-  costUsd      Decimal? @map("cost_usd") @db.Decimal(18, 8)
   derived      Boolean  @default(true)
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)

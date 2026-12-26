@@ -126,9 +126,16 @@ const usageColumns = [
   sum('cached-input-tokens', 'Cached input tokens'),
   sum('output-tokens', 'Output tokens'),
   sum('reasoning-tokens', 'Reasoning tokens'),
-  column('cost', 'Cost (USD)', 'string', { align: 'right' }),
-  sum('unpriced-executions', 'Unpriced executions'),
-  column('cost-basis', 'Cost basis', 'enum'),
+  column('api-value', 'API-price value', 'string', { align: 'right' }),
+  column('currency', 'Currency'),
+  sum('unpriced-requests', 'Unpriced requests'),
+  column('cash', 'Paid', 'string', { align: 'right' }),
+  column('cash-currency', 'Paid currency'),
+  column('cash-state', 'Payment', 'enum'),
+  sum('unknown-funding-requests', 'Requests with unknown payment'),
+  column('restricted', 'Payment is restricted', 'boolean', {
+    defaultVisible: false,
+  }),
 ]
 
 function usageReport<const K extends string>(

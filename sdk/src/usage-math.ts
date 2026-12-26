@@ -31,6 +31,29 @@ export function addCounts(a: number | null, b: number | null): number | null {
   return b === null ? a : a + b
 }
 
+/** Adds exact decimal texts, such as amounts of one currency. */
+export function addAmounts(amounts: Iterable<string>): string {
+  let total = 0n
+  let scale = 0
+  for (const amount of amounts) {
+    const [, sign, whole, fraction = ''] =
+      /^(-?)(\d+)(?:\.(\d+))?$/.exec(amount) ?? []
+    if (whole === undefined) throw new Error('Not a decimal amount.')
+    if (fraction.length > scale) {
+      total *= 10n ** BigInt(fraction.length - scale)
+      scale = fraction.length
+    }
+    const units = BigInt(whole + fraction.padEnd(scale, '0'))
+    total += sign ? -units : units
+  }
+  if (scale === 0) return total.toString()
+  const digits = (total < 0n ? -total : total)
+    .toString()
+    .padStart(scale + 1, '0')
+  const text = `${digits.slice(0, -scale)}.${digits.slice(-scale)}`
+  return `${total < 0n ? '-' : ''}${text.replace(/\.?0+$/, '')}`
+}
+
 export function emptyTokenCounts(): TokenCounts {
   return {
     inputTokens: null,

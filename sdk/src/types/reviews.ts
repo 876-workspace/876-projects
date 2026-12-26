@@ -338,7 +338,9 @@ const qualityUsageSideSchema = z
     measured: z.boolean(),
     inputTokens: z.number().nullable(),
     outputTokens: z.number().nullable(),
-    calculatedCost: z.number().nullable(),
+    /** What the tokens cost at public API prices, as a decimal text. */
+    apiValue: z.string().nullable(),
+    currency: z.string().nullable(),
   })
   .nullable()
 

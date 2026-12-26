@@ -38,9 +38,9 @@ export const aiApiEquivalentCost = defineMetric({
   owner: 'projects',
   category: 'executions',
   key: 'ai-api-equivalent-cost',
-  name: 'AI API-equivalent cost',
+  name: 'AI API-price value',
   description:
-    'Sum of reported and API-equivalent calculated cost for agent sessions in the period.',
+    'What the tokens of agent sessions in the period would cost at public API prices. Not a bill.',
   scopes: [...SCOPES],
   unit: 'money',
   temporal: 'flow',
@@ -54,5 +54,5 @@ export const aiApiEquivalentCost = defineMetric({
   permission: 'delivery.view',
   requires: REQUIRES,
   inclusion:
-    'Sum of reported cost and calculated API-equivalent list-price cost across Executions created in the period, grouped by currency.',
+    'Sum of the API-price value of Executions created in the period, grouped by currency. Requests without a price are left out.',
 })

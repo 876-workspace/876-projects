@@ -45,7 +45,7 @@ export const runViews = defineResourceViews({
     column('project', 'Project', 184, { field: 'project' }),
     column('started', 'Started', 120, { field: 'startedAt' }),
     column('duration', 'Duration', 112, { align: 'right' }),
-    column('cost', 'Cost', 96, { align: 'right' }),
+    column('cost', 'API-price value', 120, { align: 'right' }),
     extraColumn('tokens', 'Tokens', 120, { align: 'right' }),
     extraColumn('owner', 'Owner', 160, { field: 'owner' }),
     extraColumn('tasks', 'Tasks', 96, { align: 'right' }),

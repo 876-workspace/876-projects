@@ -131,7 +131,9 @@ export const taskRollupSchema = z.object({
   filesTouched: z.number(),
   tokensIn: z.number().nullable(),
   tokensOut: z.number().nullable(),
-  costUsd: z.number().nullable(),
+  /** Known when the task's executions worked on nothing else. */
+  apiValue: z.string().nullable(),
+  currency: z.string().nullable(),
   derived: z.boolean(),
 })
 export type TaskRollupContract = z.infer<typeof taskRollupSchema>

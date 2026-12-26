@@ -9,7 +9,6 @@ import {
   buildTrendMetric,
   computeDelta,
   formatCompactTokens,
-  formatEstimatedCost,
   parseCalendarDateSeconds,
   previousPeriodOf,
   toUsageSummaryRange,
@@ -121,11 +120,9 @@ describe('dashboard-metrics', () => {
     expect(weekly.granularity).toBe('week')
   })
 
-  it('formats tokens, estimated costs, and calendar dates safely', () => {
+  it('formats tokens and calendar dates safely', () => {
     expect(formatCompactTokens(850)).toBe('850')
     expect(formatCompactTokens(12_500)).toBe('12.5K')
-    expect(formatEstimatedCost(12.5, 'USD')).toBe('$12.50')
-    expect(formatEstimatedCost(null, 'USD')).toBe('—')
     expect(parseCalendarDateSeconds('2026-11-14')).toBe(
       Date.UTC(2026, 10, 14) / 1000
     )

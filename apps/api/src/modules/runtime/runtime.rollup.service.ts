@@ -1,3 +1,6 @@
+import { addCounts } from '@876/projects'
+import { Prisma } from '../../db/generated/prisma/client.js'
+import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import type { ServiceResult } from '../../http/result.js'
@@ -34,7 +37,6 @@ export type ComputedTaskRollup = {
   filesTouched: number
   tokensIn: number | null
   tokensOut: number | null
-  costUsd: number | null
 }
 
 type Span = { start: number; end: number }
@@ -135,7 +137,6 @@ export function computeTaskRollup(
     filesTouched: 0,
     tokensIn: null,
     tokensOut: null,
-    costUsd: null,
   }
   if (windows.length === 0) return empty
 
@@ -161,10 +162,8 @@ export function computeTaskRollup(
   let failedTools = 0
   let editCount = 0
   const files = new Set<string>()
-  let tokensIn = 0
-  let tokensOut = 0
-  let cost = 0
-  let hasUsage = false
+  let tokensIn: number | null = null
+  let tokensOut: number | null = null
   const covered: Span[] = []
   for (const item of items) {
     const span = spanOf(item.startedAt, item.endedAt, now)
@@ -173,10 +172,8 @@ export function computeTaskRollup(
     if (MODEL_ITEM_KINDS.has(item.kind)) {
       modelMs += duration
       if (item.modelCall) {
-        hasUsage = true
-        tokensIn += item.modelCall.tokensIn ?? 0
-        tokensOut += item.modelCall.tokensOut ?? 0
-        cost += Number(item.modelCall.costUsd ?? 0)
+        tokensIn = addCounts(tokensIn, item.modelCall.tokensIn)
+        tokensOut = addCounts(tokensOut, item.modelCall.tokensOut)
       }
     } else if (TOOL_ITEM_KINDS.has(item.kind)) {
       toolMs += duration
@@ -216,9 +213,8 @@ export function computeTaskRollup(
     failedTools,
     editCount,
     filesTouched: files.size,
-    tokensIn: hasUsage ? tokensIn : null,
-    tokensOut: hasUsage ? tokensOut : null,
-    costUsd: hasUsage ? cost : null,
+    tokensIn,
+    tokensOut,
   }
 }
 
@@ -302,13 +298,87 @@ export async function refreshTaskRollups(
         filesTouched: computed.filesTouched,
         tokensIn: computed.tokensIn,
         tokensOut: computed.tokensOut,
-        costUsd: computed.costUsd,
         derived: true,
       })
     )
   }
   return rows
 }
+
+export type TaskValue = { apiValue: string | null; currency: string | null }
+const NO_VALUE: TaskValue = { apiValue: null, currency: null }
+
+/** The executions that each task has worked with, in every attempt. */
+function executionsByTask(
+  attempts: readonly RunTaskAttemptWindow[]
+): Map<string, Set<string>> {
+  const byTask = new Map<string, Set<string>>()
+  for (const attempt of attempts) {
+    const executionId = attempt.executionId ?? attempt.taskAssignedExecutionId
+    if (!executionId) continue
+    const ids = byTask.get(attempt.taskId) ?? new Set()
+    byTask.set(attempt.taskId, ids.add(executionId))
+  }
+  return byTask
+}
+
+/**
+ * The API-price value of each task whose executions worked on nothing else. An
+ * execution that served several tasks cannot be divided, so they have none.
+ */
+export function taskValues(
+  attempts: readonly RunTaskAttemptWindow[],
+  usage: ReadonlyMap<
+    string,
+    { apiValue: Prisma.Decimal | null; apiValueCurrency: string | null }
+  >
+): Map<string, TaskValue> {
+  const byTask = executionsByTask(attempts)
+  const tasksOf = new Map<string, number>()
+  for (const ids of byTask.values())
+    for (const id of ids) tasksOf.set(id, (tasksOf.get(id) ?? 0) + 1)
+  return new Map(
+    [...byTask].map(([taskId, ids]) => {
+      let sum = new Prisma.Decimal(0)
+      let currency: string | null = null
+      for (const id of ids) {
+        const row = usage.get(id)
+        if (tasksOf.get(id) !== 1 || !row?.apiValue || !row.apiValueCurrency)
+          return [taskId, NO_VALUE]
+        if (currency !== null && currency !== row.apiValueCurrency)
+          return [taskId, NO_VALUE]
+        currency = row.apiValueCurrency
+        sum = sum.add(row.apiValue)
+      }
+      return [taskId, { apiValue: sum.toFixed(), currency }]
+    })
+  )
+}
+
+/** Read when asked for, because usage arrives after the task has ended. */
+async function valuesOfTasks(
+  tenantId: string,
+  attempts: readonly RunTaskAttemptWindow[]
+): Promise<Map<string, TaskValue>> {
+  const executionIds = [
+    ...new Set(
+      [...executionsByTask(attempts).values()].flatMap((ids) => [...ids])
+    ),
+  ]
+  const rows =
+    executionIds.length > 0
+      ? await prisma.executionUsage.findMany({
+          where: { tenantId, executionId: { in: executionIds } },
+          select: { executionId: true, apiValue: true, apiValueCurrency: true },
+        })
+      : []
+  return taskValues(
+    attempts,
+    new Map(rows.map((row) => [row.executionId, row]))
+  )
+}
+
+export type TaskRollupWithValue = repository.TaskRuntimeRollupRow & TaskValue
 
 /**
  * Read-through task rollups for a Run. Refreshes when tasks changed
@@ -318,7 +388,7 @@ export async function refreshTaskRollups(
 export async function getTaskRollups(
   organizationId: string,
   runId: string
-): Promise<ServiceResult<repository.TaskRuntimeRollupRow[]>> {
+): Promise<ServiceResult<TaskRollupWithValue[]>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
@@ -356,9 +426,15 @@ export async function getTaskRollups(
     stored.length !== taskIds.size ||
     (newestItem !== null && Number(newestItem) > oldestComputedSeconds) ||
     newestTaskActivity > oldestComputedSeconds
-  if (!stale) return { data: stored, error: null }
+  const [rows, values] = await Promise.all([
+    stale ? refreshTaskRollups(tenantId, runId, attempts) : stored,
+    valuesOfTasks(tenantId, attempts),
+  ])
   return {
-    data: await refreshTaskRollups(tenantId, runId, attempts),
+    data: rows.map((row) => ({
+      ...row,
+      ...(values.get(row.taskId) ?? NO_VALUE),
+    })),
     error: null,
   }
 }

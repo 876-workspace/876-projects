@@ -8,6 +8,11 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { UsageSummaryQuery } from '@876/projects/contracts'
+import {
+  usageFigures,
+  usageSummaryOf,
+} from '@/features/usage/usage-figures-fixtures'
 
 const mocks = vi.hoisted(() => ({
   summary: vi.fn(),
@@ -40,128 +45,28 @@ beforeEach(() => {
     error: null,
   })
   mocks.summary.mockImplementation(
-    async (_orgId: string, query: { groupBy: string; since: string }) => {
-      if (query.groupBy === 'day') {
-        const isPrev = query.since < '2026-11-01'
-        return {
-          data: {
-            since: query.since,
-            until: '2026-11-07',
-            groupBy: 'day',
-            groups: [
-              {
-                key: isPrev ? '2026-10-25' : '2026-11-01',
-                inputTokens: isPrev ? 1_000 : 13_100,
-                cachedInputTokens: isPrev ? 0 : 10_000,
-                cacheWrite5mTokens: isPrev ? 0 : 3_000,
-                cacheWrite1hTokens: 0,
-                outputTokens: 500,
-                reasoningTokens: isPrev ? 0 : 100,
-                completeness: 'complete',
-                incompleteReasons: [],
-                incompleteExecutions: 0,
-                cost: isPrev ? 1.5 : 3.0,
-                costBasis: 'api-equivalent',
-                currency: 'USD',
-                unpricedObservations: 0,
-                cacheHitRate: 0,
-                cacheSavings: 0,
-              },
-            ],
-            limits: [],
-          },
-          error: null,
-        }
-      }
-      if (query.groupBy === 'project') {
-        return {
-          data: {
-            since: '2026-11-01',
-            until: '2026-11-07',
-            groupBy: 'project',
-            groups: [
-              {
-                key: 'prj_1',
-                inputTokens: 2_000,
-                cachedInputTokens: 0,
-                cacheWrite5mTokens: 0,
-                cacheWrite1hTokens: 0,
-                outputTokens: 1_000,
-                reasoningTokens: 0,
-                completeness: 'complete',
-                incompleteReasons: [],
-                incompleteExecutions: 0,
-                cost: 3.0,
-                costBasis: 'api-equivalent',
-                currency: 'USD',
-                unpricedObservations: 0,
-                cacheHitRate: 0,
-                cacheSavings: 0,
-              },
-            ],
-            limits: [],
-          },
-          error: null,
-        }
-      }
-      if (query.groupBy === 'model') {
-        return {
-          data: {
-            since: '2026-11-01',
-            until: '2026-11-07',
-            groupBy: 'model',
-            groups: [
-              {
-                key: 'gpt-6.2-sol',
-                inputTokens: 2_000,
-                cachedInputTokens: 0,
-                cacheWrite5mTokens: 0,
-                cacheWrite1hTokens: 0,
-                outputTokens: 1_000,
-                reasoningTokens: 0,
-                completeness: 'complete',
-                incompleteReasons: [],
-                incompleteExecutions: 0,
-                cost: 3.0,
-                costBasis: 'api-equivalent',
-                currency: 'USD',
-                unpricedObservations: 0,
-                cacheHitRate: 0,
-                cacheSavings: 0,
-              },
-            ],
-            limits: [],
-          },
-          error: null,
-        }
-      }
+    async (_orgId: string, { groupBy = 'day', since }: UsageSummaryQuery) => {
+      const previous = since < '2026-11-01'
+      const key = {
+        day: previous ? '2026-10-25' : '2026-11-01',
+        project: 'prj_1',
+        model: 'gpt-6.2-sol',
+        harness: 'codex-cli',
+      }[groupBy as 'day']
+      const figures = usageFigures(
+        previous
+          ? { inputTokens: 1_000, outputTokens: 500, apiValue: '1.5' }
+          : {
+              inputTokens: 13_100,
+              cachedInputTokens: 10_000,
+              cacheWrite5mTokens: 3_000,
+              outputTokens: 500,
+              reasoningTokens: 100,
+              apiValue: '3',
+            }
+      )
       return {
-        data: {
-          since: '2026-11-01',
-          until: '2026-11-07',
-          groupBy: 'harness',
-          groups: [
-            {
-              key: 'codex-cli',
-              inputTokens: 2_000,
-              cachedInputTokens: 0,
-              cacheWrite5mTokens: 0,
-              cacheWrite1hTokens: 0,
-              outputTokens: 1_000,
-              reasoningTokens: 0,
-              completeness: 'complete',
-              incompleteReasons: [],
-              incompleteExecutions: 0,
-              cost: 3.0,
-              costBasis: 'api-equivalent',
-              currency: 'USD',
-              unpricedObservations: 0,
-              cacheHitRate: 0,
-              cacheSavings: 0,
-            },
-          ],
-          limits: [],
-        },
+        data: usageSummaryOf(groupBy, [{ key, ...figures }], figures),
         error: null,
       }
     }
@@ -175,7 +80,7 @@ describe('AiDeliveryCostDashboardData', () => {
     )
 
     const kpiStrip = screen.getByRole('region', {
-      name: 'AI token and cost usage',
+      name: 'AI token usage and value',
     })
     expect(within(kpiStrip).getByText('13.6K')).toBeInTheDocument()
     expect(within(kpiStrip).getByText('$3.00')).toBeInTheDocument()

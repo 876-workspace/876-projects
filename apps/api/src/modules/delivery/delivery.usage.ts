@@ -3,7 +3,6 @@ import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
-import { parseStoredPricingRules } from '../ai-catalog/sources/pricing.js'
 import { resolveForProject } from '../preferences/index.js'
 import { produceBudgetWarningNotice } from './delivery.notice-service.js'
 import { listAccounts } from './delivery.accounts-repository.js'
@@ -11,312 +10,52 @@ import { buildUsageAccountLimits } from './delivery.quota-windows.js'
 import {
   canSee,
   hiddenAccountRefs,
+  NO_MONEY_VIEWER,
   type FleetViewer,
+  type UsageMoneyViewer,
 } from './delivery.fleet-access.js'
 import { recordReadingIfChanged } from './delivery.usage-history.js'
 import * as repository from './delivery.repository.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
 import type {
-  CostBasis,
+  ExecutionUsageRead,
   ExecutionUsageRollup,
   LimitSnapshotInput,
   RecordLimitSnapshotsInput,
   RecordLimitSnapshotsResult,
+  SubscriptionShare,
   TokenCounts,
   UsageAccountLimits,
+  UsageFigures,
   UsageSummaryGroup,
   UsageSummaryGroupBy,
   UsageSummaryQuery,
 } from '@876/projects'
-import {
-  addCounts,
-  addTokenCounts,
-  emptyTokenCounts,
-  totalTokens,
-} from '@876/projects'
+import { addTokenCounts, emptyTokenCounts, totalTokens } from '@876/projects'
 import { USAGE_FRESH_SECONDS } from '@876/projects/usage-ledger'
 import {
   completenessOf,
-  groupCompleteness,
   type UsageState,
 } from './delivery.usage-completeness.js'
-
-const MILLION = new Prisma.Decimal(1_000_000)
-const ZERO = new Prisma.Decimal(0)
-
-type Observation = Awaited<
-  ReturnType<typeof prisma.usageObservation.findMany>
->[number]
-type PricingRow = Awaited<
-  ReturnType<typeof prisma.aiModelRoutePricing.findMany>
->[number]
-
-export type PricingRoute = {
-  key: string
-  kind: string | null
-  gatewayProviderKey: string | null
-}
-
-export type ObservationCostPrice = Pick<
-  PricingRow,
-  | 'inputPerMillion'
-  | 'outputPerMillion'
-  | 'cachedInputPerMillion'
-  | 'cacheWritePerMillion'
-> & {
-  pricingRules?: unknown
-  serviceTier?: string | null
-}
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-/**
- * Reads an execution's recorded fast service tier from `Execution.runtimeConfiguration.options`.
- * Returns `'fast'` only when explicitly recorded; priority/flex/batch remain standard (D13).
- */
-export function executionServiceTier(
-  runtimeConfiguration: unknown
-): 'fast' | null {
-  if (!isPlainRecord(runtimeConfiguration)) return null
-  const options = runtimeConfiguration['options']
-  if (!Array.isArray(options)) return null
-  for (const entry of options) {
-    if (!isPlainRecord(entry)) continue
-    const semanticKey = entry['semanticKey']
-    const rawKey = entry['rawKey']
-    const value = entry['effectiveValue'] ?? entry['requestedValue']
-    if (
-      (semanticKey === 'service-tier' ||
-        semanticKey === 'speed-mode' ||
-        rawKey === 'service_tier' ||
-        rawKey === 'serviceTier') &&
-      value === 'fast'
-    ) {
-      return 'fast'
-    }
-    if (rawKey === 'fast' && (value === true || value === 'fast')) {
-      return 'fast'
-    }
-  }
-  return null
-}
-
-function priceAt(
-  rows: PricingRow[],
-  observedAt: bigint,
-  serviceTier: string | null = null
-): PricingRow | null {
-  const inWindow = rows.filter(
-    (row) =>
-      row.effectiveFrom <= observedAt &&
-      (row.effectiveTo === null || observedAt < row.effectiveTo)
-  )
-  const sortNewest = (list: PricingRow[]) =>
-    list.sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? 1 : -1))
-
-  if (serviceTier === 'fast') {
-    const fastRows = sortNewest(
-      inWindow.filter((row) => row.serviceTier === 'fast')
-    )
-    if (fastRows[0]) return fastRows[0]
-  }
-  const standardRows = sortNewest(
-    inWindow.filter((row) => (row.serviceTier ?? null) === null)
-  )
-  return standardRows[0] ?? null
-}
+import {
+  addMoney,
+  addWork,
+  emptyWork,
+  figuresOf,
+  hidesPayment,
+  type AccountOwners,
+  type WorkUsage,
+} from './delivery.usage-figures.js'
+import {
+  loadPriceBooks,
+  moneyOf,
+  ZERO,
+  type UsageRecordRow,
+} from './delivery.usage-money.js'
+import { selectObservations } from './delivery.usage-selection.js'
+import { subscriptionShareOf } from './delivery.usage-share.js'
 
 type UsageDb = Prisma.TransactionClient | typeof prisma
-
-function isGatewayRoute(
-  route: PricingRoute | null,
-  developerProviderKey: string | null
-): route is PricingRoute & { gatewayProviderKey: string } {
-  if (!route) return false
-  if (route.kind === 'native' || route.kind === 'subscription') return false
-  if (!route.gatewayProviderKey) return false
-  return route.gatewayProviderKey !== developerProviderKey
-}
-
-function isMeteredRoute(route: PricingRoute | null): boolean {
-  if (!route) return false
-  if (route.kind === 'gateway') return true
-  if (route.kind === 'native' && route.gatewayProviderKey !== null) return true
-  return false
-}
-
-/**
- * Price rows for one model on the Execution's route:
- * - A gateway route uses only that gateway route's rows (never falls back).
- * - A native, subscription or missing route uses `direct:<developer provider>`,
- *   where the developer provider is `AiModel.providerKey` (D11).
- */
-export async function pricingRowsFor(
-  modelKey: string,
-  route: PricingRoute | null,
-  db: UsageDb = prisma
-): Promise<PricingRow[]> {
-  const model = await db.aiModel.findFirst({
-    where: { key: modelKey },
-    select: { providerKey: true },
-  })
-  if (isGatewayRoute(route, model?.providerKey ?? null)) {
-    return db.aiModelRoutePricing.findMany({
-      where: { modelKey, routeKey: route.key },
-    })
-  }
-  if (!model?.providerKey) return []
-  return db.aiModelRoutePricing.findMany({
-    where: { modelKey, routeKey: `direct:${model.providerKey}` },
-  })
-}
-
-function resolveEffectiveRates(
-  row: Pick<TokenCounts, 'inputTokens'>,
-  price: ObservationCostPrice
-): {
-  inputRate: Prisma.Decimal
-  outputRate: Prisma.Decimal
-  cachedRate: Prisma.Decimal
-  writeRate: Prisma.Decimal
-} {
-  const rules = parseStoredPricingRules(price.pricingRules)
-  let matchedRule: (typeof rules)[number] | null = null
-  for (const rule of rules) {
-    if (rule.above < (row.inputTokens ?? 0)) {
-      if (!matchedRule || rule.above > matchedRule.above) {
-        matchedRule = rule
-      }
-    }
-  }
-
-  const baseInput = price.inputPerMillion as Prisma.Decimal
-  const baseOutput = price.outputPerMillion as Prisma.Decimal
-  const inputRate =
-    matchedRule?.input != null
-      ? new Prisma.Decimal(matchedRule.input)
-      : baseInput
-  const outputRate =
-    matchedRule?.output != null
-      ? new Prisma.Decimal(matchedRule.output)
-      : baseOutput
-  const cachedRate =
-    matchedRule?.cacheRead != null
-      ? new Prisma.Decimal(matchedRule.cacheRead)
-      : ((price.cachedInputPerMillion ?? inputRate) as Prisma.Decimal)
-  const writeRate =
-    matchedRule?.cacheWrite != null
-      ? new Prisma.Decimal(matchedRule.cacheWrite)
-      : ((price.cacheWritePerMillion ?? inputRate) as Prisma.Decimal)
-
-  return { inputRate, outputRate, cachedRate, writeRate }
-}
-
-type PricedCounts = Omit<TokenCounts, 'reasoningTokens'>
-
-/** Both kinds of write have one price today. */
-function cacheWrites(
-  row: Pick<TokenCounts, 'cacheWrite5mTokens' | 'cacheWrite1hTokens'>
-): number {
-  return (row.cacheWrite5mTokens ?? 0) + (row.cacheWrite1hTokens ?? 0)
-}
-
-export function observationCost(
-  row: PricedCounts,
-  price: ObservationCostPrice,
-  _serviceTier?: string | null
-): Prisma.Decimal {
-  const { inputRate, outputRate, cachedRate, writeRate } =
-    resolveEffectiveRates(row, price)
-  // `inputTokens` includes cache reads and cache writes; each is billed once, at its own rate.
-  const cached = row.cachedInputTokens ?? 0
-  const written = cacheWrites(row)
-  const plainInput = Math.max(0, (row.inputTokens ?? 0) - cached - written)
-  return new Prisma.Decimal(plainInput)
-    .mul(inputRate)
-    .add(new Prisma.Decimal(cached).mul(cachedRate))
-    .add(new Prisma.Decimal(written).mul(writeRate))
-    .add(new Prisma.Decimal(row.outputTokens ?? 0).mul(outputRate))
-    .div(MILLION)
-}
-
-/** What cache reads saved, less what cache writes cost above plain input. Can be negative. */
-export function observationCacheSavings(
-  row: Omit<PricedCounts, 'outputTokens'>,
-  price: ObservationCostPrice
-): Prisma.Decimal {
-  const { inputRate, cachedRate, writeRate } = resolveEffectiveRates(row, price)
-  return new Prisma.Decimal(row.cachedInputTokens ?? 0)
-    .mul(inputRate.sub(cachedRate))
-    .sub(new Prisma.Decimal(cacheWrites(row)).mul(writeRate.sub(inputRate)))
-    .div(MILLION)
-}
-
-function cacheHitRateOf(
-  inputTokens: number | null,
-  cachedInputTokens: number | null
-): number | null {
-  if (!inputTokens || cachedInputTokens === null) return null
-  return new Prisma.Decimal(cachedInputTokens).div(inputTokens).toNumber()
-}
-
-/**
- * A self-report describes the same session as the tool's own records; when an
- * Execution has any other source, its self-report is left out so the tokens are
- * not counted twice.
- */
-function selectObservations(rows: Observation[]): Observation[] {
-  const withDirectSource = new Set(
-    rows.filter((row) => row.source !== 'self-report').map((r) => r.executionId)
-  )
-  return rows.filter(
-    (row) =>
-      row.source !== 'self-report' || !withDirectSource.has(row.executionId)
-  )
-}
-
-type PricingByRoute = Map<string, PricingRow[]>
-
-function pricingKey(modelKey: string, route: PricingRoute | null): string {
-  return `${modelKey}\0${route ? `${route.key}:${route.kind ?? ''}:${route.gatewayProviderKey ?? ''}` : ''}`
-}
-
-async function loadPricing(
-  pairs: Array<{ modelKey: string; route: PricingRoute | null }>,
-  db: UsageDb = prisma
-): Promise<PricingByRoute> {
-  const pricing: PricingByRoute = new Map()
-  for (const { modelKey, route } of pairs) {
-    const key = pricingKey(modelKey, route)
-    if (!pricing.has(key)) {
-      pricing.set(key, await pricingRowsFor(modelKey, route, db))
-    }
-  }
-  return pricing
-}
-
-/** The price row for an observation, or null when it cannot be priced. */
-function priceFor(
-  row: Observation,
-  route: PricingRoute | null,
-  serviceTier: string | null,
-  pricing: PricingByRoute
-): PricingRow | null {
-  if (!row.modelKey || row.inputTokens === null || row.outputTokens === null)
-    return null
-  const price = priceAt(
-    pricing.get(pricingKey(row.modelKey, route)) ?? [],
-    row.observedAt,
-    serviceTier
-  )
-  return price?.inputPerMillion != null && price.outputPerMillion != null
-    ? price
-    : null
-}
-
-type Rollup = ExecutionUsageRollup
 
 /** What an upload says about the state of the read, beside its records. */
 export type UsageReadUpdate = {
@@ -336,7 +75,7 @@ async function sessionTotalTokens(
   db: UsageDb,
   tenantId: string,
   executionId: string,
-  observations: Observation[]
+  observations: UsageRecordRow[]
 ): Promise<bigint> {
   const own = totalTokens(
     observations.reduce((totals, row) => {
@@ -363,6 +102,21 @@ async function sessionTotalTokens(
   )
 }
 
+async function accountOwners(
+  tenantId: string,
+  records: readonly Pick<UsageRecordRow, 'accountId'>[],
+  db: UsageDb = prisma
+): Promise<AccountOwners> {
+  const ids = [...new Set(records.flatMap((row) => row.accountId ?? []))]
+  if (ids.length === 0) return new Map()
+  const accounts = await db.account.findMany({
+    where: { tenantId, id: { in: ids } },
+    select: { id: true, ownerUserId: true },
+  })
+  return new Map(accounts.map((account) => [account.id, account]))
+}
+
+/** Everything about the usage of one execution, from its records. */
 export async function computeExecutionUsage(
   tenantId: string,
   executionId: string,
@@ -372,7 +126,7 @@ export async function computeExecutionUsage(
   const [execution, stored, existingUsage] = await Promise.all([
     db.execution.findFirst({
       where: { id: executionId, tenantId },
-      select: { routeKey: true, runtimeConfiguration: true },
+      select: { id: true, routeKey: true, runtimeConfiguration: true },
     }),
     db.usageObservation.findMany({
       where: { tenantId, executionId },
@@ -386,58 +140,21 @@ export async function computeExecutionUsage(
       },
     }),
   ])
-  const route: PricingRoute | null = execution?.routeKey
-    ? await db.aiRoute.findUnique({
-        where: { key: execution.routeKey },
-        select: { key: true, kind: true, gatewayProviderKey: true },
-      })
-    : null
-  const serviceTier = executionServiceTier(execution?.runtimeConfiguration)
   const observations = selectObservations(stored)
-  const totals = emptyTokenCounts()
-  const byModel: Record<string, TokenCounts> = {}
-  let reportedCost: Prisma.Decimal | null = null
-  let reportedCurrency: string | null = null
-  for (const row of observations) {
-    addTokenCounts(totals, row)
-    const label = row.modelKey ?? row.rawModel ?? 'unknown'
-    addTokenCounts((byModel[label] ??= emptyTokenCounts()), row)
-    if (row.billedCost !== null) {
-      reportedCost = (reportedCost ?? ZERO).add(row.billedCost)
-      reportedCurrency ??= row.billedCurrency
-    }
-  }
-
-  const pricing = await loadPricing(
-    observations.flatMap((row) =>
-      row.modelKey ? [{ modelKey: row.modelKey, route }] : []
-    ),
+  const books = await loadPriceBooks(
+    observations,
+    execution ? [execution] : [],
     db
   )
-  let calculated: Prisma.Decimal | null = null
-  let cacheSavings: Prisma.Decimal | null = null
-  let unpriced = 0
-  const used = new Map<string, PricingRow>()
-  for (const row of observations) {
-    const price = priceFor(row, route, serviceTier, pricing)
-    if (!price) {
-      unpriced += 1
-      continue
-    }
-    used.set(price.id, price)
-    calculated = (calculated ?? ZERO).add(
-      observationCost(row, price, serviceTier)
-    )
-    cacheSavings = (cacheSavings ?? ZERO).add(
-      observationCacheSavings(row, price)
-    )
-  }
-  const currencies = new Set([...used.values()].map((row) => row.currency))
-  // A single execution with any unpriced observation shows Unknown (D11).
-  const complete = currencies.size === 1 && unpriced === 0
-  const calculatedCost = complete ? calculated : null
-  const calculatedCurrency = complete ? [...currencies][0]! : null
-  const pricingId = complete && used.size === 1 ? [...used.keys()][0]! : null
+  const work = emptyWork()
+  const byModel: Record<string, TokenCounts> = {}
+  const priced = observations.map((record) => {
+    const money = moneyOf(record, books)
+    addWork(work, record, money, false)
+    const label = record.modelKey ?? record.rawModel ?? 'unknown'
+    addTokenCounts((byModel[label] ??= emptyTokenCounts()), record)
+    return { record, money }
+  })
 
   const lastReadAt =
     update.read === 'finished'
@@ -463,33 +180,42 @@ export async function computeExecutionUsage(
         : await sessionTotalTokens(db, tenantId, executionId, observations),
   })
 
-  const rollup: Rollup = {
-    executionId,
-    ...totals,
-    requestCount: observations.length,
-    ...state,
-    reportedCost: reportedCost === null ? null : reportedCost.toString(),
-    calculatedCost: calculatedCost === null ? null : calculatedCost.toString(),
-    calculatedCurrency,
-    pricingId,
-    unpricedObservations: unpriced,
-    cacheHitRate: cacheHitRateOf(totals.inputTokens, totals.cachedInputTokens),
-    cacheSavings: cacheSavings === null ? null : cacheSavings.toNumber(),
-  }
-
   return {
-    totals,
+    work,
+    money: addMoney(work.money),
+    priced,
     byModel,
     lastReadAt,
     harnessTotalTokens,
     state,
-    requestCount: observations.length,
-    reportedCost,
-    reportedCurrency,
-    calculatedCost,
-    calculatedCurrency,
-    pricingId,
-    rollup,
+  }
+}
+
+type ComputedUsage = Awaited<ReturnType<typeof computeExecutionUsage>>
+
+/** The computed usage as one viewer may see it. */
+async function rollupFor(
+  tenantId: string,
+  executionId: string,
+  { work, money, state, priced }: ComputedUsage,
+  viewer: UsageMoneyViewer
+): Promise<ExecutionUsageRollup> {
+  const records = priced.map(({ record }) => record)
+  const owners = viewer.all ? new Map() : await accountOwners(tenantId, records)
+  const restricted =
+    !viewer.all &&
+    records.some((record) => hidesPayment(viewer, record, owners))
+  return {
+    executionId,
+    ...figuresOf(
+      {
+        ...work,
+        restricted,
+        executionIds: new Set([executionId]),
+      },
+      money,
+      [state]
+    ),
   }
 }
 
@@ -499,49 +225,59 @@ export async function recomputeExecutionUsage(
   executionId: string,
   update: UsageReadUpdate = {},
   db: UsageDb = prisma
-): Promise<Rollup> {
+): Promise<void> {
   const computed = await computeExecutionUsage(
     tenantId,
     executionId,
     update,
     db
   )
+  const { work, money } = computed
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
-  const usagePayload = {
-    id: generateId('executionUsage'),
-    tenantId,
-    executionId,
-    inputTokens: computed.totals.inputTokens,
-    cachedInputTokens: computed.totals.cachedInputTokens,
-    outputTokens: computed.totals.outputTokens,
-    reasoningTokens: computed.totals.reasoningTokens,
-    cacheWrites: addCounts(
-      computed.totals.cacheWrite5mTokens,
-      computed.totals.cacheWrite1hTokens
-    ),
-    cacheReads: computed.totals.cachedInputTokens,
-    requestCount: computed.requestCount,
-    reportedCost: computed.reportedCost,
-    reportedCurrency: computed.reportedCurrency,
-    durationMs: update.durationMs,
-    calculatedCost: computed.calculatedCost,
-    calculatedCurrency: computed.calculatedCurrency,
-    pricingId: computed.pricingId,
-    lastReadAt: computed.lastReadAt,
-    harnessTotalTokens: computed.harnessTotalTokens,
-    ...computed.state,
-    metadata: { byModel: computed.byModel },
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  }
-  await repository.upsertExecutionUsage(usagePayload, db)
-  return computed.rollup
+  await repository.upsertExecutionUsage(
+    {
+      id: generateId('executionUsage'),
+      tenantId,
+      executionId,
+      ...work.tokens,
+      webSearchRequests: work.webSearchRequests,
+      requestCount: work.requests,
+      durationMs: update.durationMs,
+      apiValue: money.apiValue,
+      apiValueCurrency: money.currency,
+      cash: money.cash,
+      cashCurrency: money.cashCurrency,
+      cashState: money.cashState,
+      cacheSavings: money.cacheSavings,
+      unpricedRequests: money.unpricedRequests,
+      unknownFundingRequests: money.unknownFundingRequests,
+      missingRates: money.missingRates,
+      lastReadAt: computed.lastReadAt,
+      harnessTotalTokens: computed.harnessTotalTokens,
+      ...computed.state,
+      metadata: { byModel: computed.byModel },
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    },
+    db
+  )
+}
+
+/** The usage of one execution for a viewer. Without a viewer, payments are hidden. */
+export async function readExecutionRollup(
+  tenantId: string,
+  executionId: string,
+  viewer: UsageMoneyViewer = NO_MONEY_VIEWER
+): Promise<ExecutionUsageRollup> {
+  const computed = await computeExecutionUsage(tenantId, executionId)
+  return rollupFor(tenantId, executionId, computed, viewer)
 }
 
 export async function getExecutionUsage(
   organizationId: string,
-  executionId: string
-): Promise<ServiceResult<ExecutionUsageRollup>> {
+  executionId: string,
+  viewer: UsageMoneyViewer = NO_MONEY_VIEWER
+): Promise<ServiceResult<ExecutionUsageRead>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
   const tenantId = tenant.data.id
@@ -549,7 +285,11 @@ export async function getExecutionUsage(
   if (!execution)
     return { data: null, error: getError('projects/execution-not-found') }
   const computed = await computeExecutionUsage(tenantId, executionId)
-  return { data: computed.rollup, error: null }
+  const [rollup, subscriptionShare] = await Promise.all([
+    rollupFor(tenantId, executionId, computed, viewer),
+    subscriptionShareOf({ tenantId, work: computed.priced, viewer }),
+  ])
+  return { data: { ...rollup, subscriptionShare }, error: null }
 }
 
 export async function recordLimitSnapshots(
@@ -730,23 +470,11 @@ export type UsageSummary = {
   since: string
   until: string
   groupBy: UsageSummaryGroupBy
+  total: UsageFigures
   groups: UsageSummaryGroup[]
+  subscriptionShare?: SubscriptionShare | null
   limits: UsageAccountLimits[]
 }
-
-type UsageGroup = {
-  tokens: TokenCounts
-  executionIds: Set<string>
-  /** Cost of the priced observations only. */
-  cost: Prisma.Decimal
-  currencies: Set<string>
-  reportedCount: number
-  calculatedCount: number
-  unpriced: number
-  cacheSavings: Prisma.Decimal | null
-}
-
-type UsageGroupState = ReturnType<typeof groupCompleteness>
 
 type GroupBy = UsageSummary['groupBy']
 
@@ -754,7 +482,19 @@ function dayStartSeconds(day: string): bigint {
   return BigInt(Math.floor(Date.parse(`${day}T00:00:00.000Z`) / 1000))
 }
 
-/** Groups the month's or range's observations with their priced cost, exact in Decimal. */
+type UsageGroup = {
+  work: WorkUsage
+  states: UsageState[]
+}
+
+type AggregatedUsage = {
+  total: UsageGroup
+  groups: Map<string, UsageGroup>
+  /** Every record with its money, for the share of a plan. */
+  priced: ComputedUsage['priced']
+}
+
+/** Groups the records of a range. The money of each record is calculated once. */
 async function aggregateUsage(
   tenantId: string,
   query: {
@@ -768,8 +508,14 @@ async function aggregateUsage(
     runIds?: string[]
     issueId?: string
     goalId?: string
-  }
-): Promise<Map<string, UsageGroup & UsageGroupState>> {
+  },
+  viewer: UsageMoneyViewer
+): Promise<AggregatedUsage> {
+  const nothing = (): AggregatedUsage => ({
+    total: { work: emptyWork(), states: [] },
+    groups: new Map(),
+    priced: [],
+  })
   const hasScopedFilter = Boolean(
     query.projectId || query.runId || query.issueId || query.goalId
   )
@@ -786,7 +532,7 @@ async function aggregateUsage(
         goalId: query.goalId,
       }
     )
-    if (executionIds.length === 0) return new Map()
+    if (executionIds.length === 0) return nothing()
     executionIdFilter = { executionId: { in: executionIds } }
   }
 
@@ -806,7 +552,7 @@ async function aggregateUsage(
     },
   })
   const observations = selectObservations(stored)
-  if (observations.length === 0) return new Map()
+  if (observations.length === 0) return nothing()
 
   const executions = await prisma.execution.findMany({
     where: {
@@ -823,35 +569,14 @@ async function aggregateUsage(
     },
   })
   const executionById = new Map(executions.map((exec) => [exec.id, exec]))
-  const distinctRouteKeys = [
-    ...new Set(
-      executions.flatMap((exec) => (exec.routeKey ? [exec.routeKey] : []))
-    ),
-  ]
-  const routes =
-    distinctRouteKeys.length > 0
-      ? await prisma.aiRoute.findMany({
-          where: { key: { in: distinctRouteKeys } },
-          select: { key: true, kind: true, gatewayProviderKey: true },
-        })
-      : []
-  const routeByKey = new Map(routes.map((route) => [route.key, route]))
-  const routeOf = (row: Observation): PricingRoute | null => {
-    const key = executionById.get(row.executionId)?.routeKey ?? null
-    return key ? (routeByKey.get(key) ?? null) : null
-  }
-  const serviceTierOf = (row: Observation): 'fast' | null =>
-    executionServiceTier(
-      executionById.get(row.executionId)?.runtimeConfiguration
-    )
+  const [books, owners] = await Promise.all([
+    loadPriceBooks(observations, executions),
+    viewer.all
+      ? (new Map() as AccountOwners)
+      : accountOwners(tenantId, observations),
+  ])
 
-  const pricing = await loadPricing(
-    observations.flatMap((row) =>
-      row.modelKey ? [{ modelKey: row.modelKey, route: routeOf(row) }] : []
-    )
-  )
-
-  function groupKeyOf(row: Observation): string {
+  function groupKeyOf(row: UsageRecordRow): string {
     switch (query.groupBy) {
       case 'day':
         return new Date(Number(row.observedAt) * 1000)
@@ -879,61 +604,33 @@ async function aggregateUsage(
     }
   }
 
-  const groups = new Map<string, UsageGroup>()
-  for (const row of observations) {
-    const key = groupKeyOf(row)
+  const total = emptyWork()
+  const groups = new Map<string, WorkUsage>()
+  const priced = observations.map((record) => {
+    const key = groupKeyOf(record)
     let group = groups.get(key)
-    if (!group) {
-      group = {
-        tokens: emptyTokenCounts(),
-        executionIds: new Set(),
-        cost: ZERO,
-        currencies: new Set(),
-        reportedCount: 0,
-        calculatedCount: 0,
-        unpriced: 0,
-        cacheSavings: null,
-      }
-      groups.set(key, group)
-    }
-    addTokenCounts(group.tokens, row)
-    group.executionIds.add(row.executionId)
-    const route = routeOf(row)
-    const serviceTier = serviceTierOf(row)
-    const catalogPrice = priceFor(row, route, serviceTier, pricing)
-    if (catalogPrice) {
-      group.cacheSavings = (group.cacheSavings ?? ZERO).add(
-        observationCacheSavings(row, catalogPrice)
-      )
-    }
-    if (row.billedCost !== null && isMeteredRoute(route)) {
-      group.reportedCount += 1
-      group.cost = group.cost.add(row.billedCost)
-      group.currencies.add(row.billedCurrency ?? 'USD')
-      continue
-    }
-    if (!catalogPrice) {
-      group.unpriced += 1
-      continue
-    }
-    group.calculatedCount += 1
-    group.currencies.add(catalogPrice.currency)
-    group.cost = group.cost.add(observationCost(row, catalogPrice, serviceTier))
+    if (!group) groups.set(key, (group = emptyWork()))
+    const money = moneyOf(record, books)
+    const hidden = !viewer.all && hidesPayment(viewer, record, owners)
+    addWork(group, record, money, hidden)
+    addWork(total, record, money, hidden)
+    return { record, money }
+  })
+  const withStates = (work: WorkUsage): UsageGroup => ({
+    work,
+    states: [...work.executionIds].map((id) =>
+      storedState(executionById.get(id)?.usage)
+    ),
+  })
+  return {
+    total: withStates(total),
+    groups: new Map([...groups].map(([key, work]) => [key, withStates(work)])),
+    priced,
   }
-  return new Map(
-    [...groups].map(([key, group]) => [
-      key,
-      {
-        ...group,
-        ...groupCompleteness(
-          [...group.executionIds].map((id) =>
-            storedState(executionById.get(id)?.usage)
-          )
-        ),
-      },
-    ])
-  )
 }
+
+const groupFigures = ({ work, states }: UsageGroup) =>
+  figuresOf(work, addMoney(work.money), states)
 
 /** The stored state; an execution whose usage was never added up is partial. */
 function storedState(
@@ -946,28 +643,31 @@ function storedState(
   }) as UsageState
 }
 
-/** The cost of a group, when it has a price in one currency. */
-function pricedCost(group: UsageGroup) {
-  const [currency, ...others] = group.currencies
-  return currency &&
-    others.length === 0 &&
-    group.reportedCount + group.calculatedCount > 0
-    ? { amount: group.cost.toNumber(), currency }
-    : null
-}
-
-/** Tokens and cost of each Run, over its whole life. */
+/** Tokens and API-price value of each Run, over its whole life. */
 export async function usageByRun(tenantId: string, runIds: string[]) {
-  const groups = await aggregateUsage(tenantId, {
-    since: '2000-01-01',
-    until: new Date(nowUnixSeconds() * 1000).toISOString().slice(0, 10),
-    groupBy: 'run',
-    runIds,
-  })
+  const { groups } = await aggregateUsage(
+    tenantId,
+    {
+      since: '2000-01-01',
+      until: new Date(nowUnixSeconds() * 1000).toISOString().slice(0, 10),
+      groupBy: 'run',
+      runIds,
+    },
+    NO_MONEY_VIEWER
+  )
   return new Map(
     [...groups].map(([runId, group]) => {
-      const tokens = totalTokens(group.tokens) || null
-      return [runId, { tokens, cost: pricedCost(group) }]
+      const { apiValue, currency, ...figures } = groupFigures(group)
+      return [
+        runId,
+        {
+          tokens: totalTokens(figures) || null,
+          apiValue:
+            apiValue !== null && currency !== null
+              ? { amount: apiValue, currency }
+              : null,
+        },
+      ]
     })
   )
 }
@@ -976,7 +676,8 @@ export async function usageSummary(
   organizationId: string,
   query: UsageSummaryQuery,
   readableProjectIds?: string[],
-  viewer?: FleetViewer
+  viewer?: FleetViewer,
+  moneyViewer: UsageMoneyViewer = NO_MONEY_VIEWER
 ): Promise<ServiceResult<UsageSummary>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
@@ -1024,16 +725,20 @@ export async function usageSummary(
   const groupBy = query.groupBy ?? 'model'
 
   const [aggregated, snapshots, accounts] = await Promise.all([
-    aggregateUsage(tenantId, {
-      since,
-      until,
-      groupBy,
-      projectId: query.projectId,
-      projectIds: readableProjectIds,
-      runId: query.runId,
-      issueId: query.issueId,
-      goalId: query.goalId,
-    }),
+    aggregateUsage(
+      tenantId,
+      {
+        since,
+        until,
+        groupBy,
+        projectId: query.projectId,
+        projectIds: readableProjectIds,
+        runId: query.runId,
+        issueId: query.issueId,
+        goalId: query.goalId,
+      },
+      moneyViewer
+    ),
     prisma.agentLimitSnapshot.findMany({
       where: { tenantId },
       orderBy: { observedAt: 'desc' },
@@ -1051,46 +756,25 @@ export async function usageSummary(
       ? snapshots.filter((row) => !hiddenRefs.has(row.accountRef))
       : snapshots
 
-  const groups: UsageSummaryGroup[] = [...aggregated.entries()].map(
-    ([key, g]) => {
-      const hasPriced = g.reportedCount > 0 || g.calculatedCount > 0
-      const singleCurrency =
-        g.currencies.size === 1 ? [...g.currencies][0]! : null
-      const cost = pricedCost(g)
-      const costBasis: CostBasis =
-        !hasPriced || !singleCurrency
-          ? 'unknown'
-          : g.reportedCount > 0 && g.calculatedCount > 0
-            ? 'mixed'
-            : g.reportedCount > 0
-              ? 'reported'
-              : 'api-equivalent'
-      return {
-        key,
-        ...g.tokens,
-        completeness: g.completeness,
-        incompleteReasons: g.incompleteReasons,
-        incompleteExecutions: g.incompleteExecutions,
-        cost: cost?.amount ?? null,
-        costBasis,
-        currency: cost?.currency ?? null,
-        unpricedObservations: g.unpriced,
-        cacheHitRate: cacheHitRateOf(
-          g.tokens.inputTokens,
-          g.tokens.cachedInputTokens
-        ),
-        cacheSavings:
-          g.cacheSavings === null ? null : g.cacheSavings.toNumber(),
-      }
-    }
-  )
-
   return {
     data: {
       since,
       until,
       groupBy,
-      groups,
+      total: groupFigures(aggregated.total),
+      groups: [...aggregated.groups].map(([key, group]) => ({
+        key,
+        ...groupFigures(group),
+      })),
+      ...(query.include === 'share'
+        ? {
+            subscriptionShare: await subscriptionShareOf({
+              tenantId,
+              work: aggregated.priced,
+              viewer: moneyViewer,
+            }),
+          }
+        : {}),
       limits: buildUsageAccountLimits({
         accounts: visibleAccounts,
         snapshots: visibleSnapshots,
@@ -1144,21 +828,23 @@ export async function budgetStatus(
   const nowIso = new Date(nowUnixSeconds() * 1000).toISOString()
   const month = nowIso.slice(0, 7)
 
-  const groups = await aggregateUsage(tenantId, {
-    since: `${month}-01`,
-    until: nowIso.slice(0, 10),
-    groupBy: 'project',
-    ...(isOrgScope ? {} : { projectId: projectId! }),
-  })
-  let spent = ZERO
-  for (const group of groups.values()) {
-    if (
-      [...group.currencies].some((currency) => currency !== budget.currency)
-    ) {
-      return null
-    }
-    spent = spent.add(group.cost)
-  }
+  const { total } = await aggregateUsage(
+    tenantId,
+    {
+      since: `${month}-01`,
+      until: nowIso.slice(0, 10),
+      groupBy: 'project',
+      ...(isOrgScope ? {} : { projectId: projectId! }),
+    },
+    NO_MONEY_VIEWER
+  )
+  const money = addMoney(total.work.money)
+  if (
+    money.currency !== budget.currency &&
+    money.unpricedRequests < total.work.requests
+  )
+    return null
+  const spent = money.apiValue ?? ZERO
 
   let scope = 'organization'
   let scopeKey = 'org'

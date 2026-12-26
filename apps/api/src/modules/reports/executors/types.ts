@@ -7,6 +7,7 @@ import type {
 import type { ReportPeriod } from '@876/projects/metrics'
 
 import type { ProjectsError } from '../../../http/errors.js'
+import type { UsageMoneyViewer } from '../../delivery/index.js'
 import type { CalcInput } from '../../statistics/statistics.types.js'
 import type { ReportReadAccess } from '../reports.repository.js'
 
@@ -21,6 +22,8 @@ export type ReportContext = Pick<
   'tenantId' | 'scope' | 'access' | 'now' | 'window'
 > & {
   organizationId: string
+  /** Whose payments the caller may see. */
+  money: UsageMoneyViewer
   timezone: string
   definition: ReportDefinition
   query: NormalizedReportQuery

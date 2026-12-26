@@ -12,16 +12,26 @@ import * as repository from './delivery.repository.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
 import { LEGACY_KEY_PREFIX } from './delivery.usage-completeness.js'
 import {
-  checkBudgets,
-  computeExecutionUsage,
+  accountsByRef,
+  fundingOf,
+  launchFunding,
+  type FundingAccount,
+  type LaunchFunding,
+} from './delivery.usage-funding.js'
+import {
   executionServiceTier,
+  type UsageRecordRow,
+} from './delivery.usage-money.js'
+import {
+  checkBudgets,
+  readExecutionRollup,
   recomputeExecutionUsage,
   type UsageReadUpdate,
 } from './delivery.usage.js'
 
 type UsageBatch = ReturnType<typeof recordUsageInputSchema.parse>
 type ObservationInput = UsageBatch['observations'][number]
-export type UsageRecordRow = Prisma.UsageObservationGetPayload<object>
+export type { UsageRecordRow }
 type Tx = Prisma.TransactionClient
 
 const WRITE_CHUNK = 500
@@ -381,6 +391,27 @@ async function catalogKeys(
   return keys
 }
 
+/** Payments that a provider can send a bill for. */
+const BILLED_FUNDING: ReadonlySet<string> = new Set([
+  'gateway',
+  'api',
+  'credits',
+])
+
+/** A bill counts only from a tool's live output, for a request that is paid per use. */
+function acceptedBill(o: ObservationInput, funding: string) {
+  if (
+    o.billedCost === undefined ||
+    !BILLED_FUNDING.has(funding) ||
+    (o.source !== 'harness-output' && o.source !== 'telemetry')
+  )
+    return { billedCost: null, billedCurrency: null }
+  return {
+    billedCost: new Prisma.Decimal(o.billedCost),
+    billedCurrency: o.billedCurrency ?? 'USD',
+  }
+}
+
 const decimalOrNull = (value: number | undefined) =>
   value === undefined ? null : new Prisma.Decimal(value)
 
@@ -400,25 +431,41 @@ async function readingRows(input: {
     uploading.harnessKey,
     observations.flatMap((o) => (o.rawModel ? [o.rawModel] : []))
   )
-  const refs = new Set(observations.flatMap((o) => o.accountRef ?? []))
-  const accounts = refs.size
-    ? await prisma.account.findMany({
-        where: { tenantId, accountRef: { in: [...refs] } },
-        select: { id: true, accountRef: true },
-      })
-    : []
-  const accountIds = new Map(accounts.map((row) => [row.accountRef, row.id]))
+  const [accounts, launches] = await Promise.all([
+    accountsByRef(
+      tenantId,
+      observations.flatMap((o) => o.accountRef ?? [])
+    ),
+    launchFunding(tenantId, [
+      ...new Set([uploading.id, ...input.candidates.map(({ id }) => id)]),
+    ]),
+  ])
   return observations.map((o) => {
     const observedAt = toDbUnixSeconds(o.observedAt)
     const byTime = ownerExecutionFor(input.candidates, observedAt, uploading.id)
     const owner = byTime && input.writable.has(byTime.id) ? byTime : uploading
+    const launch = launches.get(owner.id)
+    const read = o.accountRef ? (accounts.get(o.accountRef) ?? null) : null
+    // The reader knows the account of the launch that it reads for. An earlier
+    // execution of the same session can have run on another one.
+    const account: FundingAccount | null =
+      owner.id === uploading.id
+        ? (read ?? launch?.account ?? null)
+        : (launch?.account ?? null)
+    const funding = fundingOf({
+      claimed: o.funding,
+      rawModel: o.rawModel ?? owner.rawModelIdentifier,
+      route: launch?.route ?? null,
+      account,
+      observedAt,
+    })
     return {
       id: generateId('usageObservation'),
       tenantId,
       executionId: owner.id,
       runId: owner.runId,
       projectId: owner.projectId,
-      accountId: (o.accountRef && accountIds.get(o.accountRef)) || null,
+      accountId: account?.id ?? null,
       harnessKey: o.harnessKey ?? uploading.harnessKey,
       modelKey: o.rawModel ? (models.get(o.rawModel) ?? null) : null,
       rawModel: o.rawModel ?? null,
@@ -428,7 +475,7 @@ async function readingRows(input: {
       nativeSessionId: o.nativeSessionId ?? null,
       nativeAgentId: o.nativeAgentId ?? null,
       querySource: o.querySource ?? null,
-      funding: o.funding ?? 'unknown',
+      funding,
       inputTokens: o.inputTokens,
       cachedInputTokens: o.cachedInputTokens,
       cacheWrite5mTokens: o.cacheWrite5mTokens,
@@ -439,8 +486,7 @@ async function readingRows(input: {
       // A tool that does not write its tier runs on the one the launch chose.
       speed: o.speed ?? owner.speed,
       harnessEstimate: decimalOrNull(o.harnessEstimate),
-      billedCost: decimalOrNull(o.billedCost),
-      billedCurrency: o.billedCurrency ?? null,
+      ...acceptedBill(o, funding),
       scanId: input.scanId,
       observedAt,
       createdAt: timestamp,
@@ -756,12 +802,48 @@ export async function recordUsage(
   if (stored.changedExecutionIds.size > 0)
     for (const projectId of stored.changedProjectIds)
       await checkBudgets(organizationId, tenantId, projectId)
-  const { rollup } = await computeExecutionUsage(tenantId, executionId)
+  const rollup = await readExecutionRollup(tenantId, executionId)
   const { inserted, updated, unchanged, conflicts, removed } = stored
   return {
     data: { inserted, updated, unchanged, conflicts, removed, rollup },
     error: null,
   }
+}
+
+/**
+ * Finds the account and payment of records that were stored without them.
+ * Returns how many it changed; the caller adds the execution up again.
+ */
+export async function assignMissingFunding(
+  tenantId: string,
+  executionId: string
+): Promise<number> {
+  const rows = await prisma.usageObservation.findMany({
+    where: { tenantId, executionId, accountId: null, funding: 'unknown' },
+    select: { id: true, rawModel: true, observedAt: true },
+  })
+  if (rows.length === 0) return 0
+  const launch: LaunchFunding | undefined = (
+    await launchFunding(tenantId, [executionId])
+  ).get(executionId)
+  if (!launch) return 0
+  const byFunding = new Map<string, string[]>()
+  for (const row of rows) {
+    const funding = fundingOf({ ...launch, ...row })
+    const ids = byFunding.get(funding)
+    if (ids) ids.push(row.id)
+    else byFunding.set(funding, [row.id])
+  }
+  let changed = 0
+  for (const [funding, ids] of byFunding) {
+    if (funding === 'unknown' && !launch.account) continue
+    const { count } = await prisma.usageObservation.updateMany({
+      where: { tenantId, id: { in: ids }, accountId: null, funding: 'unknown' },
+      data: { funding, accountId: launch.account?.id ?? null },
+    })
+    changed += count
+  }
+  return changed
 }
 
 /**
@@ -788,6 +870,16 @@ export async function recordClientUsage(
   )
   const requestKey = `client:${executionId}`
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
+  const launch = (await launchFunding(tenantId, [executionId])).get(executionId)
+  const paid = {
+    accountId: launch?.account?.id ?? null,
+    funding: fundingOf({
+      rawModel,
+      route: launch?.route ?? null,
+      account: launch?.account ?? null,
+      observedAt: timestamp,
+    }),
+  }
   await prisma.$transaction(async (tx) => {
     await lockExecutions(tx, tenantId, [executionId])
     const reported = {
@@ -796,7 +888,7 @@ export async function recordClientUsage(
       cacheWrite5mTokens: usage.cacheWrites,
       outputTokens: usage.outputTokens,
       reasoningTokens: usage.reasoningTokens,
-      harnessEstimate: usage.reportedCost,
+      harnessEstimate: usage.costEstimate,
     }
     await tx.usageObservation.upsert({
       where: { tenantId_requestKey: { tenantId, requestKey } },
@@ -813,11 +905,17 @@ export async function recordClientUsage(
         source: 'self-report',
         grain: 'session-total',
         ...reported,
+        ...paid,
         observedAt: timestamp,
         createdAt: timestamp,
         updatedAt: timestamp,
       },
-      update: { ...reported, observedAt: timestamp, updatedAt: timestamp },
+      update: {
+        ...reported,
+        ...paid,
+        observedAt: timestamp,
+        updatedAt: timestamp,
+      },
     })
     await recomputeExecutionUsage(
       tenantId,

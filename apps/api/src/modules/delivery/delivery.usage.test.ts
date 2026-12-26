@@ -13,7 +13,6 @@ const m = vi.hoisted(() => ({
   executionUsageFind: vi.fn(),
   pricingFind: vi.fn(),
   modelFind: vi.fn(),
-  routeFindUnique: vi.fn(),
   routeFindMany: vi.fn(),
   runFindFirst: vi.fn(),
   issueFindFirst: vi.fn(),
@@ -43,8 +42,8 @@ vi.mock('../../db/index.js', () => {
     execution: { findFirst: m.executionFind, findMany: m.executionFindMany },
     executionUsage: { findFirst: m.executionUsageFind },
     aiModelRoutePricing: { findMany: m.pricingFind },
-    aiModel: { findFirst: m.modelFind },
-    aiRoute: { findUnique: m.routeFindUnique, findMany: m.routeFindMany },
+    aiModel: { findMany: m.modelFind },
+    aiRoute: { findMany: m.routeFindMany },
     run: { findFirst: m.runFindFirst },
     issue: { findFirst: m.issueFindFirst },
     goal: { findFirst: m.goalFindFirst },
@@ -81,20 +80,10 @@ vi.mock('../preferences/index.js', () => ({
 
 import {
   checkBudgets,
-  executionServiceTier,
-  getExecutionUsage,
-  observationCacheSavings,
-  observationCost,
-  pricingRowsFor,
   recomputeExecutionUsage,
   recordLimitSnapshots,
-  usageByRun,
   usageSummary,
 } from './delivery.usage.js'
-import { loadModelsDevSnapshot } from '../ai-catalog/sources/models-dev.snapshot.js'
-import { parseModelsDevCatalog } from '../ai-catalog/sources/models-dev.js'
-import { mapModelsDevCatalog } from '../ai-catalog/sources/models-dev.mapping.js'
-import { extractModelsDevPricing } from '../ai-catalog/sources/pricing.js'
 import {
   buildFleetAccounts,
   buildUsageAccountLimits,
@@ -122,6 +111,11 @@ function stored(overrides: Record<string, unknown> = {}) {
     harnessKey: 'claude-code',
     modelKey: 'claude-x',
     rawModel: 'claude-x',
+    accountId: null,
+    funding: 'unknown',
+    grain: 'request',
+    speed: null,
+    webSearchRequests: null,
     billedCost: null,
     billedCurrency: null,
     observedAt: 1000n,
@@ -140,6 +134,8 @@ const price = {
   outputPerMillion: new Prisma.Decimal(15),
   cachedInputPerMillion: new Prisma.Decimal('0.3'),
   cacheWritePerMillion: null,
+  cacheWrite1hPerMillion: null,
+  webSearchPerRequest: null,
   reasoningPerMillion: null,
   currency: 'USD',
   effectiveFrom: 0n,
@@ -157,6 +153,7 @@ beforeEach(() => {
     rawModelIdentifier: 'claude-x',
   })
   m.executionFind.mockResolvedValue({
+    id: 'ex1',
     routeKey: 'native',
     runtimeConfiguration: null,
   })
@@ -171,12 +168,7 @@ beforeEach(() => {
     },
   ])
   m.executionUsageFind.mockResolvedValue(null)
-  m.modelFind.mockResolvedValue({ providerKey: 'anthropic' })
-  m.routeFindUnique.mockResolvedValue({
-    key: 'native',
-    kind: 'native',
-    gatewayProviderKey: null,
-  })
+  m.modelFind.mockResolvedValue([{ key: 'claude-x', providerKey: 'anthropic' }])
   m.routeFindMany.mockResolvedValue([
     { key: 'native', kind: 'native', gatewayProviderKey: null },
   ])
@@ -193,16 +185,22 @@ beforeEach(() => {
 })
 
 describe('recomputeExecutionUsage', () => {
+  /** What the only writer stored. */
+  const recompute = async () => {
+    await recomputeExecutionUsage('t1', 'ex1')
+    return m.upsertExecutionUsage.mock.lastCall![0]
+  }
+
   it('counts a self-report only when nothing else describes the Execution', async () => {
     const report = stored({ source: 'self-report', inputTokens: 5_000_000 })
     m.findMany.mockResolvedValue([stored(), report])
-    expect(await recomputeExecutionUsage('t1', 'ex1')).toMatchObject({
+    expect(await recompute()).toMatchObject({
       inputTokens: 1_000_000,
       requestCount: 1,
     })
 
     m.findMany.mockResolvedValue([report])
-    expect(await recomputeExecutionUsage('t1', 'ex1')).toMatchObject({
+    expect(await recompute()).toMatchObject({
       inputTokens: 5_000_000,
       completeness: 'partial',
       incompleteReasons: ['self-reported'],
@@ -214,74 +212,26 @@ describe('recomputeExecutionUsage', () => {
       stored({ reasoningTokens: null, cacheWrite5mTokens: null }),
       stored({ reasoningTokens: null, cacheWrite5mTokens: 5 }),
     ])
-    expect(await recomputeExecutionUsage('t1', 'ex1')).toMatchObject({
+    expect(await recompute()).toMatchObject({
       reasoningTokens: null,
       cacheWrite5mTokens: 5,
     })
   })
 
-  it('reports unpriced observations instead of presenting a partial total', async () => {
+  it('says what the value leaves out, and never stores an unknown payment as 0', async () => {
     m.findMany.mockResolvedValue([
       stored(),
       stored({ modelKey: null, rawModel: 'mystery', inputTokens: 10 }),
       stored({ outputTokens: null }),
     ])
-    expect(await recomputeExecutionUsage('t1', 'ex1')).toMatchObject({
-      calculatedCost: null,
-      calculatedCurrency: null,
-      pricingId: null,
-      unpricedObservations: 2,
-    })
-  })
-
-  it('prices tokens with Decimal arithmetic', async () => {
-    expect(await recomputeExecutionUsage('t1', 'ex1')).toMatchObject({
-      calculatedCost: '3.96',
-      calculatedCurrency: 'USD',
-      pricingId: 'price_1',
-    })
-  })
-
-  it('bills cache writes once and never goes negative', () => {
-    const writePrice = {
-      ...price,
-      cacheWritePerMillion: new Prisma.Decimal('3.75'),
-    }
-    // input 1500 = 1000 plain + 300 read + 200 write.
-    expect(
-      observationCost(
-        {
-          inputTokens: 1500,
-          cachedInputTokens: 300,
-          cacheWrite5mTokens: 150,
-          cacheWrite1hTokens: 50,
-          outputTokens: 0,
-        },
-        writePrice
-      ).toString()
-    ).toBe('0.00384')
-    expect(
-      observationCost(
-        {
-          inputTokens: 0,
-          cachedInputTokens: 500,
-          cacheWrite5mTokens: 0,
-          cacheWrite1hTokens: 0,
-          outputTokens: 0,
-        },
-        writePrice
-      ).toString()
-    ).toBe('0.00015')
-  })
-
-  it('leaves the calculated cost null without a price and keeps the billed cost', async () => {
-    m.pricingFind.mockResolvedValue([])
-    m.findMany.mockResolvedValue([
-      stored({ billedCost: new Prisma.Decimal('1.5') }),
-    ])
-    expect(await recomputeExecutionUsage('t1', 'ex1')).toMatchObject({
-      calculatedCost: null,
-      reportedCost: '1.5',
+    const usage = await recompute()
+    expect(usage.apiValue.toString()).toBe('3.96')
+    expect(usage).toMatchObject({
+      apiValueCurrency: 'USD',
+      unpricedRequests: 2,
+      cash: null,
+      cashState: 'unknown',
+      unknownFundingRequests: 3,
     })
   })
 })
@@ -869,124 +819,6 @@ describe('buildFleetAccounts', () => {
 })
 
 describe('usageSummary', () => {
-  it('groups by model and by day with exact sums and the state of its executions', async () => {
-    const day1 = BigInt(Math.floor(Date.parse('2026-04-01T12:00:00Z') / 1000))
-    const day2 = BigInt(Math.floor(Date.parse('2026-04-02T12:00:00Z') / 1000))
-    m.findMany.mockResolvedValue([
-      stored({ observedAt: day1 }),
-      stored({ observedAt: day2 }),
-      stored({
-        observedAt: day2,
-        modelKey: 'gpt-5',
-        rawModel: 'gpt-5',
-        inputTokens: 500_000,
-        cachedInputTokens: 0,
-        outputTokens: 50_000,
-      }),
-    ])
-    m.pricingFind.mockImplementation(async ({ where }) =>
-      where.modelKey === 'claude-x' ? [price] : []
-    )
-
-    const byModel = await usageSummary('org', {
-      since: '2026-04-01',
-      until: '2026-04-02',
-      groupBy: 'model',
-    })
-    expect(m.findMany).toHaveBeenCalledWith({
-      where: {
-        tenantId: 't1',
-        observedAt: {
-          gte: BigInt(Date.parse('2026-04-01T00:00:00Z') / 1000),
-          lt: BigInt(Date.parse('2026-04-03T00:00:00Z') / 1000),
-        },
-      },
-    })
-    expect(byModel.data).not.toHaveProperty('costLabel')
-    expect(byModel.data?.groups).toEqual([
-      {
-        key: 'claude-x',
-        inputTokens: 2_000_000,
-        cachedInputTokens: 400_000,
-        cacheWrite5mTokens: 0,
-        cacheWrite1hTokens: 0,
-        outputTokens: 200_000,
-        reasoningTokens: 0,
-        cost: 7.92,
-        completeness: 'partial',
-        incompleteReasons: [],
-        incompleteExecutions: 1,
-        costBasis: 'api-equivalent',
-        currency: 'USD',
-        unpricedObservations: 0,
-        cacheHitRate: 0.2,
-        cacheSavings: 1.08,
-      },
-      {
-        key: 'gpt-5',
-        inputTokens: 500_000,
-        cachedInputTokens: 0,
-        cacheWrite5mTokens: 0,
-        cacheWrite1hTokens: 0,
-        outputTokens: 50_000,
-        reasoningTokens: 0,
-        cost: null,
-        completeness: 'partial',
-        incompleteReasons: [],
-        incompleteExecutions: 1,
-        costBasis: 'unknown',
-        currency: null,
-        unpricedObservations: 1,
-        cacheHitRate: 0,
-        cacheSavings: null,
-      },
-    ])
-
-    const byDay = await usageSummary('org', {
-      since: '2026-04-01',
-      until: '2026-04-02',
-      groupBy: 'day',
-    })
-    expect(byDay.data?.groups).toEqual([
-      {
-        key: '2026-04-01',
-        inputTokens: 1_000_000,
-        cachedInputTokens: 200_000,
-        cacheWrite5mTokens: 0,
-        cacheWrite1hTokens: 0,
-        outputTokens: 100_000,
-        reasoningTokens: 0,
-        cost: 3.96,
-        completeness: 'partial',
-        incompleteReasons: [],
-        incompleteExecutions: 1,
-        costBasis: 'api-equivalent',
-        currency: 'USD',
-        unpricedObservations: 0,
-        cacheHitRate: 0.2,
-        cacheSavings: 0.54,
-      },
-      {
-        key: '2026-04-02',
-        inputTokens: 1_500_000,
-        cachedInputTokens: 200_000,
-        cacheWrite5mTokens: 0,
-        cacheWrite1hTokens: 0,
-        outputTokens: 150_000,
-        reasoningTokens: 0,
-        cost: 3.96,
-        completeness: 'partial',
-        incompleteReasons: [],
-        incompleteExecutions: 1,
-        costBasis: 'api-equivalent',
-        currency: 'USD',
-        unpricedObservations: 1,
-        cacheHitRate: 200_000 / 1_500_000,
-        cacheSavings: 0.54,
-      },
-    ])
-  })
-
   it('groups limits by account with tightestWindow and full window readings', async () => {
     const refA = 'a'.repeat(64)
     const refB = 'b'.repeat(64)
@@ -1254,426 +1086,5 @@ describe('checkBudgets', () => {
       }),
     ])
     expect(await checkBudgets('org', 't1', 'p1')).toEqual([])
-  })
-})
-
-describe('pricing choice, tiers, rollups, and worked example', () => {
-  it('routes native and subscription executions to direct:<developer>, and gateway routes to gateway rows only', async () => {
-    m.modelFind.mockResolvedValue({ providerKey: 'anthropic' })
-    m.pricingFind.mockImplementation(async ({ where }) =>
-      where.routeKey === 'direct:anthropic' ? [price] : []
-    )
-
-    // Native route -> direct:anthropic
-    const nativeRows = await pricingRowsFor('claude-x', {
-      key: 'native',
-      kind: 'native',
-      gatewayProviderKey: null,
-    })
-    expect(nativeRows).toEqual([price])
-    expect(m.pricingFind).toHaveBeenLastCalledWith({
-      where: { modelKey: 'claude-x', routeKey: 'direct:anthropic' },
-    })
-
-    // Subscription route (even with a gatewayProviderKey like muse) -> direct:anthropic
-    const subRows = await pricingRowsFor('claude-x', {
-      key: 'muse',
-      kind: 'subscription',
-      gatewayProviderKey: 'meta',
-    })
-    expect(subRows).toEqual([price])
-    expect(m.pricingFind).toHaveBeenLastCalledWith({
-      where: { modelKey: 'claude-x', routeKey: 'direct:anthropic' },
-    })
-
-    // Missing route -> direct:anthropic
-    const missingRows = await pricingRowsFor('claude-x', null)
-    expect(missingRows).toEqual([price])
-
-    // Gateway route without rows -> empty (never falls back to direct:anthropic)
-    const emptyGwRows = await pricingRowsFor('claude-x', {
-      key: 'openrouter',
-      kind: 'gateway',
-      gatewayProviderKey: 'openrouter',
-    })
-    expect(emptyGwRows).toEqual([])
-    expect(m.pricingFind).toHaveBeenLastCalledWith({
-      where: { modelKey: 'claude-x', routeKey: 'openrouter' },
-    })
-
-    // Gateway route with rows -> returns gateway rows only
-    const gwPrice = { ...price, id: 'price_or', routeKey: 'openrouter' }
-    m.pricingFind.mockImplementation(async ({ where }) =>
-      where.routeKey === 'openrouter' ? [gwPrice] : [price]
-    )
-    const gwRows = await pricingRowsFor('claude-x', {
-      key: 'openrouter',
-      kind: 'gateway',
-      gatewayProviderKey: 'openrouter',
-    })
-    expect(gwRows).toEqual([gwPrice])
-  })
-
-  it('applies context tiers strictly above threshold and falls back missing rule rates to base row', () => {
-    const tieredPrice = {
-      ...price,
-      inputPerMillion: new Prisma.Decimal(3),
-      outputPerMillion: new Prisma.Decimal(15),
-      cachedInputPerMillion: new Prisma.Decimal('0.3'),
-      cacheWritePerMillion: new Prisma.Decimal('3.75'),
-      pricingRules: [
-        { type: 'context', above: 200_000, input: '6', output: '22.5' },
-        {
-          type: 'context',
-          above: 500_000,
-          input: '10',
-          output: '30',
-          cacheRead: '1',
-        },
-      ],
-    }
-
-    // Below threshold (150k): base rate -> 150k * 3 / 1e6 + 10k * 15 / 1e6 = 0.45 + 0.15 = 0.60
-    expect(
-      observationCost(
-        {
-          inputTokens: 150_000,
-          cachedInputTokens: 0,
-          cacheWrite5mTokens: 0,
-          cacheWrite1hTokens: 0,
-          outputTokens: 10_000,
-        },
-        tieredPrice
-      ).toString()
-    ).toBe('0.6')
-
-    // Exactly at threshold (200k): NOT applied -> 200k * 3 / 1e6 + 10k * 15 / 1e6 = 0.60 + 0.15 = 0.75
-    expect(
-      observationCost(
-        {
-          inputTokens: 200_000,
-          cachedInputTokens: 0,
-          cacheWrite5mTokens: 0,
-          cacheWrite1hTokens: 0,
-          outputTokens: 10_000,
-        },
-        tieredPrice
-      ).toString()
-    ).toBe('0.75')
-
-    // Above 200k (200,001 = 100,001 plain + 100,000 cached): uses 200k rule for input/output, falls back to base 0.3 for cacheRead
-    // 100,001 * 6 / 1e6 + 100,000 * 0.3 / 1e6 + 10,000 * 22.5 / 1e6 = 0.600006 + 0.03 + 0.225 = 0.855006
-    expect(
-      observationCost(
-        {
-          inputTokens: 200_001,
-          cachedInputTokens: 100_000,
-          cacheWrite5mTokens: 0,
-          cacheWrite1hTokens: 0,
-          outputTokens: 10_000,
-        },
-        tieredPrice
-      ).toString()
-    ).toBe('0.855006')
-
-    // Above 500k (600,000 = 400,000 plain + 200,000 cached): uses 500k rule (highest matching rule)
-    // 400,000 * 10 / 1e6 + 200,000 * 1 / 1e6 + 10,000 * 30 / 1e6 = 4 + 0.2 + 0.3 = 4.5
-    expect(
-      observationCost(
-        {
-          inputTokens: 600_000,
-          cachedInputTokens: 200_000,
-          cacheWrite5mTokens: 0,
-          cacheWrite1hTokens: 0,
-          outputTokens: 10_000,
-        },
-        tieredPrice
-      ).toString()
-    ).toBe('4.5')
-  })
-
-  it('selects fast tier pricing only when Execution.runtimeConfiguration records fast', async () => {
-    const fastPrice = {
-      ...price,
-      id: 'price_fast',
-      serviceTier: 'fast',
-      inputPerMillion: new Prisma.Decimal(6),
-      outputPerMillion: new Prisma.Decimal(30),
-      cachedInputPerMillion: new Prisma.Decimal('0.6'),
-    }
-    m.pricingFind.mockResolvedValue([price, fastPrice])
-    m.executionFind.mockResolvedValue({
-      routeKey: 'native',
-      runtimeConfiguration: {
-        options: [{ semanticKey: 'service-tier', effectiveValue: 'fast' }],
-      },
-    })
-    expect(
-      executionServiceTier({
-        options: [{ semanticKey: 'service-tier', effectiveValue: 'fast' }],
-      })
-    ).toBe('fast')
-    expect(
-      executionServiceTier({
-        options: [{ semanticKey: 'service-tier', effectiveValue: 'priority' }],
-      })
-    ).toBeNull()
-
-    const fastResult = await getExecutionUsage('org', 'ex1')
-    expect(fastResult.data?.pricingId).toBe('price_fast')
-    expect(fastResult.data?.calculatedCost).toBe('7.92')
-    expect(fastResult.data?.cacheHitRate).toBe(0.2)
-    expect(fastResult.data?.cacheSavings).toBe(1.08)
-  })
-
-  it('computes mixed, reported, api-equivalent, and unknown bases with partial totals and cache figures', async () => {
-    const day1 = BigInt(Math.floor(Date.parse('2026-04-01T12:00:00Z') / 1000))
-    m.findMany.mockResolvedValue([
-      // Execution 1 (native subscription) -> api-equivalent ($3.96, cacheSavings $0.54)
-      stored({ executionId: 'ex_sub', observedAt: day1 }),
-      // Execution 2 (openrouter metered with a bill) -> reported ($5.00)
-      stored({
-        executionId: 'ex_gw',
-        observedAt: day1,
-        billedCost: new Prisma.Decimal('5'),
-        inputTokens: 1_000_000,
-        cachedInputTokens: 0,
-        outputTokens: 100_000,
-      }),
-      // Execution 3 (unpriced model) -> unpriced
-      stored({
-        executionId: 'ex_sub',
-        observedAt: day1,
-        modelKey: 'mystery-model',
-        rawModel: 'mystery-model',
-        inputTokens: 100_000,
-        cachedInputTokens: 0,
-        outputTokens: 10_000,
-      }),
-    ])
-    m.executionFindMany.mockResolvedValue([
-      {
-        id: 'ex_sub',
-        routeKey: 'native',
-        reasoningCanonical: 'high',
-        runtimeConfiguration: null,
-        harnessSession: { userId: 'u1' },
-        usage: null,
-      },
-      {
-        id: 'ex_gw',
-        routeKey: 'openrouter',
-        reasoningCanonical: 'medium',
-        runtimeConfiguration: null,
-        harnessSession: { userId: 'u1' },
-        usage: { completeness: 'complete', incompleteReasons: [] },
-      },
-    ])
-    m.routeFindMany.mockResolvedValue([
-      { key: 'native', kind: 'native', gatewayProviderKey: null },
-      { key: 'openrouter', kind: 'gateway', gatewayProviderKey: 'openrouter' },
-    ])
-    m.pricingFind.mockImplementation(async ({ where }) =>
-      where.modelKey === 'claude-x' && where.routeKey === 'direct:anthropic'
-        ? [price]
-        : []
-    )
-
-    const byDay = await usageSummary('org', {
-      since: '2026-04-01',
-      until: '2026-04-01',
-      groupBy: 'day',
-    })
-    expect(byDay.data?.groups).toEqual([
-      {
-        key: '2026-04-01',
-        inputTokens: 2_100_000,
-        cachedInputTokens: 200_000,
-        cacheWrite5mTokens: 0,
-        cacheWrite1hTokens: 0,
-        outputTokens: 210_000,
-        reasoningTokens: 0,
-        cost: 8.96,
-        completeness: 'partial',
-        incompleteReasons: [],
-        incompleteExecutions: 1,
-        costBasis: 'mixed',
-        currency: 'USD',
-        unpricedObservations: 1,
-        cacheHitRate: 200_000 / 2_100_000,
-        cacheSavings: 0.54,
-      },
-    ])
-
-    const byExecution = await usageSummary('org', {
-      since: '2026-04-01',
-      until: '2026-04-01',
-      groupBy: 'execution',
-    })
-    expect(byExecution.data?.groups).toEqual([
-      expect.objectContaining({
-        key: 'ex_sub',
-        cost: 3.96,
-        costBasis: 'api-equivalent',
-        unpricedObservations: 1,
-      }),
-      expect.objectContaining({
-        key: 'ex_gw',
-        cost: 5,
-        costBasis: 'reported',
-        unpricedObservations: 0,
-      }),
-    ])
-
-    const byReasoning = await usageSummary('org', {
-      since: '2026-04-01',
-      until: '2026-04-01',
-      groupBy: 'reasoning',
-    })
-    expect(byReasoning.data?.groups.map((g) => g.key)).toEqual([
-      'high',
-      'medium',
-    ])
-  })
-
-  it('rolls up Issue, Goal, and child executions in another run via findExecutionIdsWithDescendants', async () => {
-    const day1 = BigInt(Math.floor(Date.parse('2026-04-01T12:00:00Z') / 1000))
-    m.findExecutionIdsWithDescendants.mockResolvedValue([
-      'ex_parent',
-      'ex_child_other_run',
-    ])
-    m.findMany.mockResolvedValue([
-      stored({ executionId: 'ex_parent', runId: 'run_1', observedAt: day1 }),
-      stored({
-        executionId: 'ex_child_other_run',
-        runId: 'run_2',
-        observedAt: day1,
-      }),
-    ])
-    m.executionFindMany.mockResolvedValue([
-      {
-        id: 'ex_parent',
-        routeKey: 'native',
-        reasoningCanonical: 'high',
-        runtimeConfiguration: null,
-        harnessSession: { userId: 'u1' },
-        usage: null,
-      },
-      {
-        id: 'ex_child_other_run',
-        routeKey: 'native',
-        reasoningCanonical: 'medium',
-        runtimeConfiguration: null,
-        harnessSession: { userId: 'u1' },
-        usage: null,
-      },
-    ])
-
-    // Issue filter
-    const byIssue = await usageSummary('org', {
-      since: '2026-04-01',
-      until: '2026-04-01',
-      groupBy: 'run',
-      issueId: 'iss_1',
-    })
-    expect(m.findExecutionIdsWithDescendants).toHaveBeenCalledWith(
-      't1',
-      expect.objectContaining({ issueId: 'iss_1' })
-    )
-    expect(m.findMany).toHaveBeenCalledWith({
-      where: expect.objectContaining({
-        executionId: { in: ['ex_parent', 'ex_child_other_run'] },
-      }),
-    })
-    // Both parent run and child's other run are included!
-    expect(byIssue.data?.groups.map((g) => g.key)).toEqual(['run_1', 'run_2'])
-
-    // Goal filter
-    const byGoal = await usageSummary('org', {
-      since: '2026-04-01',
-      until: '2026-04-01',
-      groupBy: 'model',
-      goalId: 'ms_1',
-    })
-    expect(m.findExecutionIdsWithDescendants).toHaveBeenCalledWith(
-      't1',
-      expect.objectContaining({ goalId: 'ms_1' })
-    )
-    expect(byGoal.data?.groups[0]).toMatchObject({
-      key: 'claude-x',
-      cost: 7.92,
-      costBasis: 'api-equivalent',
-    })
-  })
-
-  it('worked example: prices anthropic/claude-sonnet-5-5 from the models.dev snapshot', async () => {
-    const rawSnapshot = await loadModelsDevSnapshot()
-    const parsed = parseModelsDevCatalog(rawSnapshot)
-    const mapped = mapModelsDevCatalog(parsed)
-    const offering = mapped.providerModels.find(
-      (pm) =>
-        pm.providerKey === 'anthropic' && pm.modelKey === 'claude-sonnet-5-5'
-    )
-    expect(offering).toBeDefined()
-
-    const extracted = extractModelsDevPricing(offering!)
-    const standard = extracted.find((row) => row.serviceTier === null)
-    expect(standard).toBeDefined()
-    expect(standard!.routeKey).toBe('direct:anthropic')
-    expect(standard!.inputPerMillion.toString()).toBe('2')
-    expect(standard!.outputPerMillion.toString()).toBe('10')
-    expect(standard!.cachedInputPerMillion?.toString()).toBe('0.1')
-    expect(standard!.cacheWritePerMillion?.toString()).toBe('2.5')
-
-    const obs = {
-      inputTokens: 1_000_000,
-      cachedInputTokens: 800_000,
-      cacheWrite5mTokens: 0,
-      cacheWrite1hTokens: 0,
-      outputTokens: 50_000,
-    }
-    // 200k plain * $2/1M = $0.40; 800k cached * $0.1/1M = $0.08; 50k output * $10/1M = $0.50 -> $0.98
-    const cost = observationCost(obs, standard!)
-    expect(cost.toString()).toBe('0.98')
-    // 800k cached * ($2 - $0.1) / 1M = $1.52
-    const savings = observationCacheSavings(obs, standard!)
-    expect(savings.toString()).toBe('1.52')
-    // 10k reads * $1.90 less 3k writes * $0.50, and writes alone cost money.
-    const written = {
-      inputTokens: 13_100,
-      cachedInputTokens: 10_000,
-      cacheWrite5mTokens: 1_000,
-      cacheWrite1hTokens: 2_000,
-    }
-    expect(observationCacheSavings(written, standard!).toString()).toBe(
-      '0.0175'
-    )
-    expect(
-      observationCacheSavings(
-        { ...written, cachedInputTokens: 0 },
-        standard!
-      ).toString()
-    ).toBe('-0.0015')
-  })
-
-  it('counts cached and reasoning tokens of a Run once', async () => {
-    m.findMany.mockResolvedValue([
-      {
-        ...observation,
-        runId: 'run_1',
-        executionId: 'exec_1',
-        modelKey: null,
-        reportedCost: null,
-        observedAt: 100n,
-        inputTokens: 13_100,
-        cachedInputTokens: 10_000,
-        cacheWrite5mTokens: 1_000,
-        cacheWrite1hTokens: 2_000,
-        outputTokens: 500,
-        reasoningTokens: 100,
-      },
-    ])
-    const usage = await usageByRun('t1', ['run_1'])
-    expect(usage.get('run_1')).toEqual({ tokens: 13_600, cost: null })
   })
 })

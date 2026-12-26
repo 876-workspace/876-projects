@@ -227,7 +227,7 @@ import {
   type RecordUsageInput,
   type RecordLimitSnapshotsInput,
   type UsageSummaryQuery,
-  executionUsageRollupSchema,
+  executionUsageReadSchema,
   recordUsageResultSchema,
   recordLimitSnapshotsResultSchema,
   usageSummarySchema,
@@ -3439,7 +3439,7 @@ export function createDeliveryResource(
             path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/usage`,
             signal: options.signal,
           },
-          executionUsageRollupSchema
+          executionUsageReadSchema
         )
       },
       record(

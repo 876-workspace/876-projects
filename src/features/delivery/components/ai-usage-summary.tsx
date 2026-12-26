@@ -12,12 +12,16 @@ import {
   CardTitle,
 } from '@/design-system/data/card'
 import {
-  costBasisLabel,
   formatCacheHitRate,
   formatCompactNumber,
-  formatUsd,
   summarizeUsageTotals,
 } from '@/features/delivery/components/timeline/timeline-model'
+import {
+  API_PRICE_LABEL,
+  formatApiValue,
+  paidAmount,
+  unpricedNote,
+} from '@/features/usage/usage-amounts'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { cn } from '@/lib/utils'
@@ -65,16 +69,8 @@ export function AiUsageSummaryView({
 
   const totals = summarizeUsageTotals(modelSummary)
   const tokensOf = (group: UsageSummaryGroup) => totalTokens(group) ?? 0
-  const isUnknownCost =
-    totals.costBasis === 'unknown' || totals.totalCostUsd === null
-  const costText = isUnknownCost
-    ? 'Unknown'
-    : formatUsd(totals.totalCostUsd!, totals.costCurrency)
-  const basisText = costBasisLabel(totals.costBasis)
-  const unpricedNote =
-    totals.unpricedObservations > 0
-      ? `excludes ${totals.unpricedObservations} unpriced`
-      : null
+  const paid = paidAmount(totals.amounts)
+  const unpriced = unpricedNote(totals.amounts.unpricedRequests)
   const cacheHitText = formatCacheHitRate(totals.cacheHitRate)
 
   const recordedEfforts = efforts.filter(
@@ -100,19 +96,9 @@ export function AiUsageSummaryView({
           </dd>
         </div>
         <div>
-          <dt className="text-fg-muted text-caption">Cost</dt>
+          <dt className="text-fg-muted text-caption">{API_PRICE_LABEL}</dt>
           <dd className="text-fg font-medium tabular-nums">
-            <span>{costText}</span>
-            {!isUnknownCost ? (
-              <span className="text-fg-muted text-caption ml-1 font-normal">
-                {basisText}
-              </span>
-            ) : null}
-            {unpricedNote ? (
-              <span className="text-fg-muted text-caption block font-normal">
-                {unpricedNote}
-              </span>
-            ) : null}
+            {formatApiValue(totals.amounts) ?? 'Unknown'}
           </dd>
         </div>
         <div>
@@ -121,7 +107,16 @@ export function AiUsageSummaryView({
             {cacheHitText ?? '—'}
           </dd>
         </div>
+        {paid ? (
+          <div>
+            <dt className="text-fg-muted text-caption">{paid.label}</dt>
+            <dd className="text-fg font-medium tabular-nums">{paid.amount}</dd>
+          </div>
+        ) : null}
       </dl>
+      {unpriced ? (
+        <p className="text-fg-muted text-caption">{unpriced}</p>
+      ) : null}
 
       {sortedModels.length > 0 ? (
         <div className="flex flex-col gap-1.5">

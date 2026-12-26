@@ -7,6 +7,7 @@ import type {
 } from '@876/projects/contracts'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import { NO_MONEY_VIEWER, type UsageMoneyViewer } from '../delivery/index.js'
 
 /** A half-open [from, to) period, optionally scoped by Project, Run creator, or AI catalog tree filters. */
 export type AiReportFilter = {
@@ -263,12 +264,57 @@ function executionTreeFilterSql(query: AiReportFilter): Prisma.Sql {
   return clauses.length > 0 ? Prisma.join(clauses, ' ') : Prisma.empty
 }
 
+/**
+ * The API-price value and, separately, what was paid. Amounts in several
+ * currencies are not added. A payment that is partly hidden is hidden whole.
+ */
+function usageMoneyColumns(restricted: Prisma.Sql) {
+  const known = Prisma.sql`FILTER (WHERE u.cash_state <> 'unknown')`
+  return Prisma.sql`
+      CASE WHEN count(DISTINCT u.api_value_currency) = 1
+        THEN trim_scale(sum(u.api_value))::text END AS "apiValue",
+      CASE WHEN count(DISTINCT u.api_value_currency) = 1
+        THEN max(u.api_value_currency) END AS currency,
+      COALESCE(sum(u.unpriced_requests), 0)::integer AS "unpricedRequests",
+      CASE WHEN ${restricted} OR count(DISTINCT u.cash_currency) > 1
+          OR COALESCE(bool_or(u.cash_state = 'mixed' AND u.cash IS NULL), false)
+        THEN NULL ELSE trim_scale(sum(u.cash) ${known})::text END AS cash,
+      CASE WHEN NOT ${restricted} AND count(DISTINCT u.cash_currency) = 1
+        THEN max(u.cash_currency) END AS "cashCurrency",
+      CASE
+        WHEN ${restricted} OR count(*) ${known} = 0 THEN 'unknown'
+        WHEN bool_or(u.cash_state = 'mixed')
+          OR count(DISTINCT u.cash_currency) > 1
+          OR (bool_or(u.cash_state = 'billed') AND bool_or(u.cash_state = 'estimated'))
+          THEN 'mixed'
+        WHEN bool_or(u.cash_state = 'billed') THEN 'billed'
+        WHEN bool_or(u.cash_state = 'estimated') THEN 'estimated'
+        ELSE 'none'
+      END AS "cashState",
+      COALESCE(sum(u.unknown_funding_requests), 0)::integer AS "unknownFundingRequests",
+      ${restricted} AS restricted`
+}
+
+/** The rule of `hidesPayment` in SQL, for each execution. */
+function hiddenPaymentJoin(tenantId: string, userId: string | null) {
+  return Prisma.sql`LEFT JOIN LATERAL (
+      SELECT bool_or(CASE
+        WHEN o.account_id IS NULL THEN o.funding NOT IN ('unknown', 'local')
+        ELSE NOT COALESCE(a.owner_user_id = ${userId}, false)
+      END) AS hidden
+      FROM projects_usage_observations o
+      LEFT JOIN projects_accounts a ON a.tenant_id = o.tenant_id AND a.id = o.account_id
+      WHERE o.tenant_id = ${tenantId} AND o.execution_id = e.id
+    ) payment ON true`
+}
+
 export function buildAiUsageQuery(
   tenantId: string,
   query: AiReportFilter,
   dimension: AiUsageDimension,
   orchestratorsOnly = false,
-  readableProjectIds?: string[]
+  readableProjectIds?: string[],
+  viewer: UsageMoneyViewer = NO_MONEY_VIEWER
 ) {
   const spec = usageColumns[dimension]
   if (!spec) throw new Error('Unsupported AI usage dimension')
@@ -304,38 +350,16 @@ export function buildAiUsageQuery(
         THEN (e.finished_at - e.started_at) * 1000 END)::double precision AS "averageDurationMs",
       count(DISTINCT e.run_id)::integer AS "distinctRuns",
       count(DISTINCT r.issue_id)::integer AS "distinctIssues",
-      COALESCE(sum(u.input_tokens), 0)::double precision AS "inputTokens",
-      COALESCE(sum(u.cached_input_tokens), 0)::double precision AS "cachedInputTokens",
-      COALESCE(sum(u.output_tokens), 0)::double precision AS "outputTokens",
-      COALESCE(sum(u.reasoning_tokens), 0)::double precision AS "reasoningTokens",
-      CASE
-        WHEN count(*) FILTER (WHERE u.reported_cost IS NOT NULL OR u.calculated_cost IS NOT NULL) = 0
-          OR count(DISTINCT CASE
-            WHEN u.reported_cost IS NOT NULL THEN COALESCE(u.reported_currency, 'USD')
-            WHEN u.calculated_cost IS NOT NULL THEN COALESCE(u.calculated_currency, 'USD')
-          END) <> 1
-          THEN NULL
-        ELSE sum(COALESCE(u.reported_cost, u.calculated_cost))::text
-      END AS cost,
-      count(*) FILTER (WHERE u.reported_cost IS NULL AND u.calculated_cost IS NULL)::integer AS "unpricedExecutions",
-      CASE
-        WHEN count(*) FILTER (WHERE u.reported_cost IS NOT NULL OR u.calculated_cost IS NOT NULL) = 0
-          OR count(DISTINCT CASE
-            WHEN u.reported_cost IS NOT NULL THEN COALESCE(u.reported_currency, 'USD')
-            WHEN u.calculated_cost IS NOT NULL THEN COALESCE(u.calculated_currency, 'USD')
-          END) <> 1
-          THEN 'unknown'
-        WHEN count(*) FILTER (WHERE u.reported_cost IS NOT NULL) > 0
-          AND count(*) FILTER (WHERE u.reported_cost IS NULL AND u.calculated_cost IS NOT NULL) > 0
-          THEN 'mixed'
-        WHEN count(*) FILTER (WHERE u.reported_cost IS NOT NULL) > 0
-          THEN 'reported'
-        ELSE 'api-equivalent'
-      END AS "costBasis"
+      sum(u.input_tokens)::double precision AS "inputTokens",
+      sum(u.cached_input_tokens)::double precision AS "cachedInputTokens",
+      sum(u.output_tokens)::double precision AS "outputTokens",
+      sum(u.reasoning_tokens)::double precision AS "reasoningTokens",
+      ${usageMoneyColumns(viewer.all ? Prisma.sql`false` : Prisma.sql`COALESCE(bool_or(payment.hidden), false)`)}
     FROM projects_executions e
     JOIN projects_runs r ON r.id = e.run_id AND r.tenant_id = ${tenantId}
     LEFT JOIN projects_execution_launch_provenance lp ON lp.execution_id = e.id AND lp.tenant_id = ${tenantId}
     LEFT JOIN projects_execution_usage u ON u.execution_id = e.id AND u.tenant_id = ${tenantId}
+    ${viewer.all ? Prisma.empty : hiddenPaymentJoin(tenantId, viewer.userId)}
     ${spec.join}
     LEFT JOIN LATERAL (
       SELECT count(*) AS final_count FROM projects_execution_reports p
@@ -354,7 +378,8 @@ export function retrieveAiUsage(
   query: AiReportFilter,
   dimension: AiUsageDimension,
   orchestratorsOnly = false,
-  readableProjectIds?: string[]
+  readableProjectIds?: string[],
+  viewer: UsageMoneyViewer = NO_MONEY_VIEWER
 ) {
   return prisma.$queryRaw<AiDeliveryUsageRow[]>(
     buildAiUsageQuery(
@@ -362,7 +387,8 @@ export function retrieveAiUsage(
       query,
       dimension,
       orchestratorsOnly,
-      readableProjectIds
+      readableProjectIds,
+      viewer
     )
   )
 }

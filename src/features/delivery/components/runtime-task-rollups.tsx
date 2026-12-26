@@ -1,5 +1,7 @@
 import type { TaskRollupContract } from '@876/projects/contracts'
 
+import { API_PRICE_LABEL, formatAmount } from '@/features/usage/usage-amounts'
+
 function formatDuration(ms: number): string {
   const seconds = Math.max(0, Math.round(ms / 1000))
   if (seconds < 60) return `${seconds}s`
@@ -52,8 +54,8 @@ export function RuntimeTaskRollups({
               {rollup.tokensIn !== null || rollup.tokensOut !== null ? (
                 <span>
                   {rollup.tokensIn ?? 0} in / {rollup.tokensOut ?? 0} out
-                  {rollup.costUsd !== null
-                    ? ` · $${rollup.costUsd.toFixed(4)}`
+                  {rollup.apiValue !== null
+                    ? ` · ${formatAmount(rollup.apiValue, rollup.currency)} ${API_PRICE_LABEL}`
                     : ''}
                 </span>
               ) : null}

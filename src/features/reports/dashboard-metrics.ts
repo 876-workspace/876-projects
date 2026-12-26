@@ -354,25 +354,6 @@ export function formatCompactTokens(tokens: number | null): string {
   }).format(tokens)
 }
 
-/** Format an estimated currency amount from major units (`estimatedCost`). */
-export function formatEstimatedCost(
-  amount: number | null,
-  currency: string | null
-): string {
-  if (amount === null || !Number.isFinite(amount)) return '—'
-  const code = (currency ?? 'USD').toUpperCase()
-  try {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: code,
-      minimumFractionDigits: amount > 0 && amount < 0.01 ? 4 : 2,
-      maximumFractionDigits: amount > 0 && amount < 0.01 ? 4 : 2,
-    }).format(amount)
-  } catch {
-    return `${code} ${amount.toFixed(2)}`
-  }
-}
-
 /** Bucket unix-second timestamps into daily (<= 45 days) or weekly (> 45 days) count buckets. */
 export function bucketTimestampsByPeriod(
   timestamps: readonly number[],

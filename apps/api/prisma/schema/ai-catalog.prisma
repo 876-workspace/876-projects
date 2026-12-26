@@ -419,7 +419,12 @@ model AiModelRoutePricing {
   inputPerMillion       Decimal?         @map("input_per_million") @db.Decimal(18, 8)
   outputPerMillion      Decimal?         @map("output_per_million") @db.Decimal(18, 8)
   cachedInputPerMillion Decimal?         @map("cached_input_per_million") @db.Decimal(18, 8)
+  /// The five-minute write.
   cacheWritePerMillion  Decimal?         @map("cache_write_per_million") @db.Decimal(18, 8)
+  cacheWrite1hPerMillion Decimal?        @map("cache_write_1h_per_million") @db.Decimal(18, 8)
+  webSearchPerRequest   Decimal?         @map("web_search_per_request") @db.Decimal(18, 8)
+  /// Rates that no source gives and that were calculated, such as `cacheWrite1h`.
+  derivedRates          String[]         @default([]) @map("derived_rates")
   currency              String           @default("USD")
   effectiveFrom         BigInt           @map("effective_from")
   effectiveTo           BigInt?          @map("effective_to")

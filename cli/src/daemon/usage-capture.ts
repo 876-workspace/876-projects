@@ -172,7 +172,9 @@ export async function captureUsage(input: {
       limitsFile = usage.limitsFile ?? null
     }
 
-    const fresh = records.flatMap((record) => {
+    const accountRef = entry.launch?.accountRef
+    const fresh = records.flatMap((reading) => {
+      const record = accountRef ? { ...reading, accountRef } : reading
       const hash = recordHash(record)
       return state.sent.get(record.requestKey) === hash
         ? []

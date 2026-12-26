@@ -177,7 +177,12 @@ describe('computeModelQuality', () => {
   })
 
   it('reports usage separately and null without observations', async () => {
-    const usage = { inputTokens: 10, outputTokens: 5, calculatedCost: 0.5 }
+    const usage = {
+      inputTokens: 10,
+      outputTokens: 5,
+      apiValue: '0.5',
+      currency: 'USD',
+    }
     const first = exec({ briefId: 'bu', usage })
     const fix = exec({
       briefId: 'bu',
@@ -192,6 +197,8 @@ describe('computeModelQuality', () => {
     expect(g.usage.firstAttempt).toMatchObject({
       measured: true,
       inputTokens: 10,
+      apiValue: '0.5',
+      currency: 'USD',
     })
     expect(g.usage.corrections).toMatchObject({ inputTokens: 3 })
     state.executions = [none]

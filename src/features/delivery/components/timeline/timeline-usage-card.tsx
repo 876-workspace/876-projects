@@ -20,19 +20,21 @@ import {
   TooltipTrigger,
 } from '@/design-system/overlays/tooltip'
 import { Badge } from '@/design-system/primitives/badge'
+import {
+  API_PRICE_LABEL,
+  API_PRICE_TOOLTIP,
+  formatApiValue,
+  paidAmount,
+  unpricedNote,
+} from '@/features/usage/usage-amounts'
 import { cn } from '@/lib/utils'
 import {
-  costBasisLabel,
   formatCacheHitRate,
   formatCacheSavings,
   formatCompactNumber,
-  formatUsd,
   statusBadgeTone,
   type UsageBreakdown,
 } from './timeline-model.js'
-
-const API_EQUIVALENT_TOOLTIP =
-  "List price on the developer's API for these tokens. Not your subscription bill."
 
 export type TimelineUsageCardProps = {
   usage: UsageBreakdown
@@ -56,11 +58,9 @@ export function TimelineUsageCard({
   usage,
   className,
 }: TimelineUsageCardProps) {
-  const isUnknownCost =
-    usage.costBasis === 'unknown' || usage.costUsd === null
-  const formattedCost = isUnknownCost
-    ? null
-    : formatUsd(usage.costUsd, usage.currency)
+  const value = formatApiValue(usage)
+  const paid = paidAmount(usage)
+  const unpriced = unpricedNote(usage.unpricedRequests)
   const formattedCacheHitRate = formatCacheHitRate(usage.cacheHitRate)
   const cacheSavings = formatCacheSavings(usage.cacheSavings, usage.currency)
   const parts = tokenParts(usage)
@@ -218,35 +218,35 @@ export function TimelineUsageCard({
               </div>
               <div className="min-w-0">
                 <dt className="text-caption text-fg-muted">
-                  {formattedCost !== null &&
-                  usage.costBasis === 'api-equivalent' ? (
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger
-                          type="button"
-                          className="cursor-help underline decoration-dotted underline-offset-2"
-                        >
-                          {costBasisLabel(usage.costBasis)}
-                        </TooltipTrigger>
-                        <TooltipContent>{API_EQUIVALENT_TOOLTIP}</TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                  ) : formattedCost !== null ? (
-                    costBasisLabel(usage.costBasis)
-                  ) : (
-                    'Cost'
-                  )}
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger
+                        type="button"
+                        className="cursor-help underline decoration-dotted underline-offset-2"
+                      >
+                        {API_PRICE_LABEL}
+                      </TooltipTrigger>
+                      <TooltipContent>{API_PRICE_TOOLTIP}</TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
                 </dt>
                 <dd className="text-heading text-fg font-medium">
-                  {formattedCost ?? 'Unknown'}
+                  {value ?? 'Unknown'}
                 </dd>
-                {usage.unpricedObservations > 0 ? (
-                  <p className="text-caption text-fg-muted">
-                    excludes {usage.unpricedObservations} unpriced
-                  </p>
-                ) : null}
               </div>
+              {paid ? (
+                <div className="col-span-3 min-w-0">
+                  <dt className="text-caption text-fg-muted">{paid.label}</dt>
+                  <dd className="text-heading text-fg font-medium">
+                    {paid.amount}
+                  </dd>
+                </div>
+              ) : null}
             </dl>
+
+            {unpriced ? (
+              <p className="text-caption text-fg-muted">{unpriced}</p>
+            ) : null}
 
             {formattedCacheHitRate !== null ||
             cacheSavings !== null ? (
@@ -355,13 +355,7 @@ export function TimelineUsageCard({
                 <ul className="divide-divider flex flex-col divide-y text-xs tabular-nums">
                   {usage.modelGroups.map((group) => {
                     const groupTotal = totalTokens(group)
-                    const groupCost =
-                      group.costBasis === 'unknown' || group.cost === null
-                        ? null
-                        : formatUsd(
-                            group.cost,
-                            group.currency ?? usage.currency
-                          )
+                    const groupValue = formatApiValue(group)
                     return (
                       <li
                         key={group.key}
@@ -378,7 +372,7 @@ export function TimelineUsageCard({
                         />
                         <span className="text-fg-muted shrink-0">
                           {formatCompactNumber(groupTotal)}
-                          {groupCost ? ` · ${groupCost}` : ' · Unknown'}
+                          {groupValue ? ` · ${groupValue}` : ' · Unknown'}
                         </span>
                       </li>
                     )

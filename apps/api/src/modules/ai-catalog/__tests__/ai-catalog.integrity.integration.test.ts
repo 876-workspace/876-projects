@@ -803,8 +803,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         usage: {
           inputTokens: 1000,
           outputTokens: 300,
-          reportedCost: 0.12345678,
-          reportedCurrency: 'USD',
+          costEstimate: 0.12345678,
         },
       }
       const created = await executions.createExecution(
@@ -825,15 +824,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         await prisma.executionUsage.findFirst({
           where: { executionId: created.data.id },
         })
-      ).toMatchObject({ inputTokens: 1000, outputTokens: 350 })
-      await prisma.executionUsage.updateMany({
-        where: { executionId: created.data.id },
-        data: { calculatedCost: '0.23456789', calculatedCurrency: 'USD' },
-      })
-      const costs = await prisma.executionUsage.findFirstOrThrow({
-        where: { executionId: created.data.id },
-      })
-      expect(costs.calculatedCost?.toString()).toBe('0.23456789')
+      ).toMatchObject({ inputTokens: 1000n, outputTokens: 350n })
       for (const runtime of [
         { ...body.runtime, rawReasoningEffort: 'high' },
         {
@@ -985,8 +976,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       await Promise.all([
         recordClientUsage(tenantA, executionId, {
           inputTokens: 1000,
-          reportedCost: 0.12345678,
-          reportedCurrency: 'EUR',
+          costEstimate: 0.12345678,
         }),
         recordClientUsage(tenantA, executionId, {
           outputTokens: 350,
@@ -1001,8 +991,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         recordClientUsage(tenantB, executionId, {
           inputTokens: 999_999,
           outputTokens: 999_999,
-          reportedCost: 99,
-          reportedCurrency: 'GBP',
+          costEstimate: 99,
         }),
       ])
 
@@ -1023,15 +1012,15 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         where: { tenantId_executionId: { tenantId: tenantA, executionId } },
       })
       expect(usage).toMatchObject({
-        inputTokens: 1000,
-        cachedInputTokens: 200,
-        cacheReads: 200,
-        cacheWrites: 50,
-        outputTokens: 350,
-        reasoningTokens: 25,
+        inputTokens: 1000n,
+        cachedInputTokens: 200n,
+        cacheWrite5mTokens: 50n,
+        outputTokens: 350n,
+        reasoningTokens: 25n,
         durationMs: 42,
-        // An agent cannot say what was billed.
-        reportedCost: null,
+        // An agent cannot say what was paid.
+        cash: null,
+        cashState: 'unknown',
       })
       expect(
         await prisma.usageObservation.count({ where: { tenantId: tenantB } })
