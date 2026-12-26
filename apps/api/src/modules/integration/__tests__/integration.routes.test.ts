@@ -43,7 +43,9 @@ const {
   exportsService: { buildWorkItemsCsv: vi.fn(), buildTimeEntriesCsv: vi.fn() },
 }))
 
-vi.mock('../../tenants/export-policy.js', () => ({ requireWorkspaceExport: vi.fn(async () => true) }))
+vi.mock('../../tenants/export-policy.js', () => ({
+  requireWorkspaceExport: vi.fn(async () => true),
+}))
 
 vi.mock('../integration.repository.js', () => repository)
 vi.mock('../../projects/index.js', () => projects)
@@ -82,7 +84,8 @@ async function requestJson(
   path: string,
   scopes: string[],
   body?: unknown,
-  clientOverrides = {}
+  clientOverrides = {},
+  headers: Record<string, string> = {}
 ) {
   repository.retrieveClient.mockResolvedValue(
     clientRow(scopes, clientOverrides)
@@ -101,6 +104,7 @@ async function requestJson(
       headers: {
         'content-type': 'application/json',
         authorization: BEARER,
+        ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
@@ -123,7 +127,6 @@ beforeEach(() => {
 })
 
 describe('integration routes', () => {
-
   it('lists projects with projects:read', async () => {
     projects.list.mockResolvedValueOnce({
       data: { items: [], hasMore: false, totalCount: 0 },
@@ -207,6 +210,18 @@ describe('integration routes', () => {
       'time:read',
     ])
     expect(allowed.status).toBe(200)
+  })
+
+  it('rejects a webhook token belonging to another organization', async () => {
+    const response = await requestJson(
+      'GET',
+      '/v1/integration/webhook-endpoints',
+      ['webhooks:manage'],
+      undefined,
+      {},
+      { 'x-projects-organization-id': 'org_other' }
+    )
+    expect(response.status).toBe(403)
   })
 
   it('isolates webhook endpoints behind webhooks:manage', async () => {
