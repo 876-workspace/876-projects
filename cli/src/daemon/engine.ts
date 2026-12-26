@@ -107,6 +107,7 @@ import {
 } from './observer.js'
 import {
   buildRecoveryReport,
+  CLEAN_EXIT_NOTICE,
   earlyHarnessError,
   lastToolMessage,
   recoverySourceRef,
@@ -4213,6 +4214,17 @@ export class Engine {
         classification.endDetail =
           lastToolMessage(outputTail) ?? classification.endDetail
       }
+    }
+    if (
+      owesReport &&
+      classification.endReason === 'exited-without-report' &&
+      exit.known &&
+      exit.code === 0 &&
+      !existingReport &&
+      !fileReport
+    ) {
+      classification.outcome = 'handed_off'
+      classification.endDetail = CLEAN_EXIT_NOTICE
     }
     if (classification.endClass === 'ok' && !classification.modelError) {
       await this.recordModelStarted(entry)

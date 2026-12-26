@@ -24,6 +24,8 @@ The live view, the fleet board, the command line and MCP read the same records, 
 | 5 | Native to-do lists of every agent | PROJ-1444 | none | briefs/05-native-to-do-lists.md |
 | 6 | Clean exits at session end and in the daemon | PROJ-1416 | 2, 4, 5 | briefs/06-clean-exits-at-session-end-and-in-the-daemon.md |
 | 7 | Projects reminders on the new Work contract | PROJ-1446 | 4 | briefs/07-projects-reminders-on-the-new-work-contract.md |
+| 8 | Reminder calls in the Projects provider | PROJ-1446 | 7 | briefs/08-reminder-calls-in-the-projects-provider.md |
+| 9 | One agent service and passing command-line tests | PROJ-1448 | 3, 6 | briefs/09-one-agent-service-and-passing-command-line-tests.md |
 
 Phases 1 to 4 change different files and run at the same time. Phase 5 touches one file of Phase 3, `hook-run.ts`; the orchestrator merges Phase 3 first.
 

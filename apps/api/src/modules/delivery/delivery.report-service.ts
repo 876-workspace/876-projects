@@ -519,7 +519,10 @@ export async function writeExecutionReport(
           metadata: { supersededBySequence: row.sequence },
           occurredAt: timestamp,
         })
-      if (store.execution.parentExecutionId) {
+      // The terminal runtime notice already tells the parent to review this exit.
+      const cleanRecovery =
+        kind === 'recovery' && row.status === 'partial' && row.result === 'partial'
+      if (store.execution.parentExecutionId && !cleanRecovery) {
         await produceChildReportNotice({
           tenantId: tenant.data.id,
           execution: store.execution,

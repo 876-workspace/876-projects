@@ -50,6 +50,8 @@ export type HookEvent =
       role?: string
       agentId?: string
       transcriptPath?: string
+      /** A turn ended, from a harness whose stop carries no `stop` detail. */
+      turnEnd?: boolean
       /** Set for a `Stop` event; true when a Stop hook already continued this turn. */
       stop?: { hookActive: boolean }
     }
@@ -133,8 +135,9 @@ export function normalizeHookPayload(
     const model = str(p.modelName)
     if (event === 'SessionStart')
       return { kind: 'session-start', nativeId, model }
-    if (event === 'PreInvocation' || event === 'Stop')
-      return { kind: 'identity', nativeId, model }
+    if (event === 'PreInvocation') return { kind: 'identity', nativeId, model }
+    if (event === 'Stop')
+      return { kind: 'identity', nativeId, model, turnEnd: true }
     const tool = rec(p.toolCall)
     const toolName = str(tool.name)
     if (event === 'PostToolUse' && toolName && !p.error)

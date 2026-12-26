@@ -11,11 +11,13 @@
 | --- | --- | --- | --- | --- | --- |
 | 1 | `feature/agent-state-accuracy-01-phases` | | Sonnet, claude5 | #677 | Merged |
 | 2 | `feature/agent-state-accuracy-02-outcomes` | | Sonnet, claude4 | #680 | Merged, two points in Phase 6 |
-| 3 | `feature/agent-state-accuracy-03-activity` | | Sonnet, claude5 | | In progress |
+| 3 | `feature/agent-state-accuracy-03-activity` | | Sonnet, claude5 | #681 | Merged |
 | 4 | `feature/agent-state-accuracy-04-reads` | | Sonnet, claude4 | #678 | Merged |
 | 5 | `feature/agent-state-accuracy-05-to-do-lists` | | Codex Sol, high | #679 | Merged |
-| 6 | `feature/agent-state-accuracy-06-clean-exits` | 2, 4, 5 | Codex Sol, high | | In progress |
-| 7 | `feature/agent-state-accuracy-07-reminders` | 4 | Codex Sol, high | | In progress |
+| 6 | `feature/agent-state-accuracy-06-clean-exits` | 2, 4, 5 | Codex Sol, high | #682 | Merged |
+| 7 | `feature/agent-state-accuracy-07-reminders` | 4 | Codex Sol, high | | Stopped at its limit, finished in Phase 8 |
+| 8 | the same, and `fix/projects-provider-reminders` in 876 | 7 | Sonnet, claude4 | | In progress |
+| 9 | `feature/agent-state-accuracy-09-service` | 3, 6 | Sonnet, claude3 | | In progress |
 
 ## Release
 

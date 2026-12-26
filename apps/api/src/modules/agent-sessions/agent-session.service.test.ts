@@ -1316,10 +1316,11 @@ Without Projects access, return report for orchestrator to save, then:
     )
   })
   it.each([
-    [null, 'failed'],
+    [null, 'completed'],
+    ['failed', 'failed'],
     ['partial', 'handed_off'],
   ] as const)(
-    'does not end a child completed with final report result %s',
+    'ends a child according to its declared outcome and report result %s',
     async (result, outcome) => {
       rows.push(
         row('root'),
@@ -1376,7 +1377,7 @@ Without Projects access, return report for orchestrator to save, then:
     await service.end('org', 'child', { outcome: 'completed', summary: 'Done' })
     expect(tx.execution.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ sessionOutcome: 'failed' }),
+        data: expect.objectContaining({ sessionOutcome: 'handed_off' }),
       })
     )
   })

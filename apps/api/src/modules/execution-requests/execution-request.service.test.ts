@@ -536,7 +536,8 @@ describe('execution-request.service (PROJ-246)', () => {
         createdAt: 1000n,
         ownerUserId: null,
         visibility: 'organization',
-        observedProcesses: null,
+        // Frozen at this row's last heartbeat: the process is long gone.
+        observedProcesses: [{ pid: 345040, harness: 'claude' }],
         enrollments: [{ revokedAt: 5000n }],
       },
       {
@@ -597,6 +598,7 @@ describe('execution-request.service (PROJ-246)', () => {
       label: 'hz-main',
       online: true,
     })
+    expect(board.machines[0]!.observedProcesses).toEqual([])
     expect(board.machines[0]!.requests).toHaveLength(1)
     expect(board.machines[0]!.requests[0]).toMatchObject({
       key: 'agex_worker',

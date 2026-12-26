@@ -54,6 +54,7 @@ vi.mock('./machine.js', () => ({
   },
 }))
 import { MachineMonitor } from './machine-monitor.js'
+import { ProcessObserver } from './observer.js'
 import type { T3ProbeResult } from './runtimes/t3-probe.js'
 
 const dirs: string[] = []
@@ -184,6 +185,38 @@ describe('machine monitor heartbeat integration', () => {
     current = []
     await monitor.tick([], 0, true)
     expect(machineHeartbeat.mock.calls[2]![2]).toMatchObject({ checkouts: [] })
+  })
+  it('reports the process list unknown after two failed scans, and names them in the status', async () => {
+    const dir = await home()
+    const machineHeartbeat = vi
+      .fn()
+      .mockResolvedValue({ draining: false, repositories: [] })
+    const api = {
+      enrollMachine: async (_input: unknown, credential: string) => ({ machineId: 'machine', credential }),
+      machineHeartbeat,
+    } as unknown as DaemonApi
+    let broken = false
+    const observer = new ProcessObserver({
+      homeDir: dir,
+      read: async () => {
+        if (broken) throw new Error('ps timed out')
+        return new Map()
+      },
+    })
+    const monitor = new MachineMonitor(dir, 'machine', () => api, observer, noT3Options)
+    const beat = async () => {
+      await monitor.tick([], 0, true)
+      return machineHeartbeat.mock.lastCall![2] as { processes?: unknown[] | null }
+    }
+    expect((await beat()).processes).toEqual([])
+    broken = true
+    expect(await beat()).not.toHaveProperty('processes')
+    expect((await beat()).processes).toBeNull()
+    expect(monitor.heartbeatStatus.error).toContain('ps timed out')
+    expect(await beat()).not.toHaveProperty('processes')
+    broken = false
+    expect((await beat()).processes).toEqual([])
+    expect(monitor.heartbeatStatus.error).toBeNull()
   })
   it('retries an offline enrollment with the same identity and token', async () => {
     const dir = await home()
