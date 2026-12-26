@@ -5,6 +5,7 @@
 import type { UsageSummaryQuery } from '@876/projects'
 import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
+import { listPlanIdsByRef } from '../plans/index.js'
 import {
   canSee,
   canSeeMoney,
@@ -110,14 +111,12 @@ export async function resolveUsageScope(
 
   if (query.planId) {
     const ref = query.planId
-    const plans = await prisma.plan.findMany({
-      where: {
-        tenantId,
-        OR: [{ id: ref }, { key: ref }],
-        AND: [inProjects(projectIds), projectId ? { projectId } : {}],
-      },
-      select: { id: true },
-    })
+    const ids = await listPlanIdsByRef(
+      tenantId,
+      ref,
+      projectId ? [projectId] : projectIds
+    )
+    const plans = ids.map((id) => ({ id }))
     const plan = only(preferId(plans, ref), 'projects/plan-not-found')
     if (plan.error) return plan
     scope.planId = plan.data
