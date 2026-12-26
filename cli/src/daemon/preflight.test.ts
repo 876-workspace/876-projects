@@ -39,6 +39,9 @@ describe('runPreflight', () => {
   beforeEach(async () => {
     // Root detection must not depend on who runs the suite.
     vi.spyOn(process, 'getuid').mockReturnValue(1000)
+    // A launched session names its own config directories; preflight must judge the temporary home.
+    vi.stubEnv('CLAUDE_CONFIG_DIR', undefined)
+    vi.stubEnv('CODEX_HOME', undefined)
     tempDir = await mkdtemp(join(tmpdir(), '876-preflight-test-'))
     host = {
       homeDir: tempDir,
@@ -49,6 +52,7 @@ describe('runPreflight', () => {
   })
 
   afterEach(async () => {
+    vi.unstubAllEnvs()
     await rm(tempDir, { recursive: true, force: true })
   })
 

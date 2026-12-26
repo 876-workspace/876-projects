@@ -1,14 +1,18 @@
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { createConnection } from 'node:net'
 import { tmpdir } from 'node:os'
 import { isAbsolute, relative, resolve } from 'node:path'
 
 import {
   createFrameReader,
+  DAEMON_LOCK_HELD_EXIT_CODE,
   DAEMON_PROTOCOL,
   daemonPaths,
   encodeFrame,
+  SYSTEMD_UNIT,
+  systemdUnitPath,
   type DaemonMethod,
   type DaemonMethods,
   type DaemonResponse,
@@ -97,6 +101,46 @@ export function createDaemonClient(socketPath: string): DaemonClient {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+/** Runs `systemctl --user`; false when the command fails. */
+export type Systemctl = (
+  args: string[],
+  env: NodeJS.ProcessEnv
+) => Promise<boolean>
+
+const runSystemctl: Systemctl = (args, env) =>
+  new Promise((resolve) =>
+    execFile(
+      'systemctl',
+      ['--user', ...args],
+      { env, timeout: 5000 },
+      (error) => resolve(!error)
+    )
+  )
+
+/**
+ * Asks systemd to start the installed unit. False when no unit is installed or
+ * its manager cannot be reached, so the caller starts a daemon itself. A unit
+ * that systemd then fails to start still counts: a copy beside it would hold the
+ * lock the service needs.
+ */
+async function startInstalledUnit(
+  homeDir: string,
+  env: Record<string, string | undefined>,
+  systemctl: Systemctl
+): Promise<boolean> {
+  // A named daemon directory is another daemon than the unit's.
+  if (process.platform !== 'linux' || env.PROJECTS_DAEMON_DIR) return false
+  if (!existsSync(systemdUnitPath(homeDir))) return false
+  const childEnv = cleanDaemonEnv(env) as NodeJS.ProcessEnv
+  const uid = process.getuid?.()
+  const runtimeDir =
+    uid === undefined ? undefined : userScopeRuntimeDir(env, uid)
+  if (runtimeDir) childEnv.XDG_RUNTIME_DIR = runtimeDir
+  if (!(await systemctl(['show', '--property=Version'], childEnv))) return false
+  await systemctl(['start', '--no-block', SYSTEMD_UNIT], childEnv)
+  return true
+}
+
 /**
  * Builds the argv to start the daemon detached from the caller's session cgroup
  * when systemd transient scopes are available on Linux.
@@ -140,8 +184,10 @@ function isIsolatedDaemonEnv(env: Record<string, string | undefined>): boolean {
 }
 
 /**
- * A client for the running daemon, starting one when none answers. Fails open:
- * returns null when the daemon is disabled or does not come up in time.
+ * A client for the running daemon, starting one when none answers: the
+ * installed systemd unit where there is one, else a process of its own.
+ * Fails open: returns null when the daemon is disabled or does not come up in
+ * time.
  */
 export async function ensureDaemon(options: {
   homeDir: string
@@ -157,6 +203,8 @@ export async function ensureDaemon(options: {
   requireIsolation?: boolean
   /** Override child spawn (primarily for tests). */
   spawn?: typeof spawn
+  /** Override `systemctl --user` (primarily for tests). */
+  systemctl?: Systemctl
 }): Promise<DaemonClient | null> {
   const env = options.env ?? process.env
   if (env.PROJECTS_DAEMON === 'off') return null
@@ -167,6 +215,22 @@ export async function ensureDaemon(options: {
       () => false
     )
   if (await reachable()) return client
+  const waitForDaemon = async () => {
+    const deadline = Date.now() + (options.startTimeoutMs ?? 2000)
+    while (Date.now() < deadline) {
+      await sleep(100)
+      if (await reachable()) return client
+    }
+    return null
+  }
+  if (
+    await startInstalledUnit(
+      options.homeDir,
+      env,
+      options.systemctl ?? runSystemctl
+    )
+  )
+    return waitForDaemon()
   const spawnFn = options.spawn ?? spawn
   const cleanEnv = cleanDaemonEnv(env) as NodeJS.ProcessEnv
   const support =
@@ -219,7 +283,8 @@ export async function ensureDaemon(options: {
       })
       scoped.on?.('error', () => fallbackDirect())
       scoped.once?.('exit', (code) => {
-        if (code !== null && code !== 0) fallbackDirect()
+        if (code !== null && code !== 0 && code !== DAEMON_LOCK_HELD_EXIT_CODE)
+          fallbackDirect()
       })
       scoped.unref?.()
     } catch {
@@ -228,10 +293,5 @@ export async function ensureDaemon(options: {
   } else if (!launchDirect()) {
     return null
   }
-  const deadline = Date.now() + (options.startTimeoutMs ?? 2000)
-  while (Date.now() < deadline) {
-    await sleep(100)
-    if (await reachable()) return client
-  }
-  return null
+  return waitForDaemon()
 }

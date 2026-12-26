@@ -1,4 +1,12 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -53,6 +61,36 @@ describe('no-leaked-daemon test guard (PROJ-161)', () => {
       assertNoLeakedDaemon(before, { listProcesses: () => withLeaked })
     ).toThrow(/Test left a running eight76 daemon process.*pid 2002/)
   })
+
+  it.runIf(existsSync('/proc'))(
+    'counts a daemon that this test started and not one that started beside it',
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mcp-daemon-leak-'))
+      const script = join(dir, 'cli', 'dist', 'daemon.js')
+      mkdirSync(join(dir, 'cli', 'dist'), { recursive: true })
+      writeFileSync(script, 'setInterval(() => {}, 1000)')
+      const before = snapshotDaemonPids()
+      const beside = spawn(process.execPath, [script], {
+        stdio: 'ignore',
+        env: { PATH: process.env.PATH },
+      })
+      let left: ReturnType<typeof spawn> | undefined
+      try {
+        await once(beside, 'spawn')
+        expect(() => assertNoLeakedDaemon(before)).not.toThrow()
+        left = spawn(process.execPath, [script], {
+          stdio: 'ignore',
+          detached: true,
+        })
+        await once(left, 'spawn')
+        expect(() => assertNoLeakedDaemon(before)).toThrow(`pid ${left.pid}:`)
+      } finally {
+        beside.kill()
+        left?.kill()
+        rmSync(dir, { recursive: true, force: true })
+      }
+    }
+  )
 
   it('fails when a test leaves a daemon socket or lock file in its daemon directory', () => {
     const dir = mkdtempSync(join(tmpdir(), 'mcp-daemon-leak-'))

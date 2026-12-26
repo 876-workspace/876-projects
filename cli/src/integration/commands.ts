@@ -3,6 +3,7 @@ import { createInterface } from 'node:readline/promises'
 import { isSecretKey } from '@876/projects/shared/core/service-auth/key-format'
 
 import { findOnPath, PROJECTS_MCP_BINARY } from '../canonical.js'
+import { updateService } from '../daemon/service.js'
 import type { HostEnvironment } from '../env.js'
 import { syncAllHarnesses } from '../sync.js'
 import {
@@ -286,6 +287,17 @@ async function setup(args: string[], env: HostEnvironment, io: IntegrationIo) {
       const ids = answer.split(/[\s,]+/).filter(Boolean)
       chosen = chosen.filter((t) => ids.includes(t.id))
     }
+  }
+  try {
+    const unit = await updateService({
+      homeDir: env.homeDir,
+      platform: env.platform,
+    })
+    if (unit) io.log(`ok   daemon service: updated ${unit}`)
+  } catch (error) {
+    io.log(
+      `FAIL daemon service: ${error instanceof Error ? error.message : String(error)}; run systemctl --user daemon-reload`
+    )
   }
   const cli = await resolveCli(env, local)
   const launch = mcpLaunch(local)

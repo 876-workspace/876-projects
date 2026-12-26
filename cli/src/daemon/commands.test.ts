@@ -5,7 +5,10 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { HostEnvironment } from '../env.js'
-import type { DaemonClient } from '@876/projects/agent-daemon'
+import {
+  DAEMON_LOCK_HELD_EXIT_CODE,
+  type DaemonClient,
+} from '@876/projects/agent-daemon'
 import * as daemonApi from './api.js'
 import type { DaemonApi } from './api.js'
 import {
@@ -147,8 +150,10 @@ describe('daemon commands', () => {
     vi.stubEnv('CLAUDE_CODE_ENTRYPOINT', 'cli')
     vi.stubEnv('PROJECTS_WORKER_RUN_ID', 'run_leak')
     vi.stubEnv('CLAUDE_CODE_USE_VERTEX', '1')
-    // The beforeEach test daemon already holds the lock, so run exits 0 without starting a second daemon.
-    expect(await commandDaemon(host(), out, ['run'])).toBe(0)
+    // The beforeEach test daemon already holds the lock, so run ends without starting a second daemon.
+    expect(await commandDaemon(host(), out, ['run'])).toBe(
+      DAEMON_LOCK_HELD_EXIT_CODE
+    )
     expect(process.env.PROJECTS_OFFLINE_EXECUTION_ID).toBeUndefined()
     expect(process.env.CLAUDE_CODE_ENTRYPOINT).toBeUndefined()
     expect(process.env.PROJECTS_WORKER_RUN_ID).toBeUndefined()

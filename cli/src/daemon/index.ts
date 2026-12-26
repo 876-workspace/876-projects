@@ -217,7 +217,7 @@ export type RunningDaemon = {
 
 /**
  * Runs the daemon in this process. Returns null when another instance holds
- * the lock, so a second `daemon run` exits 0 without doing anything.
+ * the lock, so a second `daemon run` ends without doing anything.
  */
 export async function runDaemon(
   options: RunDaemonOptions
