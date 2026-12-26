@@ -191,7 +191,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         ...org.stamps,
       })
       await prisma.usageObservation.createMany({
-        data: [legacy('old_scan', 'scan'), legacy('old_other', 'before-clear')],
+        data: [legacy('old_scan', 'scan'), legacy('old_other', 'unread')],
       })
 
       const scan = { id: randomUUID(), nativeSessionId: 'scan' }
@@ -208,9 +208,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         scan: { ...scan, done: false },
       })
       expect(await totals(execution)).toMatchObject({
-        requestCount: 5,
-        inputTokens: 5_000,
-        incompleteReasons: [],
+        requestCount: 6,
+        inputTokens: 5_005,
+        incompleteReasons: ['older-reader'],
       })
       expect(await records(execution)).toHaveLength(7)
       expect(
@@ -226,7 +226,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           key('kept'),
           key('new'),
           key('title'),
-          legacy('old_other', 'before-clear').requestKey,
+          legacy('old_other', 'unread').requestKey,
         ].sort()
       )
       expect(await totals(execution)).toMatchObject({
