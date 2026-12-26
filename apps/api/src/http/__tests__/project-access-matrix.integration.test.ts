@@ -14,10 +14,14 @@ import {
   createFakeServiceAuthenticator,
   fakePrincipal,
 } from '../../test/fake-service-auth.js'
+import { liveCursor } from '../../modules/agent-sessions/live-record.mapper.js'
 import * as delegationService from '../../modules/delivery/delivery.delegation-service.js'
 import * as issuesService from '../../modules/issues/issues.service.js'
 import * as projectsService from '../../modules/projects/projects.service.js'
 import { seedPreset as seedWorkStructurePreset } from '../../modules/work-structure/work-structure.service.js'
+
+/** A cursor older than the fixture's writes, built at each request. */
+const liveCursorNow = () => liveCursor(Math.floor(Date.now() / 1000) - 600)
 
 type ExtractedRoute = {
   method: string
@@ -635,6 +639,8 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       })
       const liveRootId = generateId('execution')
       const liveAgentId = generateId('execution')
+      // Written now, so that `changes` has them; its cursor is at most an hour old.
+      const written = BigInt(Math.floor(Date.now() / 1000))
       for (const [id, parentExecutionId] of [
         [liveRootId, null],
         [liveAgentId, liveRootId],
@@ -652,7 +658,7 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
             startedAt: now,
             lastServerActivityAt: now,
             createdAt: now,
-            updatedAt: now,
+            updatedAt: written,
           },
         })
       const reportId = generateId('executionReport')
@@ -2047,6 +2053,16 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       },
       {
         routeTemplate:
+          '/v1/organizations/:organizationId/delivery/live/changes',
+        path: () =>
+          `/v1/organizations/${ORG_ID}/delivery/live/changes?scope=team&since=${liveCursorNow()}`,
+        checkLeak: (text, hidden) => {
+          expect(text).not.toContain(hidden.liveRootId)
+          expect(text).not.toContain(hidden.liveAgentId)
+        },
+      },
+      {
+        routeTemplate:
           '/v1/organizations/:organizationId/delivery/work-handoffs',
         path: () => `/v1/organizations/${ORG_ID}/delivery/work-handoffs?state=all`,
         checkLeak: (text, hidden, hiddenName) => {
@@ -2198,6 +2214,10 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         .get(`${live}/orchestrators?scope=team`)
         .set(headersFor('admin'))
       expect(listed.text).toContain(prv.liveRootId)
+      const changed = await request(app)
+        .get(`${live}/changes?scope=team&since=${liveCursorNow()}`)
+        .set(headersFor('admin'))
+      expect(changed.text).toContain(prv.liveRootId)
     })
 
     it('keeps the runs of a private project rule from a member outside it', async () => {

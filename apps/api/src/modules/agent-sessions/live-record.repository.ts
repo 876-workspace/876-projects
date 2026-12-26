@@ -1,5 +1,9 @@
 /** The statements of the live records. Each reads a whole page at once. */
-import type { LiveAgentCounts, LiveState } from '@876/projects/contracts'
+import {
+  RUN_STATUSES,
+  type LiveAgentCounts,
+  type LiveState,
+} from '@876/projects/contracts'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { bigints, readSections } from '../../db/json-sections.js'
 import {
@@ -22,6 +26,10 @@ import {
 /** The states of a queue request whose session has not necessarily begun. */
 const OPEN_LAUNCH_STATES = [...WAITING_STATES, 'reserved', 'starting']
 
+const OPEN_RUN_STATUSES = RUN_STATUSES.filter(
+  (status) => !TERMINAL_RUN_STATUSES.includes(status)
+)
+
 /** A launch that waits for a machine or is starting (D04). */
 export type QueuedLaunch = {
   /** The id its Execution has or will have. */
@@ -35,6 +43,7 @@ export type QueuedLaunch = {
   reasonCode: string | null
   reasonDetail: string | null
   createdAt: number
+  updatedAt: number
   projectId: string
   /** Null when there is no Execution yet. */
   executionStatus: string | null
@@ -51,8 +60,8 @@ export async function queuedLaunches(
         d.run_id AS "runId", d.issue_id AS "issueId", d.brief_id AS "briefId",
         b.title AS "briefTitle", d.machine_id AS "machineId",
         d.reason_code AS "reasonCode", d.reason_detail AS "reasonDetail",
-        d.created_at AS "createdAt", r.project_id AS "projectId",
-        e.status AS "executionStatus"
+        d.created_at AS "createdAt", d.updated_at AS "updatedAt",
+        r.project_id AS "projectId", e.status AS "executionStatus"
       FROM projects_run_dispatch_items d
       JOIN projects_runs r ON r.tenant_id = d.tenant_id AND r.id = d.run_id
       LEFT JOIN projects_briefs b
@@ -469,4 +478,102 @@ export async function relatedRows(
       ) ranked ${each}
       ORDER BY "agentId", position, id`,
   })
+}
+
+/**
+ * Those of the given sessions and queued launches with a stored time at or after
+ * `from`. Each table is looked up by the ids, never by the tenant's history. A
+ * launch without an Execution is not found here: its time is in the queued
+ * launches, which every live read holds.
+ */
+export async function changedIds(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  ids: readonly string[],
+  from: bigint
+): Promise<Set<string>> {
+  if (!ids.length) return new Set()
+  const given = Prisma.sql`ANY(${[...ids]}::text[])`
+  const rows = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+    WITH shown AS MATERIALIZED (
+      SELECT e.id, e.run_id, e.updated_at, e.created_at,
+        e.last_server_activity_at, e.last_session_update_at,
+        e.session_activity_at, e.finished_at
+      FROM projects_executions e
+      WHERE e.tenant_id = ${tenantId} AND e.id = ${given}
+    )
+    SELECT id FROM shown
+    WHERE greatest(updated_at, created_at, last_server_activity_at,
+      last_session_update_at, session_activity_at, finished_at) >= ${from}
+    UNION SELECT s.id FROM shown s
+      JOIN projects_runs r ON r.tenant_id = ${tenantId} AND r.id = s.run_id
+      WHERE r.updated_at >= ${from}
+    UNION SELECT execution_id FROM projects_execution_runtime_bindings
+      WHERE tenant_id = ${tenantId} AND execution_id = ${given}
+        AND greatest(heartbeat_at, runtime_updated_at) >= ${from}
+    UNION SELECT execution_id FROM projects_execution_runtime_projections
+      WHERE tenant_id = ${tenantId} AND execution_id = ${given}
+        AND updated_at >= ${from}
+    UNION SELECT assigned_execution_id FROM projects_run_tasks
+      WHERE tenant_id = ${tenantId} AND assigned_execution_id = ${given}
+        AND updated_at >= ${from}
+    UNION SELECT s.id FROM shown s
+      JOIN projects_run_dispatch_items d ON d.tenant_id = ${tenantId}
+        AND d.run_id = s.run_id AND d.task_id = s.id
+      WHERE d.updated_at >= ${from}
+    UNION SELECT execution_id FROM projects_issue_claims
+      WHERE tenant_id = ${tenantId} AND execution_id = ${given}
+        AND updated_at >= ${from}
+    UNION SELECT execution_id FROM projects_execution_reports
+      WHERE tenant_id = ${tenantId} AND execution_id = ${given}
+        AND updated_at >= ${from}`)
+  return new Set(rows.map((row) => row.id))
+}
+
+/** A launch that left the queue before it had an Execution. */
+export type EndedLaunch = {
+  id: string
+  parentId: string
+  projectId: string
+  createdAt: number
+}
+
+/**
+ * The launches under the given sessions that left the queue at or after `from`
+ * without an Execution. They are looked for in the Runs of those sessions, the
+ * open Runs and the Runs written since, so that closed history is not read.
+ */
+export async function endedLaunches(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  parentIds: readonly string[],
+  from: bigint
+): Promise<EndedLaunch[]> {
+  if (!parentIds.length) return []
+  const parents = Prisma.sql`ANY(${[...parentIds]}::text[])`
+  const rows = await tx.$queryRaw<EndedLaunch[]>(Prisma.sql`
+    WITH runs AS MATERIALIZED (
+      SELECT run_id AS id FROM projects_executions
+        WHERE tenant_id = ${tenantId} AND id = ${parents}
+      UNION SELECT id FROM projects_runs
+        WHERE tenant_id = ${tenantId}
+          AND status = ANY(${OPEN_RUN_STATUSES}::text[])
+      UNION SELECT id FROM projects_runs
+        WHERE tenant_id = ${tenantId} AND updated_at >= ${from}
+    )
+    SELECT DISTINCT ON (d.task_id) d.task_id AS id,
+      d.parent_execution_id AS "parentId", r.project_id AS "projectId",
+      d.created_at AS "createdAt"
+    FROM runs
+    CROSS JOIN LATERAL (SELECT * FROM projects_run_dispatch_items found
+      WHERE found.tenant_id = ${tenantId} AND found.run_id = runs.id
+      OFFSET 0) d
+    JOIN projects_runs r ON r.tenant_id = ${tenantId} AND r.id = d.run_id
+    WHERE d.updated_at >= ${from}
+      AND d.state <> ALL(${OPEN_LAUNCH_STATES}::text[])
+      AND d.parent_execution_id = ${parents}
+      AND NOT EXISTS (SELECT 1 FROM projects_executions begun
+        WHERE begun.tenant_id = ${tenantId} AND begun.id = d.task_id)
+    ORDER BY d.task_id, d.created_at`)
+  return rows.map((row) => ({ ...row, createdAt: Number(row.createdAt) }))
 }

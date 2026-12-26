@@ -24,11 +24,17 @@ export const orchestratorParamsSchema = z.object({
 export const agentParamsSchema = z.object({ organizationId: id, agentId: id })
 export const organizationParamsSchema = z.object({ organizationId: id })
 
-export const listOrchestratorsSchema = z.strictObject({
-  scope: z.enum(['mine', 'team']).default('mine'),
+const scope = z.enum(['mine', 'team'])
+/** The filters of level 1 besides `scope`. */
+const filters = {
   project: id.optional(),
   machine: id.optional(),
   harness: id.transform(harnessCatalogKey).optional(),
+}
+
+export const listOrchestratorsSchema = z.strictObject({
+  scope: scope.default('mine'),
+  ...filters,
   limit: limit(LIVE_LIMITS.orchestrators.max).optional(),
   starting_after: id.optional(),
   'expand[]': expand,
@@ -46,6 +52,17 @@ export const listTodosSchema = z.strictObject({
   starting_after: id.optional(),
 })
 
+/** A changed record is read with its ids, so nothing is expanded. */
+export const listChangesSchema = z.strictObject({
+  since: id,
+  orchestrator: id.optional(),
+  // No default: with `orchestrator`, a scope that was given is refused.
+  scope: scope.optional(),
+  ...filters,
+  limit: limit(LIVE_LIMITS.changes.max).optional(),
+})
+
+export type ListChangesInput = z.infer<typeof listChangesSchema>
 export type ListOrchestratorsInput = z.infer<typeof listOrchestratorsSchema>
 export type RetrieveRecordInput = z.infer<typeof retrieveRecordSchema>
 export type ListAgentsInput = z.infer<typeof listAgentsSchema>
