@@ -44,11 +44,19 @@ function withOwners(
 const flatten = <T extends { children?: T[] }>(nodes: readonly T[]): T[] =>
   nodes.flatMap((node) => [node, ...flatten(node.children ?? [])])
 
-const everyAgent = (agents: readonly LiveAgent[]): LiveAgent[] =>
+/** Whose name is asked for, with the workers under them. */
+type Named = Pick<LiveAgent, 'userId' | 'userName'> & {
+  workers: readonly Named[]
+}
+
+const everyAgent = (agents: readonly Named[]): Named[] =>
   agents.flatMap((agent) => [agent, ...everyAgent(agent.workers)])
 
 /** Names the owners no claim named. The view still answers when Core does not. */
-async function nameOwners(organizationId: string, agents: LiveAgent[]) {
+export async function nameOwners(
+  organizationId: string,
+  agents: readonly Named[]
+) {
   const unnamed = everyAgent(agents).filter(
     (agent) => agent.userId && !agent.userName
   )
