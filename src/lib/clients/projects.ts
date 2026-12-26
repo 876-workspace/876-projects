@@ -113,6 +113,9 @@ export const projects = {
   get agentSessions() {
     return getServiceClient().agentSessions
   },
+  get live() {
+    return getServiceClient().live
+  },
   get issueIntake() {
     return getServiceClient().issueIntake
   },
