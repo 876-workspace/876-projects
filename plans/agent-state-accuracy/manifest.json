@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798310215,
+  "project": "PROJ",
+  "planId": "wpg_01a2b3a4063c776a95075b3a89892919",
+  "runId": "imprun_01a2b3a40cf575799c1421e5b02025c4",
+  "issueId": "iss_01a2b3a25d1977908102a2cfa1b4ce37",
+  "issue": "PROJ-1442",
+  "goal": "agent-and-fleet-defect-repairs",
+  "goalId": "ms_01a29dd74a6d757484ebc5511707214a",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2b3a4063c776a95075b3a89892919",
+      "action": "created",
+      "base": {
+        "title": "Accurate agent state across the live view and the fleet board",
+        "body": "\nBase: `main` at `e191579df` (2026-12-26).\nIntegration branch: `feature/agent-state-accuracy`\nGoal: `agent-and-fleet-defect-repairs`. Plan Issue: PROJ-1442\n\n## Summary\n\nThe live view, the fleet board, the command line and MCP read the same records, but some of those records are wrong. Finished work is recorded as failed, ended processes and old claims stay, and a plan with ten merged phases shows one. This plan repairs the records where they are written, so every reader is right without a change of its own. The queue and messages plan reads the same records, so this comes first.\n\n## Decisions\n\n- [Separate facts about an agent](decisions/D01-separate-facts-about-an-agent.md)\n\n## Phases\n\n| Phase | Name | Issue | Needs | Brief |\n| --- | --- | --- | --- | --- |\n| 1 | Plan phases and their Issues | PROJ-1438, PROJ-1437 | none | briefs/01-plan-phases-and-their-issues.md |\n| 2 | Worker outcome, launches and claims | PROJ-1416, PROJ-1442, PROJ-1440 | none | briefs/02-worker-outcome-launches-and-claims.md |\n| 3 | Current activity and observed processes | PROJ-1083, PROJ-1439 | none | briefs/03-current-activity-and-observed-processes.md |\n| 4 | Own milestones and shorter My Work reads | PROJ-1441, PROJ-1443 | none | briefs/04-own-milestones-and-my-work-reads.md |\n\nThe four phases change different files and run at the same time.\n\n## Risks\n\n- Phases 2 and 3 change what ends a session or a claim. A mistake there ends live work, so each Brief lists the cases that must stay open.\n- Existing wrong records stay until something repairs them. Phases 1 and 2 repair them through the paths that already run, not with a script.\n\n## Verification\n\n1. Changed tests and the typecheck of each changed package pass.\n2. After the release: `eight76 live` lists no finished session, `eight76 fleet board` lists no process missing from `/proc` and no claim of a dead session.\n3. A new worker shows its tool, files and tokens while it runs (PROJ-1436), the Issue of its phase, and only its own milestones.\n4. My Work answers in 0.5 seconds or less on live data.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a29dd74a6d757484ebc5511707214a",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2b3a25d1977908102a2cfa1b4ce37",
+      "action": "updated"
+    },
+    "briefs/01-plan-phases-and-their-issues.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b3a428e371d9b0806b8357835855",
+      "action": "created",
+      "base": {
+        "title": "Plan phases and their Issues",
+        "objective": "A phase keeps the Issue its plan names, also in another project, and is completed when its Issues are Done. Follow D01 and `guidance/01-worker-rules.md`.",
+        "body": "Issues: PROJ-1438, PROJ-1437. Report: `reports/01-plan-phases-and-their-issues.md`\n\n## Objective\n\nA phase keeps the Issue its plan names, also in another project, and is completed when its Issues are Done. Follow D01 and `guidance/01-worker-rules.md`.\n\n## Scope\n\n- `apps/api/src/modules/delivery/delivery.plan-import.ts`\n- `apps/api/src/modules/delivery/delivery.status-cascade.ts`\n- `apps/api/src/modules/issues/issues.service.ts`\n- `apps/api/src/modules/run-tasks`\n\n## Today\n\n- `resolvePhaseIssues` in `delivery.plan-import.ts` (near line 583) drops an Issue whose `projectId` is not the plan's and adds the problem \"The Issue belongs to another Project.\" The worker of that phase then shows and claims the Issue of the whole plan.\n- Statuses follow a final report (`cascadeExecutionReportFinal`). When an Issue becomes Done without one, the phase stays planned and its Brief ready. The same happens when an Issue was already Done at import.\n\n## Requirements\n\n1. `resolvePhaseIssues` links an Issue of any project in the same organization. The person or agent importing must be allowed to read it: use the check other cross-project links use. An Issue they may not read, or that does not exist, stays a problem line that does not reveal which of the two it is.\n2. The Issue of the whole plan (`input.issue`, near line 826) must still belong to the plan's project.\n3. Follow every reader of a phase's `issueIds`. A worker launched on such a phase shows the phase's Issue, claims it, and moves it to In progress. The Run stays in the plan's project. Look for joins and filters that compare the Issue's project with the Run's.\n4. When the last open Issue of a phase becomes Done, the phase, its Run task and its Brief are completed. A Canceled Issue counts as closed, but a phase whose Issues are all Canceled is not completed.\n5. An import applies the same rule to a phase whose Issues are already closed. Importing twice changes nothing the second time.\n6. A phase with a running worker is not completed by its Issue. The worker's final report settles it.\n7. Reopening an Issue does not reopen the phase.\n\n## Cases to test\n\n| Case | Result |\n| --- | --- |\n| Phase names an Issue of another project the importer may read | Linked, no problem line |\n| The same, not readable | Problem line, not linked |\n| Two Issues, one Done | Phase stays planned |\n| Second one Done | Phase and Brief completed |\n| Import with all Issues already Done | Completed at import, unchanged at the next |\n| Issue Done while a worker runs | Phase stays in progress |\n\n## Verification\n\nThe changed tests, and the typecheck of `apps/api`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/modules/delivery/delivery.plan-import.ts",
+          "apps/api/src/modules/delivery/delivery.status-cascade.ts",
+          "apps/api/src/modules/issues/issues.service.ts",
+          "apps/api/src/modules/run-tasks"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-worker-outcome-launches-and-claims.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b3a42d7175619ca0b514b41c159f",
+      "action": "created",
+      "base": {
+        "title": "Worker outcome, launches and claims",
+        "objective": "Finished work is recorded as finished, and what a dead session leaves behind closes with it. Follow D01 and `guidance/01-worker-rules.md`.",
+        "body": "Issues: PROJ-1416, PROJ-1442, PROJ-1440. Report: `reports/02-worker-outcome-launches-and-claims.md`\n\n## Objective\n\nFinished work is recorded as finished, and what a dead session leaves behind closes with it. Follow D01 and `guidance/01-worker-rules.md`.\n\n## Scope\n\n- `apps/api/src/modules/agent-sessions/agent-session.repository.ts`\n- `apps/api/src/modules/agent-sessions/live-record.repository.ts`\n- `apps/api/src/modules/delivery/delivery.repository.ts`\n- `apps/api/src/modules/issue-claims`\n- `apps/api/src/modules/execution-requests/execution-request.service.ts`\n- `cli/src/integration`\n- `cli/src/commands/doctor.ts`\n\n`agent-session.service.ts` belongs to Phase 4 and `hook-run.ts` to Phase 3. Keep out of both.\n\n## Today\n\n- `reconcile` in `agent-session.repository.ts` (near line 860) turns a worker that exited without a final report into `failed`, whatever the exit code and whatever outcome the worker gave. On 2026-12-26 three finished workers were recorded so. One had called `projects_session end` with `completed`, and the call was accepted.\n- `eight76 mcp sync` and `eight76 doctor` do not notice when `/root/.local/bin/876-projects-mcp` starts another checkout than the current tools. That was the first cause of those refused reports.\n- `queuedLaunches` and `agentCounts` in `live-record.repository.ts` count every open row of `projects_run_dispatch_items`. A launch whose parent ended days ago keeps the parent in the live view.\n- `liveClaimWhere` in `issue-claim.reads.ts` keeps a claim while its execution is open. Three sessions stopped four and seven days ago and never ended: PROJ-992 `agex_01a28f80d01d…`, CORE-180 `agex_01a29f871f46…` and `agex_01a29f893a7f…`. The stale rule in `reconcile` passes them over. Find out why: `runtimeBinding: null`, the parent, or the machine.\n\n## Requirements\n\n1. The outcome a worker gave when it ended its session stands. An exit after it never changes it.\n2. A worker that exits with code 0, without a report and without an outcome, gets an outcome that says the result is not known and must be reviewed. Use an existing one: `handed_off` with status `completed`, as a partial report does today. The synthetic report says \"exited with code 0 without a report. Review the working tree.\" Its `result` is `partial`, not `failed`.\n3. A non-zero exit, a lost process and a failed start stay `failed`.\n4. The parent still gets one notice for each case, with the matching words.\n5. `eight76 doctor` reports a wrapper that starts another checkout than the installed command line, and `eight76 mcp sync` repairs it. Compare resolved paths, not versions.\n6. When a session ends, its launches that have not started are canceled with the reason that the session ended. A launch taken over by another session stays. So does a launch whose worker is starting or running.\n7. Old open launches under ended sessions close by the same rule at the next reconcile, at most 50 at a time as the others do.\n8. A session with a binding whose process is gone, or whose machine has not reported it for the stale time, ends in `reconcile`, and its claim with it. A session on a machine that is offline for less than that time stays open.\n9. A claim needs no expiry of its own.\n\n## Cases to test\n\n| Case | Result |\n| --- | --- |\n| Session ended `completed`, then exit 0 or 1 | `completed` |\n| Exit 0, no report, no outcome | Completed, `handed_off`, partial synthetic report |\n| Exit 1, no report | `failed` |\n| Parent ends with a queued and a running child | Queued canceled, running untouched |\n| Queued child moved to another live session | Stays |\n| Binding connected, no signal for four days | Session ended, claim gone |\n| Machine offline for ten minutes | Session and claim stay |\n\n## Verification\n\nThe changed tests, database tests of `reconcile` among them, and the typechecks of `apps/api` and `cli`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/modules/agent-sessions/agent-session.repository.ts",
+          "apps/api/src/modules/agent-sessions/live-record.repository.ts",
+          "apps/api/src/modules/delivery/delivery.repository.ts",
+          "apps/api/src/modules/issue-claims",
+          "apps/api/src/modules/execution-requests/execution-request.service.ts",
+          "cli/src/integration",
+          "cli/src/commands/doctor.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03-current-activity-and-observed-processes.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b3a431fe70f7819e6573046eeb93",
+      "action": "created",
+      "base": {
+        "title": "Current activity and observed processes",
+        "objective": "The live view says what an agent does now, and the fleet board lists only processes that exist. Follow D01 and `guidance/01-worker-rules.md`.",
+        "body": "Issues: PROJ-1083, PROJ-1439. Report: `reports/03-current-activity-and-observed-processes.md`\n\n## Objective\n\nThe live view says what an agent does now, and the fleet board lists only processes that exist. Follow D01 and `guidance/01-worker-rules.md`.\n\n## Scope\n\n- `cli/src/integration/hook-run.ts`\n- `cli/src/daemon/machine-monitor.ts`\n- `cli/src/daemon/observer.ts`\n- `apps/api/src/modules/delivery/delivery.machine-repository.ts`\n- `apps/api/src/modules/agent-sessions/live-record.mapper.ts`\n- `apps/api/src/modules/agent-sessions/agent-session.mapper.ts`\n\n`agent-session.repository.ts` and `execution-request.service.ts` belong to Phase 2, and `agent-session.service.ts` to Phase 4.\n\n## Today\n\n- The end of a turn sends \"Waiting for the next prompt\" (`hook-run.ts`, near line 1549). `touch` (line 892) then drops every activity for `TOUCH_INTERVAL_MS`, so the tool calls that follow do not replace it when the connection does not coalesce. An orchestrator that worked for three hours showed \"Waiting\", `currentTool: null`, no files, an `openTurnStartedAt` three hours old, and `endClass: killed` although it never ended.\n- A session that has ended keeps its last activity, such as \"Editing layout.tsx\".\n- The daemon sends its process list only when `observedSignature` changed (`machine-monitor.ts`, line 371). The board showed pids 345040, 412523 and 438910 on hz-main long after they ended, while heartbeats arrived. At 18:26 UTC on 2026-12-26 two were still there. The cause is not known. Check these first: `scan()` that fails is swallowed by `.catch(() => null)` and sends nothing for ever; the server ignores a list; `sentSet` marks a list as sent that the server did not store.\n\n## Requirements\n\n1. An activity of another kind than the last one is always sent. The interval limits only repeats of one kind. Waiting after a turn, and the first tool after waiting, both arrive at once.\n2. The first tool or prompt after the end of a turn opens a new turn, so `openTurnStartedAt` is the start of the current one.\n3. A sign of life after an end class was stored clears it.\n4. An ended session has no current activity, tool or files in any answer. Its history stays.\n5. When the newest activity signal is older than the freshness limit the live view already uses, the activity is unknown, never waiting.\n6. The board's list matches the machine within two heartbeats of a change. Repair the cause you find.\n7. A scan that fails twice in a row is in `eight76 daemon status`, and the machine's list is then unknown, not old. An empty list is a valid list.\n8. The hook stays inside its time limit and adds no call for each tool use beyond requirement 1.\n\n## Cases to test\n\n| Case | Result |\n| --- | --- |\n| Turn ends, tool call two seconds later | Activity is the tool |\n| Two tool calls of one kind in five seconds | One send |\n| Session ended while editing | No current activity |\n| Process ends between two scans | Gone from the stored list |\n| Last process ends | Empty list stored |\n| Scan throws twice | List unknown, daemon status names it |\n\n## Verification\n\nThe changed tests, and the typechecks of `cli` and `apps/api`. Do not restart the daemon: the orchestrator checks it live after the release.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "cli/src/integration/hook-run.ts",
+          "cli/src/daemon/machine-monitor.ts",
+          "cli/src/daemon/observer.ts",
+          "apps/api/src/modules/delivery/delivery.machine-repository.ts",
+          "apps/api/src/modules/agent-sessions/live-record.mapper.ts",
+          "apps/api/src/modules/agent-sessions/agent-session.mapper.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/04-own-milestones-and-my-work-reads.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b3a4370674919229c46597adf305",
+      "action": "created",
+      "base": {
+        "title": "Own milestones and shorter My Work reads",
+        "objective": "A worker shows its own milestones, and My Work answers in 0.5 seconds or less. Follow D01 and `guidance/01-worker-rules.md`.",
+        "body": "Issues: PROJ-1441, PROJ-1443. Report: `reports/04-own-milestones-and-my-work-reads.md`\n\n## Objective\n\nA worker shows its own milestones, and My Work answers in 0.5 seconds or less. Follow D01 and `guidance/01-worker-rules.md`.\n\n## Scope\n\n- `apps/api/src/modules/agent-sessions/agent-session.service.ts`\n- `apps/api/src/modules/delivery/delivery.milestone-service.ts`\n- `apps/api/src/modules/delivery/delivery.milestone-repository.ts`\n- `apps/api/src/modules/calendar`\n\n## Today\n\n- `agent-session.service.ts` line 860 gives every session `milestones.get(session.runId)`. `deriveRunMilestones` keeps the first entry of each kind for the whole Run, so a second worker lists the launch and report of the first.\n- My Work takes 0.86 seconds. Its database statement takes 40 ms. The rest is calls to the Work service in `calendar.service.ts`: `listEvents` asks for the events of each project, then `serializeProjectWorkEvent` asks for the repeat rule of each event with one more call. `listScheduledReminders` does the same for reminders.\n\n## Requirements\n\n1. The root session of a Run keeps the milestones of the Run. Any other session gets those whose source is its own execution, its own reports, or a pull request or deploy linked to its execution. \"First of each kind\" is applied after that choice.\n2. No new read for each session. Use the evidence already loaded.\n3. The number of Work calls for My Work does not grow with the number of events or reminders. First read what the vendored Work client offers: a list that carries the repeat rule, a list for several records, or a filter by date. If it offers one, use it.\n4. If it offers none, do not change the Work service. Ask for a repeat rule only where the resource says it repeats, and only for what My Work shows after its limits and dates are applied. Start the reads that do not depend on each other together. Write in the report what the Work service would need.\n5. My Work reads only the days it shows. Other callers of `listEvents` keep their answer.\n6. A failed or slow Work service leaves the other sections readable, with the same section states as today.\n7. The answer has the same content and order as before.\n\n## Cases to test\n\n| Case | Result |\n| --- | --- |\n| Orchestrator and two workers in one Run | Run's milestones on the root, own ones on each worker |\n| Twenty events, three repeating, five shown | Number of Work calls does not depend on the twenty |\n| Work service fails | Calendar sections unavailable, others unchanged |\n\n## Verification\n\nThe changed tests and the typecheck of `apps/api`. Count the Work calls before and after with a fake client, and put both numbers in the report. The orchestrator measures the time on live data after the release.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/modules/agent-sessions/agent-session.service.ts",
+          "apps/api/src/modules/delivery/delivery.milestone-service.ts",
+          "apps/api/src/modules/delivery/delivery.milestone-repository.ts",
+          "apps/api/src/modules/calendar"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-separate-facts-about-an-agent.md": {
+      "kind": "decision",
+      "id": "impdec_01a2b3a43ba97781a42e136d9f2149af",
+      "action": "created",
+      "base": {
+        "title": "Separate facts about an agent",
+        "body": "Several defects come from reading one fact as another. A process that exits with code 0 and no report is recorded as failed work. A quiet hook is shown as \"Waiting for the next prompt\". An open launch request keeps a finished session alive.\n\nEach fact has one source, and no fact is worked out from another unless this table says so.\n\n| Fact | Source | Never worked out from |\n| --- | --- | --- |\n| Outcome of the work | The final report, or the outcome the worker gave when it ended its session | The exit code alone |\n| Process is alive | The daemon's observation of the process | Hooks, reports |\n| Current activity | The newest prompt, tool or turn event | Session state |\n| Progress of a task | The worker's todo list | Activity |\n| Progress of a plan | The phase's Issues and final reports | The number of workers |\n| Ownership of an Issue | A claim of an open session | The status of the Issue |\n| Freshness | The time of the newest signal of that fact | The time of the request |\n\nA fact with no fresh source is \"unknown\". It is never shown as idle, waiting or failed.",
+        "consequences": "No new table, field or status. The queue and messages plan can read these facts and does not work them out again."
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a2b3a4079e759ab277af896c9b4f57",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook\n\n## Roles\n\n- **Workers** write the phases: Claude Sonnet 5.6 at high effort, on powerhouse, one checkout each, launched with `eight76 delegate --brief`. They edit and report.\n- **The orchestrator** reviews each diff, commits, merges into `feature/agent-state-accuracy`, and releases the API and the tools once.\n\n## Status\n\n| Phase | Branch | Needs | Worker | Pull request | Status |\n| --- | --- | --- | --- | --- | --- |\n| 1 | `feature/agent-state-accuracy-01-phases` | | | | |\n| 2 | `feature/agent-state-accuracy-02-outcomes` | | | | |\n| 3 | `feature/agent-state-accuracy-03-activity` | | | | |\n| 4 | `feature/agent-state-accuracy-04-reads` | | | | |\n\n## Release\n\n1. Merge the four phases, run the typechecks of `apps/api`, `cli`, `sdk` and `mcp`, and the changed tests.\n2. Merge to `main`, deploy the API, let both machines rebuild their tools, and restart both daemons.\n3. Check what Verification in the plan lists, then close the Issues.\n"
+      }
+    },
+    "guidance/01-worker-rules.md": {
+      "kind": "guidance",
+      "id": "pdoc_01a2b3a40736743a84f197c552c1deab",
+      "action": "unchanged"
+    }
+  }
+}
