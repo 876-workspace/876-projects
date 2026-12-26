@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { AGENT_TYPES, resolveAgentType } from '@876/projects/agent-types'
+import {
+  AGENT_TYPES,
+  SHARED_AGENT_LINES,
+  resolveAgentType,
+} from '@876/projects/agent-types'
 
 import { buildLaunchPreamble } from './worker-prompt.js'
 
@@ -32,6 +36,32 @@ describe('buildLaunchPreamble', () => {
         'Before you stop for any reason, call the execution.report workflow (status final, or partial naming the blocker), then projects_session end.\n' +
         'If 876 refuses a call or its tools are unavailable, do the work anyway, note the 876 problem in your report, and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.'
     )
+  })
+
+  it.each(['claude', 'Claude Code'])(
+    'tells %s to send its todo list itself',
+    (harness) => {
+      const lines = buildLaunchPreamble({
+        type: AGENT_TYPES.implementer,
+        brief,
+        cwd: '/w',
+        harness,
+      }).split('\n')
+      expect(lines).toContain(SHARED_AGENT_LINES.todoWithSession)
+      expect(lines).not.toContain(SHARED_AGENT_LINES.todo)
+    }
+  )
+
+  it('gives Claude Code without 876 tools no todo line', () => {
+    const lines = buildLaunchPreamble({
+      type: AGENT_TYPES.implementer,
+      brief,
+      cwd: '/w',
+      harness: 'claude',
+      includeBriefBody: true,
+    }).split('\n')
+    expect(lines).not.toContain(SHARED_AGENT_LINES.todoWithSession)
+    expect(lines).not.toContain(SHARED_AGENT_LINES.todo)
   })
 
   it('gives an orchestrator its rights and no worker limits', () => {

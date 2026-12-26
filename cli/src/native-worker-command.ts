@@ -133,6 +133,7 @@ export async function buildNativeWorkerCommand(
       brief: input.brief,
       cwd: input.cwd,
       continuationNote: input.continuationNote,
+      harness: route.harness,
     })
   )
   input.onWarning?.(
