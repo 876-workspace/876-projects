@@ -1,10 +1,10 @@
 'use client'
 
+import { UserAvatar } from '@/components/ui/components/user-avatar'
 import type { AttendeeResponse, EventAttendee } from '@876/projects/contracts'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-import { Avatar, AvatarFallback } from '@/design-system/primitives/avatar'
 import { Badge } from '@/design-system/primitives/badge'
 import type { StatusTone } from '@/features/projects/status-tones'
 import { eventsClient } from '@/lib/client/events'
@@ -17,8 +17,7 @@ import {
   CardTitle,
 } from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
-import { Button } from '@/design-system/primitives/button'
-import { initialsOf } from './event-summary-helpers'
+import { ActionButton } from '@/design-system/primitives/action-button'
 
 const RESPONSE_LABELS: Record<string, string> = {
   invited: 'Invited',
@@ -107,9 +106,7 @@ export function EventAttendeesPanel({
                 className="text-small flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
               >
                 <span className="text-fg flex min-w-0 items-center gap-2.5">
-                  <Avatar size="sm">
-                    <AvatarFallback>{initialsOf(name)}</AvatarFallback>
-                  </Avatar>
+                  <UserAvatar name={name} />
                   <span className="truncate font-medium">{name}</span>
                   <Badge
                     variant="dot"
@@ -123,7 +120,7 @@ export function EventAttendeesPanel({
                     {RESPONSE_ACTIONS.map((action) => {
                       const active = attendee.response === action.response
                       return (
-                        <Button
+                        <ActionButton
                           key={action.response}
                           type="button"
                           variant={active ? 'default' : 'outline'}
@@ -131,10 +128,11 @@ export function EventAttendeesPanel({
                           onClick={() =>
                             respond(attendee.userId, action.response)
                           }
-                          disabled={pending || active}
+                          busy={pending}
+                          disabled={active}
                         >
                           {action.label}
-                        </Button>
+                        </ActionButton>
                       )
                     })}
                   </span>

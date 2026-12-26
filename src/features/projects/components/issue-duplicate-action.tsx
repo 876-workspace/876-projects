@@ -10,6 +10,7 @@ import type {
 } from '@876/projects/contracts'
 
 import { toast } from '@/components/ui/components/sonner'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button, buttonVariants } from '@/design-system/primitives/button'
 import { issuesClient } from '@/lib/client'
 import { request } from '@/lib/client/request'
@@ -309,14 +310,14 @@ export function IssueDuplicateAction({
               <div className="flex flex-wrap gap-2">
                 {!preview.marked ? (
                   <>
-                    <Button
+                    <ActionButton
                       type="button"
                       variant="outline"
-                      disabled={pending}
+                      busy={pending}
                       onClick={() => apply(false)}
                     >
                       Mark duplicate only
-                    </Button>
+                    </ActionButton>
                     <Button
                       type="button"
                       variant="ghost"
@@ -344,15 +345,16 @@ export function IssueDuplicateAction({
                   </Button>
                 )}
                 {preview.canConsolidate && preview.items.length ? (
-                  <Button
+                  <ActionButton
                     type="button"
-                    disabled={pending || !selected.length}
+                    busy={pending}
+                    disabled={!selected.length}
                     onClick={() => apply(true)}
                   >
                     {preview.marked
                       ? 'Link selected evidence'
                       : 'Mark and link selected evidence'}
-                  </Button>
+                  </ActionButton>
                 ) : null}
               </div>
             </div>

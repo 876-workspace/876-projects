@@ -18,7 +18,9 @@ vi.mock('@/lib/client', () => ({
   },
 }))
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh: mocks.refresh }),
+  useRouter: () => ({ refresh: mocks.refresh, replace: vi.fn() }),
+  usePathname: () => '/settings',
+  useSearchParams: () => new URLSearchParams(),
 }))
 
 const { AutomationRulesManager } = await import('./automation-rules-manager.js')
@@ -62,15 +64,14 @@ describe('AutomationRulesManager', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Disable' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Row actions' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Disable' }))
 
     expect(mocks.update).toHaveBeenCalledWith('arl_1', { enabled: false })
-    expect(
-      await screen.findByRole('button', { name: 'Enable' })
-    ).toBeInTheDocument()
+    expect(await screen.findByText('Disabled')).toBeInTheDocument()
   })
 
-  it('deletes a rule and removes its row', async () => {
+  it('asks before it deletes a rule, then removes its row', async () => {
     render(
       <AutomationRulesManager
         initial={[makeRule()]}
@@ -78,7 +79,11 @@ describe('AutomationRulesManager', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Row actions' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+
+    expect(mocks.remove).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
 
     expect(mocks.remove).toHaveBeenCalledWith('arl_1')
     expect(

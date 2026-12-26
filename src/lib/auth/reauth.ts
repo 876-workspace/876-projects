@@ -2,6 +2,21 @@
 export const REAUTH_PARAM = 'reauth'
 
 /**
+ * The sign-in address. A refused session needs `reauth`, or sign-in would see
+ * the stored cookie and send the person straight back.
+ */
+export function signInPath(
+  rejected: boolean | undefined,
+  params: Record<string, string> = {}
+): string {
+  const query = new URLSearchParams({
+    ...params,
+    ...(rejected ? { [REAUTH_PARAM]: '1' } : {}),
+  }).toString()
+  return query ? `/login?${query}` : '/login'
+}
+
+/**
  * Codes that mean the session token itself was refused, by Core
  * (`auth/invalid-token`: ended, expired or unknown session) or by the Projects
  * API (`projects/unauthorized`: malformed, foreign issuer, missing

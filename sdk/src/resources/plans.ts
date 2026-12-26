@@ -367,6 +367,7 @@ export function createPlansResource(runtime: Runtime) {
         'kind',
         'goalId',
         'q',
+        'folder',
         'limit',
         'starting_after',
       ] as const)

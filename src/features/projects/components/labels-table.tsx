@@ -1,59 +1,57 @@
 'use client'
 
-import { useMemo } from 'react'
-import Link from 'next/link'
+import { useMemo, useState } from 'react'
 import type { Label } from '@876/projects/contracts'
-import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 
+import { CompleteList } from '@/features/lists/complete-list'
+import { NONE, RecordName } from '@/features/lists/list-cells'
+import { completeColumns } from '@/design-system/data/complete-table'
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-} from '@/design-system/data/card'
-import {
-  DataTable,
-  type DataTableColumnMeta,
-} from '@/design-system/data/data-table'
-import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
-import type { PhoneRowDefinition } from '@/components/ui/phone-list'
-import { heldRows } from '@/design-system/adaptive/resource-list/held-rows'
-import { ResourceList } from '@/design-system/adaptive/resource-list/resource-list'
-import type { ResourceListCopy } from '@/design-system/adaptive/resource-list/types'
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
 
 import { groupLabels } from '../label-groups.js'
 import { LabelDefinitionActions } from './label-definition-actions'
 import { LabelGroupSelect } from './label-group-select.js'
 
 type LabelRow = {
+  id: string
   label: Label
   indent: boolean
   childCount: number
 }
 
+const labelHref = ({ id }: LabelRow) => `/labels/${encodeURIComponent(id)}`
+
+const Dot = ({ color }: { color: string }) => (
+  <span
+    className="size-2.5 shrink-0 rounded-full"
+    style={{ backgroundColor: color }}
+    aria-hidden="true"
+  />
+)
+
+const groupRole = ({ label, childCount, indent }: LabelRow) =>
+  label.isGroup
+    ? `Group, ${childCount} ${childCount === 1 ? 'label' : 'labels'}`
+    : indent
+      ? 'In a group'
+      : null
+
 /** A label on a phone: its colour and name, then its group role and description. */
-export const LABEL_PHONE_ROW: PhoneRowDefinition<LabelRow & { id: string }> = {
-  key: (row) => row.id,
-  href: (row) => `/labels/${encodeURIComponent(row.label.id)}`,
-  label: (row) => `View ${row.label.name}`,
-  leading: (row) => (
-    <span
-      className="size-2.5 shrink-0 rounded-full"
-      style={{ backgroundColor: row.label.color }}
-      aria-hidden="true"
-    />
-  ),
-  primary: (row) => row.label.name,
-  secondary: (row) => [
-    row.label.isGroup
-      ? `Group, ${row.childCount} ${row.childCount === 1 ? 'label' : 'labels'}`
-      : row.indent
-        ? 'In a group'
-        : null,
-    row.label.description,
-  ],
-  chevron: true,
+const PHONE_ROW = {
+  label: (row: LabelRow) => `View ${row.label.name}`,
+  leading: (row: LabelRow) => <Dot color={row.label.color} />,
+  primary: (row: LabelRow) => row.label.name,
+  secondary: (row: LabelRow) => [groupRole(row), row.label.description],
+}
+
+const SEARCH = {
+  placeholder: 'Search labels…',
+  text: (row: LabelRow) => `${row.label.name} ${row.label.description ?? ''}`,
 }
 
 /** Projects-owned label list: groups with their child labels. */
@@ -68,26 +66,28 @@ export function ProjectsLabelsTable({
   manageDefinitions?: boolean
   showArchived?: boolean
 }) {
-  const { rows, groupLabelRows } = useMemo(() => {
+  const [managing, setManaging] = useState<Label | null>(null)
+  const { rows, groups } = useMemo(() => {
     const { ungrouped, groups } = groupLabels(labels)
-    const flattened: LabelRow[] = [
-      ...ungrouped.map((label) => ({ label, indent: false, childCount: 0 })),
-      ...groups.flatMap(({ group, children }) => [
-        { label: group, indent: false, childCount: children.length },
-        ...children.map((child) => ({
-          label: child,
-          indent: true,
-          childCount: 0,
-        })),
-      ]),
-    ]
+    const row = (label: Label, indent = false, childCount = 0): LabelRow => ({
+      id: label.id,
+      label,
+      indent,
+      childCount,
+    })
     return {
-      rows: flattened,
-      groupLabelRows: groups.map(({ group }) => group),
+      rows: [
+        ...ungrouped.map((label) => row(label)),
+        ...groups.flatMap(({ group, children }) => [
+          row(group, false, children.length),
+          ...children.map((child) => row(child, true)),
+        ]),
+      ],
+      groups: groups.map(({ group }) => group),
     }
   }, [labels])
 
-  const copy = useMemo<ResourceListCopy>(
+  const copy = useMemo(
     () => ({
       section: 'Labels',
       noun: 'labels',
@@ -97,158 +97,121 @@ export function ProjectsLabelsTable({
           ? { action: { label: 'Add label', href: '/labels/new' } }
           : {}),
       },
+      noResults: { title: 'No labels match' },
     }),
     [canEdit, showArchived]
   )
-  const phoneRows = useMemo(
-    () => rows.map((row) => ({ ...row, id: row.label.id })),
-    [rows]
-  )
 
-  const columns = useMemo<ColumnDef<LabelRow, unknown>[]>(() => {
-    const cols: ColumnDef<LabelRow, unknown>[] = [
-      {
-        id: 'label',
-        accessorFn: (row) => row.label.name,
-        enableSorting: false,
-        meta: { mobile: 'primary' } satisfies DataTableColumnMeta,
-        header: 'Label',
-        cell: ({ row }) => {
-          const { label, indent, childCount } = row.original
-          return (
-            <span
-              className={`text-fg text-small inline-flex items-center gap-1.5 font-medium whitespace-nowrap ${
-                indent ? 'pl-4' : ''
-              }`}
-            >
-              <span
-                className="size-2 shrink-0 rounded-full"
-                style={{ backgroundColor: label.color }}
-                aria-hidden="true"
+  const editsGroups = canEdit && !showArchived
+  const manages = canEdit && manageDefinitions
+  // The order is the grouping, so no column sorts.
+  const columns = useMemo(
+    () =>
+      completeColumns<LabelRow>([
+        {
+          id: 'label',
+          label: 'Label',
+          cell: (row) => (
+            <span className={row.indent ? 'block pl-4' : 'block'}>
+              <RecordName
+                name={row.label.name}
+                href={labelHref(row)}
+                mark={<Dot color={row.label.color} />}
+                detail={row.label.isGroup ? groupRole(row) : null}
               />
-              {label.name}
-              {label.isGroup ? (
-                <span className="text-fg-muted text-caption font-normal">
-                  (group, {childCount} labels)
-                </span>
-              ) : null}
             </span>
-          )
-        },
-      },
-      {
-        id: 'color',
-        accessorFn: (row) => row.label.color,
-        enableSorting: false,
-        meta: {
-          mobile: 'meta',
-          cellClassName: 'text-fg-muted text-caption font-mono',
-        } satisfies DataTableColumnMeta,
-        header: 'Color',
-      },
-      {
-        id: 'description',
-        accessorFn: (row) => row.label.description ?? '',
-        enableSorting: false,
-        meta: {
-          mobile: 'meta',
-          cellClassName: 'text-fg-muted text-caption',
-        } satisfies DataTableColumnMeta,
-        header: 'Description',
-        cell: ({ row }) => row.original.label.description || '—',
-      },
-    ]
-
-    if (canEdit && !showArchived) {
-      cols.push({
-        id: 'group',
-        enableSorting: false,
-        meta: { mobile: 'trailing' } satisfies DataTableColumnMeta,
-        header: 'Group',
-        cell: ({ row }) =>
-          row.original.label.isGroup ? (
-            <span className="max-md:hidden">—</span>
-          ) : (
-            <LabelGroupSelect
-              label={row.original.label}
-              groups={groupLabelRows}
-            />
           ),
-      })
-    }
-
-    cols.push({
-      id: 'details',
-      enableSorting: false,
-      meta: { mobile: 'hidden' } satisfies DataTableColumnMeta,
-      header: 'Details',
-      cell: ({ row }) => (
-        <Link
-          className="text-accent-fg hover:underline"
-          href={`/labels/${encodeURIComponent(row.original.label.id)}`}
-          aria-label={`View ${row.original.label.name}`}
-        >
-          View
-        </Link>
-      ),
-    })
-    if (canEdit && manageDefinitions) {
-      cols.push({
-        id: 'actions',
-        enableSorting: false,
-        header: 'Manage',
-        cell: ({ row }) => (
-          <LabelDefinitionActions
-            key={row.original.label.updatedAt}
-            label={row.original.label}
-          />
-        ),
-      })
-    }
-    return cols
-  }, [canEdit, manageDefinitions, showArchived, groupLabelRows])
-
-  const desktop = (
-    <Card aria-label="Labels">
-      <CardHeader>
-        <CardDescription>
-          Labels available to organize work. A group holds labels; an item
-          carries at most one label of a group.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="px-0">
-        <DataTable
-          columns={columns}
-          data={rows}
-          caption="Labels"
-          getRowId={(row) => row.label.id}
-          emptyState={
-            <Empty>
-              <EmptyHeader>
-                <EmptyTitle>
-                  {showArchived ? 'No archived labels' : 'No labels yet'}
-                </EmptyTitle>
-              </EmptyHeader>
-            </Empty>
+        },
+        {
+          id: 'color',
+          label: 'Color',
+          cellClassName: 'text-fg-muted font-mono',
+          cell: ({ label }) => label.color,
+        },
+        {
+          id: 'description',
+          label: 'Description',
+          cellClassName: 'text-fg-muted',
+          cell: ({ label }) => label.description || NONE,
+        },
+        ...(editsGroups
+          ? [
+              {
+                id: 'group',
+                label: 'Group',
+                cell: ({ label }: LabelRow) =>
+                  label.isGroup ? (
+                    NONE
+                  ) : (
+                    <LabelGroupSelect label={label} groups={groups} />
+                  ),
+              },
+            ]
+          : []),
+        ...(manages
+          ? [
+              {
+                id: 'actions',
+                label: 'Manage',
+                cellClassName: 'py-2 whitespace-normal',
+                cell: ({ label }: LabelRow) => (
+                  <LabelDefinitionActions key={label.updatedAt} label={label} />
+                ),
+              },
+            ]
+          : []),
+      ]),
+    [editsGroups, manages, groups]
+  )
+  const phoneRow = useMemo(
+    () => ({
+      ...PHONE_ROW,
+      ...(manages
+        ? {
+            actions: (row: LabelRow) => [
+              { label: 'View', href: labelHref(row) },
+              { label: 'Manage', onSelect: () => setManaging(row.label) },
+            ],
           }
-        />
-      </CardContent>
-      <CardFooter className="text-fg-muted text-caption">
-        {`${labels.length} labels`}
-      </CardFooter>
-    </Card>
+        : {}),
+    }),
+    [manages]
   )
 
-  // The table on medium and expanded; phone rows on compact (Console D12).
-  // Every label is loaded on the server, so the phone list has one page.
   return (
-    <ResourceList.Root resource="projects.labels" copy={copy}>
-      <ResourceList.Body
-        desktop={desktop}
-        phoneRow={LABEL_PHONE_ROW}
-        load={heldRows(phoneRows)}
-        resetKey={`${showArchived}|${phoneRows.map((row) => row.id).join(',')}`}
-      />
-    </ResourceList.Root>
+    <CompleteList
+      resource="projects.labels"
+      copy={copy}
+      rows={rows}
+      columns={columns}
+      phoneRow={phoneRow}
+      href={manages ? undefined : labelHref}
+      search={SEARCH}
+    >
+      <p className="text-fg-muted text-small">
+        Labels available to organize work. A group holds labels; an item carries
+        at most one label of a group.
+      </p>
+      <Dialog
+        open={managing !== null}
+        onOpenChange={(open) => {
+          if (!open) setManaging(null)
+        }}
+      >
+        <DialogContent>
+          {managing ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>{managing.name}</DialogTitle>
+              </DialogHeader>
+              {editsGroups && !managing.isGroup ? (
+                <LabelGroupSelect label={managing} groups={groups} />
+              ) : null}
+              <LabelDefinitionActions label={managing} />
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </CompleteList>
   )
 }

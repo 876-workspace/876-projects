@@ -23,6 +23,8 @@ export type SearchCatalogModelsInput = {
   capabilities?: AiCatalogSearchCapability[]
   lifecycle?: string
   harness?: string
+  /** Only these models. */
+  ids?: readonly string[]
   limit: number
   cursor?: CatalogSearchCursor | null
 }
@@ -139,9 +141,12 @@ function capabilityClause(capability: AiCatalogSearchCapability): Prisma.Sql {
 export async function searchCatalogModels(
   input: SearchCatalogModelsInput
 ): Promise<CatalogSearchModelRow[]> {
-  const limit = Math.max(1, Math.min(100, input.limit))
+  const limit = Math.max(1, input.limit)
   const filters: Prisma.Sql[] = [Prisma.sql`TRUE`]
 
+  if (input.ids) {
+    filters.push(Prisma.sql`m.id = ANY(${[...input.ids]}::text[])`)
+  }
   if (input.developer) {
     filters.push(Prisma.sql`m.developer_org_key = ${input.developer}`)
   }

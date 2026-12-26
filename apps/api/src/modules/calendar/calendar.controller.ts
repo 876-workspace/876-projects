@@ -22,6 +22,11 @@ import {
   sendAccessFailure,
 } from '../software/project-access.js'
 import * as service from './calendar.service.js'
+import * as preferences from '../preferences/preferences.service.js'
+import {
+  CALENDAR_PREFERENCES_KEY,
+  calendarPreferencesSchema,
+} from '@876/projects/preferences'
 import {
   addAttendeeBodySchema,
   attendeeParamsSchema,
@@ -62,12 +67,11 @@ export async function listEvents(req: Request, res: Response) {
       throw error
     }
   }
-  const result = await service.listEvents(params.organizationId, query)
-  if (result.error === null && scope && !scope.unrestricted) {
-    result.data = result.data.filter((event) =>
-      scope.readableIds.has(event.projectId)
-    )
-  }
+  const result = await service.listEvents(
+    params.organizationId,
+    query,
+    scope && !scope.unrestricted ? scope.readableIds : null
+  )
   return sendProjectsList(
     res,
     result,
@@ -94,7 +98,11 @@ export async function createEvent(req: Request, res: Response) {
   }
   return sendProjectsResult(
     res,
-    await service.createEvent(params.organizationId, body),
+    await service.createEvent(
+      params.organizationId,
+      body,
+      getSessionUserId(res)
+    ),
     201
   )
 }
@@ -114,7 +122,8 @@ export async function updateEvent(req: Request, res: Response) {
     await service.updateEvent(
       params.organizationId,
       params.eventId,
-      updateEventBodySchema.parse(req.body)
+      updateEventBodySchema.parse(req.body),
+      getSessionUserId(res)
     )
   )
 }
@@ -123,7 +132,11 @@ export async function removeEvent(req: Request, res: Response) {
   const params = eventParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.removeEvent(params.organizationId, params.eventId)
+    await service.removeEvent(
+      params.organizationId,
+      params.eventId,
+      getSessionUserId(res)
+    )
   )
 }
 
@@ -134,7 +147,8 @@ export async function addAttendee(req: Request, res: Response) {
     await service.addAttendee(
       params.organizationId,
       params.eventId,
-      addAttendeeBodySchema.parse(req.body)
+      addAttendeeBodySchema.parse(req.body),
+      getSessionUserId(res)
     ),
     201
   )
@@ -148,7 +162,8 @@ export async function respondAttendee(req: Request, res: Response) {
       params.organizationId,
       params.eventId,
       params.userId,
-      respondAttendeeBodySchema.parse(req.body)
+      respondAttendeeBodySchema.parse(req.body),
+      getSessionUserId(res)
     )
   )
 }
@@ -160,7 +175,8 @@ export async function removeAttendee(req: Request, res: Response) {
     await service.removeAttendee(
       params.organizationId,
       params.eventId,
-      params.userId
+      params.userId,
+      getSessionUserId(res)
     )
   )
 }
@@ -256,7 +272,12 @@ export async function getCalendar(req: Request, res: Response) {
       throw error
     }
   }
-  const result = await service.getCalendar(params.organizationId, query, modules)
+  const result = await service.getCalendar(
+    params.organizationId,
+    query,
+    modules,
+    scope && !scope.unrestricted ? scope.readableIds : null
+  )
   if (result.error === null && scope && !scope.unrestricted) {
     result.data = {
       ...result.data,
@@ -268,11 +289,37 @@ export async function getCalendar(req: Request, res: Response) {
   return sendProjectsResult(res, result)
 }
 
+/** The person's own time zone preference; UTC when unset or unreadable. */
+async function personalTimeZone(
+  organizationId: string,
+  userId: string
+): Promise<string | undefined> {
+  try {
+    const resolved = await preferences.retrieve(
+      organizationId,
+      CALENDAR_PREFERENCES_KEY,
+      { userId },
+      preferences.serviceActor
+    )
+    if (!('value' in resolved)) return undefined
+    const parsed = calendarPreferencesSchema.safeParse(resolved.value)
+    return parsed.success ? parsed.data.timeZone : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export async function getMyWork(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = myWorkQuerySchema.parse(req.query)
   const sessionUserId = getSessionUserId(res)
   if (sessionUserId && query.userId !== sessionUserId)
+    return sendProjectsError(res, 'projects/forbidden')
+  // Seam for Team Work: a `subject` other than the caller is refused for now.
+  if (
+    query.subject !== undefined &&
+    query.subject !== (sessionUserId ?? query.userId)
+  )
     return sendProjectsError(res, 'projects/forbidden')
   // The session tier already resolved effective modules; internal callers
   // resolve them once per request through the memoized module reader.
@@ -283,9 +330,7 @@ export async function getMyWork(req: Request, res: Response) {
   const restricted = scope && !scope.unrestricted ? scope : null
   const actor = await resolveProjectActor(req, res)
   const principal = effectiveTeamPrincipal(actor)
-  const teamScope = principal
-    ? await listMyWorkTeamScope(principal)
-    : null
+  const teamScope = principal ? await listMyWorkTeamScope(principal) : null
   const ownRequest = (actor.userId ?? actor.attestedUserId) === query.userId
   // Issue sections filter by readable project and Team inside their queries, so
   // counts and the 50-row limit only cover what the caller may see.
@@ -296,18 +341,31 @@ export async function getMyWork(req: Request, res: Response) {
     undefined,
     {
       readableProjectIds: restricted ? [...restricted.readableIds] : null,
-      ...(teamScope ? {
-        ...(!isEffectiveAdmin(actor) ? { readableTeamIds: teamScope.readable } : {}),
-        memberTeamIds: ownRequest ? teamScope.member : [],
-      } : {}),
+      ...(teamScope
+        ? {
+            ...(!isEffectiveAdmin(actor)
+              ? { readableTeamIds: teamScope.readable }
+              : {}),
+            memberTeamIds: ownRequest ? teamScope.member : [],
+          }
+        : {}),
       allowUnassignedWorkspace: restricted
         ? canReadSharedScope(actorFromRequest(req, res))
         : true,
-    }
+    },
+    { timeZone: await personalTimeZone(params.organizationId, query.userId) }
   )
   if (result.error === null && restricted) {
     result.data = {
       ...result.data,
+      agenda: {
+        ...result.data.agenda,
+        items: result.data.agenda.items.filter(
+          (item) =>
+            item.projectId === null ||
+            restricted.readableIds.has(item.projectId)
+        ),
+      },
       upcomingEvents: result.data.upcomingEvents.filter((event) =>
         restricted.readableIds.has(event.projectId)
       ),

@@ -13,7 +13,12 @@ export function delegationTtlSeconds(maxRuntimeMs: number | undefined): number {
 export type LaunchToken =
   | {
       ok: true
-      token: { id: string; token: string; expiresAt: string | number }
+      token: {
+        id: string
+        token: string
+        expiresAt: string | number
+        extraCapabilities?: string[]
+      }
       /** Stops keeping a nested launch's token alive. */
       stopRefresh: () => Promise<void>
     }
@@ -46,15 +51,13 @@ export async function issueLaunchToken(params: {
       error: `delegation token issuance failed: ${issued.error}`,
     }
   const token = issued.data
-  const stopRefresh = parentExecutionId
-    ? startDelegationRefresh(
-        launch,
-        token.id,
-        parentExecutionId,
-        ttlSeconds,
-        token.expiresAt,
-        warnings
-      )
-    : async () => {}
+  const stopRefresh = startDelegationRefresh(
+    launch,
+    token.id,
+    parentExecutionId ?? undefined,
+    ttlSeconds,
+    token.expiresAt,
+    warnings
+  )
   return { ok: true, token, stopRefresh }
 }

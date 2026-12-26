@@ -28,8 +28,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/design-system/overlays/alert-dialog'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { request } from '@/lib/client/request'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 function epochSeconds(input: string) {
   return input ? Math.floor(new Date(input).getTime() / 1000) : undefined
@@ -55,6 +57,7 @@ export function AnnouncementsManager({
   initial: WorkspaceAnnouncement[]
   checkedAt: number
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const id = useId()
   const lock = useRef(false)
@@ -104,6 +107,7 @@ export function AnnouncementsManager({
             ? 'Announcement scheduled.'
             : 'Announcement published.'
       )
+      unsaved.markClean()
       router.refresh()
       return true
     } catch {
@@ -155,10 +159,12 @@ export function AnnouncementsManager({
         </CardHeader>
         <CardContent>
           <form
+            {...unsaved.formProps}
             className="flex flex-col gap-3"
             onSubmit={submit}
             aria-label="New announcement"
           >
+            {unsaved.prompt}
             <label htmlFor={id + '-title'}>Title (optional)</label>
             <Input
               id={id + '-title'}
@@ -221,9 +227,9 @@ export function AnnouncementsManager({
               Allow members to dismiss
             </label>
             <div>
-              <Button disabled={pending} type="submit">
+              <ActionButton busy={pending} type="submit">
                 Publish or schedule
-              </Button>
+              </ActionButton>
             </div>
           </form>
         </CardContent>
@@ -305,7 +311,7 @@ export function AnnouncementsManager({
             <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              disabled={pending}
+              loading={pending}
               onClick={() => {
                 if (withdraw) void save('PATCH', { id: withdraw.id })
               }}

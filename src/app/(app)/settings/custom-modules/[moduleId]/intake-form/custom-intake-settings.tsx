@@ -11,6 +11,7 @@ import { Input } from '@/design-system/forms/input'
 import { Textarea } from '@/design-system/forms/textarea'
 import { Button } from '@/design-system/primitives/button'
 import { request } from '@/lib/client/request'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export function CustomIntakeSettings({
   moduleId,
@@ -19,6 +20,7 @@ export function CustomIntakeSettings({
   moduleId: string
   initial: CustomModuleForm['form'] | null
 }) {
+  const unsaved = useUnsavedChanges()
   const [heading, setHeading] = useState(initial?.heading ?? '')
   const [instructions, setInstructions] = useState(initial?.instructions ?? '')
   const [enabled, setEnabled] = useState(initial?.enabled ?? false)
@@ -55,6 +57,7 @@ export function CustomIntakeSettings({
         setError(result.error?.message ?? 'Form settings could not be saved.')
         return
       }
+      unsaved.markClean()
       setPublished(result.data.form.enabled)
       setMessage(
         result.data.form.enabled
@@ -80,10 +83,12 @@ export function CustomIntakeSettings({
   }
   return (
     <form
+      {...unsaved.formProps}
       className="max-w-xl space-y-5"
       onSubmit={save}
       aria-label="Record intake settings"
     >
+      {unsaved.prompt}
       <FormRow label="Form heading" htmlFor="record-intake-heading">
         <Input
           id="record-intake-heading"
@@ -114,8 +119,8 @@ export function CustomIntakeSettings({
         the link. Closing the form keeps existing responses.
       </p>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={busy}>
-          {busy ? 'Saving…' : 'Save form settings'}
+        <Button type="submit" loading={busy}>
+          Save form settings
         </Button>
         {published && (
           <>

@@ -16,13 +16,13 @@ import * as controller from './project-reads.controller.js'
 export function createProjectReadsRouter(): Router {
   const router = Router({ mergeParams: true })
   router.get(
-    '/portfolio',
+    '/activity',
     requireInternalKeyOrSession({
       module: 'projects',
       permission: 'projects.view',
     }),
     attachOrganizationProjectScope(),
-    controller.portfolio
+    controller.workspaceActivity
   )
   router.get(
     '/:projectId/activity-union',

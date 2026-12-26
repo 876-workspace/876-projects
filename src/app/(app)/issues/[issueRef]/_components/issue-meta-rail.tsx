@@ -174,7 +174,9 @@ export function IssueMetaRail({
       issue.creatorActorType === 'agent'
         ? `${recordDisplayName(creatorAgentLabel, 'Agent', issue.creatorActorId)} (AI)`
         : issue.creatorActorType === 'system'
-          ? (issue.creatorActorId?.startsWith('automation:') ? 'Automation' : 'System')
+          ? issue.creatorActorId?.startsWith('automation:')
+            ? 'Automation'
+            : 'System'
           : personLabel(userLabels, issue.creatorUserId, 'System'),
     ],
     [
@@ -212,18 +214,18 @@ export function IssueMetaRail({
     ['Started', formatDate(issue.startedAt)],
     [
       'Type',
-      editable && typeOptions.length
-        ? (
-            <IssueTypeControl
-              key="type"
-              issueRef={editable.issueRef}
-              revision={editable.revision}
-              canEdit={editable.canEdit}
-              typeKey={issue.typeKey}
-              types={typeOptions}
-            />
-          )
-        : typeValue,
+      editable && typeOptions.length ? (
+        <IssueTypeControl
+          key="type"
+          issueRef={editable.issueRef}
+          revision={editable.revision}
+          canEdit={editable.canEdit}
+          typeKey={issue.typeKey}
+          types={typeOptions}
+        />
+      ) : (
+        typeValue
+      ),
     ],
     ...(issue.typeKey === 'bug'
       ? [
@@ -238,6 +240,7 @@ export function IssueMetaRail({
                 canEdit={editable.canEdit}
                 introducedInReleaseId={issue.introducedInReleaseId ?? null}
                 releases={releaseOptions}
+                projectId={issue.projectId}
               />
             ) : (
               (() => {

@@ -13,6 +13,7 @@ import { PwaSection } from './_sections/pwa-section'
 import { RecordFixturePage, RecordsSection } from './_sections/records-section'
 import { ShellFixturePage, ShellSection } from './_sections/shell-section'
 import { StatesSection } from './_sections/states-section'
+import { ViewsSection } from './_sections/views-section'
 import {
   GALLERY_SECTIONS,
   resolveGallerySection,
@@ -105,6 +106,8 @@ export default async function AdaptiveGalleryPage({
             <ShellSection />
           ) : section === 'lists' ? (
             <ListsSection resource={first(params.resource)} />
+          ) : section === 'views' ? (
+            <ViewsSection />
           ) : section === 'records' ? (
             <RecordsSection />
           ) : section === 'pwa' ? (

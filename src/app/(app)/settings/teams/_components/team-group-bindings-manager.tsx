@@ -6,7 +6,9 @@ import { useRouter } from 'next/navigation'
 import { request } from '@/lib/client/request'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type Binding = {
   id: string
@@ -30,6 +32,7 @@ export function TeamGroupBindingsManager({
   groups: Group[]
   bindings: Binding[]
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [groupId, setGroupId] = useState('')
   const [onUnbind, setOnUnbind] = useState<Binding['onUnbind']>(
@@ -100,7 +103,8 @@ export function TeamGroupBindingsManager({
                 <div>
                   <p className="text-fg text-small">
                     {recordDisplayName(
-                      groups.find((group) => group.id === binding.groupId)?.name,
+                      groups.find((group) => group.id === binding.groupId)
+                        ?.name,
                       'Group unavailable',
                       binding.groupId
                     )}
@@ -113,10 +117,10 @@ export function TeamGroupBindingsManager({
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  <Button
+                  <ActionButton
                     type="button"
                     variant="secondary"
-                    disabled={pending}
+                    busy={pending}
                     onClick={async () => {
                       const result = await call(
                         `${bindingPath(binding.id)}/sync`,
@@ -126,11 +130,11 @@ export function TeamGroupBindingsManager({
                     }}
                   >
                     Sync now
-                  </Button>
-                  <Button
+                  </ActionButton>
+                  <ActionButton
                     type="button"
                     variant="secondary"
-                    disabled={pending}
+                    busy={pending}
                     onClick={async () => {
                       const result = await call<Preview>(
                         `${bindingPath(binding.id)}/unbind-preview`,
@@ -140,7 +144,7 @@ export function TeamGroupBindingsManager({
                     }}
                   >
                     Review unbind
-                  </Button>
+                  </ActionButton>
                 </div>
               </li>
             ))}
@@ -158,9 +162,9 @@ export function TeamGroupBindingsManager({
               {preview.data.retainedMemberships} have another source.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button
+              <ActionButton
                 type="button"
-                disabled={pending}
+                busy={pending}
                 onClick={async () => {
                   const result = await call(
                     bindingPath(preview.binding.id),
@@ -174,11 +178,11 @@ export function TeamGroupBindingsManager({
                 }}
               >
                 Remove Group source
-              </Button>
-              <Button
+              </ActionButton>
+              <ActionButton
                 type="button"
                 variant="secondary"
-                disabled={pending}
+                busy={pending}
                 onClick={async () => {
                   const result = await call(
                     bindingPath(preview.binding.id),
@@ -192,7 +196,7 @@ export function TeamGroupBindingsManager({
                 }}
               >
                 Keep members directly
-              </Button>
+              </ActionButton>
               <Button
                 type="button"
                 variant="ghost"
@@ -205,6 +209,7 @@ export function TeamGroupBindingsManager({
           </div>
         ) : null}
         <form
+          {...unsaved.formProps}
           className="mt-4 flex flex-wrap items-end gap-3"
           onSubmit={async (event) => {
             event.preventDefault()
@@ -215,10 +220,12 @@ export function TeamGroupBindingsManager({
             )
             if (result) {
               setGroupId('')
+              unsaved.markClean()
               router.refresh()
             }
           }}
         >
+          {unsaved.prompt}
           <label className="text-fg text-caption flex min-w-56 flex-col gap-1.5 font-medium">
             Core Group
             <select
@@ -257,9 +264,9 @@ export function TeamGroupBindingsManager({
               </option>
             </select>
           </label>
-          <Button type="submit" disabled={pending || !groupId}>
+          <ActionButton type="submit" busy={pending} disabled={!groupId}>
             Connect Group
-          </Button>
+          </ActionButton>
         </form>
       </CardContent>
     </Card>

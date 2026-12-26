@@ -76,7 +76,7 @@ Project preferences from \`projects_context\` (kind preference; project scope ov
 |                                             | the delegate.start workflow (876 launches)                                          | Native launch (you launch)                                                                                             |
 | ------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
 | Use when                                    | You want 876 to pick the model, start the worker and look after it | You prefer your harness's own subagents, another CLI, or T3 Code                                                       |
-| How                                         | the \`delegate.start\` workflow with \`{ brief, role, target? }\` or \`{ task }\`       | Any command or tool: \`codex exec\`, \`claude -p\`, \`agy\`, \`opencode run\`, a Claude Code subagent, T3 Code \`delegate_task\` |
+| How                                         | the \`delegate.start\` workflow with \`{ brief, type, target? }\` or \`{ task }\`       | Any command or tool: \`codex exec\`, \`claude -p\`, \`agy\`, \`opencode run\`, a Claude Code subagent, T3 Code \`delegate_task\` |
 | Brief                                       | Reused, or created from \`task\`                                     | Create it first with \`projects_write resource brief action create\`; put \`876 brief: <id>\` in the prompt                                              |
 | Identity                                    | Set by 876                                                         | Automatic from Claude Code; elsewhere set \`PROJECTS_BRIEF_ID\` and \`PROJECTS_PARENT_SESSION\`                            |
 | Process watched                             | Yes, and stopped by the \`delegate.cancel\` workflow or \`maxRuntimeMs\`          | Yes when the 876 daemon runs; you stop it where it runs                                                                |
@@ -93,7 +93,7 @@ Delegated work is easiest to review when it sits in 876: Issues with acceptance 
 \`\`\`
 delegate.start({
   brief: "<Brief id>",          // or task: "<full description>" and 876 writes the Brief
-  role: "implementer",          // researcher, reviewer, verifier, planner, documenter
+  type: "implementer",          // researcher, reviewer, verifier, planner, documenter (writer), or a custom type
   target: { profile: "<name>" },// optional; or { harness, model, effort }
   cwd: "<working directory>",   // defaults to yours
   continuationNote: "<for a retry: done, left, avoid>",

@@ -210,6 +210,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         tenantId,
         executionId: id,
         ...launchProvenance,
+        resolvedAccount: null,
         taskId: null,
         briefId: null,
       })

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { labelsClient } from '@/lib/client'
 import { NativeSelect } from '@/design-system/forms/native-select'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 
 type Pending = { parentId: string | null; message: string }
@@ -63,13 +64,13 @@ export function LabelGroupSelect({
         <div role="alert" className="text-bad text-caption flex flex-col gap-1">
           <p>Conflict: {conflict.message}</p>
           <div className="flex gap-2">
-            <Button
+            <ActionButton
               size="sm"
-              disabled={busy}
+              busy={busy}
               onClick={() => void move(conflict.parentId, 'keep-latest')}
             >
               Keep latest
-            </Button>
+            </ActionButton>
             <Button
               size="sm"
               variant="secondary"

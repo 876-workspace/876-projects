@@ -77,10 +77,11 @@ export function ImportJobCommitPanel({ jobId, status, failureCount }: Props) {
         <div>
           <Button
             type="button"
-            disabled={pending || !committable}
+            loading={pending}
+            disabled={!committable}
             onClick={() => void onCommit()}
           >
-            {pending ? 'Committing…' : 'Commit import'}
+            Commit import
           </Button>
         </div>
       </CardContent>

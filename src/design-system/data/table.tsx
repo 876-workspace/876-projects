@@ -15,14 +15,21 @@ import type { TableDensity } from './table-density'
  */
 function Table({
   className,
+  containerClassName,
   density = 'comfortable',
   ...props
-}: React.ComponentProps<'table'> & { density?: TableDensity }) {
+}: React.ComponentProps<'table'> & {
+  density?: TableDensity
+  containerClassName?: string
+}) {
   return (
     <div
       data-console-ds
       data-slot="table-container"
-      className="ds-table-wrap relative mx-(--console-table-inset) w-auto"
+      className={cn(
+        'ds-table-wrap relative mx-(--console-table-inset) w-auto',
+        containerClassName
+      )}
     >
       <table
         data-slot="table"

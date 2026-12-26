@@ -4,10 +4,12 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { SoftwareStatement } from '@876/projects/contracts'
 import { client } from '@/lib/client'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { Label } from '@/design-system/forms/label'
 import { Textarea } from '@/design-system/forms/textarea'
 import { Input } from '@/design-system/forms/input'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type Mode = 'wording' | 'answer' | 'example' | 'problem' | null
 
@@ -25,6 +27,8 @@ export function RuleActions({
   entityRef: string
   statement: SoftwareStatement
 }) {
+  const unsaved2 = useUnsavedChanges()
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [mode, setMode] = useState<Mode>(null)
   const [busy, setBusy] = useState(false)
@@ -58,6 +62,8 @@ export function RuleActions({
     }
     setMode(null)
     done?.()
+    unsaved2.markClean()
+    unsaved.markClean()
     router.refresh()
   }
 
@@ -80,10 +86,10 @@ export function RuleActions({
           </Button>
         ) : null}
         {statement.intent !== 'agreed' ? (
-          <Button
+          <ActionButton
             size="sm"
             variant="secondary"
-            disabled={busy}
+            busy={busy}
             onClick={() =>
               patch({
                 ...base,
@@ -93,13 +99,13 @@ export function RuleActions({
             }
           >
             Agree
-          </Button>
+          </ActionButton>
         ) : null}
         {statement.intent !== 'rejected' ? (
-          <Button
+          <ActionButton
             size="sm"
             variant="secondary"
-            disabled={busy}
+            busy={busy}
             onClick={() =>
               patch({
                 ...base,
@@ -109,7 +115,7 @@ export function RuleActions({
             }
           >
             Reject
-          </Button>
+          </ActionButton>
         ) : null}
         <Button
           size="sm"
@@ -120,14 +126,15 @@ export function RuleActions({
           Change the wording
         </Button>
         {!statement.facts.reviewed ? (
-          <Button
+          <ActionButton
             size="sm"
             variant="outline"
-            disabled={busy || !decided}
+            busy={busy}
+            disabled={!decided}
             onClick={() => patch({ ...base, reviewed: true })}
           >
             Mark reviewed
-          </Button>
+          </ActionButton>
         ) : null}
         <Button
           size="sm"
@@ -211,6 +218,7 @@ export function RuleActions({
 
       {mode === 'example' ? (
         <form
+          {...unsaved.formProps}
           className="flex flex-col gap-2"
           onSubmit={(event) => {
             event.preventDefault()
@@ -228,6 +236,7 @@ export function RuleActions({
             )
           }}
         >
+          {unsaved.prompt}
           <Label htmlFor={`ex-title-${statement.id}`}>Name</Label>
           <Input
             id={`ex-title-${statement.id}`}
@@ -273,6 +282,7 @@ export function RuleActions({
 
       {mode === 'problem' ? (
         <form
+          {...unsaved2.formProps}
           className="flex flex-col gap-2"
           onSubmit={(event) => {
             event.preventDefault()
@@ -285,6 +295,7 @@ export function RuleActions({
             )
           }}
         >
+          {unsaved2.prompt}
           <Label htmlFor={`pb-title-${statement.id}`}>What is wrong</Label>
           <Input
             id={`pb-title-${statement.id}`}
@@ -332,9 +343,9 @@ function FormButtons({
 }) {
   return (
     <div className="flex gap-2">
-      <Button type="submit" size="sm" disabled={busy || disabled}>
+      <ActionButton type="submit" size="sm" busy={busy} disabled={disabled}>
         {submit}
-      </Button>
+      </ActionButton>
       <Button type="button" size="sm" variant="ghost" onClick={cancel}>
         Cancel
       </Button>

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798210303,
+  "project": "PROJ",
+  "planId": "wpg_01a2adafa533720fab32afeb05954767",
+  "runId": "imprun_01a2adafaa6675c991eefb372ad7f47e",
+  "issueId": "iss_01a2adab5aaf7579bbf2378ef26a315e",
+  "issue": "PROJ-1385",
+  "goal": "agent-and-fleet-defect-repairs",
+  "goalId": "ms_01a29dd74a6d757484ebc5511707214a",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2adafa533720fab32afeb05954767",
+      "action": "created",
+      "base": {
+        "title": "One owner and one card for a Run",
+        "body": "## Summary\n\nWhen a Run passes from one orchestrator to another, the earlier sessions stay open as equal owners. The live view then repeats the Run once for each of them.\n\n## Current behaviour\n\n- `updateExecutionIfStatus` in `apps/api/src/modules/delivery/delivery.repository.ts` ends the earlier top-level sessions of a Run, but only when a queued session starts.\n- An orchestrator that a hook registered earlier joins the Run through `start` in `agent-session.service.ts`. That path moves the session and ends nothing. The workers stay under the earlier session.\n- `agents-page.tsx` and Home draw one card for each top-level session.\n\n## Approach\n\n| Phase | Name | Brief |\n| --- | --- | --- |\n| Phase 1 | Run ownership and the live card | `briefs/01-run-ownership-and-live-card.md` |\n\nAn orchestrator that names an Issue takes over its Run. The view also groups by Run, so a session that is still at work never adds a second card.\n\n## Out of scope\n\n- The live view data format (PROJ-1376), which another plan builds.\n- A new look for the card.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a29dd74a6d757484ebc5511707214a",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2adab5aaf7579bbf2378ef26a315e",
+      "action": "updated"
+    },
+    "briefs/01-run-ownership-and-live-card.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2adafb01c73189ad74f03fab4a78b",
+      "action": "created",
+      "base": {
+        "title": "Run ownership and the live card",
+        "objective": "An orchestrator that starts on an Issue owns its Run and workers, and the live view shows that Run once.",
+        "body": "## Objective\n\nAn orchestrator that starts on an Issue owns its Run and workers, and the live view shows that Run once.\n\n## Current code\n\n- `apps/api/src/modules/agent-sessions/agent-session.service.ts`, `start`: with `existingByRef`, a session that names other work is moved with `resolveRootRun`, `moveSessionTasks` and `moveInProcessSubagents`. Other top-level sessions on that Run are not looked at.\n- `apps/api/src/modules/delivery/delivery.repository.ts`, `updateExecutionIfStatus`: the takeover of earlier top-level sessions, with its 90-second activity check, its `Taken over by Execution …` reason, `expirePendingAccessRequests` and the `execution.interrupted` event.\n- `src/features/agents/agents-page.tsx`: `eligibleRoots` becomes one `AgentSessionRow` each, through `groupSessionsByUser` or `groupSessionsByMachine`.\n- `src/features/agents/presence/adapter.ts`: `toPresenceCard` and `workflowShape`. `live-scope-card.tsx` takes the first execution without a parent as the lead. `agent-row.tsx` already marks a nested orchestrator.\n- `src/features/home/home-dashboard.tsx` and `src/features/home/live-agents.tsx`: Home's own list of live sessions.\n\n## Requirements: ownership\n\nWhen a session with the role `orchestrator` and no parent starts on, or moves to, an Issue's Run, look at every other open top-level session of that Run that belongs to the same user:\n\n| Earlier session | Result |\n| --- | --- |\n| No activity of its own for 90 seconds | It ends as taken over, with the reason and event the existing rule uses. Its open workers move under the new session |\n| Active within 90 seconds | It stays open and keeps its workers |\n| Belongs to another user | Not touched |\n| On another Run | Not touched |\n\n- [ ] A process heartbeat is not activity. Use the field that records the session's own turns or calls, and name it in the report. If only heartbeats can be told apart by a wrong field today, say what you found.\n- [ ] The Run stays open, and no worker is stopped, interrupted or loses its Brief, claim or report link.\n- [ ] No process is signalled. Ending the record must not reach the daemon's cancel path, which stops a person's terminal.\n- [ ] Reuse the existing takeover code: move it to one function that both paths call. Everything happens in the transaction that moves the session, under the Run lock the existing rule takes.\n- [ ] The answer to `start` says how many sessions were taken over and how many workers moved, in its existing notices field.\n- [ ] A session that starts again on its own Run changes nothing else.\n\n## Requirements: live card\n\n- [ ] Top-level sessions with the same `runId` make one card for each person, on the live view and on Home. Without a `runId` a session has its own card.\n- [ ] The lead is the live orchestrator with the newest activity of its own. The other sessions are rows on the card, marked as orchestrators, with their workers under them. Each row still opens its session.\n- [ ] Group before grouping by machine: the card sits under its lead's machine, and names no machine wrongly for the other rows.\n- [ ] The \"running\" and \"stalled\" counts still count sessions, not cards.\n- [ ] `workflowShape` must not call the card a chain only because an orchestrator on it has workers.\n- [ ] One helper beside `isLiveSession` does the grouping, and both pages use it. No new colours, spacing or components.\n\n## Tests\n\nSee each fail first.\n\n- API: a row of the ownership table each, a worker that keeps its Brief and claim, and a second start by the same session. Use the existing mocks, and an integration case if the neighbouring tests have one.\n- Web: three sessions on one Run make one card with the right lead; two Runs make two cards; two people on one Run make two; an idle lead with an active second session swaps the lead; all workers are listed once. The cases in `independent-orchestrators.test.tsx` use one Run for unrelated launches: give them different Runs, and keep what they check.\n\n## Constraints\n\n- Follow `AGENTS.md`. Change nothing else. Another worker is changing when Runs close by themselves (`plans/runs-left-open`): don't change that.\n- Port 5432 on this machine is a live database. Never connect to it. A throwaway PostgreSQL runs on 127.0.0.1:55438 for the integration suites.\n- Don't call `eight76 cancel` or `projects_session` on any session but your own.\n- Don't commit, push, switch branches or start other agents.\n\n## Verification\n\n- The test files you changed and those beside them, run in parallel where they don't depend on each other\n- Type checks of `apps/api` (`NODE_OPTIONS=--max-old-space-size=8192`), the web app and `sdk`\n- ESLint on the changed files\n\n## Deliverables\n\nThe uncommitted change and the report: cause, fix, changed files, and a row per check with the result you saw.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    }
+  }
+}

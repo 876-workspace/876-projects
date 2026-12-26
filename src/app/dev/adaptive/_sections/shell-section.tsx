@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils'
 
 import { SHELL_FIXTURE_NAMES, type ShellFixtureName } from '../sections'
 import { GALLERY_ACTIONS } from './actions-section'
+import { SidebarDemo } from './sidebar-demo'
 
 const BASE = '/dev/adaptive?section=shell'
 
@@ -72,7 +73,8 @@ export const SHELL_FIXTURES = {
   record: {
     label: 'Record',
     config: 'record',
-    title: 'Move the Kingston warehouse checklist onto the shared delivery board',
+    title:
+      'Move the Kingston warehouse checklist onto the shared delivery board',
     subtitle: 'PROJ-1204 · Northern Region Operations',
     back: { href: `${BASE}&fixture=root-list`, label: 'Issues' },
     actions: true,
@@ -149,6 +151,8 @@ export function ShellSection() {
           </Link>
         </li>
       </ul>
+      <h3 className="text-body text-fg font-medium">Desktop sidebar</h3>
+      <SidebarDemo />
     </section>
   )
 }
@@ -304,7 +308,6 @@ export function ShellFixturePage({
                   avatar: null,
                   initials: 'RG',
                 }}
-                onAccount={() => setMoreOpen(false)}
                 onNavigate={() => setMoreOpen(false)}
               />
             </MoreOverlay>

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798219308,
+  "project": "PROJ",
+  "planId": "wpg_01a2ae390f9d740e953e2dd528035ec0",
+  "runId": "imprun_01a2ae3914cb73be8867cb83a7fa3826",
+  "issueId": "iss_01a2ae38c62971e6817eb57605bf9880",
+  "issue": "PROJ-1398",
+  "goal": "agent-and-fleet-defect-repairs",
+  "goalId": "ms_01a29dd74a6d757484ebc5511707214a",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2ae390f9d740e953e2dd528035ec0",
+      "action": "created",
+      "base": {
+        "title": "Catalog names for models run through a gateway",
+        "body": "## Summary\n\nA reported model id such as `zai/glm-5.4` is matched to its AI catalog entry `glm-5.4`, for the live view, the launcher and usage.\n\n## Phases\n\n| Phase | Name | Brief |\n| --- | --- | --- |\n| 1 | Catalog lookup of prefixed model ids | `briefs/01-prefixed-model-ids.md` |\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a29dd74a6d757484ebc5511707214a",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2ae38c62971e6817eb57605bf9880",
+      "action": "updated"
+    },
+    "briefs/01-prefixed-model-ids.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2ae391a1e7674820e9a3f35b57539",
+      "action": "created",
+      "base": {
+        "title": "Catalog lookup of prefixed model ids",
+        "objective": "A model id with a gateway or vendor prefix finds its catalog model.",
+        "body": "## Objective\n\nA model id with a gateway or vendor prefix finds its catalog model.\n\n## Current code\n\n- `sdk/src/shared/ai-branding/model-id.ts`: `parseModelId` already splits routes and vendor from `baseModelId`. Nothing calls it outside its tests.\n- `src/ai/catalog/model-name.tsx` says \"Unknown model\" when `isCatalogModelKey(modelKey)` is false. `agent-row.tsx` passes `execution.modelKey`, which the API resolves.\n- `cli/src/model-catalog.ts`, about line 371, and `apps/api/src/modules/guidance/guidance.service.ts`, lines 389 and 419, warn that the model is not in the catalog.\n- `prettifyModelName` in `src/features/agents/presence/identity.ts` strips a fixed list of vendors.\n\n## Requirements\n\n- [ ] One lookup in the SDK or the API's `ai-catalog` module: the exact key and recorded aliases first, then `parseModelId(id).baseModelId`, with its vendor when the catalog knows the developer. It answers only when exactly one model matches. `zai`, `z-ai`, `zai-org`, `zhipu` and `zhipuai` are the same vendor.\n- [ ] A variant such as `:free`, `:thinking` or `:tee` is never matched to the plain model unless the catalog has no such variant; then the plain model is used and the reported id is kept.\n- [ ] The API uses it where it resolves an execution's `modelKey`, when it is recorded and when an older one is read, so existing sessions are right without a backfill. The launcher and the guidance lookup use it too.\n- [ ] The reported id is stored and shown in the tooltip as it is now. Prices and usage keep using the route's own id where they do today: name it in the report if a price would change.\n- [ ] When nothing matches, the row shows the reported name, and the tooltip says \"Not in the AI catalog\".\n\n## Tests\n\n`zai/glm-5.4`, `deepseek/deepseek-v4.1-flash`, `openrouter/anthropic/claude-sonnet-5.6`, a variant, two models with one base name, and an unknown model.\n\n## Constraints\n\n- Follow `AGENTS.md`. Change nothing else. No migration.\n- Port 5432 on this machine is a live database. Never connect to it.\n- Don't commit, push or start other agents.\n\n## Verification\n\nThe tests beside each changed file, and the type checks of `sdk`, `cli`, the web app and `apps/api` (`NODE_OPTIONS=--max-old-space-size=12288`).\n\n## Deliverables\n\nThe uncommitted change and the report.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    }
+  }
+}

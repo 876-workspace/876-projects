@@ -13,6 +13,7 @@ import { NativeSelect } from '@/design-system/forms/native-select'
 import { Callout } from '@/design-system/data/callout'
 import { Input } from '@/design-system/forms/input'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 const LINEAR_API = 'linear-api'
 
@@ -30,6 +31,7 @@ function readFileAsText(file: File): Promise<string> {
 }
 
 export function ImportUploadForm({ sources }: Props) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<ClientAppError | null>(null)
@@ -105,6 +107,7 @@ export function ImportUploadForm({ sources }: Props) {
       })
       return
     }
+    unsaved.markClean()
     router.push(`/settings/imports/${encodeURIComponent(result.data.id)}`)
     router.refresh()
   }
@@ -140,7 +143,12 @@ export function ImportUploadForm({ sources }: Props) {
     )
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+    <form
+      {...unsaved.formProps}
+      onSubmit={onSubmit}
+      className="flex flex-col gap-4"
+    >
+      {unsaved.prompt}
       {error ? (
         <Callout tone="negative" role="alert" label="Import not started">
           {error.message}
@@ -179,8 +187,8 @@ export function ImportUploadForm({ sources }: Props) {
         />
       </div>
       <div>
-        <Button type="submit" disabled={pending}>
-          {pending ? 'Uploading…' : 'Upload and preview'}
+        <Button type="submit" loading={pending}>
+          Upload and preview
         </Button>
       </div>
     </form>

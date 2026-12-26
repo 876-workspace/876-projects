@@ -117,6 +117,9 @@ const NON_PROJECT_ORG_GET_ROUTES = new Set<string>([
   '/v1/organizations/:organizationId/workflow-states',
   '/v1/organizations/:organizationId/workflow-states/:id',
   '/v1/organizations/:organizationId/labels',
+  // Labels belong to the organization, never to a Project.
+  '/v1/organizations/:organizationId/labels/counts',
+  '/v1/organizations/:organizationId/labels/view-fields',
   '/v1/organizations/:organizationId/labels/:id',
   '/v1/organizations/:organizationId/presets',
   '/v1/organizations/:organizationId/custom-fields',
@@ -140,6 +143,57 @@ const NON_PROJECT_ORG_GET_ROUTES = new Set<string>([
   '/v1/organizations/:organizationId/reminders',
   '/v1/organizations/:organizationId/reminders/due',
   '/v1/organizations/:organizationId/teams',
+  // Teams have an access rule of their own (visibleTeamsWhere).
+  '/v1/organizations/:organizationId/teams/counts',
+  '/v1/organizations/:organizationId/teams/view-fields',
+  // Saved views hold filters, not records, and follow their own sharing rule.
+  '/v1/organizations/:organizationId/list-views',
+  '/v1/organizations/:organizationId/list-views/:viewId',
+  // One Project's lists: `project` is a query field, and a hidden one answers
+  // 404 in planning-lists.integration.test.ts.
+  '/v1/organizations/:organizationId/task-lists',
+  '/v1/organizations/:organizationId/task-lists/counts',
+  '/v1/organizations/:organizationId/task-lists/view-fields',
+  // The same, in delivery-lists.integration.test.ts.
+  ...['delivery/plans', 'delivery/decisions', 'delivery/verifications', 'releases'].flatMap(
+    (list) =>
+      ['', '/counts', '/view-fields'].map(
+        (part) => `/v1/organizations/:organizationId/${list}${part}`
+      )
+  ),
+  // Rows of hidden and private projects stay out of these in
+  // customer-lists.integration.test.ts and intake-lists.integration.test.ts.
+  ...[
+    'x/customers/customers',
+    'x/customers/engagements',
+    'x/customers/requests',
+    'x/customers/approvals',
+    'x/customers/agreements',
+    'x/customers/document-register',
+    'x/customers/renewals',
+    'time-entries',
+    'timesheets',
+    'triage',
+    'captures',
+    'notifications',
+    'custom-module-records/:moduleKey',
+  ].flatMap((list) =>
+    ['', '/counts', '/view-fields'].map(
+      (part) => `/v1/organizations/:organizationId/${list}${part}`
+    )
+  ),
+  // People, and what an organization's webhooks were sent, belong to no
+  // project. A rule's runs follow its project, checked below.
+  ...['workspace-users', 'webhook-deliveries', 'automation-runs'].flatMap(
+    (list) =>
+      ['', '/counts', '/view-fields'].map(
+        (part) => `/v1/organizations/:organizationId/${list}${part}`
+      )
+  ),
+  // The model catalogue belongs to no project.
+  '/v1/organizations/:organizationId/delivery/ai-models',
+  '/v1/organizations/:organizationId/delivery/ai-models/counts',
+  '/v1/organizations/:organizationId/delivery/ai-models/view-fields',
   '/v1/organizations/:organizationId/teams/entitlements',
   '/v1/organizations/:organizationId/teams/:teamId',
   '/v1/organizations/:organizationId/teams/:teamId/members',
@@ -218,6 +272,7 @@ const NON_PROJECT_ORG_GET_ROUTES = new Set<string>([
   '/v1/organizations/:organizationId/guidance-admin/:slug/revisions/:revisionId',
   '/v1/organizations/:organizationId/guidance-admin/:slug',
   '/v1/organizations/:organizationId/preferences/definitions',
+  '/v1/organizations/:organizationId/dashboard-layouts/:surface',
   '/v1/organizations/:organizationId/preferences/:key',
   '/v1/organizations/:organizationId/labels/:labelId',
   '/v1/organizations/:organizationId/delivery/daemon/commands',
@@ -1638,6 +1693,26 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
             path === '/v1/organizations/:organizationId/delivery/attribution')
       )
 
+    const VIEW_LISTS = [
+      'projects',
+      'goals/all',
+      'cycles',
+      'initiatives',
+      'issues',
+      'status-update-feed',
+      'delivery/runs',
+      'delivery/reports',
+      'behaviour-changes',
+    ]
+    const LIST_VIEW_SURFACES = [
+      ...VIEW_LISTS.flatMap((list) => [
+        { route: list, query: 'view=system:all' },
+        { route: `${list}/counts`, query: '' },
+        { route: `${list}/view-fields`, query: '' },
+      ]),
+      { route: 'list-views/options', query: 'record=project' },
+    ]
+
     const ORG_LIST_GET_SURFACES: Array<{
       routeTemplate: string
       path: (actorUserId: string) => string
@@ -1653,13 +1728,23 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         },
       },
       {
-        routeTemplate: '/v1/organizations/:organizationId/projects/portfolio',
-        path: () => `/v1/organizations/${ORG_ID}/projects/portfolio`,
+        routeTemplate: '/v1/organizations/:organizationId/projects',
+        path: () => `/v1/organizations/${ORG_ID}/projects?view=system:all`,
         checkLeak: (text, hidden, hiddenName) => {
           expect(text).not.toContain(hidden.id)
           expect(text).not.toContain(hiddenName)
         },
       },
+      ...LIST_VIEW_SURFACES.map(({ route, query }) => ({
+        routeTemplate: `/v1/organizations/:organizationId/${route}`,
+        // The updates people read need a person; agents are denied with 403.
+        agentStatus: route.startsWith('status-update-feed') ? 403 : 200,
+        path: () => `/v1/organizations/${ORG_ID}/${route}?${query}`,
+        checkLeak: (text: string, hidden: ProjectFixture, hiddenName: string) => {
+          expect(text).not.toContain(hidden.id)
+          expect(text).not.toContain(hiddenName)
+        },
+      })),
       {
         routeTemplate: '/v1/organizations/:organizationId/issues',
         path: () => `/v1/organizations/${ORG_ID}/issues?q=${encodeURIComponent(suffix)}`,
@@ -1831,6 +1916,14 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         },
       },
       {
+        routeTemplate: '/v1/organizations/:organizationId/delivery/runs',
+        path: () => `/v1/organizations/${ORG_ID}/delivery/runs`,
+        checkLeak: (text, hidden) => {
+          expect(text).not.toContain(hidden.runId)
+          expect(text).not.toContain(hidden.issueIdentifier)
+        },
+      },
+      {
         routeTemplate:
           '/v1/organizations/:organizationId/delivery/decision-references',
         path: () =>
@@ -1910,6 +2003,16 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         path: () => `/v1/organizations/${ORG_ID}/delivery/work-handoffs?state=all`,
         checkLeak: (text, hidden, hiddenName) => {
           expect(text).not.toContain(hidden.handoffId)
+          expect(text).not.toContain(hiddenName)
+        },
+      },
+      {
+        routeTemplate:
+          '/v1/organizations/:organizationId/delivery/work-handoffs/outside',
+        path: () =>
+          `/v1/organizations/${ORG_ID}/delivery/work-handoffs/outside`,
+        checkLeak: (text, hidden, hiddenName) => {
+          expect(text).not.toContain(hidden.id)
           expect(text).not.toContain(hiddenName)
         },
       },
@@ -2029,6 +2132,25 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         .filter((path) => !covered.has(path))
       expect(uncovered).toEqual([])
       expect(SINGLE_PROJECT_GET_TEMPLATES.length).toBeGreaterThan(70)
+    })
+
+    it('keeps the runs of a private project rule from a member outside it', async () => {
+      const runs = (rule: string, part = '') =>
+        request(app).get(
+          `/v1/organizations/${ORG_ID}/automation-runs${part}?rule=${rule}`
+        )
+
+      for (const part of ['', '/counts'])
+        expect(
+          (await runs(prv.automationRuleId, part).set(headersFor('member')))
+            .status
+        ).toBe(404)
+      expect(
+        (await runs(pub.automationRuleId).set(headersFor('member'))).status
+      ).toBe(200)
+      expect(
+        (await runs(prv.automationRuleId).set(headersFor('admin'))).status
+      ).toBe(200)
     })
 
     it('enforces the one access function across every project-scoped GET route generated from buildRoutes()', async () => {

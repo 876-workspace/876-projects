@@ -7,6 +7,7 @@ import {
   SEVERITY_TONE,
   firstEvidenceLine,
 } from './review-labels'
+import { Spinner } from '@/components/ui/components/spinner'
 
 export type FindingCardState =
   | { kind: 'loading' }
@@ -15,7 +16,12 @@ export type FindingCardState =
 
 /** The body of a finding hover card. */
 export function FindingCard({ state }: { state: FindingCardState }) {
-  if (state.kind === 'loading') return <span>Loading…</span>
+  if (state.kind === 'loading')
+    return (
+      <span>
+        <Spinner />
+      </span>
+    )
   if (state.kind === 'unavailable') return <span>Finding not available.</span>
   const { finding } = state
   const evidence = firstEvidenceLine(finding.evidence)

@@ -11,9 +11,19 @@ import {
 } from '@876/projects'
 import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
 import {
+  daemonPaths,
   type DelegationStartResult,
   type LaunchTapParams,
 } from '@876/projects/agent-daemon'
+import { agentTypeRoute } from '@876/projects/agent-types'
+import {
+  AGENT_TYPE_PREFERENCE_KEYS,
+  launchAgentType,
+  readOnlyLaunch,
+  typePreferences,
+  type TypePreferences,
+} from './launch/agent-type.js'
+import { packageStep } from './launch/packages.js'
 import {
   AGENT_FEATURES,
   effectiveFeature,
@@ -47,7 +57,7 @@ import {
 } from '@876/projects/runtime/tap'
 
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
-import { launchHarnessId } from '../harness.js'
+import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { launchModel } from '../model-token.js'
 import {
   buildDelegatedHarnessCommand,
@@ -111,23 +121,30 @@ import {
 } from './usage-preflight.js'
 import { accessWarnings, resolveLaunchAccess } from './launch/access.js'
 import { issueLaunchToken } from './launch/token.js'
+import { delegationReader } from './independent.js'
+import { rightsLine } from './launch-confirmation.js'
 import {
   endReasonFor,
   rejectReasonForRexError,
   rejectReasonForStartCode,
 } from './launch/reject-reasons.js'
 import {
-  buildWorkerPreamble,
+  buildLaunchPreamble,
   goalObjective,
   guardWorkerPrompt,
   loadLaunchBrief,
 } from './launch/worker-prompt.js'
+import {
+  discardWorkerPrompt,
+  workerPromptInput,
+} from '../harnesses/worker-prompt-input.js'
 import { buildWorkerEnv, forwardInjectedEnv } from './launch/worker-env.js'
 import { prepareWorkspace } from './launch/workspace.js'
 import {
   recheckWorkspaceInstall,
   resolveLaunchRoute,
   runLaunchPreflight,
+  type LaunchPackages,
 } from './launch/route.js'
 import {
   activeDelegations,
@@ -250,6 +267,7 @@ const FEATURE_KEYS = [
 
 const PREFERENCE_KEYS = [
   ...DELEGATION_RULE_KEYS,
+  ...AGENT_TYPE_PREFERENCE_KEYS,
   ...FEATURE_KEYS.flatMap((key) => [
     featurePolicyKey(key),
     featurePersonalKey(key),
@@ -269,6 +287,7 @@ export async function fetchDelegationPreferences(
   allowedFeatures: string[]
   projectId: string | null
   runCreator: string | null
+  typeSettings: TypePreferences
 }> {
   let raw: readonly { key: string; value: unknown }[] | undefined
   let projectId: string | null = null
@@ -315,6 +334,7 @@ export async function fetchDelegationPreferences(
     allowedFeatures,
     projectId,
     runCreator,
+    typeSettings: typePreferences(raw),
   }
 }
 
@@ -389,10 +409,13 @@ export async function startDelegation(
       endClass === 'quota' || endClass === 'auth'
         ? result.error.slice(0, 900)
         : result.error.slice(0, 300)
+    // No process ever ran: a startup reason keeps it a failed launch, not
+    // unfinished work under its launcher.
+    const recorded = endReason === 'crashed' ? 'startup-failed' : endReason
     const classification: ExitClassification = {
       outcome: 'failed',
       runtimeStatus: 'startup_failed',
-      endReason,
+      endReason: recorded,
       endDetail,
       endClass,
       quota:
@@ -405,7 +428,7 @@ export async function startDelegation(
       executionId,
       {
         runtimeStatus: 'startup_failed',
-        endReason,
+        endReason: recorded,
         endDetail,
         endClass,
         quotaResetAt: null,
@@ -439,12 +462,11 @@ export async function startDelegation(
   const execution = executionResult.data
   // `--after` is recorded with the Execution when the delegation is created;
   // every start path reads it here so none can launch the worker early.
-  const recorded = execution.parentExecutionId
-    ? await projects.delivery.delegations.list(
-        organizationId,
-        execution.parentExecutionId,
-        { taskId: executionId }
-      )
+  const reader = delegationReader(execution, executionId)
+  const recorded = reader
+    ? await projects.delivery.delegations.list(organizationId, reader, {
+        taskId: executionId,
+      })
     : null
   const snapshot = recorded?.data?.data.find(
     (status) => status.executionId === executionId
@@ -486,7 +508,7 @@ export async function startDelegation(
   }
   const hasExplicitTarget = Boolean(target.harness || target.model)
   const routing = await projects.agentConfiguration.routing(organizationId)
-  const { rules, goal, allowedFeatures, projectId, runCreator } =
+  const { rules, goal, allowedFeatures, projectId, runCreator, typeSettings } =
     await fetchDelegationPreferences(
       projects,
       organizationId,
@@ -494,11 +516,25 @@ export async function startDelegation(
       PREFERENCE_KEYS,
       api.userId
     )
+  // One definition decides the instructions, rights and checks (Decision 1).
+  const agentType = launchAgentType(execution, typeSettings.types)
+  const packages: LaunchPackages = {
+    cwd,
+    step: packageStep({
+      needsPackages: agentType.needsPackages,
+      setting: typeSettings.packageInstall,
+      ...(options.install !== undefined ? { flag: options.install } : {}),
+    }),
+    typeName: agentType.name,
+    lockDir: daemonPaths(options.homeDir, options.env).dir,
+    executionId,
+  }
 
   const routed = await resolveLaunchRoute(host, projects, organizationId, {
     // An effort alone still routes by role, at that effort.
     target: hasExplicitTarget || target.effort ? target : undefined,
-    role: execution.role ?? undefined,
+    role: agentType.base,
+    ...(agentType.route ? { typeRoute: agentTypeRoute(agentType.route) } : {}),
     policy: routing.data?.policy,
     rules,
     briefSize: parseBriefSize(brief.size),
@@ -652,10 +688,7 @@ export async function startDelegation(
     now,
     probes: options.probes,
   }
-  const preflight = await runLaunchPreflight(preflightOptions, {
-    cwd,
-    allowed: options.install,
-  })
+  const preflight = await runLaunchPreflight(preflightOptions, packages)
   if (!preflight.ok)
     return await failStartup(
       {
@@ -690,9 +723,10 @@ export async function startDelegation(
       cwd,
       env: host,
       probes: options.probes,
-      install: options.install,
+      packages,
     })
-    if (installCheck)
+    if (installCheck?.ok) warnings.push(installCheck.warning!)
+    else if (installCheck)
       return await failStartup(
         {
           ok: false,
@@ -705,10 +739,27 @@ export async function startDelegation(
         endReasonFor(installCheck.code)
       )
   }
+  // A new worktree has no packages: the package step decides as for any folder.
+  if (useIsolatedWorktree && packages.step === 'ask')
+    return await failStartup(
+      {
+        ok: false,
+        executionId,
+        route: routeName,
+        code: 'workspace-not-installed',
+        error: `The ${agentType.name} needs packages and its new worktree has none. Launch again with --install.`,
+      },
+      endReasonFor('workspace-not-installed')
+    )
+  if (useIsolatedWorktree && packages.step === 'skip')
+    warnings.push(
+      'Started without packages: the new worktree has none installed.'
+    )
   const workspace = await prepareWorkspace({
     executionId,
     cwd,
     isolated: useIsolatedWorktree,
+    installDeps: packages.step === 'install',
     worktreeSetup: options.worktreeSetup,
     otherCwds: [...activeDelegations(engine)]
       .filter(([id]) => id !== executionId)
@@ -773,12 +824,13 @@ export async function startDelegation(
       brief,
       execution: {
         runId: execution.runId,
-        role: execution.role,
+        role: agentType.base,
         parentExecutionId: execution.parentExecutionId,
         continuationNote: execution.continuationNote,
         assignedIssueId: execution.assignedIssueId,
       },
       route,
+      agentType,
       routeName,
       initiatingUser: runCreator ?? api.userId ?? null,
       candidates: eligibleCandidates,
@@ -847,6 +899,9 @@ export async function startDelegation(
     )
   const { token, stopRefresh } = issued
 
+  const rights = rightsLine(token.extraCapabilities)
+  if (rights) warnings.push(rights)
+
   const access =
     route.access === 'standard' ? 'standard' : headlessAccessFor(route.harness)
   const accessWarning =
@@ -854,6 +909,8 @@ export async function startDelegation(
       ? undefined
       : headlessAccessWarning(route.harness)
   if (accessWarning) warnings.push(accessWarning)
+  const readOnly = readOnlyLaunch(agentType, route.harness)
+  if (readOnly.warning) warnings.push(readOnly.warning)
 
   const spec: DelegationSpec = {
     taskId: execution.taskId ?? executionId,
@@ -864,13 +921,15 @@ export async function startDelegation(
       : (target.model ?? recordedModel ?? undefined),
     ...(route.omitModelFlag ? { omitModelFlag: true } : {}),
     effort: target.effort ?? route.effort,
-    role: execution.role ?? undefined,
+    role: agentType.base,
     access,
+    ...(readOnly.readOnly ? { readOnly: true } : {}),
     cwd,
     timeoutMs: maxRuntimeMs,
   }
   const prompt = guardPrompt(
-    buildWorkerPreamble({
+    buildLaunchPreamble({
+      type: agentType,
       brief,
       cwd,
       continuationNote: execution.continuationNote,
@@ -991,6 +1050,7 @@ export async function startDelegation(
           tapRegistration.revokeObserverCredential(id),
         observerTokens: options.observerTokens,
         onObserverCleared: tapRegistration.onObserverCleared,
+        forgetObserver: () => tapRegistration.forgetObserver(),
       }
     : undefined
   const resolvedAccount = await resolveRouteAccount(
@@ -1039,7 +1099,11 @@ export async function startDelegation(
       const memoryMaxMb =
         options.workerMemoryMaxMb ??
         (await machineConfig(options.homeDir)).workerMemoryMaxMb
-      const workerCommand = forwardInjectedEnv(command, injection)
+      const workerCommand = await workerPromptInput(
+        forwardInjectedEnv(command, injection),
+        route.harness,
+        options.homeDir
+      )
       const worker = memoryMaxMb
         ? scopedWorkerCommand(workerCommand, executionId, undefined, {
             memoryMaxMb,
@@ -1188,14 +1252,20 @@ export async function startDelegation(
   }
 
   let launched
+  let workerCommand: string[] | undefined
   try {
+    workerCommand = await workerPromptInput(
+      forwardInjectedEnv(command, injection),
+      route.harness,
+      options.homeDir
+    )
     launched = await engine.launch(
       {
         runId: execution.runId,
         executionId,
         parentExecutionId: execution.parentExecutionId ?? undefined,
         briefId: brief.id,
-        command: forwardInjectedEnv(command, injection),
+        command: workerCommand,
         env: childEnv.env,
         cwd,
         maxRuntimeMs,
@@ -1221,6 +1291,7 @@ export async function startDelegation(
       launchRuntime
     )
   } catch (error) {
+    await discardWorkerPrompt(workerCommand)
     await settleDelegation(engine, api, executionId, options.observerTokens)
     throw error
   }

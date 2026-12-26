@@ -6,7 +6,11 @@ import {
   useRecordCollectionRouter,
 } from '@/components/ui/views/record-collection-navigation'
 import { usePathname } from 'next/navigation'
-import type { IconComponent } from '@/components/ui/icons'
+import { cn } from '@/lib/utils'
+import {
+  EllipsisHorizontalIcon,
+  type IconComponent,
+} from '@/components/ui/icons'
 import {
   IconTabBar,
   TabPager,
@@ -17,12 +21,22 @@ import {
 
 import {
   isRouteTabActive,
+  RouteTabs,
   type RouteTabItem,
 } from '@/design-system/data/route-tabs'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/design-system/overlays/dropdown-menu'
 
 import { useIsCompact } from '../environment/use-size-class'
 import { usePerfTier } from '../environment/use-environment'
-import { RecordTabs, RecordTabsFrame } from './record-tabs'
+import { RecordTabsFrame } from './record-tabs'
+
+/** The key of the phone bar's More tab. */
+const MORE = '#more'
 
 export type RecordTabBarItem = Omit<RouteTabItem, 'label'> & {
   label: string
@@ -44,12 +58,18 @@ export function RecordTabBar({
   label = 'Record sections',
   regular,
   className,
+  activeHref,
+  linkHref,
 }: {
   tabs: readonly RecordTabBarItem[]
   label?: string
-  /** What medium and expanded show; defaults to `RecordTabs`. */
+  /** What medium and expanded show; defaults to the labelled route tabs. */
   regular?: React.ReactNode
   className?: string
+  /** The current tab's href, for tabs a pathname can't tell apart. */
+  activeHref?: string
+  /** The address a tab links to, when it carries more than its href. */
+  linkHref?: (href: string) => string
 }) {
   const compact = useIsCompact()
   const pathname = usePathname()
@@ -57,25 +77,72 @@ export function RecordTabBar({
     return regular !== undefined ? (
       <>{regular}</>
     ) : (
-      <RecordTabs className={className} tabs={tabs.map(routeTabOf)} />
+      <RecordTabsFrame className={className}>
+        <RouteTabs
+          tabs={tabs.map(routeTabOf)}
+          activeHref={activeHref}
+          linkHref={linkHref}
+        />
+      </RecordTabsFrame>
     )
 
-  const shown = tabs.filter(
-    (tab) => !tab.hideUnlessActive || isRouteTabActive(tab, pathname)
-  )
-  const items: IconTabBarItem[] = shown.map((tab) => ({
+  const isActive = (tab: RecordTabBarItem) =>
+    activeHref === undefined
+      ? isRouteTabActive(tab, pathname)
+      : tab.href === activeHref
+  const shown = tabs.filter((tab) => !tab.hideUnlessActive || isActive(tab))
+  const primary = shown.filter((tab) => !tab.overflow)
+  const more = shown.filter((tab) => tab.overflow)
+  const activeMore = more.find(isActive)
+  const items: IconTabBarItem[] = primary.map((tab) => ({
     key: tab.href,
     label: tab.label,
     shortLabel: tab.phoneLabel,
     icon: tab.icon,
   }))
+  if (more.length > 0)
+    items.push({
+      key: MORE,
+      label: activeMore?.label ?? 'More',
+      shortLabel: activeMore?.phoneLabel,
+      icon: activeMore?.icon ?? EllipsisHorizontalIcon,
+    })
+  const hrefOf = (href: string) => (linkHref ? linkHref(href) : href)
   return (
-    <RecordTabsFrame className={className}>
+    // The bar measures every label off screen; with many long ones that row
+    // is wider than a phone and must not widen the page. `clip` makes no
+    // scroll container, so the frame still sticks.
+    <RecordTabsFrame className={cn('overflow-x-clip', className)}>
       <IconTabBar
         tabs={items}
-        activeIndex={shown.findIndex((tab) => isRouteTabActive(tab, pathname))}
+        activeIndex={activeMore ? primary.length : primary.findIndex(isActive)}
         label={label}
-        renderTab={(tab, props) => <Link href={tab.key} {...props} />}
+        renderTab={(tab, props) =>
+          tab.key === MORE ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={<button type="button" {...props} />}
+              />
+              <DropdownMenuContent align="end" className="min-w-44">
+                {more.map((item) => (
+                  <DropdownMenuItem
+                    key={item.href}
+                    render={
+                      <Link
+                        href={hrefOf(item.href)}
+                        aria-current={isActive(item) ? 'page' : undefined}
+                      />
+                    }
+                  >
+                    {item.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <Link href={hrefOf(tab.key)} {...props} />
+          )
+        }
       />
     </RecordTabsFrame>
   )
@@ -135,5 +202,6 @@ function routeTabOf(tab: RecordTabBarItem): RouteTabItem {
     exact: tab.exact,
     hideUnlessActive: tab.hideUnlessActive,
     excludePrefixes: tab.excludePrefixes,
+    overflow: tab.overflow,
   }
 }

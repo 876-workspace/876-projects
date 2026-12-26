@@ -460,6 +460,9 @@ export async function cancelExecution(
   })
   if (outcome.status === 'not-found')
     return { data: null, error: getError('projects/not-found') }
+  const { closeRunsOfEndedSessionsSafely } =
+    await import('./delivery.run-auto-close.js')
+  await closeRunsOfEndedSessionsSafely(tenant.data.id, [outcome.executionId])
   if (outcome.status === 'already-ended') {
     return {
       data: {

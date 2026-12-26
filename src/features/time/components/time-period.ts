@@ -1,7 +1,9 @@
-const DAY_SECONDS = 86_400
-const WEEK_DAYS = 7
+import { encodeFilterParam, type ViewCondition } from '@876/projects/views'
 
 import type { TimePeriod } from '@/types/time'
+
+const DAY_SECONDS = 86_400
+const WEEK_DAYS = 7
 
 /** Monday 00:00 UTC of the week the timestamp falls in. */
 function weekStart(timestamp: number): number {
@@ -45,10 +47,37 @@ export function shiftTimePeriod(period: TimePeriod, steps: number): TimePeriod {
   return { from, to: from + span - 1 }
 }
 
-/** The query a link carries to select a period, without a leading `?`. */
-export function timePeriodQuery(period: TimePeriod): string {
-  return `from=${period.from}&to=${period.to}`
-}
+const isoDay = (timestamp: number) =>
+  new Date(timestamp * 1000).toISOString().slice(0, 10)
+
+/** Time that started on a day of the period. */
+export const inPeriod = ({ from, to }: TimePeriod): ViewCondition => ({
+  field: 'startedAt',
+  operator: 'between',
+  value: [isoDay(from), isoDay(to)],
+})
+
+/** A person's own time in one week, with that week's timesheet over it. */
+export const timeWeekHref = (period: TimePeriod): string =>
+  `/time?${new URLSearchParams({
+    view: 'system:mine',
+    filter: encodeFilterParam({ logic: 'and', conditions: [inPeriod(period)] }),
+    from: String(period.from),
+    to: String(period.to),
+  })}`
+
+/** What one person logged in a period, as far as the reader may see it. */
+export const personTimeHref = (userId: string, period: TimePeriod): string =>
+  `/time?${new URLSearchParams({
+    view: 'system:all',
+    filter: encodeFilterParam({
+      logic: 'and',
+      conditions: [
+        { field: 'person', operator: 'has-any', value: [userId] },
+        inPeriod(period),
+      ],
+    }),
+  })}`
 
 function formatDay(timestamp: number): string {
   return new Date(timestamp * 1000).toLocaleDateString('en-US', {

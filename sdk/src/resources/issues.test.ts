@@ -1,3 +1,4 @@
+import { encodeFilterParam, type ViewGroup } from '../views/index.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { testCredential } from '../test-credential.js'
 
@@ -147,18 +148,22 @@ describe('resources — issues', () => {
     expect(String(fetch.mock.calls[2]?.[0])).toContain(`/${id}?revision=2`)
   })
 
-  it('replays the original collection query through the scoped neighbours route', async () => {
+  it('asks for the neighbours in the list an Issue was opened from', async () => {
     fetch.mockResolvedValueOnce(jsonResponse({
       previous: null,
       next: { id: 'issue_2', identifier: 'ISS-2' },
     }))
-    const query = client.issues.collectionQuery({ order: 'manual', startingAfter: 'page_2' })
-    const result = await client.issues.neighbours('org/1', 'issue_1', query)
+    const result = await client.issues.neighbours('org/1', 'issue_1', {
+      view: 'system:active',
+      sort: [{ field: 'priority', direction: 'asc' }],
+      actorUserId: 'user_1',
+    })
     expect(result.data?.next?.identifier).toBe('ISS-2')
     const url = new URL(String(fetch.mock.calls[0]?.[0]))
     expect(url.pathname).toBe('/v1/organizations/org%2F1/issues/neighbours')
+    expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get('x-actor-user-id')).toBe('user_1')
     expect(Object.fromEntries(url.searchParams)).toEqual({
-      anchor: 'issue_1', order: 'manual', starting_after: 'page_2',
+      anchor: 'issue_1', view: 'system:active', sort: 'priority',
     })
   })
 
@@ -261,7 +266,7 @@ describe('resources — issues', () => {
     )
   })
 
-  it('list serialises the versioned filter as one JSON query parameter', async () => {
+  it('sends a view with its extra conditions and the caller', async () => {
     fetch.mockResolvedValueOnce(
       jsonResponse({
         object: 'list',
@@ -271,27 +276,27 @@ describe('resources — issues', () => {
         url: '/v1/organizations/org_1/issues',
       })
     )
-
-    const filter = {
-      v: 1 as const,
-      root: {
-        kind: 'group' as const,
-        op: 'and' as const,
-        children: [
-          {
-            kind: 'condition' as const,
-            field: 'priority' as const,
-            operator: 'is' as const,
-            value: 'urgent',
-          },
-        ],
-      },
+    const filter: ViewGroup = {
+      logic: 'and',
+      conditions: [
+        { field: 'priority', operator: 'is-any-of', value: ['urgent'] },
+      ],
     }
-    const result = await client.issues.list('org_1', { filter, limit: 25 })
+    const result = await client.issues.list('org_1', {
+      view: 'system:active',
+      filter,
+      project: 'prj_1',
+      actorUserId: 'usr_1',
+    })
     expect(result.error).toBeNull()
     const url = new URL(String(fetch.mock.calls[0][0]))
-    expect(url.searchParams.get('limit')).toBe('25')
-    expect(JSON.parse(url.searchParams.get('filter') ?? 'null')).toEqual(filter)
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      view: 'system:active',
+      filter: encodeFilterParam(filter),
+      project: 'prj_1',
+    })
+    const headers = new Headers(fetch.mock.calls[0][1]?.headers)
+    expect(headers.get('x-actor-user-id')).toBe('usr_1')
   })
 
   it('retrieve preserves enriched work-structure fields', async () => {

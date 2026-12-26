@@ -122,11 +122,18 @@ export type LaunchProjectsClient = {
   issueDelegationToken(
     executionId: string,
     input: LaunchTokenInput
-  ): Promise<LaunchResult<{ id: string; token: string; expiresAt: number }>>
+  ): Promise<
+    LaunchResult<{
+      id: string
+      token: string
+      expiresAt: number
+      extraCapabilities?: string[]
+    }>
+  >
   revokeDelegationToken(tokenId: string): Promise<LaunchResult<boolean>>
   refreshDelegationToken(
     tokenId: string,
-    parentExecutionId: string,
+    parentExecutionId: string | undefined,
     ttlSeconds: number
   ): Promise<LaunchResult<{ expiresAt: number }>>
   registerObserver(
@@ -219,7 +226,12 @@ export function createLaunchProjectsClient(
           input,
           requestOptions()
         ),
-        ({ id, token, expiresAt }) => ({ id, token, expiresAt })
+        ({ id, token, expiresAt, extraCapabilities }) => ({
+          id,
+          token,
+          expiresAt,
+          ...(extraCapabilities ? { extraCapabilities } : {}),
+        })
       )
     },
     async revokeDelegationToken(id) {
@@ -233,7 +245,7 @@ export function createLaunchProjectsClient(
         await projects.delivery.delegation.refresh(
           org,
           id,
-          { parentExecutionId, ttlSeconds },
+          { ...(parentExecutionId ? { parentExecutionId } : {}), ttlSeconds },
           requestOptions()
         ),
         ({ expiresAt }) => ({ expiresAt })

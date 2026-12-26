@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 
 import { Badge } from '@/design-system/primitives/badge'
-import { projects } from '@/lib/clients/projects'
+import { loadProjectOverview } from '@/lib/records/loaders'
 
 import { HEALTH_LABEL, initiativeHealthTone } from './initiative-display'
 
@@ -28,7 +28,7 @@ async function ProjectInitiativeChipsData({
   orgId: string
   projectId: string
 }) {
-  const overview = await projects.projects.overview(orgId, projectId)
+  const overview = await loadProjectOverview(orgId, projectId)
   const initiatives = overview.data?.initiatives ?? []
   if (initiatives.length === 0) return null
   const total = overview.data?.totals.initiatives ?? initiatives.length

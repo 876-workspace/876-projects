@@ -34,6 +34,10 @@ export const sessionInputSchema = z.strictObject({
     .describe('Short description of the work, without issue keys.')
     .optional(),
   role: z.enum(['agent', 'orchestrator']).describe('On start.').optional(),
+  view: z
+    .enum(['short', 'detail'])
+    .describe('detail also returns the accounts and machines.')
+    .optional(),
   issue: z.string().describe('On start: the Issue you work on.').optional(),
   project: z.string().describe('Project key or id.').optional(),
   parent: z
@@ -93,8 +97,8 @@ type Action = SessionArgs['action']
 
 /** Fields each action accepts; everything else sent with it is refused. */
 const FIELDS: Record<Action, readonly (keyof SessionArgs)[]> = {
-  start: ['title', 'role', 'issue', 'project', 'parent', 'stage', 'tasks'],
-  update: ['session', 'title', 'role', 'issue', 'project', 'stage', 'tasks', 'note'],
+  start: ['title', 'role', 'issue', 'project', 'parent', 'stage', 'tasks', 'view'],
+  update: ['session', 'title', 'role', 'issue', 'project', 'stage', 'tasks', 'note', 'view'],
   end: ['session', 'outcome', 'summary', 'changedPaths', 'acknowledgements'],
 }
 
@@ -114,7 +118,7 @@ export function sessionInput(args: SessionArgs): Record<string, unknown> {
   const { action, tasks, ...rest } = args
   const input: Record<string, unknown> = {}
   for (const field of FIELDS[action]) {
-    if (field === 'tasks') continue
+    if (field === 'tasks' || field === 'view') continue
     if (rest[field as keyof typeof rest] !== undefined)
       input[field] = rest[field as keyof typeof rest]
   }
@@ -134,6 +138,34 @@ const sessionTitleOf = (result: CallToolResult, args: SessionArgs): string => {
   const title = structured?.title ?? structured?.session?.title
   if (typeof title === 'string' && title) return title
   return typeof structured?.sessionId === 'string' ? structured.sessionId : ''
+}
+
+/** What a start or update answers with unless `view: "detail"` asks for more. */
+const SHORT_SESSION_FIELDS = [
+  'sessionId',
+  'id',
+  'key',
+  'issueKey',
+  'runId',
+  'stage',
+  'url',
+  'link',
+  'guidance',
+] as const
+
+function shortSession(result: CallToolResult): CallToolResult {
+  const structured = (result.structuredContent ?? {}) as Record<string, unknown>
+  const session = (structured.session ?? {}) as Record<string, unknown>
+  const picked = Object.fromEntries(
+    SHORT_SESSION_FIELDS.flatMap((field) => {
+      const value = structured[field] ?? session[field]
+      return value === undefined ? [] : [[field, value]]
+    })
+  )
+  // Said once, by the call that caused it, so the short answer keeps it.
+  if (Array.isArray(structured.notices) && structured.notices.length)
+    picked.notices = structured.notices
+  return { ...result, structuredContent: picked }
 }
 
 /** The `projects_session` handler. */
@@ -171,6 +203,8 @@ export async function handleSession(
     reportedRole = args.role
   if (!result.isError && affectsBoundSession && args.action === 'end')
     reportedRole = undefined
+  if (!result.isError && args.action !== 'end' && args.view !== 'detail')
+    return withFirstLine(shortSession(result), first(sessionTitleOf(result, args)))
   if (!result.isError && args.action !== 'update') {
     const fleetContext = await deps.readFleetContext?.().catch(() => buildFleetContext(null)) ?? buildFleetContext(null)
     result.structuredContent = { ...(result.structuredContent as Record<string, unknown> | undefined), fleetContext }

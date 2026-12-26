@@ -41,6 +41,7 @@ function root(id: string, machineId: string | null): AgentSession {
       model: { value: 'claude-sonnet-5-5', source: 'reported' },
       reasoningEffort: field,
       role: 'orchestrator',
+      typeName: null,
     },
     runtime: machineId
       ? {
@@ -143,6 +144,7 @@ it('shows the plan trail, sub-agents and the runtime timeline for the selected s
       model: { value: 'gpt-6', source: 'reported' },
       reasoningEffort: field,
       role: 'reviewer',
+      typeName: null,
     },
   }
   const detail: AgentSession = {

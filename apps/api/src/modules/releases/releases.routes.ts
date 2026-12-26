@@ -5,6 +5,8 @@ import {
   attachOrganizationProjectScope,
   requireProjectAccessByMethod,
 } from '../software/project-access.js'
+import { routeResourceList } from '../list-views/resource-list.js'
+import { releaseList } from './release-view.js'
 import * as controller from './releases.controller.js'
 
 function releaseGuards() {
@@ -104,6 +106,12 @@ export function createOrganizationReleasesRouter(): Router {
     read,
     attachOrganizationProjectScope(),
     controller.shipped
+  )
+  routeResourceList(
+    router,
+    '/',
+    [read, attachOrganizationProjectScope()],
+    releaseList
   )
   return router
 }

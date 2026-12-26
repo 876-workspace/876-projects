@@ -1,3 +1,4 @@
+import { appendActivityFilter } from '../activity-kinds.js'
 import { projectsFetch } from '../request-timeout.js'
 import { promotionLinkSchema, promotionPreviewSchema, promotionReceiptSchema, type PromotionPlanInput } from '../types/milestone-promotion.js'
 import { request } from '../request.js'
@@ -15,17 +16,10 @@ import {
   type ProgressDimension,
 } from '../project-progress.js'
 import {
-  projectRunsRollupSchema,
-  projectVerificationRollupSchema,
-  type ProjectRunsRollupQuery,
-} from '../project-execution.js'
-import {
   docsPageProvenanceSchema,
   projectActivityUnionSchema,
   projectDocsReadinessSchema,
-  projectPortfolioSchema,
   type ProjectActivityUnionQuery,
-  type ProjectPortfolioQuery,
 } from '../project-reads.js'
 import type { Runtime } from '../runtime.js'
 import {
@@ -296,24 +290,6 @@ export function createProjectsResource(runtime: Runtime) {
         projectOverviewSchema
       )
     },
-    portfolio(
-      organizationId: string,
-      query: ProjectPortfolioQuery & RequestOptions = {}
-    ) {
-      const search = new URLSearchParams()
-      if (query.filters) search.set('filters', JSON.stringify(query.filters))
-      if (query.cursor) search.set('cursor', query.cursor)
-      const qs = search.toString()
-      return request(
-        runtime,
-        {
-          method: 'GET',
-          path: `${root(organizationId)}/portfolio${qs ? `?${qs}` : ''}`,
-          signal: query.signal,
-        },
-        projectPortfolioSchema
-      )
-    },
     activityUnion(
       organizationId: string,
       projectId: string,
@@ -323,6 +299,9 @@ export function createProjectsResource(runtime: Runtime) {
       if (typeof query.limit === 'number')
         search.set('limit', String(query.limit))
       if (query.cursor) search.set('cursor', query.cursor)
+      appendActivityFilter(search, query)
+      if (query.entityType) search.set('entityType', query.entityType)
+      if (query.entityId) search.set('entityId', query.entityId)
       const qs = search.toString()
       return request(
         runtime,
@@ -363,41 +342,6 @@ export function createProjectsResource(runtime: Runtime) {
           signal: options.signal,
         },
         docsPageProvenanceSchema
-      )
-    },
-    runs(
-      organizationId: string,
-      projectId: string,
-      query: ProjectRunsRollupQuery & RequestOptions = {}
-    ) {
-      const search = new URLSearchParams()
-      if (query.team) search.set('team', query.team)
-      if (query.issue) search.set('issue', query.issue)
-      if (query.agent) search.set('agent', query.agent)
-      const qs = search.toString()
-      return request(
-        runtime,
-        {
-          method: 'GET',
-          path: `${root(organizationId)}/${encodeURIComponent(projectId)}/runs${qs ? `?${qs}` : ''}`,
-          signal: query.signal,
-        },
-        projectRunsRollupSchema
-      )
-    },
-    verification(
-      organizationId: string,
-      projectId: string,
-      options: RequestOptions = {}
-    ) {
-      return request(
-        runtime,
-        {
-          method: 'GET',
-          path: `${root(organizationId)}/${encodeURIComponent(projectId)}/verification`,
-          signal: options.signal,
-        },
-        projectVerificationRollupSchema
       )
     },
     progress: {

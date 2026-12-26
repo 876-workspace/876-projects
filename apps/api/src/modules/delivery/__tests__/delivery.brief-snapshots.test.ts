@@ -52,6 +52,10 @@ const mocks = vi.hoisted(() => ({
   cascadeBriefExecutionBoundSafely: vi.fn(),
 }))
 
+vi.mock('../delivery.takeover-repository.js', () => ({
+  retrievePhase: vi.fn(async () => null),
+  listIssueSummaries: vi.fn(async () => []),
+}))
 vi.mock('../delivery.repository.js', () => ({
   createBrief: mocks.createBrief,
   updateBrief: mocks.updateBrief,

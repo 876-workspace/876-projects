@@ -12,6 +12,7 @@ import Link from 'next/link'
 import type * as React from 'react'
 
 import { formatReminderTiming } from '@/features/projects/reminder-timing'
+import { issuesHref } from '@/features/projects/issues/issue-links'
 import { projects } from '@/lib/clients/projects'
 import {
   headlineMetric,
@@ -123,7 +124,7 @@ const ISSUE_SECTIONS: Record<
   assigned: {
     label: 'Assigned work items',
     empty: 'Nothing assigned to you',
-    href: '/issues?view=mine',
+    href: issuesHref('mine'),
   },
   teamIssues: {
     label: 'Issues belonging to your teams',
@@ -375,7 +376,7 @@ export async function MyWorkHeadline({
       <HeadlineTile
         title="Assigned"
         {...sectionTile('assigned')}
-        href="/issues?view=mine"
+        href={issuesHref('mine')}
       />
       <HeadlineTile
         title="In progress"
@@ -383,7 +384,7 @@ export async function MyWorkHeadline({
           headlineMetric(user, 'issues-in-progress'),
           'work in progress'
         )}
-        href="/issues?view=mine"
+        href={issuesHref('mine')}
       />
       <HeadlineTile
         title="Overdue"
@@ -393,7 +394,7 @@ export async function MyWorkHeadline({
             ? 'negative'
             : undefined
         }
-        href="/issues?view=mine"
+        href={issuesHref('mine')}
       />
       <HeadlineTile title="Agents working" {...sectionTile('agentWork')} />
     </InsightGrid>

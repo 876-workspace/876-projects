@@ -1,11 +1,13 @@
 import type { Request, Response } from 'express'
 import {
   createWorkHandoffSchema,
+  identifyOutsidePullRequestSchema,
   replaceWorkHandoffKeySchema,
 } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import {
   parseRequestInput,
+  sendProjectsError,
   sendProjectsList,
   sendProjectsResult,
 } from '../../http/result.js'
@@ -18,9 +20,11 @@ import {
 } from '../software/project-access.js'
 import {
   handoffParamsSchema,
+  listOutsidePullRequestsSchema,
   listWorkHandoffsSchema,
   organizationParamsSchema,
 } from './work-handoffs.schemas.js'
+import * as outsideService from './work-handoffs.outside-service.js'
 import * as service from './work-handoffs.service.js'
 
 const params = { rootParam: 'params' }
@@ -119,6 +123,52 @@ export async function close(req: Request, res: Response) {
     await service.closeWorkHandoff(
       path.data.organizationId,
       path.data.handoffId
+    )
+  )
+}
+
+/** The projects the caller may read or write; null for every project. */
+function projectIds(res: Response, access: 'readableIds' | 'writableIds') {
+  const scope = getRequestProjectAccessScope(res)
+  return scope && !scope.unrestricted ? scope[access] : null
+}
+
+export async function listOutside(req: Request, res: Response) {
+  const path = parseRequestInput(organizationParamsSchema, req.params, params)
+  if (path.error !== null) return sendProjectsResult(res, path)
+  const query = parseRequestInput(listOutsidePullRequestsSchema, req.query, {
+    rootParam: 'query',
+  })
+  if (query.error !== null) return sendProjectsResult(res, query)
+  return sendProjectsList(
+    res,
+    await outsideService.listOutsidePullRequests(
+      path.data.organizationId,
+      query.data,
+      projectIds(res, 'readableIds')
+    ),
+    req.originalUrl.split('?')[0]!
+  )
+}
+
+export async function identifyOutside(req: Request, res: Response) {
+  const path = parseRequestInput(organizationParamsSchema, req.params, params)
+  if (path.error !== null) return sendProjectsResult(res, path)
+  const body = parseRequestInput(identifyOutsidePullRequestSchema, req.body)
+  if (body.error !== null) return sendProjectsResult(res, body)
+  const actor = await resolveProjectActor(req, res)
+  if (isPlainService(actor) && actor.operatorRead)
+    return sendProjectsError(res, 'projects/forbidden')
+  return sendProjectsResult(
+    res,
+    await outsideService.identifyOutsidePullRequest(
+      path.data.organizationId,
+      body.data,
+      {
+        setByUserId: await resolveRunCreatorUserId(req, res),
+        readable: projectIds(res, 'readableIds'),
+        writable: projectIds(res, 'writableIds'),
+      }
     )
   )
 }

@@ -326,15 +326,9 @@ export function OtpStep({
       />
 
       <SubmitButton busy={busy}>
-        {busy ? (
-          'Verifying...'
-        ) : (
-          <>
-            <KeyRound aria-hidden="true" className="h-4 w-4" />
-            Verify code
-            <ArrowRight aria-hidden="true" className="h-4 w-4" />
-          </>
-        )}
+        <KeyRound aria-hidden="true" className="h-4 w-4" />
+        Verify code
+        <ArrowRight aria-hidden="true" className="h-4 w-4" />
       </SubmitButton>
 
       <div className="flex items-center justify-between gap-3 text-sm">
@@ -419,15 +413,9 @@ export function ProfileStep({ flow }: { flow: AuthFlowController }) {
       />
 
       <SubmitButton busy={busy}>
-        {busy ? (
-          'Creating account...'
-        ) : (
-          <>
-            <UserPlus aria-hidden="true" className="h-4 w-4" />
-            Create account
-            <ArrowRight aria-hidden="true" className="h-4 w-4" />
-          </>
-        )}
+        <UserPlus aria-hidden="true" className="h-4 w-4" />
+        Create account
+        <ArrowRight aria-hidden="true" className="h-4 w-4" />
       </SubmitButton>
 
       <Notice notice={flow.state.notice} />
@@ -455,14 +443,8 @@ export function RecoverStep({ flow }: { flow: AuthFlowController }) {
           onChange={(event) => setEmail(event.target.value)}
         />
         <SubmitButton busy={busy}>
-          {busy ? (
-            'Sending...'
-          ) : (
-            <>
-              Send reset link
-              <ArrowRight aria-hidden="true" className="h-4 w-4" />
-            </>
-          )}
+          Send reset link
+          <ArrowRight aria-hidden="true" className="h-4 w-4" />
         </SubmitButton>
         <Notice notice={flow.state.notice} />
       </StepForm>
@@ -578,14 +560,8 @@ export function ResetPasswordStep({
 
       <div className="mt-6">
         <SubmitButton busy={busy}>
-          {busy ? (
-            'Updating...'
-          ) : (
-            <>
-              <Lock aria-hidden="true" className="h-4 w-4" />
-              Set new password
-            </>
-          )}
+          <Lock aria-hidden="true" className="h-4 w-4" />
+          Set new password
         </SubmitButton>
       </div>
     </StepForm>

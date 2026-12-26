@@ -35,6 +35,9 @@ const mockPrisma = vi.hoisted(() => ({
   plan: {
     findMany: vi.fn(),
   },
+  comment: {
+    findMany: vi.fn().mockResolvedValue([]),
+  },
   activityEvent: {
     findMany: vi.fn(),
   },
@@ -103,11 +106,6 @@ import {
   listProjectActivityUnion,
   normalizeActivityActorKind,
 } from '../project-activity.js'
-import { getProjectRunsRollup } from '../project-runs.service.js'
-import {
-  listPortfolioProjects,
-  parsePortfolioFilters,
-} from '../project-portfolio.service.js'
 
 describe('P4 Project Execution Services', () => {
   const tenantId = 'ten_1'
@@ -448,180 +446,6 @@ describe('P4 Project Execution Services', () => {
       expect(normalizeActivityActorKind('user')).toBe('human')
       expect(normalizeActivityActorKind('agent')).toBe('agent')
       expect(normalizeActivityActorKind('automation')).toBe('system')
-    })
-  })
-
-  describe('getProjectRunsRollup', () => {
-    it('groups runs into needsAttention, active, and completed and filters by team/issue/agent', async () => {
-      mockPrisma.run.findMany.mockResolvedValue([
-        {
-          id: 'run_fail',
-          number: 1,
-          title: 'Failed Run',
-          status: 'failed',
-          result: 'failed',
-          summary: 'Tests failed',
-          issueId: 'iss_1',
-          startedAt: 1700000000n,
-          completedAt: 1700000100n,
-          createdAt: 1700000000n,
-          updatedAt: 1700000100n,
-          issue: {
-            id: 'iss_1',
-            identifier: 'PRJ-1',
-            title: 'First issue',
-            teamId: 'team_1',
-            team: { id: 'team_1', key: 'ENG', name: 'Engineering' },
-          },
-          executions: [
-            {
-              id: 'agex_1',
-              role: 'implementer',
-              harnessKey: 'claude-code',
-              modelKey: 'claude-sonnet',
-              status: 'failed',
-              startedAt: 1700000000n,
-              finishedAt: 1700000100n,
-              terminationReason: 'error',
-            },
-          ],
-          verifications: [{ id: 'ver_1', name: 'unit', status: 'failed' }],
-        },
-        {
-          id: 'run_active',
-          number: 2,
-          title: 'Active Run',
-          status: 'implementing',
-          result: null,
-          summary: null,
-          issueId: 'iss_2',
-          startedAt: 1700000200n,
-          completedAt: null,
-          createdAt: 1700000200n,
-          updatedAt: 1700000300n,
-          issue: {
-            id: 'iss_2',
-            identifier: 'PRJ-2',
-            title: 'Second issue',
-            teamId: 'team_1',
-            team: { id: 'team_1', key: 'ENG', name: 'Engineering' },
-          },
-          executions: [
-            {
-              id: 'agex_2',
-              role: 'implementer',
-              harnessKey: 'codex',
-              modelKey: 'gpt-5',
-              status: 'active',
-              startedAt: 1700000200n,
-              finishedAt: null,
-              terminationReason: null,
-            },
-          ],
-          verifications: [],
-        },
-      ])
-      mockPrisma.workItemDevelopmentLink.findMany.mockResolvedValue([])
-
-      const res = await getProjectRunsRollup(tenantId, projectId, {
-        agent: 'codex',
-      })
-      expect(res.error).toBeNull()
-      expect(res.data!.active).toHaveLength(1)
-      expect(res.data!.needsAttention).toHaveLength(1)
-      expect(res.data!.availableAgents).toEqual(['claude-code', 'codex'])
-    })
-  })
-
-  describe('listPortfolioProjects', () => {
-    it('validates portfolio filters and executes bulk roll-ups without per-row N+1', async () => {
-      const invalid = parsePortfolioFilters({
-        maxUpdateAgeDays: -5,
-      })
-      expect(invalid.error).not.toBeNull()
-
-      mockPrisma.project.findMany.mockResolvedValue([
-        {
-          id: 'prj_1',
-          tenantId,
-          name: 'Alpha',
-          key: 'ALP',
-          slug: 'alpha',
-          description: 'Alpha description',
-          manualIdentity: null,
-          detectedIdentity: null,
-          identityObservation: null,
-          leadUserId: 'usr_1',
-          leadMembershipId: null,
-          status: 'active',
-          health: 'at-risk',
-          priority: 'high',
-          startDate: null,
-          targetDate: 1710000000n,
-          startDatePrecision: 'day',
-          targetDatePrecision: 'day',
-          revision: 1,
-          nextIssueNumber: 2,
-          customerId: 'cust_1',
-          defaultWorkItemTypeId: null,
-          position: 0,
-          archivedAt: null,
-          createdAt: 1700000000n,
-          updatedAt: 1700000000n,
-          _count: { members: 2 },
-        },
-      ])
-      mockPrisma.team.findMany.mockResolvedValue([
-        { id: 'team_1', key: 'ENG', name: 'Engineering' },
-      ])
-      mockPrisma.projectTeam.findMany.mockResolvedValue([
-        {
-          projectId: 'prj_1',
-          teamId: 'team_1',
-          role: 'lead',
-          team: { key: 'ENG', name: 'Engineering' },
-        },
-      ])
-      mockPrisma.projectMember.findMany.mockResolvedValue([
-        { projectId: 'prj_1', userId: 'usr_1' },
-      ])
-      mockPrisma.statusUpdate.groupBy.mockResolvedValue([
-        {
-          subjectId: 'prj_1',
-          _max: { publishedAt: 1700000500n, createdAt: 1700000500n },
-        },
-      ])
-      mockPrisma.issue.groupBy.mockResolvedValue([
-        {
-          projectId: 'prj_1',
-          workflowStateId: 'ws_1',
-          estimate: null,
-          _sum: { estimate: null },
-          _count: { _all: 2 },
-        },
-      ])
-      mockPrisma.workflowState.findMany.mockResolvedValue([
-        { id: 'ws_1', category: 'started' },
-      ])
-      mockPrisma.run.groupBy.mockResolvedValue([
-        { projectId: 'prj_1', status: 'implementing', _count: { _all: 1 } },
-      ])
-      mockPrisma.$queryRaw.mockResolvedValue([])
-      mockPrisma.reconciliationObligation.groupBy.mockResolvedValue([])
-      mockCountActiveUnitsByStatus.mockResolvedValue([])
-
-      const res = await listPortfolioProjects('ten_1', {
-        status: ['active'],
-        blocked: true,
-        activeRun: true,
-      })
-
-      expect(res.error).toBeNull()
-      expect(res.data!.items).toHaveLength(1)
-      expect(res.data!.items[0]!.project.name).toBe('Alpha')
-      expect(res.data!.items[0]!.blockedIssueCount).toBe(2)
-      expect(res.data!.items[0]!.progress.runs.active).toBe(1)
-      expect(res.data!.items[0]!.lastUpdateAt).toBe(1700000500)
     })
   })
 })

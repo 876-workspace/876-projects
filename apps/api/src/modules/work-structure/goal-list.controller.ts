@@ -19,17 +19,23 @@ const querySchema = z.strictObject({
   ownerUserId: z.string().trim().min(1).optional(),
 })
 
+function readableProjects(res: Response) {
+  const scope = getRequestProjectAccessScope(res)
+  return scope && !scope.unrestricted
+    ? { readableProjectIds: [...scope.readableIds] }
+    : {}
+}
+
 export async function listOrganizationGoalsController(
   req: Request,
   res: Response
 ) {
   const { organizationId } = organizationParamsSchema.parse(req.params)
   const query = querySchema.parse(req.query)
-  const scope = getRequestProjectAccessScope(res)
   const result = await listOrganizationGoals(organizationId, {
     ...query,
     ...(query.after && query.limit === undefined ? { limit: 25 } : {}),
-    ...(scope && !scope.unrestricted ? { readableProjectIds: [...scope.readableIds] } : {}),
+    ...readableProjects(res),
   })
 
   return sendProjectsList(

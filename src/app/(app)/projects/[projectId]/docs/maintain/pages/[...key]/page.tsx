@@ -15,7 +15,7 @@ import { DocsApproval } from '@/features/projects/docs/docs-approval'
 import { readMaintainPageDetail } from '@/features/projects/docs/maintain-page-detail'
 import { Callout } from '@/design-system/data/callout'
 import { Page, PageBack, PageTitle } from '@/design-system/layout/page'
-import { Button } from '@/design-system/primitives/button'
+import { ActionSubmitButton } from '@/design-system/primitives/action-submit-button'
 
 export default async function DocsProvenancePage({
   params,
@@ -100,70 +100,71 @@ export default async function DocsProvenancePage({
       />
       <article className="flex max-w-4xl flex-col gap-[var(--console-page-gap)]">
         <PageTitle>{detail.page.title} — Source details</PageTitle>
-      <DocsApproval
-        projectId={projectId}
-        pageRef={detail.page.id}
-        approval={detail.approval}
-        canApprove={canMaintain}
-      />
-      <p className="text-fg-muted">
-        Publication: {detail.publication?.boundary ?? 'Historical publication'}{' '}
-        {detail.publication?.revision ?? ''}
-      </p>
-      <pre className="text-caption whitespace-pre-wrap">
-        {JSON.stringify(detail.publication?.evidence ?? null, null, 2)}
-      </pre>
-      {detail.sections
-        .flatMap((section) => {
-          const parsed = errorCatalogSnapshotSchema.safeParse(
-            section.generated?.snapshot
+        <DocsApproval
+          projectId={projectId}
+          pageRef={detail.page.id}
+          approval={detail.approval}
+          canApprove={canMaintain}
+        />
+        <p className="text-fg-muted">
+          Publication:{' '}
+          {detail.publication?.boundary ?? 'Historical publication'}{' '}
+          {detail.publication?.revision ?? ''}
+        </p>
+        <pre className="text-caption whitespace-pre-wrap">
+          {JSON.stringify(detail.publication?.evidence ?? null, null, 2)}
+        </pre>
+        {detail.sections
+          .flatMap((section) => {
+            const parsed = errorCatalogSnapshotSchema.safeParse(
+              section.generated?.snapshot
+            )
+            return parsed.success ? parsed.data.errors : []
+          })
+          .filter(
+            (entry) =>
+              entry.annotation &&
+              entry.annotationProvenance?.reviewState !== 'reviewed'
           )
-          return parsed.success ? parsed.data.errors : []
-        })
-        .filter(
-          (entry) =>
-            entry.annotation &&
-            entry.annotationProvenance?.reviewState !== 'reviewed'
-        )
-        .map((entry) => (
-          <form
-            key={entry.code}
-            action={markReviewed}
-            className="mt-3 flex items-center gap-3"
-          >
-            <code>{entry.code}</code>
-            <input type="hidden" name="code" value={entry.code} />
-            <input
-              type="hidden"
-              name="version"
-              value={entry.annotationVersion ?? 0}
-            />
-            <Button type="submit" variant="secondary">
-              Mark reviewed
-            </Button>
-          </form>
+          .map((entry) => (
+            <form
+              key={entry.code}
+              action={markReviewed}
+              className="mt-3 flex items-center gap-3"
+            >
+              <code>{entry.code}</code>
+              <input type="hidden" name="code" value={entry.code} />
+              <input
+                type="hidden"
+                name="version"
+                value={entry.annotationVersion ?? 0}
+              />
+              <ActionSubmitButton variant="secondary">
+                Mark reviewed
+              </ActionSubmitButton>
+            </form>
+          ))}
+        {detail.sections.map((section) => (
+          <section key={section.id} className="border-line mt-6 border-t pt-4">
+            <h2 className="font-medium">{section.title}</h2>
+            <p>
+              Version {section.version} · {section.owner}
+            </p>
+            <pre className="text-caption mt-3 overflow-auto whitespace-pre-wrap">
+              {JSON.stringify(
+                {
+                  provenance: section.provenance ?? null,
+                  verifiedRevision: section.verifiedRevision,
+                  verifiedAt: section.verifiedAt,
+                  sourceFingerprint: section.sourceFingerprint,
+                  generator: section.generated,
+                },
+                null,
+                2
+              )}
+            </pre>
+          </section>
         ))}
-      {detail.sections.map((section) => (
-        <section key={section.id} className="border-line mt-6 border-t pt-4">
-          <h2 className="font-medium">{section.title}</h2>
-          <p>
-            Version {section.version} · {section.owner}
-          </p>
-          <pre className="text-caption mt-3 overflow-auto whitespace-pre-wrap">
-            {JSON.stringify(
-              {
-                provenance: section.provenance ?? null,
-                verifiedRevision: section.verifiedRevision,
-                verifiedAt: section.verifiedAt,
-                sourceFingerprint: section.sourceFingerprint,
-                generator: section.generated,
-              },
-              null,
-              2
-            )}
-          </pre>
-        </section>
-      ))}
       </article>
     </Page>
   )

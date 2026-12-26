@@ -230,7 +230,7 @@ function writeCodex(scenario: string) {
 async function startDaemon(
   fake: ReturnType<typeof fakeDelegationApi>,
   bin: string,
-  extra: { usage?: UsageStepDeps } = {}
+  extra: { usage?: UsageStepDeps; failedLaunchMs?: number } = {}
 ): Promise<DaemonClient> {
   const daemonApi: DaemonApi = withWholeSession({
     async session() {
@@ -263,7 +263,10 @@ async function startDaemon(
       PATH: `${bin}:${process.env.PATH}`,
     },
     version: 'test',
-    timing: TIMING,
+    timing:
+      extra.failedLaunchMs === undefined
+        ? TIMING
+        : { ...TIMING, failedLaunchMs: extra.failedLaunchMs },
     api: () => daemonApi,
     delegationApi: fake.api,
     probes: PROBES,
@@ -291,6 +294,8 @@ async function until<T>(read: () => T | undefined | false, ms = 15_000) {
   }
 }
 
+// A refusal ends within 15 s with no report: a failed launch that keeps its
+// quota class (Brief 15, launch answers and launch rights).
 describe('fleet acceptance: quota, usage preflight and buckets', () => {
   it('U1. a worker that hits its quota limit gets a quota notice with the reset within a minute and its route is suspended', async () => {
     await writeInstalls({ homeDir: home } as HostEnvironment, {
@@ -311,10 +316,10 @@ describe('fleet acceptance: quota, usage preflight and buckets', () => {
         cwd: repo,
       })
     ).toMatchObject({ ok: true })
-    await until(() => updates('exited').length === 1)
+    await until(() => updates('startup_failed').length === 1)
     expect(Date.now() - launchedAt).toBeLessThan(60_000)
 
-    const exited = updates('exited')[0]!.body as Record<string, unknown>
+    const exited = updates('startup_failed')[0]!.body as Record<string, unknown>
     expect(exited).toMatchObject({ endClass: 'quota' })
     expect(String(exited.endNotice).split('\n')[0]).toMatch(
       /^876-ended: quota account=codex-a bucket=codex window=\S+ resets=\d{4}-\d{2}-\d{2}T\S+Z run=run_test machine=\S+$/
@@ -356,7 +361,8 @@ describe('fleet acceptance: quota, usage preflight and buckets', () => {
       `case "$TEST_ACCOUNT" in a) echo "You've hit your usage limit. Resets in 20h48m" >&2; exit 1;; esac\necho finished`
     )
     const fake = fakeDelegationApi([initial])
-    const client = await startDaemon(fake, bin)
+    // The second attempt ends at once but stands in for a longer run.
+    const client = await startDaemon(fake, bin, { failedLaunchMs: 0 })
     const launchedAt = Date.now()
     expect(
       await client.call('delegation.start', {
@@ -466,8 +472,11 @@ describe('fleet acceptance: quota, usage preflight and buckets', () => {
         executionId: 'exec_initial',
         cwd: repo,
       })
-      await until(() => updates('exited').length === 1)
-      const exited = updates('exited')[0]!.body as Record<string, unknown>
+      await until(() => updates('startup_failed').length === 1)
+      const exited = updates('startup_failed')[0]!.body as Record<
+        string,
+        unknown
+      >
       expect(exited).toMatchObject({ endClass: 'quota' })
       // 2:08 AM Jamaica is 07:08 UTC, whichever November 15th comes next.
       expect(String(exited.endNotice).split('\n')[0]).toMatch(
@@ -553,9 +562,12 @@ describe('fleet acceptance: quota, usage preflight and buckets', () => {
           ),
         ],
       })
-      await until(() => updates('exited').length === 1)
+      await until(() => updates('startup_failed').length === 1)
       expect(existsSync(startedFile)).toBe(true)
-      const ended = updates('exited')[0]!.body as Record<string, unknown>
+      const ended = updates('startup_failed')[0]!.body as Record<
+        string,
+        unknown
+      >
       expect(ended).toMatchObject({
         endClass: 'quota',
         endReason: 'usage-limit',

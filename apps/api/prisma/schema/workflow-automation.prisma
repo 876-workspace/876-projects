@@ -36,6 +36,8 @@ model AutomationRule {
   teamId        String? @map("team_id")
   /// development.* only: target and source branch (exact or regex), repository, draft.
   developmentConditions Json @default("{}") @map("development_conditions")
+  /// Core user who last saved the rule, or null. "create event" actions run as this person.
+  savedByUserId String? @map("saved_by_user_id")
   deletedAt     BigInt? @map("deleted_at")
   createdAt     BigInt  @map("created_at")
   updatedAt     BigInt  @map("updated_at")
@@ -113,10 +115,22 @@ model Notification {
   readAt      BigInt? @map("read_at")
   /// Delivery-independent key so replays and retries never duplicate an Inbox item.
   dedupeKey   String? @unique @map("dedupe_key")
+  /// Done: the item left the Inbox and stays under Done. Reading never sets it.
+  archivedAt   BigInt? @map("archived_at")
+  /// Hidden until this time, then back in the Inbox as unread.
+  snoozedUntil BigInt? @map("snoozed_until")
+  /// Why the person got it; see `notificationReason` in the automation module.
+  reason       String?
+  /// Who caused it: `user`, `agent` (an Execution id) or `automation`.
+  actorType    String? @map("actor_type")
+  actorId      String? @map("actor_id")
+  /// Items with one key show as one row with a count (the subject, by default).
+  groupKey     String? @map("group_key")
   createdAt   BigInt  @map("created_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, userId], map: "projects_notifications_tenant_user_idx")
+  @@index([tenantId, userId, archivedAt, createdAt], map: "projects_notifications_inbox_idx")
   @@map("projects_notifications")
 }

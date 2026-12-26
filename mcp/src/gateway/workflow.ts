@@ -5,6 +5,7 @@ import type {
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import { withCorrectedCall } from './corrections.js'
 import {
   processIdempotencyStore,
   type IdempotencyStore,
@@ -17,7 +18,7 @@ import {
   workflowUnknown,
 } from './messages.js'
 import { withFirstLine } from './projection.js'
-import { errorMessage, gatewayError, withNotAuthorizedText } from './resolve.js'
+import { gatewayError, withNotAuthorizedText } from './resolve.js'
 import {
   looseObject,
   registerGatewayTool,
@@ -136,8 +137,11 @@ export async function handleWorkflow(
     (field) => field in op.inputSchema.shape
   )
   let output: CallToolResult
+  const corrected = (result: CallToolResult) =>
+    withCorrectedCall(result, 'projects_workflow', { ...args, input })
   if (dryRun && !native) {
     const checked = await deps.registry.validate(op.id, input)
+    const refused = checked.ok ? undefined : await corrected(checked.result)
     output = checked.ok
       ? withFirstLine(
           {
@@ -151,16 +155,7 @@ export async function handleWorkflow(
           },
           workflowFirstLine(name, 'previewed')
         )
-      : withFirstLine(
-          {
-            ...checked.result,
-            content: [
-              { type: 'text', text: errorMessage(checked.result) },
-              ...(checked.result.content ?? []).slice(1),
-            ],
-          },
-          workflowFirstLine(name, 'failed')
-        )
+      : withFirstLine(refused!, workflowFirstLine(name, 'failed'))
   } else {
     const [resource, ...action] = name.split('.')
     const dispatchedInput = native
@@ -171,7 +166,9 @@ export async function handleWorkflow(
           : input
       : input
     const result = withNotAuthorizedText(
-      await deps.registry.dispatch(op.id, dispatchedInput, extra),
+      await corrected(
+        await deps.registry.dispatch(op.id, dispatchedInput, extra)
+      ),
       action.join('.'),
       resource!
     )

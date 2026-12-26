@@ -387,6 +387,50 @@ export async function setPhaseIssues(
   }
 }
 
+/** Links more Issues to a phase; the links it has stay. */
+export async function addPhaseIssues(
+  organizationId: string,
+  projectRef: string,
+  planId: string,
+  phaseId: string,
+  issueIds: string[]
+): Promise<Result<SerializedPlanPhase>> {
+  const resolved = await resolvePhase(
+    organizationId,
+    projectRef,
+    planId,
+    phaseId
+  )
+  if (resolved.error) return resolved
+  if (resolved.data.planStatus === 'completed') {
+    return { data: null, error: getError('plan/completed') }
+  }
+  const unique = [...new Set(issueIds)]
+  const linkError = await validateIssueLinks(
+    resolved.data.tenantId,
+    resolved.data.projectId,
+    unique
+  )
+  if (linkError) return { data: null, error: linkError }
+  const updated = await repository.addPhaseIssues(
+    resolved.data.tenantId,
+    resolved.data.planId,
+    resolved.data.phase.id,
+    unique,
+    toDbUnixSeconds(nowUnixSeconds())
+  )
+  if (updated.status === 'completed-run') {
+    return { data: null, error: getError('plan/completed') }
+  }
+  const counts = await repository.countBriefsByPhase(resolved.data.tenantId, [
+    updated.row.id,
+  ])
+  return {
+    data: serializePhase(updated.row, counts.get(updated.row.id)),
+    error: null,
+  }
+}
+
 /** Notes are append-only: this module exposes no update or delete. */
 export async function addNote(
   organizationId: string,

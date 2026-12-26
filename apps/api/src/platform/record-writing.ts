@@ -10,12 +10,13 @@ export function validateRecordWriting(
       fields: { writingWarnings?: string[] }
     } {
   const findings = checkRecordWriting(...args)
-  const firstError = findings.find((finding) => finding.severity === 'error')
-  if (firstError) {
+  const errors = findings.filter((finding) => finding.severity === 'error')
+  // Every problem in one answer, so a caller fixes them in one try.
+  if (errors.length) {
     return {
       error: getError('projects/invalid-request', {
-        message: firstError.message,
-        param: firstError.field,
+        message: errors.map((finding) => finding.message).join('; '),
+        param: errors[0]!.field,
       }),
     }
   }

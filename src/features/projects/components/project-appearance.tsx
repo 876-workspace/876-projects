@@ -11,10 +11,11 @@ import {
   type ProjectIcon,
   type ProjectLogoUpload,
 } from '@876/projects/project-identity'
-import { ProjectMark } from '@/features/projects/project-mark'
+import { ProjectMark } from '@/design-system/primitives/project-mark'
 import { cn } from '../../../lib/utils.js'
 
 import { client } from '@/lib/client'
+import { useDraftGuard } from '@/design-system/adaptive/form/use-draft-guard'
 import { useActionCommands } from '@/design-system/adaptive/actions/action-commands'
 import {
   Dialog,
@@ -27,6 +28,7 @@ import {
 import { FormRow } from '@/design-system/forms/form-row'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Callout } from '@/design-system/data/callout'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 
 const ICON_OPTIONS = [
@@ -81,6 +83,11 @@ function ProjectAppearanceDialog({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const unsaved = useDraftGuard(
+    type !== initialType || iconKey !== initialIcon || logo !== undefined
+  )
+  const close = () => unsaved.requestLeave(() => onOpenChange(false))
+
   async function save(action: 'save' | 'reset' | 'refresh') {
     setPending(true)
     setError(null)
@@ -112,6 +119,7 @@ function ProjectAppearanceDialog({
         setError(result.error.message)
         return
       }
+      unsaved.markClean()
       onOpenChange(false)
       router.refresh()
     } finally {
@@ -155,8 +163,9 @@ function ProjectAppearanceDialog({
     : fallback
 
   return (
-    <Dialog open onOpenChange={onOpenChange}>
+    <Dialog open onOpenChange={(open) => (open ? undefined : close())}>
       <DialogContent className="sm:max-w-[480px]">
+        {unsaved.prompt}
         <DialogHeader
           icon={
             <ProjectMark
@@ -269,34 +278,30 @@ function ProjectAppearanceDialog({
 
         <DialogFooter className="flex-wrap justify-between">
           <div className="flex gap-1">
-            <Button
+            <ActionButton
               variant="ghost"
               size="sm"
-              disabled={pending}
+              busy={pending}
               onClick={() => void save('reset')}
             >
               Use detected type and icon
-            </Button>
-            <Button
+            </ActionButton>
+            <ActionButton
               variant="ghost"
               size="sm"
-              disabled={pending}
+              busy={pending}
               onClick={() => void save('refresh')}
             >
               Re-run detection
-            </Button>
+            </ActionButton>
           </div>
           <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              disabled={pending}
-              onClick={() => onOpenChange(false)}
-            >
+            <Button variant="secondary" disabled={pending} onClick={close}>
               Cancel
             </Button>
-            <Button disabled={pending} onClick={() => void save('save')}>
+            <ActionButton busy={pending} onClick={() => void save('save')}>
               Save appearance
-            </Button>
+            </ActionButton>
           </div>
         </DialogFooter>
       </DialogContent>

@@ -134,6 +134,10 @@ const briefContext = {
 }
 
 function stubAll(g: Awaited<ReturnType<typeof connectedGateway>>, size = 30) {
+  vi.spyOn(g.operator.delivery.workHandoffs, 'listOutside').mockResolvedValue({
+    data: { data: [] },
+    error: null,
+  } as never)
   return {
     brief: stub(
       g,
@@ -190,6 +194,54 @@ describe('projects_context', () => {
       'run',
       'guidance',
     ])
+  })
+
+  it('keeps the other sections when the assignment of a Brief fails its schema', async () => {
+    const g = await connectedGateway(worker)
+    close = g.close
+    stubAll(g, 3)
+    stub(g, 'context.assignment', {
+      isError: true,
+      content: [{ type: 'text', text: 'did not match' }],
+      structuredContent: { error: { code: 'projects/invalid-tool-output' } },
+    })
+    const result = await g.client.callTool({
+      name: 'projects_context',
+      arguments: { brief: 'brf_1' },
+    })
+    expect(result.isError).not.toBe(true)
+    expect(textOf(result)).toContain('Unavailable:')
+    expect(textOf(result)).toContain('## Guidance\n')
+  })
+
+  it('limits the detail view and keeps the Brief text, naming the call for the rest', async () => {
+    const g = await connectedGateway(worker)
+    close = g.close
+    stubAll(g, 200)
+    const body = lines('brief', 800)
+    const filler = lines('comment', 600)
+    stub(g, 'context.assignment', ok(lines('assignment', 200), {
+      briefContext: {
+        brief: { id: 'brf_1', key: 'big', title: 'Big', bodyMarkdown: body },
+        run: { id: 'run_1', planId: null },
+        issue: { projectId: 'prj_1' },
+        comments: [{ id: 'c_1', body: filler }],
+      },
+    }))
+    const result = await g.client.callTool({
+      name: 'projects_context',
+      arguments: { brief: 'brf_1', view: 'detail' },
+    })
+    const text = textOf(result)
+    expect(text.length).toBeLessThanOrEqual(40_000)
+    expect(JSON.stringify(result.structuredContent).length).toBeLessThanOrEqual(40_000)
+    const cursor = Number(/"refs":\["brf_1"\],"view":"detail","cursor":"(\d+)"/.exec(text)?.[1])
+    expect(cursor).toBeGreaterThanOrEqual(24_000)
+    // The next part starts where the shown text stops: nothing is lost.
+    expect(text).toContain(body.slice(0, cursor))
+    expect(text).not.toContain(body.slice(0, cursor + 61))
+    expect(text).toContain('## Run\n')
+    expect(text).toContain('"include":["assignment"]')
   })
 
   it('serves an orchestrator without a Brief its role defaults and the project it names', async () => {
@@ -287,8 +339,8 @@ describe('projects_context', () => {
     })
     expect(textOf(result)).toContain('## Docs')
     expect(stubs.software.mock.calls.map((call) => call[0])).toEqual([
-      { projectId: 'prj_1', path: 'mcp/src' },
-      { projectId: 'prj_1', path: 'sdk/src' },
+      { project: 'prj_1', path: 'mcp/src' },
+      { project: 'prj_1', path: 'sdk/src' },
     ])
   })
 
@@ -752,11 +804,11 @@ describe('projects_context', () => {
         expect.anything()
       )
       expect(stubs.software).toHaveBeenLastCalledWith(
-        { projectId: 'INV', path: 'apps/api/src' },
+        { project: 'INV', path: 'apps/api/src' },
         expect.anything()
       )
       expect(stubs.resolve).toHaveBeenLastCalledWith(
-        expect.objectContaining({ repoContract: 'current', projectId: 'INV' }),
+        expect.objectContaining({ repoContract: 'current', project: 'INV' }),
         expect.anything()
       )
 
@@ -854,7 +906,7 @@ describe('projects_context', () => {
         expect(allText(withEnvProject)).toContain('org_other_999')
         expect(allText(withEnvProject)).toContain('org_test_123')
         expect(stubs.resolve).toHaveBeenLastCalledWith(
-          expect.objectContaining({ repoContract: 'stale', projectId: 'ENV_PROJ' }),
+          expect.objectContaining({ repoContract: 'stale', project: 'ENV_PROJ' }),
           expect.anything()
         )
         vi.stubEnv('PROJECTS_PROJECT_ID', '')
@@ -930,5 +982,63 @@ describe('fleet digest section', () => {
     })
     expect(textOf(result)).not.toContain('## Fleet')
     expect(board).not.toHaveBeenCalled()
+  })
+})
+
+describe('outside pull request line', () => {
+  const list = (rows: object[]) =>
+    ({ data: { data: rows }, error: null }) as never
+  const row = (number: number, extra: object = {}) => ({
+    number,
+    draft: false,
+    reviewState: 'NONE',
+    ...extra,
+  })
+
+  it('tells an orchestrator which outside pull requests wait for review', async () => {
+    const g = await connectedGateway(orchestrator)
+    close = g.close
+    stubAll(g, 3)
+    vi.spyOn(g.operator.delivery.workHandoffs, 'listOutside').mockResolvedValue(
+      list([
+        row(453),
+        row(460, { draft: true }),
+        row(461, { reviewState: 'APPROVED' }),
+        row(513, { reviewState: 'PENDING' }),
+      ])
+    )
+
+    const result = await g.client.callTool({
+      name: 'projects_context',
+      arguments: {},
+    })
+
+    expect(textOf(result)).toContain(
+      '2 pull requests from outside agents wait for review: #453, #513'
+    )
+  })
+
+  it('says nothing when none wait, and nothing to a worker', async () => {
+    const g = await connectedGateway(orchestrator)
+    stubAll(g, 3)
+    vi.spyOn(g.operator.delivery.workHandoffs, 'listOutside').mockResolvedValue(
+      list([row(460, { draft: true })])
+    )
+    const quiet = await g.client.callTool({
+      name: 'projects_context',
+      arguments: {},
+    })
+    expect(textOf(quiet)).not.toContain('outside agents wait')
+    await g.close()
+
+    const w = await connectedGateway(worker)
+    close = w.close
+    stubAll(w, 3)
+    const read = vi.spyOn(w.operator.delivery.workHandoffs, 'listOutside')
+    await w.client.callTool({
+      name: 'projects_context',
+      arguments: { brief: 'brf_1' },
+    })
+    expect(read).not.toHaveBeenCalled()
   })
 })

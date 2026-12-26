@@ -97,8 +97,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
               briefId: second.id,
               briefKey: second.key,
               title: 'Routes',
-              // The phase has two Issues: the one linked first is used.
+              // The phase has two Issues: the one linked first comes first.
               issueKey: secondIssue.identifier,
+              issueKeys: [secondIssue.identifier, firstIssue.identifier],
               status: 'waiting',
               executionId: null,
               message: null,
@@ -106,6 +107,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
               startedAt: null,
               finishedAt: null,
               pullRequestUrl: null,
+              awaitingReview: false,
             },
             expect.objectContaining({
               position: 2,
@@ -116,6 +118,35 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         })
         expect(key).toMatch(/^pjho_[A-Za-z0-9_-]{43}$/)
       })
+
+      it.each([
+        ['claude-duet', 'claude-opus-5-6'],
+        ['cloud-agent', null],
+      ])(
+        'records the model of %s when none is given',
+        async (harness, model) => {
+          const response = await request(app)
+            .post(workspace.base)
+            .set(SERVICE_HEADERS)
+            .send({ briefIds: [first.id], harness })
+
+          expect(response.status, response.text).toBe(201)
+          expect(response.body.data.handoff.model).toBe(model)
+        }
+      )
+
+      it.each(['codex-cloud', 'grok-bot'])(
+        'asks %s for its model',
+        async (harness) => {
+          const response = await request(app)
+            .post(workspace.base)
+            .set(SERVICE_HEADERS)
+            .send({ briefIds: [first.id], harness })
+
+          expect(response.status).toBe(400)
+          expect(response.body.error.param).toBe('model')
+        }
+      )
 
       it('stores only the hash and last four characters of the key', async () => {
         const { handoff, key } = await created()

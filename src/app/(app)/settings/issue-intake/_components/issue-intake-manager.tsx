@@ -19,6 +19,7 @@ import {
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Textarea } from '@/design-system/forms/textarea'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import {
   AlertDialog,
@@ -30,6 +31,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/design-system/overlays/alert-dialog'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type DraftQuestion = {
   key: string
@@ -44,6 +46,7 @@ export function IssueIntakeManager({
 }: {
   initial: IssueIntakeForm[]
 }) {
+  const unsaved = useUnsavedChanges()
   const baseId = useId()
   const counter = useRef(0)
   const busy = useRef(false)
@@ -159,6 +162,7 @@ export function IssueIntakeManager({
       return
     }
     if (await save('POST', parsed.data)) {
+      unsaved.markClean()
       form.reset()
       setQuestions([])
     }
@@ -184,10 +188,12 @@ export function IssueIntakeManager({
         </CardHeader>
         <CardContent>
           <form
+            {...unsaved.formProps}
             aria-label="New intake form"
             className="flex flex-col gap-3"
             onSubmit={submit}
           >
+            {unsaved.prompt}
             <label htmlFor={baseId + '-name'}>Form name</label>
             <Input
               id={baseId + '-name'}
@@ -308,9 +314,9 @@ export function IssueIntakeManager({
               >
                 Add question
               </Button>
-              <Button type="submit" disabled={pending}>
+              <ActionButton type="submit" busy={pending}>
                 Create intake form
-              </Button>
+              </ActionButton>
             </div>
           </form>
         </CardContent>
@@ -399,7 +405,7 @@ export function IssueIntakeManager({
             <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              disabled={pending}
+              loading={pending}
               onClick={() => {
                 if (closing) void save('PATCH', undefined, closing.id)
               }}

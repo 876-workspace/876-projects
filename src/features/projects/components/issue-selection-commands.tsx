@@ -29,8 +29,9 @@ import {
   DialogTitle,
 } from '@/design-system/overlays/dialog'
 import { FormRow } from '@/design-system/forms/form-row'
-import { NativeSelect } from '@/design-system/forms/native-select'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
+import { RecordSelect } from '@/features/pickers/record-select'
 
 /**
  * Selection-scoped commands for the global palette. While issues are
@@ -302,19 +303,19 @@ export function IssueSelectionCommands({
           </DialogDescription>
         </DialogHeader>
         <FormRow label="Project" htmlFor="issue-move-project">
-          <NativeSelect
+          <RecordSelect
+            kind="project"
             id="issue-move-project"
-            value={projectId}
             disabled={pending}
-            onChange={(event) => setProjectId(event.target.value)}
-          >
-            <option value="">No project</option>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </NativeSelect>
+            value={projectId}
+            onValueChange={(next) => setProjectId(next)}
+            options={projects.map((item) => ({
+              value: item.id,
+              name: item.name,
+            }))}
+            placeholder="No project"
+            clearLabel="No project"
+          />
         </FormRow>
         <DialogFooter>
           <Button
@@ -325,13 +326,14 @@ export function IssueSelectionCommands({
           >
             Cancel
           </Button>
-          <Button
+          <ActionButton
             type="button"
-            disabled={pending || selected.length === 0}
+            busy={pending}
+            disabled={selected.length === 0}
             onClick={() => void move()}
           >
             Move
-          </Button>
+          </ActionButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -99,9 +99,12 @@ describe('offline eight76 launches', () => {
       organizationId: 'org_1',
       userId: '',
     })
-    await writeFile(join(home, 'codex'), '#!/bin/sh\nprintf "%s\\n" "$@"\n', {
-      mode: 0o700,
-    })
+    // The prompt reaches the tool on stdin, so the fake tool logs both.
+    await writeFile(
+      join(home, 'codex'),
+      '#!/bin/sh\nprintf "%s\\n" "$@"\nprintf "STDIN\\n"\ncat\n',
+      { mode: 0o700 }
+    )
     vi.stubGlobal(
       'fetch',
       vi.fn<typeof globalThis.fetch>(async (input, init) => {
@@ -654,6 +657,14 @@ describe('offline eight76 launches', () => {
     const loggedArgs = (await readFile(logFile, 'utf8')).split(/\r?\n/)
     expect(loggedArgs).not.toContain(
       '--dangerously-bypass-approvals-and-sandbox'
+    )
+    const stdinStart = loggedArgs.indexOf('STDIN')
+    expect(stdinStart).toBeGreaterThan(0)
+    expect(loggedArgs.slice(0, stdinStart).join(' ')).not.toContain(
+      'Edit files offline'
+    )
+    expect(loggedArgs.slice(stdinStart + 1).join('\n')).toContain(
+      'Edit files offline'
     )
   })
 

@@ -18,6 +18,7 @@ export const ENV_SIZE_COOKIE = '876_env_size'
 
 /** Reduce visual effects: `lite` (On), `full` (Off), absent for System. */
 export const ENV_PERF_COOKIE = '876_perf'
+export const PERF_TIERS_ENABLED = false
 
 export const SIZE_CLASSES: readonly SizeClass[] = [
   'compact',

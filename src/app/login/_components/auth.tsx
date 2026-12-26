@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 
 import type { AuthMethod } from '@876/projects/auth'
 
+import { Button } from '@/design-system/primitives/button'
 import { AppLogo, AuthPageShell } from '@/components/ui/auth/index'
 
 const subscribe = () => () => {}
@@ -94,7 +95,7 @@ export function Auth({
         ) : null}
         {password || !oidc ? (
           <form onSubmit={submit} method="post" className="space-y-3">
-            <fieldset disabled={!hydrated || submitting} className="space-y-3">
+            <fieldset disabled={!hydrated} className="space-y-3">
               <label className="block space-y-1 text-sm">
                 <span className="text-fg-muted">Email</span>
                 <input
@@ -131,13 +132,9 @@ export function Auth({
                   {error}
                 </p>
               ) : null}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="bg-foreground text-background w-full rounded-md px-3 py-2 font-medium disabled:opacity-60"
-              >
-                {submitting ? 'Signing in…' : 'Sign in'}
-              </button>
+              <Button type="submit" loading={submitting} className="w-full">
+                Sign in
+              </Button>
             </fieldset>
           </form>
         ) : null}

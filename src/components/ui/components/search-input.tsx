@@ -34,10 +34,11 @@ export function SearchInput({
         variant="outline"
         size="sm"
         onClick={onSearch}
-        disabled={isPending || value.trim().length < 2}
+        loading={isPending}
+        disabled={value.trim().length < 2}
       >
         <SearchIcon className="size-3.5" />
-        {isPending ? 'Searching…' : 'Search'}
+        Search
       </Button>
     </div>
   )

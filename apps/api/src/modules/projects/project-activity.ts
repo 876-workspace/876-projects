@@ -1,24 +1,20 @@
+import type { ActivityFilter } from '@876/projects/activity-kinds'
+import {
+  beforeActivity,
+  mergeNewest,
+  newestFirst,
+} from '../../platform/activity-filter.js'
+import {
+  NO_NAME_ACCESS,
+  withRecordNames,
+  type NameAccess,
+} from '../../platform/activity-names.js'
+import type { ProjectEventType } from '@876/projects/activity-kinds'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
-
-export const PROJECT_EVENT_TYPES = [
-  'status_changed',
-  'health_changed',
-  'lead_changed',
-  'dates_changed',
-  'team_added',
-  'team_removed',
-  'member_added',
-  'member_removed',
-  'dependency_added',
-  'dependency_removed',
-  'archived',
-  'restored',
-] as const
-export type ProjectEventType = (typeof PROJECT_EVENT_TYPES)[number]
 
 export type ProjectActor = {
   type: 'user' | 'agent' | 'system'
@@ -194,6 +190,8 @@ export type ProjectActivityUnionItem = {
   toValue: string | null
   field: string | null
   metadata: Record<string, unknown>
+  fromName?: string | null
+  toName?: string | null
   createdAt: number
 }
 
@@ -245,7 +243,17 @@ export function normalizeActivityActorKind(
 export async function listProjectActivityUnion(
   tenantId: string,
   projectId: string,
-  options: { limit?: number; cursor?: string } = {}
+  options: {
+    limit?: number
+    cursor?: string
+    kind?: ActivityFilter
+    actor?: string
+    entityType?: 'issue' | 'plan' | 'run'
+    entityId?: string
+    /** Teams whose Issues the caller may read; undefined reads every Team. */
+    readableTeamIds?: readonly string[]
+    names?: NameAccess
+  } = {}
 ): Promise<{
   data: ProjectActivityUnionFeed | null
   error: ProjectsError | null
@@ -266,7 +274,24 @@ export async function listProjectActivityUnion(
     ? Prisma.sql`AND (e.created_at < ${bound.createdAt} OR (e.created_at = ${bound.createdAt} AND e.id < ${bound.id}))`
     : Prisma.empty
 
-  const ids = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+  const { kind = 'all', actor, readableTeamIds } = options
+  const teamSql = readableTeamIds
+    ? Prisma.sql`AND (i.team_id IS NULL OR i.team_id = ANY(${[...readableTeamIds]}::text[]))`
+    : Prisma.empty
+  const recordSql =
+    options.entityType && options.entityId
+      ? Prisma.sql`AND e.entity_type = ${options.entityType} AND e.entity_id = ${options.entityId}`
+      : Prisma.empty
+  const actorSql = actor ? Prisma.sql`AND e.actor_id = ${actor}` : Prisma.empty
+  const agentSql =
+    kind === 'agents'
+      ? Prisma.sql`AND e.actor_type IN ('agent', 'execution')`
+      : Prisma.empty
+
+  const ids =
+    kind === 'comments'
+      ? []
+      : await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
     SELECT e.id
     FROM projects_activity_events e
     WHERE e.tenant_id = ${tenantId}
@@ -274,7 +299,7 @@ export async function listProjectActivityUnion(
         (e.entity_type = 'project' AND e.entity_id = ${projectId})
         OR (e.entity_type = 'issue' AND e.entity_id IN (
           SELECT i.id FROM projects_issues i
-          WHERE i.tenant_id = ${tenantId} AND i.project_id = ${projectId}))
+          WHERE i.tenant_id = ${tenantId} AND i.project_id = ${projectId} ${teamSql}))
         OR (e.entity_type = 'plan' AND e.entity_id IN (
           SELECT p.id FROM projects_plans p
           WHERE p.tenant_id = ${tenantId} AND p.project_id = ${projectId}))
@@ -282,16 +307,78 @@ export async function listProjectActivityUnion(
           SELECT r.id FROM projects_runs r
           WHERE r.tenant_id = ${tenantId} AND r.project_id = ${projectId}))
       )
+      ${recordSql}
+      ${actorSql}
+      ${agentSql}
       ${cursorSql}
     ORDER BY e.created_at DESC, e.id DESC
     LIMIT ${limit + 1}
   `)
-  const rows = ids.length
+  const events = ids.length
     ? await prisma.activityEvent.findMany({
         where: { tenantId, id: { in: ids.map((row) => row.id) } },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        orderBy: newestFirst,
       })
     : []
+
+  // Only Issues have comments, so a Plan or Run history has none to add.
+  const commentsWanted =
+    kind !== 'changes' &&
+    (!options.entityType || options.entityType === 'issue')
+  const comments = commentsWanted
+    ? await prisma.comment.findMany({
+        where: {
+          tenantId,
+          deletedAt: null,
+          issue: {
+            projectId,
+            ...(options.entityId ? { id: options.entityId } : {}),
+            ...(readableTeamIds
+              ? {
+                  OR: [
+                    { teamId: null },
+                    { teamId: { in: [...readableTeamIds] } },
+                  ],
+                }
+              : {}),
+          },
+          ...(kind === 'agents' ? { actorType: 'agent' } : {}),
+          AND: [
+            beforeActivity(bound),
+            actor ? { OR: [{ authorUserId: actor }, { actorId: actor }] } : {},
+          ],
+        },
+        orderBy: newestFirst,
+        take: limit + 1,
+        select: {
+          id: true,
+          issueId: true,
+          authorUserId: true,
+          actorType: true,
+          actorId: true,
+          createdAt: true,
+        },
+      })
+    : []
+  const rows = mergeNewest(
+    [
+      ...events,
+      ...comments.map((comment) => ({
+        id: comment.id,
+        entityType: 'issue',
+        entityId: comment.issueId,
+        eventType: 'comment.added',
+        actorType: comment.actorType ?? 'user',
+        actorId:
+          comment.actorType === 'agent'
+            ? comment.actorId
+            : comment.authorUserId,
+        metadata: {} as Prisma.JsonValue,
+        createdAt: comment.createdAt,
+      })),
+    ],
+    limit + 1
+  )
 
   // Labels only for the entities on this page.
   const pageIds = (type: string) => [
@@ -345,19 +432,17 @@ export async function listProjectActivityUnion(
     if (row.entityType === 'issue') {
       entityType = 'issue'
       const issue = issueById.get(row.entityId)
-      entityLabel = issue
-        ? `${issue.identifier} · ${issue.title}`
-        : row.entityId
+      entityLabel = issue ? `${issue.identifier} · ${issue.title}` : 'Issue'
       href = `/issues/${encodeURIComponent(row.entityId)}`
     } else if (row.entityType === 'plan') {
       entityType = 'plan'
       const plan = planById.get(row.entityId)
-      entityLabel = plan ? plan.title : row.entityId
+      entityLabel = plan ? plan.title : 'Plan'
       href = `/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(row.entityId)}`
     } else if (row.entityType === 'run') {
       entityType = 'run'
       const run = runById.get(row.entityId)
-      entityLabel = run ? `Run #${run.number} · ${run.title}` : row.entityId
+      entityLabel = run ? `Run #${run.number} · ${run.title}` : 'Run'
       href = `/runs/${encodeURIComponent(row.entityId)}`
     }
 
@@ -383,7 +468,12 @@ export async function listProjectActivityUnion(
     data: {
       object: 'projects.project-activity-union',
       projectId,
-      items,
+      items: await withRecordNames(
+        tenantId,
+        items,
+        { from: 'fromValue', to: 'toValue' },
+        options.names ?? NO_NAME_ACCESS
+      ),
       nextCursor: hasMore && last ? encodeProjectActivityCursor(last) : null,
       hasMore,
     },

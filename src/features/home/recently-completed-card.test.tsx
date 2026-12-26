@@ -8,10 +8,8 @@ import {
   within,
 } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  decodeIssueFilterParam,
-  type RecentlyCompleted,
-} from '@876/projects/contracts'
+import type { RecentlyCompleted } from '@876/projects/contracts'
+import { decodeViewState } from '@876/projects/views'
 const load = vi.hoisted(() => vi.fn())
 const preferences = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn() }))
 vi.mock('@/lib/client/request', () => ({ request: load }))
@@ -128,7 +126,6 @@ beforeEach(() => {
 })
 
 describe('Recently completed card', () => {
-
   it('names the contributors and counts those not shown', () => {
     const people = [jo, { ...jo, userId: 'v', name: 'Al Roe' }]
     render(
@@ -206,7 +203,7 @@ describe('Recently completed card', () => {
     fireEvent.click(screen.getByRole('button', { name: /14 issues/ }))
     expect(screen.getByRole('link', { name: 'View all 14' })).toHaveAttribute(
       'href',
-      '/issues?status=completed&project=PROJ'
+      '/projects/p/issues?view=system%3Acompleted'
     )
   })
 
@@ -231,10 +228,13 @@ describe('Recently completed card', () => {
       .getByRole('link', { name: 'View all 14' })
       .getAttribute('href')!
     const params = new URL(href, 'http://localhost').searchParams
-    expect(params.get('status')).toBe('completed')
-    expect(decodeIssueFilterParam(params.get('f')!)?.root.children).toEqual([
-      { kind: 'condition', field: 'goal', operator: 'is', value: 'goal_1' },
-    ])
+    expect(decodeViewState(params, undefined).state).toEqual({
+      view: 'system:completed',
+      filter: {
+        logic: 'and',
+        conditions: [{ field: 'goal', operator: 'has-any', value: ['goal_1'] }],
+      },
+    })
   })
 
   it('updates the URL, keeps existing rows while loading and applies the new scope', async () => {
@@ -255,7 +255,7 @@ describe('Recently completed card', () => {
       'true'
     )
     expect(screen.getByRole('link', { name: first.title })).toBeVisible()
-    expect(screen.getByText('Loading view…')).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Loading view' })).toBeVisible()
     expect(load).toHaveBeenCalledWith(
       '/api/home/recently-completed?completed=mine',
       expect.objectContaining({ cache: 'no-store' })
@@ -460,7 +460,6 @@ const released: Row = {
 }
 
 describe('Goal and release rows', () => {
-
   // "_" marks a non-breaking space, so the line can only wrap at a plain one.
   it.each([
     [
@@ -556,16 +555,21 @@ describe('Row type tiles', () => {
     ],
     ['Goal completed', goalCompleted],
     ['Release published', released],
-  ] as const)('labels the row "%s" by its type, not its project', (label, row) => {
-    const { container } = render(card(feed(row)))
-    const tile = screen.getByRole('img', { name: label })
-    expect(tile).toHaveAttribute('data-slot', 'row-type')
-    expect(tile.querySelector('svg')).not.toBeNull()
-    // No project monogram in the tile or anywhere in the row.
-    expect(tile.textContent).toBe('')
-    expect(screen.queryByRole('img', { name: 'Projects' })).toBeNull()
-    expect(container.querySelectorAll('[data-slot="row-type"]')).toHaveLength(1)
-  })
+  ] as const)(
+    'labels the row "%s" by its type, not its project',
+    (label, row) => {
+      const { container } = render(card(feed(row)))
+      const tile = screen.getByRole('img', { name: label })
+      expect(tile).toHaveAttribute('data-slot', 'row-type')
+      expect(tile.querySelector('svg')).not.toBeNull()
+      // No project monogram in the tile or anywhere in the row.
+      expect(tile.textContent).toBe('')
+      expect(screen.queryByRole('img', { name: 'Projects' })).toBeNull()
+      expect(container.querySelectorAll('[data-slot="row-type"]')).toHaveLength(
+        1
+      )
+    }
+  )
 })
 
 describe('Row meta line', () => {

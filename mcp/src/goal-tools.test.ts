@@ -135,3 +135,15 @@ describe('goal.delete', () => {
     expect(client.goals.delete).not.toHaveBeenCalled()
   })
 })
+
+describe('goal keys', () => {
+  it('makes a key from the name when a create names none', async () => {
+    const { goalKeyFromName } = await import('./goal-tools.js')
+    expect(goalKeyFromName('Customer list: filters & sorting')).toBe(
+      'customer-list-filters-sorting'
+    )
+    expect(goalKeyFromName('2027 launch')).toBe('goal-2027-launch')
+    expect(goalKeyFromName('Café menü')).toBe('cafe-menu')
+    expect(goalKeyFromName('***')).toBe('goal')
+  })
+})

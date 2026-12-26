@@ -5,7 +5,8 @@ import type { SerializedTeam } from '@876/projects/teams'
 import { request } from '@/lib/client/request'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
+import { EntitySelect } from '@/design-system/adaptive/pickers/entity-select'
 
 type PersonTeam = {
   id: string
@@ -101,9 +102,9 @@ export function PersonTeamMemberships({
                   team.sources.some(
                     (source) => source.sourceType === 'direct'
                   ) ? (
-                    <Button
+                    <ActionButton
                       variant="secondary"
-                      disabled={busy}
+                      busy={busy}
                       onClick={() =>
                         void mutate(
                           `/api/teams/${encodeURIComponent(team.id)}/members/${encodeURIComponent(membershipId)}`,
@@ -112,7 +113,7 @@ export function PersonTeamMemberships({
                       }
                     >
                       Remove direct access
-                    </Button>
+                    </ActionButton>
                   ) : null}
                 </li>
               ))}
@@ -140,23 +141,21 @@ export function PersonTeamMemberships({
             >
               <label className="text-fg text-caption flex min-w-56 flex-col gap-1.5 font-medium">
                 Add to a Team
-                <select
+                <EntitySelect
+                  kind="team"
                   required
-                  className="rounded-control border-line bg-raised border px-3 py-2"
                   value={teamId}
-                  onChange={(event) => setTeamId(event.target.value)}
-                >
-                  <option value="">Choose a Team</option>
-                  {available.map((team) => (
-                    <option key={team.id} value={team.id}>
-                      {team.name} ({team.key})
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={(next) => setTeamId(next)}
+                  options={available.map((item) => ({
+                    value: item.id,
+                    name: `${item.name} (${item.key})`,
+                  }))}
+                  placeholder="Choose a Team"
+                />
               </label>
-              <Button type="submit" disabled={busy || !teamId}>
+              <ActionButton type="submit" busy={busy} disabled={!teamId}>
                 Add to Team
-              </Button>
+              </ActionButton>
             </form>
           ) : null}
         </div>

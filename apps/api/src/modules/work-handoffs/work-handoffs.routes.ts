@@ -73,6 +73,16 @@ export function createWorkHandoffsRouter(): Router {
     controller.list
   )
   router.get(
+    '/delivery/work-handoffs/outside',
+    [...auth, attachOrganizationProjectScope()],
+    controller.listOutside
+  )
+  router.post(
+    '/delivery/work-handoffs/outside/identify',
+    [...auth, refuseDelegatedWorker, attachOrganizationProjectScope()],
+    controller.identifyOutside
+  )
+  router.get(
     '/delivery/work-handoffs/:handoffId',
     [...auth, guardRead],
     controller.retrieve

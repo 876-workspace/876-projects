@@ -13,8 +13,6 @@ import {
   PageHeader,
   PageTitle,
 } from '@/design-system/layout/page'
-import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
-import { ProjectTabs } from '../_components/project-tabs.js'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
@@ -41,8 +39,6 @@ export default async function ProjectGanttPage({
 
   return (
     <Page>
-      <ProjectBreadcrumb projectId={projectId} />
-      <ProjectTabs projectId={projectId} />
       <PageHeader>
         <PageTitle>Gantt</PageTitle>
         <PageDescription>

@@ -9,7 +9,7 @@ import {
   type FindingStatus,
   type UpdateFindingInput,
 } from '@876/projects/reviews'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 
 /**
  * Status actions for one finding. Hidden without write permission; the API
@@ -74,33 +74,33 @@ export function FindingActions({
       </label>
       <div className="flex flex-wrap gap-2">
         {status === 'open' ? (
-          <Button
+          <ActionButton
             size="sm"
             variant="secondary"
-            disabled={busy}
+            busy={busy}
             onClick={() => apply({ status: 'addressed', note: trimmed })}
           >
             Mark addressed
-          </Button>
+          </ActionButton>
         ) : null}
-        <Button
+        <ActionButton
           size="sm"
           variant="secondary"
-          disabled={busy}
+          busy={busy}
           onClick={() => apply({ status: 'verified', note: trimmed })}
         >
           Mark verified
-        </Button>
-        <Button
+        </ActionButton>
+        <ActionButton
           size="sm"
           variant="secondary"
-          disabled={busy}
+          busy={busy}
           onClick={() =>
             apply({ status: 'dismissed', note: trimmed, dismissReason: reason })
           }
         >
           Dismiss
-        </Button>
+        </ActionButton>
       </div>
       {error ? (
         <p role="alert" className="text-small text-danger">

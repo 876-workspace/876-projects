@@ -11,11 +11,16 @@ import {
 import { projects } from '@/lib/clients/projects'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { ModelName } from '@/ai/catalog/model-name'
-import {
-  formatContextTierRule,
-  formatDecimalPrice,
-} from '@/ai/catalog/format'
+import { formatContextTierRule, formatDecimalPrice } from '@/ai/catalog/format'
 import { CatalogUsageData } from '@/features/delivery/components/catalog-usage'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
 import { Callout } from '@/design-system/data/callout'
 import {
   Card,
@@ -144,109 +149,99 @@ async function ProviderDetailData({
               </p>
             ) : (
               <div className="min-w-0">
-                <div className="hidden overflow-x-auto md:block">
-                  <table className="w-full border-collapse text-left text-sm">
-                    <thead>
-                      <tr className="border-line text-fg-muted border-b text-xs font-medium">
-                        <th className="py-2 pr-4 font-medium">Model</th>
-                        <th className="py-2 pr-4 font-medium">
-                          Provider identifier
-                        </th>
-                        <th className="py-2 pr-4 text-right font-medium">
-                          Input / 1M
-                        </th>
-                        <th className="py-2 pr-4 text-right font-medium">
-                          Output / 1M
-                        </th>
-                        <th className="py-2 text-right font-medium">
-                          Cached / 1M
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-divider divide-y">
-                      {offerings.map((offering) => {
-                        const rows = pricesByModel.get(offering.modelKey) ?? []
-                        const standard =
-                          rows.find((r) => r.serviceTier === null) ??
-                          rows[0] ??
-                          null
-                        const fast = rows.find((r) => r.serviceTier === 'fast')
-                        const contextNotes = (standard?.pricingRules ?? [])
-                          .map((rule) =>
-                            formatContextTierRule(rule, standard?.currency)
-                          )
-                          .filter((note): note is string => Boolean(note))
-
-                        return (
-                          <tr key={offering.id} className="align-top">
-                            <td className="py-2.5 pr-4 text-xs font-medium">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <ModelName
-                                  modelKey={offering.modelKey}
-                                  name={offering.modelKey}
-                                  showEffort={false}
-                                />
-                                {offering.status === 'deprecated' ? (
-                                  <Badge variant="pill" tone="warning">
-                                    Deprecated
-                                  </Badge>
-                                ) : null}
-                              </div>
-                              {contextNotes.length > 0 ? (
-                                <ul className="text-fg-muted text-caption mt-1 flex flex-col gap-0.5 font-normal">
-                                  {contextNotes.map((note) => (
-                                    <li key={note}>{note}</li>
-                                  ))}
-                                </ul>
-                              ) : null}
-                              {fast ? (
-                                <p className="text-fg-muted text-caption mt-0.5 font-normal tabular-nums">
-                                  Fast tier:{' '}
-                                  {formatDecimalPrice(
-                                    fast.inputPerMillion,
-                                    fast.currency
-                                  )}{' '}
-                                  /{' '}
-                                  {formatDecimalPrice(
-                                    fast.outputPerMillion,
-                                    fast.currency
-                                  )}
-                                </p>
-                              ) : null}
-                            </td>
-                            <td className="text-fg-muted py-2.5 pr-4 font-mono text-xs break-all">
-                              {offering.rawModelIdentifier}
-                            </td>
-                            <td className="text-fg py-2.5 pr-4 text-right text-xs tabular-nums">
-                              {standard
-                                ? formatDecimalPrice(
-                                    standard.inputPerMillion,
-                                    standard.currency
-                                  )
-                                : '—'}
-                            </td>
-                            <td className="text-fg py-2.5 pr-4 text-right text-xs tabular-nums">
-                              {standard
-                                ? formatDecimalPrice(
-                                    standard.outputPerMillion,
-                                    standard.currency
-                                  )
-                                : '—'}
-                            </td>
-                            <td className="text-fg-muted py-2.5 text-right text-xs tabular-nums">
-                              {standard
-                                ? formatDecimalPrice(
-                                    standard.cachedInputPerMillion,
-                                    standard.currency
-                                  )
-                                : '—'}
-                            </td>
-                          </tr>
+                <Table containerClassName="hidden md:block">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Model</TableHead>
+                      <TableHead>Provider identifier</TableHead>
+                      <TableHead className="text-right">Input / 1M</TableHead>
+                      <TableHead className="text-right">Output / 1M</TableHead>
+                      <TableHead className="text-right">Cached / 1M</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {offerings.map((offering) => {
+                      const rows = pricesByModel.get(offering.modelKey) ?? []
+                      const standard =
+                        rows.find((r) => r.serviceTier === null) ??
+                        rows[0] ??
+                        null
+                      const fast = rows.find((r) => r.serviceTier === 'fast')
+                      const contextNotes = (standard?.pricingRules ?? [])
+                        .map((rule) =>
+                          formatContextTierRule(rule, standard?.currency)
                         )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                        .filter((note): note is string => Boolean(note))
+
+                      return (
+                        <TableRow key={offering.id}>
+                          <TableCell className="text-xs font-medium whitespace-normal">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <ModelName
+                                modelKey={offering.modelKey}
+                                name={offering.modelKey}
+                                showEffort={false}
+                              />
+                              {offering.status === 'deprecated' ? (
+                                <Badge variant="pill" tone="warning">
+                                  Deprecated
+                                </Badge>
+                              ) : null}
+                            </div>
+                            {contextNotes.length > 0 ? (
+                              <ul className="text-fg-muted text-caption mt-1 flex flex-col gap-0.5 font-normal">
+                                {contextNotes.map((note) => (
+                                  <li key={note}>{note}</li>
+                                ))}
+                              </ul>
+                            ) : null}
+                            {fast ? (
+                              <p className="text-fg-muted text-caption mt-0.5 font-normal tabular-nums">
+                                Fast tier:{' '}
+                                {formatDecimalPrice(
+                                  fast.inputPerMillion,
+                                  fast.currency
+                                )}{' '}
+                                /{' '}
+                                {formatDecimalPrice(
+                                  fast.outputPerMillion,
+                                  fast.currency
+                                )}
+                              </p>
+                            ) : null}
+                          </TableCell>
+                          <TableCell className="text-fg-muted font-mono text-xs break-all">
+                            {offering.rawModelIdentifier}
+                          </TableCell>
+                          <TableCell className="text-fg text-right text-xs tabular-nums">
+                            {standard
+                              ? formatDecimalPrice(
+                                  standard.inputPerMillion,
+                                  standard.currency
+                                )
+                              : '—'}
+                          </TableCell>
+                          <TableCell className="text-fg text-right text-xs tabular-nums">
+                            {standard
+                              ? formatDecimalPrice(
+                                  standard.outputPerMillion,
+                                  standard.currency
+                                )
+                              : '—'}
+                          </TableCell>
+                          <TableCell className="text-fg-muted text-right text-xs tabular-nums">
+                            {standard
+                              ? formatDecimalPrice(
+                                  standard.cachedInputPerMillion,
+                                  standard.currency
+                                )
+                              : '—'}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
 
                 <ul className="divide-divider flex flex-col divide-y md:hidden">
                   {offerings.map((offering) => {

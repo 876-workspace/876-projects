@@ -17,8 +17,10 @@ import { FormRow } from '@/design-system/forms/form-row'
 import { Input } from '@/design-system/forms/input'
 import { Textarea } from '@/design-system/forms/textarea'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export function CustomModuleAccessForm({ module }: { module: CustomModule }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [singularName, setSingularName] = useState(module.singularName)
   const [pluralName, setPluralName] = useState(module.pluralName)
@@ -64,11 +66,17 @@ export function CustomModuleAccessForm({ module }: { module: CustomModule }) {
       return
     }
     setSaved(true)
+    unsaved.markClean()
     router.refresh()
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-5">
+    <form
+      {...unsaved.formProps}
+      onSubmit={onSubmit}
+      className="flex max-w-2xl flex-col gap-5"
+    >
+      {unsaved.prompt}
       {error ? (
         <Callout tone="negative" role="alert" label="Module not updated">
           {error.message}
@@ -124,8 +132,8 @@ export function CustomModuleAccessForm({ module }: { module: CustomModule }) {
             />
           </FormRow>
           <div>
-            <Button type="submit" disabled={pending}>
-              {pending ? 'Saving…' : 'Save module'}
+            <Button type="submit" loading={pending}>
+              Save module
             </Button>
           </div>
         </CardContent>

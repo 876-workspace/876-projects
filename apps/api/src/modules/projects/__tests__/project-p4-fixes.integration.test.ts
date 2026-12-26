@@ -13,13 +13,7 @@ import * as software from '../../software/software.service.js'
 import * as tenants from '../../tenants/index.js'
 import { listProjectActivityUnion } from '../project-activity.js'
 import { getProjectDocsReadiness } from '../project-docs.service.js'
-import { listPortfolioProjects } from '../project-portfolio.service.js'
-import {
-  getProjectProgress,
-  getProjectProgressDrilldown,
-} from '../project-progress.service.js'
-import { getProjectRunsRollup } from '../project-runs.service.js'
-import { getProjectVerificationRollup } from '../project-verification.service.js'
+import { getProjectProgress } from '../project-progress.service.js'
 
 const org = 'org_p4_fixes_a'
 const otherOrg = 'org_p4_fixes_b'
@@ -63,30 +57,6 @@ async function newIssue(project: string, deleted = false) {
       createdAt: BigInt(now),
       updatedAt: BigInt(now - seq),
       deletedAt: deleted ? BigInt(now) : null,
-    },
-  })
-  return id
-}
-
-async function newRun(
-  project: string,
-  issueId: string,
-  status: string,
-  number: number
-) {
-  const id = generateId('run')
-  await prisma.run.create({
-    data: {
-      id,
-      tenantId,
-      projectId: project,
-      issueId,
-      number,
-      title: `Run ${number}`,
-      status,
-      targets: [],
-      createdAt: BigInt(now),
-      updatedAt: BigInt(now),
     },
   })
   return id
@@ -197,22 +167,20 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
 
     describe('saved views', () => {
       it('appends new views and renumbers neighbours on reorder', async () => {
-        const viewer = { userId: 'usr_sv', permissions: ['projects.edit'] }
+        const viewer = {
+          userId: 'usr_sv',
+          permissions: ['projects.edit'],
+        }
         const ids: string[] = []
         for (const name of ['one', 'two', 'three']) {
           const created = await saved.createView(
             org,
             {
-              subjectType: 'issue',
-              scopeType: 'project',
-              scopeId: projectId,
+              subjectType: 'dashboard',
+              scopeType: 'tenant',
               name,
-              visibility: 'shared',
-              filters: {
-                v: 1,
-                root: { kind: 'group', op: 'and', children: [] },
-              },
-              display: {},
+              visibility: 'personal',
+              filters: {},
             } as never,
             viewer
           )
@@ -224,9 +192,8 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
             await saved.listViews(
               org,
               {
-                subjectType: 'issue',
-                scopeType: 'project',
-                scopeId: projectId,
+                subjectType: 'dashboard',
+                scopeType: 'tenant',
               } as never,
               viewer
             )
@@ -242,72 +209,6 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
           ['one', 1],
           ['two', 2],
         ])
-      })
-    })
-
-    describe('verification counts', () => {
-      it('counts the full scope, caps only rows, and matches progress.drilldown', async () => {
-        const project = await newProject(tenantId, 'FXVER')
-        const issue = await newIssue(project)
-        const deletedIssue = await newIssue(project, true)
-        await prisma.issueAcceptanceCriterion.createMany({
-          data: Array.from({ length: 260 }, (_, i) => ({
-            id: generateId('acceptanceCriterion'),
-            tenantId,
-            issueId: issue,
-            description: `c${i}`,
-            status: i < 255 ? 'pending' : 'passed',
-            createdAt: BigInt(now),
-            updatedAt: BigInt(now - i),
-          })),
-        })
-        const run = await newRun(project, issue, 'implementing', 1)
-        const deletedRun = await newRun(
-          project,
-          deletedIssue,
-          'implementing',
-          1
-        )
-        for (const runId of [run, deletedRun])
-          await prisma.verification.create({
-            data: {
-              id: generateId('verification'),
-              tenantId,
-              runId,
-              name: 'check',
-              kind: 'test',
-              status: 'failed',
-              createdAt: BigInt(now),
-              updatedAt: BigInt(now),
-            },
-          })
-        const rollup = (await getProjectVerificationRollup(tenantId, project))
-          .data!
-        expect(rollup.rows.length).toBeLessThan(
-          rollup.counts.pending + rollup.counts.verified + rollup.counts.failed
-        )
-        expect(rollup.truncated).toBe(true)
-        expect(rollup.counts.pending).toBe(255)
-        // The deleted Issue's check is out of scope everywhere.
-        expect(rollup.counts.failed).toBe(1)
-        for (const [bucket, count] of [
-          ['pending', rollup.counts.pending],
-          ['failed', rollup.counts.failed],
-          ['verified', rollup.counts.verified],
-        ] as const) {
-          const drill = await getProjectProgressDrilldown(
-            tenantId,
-            project,
-            'verification',
-            bucket
-          )
-          expect(drill.data!.count).toBe(count)
-        }
-        const criterionRow = rollup.rows.find((r) => r.kind === 'criterion')!
-        expect(criterionRow.runTrace).toBe('approximate')
-        expect(rollup.rows.find((r) => r.kind === 'check')!.runTrace).toBe(
-          'exact'
-        )
       })
     })
 
@@ -361,164 +262,6 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
         expect(docs.counts.pendingTotal).toBe(250)
         expect(docs.counts.current).toBe(progress.documentation.current)
         expect(docs.counts.pendingTotal).toBe(progress.documentation.pending)
-      })
-    })
-
-    describe('runs roll-up', () => {
-      it('attributes development links to their Run, bounds results and skips deleted Issues', async () => {
-        const project = await newProject(tenantId, 'FXRUN')
-        const issue = await newIssue(project)
-        const deleted = await newIssue(project, true)
-        const runA = await newRun(project, issue, 'implementing', 1)
-        const runB = await newRun(project, issue, 'implementing', 2)
-        await newRun(project, deleted, 'implementing', 1)
-        const repositoryId = generateId('repository')
-        await prisma.repository.create({
-          data: {
-            id: repositoryId,
-            tenantId,
-            name: 'repo',
-            createdAt: BigInt(now),
-            updatedAt: BigInt(now),
-          },
-        })
-        const pullRequest = async (number: number) => {
-          const id = generateId('codePullRequest')
-          await prisma.codePullRequest.create({
-            data: {
-              id,
-              tenantId,
-              repositoryId,
-              number,
-              url: `https://example.test/pr/${number}`,
-              lastEventAt: BigInt(now),
-              createdAt: BigInt(now),
-              updatedAt: BigInt(now),
-            },
-          })
-          return id
-        }
-        const link = async (number: number, runId: string | null) =>
-          prisma.workItemDevelopmentLink.create({
-            data: {
-              id: generateId('developmentLink'),
-              tenantId,
-              workItemId: issue,
-              kind: 'pull-request',
-              url: `https://example.test/pr/${number}`,
-              externalId: `pr-${number}`,
-              runId,
-              codePullRequestId: await pullRequest(number),
-              createdAt: BigInt(now),
-              updatedAt: BigInt(now),
-            },
-          })
-        await link(1, runA) // belongs to Run A only
-        await link(2, null) // Issue-level: newest Run only
-        const rollup = (await getProjectRunsRollup(tenantId, project)).data!
-        const all = [
-          ...rollup.active,
-          ...rollup.needsAttention,
-          ...rollup.completed,
-        ]
-        expect(all.map((r) => r.id).sort()).toEqual([runA, runB].sort())
-        expect(rollup.truncated).toBe(false)
-        const byId = new Map(all.map((r) => [r.id, r]))
-        expect(byId.get(runA)!.pullRequests.map((p) => p.number)).toEqual([1])
-        expect(byId.get(runB)!.pullRequests.map((p) => p.number)).toEqual([2])
-      })
-
-      it('flags truncation when more Runs exist than are read', async () => {
-        const project = await newProject(tenantId, 'FXTRN')
-        const issue = await newIssue(project)
-        await prisma.run.createMany({
-          data: Array.from({ length: 201 }, (_, i) => ({
-            id: generateId('run'),
-            tenantId,
-            projectId: project,
-            issueId: issue,
-            number: i + 1,
-            title: `R${i + 1}`,
-            status: 'implementing',
-            targets: [],
-            createdAt: BigInt(now),
-            updatedAt: BigInt(now - i),
-          })),
-        })
-        const rollup = (await getProjectRunsRollup(tenantId, project)).data!
-        expect(rollup.truncated).toBe(true)
-        expect(rollup.active).toHaveLength(200)
-      })
-    })
-
-    describe('portfolio', () => {
-      it('finds a matching Project beyond the first 250 candidates and hides private Teams', async () => {
-        const base = 5000
-        // 260 inactive Projects ahead of one with an active Run.
-        await prisma.project.createMany({
-          data: Array.from({ length: 260 }, (_, i) => ({
-            id: generateId('project'),
-            tenantId,
-            name: `PF${i}`,
-            key: `PF${i}`,
-            slug: `pf${i}`,
-            position: base + i,
-            createdAt: BigInt(now),
-            updatedAt: BigInt(now),
-          })),
-        })
-        const target = await newProject(tenantId, 'PFTARGET', base + 300)
-        const issue = await newIssue(target)
-        await newRun(target, issue, 'implementing', 1)
-        const result = await listPortfolioProjects(org, {
-          activeRun: true,
-          q: 'PF',
-        })
-        expect(result.error).toBeNull()
-        expect(result.data!.items.map((i) => i.project.key)).toEqual([
-          'PFTARGET',
-        ])
-        expect(result.data!.truncated).toBe(false)
-        expect(result.data!.nextCursor).toBeNull()
-
-        // Without a roll-up filter the page is full and says so.
-        const unfiltered = await listPortfolioProjects(org, { q: 'PF' })
-        expect(unfiltered.data!.items).toHaveLength(250)
-        expect(unfiltered.data!.truncated).toBe(true)
-        const next = await listPortfolioProjects(
-          org,
-          { q: 'PF' },
-          { cursor: unfiltered.data!.nextCursor! }
-        )
-        expect(next.data!.items.length).toBeGreaterThan(0)
-        expect(next.data!.truncated).toBe(false)
-
-        const privateTeam = generateId('team')
-        await prisma.team.create({
-          data: {
-            id: privateTeam,
-            tenantId,
-            name: 'Secret',
-            key: 'SEC',
-            slug: 'sec',
-            accessMode: 'private',
-            createdAt: BigInt(now),
-            updatedAt: BigInt(now),
-          },
-        })
-        await prisma.projectTeam.create({
-          data: {
-            id: generateId('projectTeam'),
-            tenantId,
-            projectId: target,
-            teamId: privateTeam,
-            createdAt: BigInt(now),
-          },
-        })
-        const filtered = await listPortfolioProjects(org, {
-          teamId: [privateTeam],
-        })
-        expect(filtered.data!.items).toEqual([])
       })
     })
 

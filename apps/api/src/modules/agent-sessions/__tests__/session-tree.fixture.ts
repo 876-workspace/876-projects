@@ -142,6 +142,8 @@ export async function createSessionTreeFixture(options: {
       id: id('brief', index),
       runId: id('run', index < 8 ? 0 : 1),
       key: `brief-${index}`,
+      // A worker without a step of its own shows its Brief's.
+      stepId: id('step', index),
       // Two Briefs share a title, so siblings have to fall through to another name.
       title: `Brief ${index % 5}`,
       bodyMarkdown: 'Body',

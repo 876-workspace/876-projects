@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { client } from '@/lib/client'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Input } from '@/design-system/forms/input'
 
 export function SoftwareReviewActions({
@@ -42,13 +42,13 @@ export function SoftwareReviewActions({
   return (
     <div className="mt-4 flex flex-wrap items-end gap-3">
       {proposed ? (
-        <Button
+        <ActionButton
           type="button"
-          disabled={busy}
+          busy={busy}
           onClick={() => submit({ accept: true })}
         >
           Accept concept
-        </Button>
+        </ActionButton>
       ) : null}
       <label className="flex flex-col gap-1">
         <span className="text-fg-muted text-caption font-medium">Name</span>
@@ -58,14 +58,15 @@ export function SoftwareReviewActions({
           maxLength={160}
         />
       </label>
-      <Button
+      <ActionButton
         type="button"
         variant="secondary"
-        disabled={busy || !draft.trim() || draft.trim() === name}
+        busy={busy}
+        disabled={!draft.trim() || draft.trim() === name}
         onClick={() => submit({ name: draft.trim() })}
       >
         Rename
-      </Button>
+      </ActionButton>
       {error ? (
         <p role="alert" className="text-bad text-small w-full">
           {error}

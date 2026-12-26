@@ -9,6 +9,8 @@ export type ActivityAgentIdentity = {
   label: string
   iconKey: string | null
   iconName: string
+  /** The agent that started this one, when there is one. */
+  launchedBy?: string
 }
 
 export function executionToActivityAgent(

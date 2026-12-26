@@ -18,6 +18,7 @@ import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Textarea } from '@/design-system/forms/textarea'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 const ICON_OPTIONS = [
   'forms',
@@ -30,6 +31,7 @@ const ICON_OPTIONS = [
 ]
 
 export function CustomModuleCreateForm() {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [singularName, setSingularName] = useState('')
   const [pluralName, setPluralName] = useState('')
@@ -77,6 +79,7 @@ export function CustomModuleCreateForm() {
       return
     }
 
+    unsaved.markClean()
     router.push(
       `/settings/custom-modules/${encodeURIComponent(result.data.id)}`
     )
@@ -84,7 +87,12 @@ export function CustomModuleCreateForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-5">
+    <form
+      {...unsaved.formProps}
+      onSubmit={onSubmit}
+      className="flex max-w-2xl flex-col gap-5"
+    >
+      {unsaved.prompt}
       {error ? (
         <Callout tone="negative" role="alert" label="Module not created">
           {error.message}
@@ -171,8 +179,8 @@ export function CustomModuleCreateForm() {
             </FormRow>
           </div>
           <div>
-            <Button type="submit" disabled={pending}>
-              {pending ? 'Creating…' : 'Create module'}
+            <Button type="submit" loading={pending}>
+              Create module
             </Button>
           </div>
         </CardContent>

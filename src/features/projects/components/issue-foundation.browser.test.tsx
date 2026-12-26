@@ -49,8 +49,9 @@ vi.mock('@/lib/client', async () => {
 import { IssueCoreForm } from './issue-core-form.js'
 import { IssueArchiveAction } from './issue-archive-action.js'
 import { IssueStatusSelect } from './issue-status-select.js'
-import { IssuesTable } from './issues-table.js'
-import { IssueActivityTimeline } from '@/app/(app)/issues/[issueRef]/_components/issue-activity'
+import { ActivityTimeline } from '@/components/ui/activity'
+import { fromIssueEvent } from '@/features/activity/activity-sources'
+import { toActivityEntries } from '@/features/activity/to-activity-entry'
 
 const config = inject('issuesBrowser')
 const sdk = createProjectsOperatorClient({
@@ -88,7 +89,7 @@ async function createThroughUI(title: string, projectId?: string) {
 }
 
 describe('Issue UI backed by PostgreSQL', () => {
-  it('creates globally, navigates by identifier, and reads the durable record in the shared list', async () => {
+  it('creates globally, navigates by identifier, and finds the durable record in the list', async () => {
     const issue = await createThroughUI('Browser global issue')
     expect(issue.projectId).toBeNull()
     expect(issue.identifier).toMatch(/^ISS-\d+$/)
@@ -96,15 +97,6 @@ describe('Issue UI backed by PostgreSQL', () => {
       q: issue.title,
     })
     expect(listed.data?.data.some((i) => i.id === issue.id)).toBe(true)
-    render(
-      <IssuesTable
-        issues={listed.data!.data}
-        issuesHref="/issues"
-        showProject
-      />
-    )
-    expect(screen.getAllByText(issue.identifier).length).toBeGreaterThan(0)
-    expect(screen.getAllByText('No project').length).toBeGreaterThan(0)
   })
 
   it('preselects a Project and shows the same Issue in project and global queries', async () => {
@@ -164,9 +156,17 @@ describe('Issue UI backed by PostgreSQL', () => {
     expect(
       events.data?.data.filter((e) => e.type === 'status-changed')
     ).toHaveLength(3)
-    const history = render(<IssueActivityTimeline events={events.data!.data} />)
+    const history = render(
+      <ActivityTimeline
+        entries={toActivityEntries(
+          events.data!.data.map((event) =>
+            fromIssueEvent(event, created.identifier)
+          )
+        )}
+      />
+    )
     expect(
-      screen.getAllByText('Agent · Unknown').length
+      (await screen.findAllByText('Status changed')).length
     ).toBeGreaterThan(0)
     history.unmount()
     const archive = render(

@@ -66,8 +66,7 @@ export function TimelineIcon({
       <svg
         aria-hidden
         viewBox="0 0 20 20"
-        className="text-info size-5 motion-safe:animate-spin"
-        style={{ animationDuration: '1.1s' }}
+        className="text-info animate-ring motion-reduce:animate-ring-fade size-5"
       >
         <circle
           cx="10"

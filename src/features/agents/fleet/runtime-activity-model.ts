@@ -133,7 +133,7 @@ export function runtimeActivityView(
           }
         : null,
     files:
-      runtime.filesTouched.count > 0
+      runtime.filesTouched.count !== null && runtime.filesTouched.count > 0
         ? {
             count: runtime.filesTouched.count,
             recent: runtime.filesTouched.recent,

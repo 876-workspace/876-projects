@@ -1,4 +1,5 @@
 export * from './types/agent-sessions.js'
+export * from './live-view.js'
 export * from './execution-summary.js'
 export * from './delegations.js'
 export * from './accounts.js'
@@ -13,7 +14,7 @@ export * from './fleet-readiness.js'
 export * from './notices.js'
 export * from './delivery-capabilities.js'
 export * from './run-milestones.js'
-export * from './issue-filters.js'
+export * from './run-closure.js'
 export * from './brief-kind.js'
 export * from './brief-diff.js'
 export { createProjectsClient } from './client.js'
@@ -32,8 +33,8 @@ export * from './ai-execution-runtime.js'
 export * from './goal-details.js'
 export * from './coordination.js'
 export * from './dashboards.js'
+export * from './dashboard-layouts.js'
 export * from './reactions.js'
-export * from './project-execution.js'
 export * from './project-reads.js'
 export * from './initiatives.js'
 export * from './resources/releases.js'
@@ -177,6 +178,8 @@ export {
   resolvedAiAttributionSchema,
   runSchema,
   runListSchema,
+  runListItemSchema,
+  runListItemListSchema,
   runPlanAdoptionSchema,
   runPlanAdoptionListSchema,
   runStepSchema,
@@ -368,6 +371,12 @@ export {
   calendarSchema,
   myWorkIssueSchema,
   myWorkSchema,
+  myWorkAgentStateSchema,
+  myWorkSectionStateSchema,
+  myWorkSectionKeySchema,
+  MY_WORK_AGENT_STATES,
+  MY_WORK_SECTION_STATES,
+  MY_WORK_SECTION_KEYS,
   commentSchema,
   commentListSchema,
   projectCustomFieldSchema,
@@ -412,6 +421,13 @@ export {
   automationRunListSchema,
   automationTestSchema,
   notificationSchema,
+  notificationGroupSchema,
+  notificationCountsSchema,
+  notificationBulkResultSchema,
+  notificationReasonSchema,
+  notificationStateSchema,
+  NOTIFICATION_REASONS,
+  NOTIFICATION_STATES,
   notificationListSchema,
   followerSchema,
   followerListSchema,
@@ -557,6 +573,9 @@ export type {
   ResolvedAiAttribution,
   Run,
   RunList,
+  RunListItem,
+  RunListItemList,
+  ListRunsParams,
   RunPlanAdoption,
   CreateRunInput,
   UpdateRunInput,
@@ -757,6 +776,14 @@ export type {
   MyWorkAgentIssueSection,
   MyWorkStatusCategory,
   MyWork,
+  MyWorkAgentState,
+  MyWorkAgendaItem,
+  MyWorkCompletedIssue,
+  MyWorkDelegatedIssue,
+  MyWorkDueIssue,
+  MyWorkSectionKey,
+  MyWorkSectionState,
+  MyWorkTodayStatusCategory,
   GetGanttQuery,
   CreateBaselineInput,
   RecurrenceInput,
@@ -854,6 +881,13 @@ export type {
   AutomationTest,
   Notification,
   NotificationList,
+  NotificationGroup,
+  NotificationReason,
+  NotificationState,
+  NotificationCounts,
+  NotificationBulkResult,
+  ListNotificationsQuery,
+  MarkNotificationsDoneInput,
   Follower,
   FollowerList,
   ActivityItem,
@@ -1039,6 +1073,7 @@ export * from './daemon-commands.js'
 export * from './types/operation-locks.js'
 export * from './external-execution.js'
 export * from './work-handoffs.js'
+export * from './outside-pull-requests.js'
 export * from './work-handoff-prompt.js'
 
 export * from './delivery/launch-recipe.js'

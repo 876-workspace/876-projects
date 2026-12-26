@@ -2,10 +2,18 @@ import { requireModules } from '../../http/module-access.js'
 import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
+import { routeResourceList } from '../list-views/resource-list.js'
+import { aiModelList } from './ai-model-view.js'
 import * as controller from './ai-catalog.controller.js'
 
 export function createAiCatalogRouter(): Router {
   const router = Router({ mergeParams: true })
+  routeResourceList(
+    router,
+    '/delivery/ai-models',
+    [requireInternalKey, requireModules('delivery')],
+    aiModelList
+  )
   router.get(
     '/delivery/ai-catalog/search',
     [requireInternalKey, requireModules('delivery')],

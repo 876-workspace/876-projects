@@ -105,6 +105,7 @@ export type {
 } from './software-sync.js'
 export { buildFleetContext, readFleetContext, formatFleetContext, type FleetContext } from './fleet-context.js'
 export { buildLaunchRecipe, LaunchRecipeError } from './daemon/launch-recipe.js'
+export { requestedAgentType } from './daemon/launch/agent-type.js'
 export {
   RexLaunchError,
   REX_UNAVAILABLE_HINT,

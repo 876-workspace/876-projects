@@ -19,6 +19,8 @@ import { ReleaseShippedPill } from '@/features/projects/releases/release-shipped
 import { PullRequestCard } from './issue-pull-request-card'
 import { RailSection } from '@/components/patterns/rail-section'
 import { client } from '@/lib/client'
+import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 const GROUPS = [
   { kind: 'branch', title: 'Branches' },
@@ -36,7 +38,10 @@ export function groupDevelopmentLinks(links: readonly DevelopmentLink[]) {
           ? link.kind === 'deploy' || link.kind === 'deployment'
           : link.kind === group.kind
       )
-      .sort((left, right) => right.updatedAt - left.updatedAt || right.createdAt - left.createdAt),
+      .sort(
+        (left, right) =>
+          right.updatedAt - left.updatedAt || right.createdAt - left.createdAt
+      ),
   })).filter((group) => group.links.length > 0)
 }
 
@@ -95,6 +100,7 @@ export function IssueDevelopmentLinksPanel({
   shippedState?: ShippedState | null
   showDiffs?: boolean
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [showAll, setShowAll] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -109,9 +115,8 @@ export function IssueDevelopmentLinksPanel({
   const [actionMessage, setActionMessage] = useState<string | null>(null)
 
   const grouped = groupDevelopmentLinks(links)
-  const pullRequest = grouped.find(
-    (group) => group.kind === 'pull-request'
-  )?.links[0]
+  const pullRequest = grouped.find((group) => group.kind === 'pull-request')
+    ?.links[0]
   const summary = pullRequest
     ? `${pullRequest.label ?? `PR #${pullRequest.externalId ?? ''}`} ${pullRequest.state ?? ''}`.trim()
     : links.length
@@ -121,7 +126,8 @@ export function IssueDevelopmentLinksPanel({
     ? grouped
     : grouped.map((group) => ({ ...group, links: group.links.slice(0, 3) }))
 
-  const nameToCopy = branchName ?? (issueRef ? `${issueRef.toLowerCase()}-branch` : '')
+  const nameToCopy =
+    branchName ?? (issueRef ? `${issueRef.toLowerCase()}-branch` : '')
 
   async function handleCopyBranch() {
     if (!nameToCopy) return
@@ -164,7 +170,9 @@ export function IssueDevelopmentLinksPanel({
     setActionMessage(null)
     try {
       await Promise.all(
-        pullRequests.map((pr) => client.code.refresh(pr.repositoryId, pr.number))
+        pullRequests.map((pr) =>
+          client.code.refresh(pr.repositoryId, pr.number)
+        )
       )
       setActionMessage('Reconciled latest pull request state.')
       router.refresh()
@@ -198,6 +206,7 @@ export function IssueDevelopmentLinksPanel({
         setNewLinkUrl('')
         setShowLinkForm(false)
         setActionMessage('Item linked.')
+        unsaved.markClean()
         router.refresh()
       }
     } catch {
@@ -252,7 +261,10 @@ export function IssueDevelopmentLinksPanel({
                   </>
                 ) : (
                   <>
-                    <Copy aria-hidden="true" className="mr-1.5 size-4 shrink-0" />
+                    <Copy
+                      aria-hidden="true"
+                      className="mr-1.5 size-4 shrink-0"
+                    />
                     <span>Copy branch</span>
                   </>
                 )}
@@ -260,10 +272,13 @@ export function IssueDevelopmentLinksPanel({
             ) : null}
 
             {canEdit ? (
-              <button
+              <Button
+                variant={null}
+                size={null}
+                loading={creatingBranch}
                 type="button"
                 onClick={handleCreateBranch}
-                disabled={creatingBranch}
+
                 className={touchBtn}
                 aria-label="Create branch"
               >
@@ -271,26 +286,27 @@ export function IssueDevelopmentLinksPanel({
                   aria-hidden="true"
                   className="mr-1.5 size-4 shrink-0"
                 />
-                <span>
-                  {creatingBranch ? 'Creating…' : 'Create branch'}
-                </span>
-              </button>
+                <span>Create branch</span>
+              </Button>
             ) : null}
 
             {pullRequests.length > 0 ? (
-              <button
+              <Button
+                variant={null}
+                size={null}
+                loading={reconciling}
                 type="button"
                 onClick={handleReconcile}
-                disabled={reconciling}
+
                 className={touchBtn}
                 aria-label="Reconcile pull requests"
               >
                 <RefreshCw
                   aria-hidden="true"
-                  className={`mr-1.5 size-4 shrink-0 ${reconciling ? 'animate-spin' : ''}`}
+                  className="mr-1.5 size-4 shrink-0"
                 />
-                <span>{reconciling ? 'Reconciling…' : 'Reconcile'}</span>
-              </button>
+                <span>Reconcile</span>
+              </Button>
             ) : null}
 
             {canEdit ? (
@@ -311,7 +327,7 @@ export function IssueDevelopmentLinksPanel({
         {actionMessage ? (
           <div
             role="status"
-            className="text-fg-muted border-line bg-raised rounded-md border p-2 text-caption"
+            className="text-fg-muted border-line bg-raised text-caption rounded-md border p-2"
           >
             {actionMessage}
           </div>
@@ -320,12 +336,19 @@ export function IssueDevelopmentLinksPanel({
         {/* Manual link form */}
         {showLinkForm ? (
           <form
+            {...unsaved.formProps}
             onSubmit={handleAddLink}
             className="border-line bg-raised flex flex-col gap-2 rounded-md border p-2.5"
           >
-            <p className="text-fg text-caption font-medium">Link development item</p>
+            {unsaved.prompt}
+            <p className="text-fg text-caption font-medium">
+              Link development item
+            </p>
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="dev-link-kind" className="text-fg-muted text-caption">
+              <label
+                htmlFor="dev-link-kind"
+                className="text-fg-muted text-caption"
+              >
                 Kind
               </label>
               <select
@@ -344,7 +367,10 @@ export function IssueDevelopmentLinksPanel({
               </select>
             </div>
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="dev-link-url" className="text-fg-muted text-caption">
+              <label
+                htmlFor="dev-link-url"
+                className="text-fg-muted text-caption"
+              >
                 URL
               </label>
               <input
@@ -429,7 +455,7 @@ export function IssueDevelopmentLinksPanel({
                       </a>
 
                       {/* Plain words tier and target branch */}
-                      <div className="text-fg-muted flex flex-wrap items-center gap-1.5 text-caption">
+                      <div className="text-fg-muted text-caption flex flex-wrap items-center gap-1.5">
                         {tier ? (
                           <span className="bg-surface-muted rounded px-1 py-0.5 font-medium">
                             {tier}
@@ -439,9 +465,7 @@ export function IssueDevelopmentLinksPanel({
                           <span>Target: {targetBranch}</span>
                         ) : null}
                         {linkState(link) ? (
-                          <span className="capitalize">
-                            {linkState(link)}
-                          </span>
+                          <span className="capitalize">{linkState(link)}</span>
                         ) : null}
                         {link.kind === 'pull-request' && shippedState ? (
                           <ReleaseShippedPill
@@ -454,16 +478,19 @@ export function IssueDevelopmentLinksPanel({
                   </div>
 
                   {canEdit ? (
-                    <button
+                    <Button
+                      variant={null}
+                      size={null}
+                      loading={unlinkingId === link.id}
                       type="button"
                       onClick={() => handleUnlink(link.id)}
-                      disabled={unlinkingId === link.id}
+
                       className="focus-visible:outline-info text-fg-muted hover:text-danger inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded p-2 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
                       title="Unlink (sticks: will not re-link automatically)"
                       aria-label={`Unlink ${link.label ?? link.externalId ?? 'item'}`}
                     >
                       <Trash aria-hidden="true" className="size-4 shrink-0" />
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
               )

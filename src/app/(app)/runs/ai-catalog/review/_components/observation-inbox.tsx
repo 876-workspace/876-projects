@@ -13,6 +13,7 @@ import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { formatUtcDate } from '@/ai/catalog/format'
 import { ModelName } from '@/ai/catalog/model-name'
 import { ModelPicker } from '@/ai/catalog/model-picker'
+import { useDraftGuard } from '@/design-system/adaptive/form/use-draft-guard'
 import { Callout } from '@/design-system/data/callout'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Badge } from '@/design-system/primitives/badge'
@@ -58,6 +59,9 @@ export function ObservationInboxRow({
 
   const [modelKey, setModelKey] = React.useState('')
   const [note, setNote] = React.useState('')
+  const draft = JSON.stringify([modelKey.trim(), note.trim()])
+  const [sent, setSent] = React.useState(() => JSON.stringify(['', '']))
+  const unsaved = useDraftGuard(draft !== sent)
   const [confirmingResolve, setConfirmingResolve] = React.useState(false)
   const [pendingAction, setPendingAction] = React.useState<
     'resolve' | 'reject' | 'reopen' | 'lookup' | null
@@ -94,6 +98,7 @@ export function ObservationInboxRow({
         setError(result.error.message)
       } else {
         setConfirmingResolve(false)
+        setSent(draft)
         if (action === 'resolve') {
           const updated = result.data.executionsUpdated ?? affectedCount
           setResolvedMessage(`Updated ${updated} executions`)
@@ -130,10 +135,11 @@ export function ObservationInboxRow({
   return (
     <Card data-testid={`observation-row-${observation.id}`}>
       <CardContent className="flex flex-col gap-3">
+        {unsaved.prompt}
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <code className="text-fg break-all font-mono text-sm font-semibold">
+              <code className="text-fg font-mono text-sm font-semibold break-all">
                 {observation.rawModelIdentifier}
               </code>
               <Badge tone={statusTone}>{observation.resolutionStatus}</Badge>
@@ -212,7 +218,9 @@ export function ObservationInboxRow({
               const suggestionLogoKey =
                 resolveModelLogoKey({
                   model: suggestion.model.key,
-                  iconKey: suggestion.model.iconKey?.trim().startsWith('models/')
+                  iconKey: suggestion.model.iconKey
+                    ?.trim()
+                    .startsWith('models/')
                     ? suggestion.model.iconKey
                     : null,
                 }) ??
@@ -278,7 +286,7 @@ export function ObservationInboxRow({
                   maxLength={2000}
                   placeholder="Why this mapping or rejection applies"
                   disabled={pendingAction !== null}
-                  className="border-line bg-raised text-fg placeholder:text-fg-faint h-(--console-control) rounded-control border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
+                  className="border-line bg-raised text-fg placeholder:text-fg-faint rounded-control h-(--console-control) border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
                 />
               </label>
 
@@ -295,22 +303,22 @@ export function ObservationInboxRow({
                   type="button"
                   variant="outline"
                   size="sm"
+                  loading={pendingAction === 'reject'}
                   disabled={pendingAction !== null}
                   onClick={() => void runReconcile('reject')}
                 >
-                  {pendingAction === 'reject' ? 'Rejecting…' : 'Reject'}
+                  Reject
                 </Button>
                 {canLookupHf ? (
                   <Button
                     type="button"
                     variant="secondary"
                     size="sm"
+                    loading={pendingAction === 'lookup'}
                     disabled={pendingAction !== null}
                     onClick={() => void runHuggingFaceLookup()}
                   >
-                    {pendingAction === 'lookup'
-                      ? 'Looking up…'
-                      : 'Look up on Hugging Face'}
+                    Look up on Hugging Face
                   </Button>
                 ) : null}
               </div>
@@ -334,12 +342,11 @@ export function ObservationInboxRow({
                   <Button
                     type="button"
                     size="sm"
+                    loading={pendingAction === 'resolve'}
                     disabled={pendingAction !== null}
                     onClick={() => void runReconcile('resolve')}
                   >
-                    {pendingAction === 'resolve'
-                      ? 'Resolving…'
-                      : 'Confirm resolve'}
+                    Confirm resolve
                   </Button>
                   <Button
                     type="button"
@@ -422,10 +429,11 @@ export function ObservationInboxRow({
               type="button"
               variant="outline"
               size="xs"
+              loading={pendingAction === 'reopen'}
               disabled={pendingAction !== null}
               onClick={() => void runReconcile('reopen')}
             >
-              {pendingAction === 'reopen' ? 'Reopening…' : 'Reopen'}
+              Reopen
             </Button>
           </div>
         )}
@@ -484,10 +492,7 @@ export function ObservationInbox({
   }
 
   return (
-    <section
-      aria-label="Observation inbox"
-      className="flex flex-col gap-4"
-    >
+    <section aria-label="Observation inbox" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           role="group"
@@ -517,7 +522,7 @@ export function ObservationInbox({
             aria-label="Filter by harness"
             value={activeHarness}
             onChange={(event) => navigate(activeStatus, event.target.value)}
-            className="border-line bg-raised text-fg h-(--console-control-sm) rounded-control border px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
+            className="border-line bg-raised text-fg rounded-control h-(--console-control-sm) border px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
           >
             <option value="">All harnesses</option>
             {harnesses.map((harness) => (
@@ -533,7 +538,10 @@ export function ObservationInbox({
         <Card>
           <CardContent className="text-fg-muted py-8 text-center text-sm">
             No {activeStatus} observations
-            {activeHarness ? ` for ${harnessByKey.get(activeHarness)?.name ?? activeHarness}` : ''}.
+            {activeHarness
+              ? ` for ${harnessByKey.get(activeHarness)?.name ?? activeHarness}`
+              : ''}
+            .
           </CardContent>
         </Card>
       ) : (

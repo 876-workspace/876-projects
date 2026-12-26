@@ -73,6 +73,20 @@ export function createIssuesRouter(
     bulkIssueTeamAuthorization(),
     controller.bulkUpdate
   )
+  for (const [path, handler] of [
+    ['/counts', controller.counts],
+    ['/view-fields', controller.viewFields],
+  ] as const)
+    router.get(
+      path,
+      requireInternalKeyOrSession({
+        operatorRead: true,
+        module: 'issues',
+        permission: 'issues.view',
+      }),
+      teamAuthorization,
+      handler
+    )
   router.get(
     '/neighbours',
     requireInternalKeyOrSession({

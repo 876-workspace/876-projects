@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { environmentScriptSource } from './environment-script'
+import { readPerfPreference, setPerfPreference } from './perf-preference'
 
 function runAt(
   width: number,
@@ -47,24 +48,38 @@ describe('environment script', () => {
     expect(runAt(800).dataset.size).toBe('medium')
   })
 
-  it('turns on the lite tier from the Reduce visual effects cookie', () => {
+  it('ignores and clears a stale lite tier cookie', () => {
     expect(runAt(390, { cookie: '876_perf=lite; path=/' }).dataset.perf).toBe(
-      'lite'
+      'full'
     )
+    expect(document.cookie).not.toContain('876_perf=')
   })
 
-  it('keeps the full tier when Reduce visual effects is Off', () => {
+  it('keeps the tier full when the preference setter is called', () => {
+    runAt(390)
+    setPerfPreference('on')
+    expect(document.documentElement.dataset.perf).toBe('full')
+    expect(readPerfPreference()).toBe('off')
+    expect(document.cookie).not.toContain('876_perf=')
+  })
+
+  it('uses the full tier even on a low-memory device with Save-Data', () => {
     Object.defineProperty(navigator, 'deviceMemory', {
       value: 2,
       configurable: true,
     })
+    Object.defineProperty(navigator, 'connection', {
+      value: { saveData: true },
+      configurable: true,
+    })
     try {
-      expect(runAt(390).dataset.perf).toBe('lite')
+      expect(runAt(390).dataset.perf).toBe('full')
       expect(runAt(390, { cookie: '876_perf=full; path=/' }).dataset.perf).toBe(
         'full'
       )
     } finally {
       Reflect.deleteProperty(navigator, 'deviceMemory')
+      Reflect.deleteProperty(navigator, 'connection')
     }
   })
 })

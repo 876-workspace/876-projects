@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import EditInitiativePage from '@/app/(app)/initiatives/[initiativeId]/edit/page'
@@ -107,19 +108,26 @@ describe('dedicated initiative edit route', () => {
   })
 
   it('shows the requested fields, current projects, and scoped searchable attach options', async () => {
+    const user = userEvent.setup()
     render(await edit())
     expect(screen.getByLabelText('Name')).toHaveValue('Reliability')
     expect(screen.getByLabelText('Owner')).toHaveValue('user_1')
     expect(screen.getByLabelText('Status')).toHaveValue('active')
     expect(screen.getByLabelText('Priority')).toHaveValue('high')
     expect(screen.getByLabelText('Target date')).toHaveValue('2026-06-30')
-    expect(screen.getByRole('link', { name: 'Core API' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('link', { name: /^Core API/ })
+    ).toHaveAttribute('href', '/projects/proj_1')
+    await user.click(screen.getByRole('button', { name: 'Attach a Project' }))
+    await user.click(
+      await screen.findByRole('combobox', { name: 'Attach a Project' })
+    )
+    expect(
+      await screen.findByRole('option', { name: 'Web (WEB)' })
+    ).toBeInTheDocument()
     expect(
       screen.queryByRole('option', { name: 'Core API (CORE)' })
     ).not.toBeInTheDocument()
-    expect(
-      screen.getByRole('option', { name: 'Web (WEB)' })
-    ).toBeInTheDocument()
     expect(screen.getByLabelText('Find a Project to attach')).toHaveValue(
       'core'
     )

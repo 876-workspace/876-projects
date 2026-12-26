@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798209835,
+  "project": "PROJ",
+  "planId": "wpg_01a2ada87efc77bf9ee245ef34ab5869",
+  "runId": "imprun_01a2ada8849973ef980dda00a46cf726",
+  "issueId": "iss_01a2ada5e440762da066cf48903232fa",
+  "issue": "PROJ-1384",
+  "goal": "agent-and-fleet-defect-repairs",
+  "goalId": "ms_01a29dd74a6d757484ebc5511707214a",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2ada87efc77bf9ee245ef34ab5869",
+      "action": "created",
+      "base": {
+        "title": "Goal keys in a plan import",
+        "body": "## Summary\n\nA plan import given a Goal key that matches nothing creates a Goal and uses the key as its name. The live view then shows that key as the heading for the work.\n\n## Approach\n\nThe Projects API refuses a key that matches no Goal in the Project, before it writes anything. A plain-language name with no match still creates the Goal.\n\n| Phase | Name | Brief |\n| --- | --- | --- |\n| Phase 1 | Unmatched Goal key in a plan import | `briefs/01-unmatched-goal-key.md` |\n\n## Verification\n\nThe import tests cover the key, the name and the dry run.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a29dd74a6d757484ebc5511707214a",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2ada5e440762da066cf48903232fa",
+      "action": "updated"
+    },
+    "briefs/01-unmatched-goal-key.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2ada88a9b75069727ed13295d4bd4",
+      "action": "created",
+      "base": {
+        "title": "Unmatched Goal key in a plan import",
+        "objective": "A plan import never creates a Goal whose name is a key.",
+        "body": "## Objective\n\nA plan import never creates a Goal whose name is a key.\n\n## Current code\n\n- `sdk/src/planning-folder.ts`, `planImportGoal`: `--goal` or the manifest's `goal` becomes `{ key: GOAL_KEY_RE.test(input) ? input : null, name: input }`, so a key is also stored as the name.\n- `apps/api/src/modules/delivery/delivery.plan-import.ts`, after \"Resolve links before validation\": Goals are matched by ID, key, then name. With no match, `newGoalName = (goalSpec.name ?? goalSpec.key)!.trim().slice(0, 100)`, and step 5 creates that Goal.\n- `cli/src/plans.ts`, about line 505: passes `goalCandidate?.name ?? goalCandidate?.key` to the writing check, which accepts a key.\n\n## Requirements\n\n| Value given | A Goal matches | Result |\n| --- | --- | --- |\n| ID, key or name | Yes | That Goal is used, as today |\n| Key only, or a name that has a key's form (`GOAL_KEY_RE`) | No | `projects/goal-not-found`. Nothing is written |\n| Goal ID (`ms_…`) | No | `projects/goal-not-found`. Nothing is written |\n| Plain-language name, with or without a key | No | The Goal is created with that name, as today |\n\n- [ ] The check runs in the API before the first write of any kind, and the dry run gives the same error.\n- [ ] The rule lives once, beside `planImportGoal` in the SDK. Don't copy the pattern.\n- [ ] The error says which value was not found, names up to three of the Project's closest Goals as key and name, and says how to create one: pass a plain-language name. Use the error's existing details field; add no new error code. Name only Goals of this Project.\n- [ ] `eight76 plans import` prints that message and exits 1. The plan import in the MCP server returns it too.\n- [ ] A folder whose manifest has a `goal` key and a `goalId` still imports when the Goal was renamed or its key changed: match `goalId` as well if the parser has it. If it does not, say so in the report and leave it.\n\n## Tests\n\nSee each fail first.\n\n- API: one case for each row of the table, plus the dry run. In the refused cases, assert that no Goal, Issue, Plan or Run is created.\n- An existing case near line 3024 of `delivery.plan-import.test.ts` passes `goal: 'override-goal'`. If it expects a new Goal, give it a plain-language name; keep what it checks.\n- Command line: the refused import prints the value and the closest Goals, and exits 1.\n\n## Constraints\n\n- Follow `AGENTS.md`. Change nothing else.\n- Port 5432 on this machine is a live database. Never connect to it, and don't run an import against the live API.\n- Don't commit, push, switch branches or start other agents.\n\n## Verification\n\n- The test files you changed, and `sdk` tests for `planning-folder`\n- Type checks of `sdk`, `cli` and `apps/api` (`NODE_OPTIONS=--max-old-space-size=8192` for the API). Run independent checks at the same time.\n\n## Deliverables\n\nThe uncommitted change and the report: cause, fix, changed files and a row per check with the result you saw.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    }
+  }
+}

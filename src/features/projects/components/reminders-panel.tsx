@@ -12,11 +12,12 @@ import {
 } from '@/features/projects/reminder-timing'
 import { remindersClient } from '@/lib/client/reminders'
 import type { ReminderTarget } from '@/types/events'
+import { useDraftGuard } from '@/design-system/adaptive/form/use-draft-guard'
 import { Callout } from '@/design-system/data/callout'
 import { Label } from '@/design-system/forms/label'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 
 const UNIT_MINUTES = { minutes: 1, hours: 60, days: 1_440 } as const
 type Unit = keyof typeof UNIT_MINUTES
@@ -51,6 +52,9 @@ export function RemindersPanel({
     null
   )
 
+  const [added, setAdded] = useState('2|hours')
+  const unsaved = useDraftGuard(`${amount}|${unit}` !== added)
+
   async function addReminder() {
     if (pending) return
 
@@ -74,6 +78,7 @@ export function RemindersPanel({
       setError(result.error)
       return
     }
+    setAdded(`${amount}|${unit}`)
     router.refresh()
   }
 
@@ -92,6 +97,7 @@ export function RemindersPanel({
 
   return (
     <div className="space-y-3">
+      {unsaved.prompt}
       {error ? (
         <Callout
           tone="negative"
@@ -181,14 +187,14 @@ export function RemindersPanel({
                 </NativeSelect>
               </div>
             </div>
-            <Button
+            <ActionButton
               type="button"
               onClick={() => void addReminder()}
-              disabled={pending}
+              busy={pending}
               className="w-full"
             >
               Add reminder
-            </Button>
+            </ActionButton>
           </div>
         </details>
       ) : null}

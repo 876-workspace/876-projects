@@ -8,10 +8,15 @@ import {
   type IssueAutoClosePreview,
   type IssueAutoCloseSettings,
 } from '@876/projects/contracts'
-import { Button } from '@/design-system/primitives/button'
+import { useDraftGuard } from '@/design-system/adaptive/form/use-draft-guard'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { request } from '@/lib/client/request'
+import { Spinner } from '@/components/ui/components/spinner'
+
+const fingerprint = (days: string, eligible: string[], destination: string) =>
+  JSON.stringify([days, [...eligible].sort(), destination])
 
 export function TeamIssueAutoClose({ teamId }: { teamId: string }) {
   const route = `/api/teams/${encodeURIComponent(teamId)}/issue-auto-close`
@@ -24,6 +29,10 @@ export function TeamIssueAutoClose({ teamId }: { teamId: string }) {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const busy = useRef(false)
+  const [baseline, setBaseline] = useState(() => fingerprint('90', [], ''))
+  const unsaved = useDraftGuard(
+    fingerprint(days, eligible, destination) !== baseline
+  )
   const input = issueAutoCloseInputSchema.safeParse({
     days: Number(days),
     eligibleStateIds: eligible,
@@ -39,20 +48,20 @@ export function TeamIssueAutoClose({ teamId }: { teamId: string }) {
           return setError(error?.message ?? 'Could not load automatic closure.')
         setSettings(data)
         if (data.policy) {
-          setDays(String(data.policy.days))
-          setEligible(
-            data.policy.eligibleStateIds.filter((id) =>
-              data.states.some((state) => state.id === id && !state.closed)
-            )
+          const savedDays = String(data.policy.days)
+          const savedEligible = data.policy.eligibleStateIds.filter((id) =>
+            data.states.some((state) => state.id === id && !state.closed)
           )
-          setDestination(
-            data.states.some(
-              (state) =>
-                state.id === data.policy?.destinationStateId && state.closed
-            )
-              ? data.policy.destinationStateId
-              : ''
+          const savedDestination = data.states.some(
+            (state) =>
+              state.id === data.policy?.destinationStateId && state.closed
           )
+            ? data.policy.destinationStateId
+            : ''
+          setDays(savedDays)
+          setEligible(savedEligible)
+          setDestination(savedDestination)
+          setBaseline(fingerprint(savedDays, savedEligible, savedDestination))
         }
       })
       .catch(() => {
@@ -106,6 +115,7 @@ export function TeamIssueAutoClose({ teamId }: { teamId: string }) {
         setError(result.error?.message ?? 'Could not save automatic closure.')
       else {
         setSettings({ ...settings, ...result.data })
+        setBaseline(fingerprint(days, eligible, destination))
         setMessage(
           policy
             ? 'Automatic closure policy saved.'
@@ -123,6 +133,7 @@ export function TeamIssueAutoClose({ teamId }: { teamId: string }) {
 
   return (
     <section aria-label="Stale Issue closure" className="max-w-2xl space-y-3">
+      {unsaved.prompt}
       <h2 className="text-heading font-semibold">Stale Issue closure</h2>
       <p className="text-small text-fg-muted">
         Close eligible inactive Issues without deleting them. Protects open
@@ -196,34 +207,35 @@ export function TeamIssueAutoClose({ teamId }: { teamId: string }) {
             </NativeSelect>
           </label>
           <div className="flex flex-wrap gap-2">
-            <Button
+            <ActionButton
               type="button"
               variant="outline"
-              disabled={working || !input.success}
+              busy={working}
+              disabled={!input.success}
               onClick={review}
             >
               Preview stale Issues
-            </Button>
+            </ActionButton>
             {preview && input.success ? (
-              <Button
+              <ActionButton
                 type="button"
-                disabled={working}
+                busy={working}
                 onClick={() => save(input.data)}
               >
                 {settings.policy
                   ? 'Save closure policy'
                   : 'Enable automatic closure'}
-              </Button>
+              </ActionButton>
             ) : null}
             {settings.policy ? (
-              <Button
+              <ActionButton
                 type="button"
                 variant="ghost"
-                disabled={working}
+                busy={working}
                 onClick={() => save(null)}
               >
                 Turn off
-              </Button>
+              </ActionButton>
             ) : null}
           </div>
           {preview ? (
@@ -243,7 +255,9 @@ export function TeamIssueAutoClose({ teamId }: { teamId: string }) {
           ) : null}
         </>
       ) : !error ? (
-        <p role="status">Loading automatic closure…</p>
+        <p>
+          <Spinner aria-label="Loading automatic closure" />
+        </p>
       ) : null}
     </section>
   )

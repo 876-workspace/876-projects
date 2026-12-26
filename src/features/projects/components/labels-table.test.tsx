@@ -3,7 +3,9 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh: vi.fn() }),
+  useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
+  usePathname: () => '/settings/labels',
+  useSearchParams: () => new URLSearchParams(),
 }))
 
 import { ProjectsLabelsTable } from './labels-table.js'
@@ -22,75 +24,29 @@ function label(overrides: Partial<Label> = {}): Label {
   }
 }
 
-describe('ProjectsLabelsTable', () => {
-  it('lists group children under their group in desktop and phone views', () => {
-    const { container } = render(
-      <ProjectsLabelsTable
-        labels={[
-          label({ id: 'g', name: 'Size', isGroup: true }),
-          label({
-            id: 'c',
-            name: 'small',
-            parentId: 'g',
-            description: 'Under 1d',
-          }),
-        ]}
-      />
-    )
-    const table = screen.getByRole('table')
-    expect(within(table).getByText('small')).toBeInTheDocument()
-    expect(within(table).getByText(/group, 1 labels/)).toBeInTheDocument()
+const LABELS = [
+  label({ id: 'c', name: 'small', parentId: 'g', description: 'Under 1d' }),
+  label({ id: 'g', name: 'Size', isGroup: true }),
+]
 
-    const phoneRows = container.querySelectorAll(
-      '[data-slot="data-table-rows"] li.ds-mrow'
-    )
-    expect(phoneRows).toHaveLength(2)
-    expect(phoneRows[0]!.querySelector('.ds-mrow-lead')).toHaveTextContent(
-      'Size'
-    )
-    expect(phoneRows[1]!.querySelector('.ds-mrow-lead')).toHaveTextContent(
-      'small'
-    )
-    expect(phoneRows[1]!.querySelector('.ds-mrow-meta')).toHaveTextContent(
-      '#6b7280'
-    )
-    expect(phoneRows[1]!.querySelector('.ds-mrow-meta')).toHaveTextContent(
-      'Under 1d'
-    )
+describe('ProjectsLabelsTable', () => {
+  it('lists a group before its children, whatever order they arrive in', () => {
+    render(<ProjectsLabelsTable labels={LABELS} />)
+
+    const rows = within(screen.getByRole('table')).getAllByRole('row')
+    expect(rows[1]).toHaveTextContent('Size')
+    expect(rows[1]).toHaveTextContent('Group, 1 label')
+    expect(rows[2]).toHaveTextContent('small')
   })
 
-  it('keeps the group selector usable in phone trailing cells and hides group-row dashes on phone', () => {
-    const { container } = render(
-      <ProjectsLabelsTable
-        canEdit
-        labels={[
-          label({ id: 'g', name: 'Size', isGroup: true }),
-          label({
-            id: 'c',
-            name: 'small',
-            parentId: 'g',
-            description: 'Under 1d',
-          }),
-        ]}
-      />
-    )
+  it('offers the group selector for a label and none for a group', () => {
+    render(<ProjectsLabelsTable canEdit labels={LABELS} />)
 
-    const phoneRows = container.querySelectorAll(
-      '[data-slot="data-table-rows"] li.ds-mrow'
-    )
-    expect(phoneRows).toHaveLength(2)
-
-    const groupTrailing = phoneRows[0]!.querySelector(
-      '.ds-mrow-trailing'
-    ) as HTMLElement
-    expect(within(groupTrailing).queryByRole('combobox')).toBeNull()
-    expect(groupTrailing.querySelector('span')).toHaveClass('max-md:hidden')
-
-    const childTrailing = phoneRows[1]!.querySelector(
-      '.ds-mrow-trailing'
-    ) as HTMLElement
     expect(
-      within(childTrailing).getByRole('combobox', { name: 'Group for small' })
+      screen.getByRole('combobox', { name: 'Group for small' })
     ).toHaveValue('g')
+    expect(
+      screen.queryByRole('combobox', { name: 'Group for Size' })
+    ).toBeNull()
   })
 })

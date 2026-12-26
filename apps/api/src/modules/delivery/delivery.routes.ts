@@ -6,6 +6,8 @@ import {
   requireInternalKey,
   requireOperatorReadOrInternal,
 } from '../../http/internal-auth.js'
+import { routeResourceList } from '../list-views/resource-list.js'
+import { planList } from '../plans/plan-view.js'
 import {
   attachOrganizationProjectScope,
   requireProjectAccessByMethod,
@@ -29,6 +31,10 @@ import {
   guardStep,
   guardVerification,
 } from './delivery.access.js'
+import { decisionList } from './decision-view.js'
+import { executionReportList } from './execution-report-view.js'
+import { runList } from './run-view.js'
+import { verificationList } from './verification-view.js'
 import * as controller from './delivery.controller.js'
 import * as accounts from './delivery.accounts-controller.js'
 import * as planCatalog from './delivery.plan-catalog-controller.js'
@@ -269,14 +275,34 @@ export function createDeliveryRouter(): Router {
     [requireInternalKey, requireModules('projects')],
     controller.getModuleState
   )
-  router.get(
+  // Before the records below, whose IDs would match `counts` too.
+  const listGuards = [
+    requireInternalKey,
+    requireModules('delivery'),
+    attachOrganizationProjectScope(),
+  ]
+  routeResourceList(
+    router,
     '/delivery/reports',
-    [
-      requireInternalKey,
-      requireModules('delivery'),
-      attachOrganizationProjectScope(),
-    ],
+    listGuards,
+    executionReportList,
     controller.listExecutionReports
+  )
+  router.get('/delivery/runs/neighbours', listGuards, runList.neighbours)
+  routeResourceList(
+    router,
+    '/delivery/runs',
+    listGuards,
+    runList,
+    controller.listOrganizationRuns
+  )
+  routeResourceList(router, '/delivery/plans', listGuards, planList)
+  routeResourceList(router, '/delivery/decisions', listGuards, decisionList)
+  routeResourceList(
+    router,
+    '/delivery/verifications',
+    listGuards,
+    verificationList
   )
   router.get(
     '/delivery/reports/:reportId',
@@ -394,6 +420,11 @@ export function createDeliveryRouter(): Router {
     '/delivery/runs/:runId',
     [requireInternalKey, requireModules('delivery'), guardRun],
     controller.updateRun
+  )
+  router.post(
+    '/delivery/runs/close-finished',
+    [requireInternalKey, requireModules('delivery')],
+    controller.closeFinishedRuns
   )
   router.post(
     '/delivery/runs/:runId/complete',

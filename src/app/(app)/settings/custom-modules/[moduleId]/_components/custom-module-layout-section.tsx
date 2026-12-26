@@ -18,6 +18,7 @@ import {
 import { FormRow } from '@/design-system/forms/form-row'
 import { Input } from '@/design-system/forms/input'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export function CustomModuleLayoutSection({
   moduleKey,
@@ -30,6 +31,7 @@ export function CustomModuleLayoutSection({
   layout: Layout | null
   availableFields: { fieldKey: string; label: string }[]
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [name, setName] = useState(layout?.name ?? `${pluralName} layout`)
   const [pending, setPending] = useState(false)
@@ -105,11 +107,17 @@ export function CustomModuleLayoutSection({
       return
     }
     setSaved(true)
+    unsaved.markClean()
     router.refresh()
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex max-w-4xl flex-col gap-5">
+    <form
+      {...unsaved.formProps}
+      onSubmit={onSubmit}
+      className="flex max-w-4xl flex-col gap-5"
+    >
+      {unsaved.prompt}
       {error ? (
         <Callout tone="negative" role="alert" label="Layout not saved">
           {error.message}
@@ -143,8 +151,8 @@ export function CustomModuleLayoutSection({
         availableFields={availableFields}
       />
       <div>
-        <Button type="submit" disabled={pending}>
-          {pending ? 'Saving…' : 'Save layout'}
+        <Button type="submit" loading={pending}>
+          Save layout
         </Button>
       </div>
     </form>

@@ -19,7 +19,7 @@ export type PhoneRowDefinition<Row> = {
    * The record's page. Rows without a page of their own leave it out, and a
    * tap opens the row's action sheet instead.
    */
-  href?: (row: Row) => string
+  href?: (row: Row) => string | undefined
   /** Accessible name of the row's link, such as "View invoice INV-000091". */
   label?: (row: Row) => string
   primary: (row: Row) => ReactNode

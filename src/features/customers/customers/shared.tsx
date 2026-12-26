@@ -5,15 +5,6 @@ import type {
   EngagementDto,
 } from '@876/projects/customers'
 import {
-  agreementsRegisterHref,
-  documentRegisterHref,
-  approvalsCentreHref,
-  customersOrgHref,
-  engagementsListHref,
-  renewalsHref,
-  requestsInboxHref,
-} from '../data/hrefs.js'
-import {
   BILLING_BASES,
   ENGAGEMENT_PROJECT_ROLES,
   ENGAGEMENT_TYPES,
@@ -31,6 +22,8 @@ import {
   formatEngagementType,
   requestDispositionBadgeClass,
 } from './constants.js'
+import { RecordFormSelect } from '@/features/pickers/record-select'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export type FormAction = (formData: FormData) => Promise<void>
 
@@ -45,97 +38,6 @@ export const DESTRUCTIVE_BUTTON_CLASS =
 
 export const INPUT_CLASS =
   'rounded border bg-background px-2.5 py-1.5 text-sm text-foreground'
-
-export function CustomersSubnav({
-  active,
-}: {
-  active:
-    | 'customers'
-    | 'engagements'
-    | 'requests'
-    | 'approvals'
-    | 'agreements'
-    | 'documents'
-    | 'renewals'
-}): ReactNode {
-  return (
-    <nav
-      aria-label="Customers navigation"
-      data-testid="customers-subnav"
-      className="flex flex-wrap items-center gap-2 border-b pb-3 text-sm"
-    >
-      <a
-        href={customersOrgHref()}
-        className={
-          active === 'customers'
-            ? 'bg-muted text-foreground rounded px-3 py-1.5 font-medium'
-            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground rounded px-3 py-1.5'
-        }
-      >
-        Customers
-      </a>
-      <a
-        href={engagementsListHref()}
-        className={
-          active === 'engagements'
-            ? 'bg-muted text-foreground rounded px-3 py-1.5 font-medium'
-            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground rounded px-3 py-1.5'
-        }
-      >
-        Engagements
-      </a>
-      <a
-        href={requestsInboxHref()}
-        className={
-          active === 'requests'
-            ? 'bg-muted text-foreground rounded px-3 py-1.5 font-medium'
-            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground rounded px-3 py-1.5'
-        }
-      >
-        Requests
-      </a>
-      <a
-        href={approvalsCentreHref()}
-        className={
-          active === 'approvals'
-            ? 'bg-muted text-foreground rounded px-3 py-1.5 font-medium'
-            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground rounded px-3 py-1.5'
-        }
-      >
-        Approvals
-      </a>
-      <a
-        href={agreementsRegisterHref()}
-        aria-current={active === 'agreements' ? 'page' : undefined}
-        className={
-          active === 'agreements'
-            ? 'bg-muted text-foreground rounded px-3 py-1.5 font-medium'
-            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground rounded px-3 py-1.5'
-        }
-      >
-        Agreements
-      </a>
-      <a
-        href={documentRegisterHref()}
-        aria-current={active === 'documents' ? 'page' : undefined}
-        className="text-muted-foreground hover:bg-muted/60 hover:text-foreground rounded px-3 py-1.5"
-      >
-        Documents
-      </a>
-      <a
-        href={renewalsHref()}
-        aria-current={active === 'renewals' ? 'page' : undefined}
-        className={
-          active === 'renewals'
-            ? 'bg-muted text-foreground rounded px-3 py-1.5 font-medium'
-            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground rounded px-3 py-1.5'
-        }
-      >
-        Renewals
-      </a>
-    </nav>
-  )
-}
 
 export function EngagementStatusBadge({
   status,
@@ -239,12 +141,15 @@ export function ProjectSelectField({
   required,
   emptyOptionLabel = 'None',
   defaultValue = '',
+  excluded,
 }: {
   projects: readonly CustomerProjectSummary[]
   name: string
   required?: boolean
   emptyOptionLabel?: string
   defaultValue?: string
+  /** Records already linked, which a search must not offer. */
+  excluded?: readonly string[]
 }): ReactNode {
   if (projects.length === 0) {
     return (
@@ -260,21 +165,20 @@ export function ProjectSelectField({
   }
 
   return (
-    <select
+    <RecordFormSelect
+      kind="project"
       name={name}
       required={required}
       defaultValue={defaultValue}
-      className={INPUT_CLASS}
-    >
-      <option value="">
-        {required ? 'Select project…' : emptyOptionLabel}
-      </option>
-      {projects.map((project) => (
-        <option key={project.id} value={project.id}>
-          {project.key} — {project.name}
-        </option>
-      ))}
-    </select>
+      excluded={excluded}
+      aria-label="Project"
+      placeholder={required ? 'Select project…' : emptyOptionLabel}
+      clearLabel={required ? undefined : emptyOptionLabel}
+      options={projects.map((project) => ({
+        value: project.id,
+        name: `${project.key} — ${project.name}`,
+      }))}
+    />
   )
 }
 
@@ -284,12 +188,15 @@ export function CustomerSelectField({
   required,
   emptyOptionLabel = 'All customers',
   defaultValue = '',
+  excluded,
 }: {
   customers: readonly CustomerSummaryDto[]
   name: string
   required?: boolean
   emptyOptionLabel?: string
   defaultValue?: string
+  /** Records already linked, which a search must not offer. */
+  excluded?: readonly string[]
 }): ReactNode {
   if (customers.length === 0) {
     return (
@@ -305,22 +212,22 @@ export function CustomerSelectField({
   }
 
   return (
-    <select
+    <RecordFormSelect
+      kind="customer"
       name={name}
       required={required}
       defaultValue={defaultValue}
-      className={INPUT_CLASS}
-    >
-      <option value="">
-        {required ? 'Select customer…' : emptyOptionLabel}
-      </option>
-      {customers.map((customer) => (
-        <option key={customer.id} value={customer.id}>
-          {customer.name}
-          {customer.organizationName ? ` (${customer.organizationName})` : ''}
-        </option>
-      ))}
-    </select>
+      excluded={excluded}
+      aria-label="Customer"
+      placeholder={required ? 'Select customer…' : emptyOptionLabel}
+      clearLabel={required ? undefined : emptyOptionLabel}
+      options={customers.map((customer) => ({
+        value: customer.id,
+        name: customer.organizationName
+          ? `${customer.name} (${customer.organizationName})`
+          : customer.name,
+      }))}
+    />
   )
 }
 
@@ -387,7 +294,7 @@ export function CreateEngagementForm({
   testId?: string
 }): ReactNode {
   return (
-    <form
+    <GuardedForm
       action={action}
       data-testid={testId}
       className="space-y-3 rounded border p-4"
@@ -544,6 +451,6 @@ export function CreateEngagementForm({
       <button type="submit" className={PRIMARY_BUTTON_CLASS}>
         Create engagement
       </button>
-    </form>
+    </GuardedForm>
   )
 }

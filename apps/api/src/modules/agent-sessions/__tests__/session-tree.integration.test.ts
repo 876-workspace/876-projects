@@ -83,13 +83,16 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(read.error).toBeNull()
       return read.data!.sessions
     }
+    /** A whole-Run read as a list shows it: without Run steps. */
+    const asListed = (session: AgentSession) =>
+      service.withoutRunSteps([session])[0]!
 
     it('lists each root as the whole-Run read shows it', async () => {
       const sessions = await listed(small, { state: 'all', limit: 200 })
       expect(sessions.length).toBeGreaterThan(8)
       for (const session of sessions)
-        expect(canonical(session)).toEqual(
-          await wholeRunRead(small, session.id)
+        expect(canonical(session)).toStrictEqual(
+          asListed(await wholeRunRead(small, session.id))
         )
       // The comparison means something only if the fixture shows this work.
       const all = flatten(sessions)
@@ -116,7 +119,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(workers).toHaveLength(parent.children!.length)
       expect(
         workers.map(canonical).toSorted((a, b) => a.id.localeCompare(b.id))
-      ).toEqual(parent.children)
+      ).toEqual(parent.children!.map(asListed))
     })
 
     const sessionIds = async ({ tenantId }: SessionTreeFixture) =>
@@ -182,10 +185,11 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           status.queries,
         ])
       }
-      // Two of each are the lookup of the tenant and its delivery module.
+      // Two of each are the lookup of the tenant and its delivery module. A read
+      // that answers with the session also reads the model catalog, in two.
       expect(counts).toEqual([
-        [6, 6, 8, 3],
-        [6, 6, 8, 3],
+        [8, 6, 10, 3],
+        [8, 6, 10, 3],
       ])
     })
 
@@ -199,6 +203,8 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           continue
         }
         const session = read.session!
+        // A status does not look its model up in the catalog.
+        const { catalogModel: _catalogModel, ...identity } = session.identity
         const { object, revision, quotaWait, ...shared } = status.data!
         expect(object).toBe('agent_session_status')
         expect(revision).toMatch(/^[\w-]{22}$/)
@@ -210,7 +216,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           projectId: session.projectId,
           briefId: session.briefId,
           nativeRef: session.nativeRef,
-          identity: session.identity,
+          identity,
           state: session.state,
           executionStatus: session.executionStatus,
           processStatus: session.processStatus,
@@ -279,7 +285,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(ended.every((session) => session.state === 'ended')).toBe(true)
     })
 
-    it('reads a list with six statements whatever the Run holds', async () => {
+    it('reads a list with eight statements whatever the Run holds', async () => {
       const reads = [small, large].flatMap((fixture) =>
         [
           { limit: 50 },
@@ -291,7 +297,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       for (const read of reads) {
         const { result, queries, milliseconds } = await measured(read)
         expect(result.data?.sessions.length).toBeGreaterThan(0)
-        expect(queries).toBeLessThanOrEqual(6)
+        expect(queries).toBeLessThanOrEqual(8)
         expect(milliseconds).toBeLessThan(3_000)
       }
     })
@@ -322,11 +328,12 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           expect(milliseconds).toBeLessThan(3_000)
           ;(counts[name] ??= []).push(queries)
         }
-      // Two for the tenant, three to read the session back and the COMMIT; the
-      // rest are the locks and writes of the start itself.
+      // Two for the tenant, three to read the session back and the COMMIT; a
+      // session that names a model reads the catalog in two more. The rest are
+      // the locks and writes of the start itself.
       expect(counts).toEqual({
-        again: [13, 13],
-        worker: [23, 23],
+        again: [15, 15],
+        worker: [25, 25],
         root: [20, 20],
       })
     })

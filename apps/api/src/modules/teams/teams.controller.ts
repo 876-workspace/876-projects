@@ -54,33 +54,59 @@ function hasAccessModeRollout(
   )
 }
 
+/** Who is asking about Teams, or why they may not. */
+export async function loadTeamContext({
+  organizationId,
+  sessionUserId,
+  actorMembershipId,
+  requireTeamsSchema,
+}: {
+  organizationId: string
+  /** The verified person, who always wins over an attested membership. */
+  sessionUserId: string | undefined
+  /** A service caller's explicit attestation of a Core membership. */
+  actorMembershipId: string | undefined
+  requireTeamsSchema: boolean
+}): Promise<
+  | { context: TeamContext; error: null }
+  | {
+      context: null
+      error:
+        | 'projects/not-found'
+        | 'projects/tenant-not-found'
+        | 'projects/forbidden'
+    }
+> {
+  const flags = await resolveTeamFlags(organizationId)
+  if (requireTeamsSchema && !flags.has('projects_teams_schema'))
+    return { context: null, error: 'projects/not-found' }
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant) return { context: null, error: 'projects/tenant-not-found' }
+  const people = await loadCoreTeamPeople(organizationId)
+  const matches = sessionUserId
+    ? people.filter((p) => p.userId === sessionUserId)
+    : people.filter((p) => p.membershipId === actorMembershipId)
+  if (matches.length !== 1 || !matches[0].projectsAccess)
+    return { context: null, error: 'projects/forbidden' }
+  const principal = teamPrincipal(tenant.id, matches[0])
+  return {
+    context: { principal, people, organizationId, flags },
+    error: null,
+  }
+}
+
 /** Runs only after verified session or service authentication; body identities confer no authority. */
 function resolveContext(requireTeamsSchema: boolean): RequestHandler {
   return async (req, res, next) => {
     try {
-      const organizationId = req.params.organizationId as string
-      const flags = await resolveTeamFlags(organizationId)
-      if (requireTeamsSchema && !flags.has('projects_teams_schema'))
-        return sendProjectsError(res, 'projects/not-found')
-      const tenant = await tenants.resolveTenant(organizationId)
-      if (!tenant) return sendProjectsError(res, 'projects/tenant-not-found')
-      const people = await loadCoreTeamPeople(organizationId)
-      const session = getSessionPrincipal(res)
-      // Service callers explicitly attest a Core membership. Sessions always win over headers.
-      const matches = session
-        ? people.filter((p) => p.userId === session.userId)
-        : people.filter(
-            (p) => p.membershipId === req.header('x-actor-membership-id')
-          )
-      if (matches.length !== 1 || !matches[0].projectsAccess)
-        return sendProjectsError(res, 'projects/forbidden')
-      const principal = teamPrincipal(tenant.id, matches[0])
-      res.locals.teamContext = {
-        principal,
-        people,
-        organizationId,
-        flags,
-      } satisfies TeamContext
+      const loaded = await loadTeamContext({
+        organizationId: req.params.organizationId as string,
+        sessionUserId: getSessionPrincipal(res)?.userId,
+        actorMembershipId: req.header('x-actor-membership-id'),
+        requireTeamsSchema,
+      })
+      if (loaded.error) return sendProjectsError(res, loaded.error)
+      res.locals.teamContext = loaded.context
       next()
     } catch (error) {
       if (error instanceof SessionIdentityUnavailable)
@@ -155,10 +181,13 @@ export const listManageable = teamEndpoint(async (req, res) => {
   }
   return sendProjectsList(res, rows.map(serializeTeam), req.baseUrl)
 })
-export const peopleProjection = teamEndpoint(async (req, res) => {
+/**
+ * Each person's Projects access, Teams and project collaborations, limited to
+ * what the caller may see. It needs `resolvePeopleContext`, and a caller who
+ * holds `members.view`.
+ */
+export async function projectsPeople(req: Request, res: Response) {
   const { principal, people } = teamContext(res)
-  if (!principal.permissions.includes('members.view'))
-    return sendProjectsError(res, 'projects/forbidden')
   const readableTeams =
     principal.permissions.includes('members.view') &&
     teamContext(res).flags.has('projects_teams_schema')
@@ -297,6 +326,13 @@ export const peopleProjection = teamEndpoint(async (req, res) => {
     teams: teamsByMembership.get(person.membershipId) ?? [],
     projects: projectsByMembership.get(person.membershipId) ?? [],
   }))
+  return data
+}
+export const peopleProjection = teamEndpoint(async (req, res) => {
+  const { principal } = teamContext(res)
+  if (!principal.permissions.includes('members.view'))
+    return sendProjectsError(res, 'projects/forbidden')
+  const data = await projectsPeople(req, res)
   return res.json({
     data: {
       object: 'list',

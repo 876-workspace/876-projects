@@ -47,6 +47,57 @@ describe('projects_write', () => {
     expect(first).toMatch(/^issue\.update: \S+ updated$/)
   })
 
+  it('answers a status change in one line and returns the full record only with view detail', async () => {
+    const g = await gateway()
+    vi.spyOn(g.operator.issues, 'update').mockResolvedValue({
+      data: { ...mockIssue, status: 'in-progress' },
+      error: null,
+    })
+    const args = {
+      resource: 'issue',
+      action: 'update',
+      items: [{ ref: 'PROJ-1', input: { status: 'in-progress' } }],
+    }
+    const short = await write(g, args)
+    const detail = await write(g, { ...args, view: 'detail' })
+    const size = (result: unknown) => JSON.stringify(result).length
+    expect(textOf(short).split('\n').slice(0, 3)).toEqual([
+      'issue.update: CONSOLE-12 updated',
+      '',
+      `${mockIssue.identifier} \u2014 ${mockIssue.title}: status in-progress`,
+    ])
+    expect(short.structuredContent).toEqual({
+      id: mockIssue.id,
+      key: mockIssue.identifier,
+      changed: { status: 'in-progress' },
+    })
+    // About 4 characters a token: well under 100 tokens instead of the record.
+    expect(size(short)).toBeLessThan(400)
+    expect(size(detail)).toBeGreaterThan(size(short) * 3)
+  })
+
+  it('saves the valid items of a batch of three and lists the refused one by its index', async () => {
+    const g = await gateway()
+    const update = vi
+      .spyOn(g.operator.issues, 'update')
+      .mockResolvedValue({ data: mockIssue, error: null })
+    const result = await write(g, {
+      resource: 'issue',
+      action: 'update',
+      items: [
+        { ref: 'PROJ-1', input: { priority: 'high' } },
+        { ref: 'PROJ-2', input: { priority: 'urgent-ish' } },
+        { ref: 'PROJ-3', input: { priority: 'low' } },
+      ],
+    })
+    expect(update.mock.calls.map((call) => call[1])).toEqual(['PROJ-1', 'PROJ-3'])
+    const lines = textOf(result).split('\n')
+    expect(lines[0]).toBe('issue.update: 2 of 3 succeeded')
+    expect(lines.find((line) => line.startsWith('1 PROJ-2: failed:'))).toContain(
+      'priority'
+    )
+  })
+
   it('writes several items in order and reports each on its own', async () => {
     const g = await gateway()
     const update = vi
@@ -82,6 +133,29 @@ describe('projects_write', () => {
         (r) => r.ok
       )
     ).toEqual([true, false, true])
+  })
+
+  it('names the finished items and the one that may have been saved when the limit cuts a batch short', async () => {
+    vi.stubEnv('PROJECTS_MCP_TOOL_TIMEOUT_MS', '1000')
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const g = await gateway()
+    vi.spyOn(g.operator.issues, 'update')
+      .mockResolvedValueOnce({ data: mockIssue, error: null })
+      .mockReturnValueOnce(new Promise(() => undefined))
+    const result = await write(g, {
+      resource: 'issue',
+      action: 'update',
+      items: [
+        { ref: 'PROJ-1', input: { priority: 'high' } },
+        { ref: 'PROJ-2', input: { priority: 'low' } },
+        { ref: 'PROJ-3', input: { priority: 'none' } },
+      ],
+    })
+    expect(result.isError).toBe(true)
+    const text = textOf(result)
+    expect(text).toMatch(/^0 PROJ-1: ok \S+$/m)
+    expect(text).toContain('1 PROJ-2: may have been saved')
+    expect(text).toContain('Item 2 was not started.')
   })
 
   it('lets one item fail authorization without blocking the others', async () => {

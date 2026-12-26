@@ -70,16 +70,17 @@ function Dashboard({
 /*
  * Below md the grid is one column and every tile is as tall as its content:
  * each chart draws at a fixed pixel height, so a tile with one bar does not
- * stretch into empty space. From md up the 160px rows return and a row of
- * tiles shares one height.
+ * stretch into empty space. From md up each tile keeps its 160px-per-row
+ * height as a minimum and a row of tiles shares one height. The banner has no
+ * minimum: its row is as tall as its stats.
  */
 const PHONE_SIZE_CLASSES: Record<TileSize, string> = {
-  kpi: 'max-md:row-span-1',
+  kpi: 'max-md:row-span-1 md:min-h-[160px]',
   banner: 'max-md:row-span-1',
-  card: 'max-md:row-span-1',
-  half: 'max-md:row-span-1',
-  wide: 'max-md:row-span-1',
-  full: 'max-md:row-span-1',
+  card: 'max-md:row-span-1 md:min-h-[calc(320px+1rem)]',
+  half: 'max-md:row-span-1 md:min-h-[calc(320px+1rem)]',
+  wide: 'max-md:row-span-1 md:min-h-[calc(320px+1rem)]',
+  full: 'max-md:row-span-1 md:min-h-[calc(320px+1rem)]',
 }
 
 function DashboardGrid({ className, ...props }: React.ComponentProps<'div'>) {
@@ -88,7 +89,7 @@ function DashboardGrid({ className, ...props }: React.ComponentProps<'div'>) {
       data-console-ds
       data-slot="dashboard-grid"
       className={cn(
-        'grid grid-cols-1 gap-4 md:auto-rows-[160px] md:grid-cols-2 lg:grid-cols-6',
+        'grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-6',
         className
       )}
       {...props}

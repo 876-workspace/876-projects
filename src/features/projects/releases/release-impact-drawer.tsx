@@ -94,9 +94,9 @@ export function ReleaseImpactDrawer({
                 type="button"
                 size="sm"
                 onClick={handleCreateGoal}
-                disabled={creating}
+                loading={creating}
               >
-                {creating ? 'Creating…' : 'Create coordinated Goal'}
+                Create coordinated Goal
               </Button>
             ) : null}
           </div>

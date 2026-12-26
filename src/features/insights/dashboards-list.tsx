@@ -16,6 +16,7 @@ import {
   AlertDialogTitle,
 } from '@/design-system/overlays/alert-dialog'
 import { Badge } from '@/design-system/primitives/badge'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { reportRequest } from '@/features/reports/saved/request'
 import type { Dashboard } from './model'
@@ -26,9 +27,7 @@ const url = (id: string) => `/api/dashboards/${encodeURIComponent(id)}`
 export function DashboardsList({ dashboards }: { dashboards: Dashboard[] }) {
   const router = useRouter()
   const [dialog, setDialog] = useState<
-    | { kind: 'new' }
-    | { kind: 'rename' | 'delete'; dashboard: Dashboard }
-    | null
+    { kind: 'new' } | { kind: 'rename' | 'delete'; dashboard: Dashboard } | null
   >(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -92,10 +91,10 @@ export function DashboardsList({ dashboards }: { dashboards: Dashboard[] }) {
                 <span className="truncate">{dashboard.name}</span>
                 {dashboard.home ? <Badge tone="info">Home</Badge> : null}
               </Link>
-              <Button
+              <ActionButton
                 size="sm"
                 variant="ghost"
-                disabled={busy}
+                busy={busy}
                 aria-label={
                   dashboard.home
                     ? `Stop using ${dashboard.name} as Home`
@@ -106,18 +105,18 @@ export function DashboardsList({ dashboards }: { dashboards: Dashboard[] }) {
                 }
               >
                 {dashboard.home ? 'Stop using as Home' : 'Use as Home'}
-              </Button>
-              <Button
+              </ActionButton>
+              <ActionButton
                 size="sm"
                 variant="ghost"
-                disabled={busy}
+                busy={busy}
                 aria-label={`Duplicate ${dashboard.name}`}
                 onClick={() =>
                   run('/api/dashboards', 'POST', { copyOf: dashboard.id })
                 }
               >
                 Duplicate
-              </Button>
+              </ActionButton>
               <Button
                 size="sm"
                 variant="ghost"
@@ -172,7 +171,7 @@ export function DashboardsList({ dashboards }: { dashboards: Dashboard[] }) {
               <AlertDialogCancel>Cancel</AlertDialogCancel>
               <AlertDialogAction
                 variant="destructive"
-                disabled={busy}
+                loading={busy}
                 onClick={async () => {
                   const id = dialog.dashboard.id
                   close()

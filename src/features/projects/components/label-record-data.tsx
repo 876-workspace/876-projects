@@ -10,11 +10,20 @@ import { createElement } from 'react'
 import { Pencil } from '@/components/ui/icons'
 import type { PageAction } from '@/design-system/adaptive/actions/types'
 import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
+import type { SearchParamsInput } from '@/lib/search-params'
+import { loadRecordIssues } from '@/features/projects/issues/issue-list-data'
+import { RecordIssuesSection } from '@/features/projects/issues/record-issues'
 import { projects } from '@/lib/clients/projects'
 import { DeleteLabel, LabelEditor } from './label-record-actions.js'
 
 type Mode =
-  { kind: 'edit' } | { kind: 'detail'; canEdit: boolean; canDelete: boolean }
+  | { kind: 'edit' }
+  | {
+      kind: 'detail'
+      canEdit: boolean
+      canDelete: boolean
+      searchParams: SearchParamsInput
+    }
 
 export async function LabelRecordData({
   orgId,
@@ -56,8 +65,13 @@ export async function LabelRecordData({
       />
     )
 
+  // A group only holds labels; Issues carry the labels in it.
+  const issues = label.isGroup
+    ? null
+    : await loadRecordIssues({ label: label.id }, mode.searchParams)
+
   return (
-    <RecordDetail.Root>
+    <RecordDetail.Root className="flex min-w-0 flex-col gap-4">
       <RecordDetail.Header
         title={label.name}
         back={{ href: '/labels', label: 'Labels' }}
@@ -128,6 +142,13 @@ export async function LabelRecordData({
           ) : null}
         </CardContent>
       </Card>
+      {issues ? (
+        <RecordIssuesSection
+          issues={issues}
+          title="Issues"
+          empty="No issues have this label"
+        />
+      ) : null}
     </RecordDetail.Root>
   )
 }

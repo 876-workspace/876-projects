@@ -19,7 +19,9 @@ import { FormRow } from '@/design-system/forms/form-row'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Textarea } from '@/design-system/forms/textarea'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 type FieldType =
   | 'text'
@@ -67,6 +69,7 @@ export function GoalCustomFieldSettings({
 }: {
   fields: readonly GoalCustomField[]
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [label, setLabel] = useState('')
   const [key, setKey] = useState('')
@@ -109,6 +112,7 @@ export function GoalCustomFieldSettings({
     setOptionsText('')
     setRequired(false)
     setDescription('')
+    unsaved.markClean()
     router.refresh()
   }
 
@@ -130,7 +134,12 @@ export function GoalCustomFieldSettings({
         </Callout>
       ) : null}
 
-      <form onSubmit={submit} className="flex max-w-2xl min-w-0 flex-col gap-4">
+      <form
+        {...unsaved.formProps}
+        onSubmit={submit}
+        className="flex max-w-2xl min-w-0 flex-col gap-4"
+      >
+        {unsaved.prompt}
         <Card>
           <CardContent className="flex flex-col gap-4">
             <div>
@@ -202,13 +211,10 @@ export function GoalCustomFieldSettings({
             <div className="flex justify-end">
               <Button
                 type="submit"
-                disabled={
-                  !label.trim() ||
-                  pending ||
-                  (optionField && !optionsText.trim())
-                }
+                loading={pending}
+                disabled={!label.trim() || (optionField && !optionsText.trim())}
               >
-                {pending ? 'Saving…' : 'Add'}
+                Add
               </Button>
             </div>
           </CardContent>
@@ -245,15 +251,15 @@ export function GoalCustomFieldSettings({
                       </p>
                     ) : null}
                   </div>
-                  <Button
+                  <ActionButton
                     type="button"
                     variant="secondary"
                     size="sm"
-                    disabled={pending}
+                    busy={pending}
                     onClick={() => remove(field.id)}
                   >
                     Remove
-                  </Button>
+                  </ActionButton>
                 </div>
               ))
             )}

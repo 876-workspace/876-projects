@@ -139,13 +139,14 @@ async function openAndSearch(
   query: string,
   result: WorkItemOption
 ) {
-  const sectionName =
-    label === 'relationships' ? /Relationships.*None/ : /Dependencies.*None/
-  const section = screen.getByRole('button', { name: sectionName })
-  if (section.getAttribute('aria-expanded') !== 'true') fireEvent.click(section)
-  const addLabel =
-    label === 'relationships' ? '＋ Add relationship' : '＋ Add dependency'
-  fireEvent.click(screen.getByRole('button', { name: addLabel }))
+  if (label === 'relationships') {
+    fireEvent.click(screen.getByRole('button', { name: 'Add relationship' }))
+  } else {
+    const section = screen.getByRole('button', { name: /Dependencies.*None/ })
+    if (section.getAttribute('aria-expanded') !== 'true')
+      fireEvent.click(section)
+    fireEvent.click(screen.getByRole('button', { name: '＋ Add dependency' }))
+  }
   mocks.searchIssues.mockResolvedValue(searchPage([result]))
   fireEvent.change(
     screen.getByRole('combobox', { name: 'Search work items' }),
@@ -215,7 +216,7 @@ describe('IssueLinksPanel', () => {
   it('hides add and remove actions for a read-only user', () => {
     renderLinks({ canEdit: false })
     expect(
-      screen.queryByRole('button', { name: '＋ Add relationship' })
+      screen.queryByRole('button', { name: 'Add relationship' })
     ).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /Remove relationship/ })

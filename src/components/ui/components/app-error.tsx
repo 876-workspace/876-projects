@@ -1,23 +1,31 @@
 import type { ReactNode } from 'react'
 
+import { webErrorMessage } from '../lib/service-outage'
 import { ExclamationTriangleIcon } from '../icons.js'
 import { cn } from '../lib/utils.js'
 
 export type AppErrorValue = {
   code: string
   message: string
+  /** The service's support reference, shown so a person can quote it. */
+  referenceId?: string
 }
 
 type AppErrorVariant = 'banner' | 'section' | 'form' | 'inline'
 
 type AppErrorProps = {
   error: AppErrorValue
+  /** App-owned copy shown instead of any message the error carries. */
+  description?: string
   title?: string
   action?: ReactNode
   variant?: AppErrorVariant
   className?: string
   showCode?: boolean
 }
+
+/** Shown when the message is not fit for a person and nothing better exists. */
+const UNEXPECTED_ERROR_COPY = 'Something went wrong.'
 
 /**
  * A non-blocking application error notice.
@@ -29,6 +37,7 @@ type AppErrorProps = {
  */
 export function AppError({
   error,
+  description,
   title,
   action,
   variant = 'section',
@@ -37,6 +46,7 @@ export function AppError({
 }: AppErrorProps) {
   const isInline = variant === 'inline'
   const isBanner = variant === 'banner'
+  const message = description ?? webErrorMessage(error, UNEXPECTED_ERROR_COPY)
 
   if (isInline)
     return (
@@ -46,8 +56,12 @@ export function AppError({
         className={cn('space-y-0.5 text-sm', className)}
       >
         {title ? <p className="font-medium">{title}</p> : null}
-        <p className="text-muted-foreground">{error.message}</p>
+        <p className="text-muted-foreground">{message}</p>
+        {error.referenceId ? (
+          <AppErrorCode code={`Reference ${error.referenceId}`} />
+        ) : null}
         {showCode ? <AppErrorCode code={error.code} /> : null}
+        {action ? <div className="pt-1">{action}</div> : null}
       </div>
     )
 
@@ -70,8 +84,14 @@ export function AppError({
       <div className="min-w-0 flex-1">
         {title ? <p className="text-sm font-medium">{title}</p> : null}
         <p className={cn('text-muted-foreground text-sm', title && 'mt-0.5')}>
-          {error.message}
+          {message}
         </p>
+        {error.referenceId ? (
+          <AppErrorCode
+            code={`Reference ${error.referenceId}`}
+            className="mt-1"
+          />
+        ) : null}
         {showCode ? <AppErrorCode code={error.code} className="mt-1" /> : null}
         {action ? <div className="mt-2">{action}</div> : null}
       </div>

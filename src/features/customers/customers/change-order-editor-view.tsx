@@ -10,7 +10,6 @@ import type {
 } from '@876/projects/customers'
 import {
   approvalsCentreHref,
-  changeOrderDetailHref,
   engagementDetailHref,
   requestDetailHref,
 } from '../data/hrefs.js'
@@ -25,16 +24,25 @@ import {
   isEditableChangeOrderStatus,
   isEstimatableChangeOrderStatus,
 } from './constants.js'
+import { CustomersTabs } from './customers-tabs.js'
 import {
   ApprovalDecisionBadge,
   ChangeOrderStatusBadge,
-  CustomersSubnav,
   DelegationAuthorizationBadge,
   type FormAction,
   INPUT_CLASS,
   PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
 } from './shared.js'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export type ChangeOrderEditorViewProps = {
   changeOrder: ChangeOrderDto
@@ -109,7 +117,7 @@ export function ChangeOrderEditorView({
 
   return (
     <div className="space-y-6" data-testid="change-order-editor-view">
-      <CustomersSubnav active="engagements" />
+      <CustomersTabs />
 
       <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
         <div>
@@ -279,7 +287,7 @@ export function ChangeOrderEditorView({
         </div>
 
         {editable ? (
-          <form
+          <GuardedForm
             action={onUpdateChangeOrder}
             data-testid="update-change-order-form"
             className="space-y-3 border-t pt-3"
@@ -397,7 +405,7 @@ export function ChangeOrderEditorView({
             <button type="submit" className={PRIMARY_BUTTON_CLASS}>
               Save change order draft
             </button>
-          </form>
+          </GuardedForm>
         ) : (
           <p
             className="text-muted-foreground text-xs"
@@ -501,33 +509,30 @@ export function ChangeOrderEditorView({
           </p>
         ) : linkedIssues.length > 0 ? (
           <div className="overflow-x-auto rounded border">
-            <table
-              className="w-full text-left text-sm"
-              data-testid="change-order-issues-table"
-            >
-              <thead>
-                <tr className="text-muted-foreground border-b text-xs">
-                  <th className="px-3 py-2 font-medium">Issue</th>
-                  <th className="px-3 py-2 font-medium">Type</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table data-testid="change-order-issues-table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Issue</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {linkedIssues.map((issue) => (
-                  <tr key={issue.id} className="border-b last:border-b-0">
-                    <td className="px-3 py-2 font-medium">
+                  <TableRow key={issue.id}>
+                    <TableCell className="font-medium whitespace-normal">
                       {issue.identifier} — {issue.title}
-                    </td>
-                    <td className="text-muted-foreground px-3 py-2 text-xs">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-xs whitespace-normal">
                       {issue.typeKey}
-                    </td>
-                    <td className="text-muted-foreground px-3 py-2 text-xs">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-xs whitespace-normal">
                       {issue.status}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         ) : (
           <ul
@@ -543,7 +548,7 @@ export function ChangeOrderEditorView({
         )}
 
         {editable ? (
-          <form
+          <GuardedForm
             action={onLinkIssues}
             data-testid="link-change-order-issues-form"
             className="flex flex-wrap items-end gap-2 border-t pt-3"
@@ -569,7 +574,7 @@ export function ChangeOrderEditorView({
             <button type="submit" className={SECONDARY_BUTTON_CLASS}>
               Link issues
             </button>
-          </form>
+          </GuardedForm>
         ) : null}
 
         {changeOrder.clientRequestIds.length > 0 ? (
@@ -639,7 +644,7 @@ export function ChangeOrderEditorView({
         ) : null}
 
         {editable ? (
-          <form
+          <GuardedForm
             action={onCreateQuote}
             data-testid="create-change-order-quote-form"
             className="space-y-3"
@@ -744,7 +749,7 @@ export function ChangeOrderEditorView({
                 ? 'Replace Billing quote'
                 : 'Create Billing quote'}
             </button>
-          </form>
+          </GuardedForm>
         ) : null}
       </section>
 
@@ -759,10 +764,10 @@ export function ChangeOrderEditorView({
               Approvals ({approvals.length})
             </h3>
             <a
-              href={`${approvalsCentreHref()}?engagementId=${encodeURIComponent(changeOrder.engagementId)}`}
+              href={approvalsCentreHref()}
               className="text-primary text-xs hover:underline"
             >
-              Open Approval Centre →
+              All approvals
             </a>
           </div>
 
@@ -806,7 +811,7 @@ export function ChangeOrderEditorView({
             </ul>
           )}
 
-          <form
+          <GuardedForm
             action={onRequestApproval}
             data-testid="request-change-order-approval-form"
             className="flex flex-wrap items-end gap-2 border-t pt-3"
@@ -847,7 +852,7 @@ export function ChangeOrderEditorView({
             <button type="submit" className={SECONDARY_BUTTON_CLASS}>
               Request approval
             </button>
-          </form>
+          </GuardedForm>
         </section>
 
         <section
@@ -873,7 +878,7 @@ export function ChangeOrderEditorView({
               .
             </p>
           ) : promotable ? (
-            <form
+            <GuardedForm
               action={onPromoteToBaseline}
               data-testid="promote-change-order-form"
               className="space-y-3"
@@ -916,7 +921,7 @@ export function ChangeOrderEditorView({
               <button type="submit" className={PRIMARY_BUTTON_CLASS}>
                 Promote to next Scope Baseline
               </button>
-            </form>
+            </GuardedForm>
           ) : (
             <p className="text-muted-foreground text-xs">
               Approve this change order before promoting it to the next Scope

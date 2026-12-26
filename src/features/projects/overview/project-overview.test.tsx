@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
 import type { Project, StatusUpdate } from '@876/projects/contracts'
+import { decodeViewState, issueViews } from '@876/projects/views'
 import {
   cleanup,
   fireEvent,
@@ -9,6 +10,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -21,6 +23,8 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   setLabels: vi.fn(),
   labelsList: vi.fn(),
+  segments: [] as string[],
+  query: '',
 }))
 
 vi.mock('./project-client.js', () => ({
@@ -40,6 +44,10 @@ vi.mock('./project-client.js', () => ({
 }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: mocks.refresh }),
+  usePathname: () => '/projects/prj_1',
+  useParams: () => ({ projectId: 'prj_1' }),
+  useSelectedLayoutSegments: () => mocks.segments,
+  useSearchParams: () => new URLSearchParams(mocks.query),
 }))
 vi.mock('@/components/ui/components/sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
@@ -50,6 +58,7 @@ vi.mock('@/components/ui/components/markdown', () => ({
 }))
 
 const { ProjectOverview } = await import('./project-overview.js')
+const { ProjectHeader } = await import('./project-header.js')
 
 const NOW = 1_800_000_000
 const PROJECT = {
@@ -136,6 +145,15 @@ function renderOverview(
   )
 }
 
+const renderHeader = () =>
+  render(
+    <ProjectHeader
+      project={PROJECT}
+      canEdit
+      memberLabels={{ u1: 'Ada', u2: 'Grace' }}
+    />
+  )
+
 beforeEach(() => vi.clearAllMocks())
 afterEach(cleanup)
 
@@ -145,7 +163,7 @@ describe('inline edit and revision conflicts', () => {
       data: { ...PROJECT, revision: 4 },
       error: null,
     })
-    renderOverview()
+    renderHeader()
     fireEvent.click(screen.getByRole('button', { name: 'Edit name' }))
     const input = screen.getByRole('textbox', { name: 'Project name' })
     fireEvent.change(input, { target: { value: 'Alpha 2' } })
@@ -163,7 +181,7 @@ describe('inline edit and revision conflicts', () => {
       data: null,
       error: { code: 'projects/project-revision-conflict', message: 'stale' },
     })
-    const view = renderOverview()
+    const view = renderHeader()
     fireEvent.click(screen.getByRole('button', { name: 'Edit name' }))
     const input = screen.getByRole('textbox', { name: 'Project name' })
     fireEvent.change(input, { target: { value: 'My draft' } })
@@ -180,20 +198,10 @@ describe('inline edit and revision conflicts', () => {
 
     // The server refresh delivers the new revision and name.
     view.rerender(
-      <ProjectOverview
+      <ProjectHeader
         project={{ ...PROJECT, name: 'Renamed elsewhere', revision: 5 }}
         canEdit
         memberLabels={{ u1: 'Ada' }}
-        teams={[]}
-        labels={[]}
-        updates={[]}
-        drafts={[]}
-        pins={[]}
-        progress={PROGRESS as never}
-        history={null}
-        recentActivity={[]}
-        activeIssues={[]}
-        now={NOW}
       />
     )
     expect(screen.getByRole('textbox', { name: 'Project name' })).toHaveValue(
@@ -229,6 +237,27 @@ describe('permission gating', () => {
     expect(
       screen.queryByRole('button', { name: 'Complete Project anyway' })
     ).toBeNull()
+  })
+})
+
+describe('the Customize action', () => {
+  it.each([
+    ['on the overview', [], '', true],
+    ['not while the layout is being edited', [], 'customize=1', false],
+    ['not on another tab', ['issues'], '', false],
+  ])('is offered %s', async (_, segments, query, expected) => {
+    mocks.segments = segments
+    mocks.query = query
+    window.innerWidth = 1280
+    renderHeader()
+    const more = screen.queryByRole('button', { name: 'More actions' })
+    if (more) {
+      await userEvent.setup().click(more)
+      await screen.findByRole('menu')
+    }
+    expect(screen.queryByText('Customize') !== null).toBe(expected)
+    mocks.segments = []
+    mocks.query = ''
   })
 })
 
@@ -273,25 +302,35 @@ describe('headline grid', () => {
   it('shows each count and links it to the Issues list for the Project', () => {
     renderOverview({ metrics: metricsOf(ALL_METRICS) })
     const grid = screen.getByLabelText('Headline numbers')
-    const open = within(grid).getByRole('link', { name: /^Open: 12/ })
-    expect(open).toHaveAttribute('href', expect.stringContaining('/issues?'))
-    expect(open.getAttribute('href')).toContain('project=prj_1')
-    const progress = within(grid).getByRole('link', { name: /^In progress: 4/ })
-    expect(progress.getAttribute('href')).toContain('status=started')
-    expect(
-      within(grid)
-        .getByRole('link', { name: /^Blocked: 3/ })
-        .getAttribute('href')
-    ).toContain('f=')
-    expect(
-      within(grid)
-        .getByRole('link', { name: /^Overdue: 2/ })
-        .getAttribute('href')
-    ).toContain('f=')
-    const done = within(grid).getByRole('link', {
-      name: /^Completed in 30 days: 10/,
+    const target = (name: RegExp) => {
+      const href = within(grid)
+        .getByRole('link', { name })
+        .getAttribute('href')!
+      const url = new URL(href, 'https://p.test')
+      expect(url.pathname).toBe('/projects/prj_1/issues')
+      return decodeViewState(url.searchParams, issueViews).state
+    }
+    const only = (condition: object) => ({
+      logic: 'and',
+      conditions: [condition],
     })
-    expect(done.getAttribute('href')).toContain('status=completed')
+    expect(target(/^Open: 12/)).toEqual({ view: 'system:active' })
+    expect(target(/^In progress: 4/)).toEqual({ view: 'system:started' })
+    expect(target(/^Completed in 30 days: 10/)).toEqual({
+      view: 'system:completed',
+    })
+    expect(target(/^Blocked: 3/)).toEqual({
+      view: 'system:active',
+      filter: only({ field: 'blocked', operator: 'is', value: true }),
+    })
+    expect(target(/^Overdue: 2/)).toEqual({
+      view: 'system:active',
+      filter: only({
+        field: 'dueDate',
+        operator: 'before',
+        value: expect.any(String),
+      }),
+    })
     expect(within(grid).getByText(/\+100% vs/)).toBeInTheDocument()
   })
 
@@ -497,6 +536,21 @@ describe('progress', () => {
       await screen.findByRole('link', { name: 'ALP-1 Fix it' })
     ).toHaveAttribute('href', '/issues/ALP-1')
     expect(mocks.drilldown).toHaveBeenCalledWith('prj_1', 'work', 'completed')
+  })
+})
+
+describe('tiles', () => {
+  it('keeps the other tiles when one fails', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderOverview({ activeIssues: null as never })
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Active work could not be loaded'
+    )
+    expect(
+      screen.getByRole('region', { name: 'Needs attention' })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('meter', { name: 'Completed' })).toBeInTheDocument()
+    vi.restoreAllMocks()
   })
 })
 

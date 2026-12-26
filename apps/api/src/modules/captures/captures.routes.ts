@@ -1,6 +1,8 @@
 import { Router, type Request, type Response } from 'express'
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireModules } from '../../http/module-access.js'
+import { routeResourceList } from '../list-views/resource-list.js'
+import { captureList } from './capture-list.js'
 import * as controller from './captures.controller.js'
 import { z } from 'zod'
 import { sendProjectsError, sendProjectsResult } from '../../http/result.js'
@@ -58,9 +60,11 @@ export function createCapturesRouter(): Router {
       )
     }
   )
-  router.get(
+  routeResourceList(
+    router,
     '/',
     [requireInternalKey, requireModules('issues'), orgScope],
+    captureList,
     controller.list
   )
   router.post(

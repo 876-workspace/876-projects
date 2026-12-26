@@ -10,6 +10,7 @@ import {
   toAssignableOrgRole,
   type AssignableOrgRole,
 } from '../_lib/member-utils.js'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 
 export function MemberRoleActions({
@@ -18,7 +19,7 @@ export function MemberRoleActions({
   onRoleChanged,
   onRemoved,
 }: {
-  member: OrgMember
+  member: Pick<OrgMember, 'id' | 'role' | 'first_name' | 'last_name' | 'email'>
   isSelf: boolean
   onRoleChanged?: (nextRole: AssignableOrgRole) => void
   onRemoved?: () => void
@@ -97,16 +98,16 @@ export function MemberRoleActions({
         </select>
         {confirmRemove ? (
           <>
-            <Button
+            <ActionButton
               type="button"
               size="sm"
               variant="outline"
-              disabled={busy}
+              busy={busy}
               onClick={() => void handleRemove()}
               className="border-bad/40 text-bad-fg"
             >
               Confirm remove
-            </Button>
+            </ActionButton>
             <Button
               type="button"
               size="sm"

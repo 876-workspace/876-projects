@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { request } from '@/lib/client/request'
 import { Callout } from '@/design-system/data/callout'
-import { Button } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
 
 export type UpdateCadenceValue = 'off' | 'weekly' | 'biweekly' | 'monthly'
 
@@ -148,17 +148,17 @@ export function UpdateCadencePicker({
           {UPDATE_CADENCE_OPTIONS.map((option) => {
             const isActive = selected === option.value
             return (
-              <Button
+              <ActionButton
                 key={option.value}
                 type="button"
                 variant={isActive ? 'default' : 'secondary'}
                 aria-pressed={isActive}
-                disabled={pending}
+                busy={pending}
                 className="min-h-11 min-w-11 px-3"
                 onClick={() => void handleSelect(option.value)}
               >
                 {option.label} ({option.intervalText})
-              </Button>
+              </ActionButton>
             )
           })}
         </div>

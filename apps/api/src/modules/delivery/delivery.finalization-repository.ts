@@ -11,6 +11,7 @@ import type {
   CompleteRunInput,
   RunFinalizationSnapshot,
 } from '@876/projects/contracts'
+import { generateId } from '../../platform/ids.js'
 import { canonicalTaskAttempts } from '../run-tasks/index.js'
 import {
   createIssueTransaction,
@@ -165,10 +166,13 @@ export function withRunCompletionWrite<T>(
       timestamp: bigint,
       patch?: Partial<CompleteRunInput> & {
         requestedFinalizerId?: string | null
+        closedByExecutionId?: string | null
         humanUserId?: string | null
         unresolvedWorkSnapshot?: Prisma.InputJsonValue
         verificationSnapshot?: RunFinalizationSnapshot['verification']
         finalization?: RunRow['finalization']
+        /** Statuses the Run passes through before it is completed. */
+        steps?: readonly string[]
       }
     ): Promise<RunRow>
   }) => Promise<T>,
@@ -299,12 +303,16 @@ export function withRunCompletionWrite<T>(
           timestamp,
           patch?: Partial<CompleteRunInput> & {
             requestedFinalizerId?: string | null
+            closedByExecutionId?: string | null
             humanUserId?: string | null
             unresolvedWorkSnapshot?: Prisma.InputJsonValue
             verificationSnapshot?: RunFinalizationSnapshot['verification']
             finalization?: RunRow['finalization']
+            steps?: readonly string[]
           }
         ) => {
+          const actorExecutionId =
+            patch?.requestedFinalizerId ?? patch?.closedByExecutionId ?? null
           if (patch?.cancelChildren) {
             const canceledChildren = await tx.execution.updateManyAndReturn({
               where: {
@@ -450,6 +458,14 @@ export function withRunCompletionWrite<T>(
               updatedAt: timestamp,
             },
           })
+          // A reopened Run is finalized again, so its record names must differ.
+          const earlier =
+            typeof tx.deliveryEvent.count === 'function'
+              ? await tx.deliveryEvent.count({
+                  where: { tenantId, runId, eventType: 'delivery.finalized' },
+                })
+              : 0
+          const again = earlier ? `_${earlier + 1}` : ''
           const root = patch?.finalizingExecutionId
             ? await tx.execution.findFirstOrThrow({
                 where: { tenantId, runId, id: patch.finalizingExecutionId },
@@ -504,7 +520,7 @@ export function withRunCompletionWrite<T>(
             })
             await tx.executionReport.create({
               data: {
-                id: `exreport_finalize_${runId}`,
+                id: `exreport_finalize_${runId}${again}`,
                 tenantId,
                 executionId: root.id,
                 sequence: (report._max.sequence ?? 0) + 1,
@@ -521,7 +537,7 @@ export function withRunCompletionWrite<T>(
                 title: 'Delivery finalization',
                 summary: patch?.completionSummary ?? '',
                 bodyMarkdown: patch?.completionSummary ?? '',
-                sourceRef: `delivery-finalization:${runId}`,
+                sourceRef: `delivery-finalization:${runId}${again}`,
                 submittedAt: timestamp,
                 finalizedAt: timestamp,
                 createdAt: timestamp,
@@ -542,16 +558,58 @@ export function withRunCompletionWrite<T>(
               waitExpectedUntil: null,
             },
           })
+          const actor = patch?.humanUserId
+            ? { type: 'user' as const, id: patch.humanUserId }
+            : patch?.closedByExecutionId
+              ? { type: 'agent' as const, id: patch.closedByExecutionId }
+              : { type: 'system' as const, id: null }
+          // The statuses passed through are recorded as if each was a call.
+          let from = run.status
+          for (const to of patch?.steps ?? []) {
+            await recordEntityEvent(tx, {
+              tenantId,
+              entityType: 'run',
+              entityId: runId,
+              actor,
+              createdAt: timestamp,
+              type: 'status_changed',
+              from,
+              to,
+            })
+            const step = deliveryEventData(
+              tenantId,
+              run.projectId,
+              run.issueId,
+              runId,
+              generateId('deliveryEvent'),
+              {
+                subjectType: 'run',
+                subjectId: runId,
+                eventType: 'run.status-changed',
+                actorType: patch?.humanUserId
+                  ? 'user'
+                  : actorExecutionId
+                    ? 'execution'
+                    : 'system',
+                actorUserId: patch?.humanUserId ?? null,
+                actorExecutionId,
+                occurredAt: timestamp,
+                metadata: { fromStatus: from, toStatus: to },
+              }
+            )
+            await tx.deliveryEvent.create({
+              data: { ...step, metadata: step.metadata ?? Prisma.DbNull },
+            })
+            from = to
+          }
           await recordEntityEvent(tx, {
             tenantId,
             entityType: 'run',
             entityId: runId,
-            actor: patch?.humanUserId
-              ? { type: 'user', id: patch.humanUserId }
-              : { type: 'system', id: null },
+            actor,
             createdAt: timestamp,
             type: 'status_changed',
-            from: run.status,
+            from,
             to: 'completed',
             metadata: { result: patch?.result ?? run.result ?? null },
           })
@@ -560,18 +618,18 @@ export function withRunCompletionWrite<T>(
             run.projectId,
             run.issueId,
             runId,
-            `devt_finalization_${runId}`,
+            `devt_finalization_${runId}${again}`,
             {
               subjectType: 'run',
               subjectId: runId,
               eventType: 'delivery.finalized',
               actorType: patch?.humanUserId
                 ? 'user'
-                : patch?.requestedFinalizerId
+                : actorExecutionId
                   ? 'execution'
                   : 'system',
               actorUserId: patch?.humanUserId ?? null,
-              actorExecutionId: patch?.requestedFinalizerId ?? null,
+              actorExecutionId,
               occurredAt: timestamp,
               metadata: JSON.parse(
                 JSON.stringify(
@@ -582,12 +640,12 @@ export function withRunCompletionWrite<T>(
                     result: completed.result,
                     finalizerType: patch?.humanUserId
                       ? 'human'
-                      : patch?.requestedFinalizerId
+                      : actorExecutionId
                         ? 'execution'
                         : 'system',
                     finalizedBy:
                       patch?.humanUserId ??
-                      patch?.requestedFinalizerId ??
+                      actorExecutionId ??
                       'system:reconciler',
                     run: serializeRun({
                       ...completed,
@@ -624,7 +682,7 @@ export function withRunCompletionWrite<T>(
           ] as const) {
             await tx.deliveryEvent.create({
               data: {
-                id: `devt_finalize_${subjectId}`,
+                id: `devt_finalize_${subjectId}${again}`,
                 tenantId,
                 projectId: run.projectId,
                 issueId: run.issueId,
@@ -634,11 +692,11 @@ export function withRunCompletionWrite<T>(
                 subjectId,
                 actorType: patch?.humanUserId
                   ? 'user'
-                  : patch?.requestedFinalizerId
+                  : actorExecutionId
                     ? 'execution'
                     : 'system',
                 actorUserId: patch?.humanUserId ?? null,
-                actorExecutionId: patch?.requestedFinalizerId ?? null,
+                actorExecutionId,
                 occurredAt: timestamp,
                 createdAt: timestamp,
                 metadata: { result: completed.result },

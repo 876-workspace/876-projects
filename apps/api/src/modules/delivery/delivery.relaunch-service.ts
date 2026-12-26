@@ -69,11 +69,20 @@ export async function relaunchExecution(
       return refuse(
         'This agent finished its work, so there is nothing to retry.'
       )
-    if (!execution.parentExecutionId || !execution.briefId)
+    // An independent orchestrator is retried as one: it has a launcher, or no
+    // session launched it, and never a parent.
+    const independent =
+      !execution.parentExecutionId &&
+      execution.role === 'orchestrator' &&
+      (Boolean(execution.launchedByExecutionId) ||
+        Boolean(execution.sourceRef?.startsWith('delegation:')))
+    if ((!execution.parentExecutionId && !independent) || !execution.briefId)
       return refuse('Only a delegated worker with a Brief can be retried here.')
+    const launcherId =
+      execution.parentExecutionId ?? execution.launchedByExecutionId
     // One relaunch per ended attempt: a second press finds the first one.
     const clientRequestId = `relaunch:${execution.id}`
-    const ownRef = `delegation:${execution.parentExecutionId}:${clientRequestId}`
+    const ownRef = `delegation:${launcherId ?? 'independent'}:${clientRequestId}`
     if (newer && newer.sourceRef !== ownRef)
       return refuse('A newer attempt at this work already exists.')
     if (newer) {
@@ -128,7 +137,8 @@ export async function relaunchExecution(
     const created = await createDelegation(
       organizationId,
       createDelegationBodySchema.parse({
-        parentExecutionId: execution.parentExecutionId,
+        ...(launcherId ? { parentExecutionId: launcherId } : {}),
+        ...(independent ? { independent: true } : {}),
         briefId: execution.briefId,
         runId: execution.runId,
         ...(role.success ? { role: role.data } : {}),
@@ -174,7 +184,7 @@ export async function relaunchExecution(
       ...(old.capabilities !== undefined
         ? { capabilities: old.capabilities }
         : {}),
-      requestedByExecutionId: execution.parentExecutionId,
+      ...(launcherId ? { requestedByExecutionId: launcherId } : {}),
     })
     if (started.error) {
       // Never leave a queued attempt nobody will start. The ended attempt
