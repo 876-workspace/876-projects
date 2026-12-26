@@ -39,12 +39,15 @@ function codexCounts(raw: unknown): CodexCounts | null {
     (input === null && output === null)
   )
     return null
+  // Parts that do not fit are unknown. The server refuses a batch with such a record.
+  const cacheFits = input !== null && (cached ?? 0) + (cacheWrite ?? 0) <= input
+  const reasoningFits = output !== null && (reasoning ?? 0) <= output
   return {
     input,
-    cached,
-    cacheWrite,
+    cached: cacheFits ? cached : null,
+    cacheWrite: cacheFits ? cacheWrite : null,
     output,
-    reasoning,
+    reasoning: reasoningFits ? reasoning : null,
     total: total ?? (input ?? 0) + (output ?? 0),
   }
 }
@@ -165,7 +168,12 @@ export function createCodexUsageReader(ctx: {
           }
           root = forkedFrom ?? meta.id
           replayUntil = Number.isNaN(at) ? null : at
-        } else if (id !== null && id !== meta.id && !meta.forked && !hasRecords) {
+        } else if (
+          id !== null &&
+          id !== meta.id &&
+          !meta.forked &&
+          !hasRecords
+        ) {
           // Older sub-agent files copy the parent without naming it as a fork.
           meta.forked = true
           root = forkedFrom ?? id

@@ -293,21 +293,19 @@ export async function runUsageRescan(
       group,
       (id) => own.has(id),
       options.apply
-    ).catch(
-      (error: unknown): SessionRescan => ({
-        harness: group.harness,
-        executionIds: group.executions.map((execution) => execution.id),
-        status: 'failed',
-        storedTokens: null,
-        fileTokens: null,
-        unreadableLines: 0,
-        // A file error names its path, which stays on this machine's disk.
-        error:
-          error instanceof Error && !('path' in error)
-            ? error.message
-            : 'the session file could not be read',
-      })
-    )
+    ).catch((error: unknown): SessionRescan => ({
+      harness: group.harness,
+      executionIds: group.executions.map((execution) => execution.id),
+      status: 'failed',
+      storedTokens: null,
+      fileTokens: null,
+      unreadableLines: 0,
+      // A file error names its path, which stays on this machine's disk.
+      error:
+        error instanceof Error && !('path' in error)
+          ? error.message
+          : 'the session file could not be read',
+    }))
     rows.push(row)
     if (!options.json) out.log(describe(row))
   }

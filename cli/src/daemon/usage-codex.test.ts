@@ -17,7 +17,9 @@ function files(folder: string) {
   return new Map(
     readdirSync(join(fixtures, folder)).map((name) => [
       name.replace(/^rollout-|\.jsonl$/g, ''),
-      readFileSync(join(fixtures, folder, name), 'utf8').trim().split('\n'),
+      readFileSync(join(fixtures, folder, name), 'utf8')
+        .trim()
+        .split('\n'),
     ])
   )
 }
@@ -136,7 +138,10 @@ describe('Codex session usage', () => {
       const history = copied.map((text) =>
         mode === 'with its own times'
           ? text
-          : text.replace(/"timestamp":"[^"]+"/, '"timestamp":"2026-12-01T10:00:00.400Z"')
+          : text.replace(
+              /"timestamp":"[^"]+"/,
+              '"timestamp":"2026-12-01T10:00:00.400Z"'
+            )
       )
       const { records, total } = read('fork', {
         lines: [
@@ -194,6 +199,8 @@ describe('Codex session usage', () => {
         line('10:00:00', 'session_meta', { id: 's' }),
         record('a', { input_tokens: -1, output_tokens: 1 }),
         record('b', { input_tokens: 5, output_tokens: 1 }),
+        // More cache than input: the server would refuse the whole batch.
+        record('c', usage(5, 1, 9)),
       ],
     })
     expect(clean).toBe(false)
@@ -203,6 +210,7 @@ describe('Codex session usage', () => {
         cachedInputTokens: null,
         reasoningTokens: null,
       }),
+      expect.objectContaining({ inputTokens: 5, cachedInputTokens: null }),
     ])
   })
 })

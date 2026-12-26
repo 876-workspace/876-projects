@@ -1,10 +1,8 @@
 # Codex session usage
 
-Draft. The phase was paused before its code was checked, so another session has to finish it.
-
 ## Summary
 
-The code and the tests of the Brief are written. None of the new or changed tests has been run, and the last edits have not been typechecked.
+Each Codex response is one record, with the model that produced it. Newer files are read from their response records and older ones from their events. Repeated events, copied history and forks add nothing, and the requests of a sub-agent belong to the session that started it.
 
 ## Changes
 
@@ -13,14 +11,39 @@ The code and the tests of the Brief are written. None of the new or changed test
 - `usage-capture.ts` reads Codex files as a stream, like those of Claude Code. The limits come from the last 8 MB of the newest main file.
 - `readCodexRollout` keeps only the limits and the plan.
 - The API stores `speed: 'fast'` for a record without a tier when the launch chose the fast one.
+- A part that does not fit its count, such as more cached tokens than input, becomes unknown and the request stays. The API would otherwise refuse the whole batch.
 
-## Left to do
+## Changed files
 
-1. Run and fix `usage-codex`, `usage-capture`, `usage-claude`, `usage-readers`, `session-artifacts`, `account-profile`, `rex-forwarder`, `usage-collector` and `engine` tests in `cli`, and `delivery.usage-records.integration.test.ts` in `apps/api`.
-2. Typecheck `cli`, `sdk` and `apps/api`. Run ESLint and format the new files.
-3. Add a test on Postgres for the speed that comes from the launch.
-4. Review the full diff once, add a changeset, and finish this report.
-5. Merge the feature branch, main and `chore/projects-release-merge` again, set row 4 of the runbook to "In review", and open the pull request.
+- `cli/src/daemon/usage-codex.ts` and its test (new)
+- `cli/src/daemon/session-artifacts.ts`, `usage-capture.ts`, `usage-session.ts`, `usage-claude.ts`, `usage-readers.ts`, `usage-rescan.ts`, `usage-collector.ts`, `account-profile.ts`, `engine.ts`, `cli/src/runtimes/rex-forwarder.ts`
+- `cli/src/daemon/usage-capture.test.ts`, `usage-claude.test.ts`, `usage-readers.test.ts`
+- `cli/src/daemon/__fixtures__/usage-sessions/codex-*` and `expected.json`
+- `apps/api/src/modules/delivery/delivery.usage-records.ts` and its integration test
+- `.changeset/codex-session-usage.md`
+
+## Verification
+
+Database tests ran on a throwaway Postgres 16.
+
+| Command | Result |
+| --- | --- |
+| `vitest run` in `cli` for the `usage-codex`, `usage-capture`, `usage-claude`, `usage-readers` and `session-artifacts` tests | 72 passed |
+| `vitest run` in `cli` for the `account-profile`, `usage-collector` and tap tests and `src/runtimes` | 168 passed |
+| `vitest run src/daemon/engine` in `cli` | 115 passed |
+| `vitest run --config vitest.delivery-db.config.ts` in `apps/api` for `delivery.usage-records.integration.test.ts` and `delivery.usage-migration.integration.test.ts` | 13 passed |
+| `tsc --noEmit` in `cli` and `apps/api` | No errors. The SDK did not change |
+| ESLint on the changed files | No errors |
+
+Every fixture gives the values of `expected.json`. The rescan of a Codex session with a sub-agent runs in a temporary home folder in `usage-capture.test.ts`.
+
+Existing expectations that changed or were removed:
+
+| Test | Change | Why |
+| --- | --- | --- |
+| `usage-readers.test.ts`, the tests of the requests that `readCodexRollout` returned | Removed | The function reads only limits now. `usage-codex.test.ts` covers requests with real sessions. The tests of limits are unchanged |
+
+Not run: a rescan against a real server and real session files. This environment has neither.
 
 ## Deviations
 
@@ -32,3 +55,8 @@ The code and the tests of the Brief are written. None of the new or changed test
 - A sub-agent has its own execution when the daemon, or the list of the rescan, knows a session with its id. Otherwise its requests belong to the parent.
 - The tool's total of a session is the sum of the parent and its sub-agents, because the API compares it with everything stored for the session.
 - The speed of the launch is filled in by the API and not by the machine tool, so that a rescan has it too.
+
+## Known limitations
+
+- A running session that writes only events sends its newest request with the next one, or at its end.
+- A fork whose parent was never uploaded keeps only its own requests.
