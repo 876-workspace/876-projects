@@ -322,6 +322,111 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(data!.total.inputTokens).toBe(63)
     })
 
+    it('splits each day by the same five largest keys, and adds up the others', async () => {
+      const runId = await org.addRun(org.main)
+      const day = 86_400
+      const at = org.at - 100 * day
+      const date = (seconds: number) =>
+        new Date(seconds * 1000).toISOString().slice(0, 10)
+      const names = Array.from({ length: 7 }, (_, index) => `split_${index}`)
+      for (const [index, name] of names.entries()) {
+        const id = await org.addExecution(name, {
+          runId,
+          startedAt: BigInt(at),
+        })
+        // The first day turns the order around, so a rank per day would differ.
+        await send(id, 1_000 - index, { observedAt: at }, {})
+        await send(id, 10_000 + index * 1_000, { observedAt: at + day })
+      }
+      const { data } = await summary({
+        since: date(at),
+        until: date(at + day),
+        groupBy: 'day',
+        splitBy: 'execution',
+        rankBy: 'tokens',
+        runId,
+      })
+      const largest = [6, 5, 4, 3, 2].map((index) =>
+        org.id(`agex_split_${index}`)
+      )
+      expect(data!.groups.map((group) => group.key)).toEqual([
+        date(at),
+        date(at + day),
+      ])
+      for (const group of data!.groups) {
+        expect(group.split!.map((part) => part.key)).toEqual([
+          ...largest,
+          'other',
+        ])
+        expect(
+          group.split!.reduce(
+            (sum, { figures }) => sum + figures.inputTokens!,
+            0
+          )
+        ).toBe(group.inputTokens)
+        expect(group.split!.at(-1)!.figures.executions).toBe(2)
+      }
+      expect(data!.splitGroups!.map((group) => group.key)).toEqual([
+        ...largest,
+        org.id('agex_split_1'),
+        org.id('agex_split_0'),
+      ])
+    })
+
+    it('keeps the amounts of each currency apart', async () => {
+      const runId = await org.addRun(org.main)
+      for (const [name, apiValue, currency] of [
+        ['euro_a', '0.1', 'EUR'],
+        ['euro_b', '0.2', 'EUR'],
+        ['dollar', '3', 'USD'],
+      ] as const) {
+        const executionId = await org.addExecution(name, { runId })
+        await send(executionId, 10)
+        await prisma.usageDailyTotal.updateMany({
+          where: { executionId },
+          data: { apiValue, apiValueCurrency: currency },
+        })
+      }
+      const { data } = await summary({
+        groupBy: 'day',
+        splitBy: 'execution',
+        runId,
+      })
+      expect(data!.total).toMatchObject({
+        apiValue: null,
+        currency: null,
+        currencies: [
+          { currency: 'EUR', apiValue: '0.3', cash: null },
+          { currency: 'USD', apiValue: '3', cash: null },
+        ],
+      })
+      expect(data!.groups[0]!.split![0]!.figures).toMatchObject({
+        apiValue: '3',
+        currency: 'USD',
+      })
+      expect(data!.groups[0]!.split![0]!.figures.currencies).toBeUndefined()
+    })
+
+    it('splits by account without the name of a private one', async () => {
+      const { data } = await summary(
+        { groupBy: 'day', splitBy: 'account', runId: org.runId },
+        MEMBER,
+        [org.main.projectId]
+      )
+      expect(
+        data!.groups[0]!.split!.map(({ key, label, figures }) => [
+          key,
+          label,
+          figures.inputTokens,
+        ])
+      ).toEqual([
+        ['unknown', null, 48],
+        [org.id('acct_shared'), 'Account shared', 8],
+        ['private', 'Private account', 6],
+        [org.id('acct_mine'), 'Account mine', 1],
+      ])
+    })
+
     it('names groups, and hides the account of another person', async () => {
       const labels = async (
         groupBy: UsageSummaryGroupBy,

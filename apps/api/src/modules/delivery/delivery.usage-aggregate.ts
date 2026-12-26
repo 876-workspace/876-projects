@@ -18,6 +18,7 @@ import { partOf, type UsageTotalsRow } from './delivery.usage-daily.js'
 import {
   figuresOf,
   sumParts,
+  type CurrencyAmounts,
   type UsagePart,
 } from './delivery.usage-figures.js'
 
@@ -159,15 +160,15 @@ type Grouping = {
   /** The same key from the execution `e` and its Run `r`; null when only usage has it. */
   ofExecution: Sql | null
   /** The key of a daily row needs `e`, and what else is joined to it. */
-  join?: Sql
+  joins?: Sql[]
   /** Joins `w`, the Brief that an execution worked for. */
   byBrief?: true
 }
 
-const ofExecution = (key: Sql, join: Sql = empty): Grouping => ({
+const ofExecution = (key: Sql, ...joins: Sql[]): Grouping => ({
   key,
   ofExecution: key,
-  join,
+  joins,
 })
 
 const STAGES = sql`CASE
@@ -181,6 +182,9 @@ const STAGES = sql`CASE
     THEN ${'review' satisfies UsageStage}
   ELSE ${'other' satisfies UsageStage}
 END`
+
+const USER_JOIN = sql`LEFT JOIN projects_harness_sessions h
+  ON h.tenant_id = e.tenant_id AND h.id = e.harness_session_id`
 
 const BRIEF_JOIN = sql`LEFT JOIN work_briefs w ON w.execution_id = e.id
   LEFT JOIN projects_briefs b ON b.tenant_id = e.tenant_id AND b.id = w.brief_id
@@ -233,11 +237,7 @@ function groupingOf(
     case 'execution':
       return { key: sql`t.execution_id`, ofExecution: sql`e.id` }
     case 'user':
-      return ofExecution(
-        sql`COALESCE(h.user_id, 'unknown')`,
-        sql`LEFT JOIN projects_harness_sessions h
-          ON h.tenant_id = e.tenant_id AND h.id = e.harness_session_id`
-      )
+      return ofExecution(sql`COALESCE(h.user_id, 'unknown')`, USER_JOIN)
     case 'reasoning':
       return ofExecution(sql`COALESCE(e.reasoning_canonical, 'unknown')`)
     case 'session':
@@ -285,14 +285,14 @@ const startOfDay = (day: string) =>
 function scopedCtes(
   tenantId: string,
   scope: UsageScope,
-  groupBy: AggregateGroupBy,
+  grouping: Grouping,
   viewer: UsageMoneyViewer,
   limit?: number
 ): Sql {
   const { since, until, projectIds, accountId } = scope
   const executions = executionsCte(tenantId, scope)
-  const grouping = groupingOf(groupBy, viewer)
-  const joinOf = grouping.join ?? empty
+  const { joins } = grouping
+  const joinOf = joins?.length ? join(joins, ' ') : empty
   return sql`WITH RECURSIVE ${executions ? sql`${executions},` : empty}
     ${grouping.byBrief ? workBriefs(tenantId, executions !== null) : empty}
     keyed AS (
@@ -300,7 +300,7 @@ function scopedCtes(
       FROM projects_usage_daily_totals t
       ${executions ? sql`JOIN executions s ON s.id = t.execution_id` : empty}
       ${
-        grouping.join
+        joins
           ? sql`JOIN projects_executions e
               ON e.tenant_id = t.tenant_id AND e.id = t.execution_id
             ${joinOf}`
@@ -447,11 +447,39 @@ function byKey<T extends { key: string | null }>(
   return groups
 }
 
+/** Adds up each currency on its own. Undefined when there are not several. */
+function currenciesOf(rows: readonly SumRow[]): CurrencyAmounts[] | undefined {
+  const amounts = new Map<string, CurrencyAmounts>()
+  const add = (
+    currency: string | null,
+    field: 'apiValue' | 'cash',
+    amount: Prisma.Decimal | null
+  ) => {
+    if (currency === null || amount === null) return
+    const sum = amounts.get(currency) ?? {
+      currency,
+      apiValue: null,
+      cash: null,
+    }
+    sum[field] = sum[field]?.add(amount) ?? amount
+    amounts.set(currency, sum)
+  }
+  for (const row of rows) {
+    add(row.api_value_currency, 'apiValue', row.api_value)
+    add(row.cash_currency, 'cash', row.cash)
+  }
+  return amounts.size > 1
+    ? [...amounts.values()].sort((a, b) => a.currency.localeCompare(b.currency))
+    : undefined
+}
+
 export type UsageGroup = {
   usage: UsagePart
   states: (UsageState & { executions: number })[]
   /** A payment that this viewer may not see is among them. */
   restricted: boolean
+  /** The amounts of each currency, when there are several. */
+  currencies?: CurrencyAmounts[]
 }
 
 export type AggregatedUsage = {
@@ -463,14 +491,66 @@ export type AggregatedUsage = {
 }
 
 /** The usage of a scope, together and by group. */
-export async function aggregateUsage(
+export const aggregateUsage = (
   tenantId: string,
   scope: UsageScope,
   groupBy: AggregateGroupBy,
   viewer: UsageMoneyViewer,
   limit?: number
+): Promise<AggregatedUsage> =>
+  aggregate(tenantId, scope, groupingOf(groupBy, viewer), viewer, limit)
+
+/**
+ * The usage of each group by the keys of a second grouping. Keys that are not
+ * among `shown` are together under null.
+ */
+export async function splitUsage(
+  tenantId: string,
+  scope: UsageScope,
+  groupBy: AggregateGroupBy,
+  splitBy: AggregateGroupBy,
+  shown: string[],
+  viewer: UsageMoneyViewer
+): Promise<Map<string, Map<string | null, UsageGroup>>> {
+  const [group, split] = [groupBy, splitBy].map((key) =>
+    groupingOf(key, viewer)
+  ) as [Grouping, Grouping]
+  const pair = (groupKey: Sql, splitKey: Sql) => sql`jsonb_build_array(
+    ${groupKey},
+    CASE WHEN ${splitKey} = ANY(${shown}::text[]) THEN ${splitKey} END
+  )::text`
+  const joins = [...new Set([...(group.joins ?? []), ...(split.joins ?? [])])]
+  const { groups } = await aggregate(
+    tenantId,
+    scope,
+    {
+      key: pair(group.key, split.key),
+      ofExecution:
+        group.ofExecution && split.ofExecution
+          ? pair(group.ofExecution, split.ofExecution)
+          : null,
+      ...(group.joins || split.joins ? { joins } : {}),
+      ...(group.byBrief || split.byBrief ? { byBrief: true } : {}),
+    },
+    viewer
+  )
+  const byGroup = new Map<string, Map<string | null, UsageGroup>>()
+  for (const [key, usage] of groups) {
+    const [groupKey, splitKey] = JSON.parse(key) as [string, string | null]
+    const parts = byGroup.get(groupKey) ?? new Map()
+    byGroup.set(groupKey, parts.set(splitKey, usage))
+  }
+  return byGroup
+}
+
+async function aggregate(
+  tenantId: string,
+  scope: UsageScope,
+  grouping: Grouping,
+  viewer: UsageMoneyViewer,
+  limit?: number
 ): Promise<AggregatedUsage> {
-  const ctes = scopedCtes(tenantId, scope, groupBy, viewer, limit)
+  const ctes = scopedCtes(tenantId, scope, grouping, viewer, limit)
   const [sums, states] = await Promise.all([
     // Amounts of one currency and kind per row; `sumMoney` decides what adds up.
     prisma.$queryRaw<SumRow[]>`${ctes}
@@ -518,6 +598,7 @@ export async function aggregateUsage(
         }) as UsageGroup['states'][number]
     ),
     restricted: rows.some((row) => row.hidden),
+    currencies: currenciesOf(rows),
   })
   const groupOf = (key: string | null) =>
     group(sumsOf.get(key) ?? [], statesOf.get(key) ?? [])
@@ -544,8 +625,12 @@ export async function aggregateUsage(
   }
 }
 
-export const groupFigures = ({ usage, states, restricted }: UsageGroup) =>
-  figuresOf(usage, states, restricted)
+export const groupFigures = ({
+  usage,
+  states,
+  restricted,
+  currencies,
+}: UsageGroup) => figuresOf(usage, states, restricted, currencies)
 
 /** What subscriptions paid for in a scope, by account and day. */
 export type SubscriptionWork = {
@@ -559,7 +644,8 @@ export async function subscriptionWork(
   tenantId: string,
   scope: UsageScope
 ): Promise<SubscriptionWork[]> {
-  const ctes = scopedCtes(tenantId, scope, 'day', { all: true, userId: null })
+  const viewer = { all: true, userId: null }
+  const ctes = scopedCtes(tenantId, scope, groupingOf('day', viewer), viewer)
   return prisma.$queryRaw<SubscriptionWork[]>`${ctes}
     SELECT account_id AS "accountId", day, api_value_currency AS currency,
       sum(api_value) AS "apiValue"

@@ -76,17 +76,25 @@ beforeEach(() => {
 describe('AiDeliveryCostDashboardData', () => {
   it('renders KPI strip with deltas, daily trend, cost by project, and model/harness ranked lists', async () => {
     const { container } = render(
-      await AiDeliveryCostDashboardData({ orgId: 'org_1', period: PERIOD })
+      await AiDeliveryCostDashboardData({
+        orgId: 'org_1',
+        period: PERIOD,
+        historyIsOffered: true,
+      })
     )
 
     const kpiStrip = screen.getByRole('region', {
       name: 'AI token usage and value',
     })
-    expect(within(kpiStrip).getByText('13.6K')).toBeInTheDocument()
+    expect(within(kpiStrip).getByText('13.6k')).toBeInTheDocument()
     expect(within(kpiStrip).getByText('3.00 USD')).toBeInTheDocument()
     expect(
       kpiStrip.querySelectorAll('[data-slot="delta-pill"]').length
     ).toBeGreaterThan(0)
+    expect(screen.getByRole('link', { name: 'Open history' })).toHaveAttribute(
+      'href',
+      '/fleet/usage/history?since=2026-11-01&until=2026-11-07'
+    )
 
     expect(
       container.querySelector('[data-slot="hatch-columns"]')
@@ -110,7 +118,11 @@ describe('AiDeliveryCostDashboardData', () => {
       error: { code: 'unavailable', message: 'Unavailable' },
     })
     const { container } = render(
-      await AiDeliveryCostDashboardData({ orgId: 'org_1', period: PERIOD })
+      await AiDeliveryCostDashboardData({
+        orgId: 'org_1',
+        period: PERIOD,
+        historyIsOffered: true,
+      })
     )
     expect(container.firstChild).toBeNull()
   })

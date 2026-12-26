@@ -24,19 +24,27 @@ import type {
   SubscriptionShare,
   UsageAccountLimits,
   UsageFigures,
+  UsageRankBy,
   UsageSummaryGroup,
   UsageSummaryGroupBy,
   UsageSummaryQuery,
 } from '@876/projects'
-import { addTokenCounts, emptyTokenCounts, totalTokens } from '@876/projects'
+import {
+  addTokenCounts,
+  emptyTokenCounts,
+  OTHER_USAGE_GROUP,
+  totalTokens,
+} from '@876/projects'
 import { USAGE_FRESH_SECONDS } from '@876/projects/usage-ledger'
 import { completenessOf } from './delivery.usage-completeness.js'
 import {
   aggregateUsage,
   groupFigures,
   matchingExecutions,
+  splitUsage,
   subscriptionWork,
   type AggregatedUsage,
+  type AggregateGroupBy,
   type UsageGroup,
   type UsageScope,
 } from './delivery.usage-aggregate.js'
@@ -520,6 +528,7 @@ export type UsageSummary = {
   total: UsageFigures
   groups: UsageSummaryGroup[]
   rest: ({ groups: number } & UsageFigures) | null
+  splitGroups?: UsageSummaryGroup[]
   subscriptionShare?: SubscriptionShare | null
   limits: UsageAccountLimits[]
 }
@@ -547,6 +556,78 @@ export async function usageByRun(tenantId: string, runIds: string[]) {
       ]
     })
   )
+}
+
+const SHOWN_SPLIT_KEYS = 5
+
+/** The keys of a split, the largest first by what the query ranks by. */
+function rankedGroups(
+  { groups }: AggregatedUsage,
+  rankBy: UsageRankBy
+): [string, UsageGroup][] {
+  // The groups come by API-price value. The sort keeps that order between equals.
+  if (rankBy === 'api-value') return [...groups]
+  const sizeOf = ({ usage, restricted }: UsageGroup) =>
+    rankBy === 'tokens'
+      ? totalTokens(usage.tokens)
+      : // The order must not tell what a hidden payment was.
+        restricted
+        ? null
+        : (usage.money.cash?.toNumber() ?? null)
+  return [...groups].sort(
+    ([, a], [, b]) => (sizeOf(b) ?? -1) - (sizeOf(a) ?? -1)
+  )
+}
+
+/** Each group by the largest keys of the split over the whole scope, and the others. */
+async function splitOf(
+  tenantId: string,
+  scope: UsageScope,
+  groupBy: AggregateGroupBy,
+  splitBy: AggregateGroupBy,
+  rankBy: UsageRankBy,
+  reader: { projectIds?: string[]; money: UsageMoneyViewer }
+) {
+  const totals = rankedGroups(
+    await aggregateUsage(tenantId, scope, splitBy, reader.money),
+    rankBy
+  )
+  // A coding tool can be called `other`, which here means all the rest.
+  const shown = totals
+    .map(([key]) => key)
+    .filter((key) => key !== OTHER_USAGE_GROUP)
+    .slice(0, SHOWN_SPLIT_KEYS)
+  const [parts, labels] = await Promise.all([
+    splitUsage(tenantId, scope, groupBy, splitBy, shown, reader.money),
+    usageLabels(
+      tenantId,
+      splitBy,
+      totals.map(([key]) => key),
+      reader
+    ),
+  ])
+  return {
+    splitGroups: totals.map(([key, group]) => ({
+      key,
+      label: labels.get(key) ?? null,
+      ...groupFigures(group),
+    })),
+    split: (groupKey: string) => {
+      const byKey = parts.get(groupKey)
+      return [...shown, null].flatMap((key) => {
+        const group = byKey?.get(key)
+        return group
+          ? [
+              {
+                key: key ?? OTHER_USAGE_GROUP,
+                label: key === null ? 'Other' : (labels.get(key) ?? null),
+                figures: groupFigures(group),
+              },
+            ]
+          : []
+      })
+    },
+  }
 }
 
 /** The agents of the execution that the scope names, when the scope holds it. */
@@ -594,11 +675,23 @@ export async function usageSummary(
   )
   if (resolved.error) return resolved
   const scope: UsageScope = { ...resolved.data, since, until }
-  const [aggregated, subscriptionShare, snapshots, accounts] =
+  const reader = { projectIds: readableProjectIds, money: moneyViewer }
+  const { splitBy } = query
+  const [aggregated, split, subscriptionShare, snapshots, accounts] =
     await Promise.all([
       groupBy === 'agent'
         ? agentsOf(tenantId, scope, moneyViewer, limit)
         : aggregateUsage(tenantId, scope, groupBy, moneyViewer, limit),
+      splitBy && groupBy !== 'agent'
+        ? splitOf(
+            tenantId,
+            scope,
+            groupBy,
+            splitBy,
+            query.rankBy ?? 'api-value',
+            reader
+          )
+        : undefined,
       query.include === 'share'
         ? subscriptionShareOf({
             tenantId,
@@ -617,12 +710,13 @@ export async function usageSummary(
     tenantId,
     groupBy,
     [...aggregated.groups.keys()],
-    { projectIds: readableProjectIds, money: moneyViewer }
+    reader
   )
   const groups = [...aggregated.groups].map(([key, group]) => ({
     key,
     label: labels.get(key) ?? null,
     ...groupFigures(group),
+    ...(split ? { split: split.split(key) } : {}),
   }))
   if (groupBy === 'day') groups.sort((a, b) => a.key.localeCompare(b.key))
   const { rest } = aggregated
@@ -645,6 +739,7 @@ export async function usageSummary(
       total: groupFigures(aggregated.total),
       groups,
       rest: rest && { groups: rest.groups, ...groupFigures(rest.group) },
+      ...(split ? { splitGroups: split.splitGroups } : {}),
       ...(subscriptionShare !== undefined ? { subscriptionShare } : {}),
       limits: buildUsageAccountLimits({
         accounts: visibleAccounts,

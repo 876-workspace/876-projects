@@ -24,7 +24,10 @@ export function MissingFigure() {
   )
 }
 
-function FigureValue({ value, currency }: ShownFigure) {
+export function FigureValue({
+  value,
+  currency,
+}: Pick<ShownFigure, 'value' | 'currency'>) {
   if (value === null) return <MissingFigure />
   return (
     <MovingNumber
