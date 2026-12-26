@@ -1,166 +1,82 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { usageSummarySchema } from '@876/projects/contracts'
-import { TimelineUsageCard } from './timeline-usage-card.js'
+import { act, cleanup, render, screen } from '@testing-library/react'
+
+import { usageFigures } from '@/features/usage/usage-figures-fixtures'
+import type { TimelineLane } from './timeline-model.js'
 import {
-  buildUsageBreakdown,
-  summarizeUsageTotals,
-  type UsageBreakdown,
-} from './timeline-model.js'
+  TimelineUsageCard,
+  type UsageBySession,
+} from './timeline-usage-card.js'
 
-afterEach(() => {
-  cleanup()
-})
+afterEach(cleanup)
 
-function baseUsage(overrides: Partial<UsageBreakdown> = {}): UsageBreakdown {
-  return {
-    scope: 'run',
-    scopeLabel: 'Run usage',
-    modelName: 'Claude Sonnet 5.5',
-    modelIconKey: undefined,
-    harnessName: 'Claude Code',
-    reasoningEffort: 'high',
-    routeName: 'native',
-    statusLabel: 'completed',
-    inputTokens: 1_000_000,
-    plainInputTokens: 200_000,
-    cachedInputTokens: 800_000,
-    cacheWriteTokens: 0,
-    outputTokens: 50_000,
-    reasoningTokens: 0,
-    totalTokens: 1_050_000,
-    costUsd: 0.98,
-    currency: 'USD',
-    costBasis: 'api-equivalent',
-    unpricedObservations: 0,
-    cacheHitRate: 0.8,
-    cacheSavings: 1.52,
-    hasUsage: true,
-    latencyMs: null,
-    modelGroups: [],
-    ...overrides,
-  }
-}
+const lane = {
+  id: 'agex_1',
+  execution: {
+    canonicalModelKey: null,
+    modelKey: null,
+    rawModelIdentifier: null,
+  },
+  modelName: 'Claude Sonnet 5.5',
+  modelIconKey: undefined,
+  harnessName: 'Claude Code',
+  harnessIconKey: null,
+  reasoningEffort: 'high',
+  routeName: 'native',
+  status: 'completed',
+  startAt: 1,
+} as unknown as TimelineLane
 
-describe('TimelineUsageCard', () => {
-  it('shows API-equivalent label with tooltip, cost, and cache figures', async () => {
-    render(<TimelineUsageCard usage={baseUsage()} />)
-
-    const trigger = screen.getByRole('button', { name: 'API-equivalent' })
-    expect(trigger).toBeTruthy()
-    expect(screen.queryByText(/Claude Code/)).toBeNull()
-    expect(screen.getByRole('img', { name: 'Claude Code' })).toHaveAttribute(
-      'title',
-      'Claude Code'
-    )
-    expect(screen.getByText('high reasoning')).toBeTruthy()
-    expect(screen.getByText('$0.98')).toBeTruthy()
-    expect(screen.getByText(/Cache hit:/)).toBeTruthy()
-    expect(screen.getByText('80%')).toBeTruthy()
-    expect(screen.getByText(/Cache savings:/)).toBeTruthy()
-    expect(screen.getByText('$1.52')).toBeTruthy()
-    expect(screen.queryByText(/excludes/i)).toBeNull()
-
-    fireEvent.focus(trigger)
-    expect(
-      await screen.findByText(
-        "List price on the developer's API for these tokens. Not your subscription bill."
-      )
-    ).toBeTruthy()
-  })
-
-  it('shows Unknown and never $0.00 when cost basis is unknown', () => {
+const show = (usage: UsageBySession, startAt: number | null = 1) =>
+  act(async () => {
     render(
       <TimelineUsageCard
-        usage={baseUsage({
-          costUsd: 0,
-          costBasis: 'unknown',
-          unpricedObservations: 2,
-          cacheHitRate: null,
-          cacheSavings: null,
-        })}
+        lane={{ ...lane, startAt }}
+        usage={Promise.resolve(usage)}
+        latencyMs={null}
       />
     )
-
-    expect(screen.getByText('Unknown')).toBeTruthy()
-    expect(screen.queryByText('$0.00')).toBeNull()
-    expect(screen.getByText('excludes 2 unpriced')).toBeTruthy()
-    expect(screen.queryByText(/Cache hit:/)).toBeNull()
-    expect(screen.queryByText(/Cache savings:/)).toBeNull()
   })
 
-  it('shows partial priced sum with excludes N unpriced', () => {
-    const summary = usageSummarySchema.parse({
-      since: '2026-12-01',
-      until: '2026-12-01',
-      groupBy: 'model',
-      groups: [
-        {
-          key: 'claude-sonnet-5-5',
-          inputTokens: 1_000_000,
-          cachedInputTokens: 800_000,
-          cacheWriteTokens: 0,
-          outputTokens: 50_000,
-          reasoningTokens: 0,
-          cost: 0.98,
-          costBasis: 'api-equivalent',
-          currency: 'USD',
-          unpricedObservations: 0,
-          cacheHitRate: 0.8,
-          cacheSavings: 1.52,
-        },
-        {
-          key: 'mystery-model',
-          inputTokens: 50_000,
-          cachedInputTokens: 0,
-          cacheWriteTokens: 0,
-          outputTokens: 10_000,
-          reasoningTokens: 0,
-          cost: null,
-          costBasis: 'unknown',
-          currency: null,
-          unpricedObservations: 3,
-          cacheHitRate: 0,
-          cacheSavings: null,
-        },
-      ],
-      limits: [],
+describe('TimelineUsageCard', () => {
+  it('shows the selected session with its cache figures, and names a loss as a cost', async () => {
+    await show({
+      agex_1: usageFigures({
+        inputTokens: 13_100,
+        cachedInputTokens: 10_000,
+        cacheWrite5mTokens: 3_000,
+        outputTokens: 500,
+        reasoningTokens: 100,
+        apiValue: '0.98',
+        cacheHitRate: 0.8,
+        cacheSavings: '-0.25',
+      }),
     })
-
-    const totals = summarizeUsageTotals(summary)
-    expect(totals.totalCostUsd).toBe(0.98)
-    expect(totals.costBasis).toBe('api-equivalent')
-    expect(totals.unpricedObservations).toBe(3)
-    expect(totals.cacheSavings).toBe(1.52)
-
-    const breakdown = buildUsageBreakdown({
-      selectedLane: null,
-      usageSummary: summary,
-    })
-    render(<TimelineUsageCard usage={breakdown} />)
-
-    expect(screen.getByText('API-equivalent')).toBeTruthy()
-    expect(screen.getByText('$0.98')).toBeTruthy()
-    expect(screen.getByText('excludes 3 unpriced')).toBeTruthy()
+    expect(screen.getByText('0.98 USD')).toBeVisible()
+    expect(screen.getByText('80%')).toBeVisible()
+    expect(screen.getByText(/Cache cost:/)).toHaveTextContent('0.25 USD')
+    const rows = screen.getAllByRole('row').map((row) => row.textContent)
+    expect(rows.slice(1)).toEqual([
+      'Input1001%',
+      'Cached1000074%',
+      'Cache write300022%',
+      'Output4003%',
+      'Reasoning1001%',
+    ])
   })
 
-  it('renders Reported and Mixed labels without the API-equivalent tooltip', () => {
-    const { rerender } = render(
-      <TimelineUsageCard
-        usage={baseUsage({ costBasis: 'reported', costUsd: 1.25 })}
-      />
+  it('says why there are no figures', async () => {
+    await show(null)
+    expect(screen.getByText('Usage could not be loaded.')).toBeVisible()
+    cleanup()
+    await show({}, null)
+    expect(screen.getByText('This session has not started.')).toBeVisible()
+    cleanup()
+    await show({})
+    expect(screen.getByRole('link')).toHaveAttribute(
+      'href',
+      '/runs/executions/agex_1'
     )
-    expect(screen.getByText('Reported')).toBeTruthy()
-    expect(screen.getByText('$1.25')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'API-equivalent' })).toBeNull()
-
-    rerender(
-      <TimelineUsageCard
-        usage={baseUsage({ costBasis: 'mixed', costUsd: 2.5 })}
-      />
-    )
-    expect(screen.getByText('Mixed')).toBeTruthy()
-    expect(screen.getByText('$2.50')).toBeTruthy()
   })
 })

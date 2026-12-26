@@ -44,6 +44,24 @@ export function expirePendingAccessRequests(
   return repository.expirePendingAccessRequests(...args)
 }
 
+export function hasRecentActivity(
+  ...args: Parameters<typeof repository.hasRecentActivity>
+) {
+  return repository.hasRecentActivity(...args)
+}
+
+export function takeOverExecutions(
+  ...args: Parameters<typeof repository.takeOverExecutions>
+) {
+  return repository.takeOverExecutions(...args)
+}
+
+export function withRunTransaction<T>(
+  ...args: Parameters<typeof repository.withRunTransaction<T>>
+) {
+  return repository.withRunTransaction<T>(...args)
+}
+
 export function reconcileExpiredDelegateCommands(
   ...args: Parameters<typeof repository.reconcileExpiredDelegateCommands>
 ) {
@@ -750,7 +768,12 @@ async function reopenRun(
 export async function updateRun(
   organizationId: string,
   runId: string,
-  body: UpdateRunBody
+  body: UpdateRunBody,
+  /**
+   * The server is moving a finished Run to completion: nobody is starting
+   * implementation, so it needs no running root and starts no work.
+   */
+  closingFinishedRun = false
 ): Promise<ServiceResult<SerializedRun>> {
   if (
     body.title !== undefined &&
@@ -891,7 +914,7 @@ export async function updateRun(
         : {}),
       updatedAt: now(),
     },
-    body.status === 'implementing'
+    body.status === 'implementing' && !closingFinishedRun
       ? async (transaction) => {
           const root = body.executionId
             ? await repository.retrieveExecution(
@@ -966,7 +989,11 @@ export async function updateRun(
       ...resolveEventActor({ executionId: body.executionId }),
       metadata: { fromStatus: run.data.status, toStatus: body.status },
     })
-  if (body.status === 'implementing' && body.status !== run.data.status) {
+  if (
+    body.status === 'implementing' &&
+    body.status !== run.data.status &&
+    !closingFinishedRun
+  ) {
     const {
       cascadeGoalStatusForIssueSafely,
       cascadeImplementationStartSafely,

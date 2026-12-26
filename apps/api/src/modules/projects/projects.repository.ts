@@ -43,7 +43,7 @@ export type CountProjectsOptions = {
   excludeIds?: string[]
 }
 
-export function buildWhereClause(
+function buildWhereClause(
   tenantId: string,
   options: {
     status?: string

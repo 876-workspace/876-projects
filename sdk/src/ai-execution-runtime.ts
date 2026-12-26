@@ -171,22 +171,20 @@ export function canonicalRuntimeIntent(
   return JSON.stringify(snapshot)
 }
 
+/** The largest count that the database holds for one report. */
+const reportedTokensSchema = z.number().int().nonnegative().max(2_147_483_647)
+
 export const executionUsageInputSchema = z.strictObject({
-  inputTokens: z.number().int().nonnegative().optional(),
-  cachedInputTokens: z.number().int().nonnegative().optional(),
-  outputTokens: z.number().int().nonnegative().optional(),
-  reasoningTokens: z.number().int().nonnegative().optional(),
-  cacheWrites: z.number().int().nonnegative().optional(),
-  cacheReads: z.number().int().nonnegative().optional(),
+  inputTokens: reportedTokensSchema.optional(),
+  cachedInputTokens: reportedTokensSchema.optional(),
+  outputTokens: reportedTokensSchema.optional(),
+  reasoningTokens: reportedTokensSchema.optional(),
+  cacheWrites: reportedTokensSchema.optional(),
+  cacheReads: reportedTokensSchema.optional(),
   requestCount: z.number().int().nonnegative().optional(),
   durationMs: z.number().int().nonnegative().optional(),
-  reportedCost: z.number().finite().nonnegative().optional(),
-  reportedCurrency: z
-    .string()
-    .trim()
-    .regex(/^[A-Za-z]{3}$/)
-    .transform((value) => value.toUpperCase())
-    .optional(),
+  /** The agent's own estimate; it is stored and never shown as a charge. */
+  costEstimate: z.number().finite().nonnegative().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 })
 export type ExecutionUsageInput = z.infer<typeof executionUsageInputSchema>

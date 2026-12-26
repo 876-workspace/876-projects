@@ -4,7 +4,12 @@ import type { Metadata } from 'next'
 import { cache } from 'react'
 
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
-import { projects } from '@/lib/clients/projects'
+import {
+  loadCycle,
+  loadGoal,
+  loadIssue,
+  loadProject,
+} from '@/lib/records/loaders'
 
 /**
  * Browser titles for record routes. Every record page names the record a
@@ -29,7 +34,7 @@ async function safely<T>(load: () => Promise<T | null>): Promise<T | null> {
 export const projectName = cache((projectId: string) =>
   safely(async () => {
     const { orgId } = await requireProjectsContext()
-    const result = await projects.projects.retrieve(orgId, projectId)
+    const result = await loadProject(orgId, projectId)
     return result.data?.name ?? null
   })
 )
@@ -37,7 +42,7 @@ export const projectName = cache((projectId: string) =>
 const issueName = cache((issueRef: string) =>
   safely(async () => {
     const { orgId } = await requireProjectsContext()
-    const result = await projects.issues.retrieve(orgId, issueRef)
+    const result = await loadIssue(orgId, issueRef)
     return result.data ? `${result.data.identifier} ${result.data.title}` : null
   })
 )
@@ -45,7 +50,7 @@ const issueName = cache((issueRef: string) =>
 const cycleName = cache((cycleId: string) =>
   safely(async () => {
     const { orgId } = await requireProjectsContext()
-    const result = await projects.cycles.retrieve(orgId, cycleId)
+    const result = await loadCycle(orgId, cycleId)
     if (!result.data) return null
     return result.data.name || `Cycle ${result.data.number}`
   })
@@ -54,8 +59,8 @@ const cycleName = cache((cycleId: string) =>
 const goalName = cache((goalId: string) =>
   safely(async () => {
     const { orgId } = await requireProjectsContext()
-    const result = await projects.goals.retrieve(orgId, goalId)
-    return result.data?.name ?? null
+    const result = await loadGoal(orgId, goalId)
+    return result.data?.goal.name ?? null
   })
 )
 

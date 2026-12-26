@@ -25,6 +25,8 @@ import {
 } from './layout-form-helpers.js'
 import { Callout } from '@/design-system/data/callout'
 import { Button } from '@/design-system/primitives/button'
+import { EntitySelect } from '@/design-system/adaptive/pickers/entity-select'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export function NewProjectForm({
   layout = null,
@@ -73,6 +75,7 @@ function NewProjectLayoutForm({
   customFields: readonly ProjectCustomField[]
   leadTeams: readonly Pick<SerializedTeam, 'id' | 'name' | 'key'>[]
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<ClientAppError | null>(null)
@@ -171,12 +174,18 @@ function NewProjectLayoutForm({
     }
 
     setPending(false)
+    unsaved.markClean()
     router.push(`/projects/${result.data.id}`)
     router.refresh()
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-4">
+    <form
+      {...unsaved.formProps}
+      onSubmit={onSubmit}
+      className="flex max-w-2xl flex-col gap-4"
+    >
+      {unsaved.prompt}
       {error ? (
         <Callout tone="negative" role="alert" label="Project not created">
           {error.message}
@@ -199,20 +208,18 @@ function NewProjectLayoutForm({
       {leadTeams.length > 0 ? (
         <label className="text-fg text-small flex flex-col gap-1">
           <span>Lead Team</span>
-          <select
+          <EntitySelect
+            kind="team"
             name="leadTeamId"
             required
             value={leadTeamId}
-            onChange={(event) => setLeadTeamId(event.target.value)}
-            className="border-line bg-raised text-fg rounded-control text-small min-h-9 w-full border px-3"
-          >
-            <option value="">Choose a lead Team</option>
-            {leadTeams.map((team) => (
-              <option key={team.id} value={team.id}>
-                {team.name} ({team.key})
-              </option>
-            ))}
-          </select>
+            onValueChange={(next) => setLeadTeamId(next)}
+            options={leadTeams.map((item) => ({
+              value: item.id,
+              name: `${item.name} (${item.key})`,
+            }))}
+            placeholder="Choose a lead Team"
+          />
         </label>
       ) : null}
       <ProjectsLayoutRenderer
@@ -221,11 +228,15 @@ function NewProjectLayoutForm({
         values={seed}
       />
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="secondary" onClick={() => router.back()}>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => unsaved.requestLeave(() => router.back())}
+        >
           Cancel
         </Button>
-        <Button type="submit" disabled={pending}>
-          {pending ? 'Creating…' : 'Create'}
+        <Button type="submit" loading={pending}>
+          Create
         </Button>
       </div>
     </form>

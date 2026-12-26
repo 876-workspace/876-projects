@@ -17,6 +17,8 @@ type ExecutionSummary = {
   role: string
   status: string
   modelKey: string | null
+  canonicalModelKey?: string | null
+  modelName?: string | null
   rawModelIdentifier: string | null
   modelProviderKey: string | null
   harnessKey: string | null
@@ -124,7 +126,8 @@ function RuntimeExecutionStrip({
           >
             <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
               <ModelName
-                modelKey={execution.modelKey}
+                modelKey={execution.canonicalModelKey ?? execution.modelKey}
+                name={execution.modelName}
                 rawModelIdentifier={execution.rawModelIdentifier}
                 effort={execution.rawReasoningEffort}
                 size={14}

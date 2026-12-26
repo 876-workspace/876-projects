@@ -1,12 +1,60 @@
 import 'server-only'
-import { nowUnixSeconds } from '@876/projects/shared/core/lib/timestamps'
+import { cache } from 'react'
+import type { Result } from '@876/projects/contracts'
 import { projects } from '@/lib/clients/projects'
+import {
+  loadIssue,
+  loadProject,
+  loadRun,
+  loadRunExecutions,
+  loadRunTaskRollups,
+  loadRunTasks,
+} from '@/lib/records/loaders'
+import { runLines, type WorkUsage } from '@/features/usage/work-usage-model'
+import type { UsageBySession } from '../components/timeline/timeline-usage-card.js'
 import type {
   DeliveryRunQuery,
   DeliveryRunResult,
   DeliveryRunSources,
 } from '@/types/delivery-run-detail'
-import { buildUsageSummaryQueryForRun } from '../components/timeline/timeline-model.js'
+import { parseActivityParams } from '@/features/activity/activity-params'
+
+/** What a run used by session, shared by its header and its overview. */
+export const loadRunUsage = cache((orgId: string, runId: string) =>
+  projects.delivery.usage.summary(orgId, { runId, groupBy: 'execution' })
+)
+
+/** The figures of each session of a run, for the timeline. */
+export const loadRunUsageBySession = (
+  orgId: string,
+  runId: string
+): Promise<UsageBySession> =>
+  loadRunUsage(orgId, runId).then(
+    ({ data }) =>
+      data &&
+      Object.fromEntries(data.groups.map((group) => [group.key, group])),
+    () => null
+  )
+
+/** The usage panel of a run. It shares its request with the timeline. */
+export async function loadRunWorkUsage(
+  orgId: string,
+  runId: string
+): Promise<Result<WorkUsage>> {
+  const [usage, executions] = await Promise.all([
+    loadRunUsage(orgId, runId),
+    loadRunExecutions(orgId, runId),
+  ])
+  if (usage.error) return usage
+  return {
+    data: {
+      figures: usage.data.total,
+      // Without the list of sessions the lines only lose their nesting.
+      lines: runLines(usage.data, executions.data?.data ?? []),
+    },
+    error: null,
+  }
+}
 
 export function startDeliveryRun(
   orgId: string,
@@ -15,8 +63,8 @@ export function startDeliveryRun(
   includeArchives = false
 ): DeliveryRunSources {
   const delivery = projects.delivery
-  const now = nowUnixSeconds()
-  const run = delivery.runs.retrieve(orgId, runId)
+  const history = parseActivityParams(query)
+  const run = loadRun(orgId, runId)
   const sources: DeliveryRunSources = {
     run,
     trackingContext:
@@ -27,14 +75,10 @@ export function startDeliveryRun(
       includeBody: query.readPlan === 'true',
     }),
     issue: run.then((result) =>
-      result.error
-        ? result
-        : projects.issues.retrieve(orgId, result.data.issueId)
+      result.error ? result : loadIssue(orgId, result.data.issueId)
     ),
     project: run.then((result) =>
-      result.error
-        ? result
-        : projects.projects.retrieve(orgId, result.data.projectId)
+      result.error ? result : loadProject(orgId, result.data.projectId)
     ),
     criteria: run.then((result) =>
       result.error
@@ -47,28 +91,22 @@ export function startDeliveryRun(
         : projects.developmentLinks.list(orgId, result.data.issueId)
     ),
     steps: delivery.steps.list(orgId, runId),
-    tasks: delivery.tasks.list(orgId, runId),
+    tasks: loadRunTasks(orgId, runId),
     briefs: delivery.briefs.list(orgId, runId),
     decisions: delivery.decisions.list(orgId, runId),
-    executions: delivery.executions.list(orgId, runId),
+    executions: loadRunExecutions(orgId, runId),
     checks: delivery.verifications.list(orgId, runId),
     reports: delivery.reports.listByRun(orgId, runId, {
       limit: 100,
       startingAfter: query.reportCursor,
     }),
     activity: delivery.runs.activity(orgId, runId, {
-      limit: 50,
-      startingAfter: query.activityCursor,
+      limit: 30,
+      kind: history.kind,
+      actor: history.actor,
+      startingAfter: history.cursor,
     }),
-    taskRollups: projects.runtime.taskRollups(orgId, runId),
-    usageSummary: run.then((result) =>
-      result.error
-        ? result
-        : delivery.usage.summary(
-            orgId,
-            buildUsageSummaryQueryForRun(result.data, now)
-          )
-    ),
+    taskRollups: loadRunTaskRollups(orgId, runId),
     transcripts: includeArchives
       ? delivery.agentArtifacts.listTranscriptsForRun(orgId, runId)
       : Promise.resolve({ data: [], error: null }),
@@ -111,7 +149,6 @@ export async function loadDeliveryRun(
     reports,
     activity,
     taskRollups,
-    usageSummary,
   ] = await Promise.all([
     source.run,
     source.plan,
@@ -128,7 +165,6 @@ export async function loadDeliveryRun(
     source.reports,
     source.activity,
     source.taskRollups,
-    source.usageSummary,
   ])
   if (run.error) return run
   return {
@@ -148,7 +184,6 @@ export async function loadDeliveryRun(
       reports,
       activity,
       taskRollups,
-      usageSummary,
     },
     error: null,
   }

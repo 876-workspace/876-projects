@@ -61,10 +61,11 @@ export function ClientGrantList({
                 type="button"
                 variant="secondary"
                 size="sm"
+                loading={pendingId === grant.id}
                 disabled={pendingId !== null}
                 onClick={() => revoke(grant.id)}
               >
-                {pendingId === grant.id ? 'Revoking…' : 'Revoke'}
+                Revoke
               </Button>
             </div>
           ) : null}

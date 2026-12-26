@@ -112,9 +112,9 @@ export function PortalPosts({
           variant="ghost"
           className="min-h-11"
           onClick={page.loadMore}
-          disabled={page.pending}
+          loading={page.pending}
         >
-          {page.pending ? 'Loading…' : 'Load more'}
+          Load more
         </Button>
       ) : null}
     </>
@@ -168,9 +168,9 @@ export function PortalPostReplies({
           variant="ghost"
           className="min-h-11"
           onClick={page.loadMore}
-          disabled={page.pending}
+          loading={page.pending}
         >
-          {page.pending ? 'Loading…' : 'Load more replies'}
+          Load more replies
         </Button>
       ) : null}
     </section>

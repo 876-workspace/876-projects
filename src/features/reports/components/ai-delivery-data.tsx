@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import type { AiDeliveryUsageRow } from '@876/projects'
+import { totalTokens } from '@876/projects/contracts'
 
 import type {
   AiDeliveryBreakdown,
@@ -19,11 +20,10 @@ import {
   buildDrillBreadcrumbs,
   drillDownRowState,
   formatUsageDuration,
-  formatUsageRowCost,
+  formatUsageRowValue,
   resolveInitialBreakdown,
   splitModelEffort,
   switchBreakdownState,
-  totalRowTokens,
   type AiDeliveryDrillState,
   type DrillBreadcrumbNames,
 } from '../ai-delivery-drilldown.js'
@@ -37,11 +37,16 @@ import {
 import { projects } from '@/lib/clients/projects'
 import { ModelName } from '@/ai/catalog/model-name'
 import {
-  costBasisLabel,
   formatCacheHitRate,
-  formatUsd,
+  formatCacheSavings,
   summarizeUsageTotals,
 } from '@/features/delivery/components/timeline/timeline-model'
+import {
+  API_PRICE_LABEL,
+  formatApiValue,
+  paidAmount,
+  unpricedNote,
+} from '@/features/usage/usage-amounts'
 import {
   buildCountRankedMetric,
   computeDelta,
@@ -49,6 +54,7 @@ import {
   previousPeriodOf,
   toUsageSummaryRange,
 } from '../dashboard-metrics'
+import { executionReportsHref } from '../execution-reports-href'
 import { DashboardKpiStrip, type DashboardKpiItem } from './dashboard-kpi-strip'
 import { TabbedRankedListTile } from './tabbed-ranked-list-tile'
 import {
@@ -284,20 +290,21 @@ export async function AiDeliveryHeadlineData({
   const summary = summarizeUsageTotals(
     usageSummary && !usageSummary.error ? usageSummary.data : null
   )
-  const isUnknownCost =
-    summary.costBasis === 'unknown' || summary.totalCostUsd === null
-  const costValue = isUnknownCost
-    ? 'Unknown'
-    : formatUsd(summary.totalCostUsd!, summary.costCurrency)
-  const costHintParts: string[] = []
-  if (!isUnknownCost) costHintParts.push(costBasisLabel(summary.costBasis))
-  if (summary.unpricedObservations > 0) {
-    costHintParts.push(`excludes ${summary.unpricedObservations} unpriced`)
-  }
+  const paid = paidAmount(summary.amounts)
+  const valueHint = [
+    paid ? `${paid.label}: ${paid.amount}` : null,
+    unpricedNote(summary.amounts.unpricedRequests),
+  ]
+    .filter((part) => part !== null)
+    .join(' · ')
   const cacheHitLabel = formatCacheHitRate(summary.cacheHitRate) ?? '—'
+  const cacheSavings = formatCacheSavings(
+    summary.amounts.cacheSavings,
+    summary.amounts.currency
+  )
   const cacheSavingsHint =
-    summary.cacheSavings !== null && summary.cacheSavings > 0
-      ? `Saved ${formatUsd(summary.cacheSavings, summary.costCurrency)}`
+    cacheSavings && Number(summary.amounts.cacheSavings) !== 0
+      ? `${cacheSavings.isCost ? 'Cost' : 'Saved'} ${cacheSavings.amount}`
       : undefined
 
   const items: DashboardKpiItem[] = [
@@ -312,10 +319,10 @@ export async function AiDeliveryHeadlineData({
       value: modelsUsed,
     },
     {
-      key: 'api-equivalent-cost',
-      label: 'API-equivalent cost',
-      value: costValue,
-      hint: costHintParts.length > 0 ? costHintParts.join(' · ') : undefined,
+      key: 'api-value',
+      label: API_PRICE_LABEL,
+      value: formatApiValue(summary.amounts) ?? 'Unknown',
+      hint: valueHint || undefined,
     },
     {
       key: 'cache-hit-rate',
@@ -941,7 +948,7 @@ const USAGE_METRIC_COLUMNS = [
   { key: 'failed', header: 'Failed' },
   { key: 'issues', header: 'Issues' },
   { key: 'tokens', header: 'Tokens' },
-  { key: 'cost', header: 'Cost' },
+  { key: 'api-value', header: API_PRICE_LABEL },
   { key: 'avg-duration', header: 'Avg duration' },
 ] as const
 
@@ -999,20 +1006,12 @@ function UsageTable({
         </TableHeader>
         <TableBody className="divide-divider block divide-y md:table-row-group">
           {rows.map((row) => {
-            const params = new URLSearchParams()
-            if (row.key !== 'unknown') {
-              const paramKey =
-                dimension === 'provider'
-                  ? 'modelProviderKey'
-                  : dimension === 'developer'
-                    ? 'modelDeveloperOrgKey'
-                    : dimension === 'family' || dimension === 'family-root'
-                      ? 'modelFamily'
-                      : `${dimension}Key`
-              params.set(paramKey, row.key)
-            }
-            if (role) params.set('role', role)
-            if (projectId) params.set('projectId', projectId)
+            const reportsHref = executionReportsHref({
+              dimension,
+              key: row.key,
+              role,
+              projectId,
+            })
 
             const nextDrill =
               period && drillState
@@ -1024,8 +1023,8 @@ function UsageTable({
             const drillHref =
               period && nextDrill ? buildAiDeliveryHref(period, nextDrill) : null
 
-            const cost = formatUsageRowCost(row)
-            const tokens = totalRowTokens(row)
+            const value = formatUsageRowValue(row)
+            const tokens = totalTokens(row)
             const duration = formatUsageDuration(row.averageDurationMs)
 
             let attribution: ReactNode
@@ -1046,9 +1045,9 @@ function UsageTable({
                     >
                       By effort ›
                     </Link>
-                  ) : row.key !== 'unknown' ? (
+                  ) : reportsHref ? (
                     <Link
-                      href={`/reports/runs?${params}`}
+                      href={reportsHref}
                       className="text-fg-muted hover:text-fg text-caption underline-offset-4 hover:underline"
                     >
                       Reports
@@ -1090,9 +1089,9 @@ function UsageTable({
                   {row.label}
                 </Link>
               )
-            } else if (row.key !== 'unknown') {
+            } else if (reportsHref) {
               attribution = (
-                <Link href={`/reports/runs?${params}`} className={linkClass}>
+                <Link href={reportsHref} className={linkClass}>
                   {row.label}
                 </Link>
               )
@@ -1141,18 +1140,18 @@ function UsageTable({
                 </TableCell>
                 <TableCell className="flex h-auto items-baseline justify-between gap-2 px-0 py-0.5 text-right tabular-nums md:table-cell md:px-4 md:py-2">
                   <span className="text-fg-muted text-caption font-normal md:hidden">
-                    Cost
+                    {API_PRICE_LABEL}
                   </span>
                   <div className="flex flex-col items-end">
-                    <span>{cost.primary}</span>
-                    {!cost.isUnknown ? (
+                    <span>{value.apiValue}</span>
+                    {value.paid ? (
                       <span className="text-fg-muted text-caption">
-                        {cost.basisLabel}
+                        {value.paid.label}: {value.paid.amount}
                       </span>
                     ) : null}
-                    {cost.unpricedNote ? (
+                    {value.unpricedNote ? (
                       <span className="text-fg-muted text-caption">
-                        {cost.unpricedNote}
+                        {value.unpricedNote}
                       </span>
                     ) : null}
                   </div>

@@ -11,6 +11,7 @@ import type {
 } from '@876/projects/contracts'
 import { Badge } from '@/design-system/primitives/badge'
 import { client } from '@/lib/client'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { Label } from '@/design-system/forms/label'
 import { Textarea } from '@/design-system/forms/textarea'
@@ -238,14 +239,14 @@ function ChangeRow({
         {canMaintain ? (
           <div className="flex shrink-0 flex-wrap gap-2">
             {!reviewed ? (
-              <Button
+              <ActionButton
                 size="sm"
                 variant="secondary"
-                disabled={busy}
+                busy={busy}
                 onClick={() => void handleMarkReviewed()}
               >
                 Mark reviewed
-              </Button>
+              </ActionButton>
             ) : null}
             {!surprised ? (
               <Button
@@ -276,9 +277,9 @@ function ChangeRow({
             maxLength={4000}
           />
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" size="sm" disabled={busy}>
+            <ActionButton type="submit" size="sm" busy={busy}>
               File issue and mark undecided
-            </Button>
+            </ActionButton>
             <Button
               type="button"
               size="sm"
@@ -391,9 +392,9 @@ function QuestionCard({
             role="group"
             aria-label={`Actions for ${question.title}`}
           >
-            <Button
+            <ActionButton
               size="sm"
-              disabled={busy}
+              busy={busy}
               onClick={() =>
                 void submitAnswer(
                   question.recommendedAnswer,
@@ -402,7 +403,7 @@ function QuestionCard({
               }
             >
               Use recommendation
-            </Button>
+            </ActionButton>
             <Button
               size="sm"
               variant="secondary"
@@ -411,14 +412,14 @@ function QuestionCard({
             >
               Answer
             </Button>
-            <Button
+            <ActionButton
               size="sm"
               variant="ghost"
-              disabled={busy}
+              busy={busy}
               onClick={() => void handleLater()}
             >
               Later
-            </Button>
+            </ActionButton>
           </div>
         ) : null}
 
@@ -441,13 +442,14 @@ function QuestionCard({
               required
             />
             <div className="flex flex-wrap gap-2">
-              <Button
+              <ActionButton
                 type="submit"
                 size="sm"
-                disabled={busy || !answerText.trim()}
+                busy={busy}
+                disabled={!answerText.trim()}
               >
                 Save answer
-              </Button>
+              </ActionButton>
               <Button
                 type="button"
                 size="sm"
@@ -543,7 +545,7 @@ function UnreadPageKindsLine({
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={busyKey === key}
+                    loading={busyKey === key}
                     onClick={() => void handleStop(entry)}
                   >
                     Stop generating
@@ -571,7 +573,7 @@ function UnreadPageKindsLine({
 export function DailyReviewView({
   review,
   canMaintain,
-  basePath = '/review',
+  basePath = '/review/daily',
   projectFilter = null,
 }: {
   review: DailyReview
@@ -613,31 +615,50 @@ export function DailyReviewView({
       </nav>
 
       {review.mergedCloseout?.available === false ? (
-        <p className="text-fg-muted text-small">Merge closeout evidence could not be loaded.</p>
+        <p className="text-fg-muted text-small">
+          Merge closeout evidence could not be loaded.
+        </p>
       ) : null}
       {review.mergedCloseout?.items.length ? (
-        <section aria-labelledby="daily-review-merge-closeout" className="space-y-3">
-          <h2 id="daily-review-merge-closeout" className="text-fg text-base font-semibold">
+        <section
+          aria-labelledby="daily-review-merge-closeout"
+          className="space-y-3"
+        >
+          <h2
+            id="daily-review-merge-closeout"
+            className="text-fg text-base font-semibold"
+          >
             Merged work with open Issues
           </h2>
           <p className="text-fg-muted text-small">
-            A closing PR merged to the repository’s default branch in the 30 days ending on this review date.
-            These Issues are still open today. A merge alone does not complete them.
+            A closing PR merged to the repository’s default branch in the 30
+            days ending on this review date. These Issues are still open today.
+            A merge alone does not complete them.
           </p>
           <ul className="space-y-2">
             {review.mergedCloseout.items.map((issue) => (
-              <li key={issue.issueId} className="flex flex-wrap items-baseline gap-x-2">
-                <Link className={linkClass} href={`/issues/${encodeURIComponent(issue.identifier)}`}>
+              <li
+                key={issue.issueId}
+                className="flex flex-wrap items-baseline gap-x-2"
+              >
+                <Link
+                  className={linkClass}
+                  href={`/issues/${encodeURIComponent(issue.identifier)}`}
+                >
                   {issue.identifier} {issue.title}
                 </Link>
                 <span className="text-fg-muted text-caption">
-                  PR #{issue.number}{issue.hasOpenRun ? ' · Run still open' : ''}
+                  PR #{issue.number}
+                  {issue.hasOpenRun ? ' · Run still open' : ''}
                 </span>
               </li>
             ))}
           </ul>
           {review.mergedCloseout.more ? (
-            <p className="text-fg-muted text-small">Showing the 15 latest matches. Filter by project to narrow the list.</p>
+            <p className="text-fg-muted text-small">
+              Showing the 15 latest matches. Filter by project to narrow the
+              list.
+            </p>
           ) : null}
         </section>
       ) : null}
@@ -748,8 +769,8 @@ export function DailyReviewView({
                             {item.entityName}: {item.title}
                           </Link>
                           <Badge variant="dot" tone={riskTone}>
-            {riskText}
-          </Badge>
+                            {riskText}
+                          </Badge>
                         </div>
                         <div className="grid gap-2 sm:grid-cols-2">
                           <div className="border-line rounded-control text-small border p-2.5">

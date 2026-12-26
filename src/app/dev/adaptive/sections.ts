@@ -5,6 +5,7 @@ export const GALLERY_SECTIONS = [
   { id: 'actions', label: 'Actions' },
   { id: 'shell', label: 'Shell' },
   { id: 'lists', label: 'Lists' },
+  { id: 'views', label: 'Views' },
   { id: 'records', label: 'Records' },
   { id: 'states', label: 'States' },
   { id: 'pwa', label: 'Install and offline' },

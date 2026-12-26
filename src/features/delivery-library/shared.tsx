@@ -5,6 +5,14 @@ import {
   deliveryLibrarySelectHref,
   formatResourceKind,
 } from './constants'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
 
 export type FormAction = (formData: FormData) => Promise<void>
 
@@ -128,35 +136,34 @@ export function PinnedResourceTable({
 
   return (
     <div className="overflow-x-auto rounded border">
-      <table className="w-full text-left text-sm" data-testid={testId}>
-        <thead>
-          <tr className="text-muted-foreground border-b text-xs">
-            <th className="px-3 py-2 font-medium">Kind</th>
-            <th className="px-3 py-2 font-medium">Key</th>
-            <th className="px-3 py-2 font-medium">Path</th>
-            <th className="px-3 py-2 font-medium">Commit SHA</th>
-            <th className="px-3 py-2 font-medium">Upstream / License</th>
-          </tr>
-        </thead>
-        <tbody>
+      <Table data-testid={testId}>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Kind</TableHead>
+            <TableHead>Key</TableHead>
+            <TableHead>Path</TableHead>
+            <TableHead>Commit SHA</TableHead>
+            <TableHead>Upstream / License</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {resources.map((resource) => (
-            <tr
-              key={`${resource.kind}:${resource.key}:${resource.path}`}
-              className="border-b last:border-b-0"
-            >
-              <td className="px-3 py-2">
+            <TableRow key={`${resource.kind}:${resource.key}:${resource.path}`}>
+              <TableCell className="whitespace-normal">
                 <span className="bg-muted text-foreground inline-flex items-center rounded px-2 py-0.5 text-xs font-medium">
                   {formatResourceKind(resource.kind)}
                 </span>
-              </td>
-              <td className="px-3 py-2 font-medium">{resource.key}</td>
-              <td className="text-muted-foreground px-3 py-2 font-mono text-xs">
+              </TableCell>
+              <TableCell className="font-medium whitespace-normal">
+                {resource.key}
+              </TableCell>
+              <TableCell className="text-muted-foreground font-mono text-xs whitespace-normal">
                 {resource.path}
-              </td>
-              <td className="px-3 py-2 font-mono text-xs">
+              </TableCell>
+              <TableCell className="font-mono text-xs whitespace-normal">
                 {resource.commitSha}
-              </td>
-              <td className="text-muted-foreground px-3 py-2 text-xs">
+              </TableCell>
+              <TableCell className="text-muted-foreground text-xs whitespace-normal">
                 {resource.upstreamLicense ? (
                   <div className="flex flex-wrap items-center gap-1.5">
                     <LicenseBadge license={resource.upstreamLicense} />
@@ -169,11 +176,11 @@ export function PinnedResourceTable({
                 ) : (
                   '—'
                 )}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   )
 }

@@ -75,14 +75,14 @@ describe('buildExecutionConfiguration', () => {
   })
 
   it('preserves omitted usage fields and rejects cumulative metric clears', () => {
-    expect(
-      executionUsageInputSchema.parse({
-        outputTokens: 350,
-        reportedCurrency: 'usd',
-      })
-    ).toEqual({ outputTokens: 350, reportedCurrency: 'USD' })
+    expect(executionUsageInputSchema.parse({ outputTokens: 350 })).toEqual({
+      outputTokens: 350,
+    })
     expect(
       executionUsageInputSchema.safeParse({ inputTokens: null }).success
+    ).toBe(false)
+    expect(
+      executionUsageInputSchema.safeParse({ inputTokens: 2 ** 31 }).success
     ).toBe(false)
   })
 

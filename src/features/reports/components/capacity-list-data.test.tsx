@@ -3,6 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), labels: vi.fn() }))
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/settings',
+  useSearchParams: () => new URLSearchParams(),
+}))
+
 vi.mock('@/lib/clients/projects', () => ({
   projects: { capacity: { list: mocks.list } },
 }))
@@ -67,7 +73,7 @@ describe('CapacityListData', () => {
     expect(screen.getByText('40h')).toBeInTheDocument()
   })
 
-  it('banners capacity that could not be read and keeps an empty table', async () => {
+  it('says capacity could not be read and never calls it empty', async () => {
     mocks.list.mockResolvedValue({
       data: null,
       error: {
@@ -81,6 +87,6 @@ describe('CapacityListData', () => {
     expect(
       screen.getByText('Some capacity data could not be loaded')
     ).toBeInTheDocument()
-    expect(screen.getByText('No capacity recorded')).toBeInTheDocument()
+    expect(screen.queryByText('No capacity recorded')).not.toBeInTheDocument()
   })
 })

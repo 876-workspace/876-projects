@@ -1,10 +1,11 @@
 'use client'
 
-import type { ChangeEvent, KeyboardEvent } from 'react'
+import { useRef, type ChangeEvent, type KeyboardEvent } from 'react'
 
 import { cn } from '@/lib/utils'
 import { SearchIcon } from '@/components/ui/icons'
 import { Input } from './input'
+import { useSlashFocus } from './use-slash-focus'
 
 /**
  * One short placeholder at every width, since the long ones get cut off on a
@@ -30,9 +31,15 @@ export type InlineSearchInputProps = {
   onChange: (value: string) => void
   /** Called when Enter is pressed, for callers that want an immediate submit. */
   onEnter?: () => void
+  /** Called when Escape is pressed, for callers that clear the field. */
+  onEscape?: () => void
   placeholder?: string
   ariaLabel?: string
   className?: string
+  /** `search` when the field is the page's search. */
+  type?: 'text' | 'search'
+  /** `/` focuses this field. One field on a page takes it. */
+  slashShortcut?: boolean
 }
 
 /**
@@ -46,22 +53,33 @@ export function InlineSearchInput({
   value,
   onChange,
   onEnter,
+  onEscape,
   placeholder = 'Search…',
   ariaLabel,
   className,
+  type,
+  slashShortcut = false,
 }: InlineSearchInputProps) {
+  const ref = useRef<HTMLDivElement>(null)
+  useSlashFocus(ref, slashShortcut)
+
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     onChange(event.target.value)
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Enter') onEnter?.()
+    if (event.key === 'Escape' && onEscape) {
+      onEscape()
+      event.currentTarget.blur()
+    }
   }
 
   const resolvedPlaceholder = shortPlaceholder(placeholder)
 
   return (
     <div
+      ref={ref}
       data-console-ds=""
       className={cn('ds-search relative flex w-full items-center', className)}
     >
@@ -72,6 +90,7 @@ export function InlineSearchInput({
       <Input
         id={id}
         name={name}
+        type={type}
         value={value}
         onChange={handleChange}
         onKeyDown={handleKeyDown}

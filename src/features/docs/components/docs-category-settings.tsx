@@ -103,8 +103,8 @@ export function DocsCategorySettings({
         Categories: {uniqueGroups.length ? uniqueGroups.join(' · ') : 'none'}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Button type="button" disabled={busy} onClick={save}>
-          {busy ? 'Saving…' : 'Save categories'}
+        <Button type="button" loading={busy} onClick={save}>
+          Save categories
         </Button>
         {message ? (
           <p role="status" className="text-fg-muted text-caption">

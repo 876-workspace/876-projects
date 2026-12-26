@@ -16,6 +16,7 @@ import {
 import { FormRow } from '@/design-system/forms/form-row'
 import { Input } from '@/design-system/forms/input'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 const START_ERROR: ClientAppError = {
   code: 'projects/project-clone-invalid-start',
@@ -27,6 +28,7 @@ export function CloneProjectForm({
 }: {
   project: { id: string; name: string; key: string }
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [name, setName] = useState(`${project.name} copy`)
   const [key, setKey] = useState(project.key)
@@ -63,16 +65,19 @@ export function CloneProjectForm({
       return
     }
 
+    unsaved.markClean()
     router.push(`/projects/${encodeURIComponent(result.data.id)}`)
     router.refresh()
   }
 
   return (
     <form
+      {...unsaved.formProps}
       onSubmit={onSubmit}
       className="flex max-w-3xl flex-col gap-5"
       aria-label="Clone project"
     >
+      {unsaved.prompt}
       {error ? (
         <Callout
           tone="negative"
@@ -134,16 +139,17 @@ export function CloneProjectForm({
             <Button
               type="button"
               variant="secondary"
-              onClick={() => router.back()}
+              onClick={() => unsaved.requestLeave(() => router.back())}
               disabled={pending}
             >
               Cancel
             </Button>
             <Button
               type="submit"
-              disabled={!name.trim() || !key.trim() || pending}
+              loading={pending}
+              disabled={!name.trim() || !key.trim()}
             >
-              {pending ? 'Cloning…' : 'Clone'}
+              Clone
             </Button>
           </div>
         </CardContent>

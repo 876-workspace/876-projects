@@ -6,7 +6,6 @@ import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/identity'
 import type {
   AiHarnessModel,
   AiModelPrice,
-  CostBasis,
 } from '@876/projects/contracts'
 
 import {
@@ -27,10 +26,23 @@ import {
   isNewModel,
 } from '@/ai/catalog/format'
 import {
-  costBasisLabel,
   formatCacheHitRate,
-  formatUsd,
+  formatCacheSavings,
 } from '@/features/delivery/components/timeline/timeline-model'
+import {
+  API_PRICE_LABEL,
+  formatApiValue,
+  paidAmount,
+  unpricedNote,
+} from '@/features/usage/usage-amounts'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
 import { Callout } from '@/design-system/data/callout'
 import {
   Card,
@@ -39,9 +51,13 @@ import {
   CardTitle,
 } from '@/design-system/data/card'
 import { Skeleton } from '@/design-system/data/skeleton'
-import { Page, PageBack, PageHeader, PageTitle } from '@/design-system/layout/page'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { Badge } from '@/design-system/primitives/badge'
-
 
 function impliedEffortOf(binding: AiHarnessModel): string | null {
   const implied = binding.impliedOptions
@@ -110,98 +126,91 @@ function PricesByProviderSection({
   return (
     <div className="min-w-0">
       {/* Desktop table */}
-      <div className="hidden overflow-x-auto md:block">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead>
-            <tr className="border-line text-fg-muted border-b text-xs font-medium">
-              <th className="py-2 pr-4 font-medium">Provider / Route</th>
-              <th className="py-2 pr-4 font-medium">Tier</th>
-              <th className="py-2 pr-4 text-right font-medium">Input / 1M</th>
-              <th className="py-2 pr-4 text-right font-medium">Output / 1M</th>
-              <th className="py-2 pr-4 text-right font-medium">Cached / 1M</th>
-              <th className="py-2 pr-4 text-right font-medium">
-                Cache write / 1M
-              </th>
-              <th className="py-2 text-right font-medium">Source</th>
-            </tr>
-          </thead>
-          <tbody className="divide-divider divide-y">
-            {prices.map((row) => {
-              const isApiEquivalentRoute =
-                row.routeKey === directRouteKey && row.serviceTier === null
-              const contextNotes = row.pricingRules
-                .map((rule) => formatContextTierRule(rule, row.currency))
-                .filter((note): note is string => Boolean(note))
-              const rowKey = `${row.routeKey}:${row.serviceTier ?? 'standard'}`
+      <Table containerClassName="hidden md:block">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Provider / Route</TableHead>
+            <TableHead>Tier</TableHead>
+            <TableHead className="text-right">Input / 1M</TableHead>
+            <TableHead className="text-right">Output / 1M</TableHead>
+            <TableHead className="text-right">Cached / 1M</TableHead>
+            <TableHead className="text-right">Cache write / 1M</TableHead>
+            <TableHead className="text-right">Source</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {prices.map((row) => {
+            const isApiEquivalentRoute =
+              row.routeKey === directRouteKey && row.serviceTier === null
+            const contextNotes = row.pricingRules
+              .map((rule) => formatContextTierRule(rule, row.currency))
+              .filter((note): note is string => Boolean(note))
+            const rowKey = `${row.routeKey}:${row.serviceTier ?? 'standard'}`
 
-              return (
-                <tr key={rowKey} className="align-top">
-                  <td className="py-2.5 pr-4">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {row.providerKey ? (
-                        <Link
-                          href={`/runs/ai-catalog/providers/${encodeURIComponent(row.providerKey)}`}
-                          className="text-fg font-medium underline-offset-4 hover:underline"
-                        >
-                          {row.providerName ?? row.providerKey}
-                        </Link>
-                      ) : (
-                        <span className="text-fg font-medium">
-                          {row.routeName}
-                        </span>
-                      )}
-                      {isApiEquivalentRoute ? (
-                        <Badge variant="pill" tone="info">
-                          Used for API-equivalent cost
-                        </Badge>
-                      ) : null}
-                    </div>
-                    <p className="text-fg-muted text-caption mt-0.5">
-                      {row.routeName}
-                    </p>
-                    {contextNotes.length > 0 ? (
-                      <ul className="text-fg-muted text-caption mt-1 flex flex-col gap-0.5">
-                        {contextNotes.map((note) => (
-                          <li key={note}>{note}</li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </td>
-                  <td className="py-2.5 pr-4 text-xs">
-                    {row.serviceTier === 'fast' ? (
-                      <Badge variant="pill" tone="warning">
-                        Fast
-                      </Badge>
+            return (
+              <TableRow key={rowKey}>
+                <TableCell className="whitespace-normal">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {row.providerKey ? (
+                      <Link
+                        href={`/runs/ai-catalog/providers/${encodeURIComponent(row.providerKey)}`}
+                        className="text-fg font-medium underline-offset-4 hover:underline"
+                      >
+                        {row.providerName ?? row.providerKey}
+                      </Link>
                     ) : (
-                      <span className="text-fg-muted">
-                        {formatServiceTier(row.serviceTier)}
+                      <span className="text-fg font-medium">
+                        {row.routeName}
                       </span>
                     )}
-                  </td>
-                  <td className="text-fg py-2.5 pr-4 text-right text-xs tabular-nums">
-                    {formatDecimalPrice(row.inputPerMillion, row.currency)}
-                  </td>
-                  <td className="text-fg py-2.5 pr-4 text-right text-xs tabular-nums">
-                    {formatDecimalPrice(row.outputPerMillion, row.currency)}
-                  </td>
-                  <td className="text-fg-muted py-2.5 pr-4 text-right text-xs tabular-nums">
-                    {formatDecimalPrice(
-                      row.cachedInputPerMillion,
-                      row.currency
-                    )}
-                  </td>
-                  <td className="text-fg-muted py-2.5 pr-4 text-right text-xs tabular-nums">
-                    {formatDecimalPrice(row.cacheWritePerMillion, row.currency)}
-                  </td>
-                  <td className="text-fg-muted py-2.5 text-right text-xs">
-                    {row.sourceKey ?? '—'}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+                    {isApiEquivalentRoute ? (
+                      <Badge variant="pill" tone="info">
+                        Used for API-price value
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <p className="text-fg-muted text-caption mt-0.5">
+                    {row.routeName}
+                  </p>
+                  {contextNotes.length > 0 ? (
+                    <ul className="text-fg-muted text-caption mt-1 flex flex-col gap-0.5">
+                      {contextNotes.map((note) => (
+                        <li key={note}>{note}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </TableCell>
+                <TableCell className="text-xs">
+                  {row.serviceTier === 'fast' ? (
+                    <Badge variant="pill" tone="warning">
+                      Fast
+                    </Badge>
+                  ) : (
+                    <span className="text-fg-muted">
+                      {formatServiceTier(row.serviceTier)}
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell className="text-fg text-right text-xs tabular-nums">
+                  {formatDecimalPrice(row.inputPerMillion, row.currency)}
+                </TableCell>
+                <TableCell className="text-fg text-right text-xs tabular-nums">
+                  {formatDecimalPrice(row.outputPerMillion, row.currency)}
+                </TableCell>
+                <TableCell className="text-fg-muted text-right text-xs tabular-nums">
+                  {formatDecimalPrice(row.cachedInputPerMillion, row.currency)}
+                </TableCell>
+                <TableCell className="text-fg-muted text-right text-xs tabular-nums">
+                  {formatDecimalPrice(row.cacheWritePerMillion, row.currency)}
+                </TableCell>
+                <TableCell className="text-fg-muted text-right text-xs">
+                  {row.sourceKey ?? '—'}
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </Table>
 
       {/* Stacked mobile rows (390px) */}
       <ul className="divide-divider flex flex-col divide-y md:hidden">
@@ -235,7 +244,7 @@ function PricesByProviderSection({
                 ) : null}
                 {isApiEquivalentRoute ? (
                   <Badge variant="pill" tone="info">
-                    Used for API-equivalent cost
+                    Used for API-price value
                   </Badge>
                 ) : null}
               </div>
@@ -283,7 +292,11 @@ function PricesByProviderSection({
   )
 }
 
-function HarnessesSection({ bindings }: { bindings: readonly AiHarnessModel[] }) {
+function HarnessesSection({
+  bindings,
+}: {
+  bindings: readonly AiHarnessModel[]
+}) {
   if (bindings.length === 0) {
     return (
       <p className="text-fg-muted text-small">
@@ -294,59 +307,57 @@ function HarnessesSection({ bindings }: { bindings: readonly AiHarnessModel[] })
 
   return (
     <div className="min-w-0">
-      <div className="hidden overflow-x-auto md:block">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead>
-            <tr className="border-line text-fg-muted border-b text-xs font-medium">
-              <th className="py-2 pr-4 font-medium">Harness</th>
-              <th className="py-2 pr-4 font-medium">Raw identifier</th>
-              <th className="py-2 pr-4 font-medium">Route</th>
-              <th className="py-2 font-medium">Implied effort</th>
-            </tr>
-          </thead>
-          <tbody className="divide-divider divide-y">
-            {bindings.map((binding) => {
-              const implied = impliedEffortOf(binding)
-              return (
-                <tr key={binding.id} className="align-middle">
-                  <td className="py-2.5 pr-4 text-xs font-medium">
+      <Table containerClassName="hidden md:block">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Harness</TableHead>
+            <TableHead>Raw identifier</TableHead>
+            <TableHead>Route</TableHead>
+            <TableHead>Implied effort</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {bindings.map((binding) => {
+            const implied = impliedEffortOf(binding)
+            return (
+              <TableRow key={binding.id}>
+                <TableCell className="text-xs font-medium">
+                  <Link
+                    href={`/runs/ai-catalog/harnesses/${encodeURIComponent(binding.harnessKey)}`}
+                    className="text-fg underline-offset-4 hover:underline"
+                  >
+                    {binding.harnessKey}
+                  </Link>
+                </TableCell>
+                <TableCell className="text-fg font-mono text-xs break-all whitespace-normal">
+                  {binding.rawModelIdentifier}
+                </TableCell>
+                <TableCell className="text-fg-muted text-xs">
+                  {binding.routeKey ? (
                     <Link
-                      href={`/runs/ai-catalog/harnesses/${encodeURIComponent(binding.harnessKey)}`}
-                      className="text-fg underline-offset-4 hover:underline"
+                      href={`/runs/ai-catalog/routes/${encodeURIComponent(binding.routeKey)}`}
+                      className="hover:text-fg underline-offset-4 hover:underline"
                     >
-                      {binding.harnessKey}
+                      {binding.routeKey}
                     </Link>
-                  </td>
-                  <td className="text-fg py-2.5 pr-4 font-mono text-xs break-all">
-                    {binding.rawModelIdentifier}
-                  </td>
-                  <td className="text-fg-muted py-2.5 pr-4 text-xs">
-                    {binding.routeKey ? (
-                      <Link
-                        href={`/runs/ai-catalog/routes/${encodeURIComponent(binding.routeKey)}`}
-                        className="hover:text-fg underline-offset-4 hover:underline"
-                      >
-                        {binding.routeKey}
-                      </Link>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                  <td className="text-fg py-2.5 text-xs">
-                    {implied ? (
-                      <Badge variant="outline" tone="neutral">
-                        {implied}
-                      </Badge>
-                    ) : (
-                      <span className="text-fg-muted">—</span>
-                    )}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+                  ) : (
+                    '—'
+                  )}
+                </TableCell>
+                <TableCell className="text-fg text-xs">
+                  {implied ? (
+                    <Badge variant="outline" tone="neutral">
+                      {implied}
+                    </Badge>
+                  ) : (
+                    <span className="text-fg-muted">—</span>
+                  )}
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </Table>
 
       <ul className="divide-divider flex flex-col divide-y md:hidden">
         {bindings.map((binding) => {
@@ -423,9 +434,7 @@ export async function ModelDetailData({
               {iconKey ? (
                 <AiBrandIcon iconKey={iconKey} name={modelKey} size={24} />
               ) : null}
-              <PageTitle className="font-mono break-all">
-                {modelKey}
-              </PageTitle>
+              <PageTitle className="font-mono break-all">{modelKey}</PageTitle>
               <Badge variant="pill" tone="neutral">
                 Not in catalogue
               </Badge>
@@ -461,7 +470,7 @@ export async function ModelDetailData({
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-4">
-                  <dl className="grid gap-4 sm:grid-cols-3 tabular-nums">
+                  <dl className="grid gap-4 tabular-nums sm:grid-cols-3">
                     <div className="border-line rounded-control border p-3">
                       <dt className="text-fg-muted text-caption">
                         Executions (30 days)
@@ -554,22 +563,18 @@ export async function ModelDetailData({
 
   const modelCostGroup = usageSummaryResult.error
     ? null
-    : (usageSummaryResult.data.groups.find((group) => group.key === model.key) ??
-      null)
-  const costBasis: CostBasis = modelCostGroup?.costBasis ?? 'unknown'
-  const formattedCost =
-    modelCostGroup &&
-    modelCostGroup.cost !== null &&
-    costBasis !== 'unknown'
-      ? formatUsd(modelCostGroup.cost, modelCostGroup.currency ?? 'USD')
-      : null
+    : (usageSummaryResult.data.groups.find(
+        (group) => group.key === model.key
+      ) ?? null)
+  const apiValue = modelCostGroup ? formatApiValue(modelCostGroup) : null
+  const paid = modelCostGroup ? paidAmount(modelCostGroup) : null
+  const unpriced = unpricedNote(modelCostGroup?.unpricedRequests ?? 0)
   const formattedCacheHit = modelCostGroup
     ? formatCacheHitRate(modelCostGroup.cacheHitRate)
     : null
-  const formattedCacheSavings =
-    modelCostGroup && modelCostGroup.cacheSavings !== null
-      ? formatUsd(modelCostGroup.cacheSavings, modelCostGroup.currency ?? 'USD')
-      : null
+  const cacheSavings = modelCostGroup
+    ? formatCacheSavings(modelCostGroup.cacheSavings, modelCostGroup.currency)
+    : null
 
   const modelsDevUrl = model.upstreamModelId
     ? `https://models.dev/?q=${encodeURIComponent(model.upstreamModelId)}`
@@ -625,11 +630,7 @@ export async function ModelDetailData({
       <PageHeader className="mb-0 flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
           {modelLogoKey ? (
-            <AiBrandIcon
-              iconKey={modelLogoKey}
-              name={model.name}
-              size={24}
-            />
+            <AiBrandIcon iconKey={modelLogoKey} name={model.name} size={24} />
           ) : null}
           <PageTitle className="break-words">{model.name}</PageTitle>
           {model.lifecycle ? (
@@ -672,7 +673,10 @@ export async function ModelDetailData({
             <span aria-hidden="true">·</span>
           ) : null}
           {familyPath.length > 0 ? (
-            <nav aria-label="Model family path" className="flex flex-wrap items-center gap-1">
+            <nav
+              aria-label="Model family path"
+              className="flex flex-wrap items-center gap-1"
+            >
               {familyPath.map((node, index) => (
                 <span key={node.key} className="inline-flex items-center gap-1">
                   {index > 0 ? <span aria-hidden="true">›</span> : null}
@@ -807,7 +811,7 @@ export async function ModelDetailData({
               </Callout>
             ) : (
               <>
-                <dl className="grid gap-4 sm:grid-cols-3 tabular-nums">
+                <dl className="grid gap-4 tabular-nums sm:grid-cols-3">
                   <div className="border-line rounded-control border p-3">
                     <dt className="text-fg-muted text-caption">
                       Executions (30 days)
@@ -818,16 +822,19 @@ export async function ModelDetailData({
                   </div>
                   <div className="border-line rounded-control border p-3">
                     <dt className="text-fg-muted text-caption">
-                      {formattedCost
-                        ? costBasisLabel(costBasis)
-                        : 'API-equivalent cost'}
+                      {API_PRICE_LABEL}
                     </dt>
                     <dd className="text-fg text-heading mt-1 font-medium">
-                      {formattedCost ?? 'Unknown'}
+                      {apiValue ?? 'Unknown'}
                     </dd>
-                    {modelCostGroup && modelCostGroup.unpricedObservations > 0 ? (
+                    {paid ? (
                       <p className="text-fg-muted text-caption mt-0.5">
-                        excludes {modelCostGroup.unpricedObservations} unpriced
+                        {paid.label}: {paid.amount}
+                      </p>
+                    ) : null}
+                    {unpriced ? (
+                      <p className="text-fg-muted text-caption mt-0.5">
+                        {unpriced}
                       </p>
                     ) : null}
                   </div>
@@ -835,8 +842,8 @@ export async function ModelDetailData({
                     <dt className="text-fg-muted text-caption">Cache</dt>
                     <dd className="text-fg text-small mt-1 font-medium">
                       {formattedCacheHit ?? '—'}
-                      {formattedCacheSavings
-                        ? ` · ${formattedCacheSavings} saved`
+                      {cacheSavings
+                        ? ` · ${cacheSavings.amount} ${cacheSavings.isCost ? 'cost' : 'saved'}`
                         : ''}
                     </dd>
                   </div>

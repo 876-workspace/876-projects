@@ -13,10 +13,8 @@ import type { Journal } from './journal.js'
 import type { Outbox, QueuedOp } from './outbox.js'
 import { emptyState, type Entry } from './state.js'
 import {
-  buildFingerprint,
   readAgyTier,
   readAgyUsage,
-  readClaudeSession,
   readClaudeUsage,
   readCodexRollout,
   grokPrincipalId,
@@ -200,7 +198,7 @@ describe('usage-readers', () => {
     ])
   })
 
-  it('1. Codex fixture (3 token_count events, rate_limits with primary 300 min and secondary 10080 min) -> 3 observations with exact numbers and ids, and 2 limits (session, weekly)', async () => {
+  it('1. Codex fixture (rate_limits with primary 300 min and secondary 10080 min) -> 2 limits (session, weekly)', async () => {
     const text = await readFile(
       join(FIXTURES_DIR, 'codex-rollout.jsonl'),
       'utf8'
@@ -208,57 +206,8 @@ describe('usage-readers', () => {
     const testAccount = 'codex-account-1'
 
     const result = readCodexRollout(text, {
-      sessionId: 'sess_codex_123',
       machineId: 'host_codex_test',
       accountRef: testAccount,
-      fingerprint: 'host_codex_test:codex:hash_dir_1',
-    })
-
-    expect(result.observations).toHaveLength(3)
-
-    expect(result.observations[0]).toEqual({
-      source: 'history-scan',
-      sourceEventId: 'codex:sess_codex_123:1',
-      sourceFingerprint: 'host_codex_test:codex:hash_dir_1',
-      harnessKey: 'codex',
-      rawModel: 'o3-mini',
-      inputTokens: 100,
-      cachedInputTokens: 20,
-      cacheWriteTokens: 10,
-      outputTokens: 50,
-      reasoningTokens: 15,
-      quality: 'reported',
-      observedAt: Math.floor(Date.parse('2026-11-09T10:00:00.000Z') / 1000),
-    })
-
-    expect(result.observations[1]).toEqual({
-      source: 'history-scan',
-      sourceEventId: 'codex:sess_codex_123:2',
-      sourceFingerprint: 'host_codex_test:codex:hash_dir_1',
-      harnessKey: 'codex',
-      rawModel: 'o3-mini',
-      inputTokens: 200,
-      cachedInputTokens: 50,
-      cacheWriteTokens: 0,
-      outputTokens: 70,
-      reasoningTokens: 30,
-      quality: 'reported',
-      observedAt: Math.floor(Date.parse('2026-11-09T10:05:00.000Z') / 1000),
-    })
-
-    expect(result.observations[2]).toEqual({
-      source: 'history-scan',
-      sourceEventId: 'codex:sess_codex_123:3',
-      sourceFingerprint: 'host_codex_test:codex:hash_dir_1',
-      harnessKey: 'codex',
-      rawModel: 'o3-mini',
-      inputTokens: 300,
-      cachedInputTokens: 100,
-      cacheWriteTokens: 25,
-      outputTokens: 80,
-      reasoningTokens: 20,
-      quality: 'reported',
-      observedAt: Math.floor(Date.parse('2026-11-09T10:10:00.000Z') / 1000),
     })
 
     expect(result.limits).toHaveLength(2)
@@ -309,10 +258,8 @@ describe('usage-readers', () => {
 
   it('returns normalized planType from the last Codex rate_limits and null for unknown values', () => {
     const ctx = {
-      sessionId: 'sess_plus',
       machineId: 'host_codex_test',
       accountRef: 'codex-account-plus',
-      fingerprint: 'host_codex_test:codex:hash_dir_1',
     }
     const plusText = [
       JSON.stringify({
@@ -359,122 +306,18 @@ describe('usage-readers', () => {
     ).toBeNull()
   })
 
-  it('2. Claude fixture (5 usage lines, one duplicated, one <synthetic>) -> 3 observations with exact numbers, including the input sum rule', async () => {
-    const text = await readFile(
-      join(FIXTURES_DIR, 'claude-session.jsonl'),
-      'utf8'
-    )
-
-    const result = readClaudeSession(text, {
-      sessionId: 'sess_claude_456',
-      fingerprint: 'host_claude_test:claude-code:hash_dir_2',
-    })
-
-    expect(result.observations).toHaveLength(3)
-
-    // First line: inputTokens = 1000 + 300 (cache read) + 200 (cache write) = 1500
-    expect(result.observations[0]).toEqual({
-      source: 'history-scan',
-      sourceEventId: 'claude:sess_claude_456:msg_1:req_1',
-      sourceFingerprint: 'host_claude_test:claude-code:hash_dir_2',
-      harnessKey: 'claude-code',
-      rawModel: 'claude-3-5-sonnet-20241022',
-      inputTokens: 1500,
-      cachedInputTokens: 300,
-      cacheWriteTokens: 200,
-      outputTokens: 150,
-      reasoningTokens: 0,
-      quality: 'reported',
-      observedAt: Math.floor(Date.parse('2026-11-09T11:00:00.000Z') / 1000),
-    })
-
-    // Third line (<synthetic>) was skipped; line 4 is sidechain subagent:
-    // inputTokens = 400 + 100 + 50 = 550
-    expect(result.observations[1]).toEqual({
-      source: 'history-scan',
-      sourceEventId: 'claude:sess_claude_456:msg_3:req_3',
-      sourceFingerprint: 'host_claude_test:claude-code:hash_dir_2',
-      harnessKey: 'claude-code',
-      rawModel: 'claude-3-5-haiku-20241022',
-      inputTokens: 550,
-      cachedInputTokens: 100,
-      cacheWriteTokens: 50,
-      outputTokens: 80,
-      reasoningTokens: 0,
-      quality: 'reported',
-      observedAt: Math.floor(Date.parse('2026-11-09T11:10:00.000Z') / 1000),
-    })
-
-    // Line 5: inputTokens = 2000 + 500 + 100 = 2600
-    expect(result.observations[2]).toEqual({
-      source: 'history-scan',
-      sourceEventId: 'claude:sess_claude_456:msg_4:req_4',
-      sourceFingerprint: 'host_claude_test:claude-code:hash_dir_2',
-      harnessKey: 'claude-code',
-      rawModel: 'claude-3-5-sonnet-20241022',
-      inputTokens: 2600,
-      cachedInputTokens: 500,
-      cacheWriteTokens: 100,
-      outputTokens: 300,
-      reasoningTokens: 0,
-      quality: 'reported',
-      observedAt: Math.floor(Date.parse('2026-11-09T11:15:00.000Z') / 1000),
-    })
-  })
-
   it('3. Malformed lines are skipped without throwing', async () => {
     const text = await readFile(join(FIXTURES_DIR, 'malformed.jsonl'), 'utf8')
 
     let codexResult: ReturnType<typeof readCodexRollout> | undefined
     expect(() => {
       codexResult = readCodexRollout(text, {
-        sessionId: 'sess_malformed',
         machineId: 'host_test',
         accountRef: '0'.repeat(64),
-        fingerprint: 'fp',
       })
     }).not.toThrow()
 
-    expect(codexResult?.observations).toHaveLength(1)
-    expect(codexResult?.observations[0].inputTokens).toBe(50)
     expect(codexResult?.limits).toHaveLength(0)
-
-    let claudeResult: ReturnType<typeof readClaudeSession> | undefined
-    expect(() => {
-      claudeResult = readClaudeSession(text, {
-        sessionId: 'sess_malformed',
-        fingerprint: 'fp',
-      })
-    }).not.toThrow()
-    expect(claudeResult?.observations).toHaveLength(0)
-  })
-
-  it('skips readings with a malformed number instead of poisoning the batch', () => {
-    const line = (usage: Record<string, unknown>) =>
-      JSON.stringify({
-        type: 'event_msg',
-        timestamp: '2026-11-09T10:00:00.000Z',
-        payload: { type: 'token_count', info: { last_token_usage: usage } },
-      })
-    const text = [
-      line({ input_tokens: 'abc', output_tokens: 1 }),
-      line({ input_tokens: 1.5, output_tokens: 1 }),
-      line({ input_tokens: -3, output_tokens: 1 }),
-      line({ input_tokens: 10, output_tokens: 2 }),
-    ].join('\n')
-    const result = readCodexRollout(text, {
-      sessionId: 's',
-      machineId: 'h',
-      accountRef: '0'.repeat(64),
-      fingerprint: 'fp',
-    })
-    expect(result.observations).toHaveLength(1)
-    // The event number still counts skipped readings, so ids stay stable between scans.
-    expect(result.observations[0]).toMatchObject({
-      sourceEventId: 'codex:s:4',
-      inputTokens: 10,
-      outputTokens: 2,
-    })
   })
 
   it('skips a limit window without a valid used_percent and keeps one entry per window kind', () => {
@@ -489,10 +332,8 @@ describe('usage-readers', () => {
         },
       })
     const ctx = {
-      sessionId: 's',
       machineId: 'h',
       accountRef: '0'.repeat(64),
-      fingerprint: 'fp',
     }
     const missing = readCodexRollout(
       rate(
@@ -514,31 +355,6 @@ describe('usage-readers', () => {
     expect(bothWeekly.limits.map((l) => [l.windowKind, l.usedPercent])).toEqual(
       [['weekly', 10]]
     )
-  })
-
-  it('skips Claude usage lines that have neither a message id nor a request id', () => {
-    const line = (message: Record<string, unknown>, requestId?: string) =>
-      JSON.stringify({
-        timestamp: '2026-11-09T11:00:00.000Z',
-        ...(requestId ? { requestId } : {}),
-        message: {
-          model: 'claude-x',
-          usage: { input_tokens: 5, output_tokens: 1 },
-          ...message,
-        },
-      })
-    const result = readClaudeSession(
-      [line({}), line({}), line({ id: 'm1' }, 'r1')].join('\n'),
-      { sessionId: 's', fingerprint: 'fp' }
-    )
-    expect(result.observations.map((o) => o.sourceEventId)).toEqual([
-      'claude:s:m1:r1',
-    ])
-  })
-
-  it('buildFingerprint creates expected colon-separated string', () => {
-    const fp = buildFingerprint('host_1', 'codex', '/path/to/sessions')
-    expect(fp).toMatch(/^host_1:codex:[0-9a-f]{64}$/)
   })
 
   it('readOpenRouterUsage reads key budget, free daily quota, and account credits from the official API without leaking the key', async () => {

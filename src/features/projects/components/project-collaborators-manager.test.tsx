@@ -14,6 +14,7 @@ vi.mock('@/lib/client/request', () => ({
 }))
 
 import { ProjectCollaboratorsManager } from './project-collaborators-manager.js'
+import { pickRecord } from '@/test/pick-record'
 
 describe('ProjectCollaboratorsManager (People)', () => {
   beforeEach(() => {
@@ -65,9 +66,7 @@ describe('ProjectCollaboratorsManager (People)', () => {
     })
 
     // Add Linus as Viewer.
-    fireEvent.change(screen.getByLabelText(/Add a person/i), {
-      target: { value: 'mem_new' },
-    })
+    await pickRecord(/Add a person/i, /Linus Torvalds/)
     fireEvent.change(screen.getByLabelText(/^Role$/i), {
       target: { value: 'viewer' },
     })

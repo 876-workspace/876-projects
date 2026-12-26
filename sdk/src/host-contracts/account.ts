@@ -1,6 +1,10 @@
 /** Projects-owned account boundary. Preserve the hosted provider's existing wire values. */
 import { z } from 'zod'
 import type { Result } from '../types.js'
+import {
+  platformRoutingMembershipProjectionSchema,
+  platformSubscriptionProjectionSchema,
+} from './platform.js'
 
 export const appMembershipsMeRetrieveParamsProjectionSchema = z.object({
   organizationId: z.string(),
@@ -86,5 +90,32 @@ export type AccountOperations = {
         ...args: z.output<typeof appMembershipsMeRetrieveArgsSchema>
       ) => Promise<Result<z.output<typeof appMembershipsMeRetrieveDataSchema>>>
     }
+  }
+}
+
+/**
+ * What an app must know about the signed-in person before it shows a page, as
+ * Core's `appAccess.start` answers it. `organization_id` names the organization
+ * that `subscription`, `membership` and `features` describe.
+ */
+export const appAccessStartDataSchema = z.object({
+  user: z.object({ id: z.string(), status: z.string().nullable() }),
+  memberships: z.array(platformRoutingMembershipProjectionSchema),
+  organization_id: z.string().nullable(),
+  subscription: platformSubscriptionProjectionSchema.nullable(),
+  membership: appMembershipsMeRetrieveDataSchema.nullable(),
+  features: z.array(z.object({ slug: z.string() })),
+  /** The flags could not be read, so `features` is empty for that reason. */
+  features_unavailable: z.boolean().optional(),
+})
+export type AppAccessStart = z.output<typeof appAccessStartDataSchema>
+
+/** What an identity provider's account client answers, with the person's token. */
+export type AccountProviderOperations = AccountOperations & {
+  appAccess: {
+    start: (
+      appSlug: string,
+      params: { organizationId?: string }
+    ) => Promise<Result<AppAccessStart>>
   }
 }

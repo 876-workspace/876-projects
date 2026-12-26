@@ -171,4 +171,25 @@ describe('usePhoneListPages', () => {
       signal: expect.any(AbortSignal),
     })
   })
+
+  it('keeps the rows when a background refresh fails, with when they loaded', async () => {
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce(page(['a', 'b'], false))
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: 'error/service-unavailable', message: 'down' },
+      })
+    const { result } = renderHook(() =>
+      usePhoneListPages({ load, toRow, resetKey: 'all' })
+    )
+    await waitFor(() => expect(result.current.rows).toHaveLength(2))
+    const fetchedAt = result.current.fetchedAt
+    expect(typeof fetchedAt).toBe('number')
+    act(() => result.current.refresh())
+    expect(result.current.rows).toHaveLength(2)
+    await waitFor(() => expect(result.current.error).not.toBeNull())
+    expect(result.current.rows.map((row) => row.id)).toEqual(['a', 'b'])
+    expect(result.current.fetchedAt).toBe(fetchedAt)
+  })
 })

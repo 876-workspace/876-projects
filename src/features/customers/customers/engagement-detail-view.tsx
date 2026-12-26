@@ -1,6 +1,4 @@
-import { recordDisplayName } from '@/lib/records/display-name'
 import type { ReactNode } from 'react'
-import { PageTitle } from '@/design-system/layout/page'
 import type {
   ApprovalDto,
   ChangeOrderDto,
@@ -12,8 +10,6 @@ import type {
 import {
   approvalsCentreHref,
   changeOrderDetailHref,
-  customerDetailHref,
-  engagementsListHref,
   projectClientHref,
   requestDetailHref,
   requestsInboxHref,
@@ -39,7 +35,6 @@ import {
 import {
   ApprovalDecisionBadge,
   ChangeOrderStatusBadge,
-  CustomersSubnav,
   DESTRUCTIVE_BUTTON_CLASS,
   EngagementStatusBadge,
   type FormAction,
@@ -49,6 +44,15 @@ import {
   RequestDispositionBadge,
   SECONDARY_BUTTON_CLASS,
 } from './shared.js'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export type EngagementDetailViewProps = {
   engagement: EngagementDto
@@ -92,45 +96,7 @@ export function EngagementDetailView({
 
   return (
     <div className="space-y-6" data-testid="engagement-detail-view">
-      <CustomersSubnav active="engagements" />
-
       {deliverablesContent}
-
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
-        <div>
-          <div className="text-muted-foreground text-xs">
-            <a
-              href={engagementsListHref()}
-              className="text-primary hover:underline"
-            >
-              Engagements
-            </a>{' '}
-            /{' '}
-            <a
-              href={customerDetailHref(engagement.billingCustomerId)}
-              className="text-primary hover:underline"
-            >
-              {recordDisplayName(engagement.customer?.name, 'Customer unavailable', engagement.billingCustomerId)}
-            </a>{' '}
-            / {engagement.key}
-          </div>
-          <PageTitle className="mt-1">
-            {engagement.key} — {engagement.name}
-          </PageTitle>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="bg-muted inline-flex items-center rounded px-2 py-0.5 text-xs font-medium">
-            {formatEngagementType(engagement.type)}
-          </span>
-          <EngagementStatusBadge status={engagement.status} />
-          {engagement.billingProjectId ? (
-            <span className="text-muted-foreground inline-flex items-center rounded border px-2 py-0.5 text-xs">
-              Billing: {engagement.billingProjectId}
-            </span>
-          ) : null}
-        </div>
-      </div>
 
       <section
         className="space-y-2 rounded border p-4"
@@ -184,7 +150,7 @@ export function EngagementDetailView({
             further.
           </p>
         ) : (
-          <form
+          <GuardedForm
             action={onTransition}
             data-testid="transition-engagement-form"
             className="flex flex-wrap items-end gap-2 rounded border p-3"
@@ -246,7 +212,7 @@ export function EngagementDetailView({
             <button type="submit" className={PRIMARY_BUTTON_CLASS}>
               Transition status
             </button>
-          </form>
+          </GuardedForm>
         )}
       </section>
 
@@ -267,22 +233,19 @@ export function EngagementDetailView({
           </p>
         ) : (
           <div className="overflow-x-auto rounded border">
-            <table
-              className="w-full text-left text-sm"
-              data-testid="engagement-projects-table"
-            >
-              <thead>
-                <tr className="text-muted-foreground border-b text-xs">
-                  <th className="px-3 py-2 font-medium">Project</th>
-                  <th className="px-3 py-2 font-medium">Role</th>
-                  <th className="px-3 py-2 font-medium">Linked</th>
-                  <th className="px-3 py-2 text-right font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table data-testid="engagement-projects-table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Project</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead>Linked</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {engagement.projects.map((link) => (
-                  <tr key={link.projectId} className="border-b last:border-b-0">
-                    <td className="px-3 py-2">
+                  <TableRow key={link.projectId}>
+                    <TableCell className="whitespace-normal">
                       <a
                         href={projectClientHref(link.projectId)}
                         className="text-primary font-medium hover:underline"
@@ -291,16 +254,16 @@ export function EngagementDetailView({
                           ? `${link.project.key} — ${link.project.name}`
                           : link.projectId}
                       </a>
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
                       <span className="bg-muted inline-flex items-center rounded px-2 py-0.5 text-xs font-medium">
                         {formatEngagementProjectRole(link.role)}
                       </span>
-                    </td>
-                    <td className="text-muted-foreground px-3 py-2 text-xs">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-xs whitespace-normal">
                       {formatUnixDay(link.createdAt)}
-                    </td>
-                    <td className="px-3 py-2 text-right">
+                    </TableCell>
+                    <TableCell className="text-right whitespace-normal">
                       <form
                         action={onUnlinkProject}
                         data-testid={`unlink-engagement-project-form-${link.projectId}`}
@@ -317,15 +280,15 @@ export function EngagementDetailView({
                           Unlink
                         </button>
                       </form>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
 
-        <form
+        <GuardedForm
           action={onLinkProject}
           data-testid="link-engagement-project-form"
           className="flex flex-wrap items-end gap-2 rounded border p-3"
@@ -334,6 +297,7 @@ export function EngagementDetailView({
             Project
             <ProjectSelectField
               projects={unlinkedProjects}
+              excluded={[...linkedProjectIds]}
               name="projectId"
               required
             />
@@ -359,7 +323,7 @@ export function EngagementDetailView({
           <button type="submit" className={PRIMARY_BUTTON_CLASS}>
             Link project
           </button>
-        </form>
+        </GuardedForm>
       </section>
 
       <section
@@ -370,7 +334,7 @@ export function EngagementDetailView({
           Engagement details
         </h3>
 
-        <form
+        <GuardedForm
           action={onUpdate}
           data-testid="edit-engagement-form"
           className="space-y-3 rounded border p-4"
@@ -487,7 +451,7 @@ export function EngagementDetailView({
           <button type="submit" className={PRIMARY_BUTTON_CLASS}>
             Save details
           </button>
-        </form>
+        </GuardedForm>
       </section>
 
       <section
@@ -707,7 +671,7 @@ export function EngagementDetailView({
                   </div>
 
                   {onRequestBaselineApproval && needsApproval ? (
-                    <form
+                    <GuardedForm
                       action={onRequestBaselineApproval}
                       data-testid={`request-baseline-approval-${baseline.id}`}
                       className="flex flex-wrap items-end gap-2 border-t pt-2"
@@ -753,7 +717,7 @@ export function EngagementDetailView({
                       <button type="submit" className={SECONDARY_BUTTON_CLASS}>
                         Request approval
                       </button>
-                    </form>
+                    </GuardedForm>
                   ) : null}
                 </div>
               )
@@ -762,7 +726,7 @@ export function EngagementDetailView({
         )}
 
         {onCreateBaseline ? (
-          <form
+          <GuardedForm
             action={onCreateBaseline}
             data-testid="create-baseline-form"
             className="space-y-3 border-t pt-3"
@@ -823,7 +787,7 @@ export function EngagementDetailView({
             <button type="submit" className={PRIMARY_BUTTON_CLASS}>
               Create scope baseline
             </button>
-          </form>
+          </GuardedForm>
         ) : null}
       </section>
 
@@ -844,48 +808,47 @@ export function EngagementDetailView({
           </p>
         ) : (
           <div className="overflow-x-auto rounded border">
-            <table
-              className="w-full text-left text-sm"
-              data-testid="engagement-change-orders-list"
-            >
-              <thead className="bg-muted/50 text-muted-foreground border-b text-xs uppercase">
-                <tr>
-                  <th className="px-3 py-2 font-medium">Key</th>
-                  <th className="px-3 py-2 font-medium">Title</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
-                  <th className="px-3 py-2 font-medium">Issues</th>
-                  <th className="px-3 py-2 font-medium">Quote ID</th>
-                  <th className="px-3 py-2 font-medium">Subject hash</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
+            <Table data-testid="engagement-change-orders-list">
+              <TableHeader className="bg-muted/50">
+                <TableRow>
+                  <TableHead>Key</TableHead>
+                  <TableHead>Title</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Issues</TableHead>
+                  <TableHead>Quote ID</TableHead>
+                  <TableHead>Subject hash</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {changeOrders.map((co) => (
-                  <tr key={co.id} className="hover:bg-muted/30">
-                    <td className="px-3 py-2 font-medium">
+                  <TableRow key={co.id} className="hover:bg-muted/30">
+                    <TableCell className="font-medium whitespace-normal">
                       <a
                         href={changeOrderDetailHref(co.id)}
                         className="text-primary hover:underline"
                       >
                         {co.key}
                       </a>
-                    </td>
-                    <td className="px-3 py-2">{co.title}</td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
+                      {co.title}
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
                       <ChangeOrderStatusBadge status={co.status} />
-                    </td>
-                    <td className="text-muted-foreground px-3 py-2">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground whitespace-normal">
                       {co.issueIds.length}
-                    </td>
-                    <td className="text-muted-foreground px-3 py-2">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground whitespace-normal">
                       {co.quoteId ?? '—'}
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
                       <code className="text-xs">{co.subjectHash}</code>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
 
@@ -895,7 +858,7 @@ export function EngagementDetailView({
               Create a scope baseline before raising a change order.
             </p>
           ) : (
-            <form
+            <GuardedForm
               action={onCreateChangeOrder}
               data-testid="create-change-order-form"
               className="space-y-3 border-t pt-3"
@@ -953,7 +916,7 @@ export function EngagementDetailView({
               <button type="submit" className={PRIMARY_BUTTON_CLASS}>
                 Create change order
               </button>
-            </form>
+            </GuardedForm>
           )
         ) : null}
       </section>
@@ -984,53 +947,50 @@ export function EngagementDetailView({
           </p>
         ) : (
           <div className="overflow-x-auto rounded border">
-            <table
-              className="w-full text-left text-sm"
-              data-testid="engagement-requests-list"
-            >
-              <thead className="bg-muted/50 text-muted-foreground border-b text-xs uppercase">
-                <tr>
-                  <th className="px-3 py-2 font-medium">Request</th>
-                  <th className="px-3 py-2 font-medium">Subject</th>
-                  <th className="px-3 py-2 font-medium">Classification</th>
-                  <th className="px-3 py-2 font-medium">Disposition</th>
-                  <th className="px-3 py-2 font-medium">AI draft</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
+            <Table data-testid="engagement-requests-list">
+              <TableHeader className="bg-muted/50">
+                <TableRow>
+                  <TableHead>Request</TableHead>
+                  <TableHead>Subject</TableHead>
+                  <TableHead>Classification</TableHead>
+                  <TableHead>Disposition</TableHead>
+                  <TableHead>AI draft</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {requests.map((req) => {
                   const aiDraft = parseAiTriageAssessment(req.aiAssessment)
                   return (
-                    <tr key={req.id} className="hover:bg-muted/30">
-                      <td className="px-3 py-2 font-medium">
+                    <TableRow key={req.id} className="hover:bg-muted/30">
+                      <TableCell className="font-medium whitespace-normal">
                         <a
                           href={requestDetailHref(req.id)}
                           className="text-primary hover:underline"
                         >
                           {formatClientRequestNumber(req.number)}
                         </a>
-                      </td>
-                      <td className="px-3 py-2">
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
                         {req.subject ?? req.crmRequest?.subject ?? req.id}
-                      </td>
-                      <td className="text-muted-foreground px-3 py-2">
+                      </TableCell>
+                      <TableCell className="text-muted-foreground whitespace-normal">
                         {formatClientRequestClassification(req.classification)}
-                      </td>
-                      <td className="px-3 py-2">
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
                         <RequestDispositionBadge
                           disposition={req.disposition}
                         />
-                      </td>
-                      <td className="text-muted-foreground px-3 py-2 text-xs">
+                      </TableCell>
+                      <TableCell className="text-muted-foreground text-xs whitespace-normal">
                         {aiDraft
                           ? `${aiDraft.recommendedDisposition} (${aiDraft.confidence})`
                           : 'None'}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   )
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </section>

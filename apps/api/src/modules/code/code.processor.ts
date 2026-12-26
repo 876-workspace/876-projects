@@ -144,6 +144,15 @@ async function processPush(receipt: Receipt) {
     receipt.githubRepositoryId
   )) {
     await invalidateLinkedPullRequestChangeSetsForBranch(connection, branch)
+    // The newest marked commit speaks for the branch. It often arrives before
+    // the pull request is opened, so it is kept by branch.
+    const mark = parsed.data.commits?.findLast(
+      (commit) => commit.agentMark
+    )?.agentMark
+    if (parsed.data.deleted)
+      await repository.deleteBranchAgentMark(connection, branch)
+    else if (mark && branch !== connection.defaultBranch)
+      await repository.saveBranchAgentMark(connection, branch, mark)
     await linkGitHubDevelopmentObject(connection, {
       kind: 'branch',
       url: `https://github.com/${connection.fullName}/tree/${encodeURIComponent(branch)}`,

@@ -118,7 +118,13 @@ import {
   workerFileSourceRef,
 } from './worker-file-report.js'
 import { workerReport } from './report-fallback.js'
-import { captureUsage as captureUsageFor } from './usage-capture.js'
+import {
+  captureUsage as captureUsageFor,
+  createUsageCaptureState,
+  type UsageCaptureState,
+} from './usage-capture.js'
+import { configFolderEnv } from './session-artifacts.js'
+import { identifySession } from './resume.js'
 import { recordLaunchedHarnessModel } from './preflight.js'
 import {
   dropPartialFirstLine,
@@ -225,26 +231,6 @@ export function serverCancellationReason(
 }
 
 export type { LaunchTapRuntime } from './launch-tap.js'
-
-const MODEL_CACHE_ENV_KEYS = [
-  'HOME',
-  'CODEX_HOME',
-  'CLAUDE_CONFIG_DIR',
-] as const
-
-function extractModelCacheEnv(
-  env: Record<string, string> | undefined
-): Record<string, string> {
-  if (!env) return {}
-  const picked: Record<string, string> = {}
-  for (const key of MODEL_CACHE_ENV_KEYS) {
-    const value = env[key]
-    if (typeof value === 'string' && value.trim()) {
-      picked[key] = value
-    }
-  }
-  return picked
-}
 
 export type EngineTapOptions = LaunchTapRuntime & {
   handleHook?: (harness: HookHarness, event: HookEvent) => Promise<void>
@@ -510,6 +496,11 @@ export class Engine {
     string,
     { size: number; mtimeMs: number; unchangedPolls: number }
   >()
+  /** Run log stat snapshots used to sample activity between polls. */
+  private readonly lastActivityStat = new Map<
+    string,
+    { size: number; mtimeMs: number }
+  >()
   private readonly pollingQuota = new Map<string, number>()
   private lastOrphanReconcileAt = 0
   /** Entries whose run log has shown a JSON harness event; a truncated tail never resets it. */
@@ -517,15 +508,8 @@ export class Engine {
   /** Workers seen changing files or writing their report, whether or not they reached 876. */
   private readonly worked = new Set<string>()
   private heartbeatTicks = 0
-  /** Per entry: the running usage capture, the transcript path and how many readings were posted. */
-  private readonly usageCaptures = new Map<
-    string,
-    {
-      running: Promise<void> | null
-      transcriptPath: string | null
-      posted: number
-    }
-  >()
+  /** Per entry: how far its session files are read and what was sent. */
+  private readonly usageCaptures = new Map<string, UsageCaptureState>()
   private readonly queuedReason = new Map<string, string>()
   private readonly queuedAdmission = new Map<string, LaunchAdmission>()
   /** Per entry with a report path: the file's last change and when it stopped changing. */
@@ -1060,7 +1044,10 @@ export class Engine {
           )
         }, ms)
       )
-    every(timing.pollMs, () => this.poll())
+    every(timing.pollMs, async () => {
+      await this.sampleLogActivity()
+      await this.poll()
+    })
     every(timing.scanMs, () => this.scan())
     every(timing.heartbeatMs, () =>
       queueHeartbeats(
@@ -1176,6 +1163,7 @@ export class Engine {
     briefId: string | null
     nativeRef: string | null
     cwd: string
+    configDir?: string
     detail: string
   }) {
     if (this.stopped || this.state.entries[input.id]) return
@@ -1190,6 +1178,7 @@ export class Engine {
       briefId: input.briefId,
       nativeRef: input.nativeRef,
       cwd: input.cwd,
+      ...(input.configDir ? { configDir: input.configDir } : {}),
       registeredAt: this.now(),
       spawnedAt: null,
       baseline: null,
@@ -1266,6 +1255,7 @@ export class Engine {
     this.lastActivityAt.clear()
     this.lastModelSuccessAt.clear()
     this.lastLogStat.clear()
+    this.lastActivityStat.clear()
     this.pollingQuota.clear()
     for (const runner of this.taps.values()) {
       void runner.close({ endClass: 'killed', at: this.now() })
@@ -1378,6 +1368,8 @@ export class Engine {
       const patch: Partial<Entry> = {}
       if (params.nativeRef && !dedupTarget.nativeRef)
         patch.nativeRef = params.nativeRef
+      if (params.configDir && !dedupTarget.configDir)
+        patch.configDir = params.configDir
       if (isT3 && !dedupTarget.t3Thread) patch.t3Thread = true
       if (resolvedThreadRef && !dedupTarget.threadRef)
         patch.threadRef = resolvedThreadRef
@@ -1481,10 +1473,15 @@ export class Engine {
       }
       if (params.nativeRef && (!known.nativeRef || replacingEndedRoot))
         patch.nativeRef = params.nativeRef
+      if (params.configDir && params.configDir !== known.configDir)
+        patch.configDir = params.configDir
       if (isT3 && !known.t3Thread) patch.t3Thread = true
       if (resolvedThreadRef && !known.threadRef)
         patch.threadRef = resolvedThreadRef
-      if (replacingEndedRoot) this.bound.delete(id)
+      if (replacingEndedRoot) {
+        this.bound.delete(id)
+        this.finishReplacedUsage({ ...known })
+      }
       if (Object.keys(patch).length > 0)
         await this.record({ type: 'watch.registered', id, patch })
       const latest = this.state.entries[id] ?? known
@@ -1511,6 +1508,7 @@ export class Engine {
       ...(isT3 ? { t3Thread: true } : {}),
       ...(resolvedThreadRef ? { threadRef: resolvedThreadRef } : {}),
       cwd: params.cwd,
+      ...(params.configDir ? { configDir: params.configDir } : {}),
       registeredAt: this.now(),
       spawnedAt: null,
       baseline,
@@ -1744,7 +1742,7 @@ export class Engine {
       }
     }
     const id = `exec:${params.executionId}`
-    const installEnv = extractModelCacheEnv(
+    const installEnv = configFolderEnv(
       tapRuntime?.installEnv ?? params.env
     )
     const harnessVersion =
@@ -1875,6 +1873,7 @@ export class Engine {
     this.lastActivityAt.delete(entry.id)
     this.lastModelSuccessAt.delete(entry.id)
     this.lastLogStat.delete(entry.id)
+    this.lastActivityStat.delete(entry.id)
     this.endedRemoteDeps.delete(executionId)
     this.queuedReason.delete(entry.id)
     this.queuedAdmission.delete(entry.id)
@@ -3028,6 +3027,21 @@ export class Engine {
           await this.markObserverRegistered(entry)
         },
         onActivity: (atMs) => this.recordActivity(entry.id, atMs),
+        onHarnessTotal: (tokens) => {
+          this.usageCaptureState(entry.id).harnessTotalTokens = tokens
+        },
+        onUsage: (usage) => {
+          this.usageCaptureState(entry.id).output.set(usage.id, usage)
+        },
+        onNativeRef: async (nativeRef) => {
+          const current = this.state.entries[entry.id]
+          if (current && !current.nativeRef)
+            await this.record({
+              type: 'watch.registered',
+              id: entry.id,
+              patch: { nativeRef },
+            })
+        },
         onQuotaExhausted: async ({ resetsAt }) => {
           if (
             !this.isCurrentRunning(entry) ||
@@ -3198,6 +3212,7 @@ export class Engine {
                 briefId: session?.briefId ?? null,
                 nativeRef: registered.nativeRef ?? null,
                 cwd: registered.cwd,
+                configDir: registered.configDir,
                 detail: 'process ended while the daemon was not running',
               })
               continue
@@ -3213,6 +3228,9 @@ export class Engine {
             startTime: registered.startTime,
             nativeRef: registered.nativeRef,
             cwd: registered.cwd,
+            ...(registered.configDir
+              ? { configDir: registered.configDir }
+              : {}),
             ...(executionId ? { executionId } : {}),
           },
           { fromScan: true }
@@ -3260,6 +3278,44 @@ export class Engine {
     const previous = this.lastActivityAt.get(entryId)
     if (previous === undefined || atMs > previous) {
       this.lastActivityAt.set(entryId, atMs)
+    }
+  }
+
+  /**
+   * Records activity from run-log growth. A process-table scan can make one
+   * poll outlast a short inactivity limit, so the poll timer samples the log
+   * without waiting for the poll itself.
+   */
+  private async sampleLogActivity() {
+    if (this.stopped) return
+    const now = this.now()
+    for (const entry of this.entries()) {
+      if (
+        !entry.managed ||
+        !entry.executionId ||
+        !entry.pid ||
+        !this.isCurrentRunning(entry) ||
+        this.liveEvidence.has(entry.id) ||
+        this.intents.has(entry.id)
+      )
+        continue
+      const info = await stat(
+        runLogPath(this.options.paths.runs, entry.executionId)
+      ).catch(() => null)
+      if (!info) continue
+      const previous = this.lastActivityStat.get(entry.id)
+      if (
+        previous !== undefined &&
+        previous.size === info.size &&
+        previous.mtimeMs === info.mtimeMs
+      )
+        continue
+      if (previous !== undefined || info.size > 0)
+        this.recordActivity(entry.id, now)
+      this.lastActivityStat.set(entry.id, {
+        size: info.size,
+        mtimeMs: info.mtimeMs,
+      })
     }
   }
 
@@ -4390,7 +4446,7 @@ export class Engine {
         null
       // After the report and end of session, so a slow transcript never delays them.
       await this.usageCaptureState(entry.id).running
-      await this.captureUsage(entry, session)
+      await this.captureUsage(entry, { final: true, session })
       this.usageCaptures.delete(entry.id)
     }
     await this.revokeObserver(entry.id)
@@ -4424,6 +4480,7 @@ export class Engine {
     this.lastActivityAt.delete(entry.id)
     this.lastModelSuccessAt.delete(entry.id)
     this.lastLogStat.delete(entry.id)
+    this.lastActivityStat.delete(entry.id)
     this.pollingQuota.delete(entry.id)
     this.pollingSession.delete(entry.id)
     this.modelRecorded.delete(entry.id)
@@ -4861,7 +4918,7 @@ export class Engine {
     })
   }
 
-  private async isUsageTrackingEnabled(projectId: string): Promise<boolean> {
+  async usageTrackingEnabled(projectId: string): Promise<boolean> {
     const api = this.options.api()
     if (!api?.usageTrackingEnabled) return false
     try {
@@ -4875,15 +4932,24 @@ export class Engine {
   private scheduleUsageCapture(entry: Entry): void {
     const state = this.usageCaptureState(entry.id)
     if (state.running) return
-    state.running = this.captureUsage(entry).finally(() => {
+    state.running = this.captureUsage(entry, { final: false }).finally(() => {
       state.running = null
     })
+  }
+
+  /** The last read for an ended execution whose process went on with another one. */
+  private finishReplacedUsage(ended: Entry): void {
+    const state = this.usageCaptures.get(ended.id) ?? createUsageCaptureState()
+    this.usageCaptures.delete(ended.id)
+    void Promise.resolve(state.running).then(() =>
+      this.captureUsage(ended, { final: true }, state)
+    )
   }
 
   private usageCaptureState(entryId: string) {
     let state = this.usageCaptures.get(entryId)
     if (!state) {
-      state = { running: null, transcriptPath: null, posted: 0 }
+      state = createUsageCaptureState()
       this.usageCaptures.set(entryId, state)
     }
     return state
@@ -4891,9 +4957,9 @@ export class Engine {
 
   private async captureUsage(
     entry: Entry,
-    existingSession?: AgentSession | null
+    read: { final: boolean; session?: AgentSession | null },
+    state = this.usageCaptureState(entry.id)
   ): Promise<void> {
-    const state = this.usageCaptureState(entry.id)
     await captureUsageFor({
       deps: {
         api: this.options.api(),
@@ -4905,7 +4971,15 @@ export class Engine {
       entry,
       executionId: entry.executionId,
       state,
-      ...(existingSession ? { session: existingSession } : {}),
+      final: read.final,
+      hasOwnExecution: (nativeSessionId) =>
+        Object.values(this.state.entries).some(
+          (other) =>
+            other.id !== entry.id &&
+            other.executionId !== null &&
+            identifySession(other)?.nativeSessionId === nativeSessionId
+        ),
+      ...(read.session ? { session: read.session } : {}),
       label: entry.id,
     })
   }

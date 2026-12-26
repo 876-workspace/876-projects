@@ -1,9 +1,9 @@
+import { FAILED_EXECUTION_STATUSES } from '@876/projects'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { and } from './datasets/issues.js'
 import {
   executionScope,
-  FAILED_EXECUTION_STATUSES,
   rows,
   seriesFrom,
   thresholds,

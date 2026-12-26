@@ -1,5 +1,8 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
-import { resolveHarnessKey } from '@876/projects/shared/ai-branding/index'
+import {
+  findCatalogModel,
+  resolveHarnessKey,
+} from '@876/projects/shared/ai-branding/index'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import {
@@ -229,6 +232,35 @@ async function findModelByAlias(
   return byArray as AiModelRow | null
 }
 
+/**
+ * Every model's matching fields, with global aliases folded into the recorded
+ * ones: what a reported id with a prefix is matched against.
+ */
+export async function listModelIdentities(client = db()) {
+  const [models, aliases] = await Promise.all([
+    client.aiModel.findMany({
+      select: {
+        key: true,
+        name: true,
+        aliases: true,
+        developerOrgKey: true,
+        providerKey: true,
+      },
+    }),
+    client.aiModelAlias.findMany({
+      where: { scope: 'global' },
+      select: { alias: true, modelKey: true },
+    }),
+  ])
+  const global = new Map<string, string[]>()
+  for (const { alias, modelKey } of aliases)
+    global.set(modelKey, [...(global.get(modelKey) ?? []), alias])
+  return models.map((model) => ({
+    ...model,
+    aliases: [...model.aliases, ...(global.get(model.key) ?? [])],
+  }))
+}
+
 export async function findModel(
   key: string,
   options?: { tenantId?: string | null }
@@ -278,7 +310,8 @@ export async function findModel(
     }
   }
 
-  return null
+  const matched = findCatalogModel(candidate, await listModelIdentities())
+  return matched ? findModelByExactKey(matched.key) : null
 }
 
 export async function findRoute(key: string) {
@@ -900,7 +933,9 @@ export async function upsertHarnessModelBinding(data: {
       impliedOptions: data.impliedOptions ?? {},
     },
     update: {
-      modelKey: data.modelKey,
+      // Retarget only a row that was read and allowed to move. A row created
+      // since the read keeps its model, and the check below reports it.
+      ...(existing ? { modelKey: data.modelKey } : {}),
       displayName: data.displayName,
       status: data.status,
       optionDescriptors: data.optionDescriptors ?? [],
@@ -1001,7 +1036,8 @@ export async function upsertModelAliasRecord(data: {
     },
     create: { ...data, tenantId, ...identity },
     update: {
-      modelKey: merged.data.modelKey,
+      // As for harness models: never move a row this call did not read.
+      ...(existing ? { modelKey: merged.data.modelKey } : {}),
       sourceKey: merged.data.sourceKey,
       lastSeenAt: data.lastSeenAt,
     },
@@ -1659,6 +1695,27 @@ export async function findOpenModelRoutePricingBySources(sourceKeys: string[]) {
       sourceKey: { in: sourceKeys },
     },
   })
+}
+
+/** Every row of these sources, open and closed. */
+export async function findModelRoutePricingBySources(sourceKeys: string[]) {
+  return db().aiModelRoutePricing.findMany({
+    where: { sourceKey: { in: sourceKeys } },
+    orderBy: [{ effectiveFrom: 'asc' }, { id: 'asc' }],
+  })
+}
+
+export async function updateModelRoutePricingRates(
+  id: string,
+  rates: Pick<
+    Prisma.AiModelRoutePricingUpdateManyMutationInput,
+    | 'cacheWrite1hPerMillion'
+    | 'webSearchPerRequest'
+    | 'derivedRates'
+    | 'pricingRules'
+  >
+) {
+  await db().aiModelRoutePricing.updateMany({ where: { id }, data: rates })
 }
 
 export async function findHistoricalModelRoutePricingTriples(

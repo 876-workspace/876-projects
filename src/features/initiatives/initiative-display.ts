@@ -52,23 +52,6 @@ export function initiativeHealthTone(health: InitiativeHealth): StatusTone {
   return 'neutral'
 }
 
-/** Priority order for sorting: urgent first. */
-export const PRIORITY_RANK: Record<InitiativePriority, number> = {
-  urgent: 0,
-  high: 1,
-  medium: 2,
-  low: 3,
-  none: 4,
-}
-
-/** Worst first, so off-track Initiatives surface at the top. */
-export const HEALTH_RANK: Record<InitiativeHealth, number> = {
-  'off-track': 0,
-  'at-risk': 1,
-  'on-track': 2,
-  'no-signal': 3,
-}
-
 /** A date at the precision it was entered: "Q2 2026", never a false day. */
 export function formatPrecisionDate(
   seconds: number | null,
@@ -133,15 +116,4 @@ export function summarizeHealthRollup(
   if (h.atRisk) return { words, tone: 'warning', label: 'At risk' }
   if (h.onTrack) return { words, tone: 'positive', label: 'On track' }
   return { words, tone: 'neutral', label: 'No update' }
-}
-
-/** "3d ago" style age for the latest published Update. */
-export function ageText(seconds: number | null, now: number): string {
-  if (seconds === null) return 'No updates'
-  const delta = Math.max(0, now - seconds)
-  const day = 86_400
-  if (delta < 3_600) return 'Updated just now'
-  if (delta < day) return `Updated ${Math.floor(delta / 3_600)}h ago`
-  if (delta < day * 60) return `Updated ${Math.floor(delta / day)}d ago`
-  return `Updated ${Math.floor(delta / (day * 30))}mo ago`
 }

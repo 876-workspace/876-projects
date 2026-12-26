@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../delivery/index.js', () => ({
   resolveEnabledTenant: mocks.resolveEnabledTenant,
+  recordUsage: vi.fn(),
 }))
 vi.mock('../runtime.observer.service.js', () => ({
   validateObserverCredential: mocks.validateObserverCredential,
@@ -145,7 +146,7 @@ describe('receiveOtlp', () => {
     const media = await service.receiveOtlp(
       'org_1',
       'pjrt_x',
-      input({ contentType: 'application/json' })
+      input({ contentType: 'application/json', signal: 'traces' })
     )
     expect(media.error?.code).toBe('projects/runtime-otlp-unsupported-media')
 

@@ -3,8 +3,9 @@
 import { useState, type FormEvent } from 'react'
 import type { AgreementUploadSession } from '@876/projects/customers'
 import type { DeliverableEvidenceContentType } from '@876/projects/customers'
-import { uploadAgreementFile } from './agreement-upload-form.js'
+import { uploadAgreementFile } from '../data/upload-agreement-file.js'
 import { PRIMARY_BUTTON_CLASS } from './shared.js'
+import { Button } from '@/design-system/primitives/button'
 
 export const EVIDENCE_CONTENT_TYPES: readonly DeliverableEvidenceContentType[] =
   [
@@ -119,9 +120,15 @@ export function DeliverableEvidenceForm({
           required
         />
       </label>
-      <button disabled={busy} className={PRIMARY_BUTTON_CLASS}>
+      <Button
+        variant={null}
+        size={null}
+        loading={busy}
+        type="submit"
+        className={PRIMARY_BUTTON_CLASS}
+      >
         Upload evidence and accept
-      </button>
+      </Button>
       {error ? (
         <p role="alert" className="text-xs">
           {error}

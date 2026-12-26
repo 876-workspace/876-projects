@@ -18,6 +18,7 @@ import {
   actorFromRequest,
   canReadSharedScope,
   getRequestProjectAccessScope,
+  moneyViewerOf,
   readableTeamIdsFor,
 } from '../software/project-access.js'
 import * as runService from './reports.run.service.js'
@@ -48,6 +49,7 @@ async function accessOf(req: Request, res: Response) {
       : null
   return {
     readable,
+    money: moneyViewerOf(actor),
     permissions: getSessionPrincipal(res)?.permissions ?? null,
   }
 }

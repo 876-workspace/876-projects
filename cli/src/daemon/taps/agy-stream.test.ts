@@ -65,6 +65,29 @@ describe('createAgyStreamParser', () => {
       expect(res.terminal).toBeUndefined()
     }
 
+    // One record per step with usage; the result only checks their sum.
+    expect(
+      results.flatMap(({ usage }) =>
+        usage
+          ? [
+              [
+                usage.id,
+                usage.inputTokens,
+                usage.cachedInputTokens,
+                usage.outputTokens,
+              ],
+            ]
+          : []
+      )
+    ).toEqual([
+      ['1', 10834, 0, 35],
+      ['3', 10961, 8789, 46],
+      ['5', 12379, 8932, 1],
+    ])
+    expect(results[10]).toMatchObject({
+      harnessTotalTokens: 16453 + 17721 + 82,
+    })
+
     // Hook events remain local and omit shell commands / output.
     expect(results[0]?.hooks).toEqual([
       {
@@ -95,7 +118,11 @@ describe('createAgyStreamParser', () => {
     ])
 
     expect(allTaps[0]?.attrs).toEqual({ model: 'gemini-3.8-flash-low' })
-    expect(allTaps[1]).toMatchObject({ kind: 'turn.started', turnId: 't1', attrs: {} })
+    expect(allTaps[1]).toMatchObject({
+      kind: 'turn.started',
+      turnId: 't1',
+      attrs: {},
+    })
     expect(allTaps[2]?.attrs).toEqual({
       model: 'gemini-3.8-flash-low',
       tokensIn: 10834,
@@ -117,7 +144,7 @@ describe('createAgyStreamParser', () => {
     })
     expect(allTaps[5]?.attrs).toEqual({
       model: 'gemini-3.8-flash-low',
-      tokensIn: 2172,
+      tokensIn: 10961,
       tokensOut: 46,
       tokensCached: 8789,
       durationMs: 1537,
@@ -140,7 +167,7 @@ describe('createAgyStreamParser', () => {
     })
     expect(allTaps[8]?.attrs).toEqual({
       model: 'gemini-3.8-flash-low',
-      tokensIn: 3447,
+      tokensIn: 12379,
       tokensOut: 1,
       tokensCached: 8932,
       durationMs: 1620,
@@ -205,7 +232,11 @@ describe('createAgyStreamParser', () => {
           step_index: 1,
           state: 'DONE',
           step_type: 'agent_response',
-          usage: { input_tokens: 100, output_tokens: 20, cache_read_tokens: 50 },
+          usage: {
+            input_tokens: 100,
+            output_tokens: 20,
+            cache_read_tokens: 50,
+          },
         },
       })
     )
@@ -215,7 +246,11 @@ describe('createAgyStreamParser', () => {
         result: {
           status: 'SUCCESS',
           duration_seconds: 1.3,
-          usage: { input_tokens: 100, output_tokens: 20, cache_read_tokens: 50 },
+          usage: {
+            input_tokens: 100,
+            output_tokens: 20,
+            cache_read_tokens: 50,
+          },
         },
       })
     )
@@ -247,7 +282,11 @@ describe('createAgyStreamParser', () => {
           is_error: true,
           duration_ms: 850,
           total_cost_usd: 0.04,
-          usage: { input_tokens: 400, output_tokens: 10, cache_read_tokens: 25 },
+          usage: {
+            input_tokens: 400,
+            output_tokens: 10,
+            cache_read_tokens: 25,
+          },
         },
       })
     )
@@ -258,7 +297,7 @@ describe('createAgyStreamParser', () => {
         turnId: 't2',
         attrs: {
           model: 'gemini-3.8-pro',
-          tokensIn: 400,
+          tokensIn: 425,
           tokensOut: 10,
           tokensCached: 25,
         },
@@ -274,6 +313,33 @@ describe('createAgyStreamParser', () => {
       },
     ])
     expect(turnTwoResult.terminal).toBeTruthy()
+  })
+
+  it('takes the usage of the result only when no step had any', () => {
+    const result = (usage: object) =>
+      createAgyStreamParser({ cwd: '/repo', now: () => NOW_MS }).push(
+        JSON.stringify({ event: 'result', result: { status: 'x', usage } })
+      )
+    const alone = result({
+      input_tokens: 100,
+      output_tokens: 20,
+      thinking_tokens: 15,
+      cache_read_tokens: 50,
+      total_tokens: 120,
+    })
+    expect(alone.harnessTotalTokens).toBeUndefined()
+    expect(alone.usage).toMatchObject({
+      id: 'run',
+      grain: 'session-total',
+      inputTokens: 150,
+      cachedInputTokens: 50,
+      outputTokens: 20,
+      reasoningTokens: 15,
+    })
+    // A run that failed to sign in reports zeros, which is no usage.
+    expect(
+      result({ input_tokens: 0, output_tokens: 0, cache_read_tokens: 0 }).usage
+    ).toBeUndefined()
   })
 
   it('sanitizes tool paths, derives activity categories, and handles tool failure states without leaking payloads', () => {
@@ -397,7 +463,12 @@ describe('createAgyStreamParser', () => {
       attrs: { toolName: 'grep_search', status: 'cancelled' },
     })
 
-    const serialized = JSON.stringify([editStart, externalRead, failedCmd, failedDone])
+    const serialized = JSON.stringify([
+      editStart,
+      externalRead,
+      failedCmd,
+      failedDone,
+    ])
     expect(serialized).not.toContain('secret code')
     expect(serialized).not.toContain('sensitive-pattern')
     expect(serialized).not.toContain('token.txt')
@@ -448,7 +519,9 @@ describe('createAgyStreamParser', () => {
     ])
     expect(midTurnQuota.terminal).toContain('AGY_ERROR:')
 
-    const nonQuotaError = parser.push('AGY_ERROR: {"short_error":"INTERNAL: network lost"}')
+    const nonQuotaError = parser.push(
+      'AGY_ERROR: {"short_error":"INTERNAL: network lost"}'
+    )
     expect(nonQuotaError.taps).toEqual([])
     expect(nonQuotaError.terminal).toBe(
       'AGY_ERROR: {"short_error":"INTERNAL: network lost"}'
@@ -478,7 +551,9 @@ describe('createAgyStreamParser', () => {
           },
         },
       })
-    parser.push(JSON.stringify({ event: 'init', conversation_id: 'c1', init: {} }))
+    parser.push(
+      JSON.stringify({ event: 'init', conversation_id: 'c1', init: {} })
+    )
     const active = parser.push(step('ACTIVE', 2))
     expect(active.hooks).toEqual([
       expect.objectContaining({

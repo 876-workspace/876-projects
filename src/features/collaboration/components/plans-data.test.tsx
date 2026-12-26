@@ -45,6 +45,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 import { PlanData, PlansData } from './plans-data.js'
+import { PlanRecordHeader } from './plan-record-header.js'
 
 function makePlan(overrides?: Partial<Plan>): Plan {
   return {
@@ -268,7 +269,7 @@ describe('PlanData reader', () => {
         canEdit: false,
       })
     )
-    expect(screen.getAllByText('Ada')).toHaveLength(2)
+    expect(screen.getByText('Ada')).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: 'Agent execution' })
     ).toHaveAttribute('href', '/runs/executions/agex_1')
@@ -285,7 +286,6 @@ describe('PlanData reader', () => {
     const plan = makePlan()
     plan.page.authorExecutionId = 'agex_1'
     mocks.retrieve.mockResolvedValue({ data: plan, error: null })
-    mocks.history.mockResolvedValue(listEnvelope([], false))
     mocks.executionRetrieve.mockResolvedValue({
       data: {
         modelKey: null,
@@ -298,11 +298,10 @@ describe('PlanData reader', () => {
       error: null,
     })
     render(
-      await PlanData({
+      await PlanRecordHeader({
         orgId: 'org_1',
         projectId: 'prj_1',
         planId: 'plan_1',
-        canEdit: false,
       })
     )
     expect(screen.getByText('exploration')).toBeInTheDocument()

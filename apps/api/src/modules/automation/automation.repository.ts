@@ -168,6 +168,7 @@ export async function createRule(data: {
   priority?: number
   teamId?: string | null
   developmentConditions?: Prisma.InputJsonValue
+  savedByUserId: string | null
   createdAt: bigint
   updatedAt: bigint
 }): Promise<AutomationRuleRow> {
@@ -193,6 +194,7 @@ export async function updateRule(
     priority: number
     teamId: string | null
     developmentConditions: Prisma.InputJsonValue
+    savedByUserId: string | null
     updatedAt: bigint
   }>
 ): Promise<AutomationRuleRow> {
@@ -297,6 +299,10 @@ export async function createNotification(data: {
   subjectId: string | null
   createdAt: bigint
   dedupeKey?: string | null
+  reason?: string | null
+  actorType?: string | null
+  actorId?: string | null
+  groupKey?: string | null
 }): Promise<NotificationRow> {
   if (data.dedupeKey) {
     // Replays resolve to the existing item and never create a second one.
@@ -311,16 +317,122 @@ export async function createNotification(data: {
   return row as unknown as NotificationRow
 }
 
+/** In the Inbox at `at` (unix seconds): not done, and not still snoozed. */
+export function inboxWhere(at = BigInt(Math.floor(Date.now() / 1000))) {
+  return {
+    archivedAt: null,
+    OR: [{ snoozedUntil: null }, { snoozedUntil: { lte: at } }],
+  }
+}
+
+export type NotificationListFilter = {
+  state: 'inbox' | 'done' | 'snoozed'
+  reason?: string
+}
+
+/** The most rows one Inbox read looks at; older items fall off the end. */
+export const NOTIFICATION_READ_LIMIT = 1000
+
+/**
+ * A person's items in one state, newest first. `now` (unix seconds) decides
+ * whether a snooze has run out, so the state is computed at read time.
+ */
 export async function listNotificationsForUser(
   tenantId: string,
-  userId: string
+  userId: string,
+  filter: NotificationListFilter = { state: 'inbox' },
+  now: number = Math.floor(Date.now() / 1000)
 ): Promise<NotificationRow[]> {
+  const at = BigInt(now)
+  const stateWhere =
+    filter.state === 'done'
+      ? { archivedAt: { not: null } }
+      : filter.state === 'snoozed'
+        ? { archivedAt: null, snoozedUntil: { gt: at } }
+        : inboxWhere(at)
   const rows = await prisma.notification.findMany({
-    where: { tenantId, userId },
-    orderBy: [{ createdAt: 'desc' }],
-    take: 100,
+    where: {
+      tenantId,
+      userId,
+      ...stateWhere,
+      ...(filter.reason ? { reason: filter.reason } : {}),
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: NOTIFICATION_READ_LIMIT,
   })
   return rows as unknown as NotificationRow[]
+}
+
+export function countUnreadNotifications(tenantId: string, userId: string) {
+  return prisma.notification.count({
+    where: { tenantId, userId, readAt: null, ...inboxWhere() },
+  })
+}
+
+/** What each unread notification is about, newest first, as the list reads. */
+export function listUnreadNotificationSubjects(
+  tenantId: string,
+  userId: string
+) {
+  return prisma.notification.findMany({
+    where: { tenantId, userId, readAt: null, ...inboxWhere() },
+    orderBy: [{ createdAt: 'desc' }],
+    take: 100,
+    select: { subjectType: true, subjectId: true },
+  })
+}
+
+export async function updateNotification(
+  id: string,
+  data: {
+    archivedAt?: bigint | null
+    snoozedUntil?: bigint | null
+    readAt?: bigint | null
+  }
+): Promise<NotificationRow> {
+  const row = await prisma.notification.update({ where: { id }, data })
+  return row as unknown as NotificationRow
+}
+
+/** Items in the Inbox now (not done, not snoozed) that match every filter. */
+export async function markInboxNotificationsDone(
+  tenantId: string,
+  userId: string,
+  filter: { reason?: string; kind?: string; groupKey?: string; ids?: string[] },
+  at: bigint
+): Promise<number> {
+  const result = await prisma.notification.updateMany({
+    where: {
+      tenantId,
+      userId,
+      ...inboxWhere(at),
+      ...(filter.reason ? { reason: filter.reason } : {}),
+      ...(filter.kind ? { kind: filter.kind } : {}),
+      ...(filter.groupKey ? { groupKey: filter.groupKey } : {}),
+      ...(filter.ids ? { id: { in: filter.ids } } : {}),
+    },
+    data: { archivedAt: at },
+  })
+  return result.count
+}
+
+/** Marks items done by the key their producer gave them, for example every item of one Run. */
+export async function markNotificationsDoneByDedupePrefix(
+  tenantId: string,
+  prefix: string,
+  at: bigint,
+  kinds?: readonly string[]
+): Promise<number> {
+  const result = await prisma.notification.updateMany({
+    where: {
+      tenantId,
+      archivedAt: null,
+      dedupeKey: { startsWith: prefix },
+      ...(kinds ? { kind: { in: [...kinds] } } : {}),
+    },
+    data: { archivedAt: at },
+  })
+  return result.count
 }
 
 export async function retrieveNotification(
@@ -335,9 +447,10 @@ export async function markNotificationRead(
   id: string,
   readAt: bigint
 ): Promise<NotificationRow> {
+  // Opening an item that came back from a snooze ends the snooze.
   const row = await prisma.notification.update({
     where: { id },
-    data: { readAt },
+    data: { readAt, snoozedUntil: null },
   })
   return row as unknown as NotificationRow
 }

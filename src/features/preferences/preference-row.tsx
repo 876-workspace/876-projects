@@ -6,12 +6,15 @@ import type {
   PreferenceScopeType,
   ResolvedPreference,
 } from '@876/projects'
+import { USAGE_BUDGET_KEY } from '@876/projects/preferences'
 import { sourceLabel } from './source-label.js'
+import { UsageBudgetFields } from './usage-budget-fields.js'
+import { cn } from '@/lib/utils'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Switch } from '@/design-system/forms/switch'
 import { Input } from '@/design-system/forms/input'
 import { Textarea } from '@/design-system/forms/textarea'
-import { Button } from '@/design-system/primitives/button'
+import { PostSubmitButton } from '@/design-system/primitives/post-submit-button'
 
 export type PreferenceControlType =
   'select' | 'switch' | 'number' | 'text' | 'textarea'
@@ -51,6 +54,7 @@ export function PreferenceRow({
   const isLocked = Boolean(resolved?.lockedBy)
   const isDisabled = !canEdit || isLocked
   const controlType = getPreferenceControlType(definition.jsonSchema)
+  const isBudget = definition.key === USAGE_BUDGET_KEY
 
   const effectiveValue =
     resolved?.value !== undefined && resolved?.value !== null
@@ -150,10 +154,19 @@ export function PreferenceRow({
           />
           <input type="hidden" name="returnTo" value={returnTo} />
           <input type="hidden" name="action" value="set" />
-          <input type="hidden" name="value" value={encodedValue} />
+          {isBudget ? null : (
+            <input type="hidden" name="value" value={encodedValue} />
+          )}
 
-          <div className="max-w-md min-w-44 flex-1">
-            {controlType === 'select' ? (
+          <div className={cn('min-w-44 flex-1', !isBudget && 'max-w-md')}>
+            {isBudget ? (
+              <UsageBudgetFields
+                name="value"
+                value={resolved?.value}
+                labelledBy={labelId}
+                disabled={isDisabled}
+              />
+            ) : controlType === 'select' ? (
               <NativeSelect
                 aria-labelledby={labelId}
                 aria-label={definition.label}
@@ -214,14 +227,9 @@ export function PreferenceRow({
             )}
           </div>
 
-          <Button
-            type="submit"
-            variant="secondary"
-            size="sm"
-            disabled={isDisabled}
-          >
+          <PostSubmitButton variant="secondary" size="sm" disabled={isDisabled}>
             Save
-          </Button>
+          </PostSubmitButton>
         </form>
 
         {isCurrentScope ? (
@@ -242,14 +250,13 @@ export function PreferenceRow({
             />
             <input type="hidden" name="returnTo" value={returnTo} />
             <input type="hidden" name="action" value="clear" />
-            <Button
-              type="submit"
+            <PostSubmitButton
               variant="secondary"
               size="sm"
               disabled={isDisabled}
             >
               Reset
-            </Button>
+            </PostSubmitButton>
           </form>
         ) : null}
       </div>

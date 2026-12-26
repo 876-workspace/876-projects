@@ -40,6 +40,8 @@ export type PresenceExecution = {
   /** Raw harness key as recorded, for a retry on the same or another model. */
   harnessKey?: string | null
   modelKey?: string | null
+  /** False when the AI catalog has no such model. */
+  inCatalog?: boolean
   rawModelIdentifier?: string | null
   modelName: string | null
   /** Model/provider brand mark; the main avatar. */
@@ -160,6 +162,8 @@ export type PresenceCardModel = {
   summary: string | null
   lastActivityAt: number
   executions: PresenceExecution[]
+  /** Other top-level sessions of the Run, listed on the lead's card. */
+  peerIds?: string[]
   todos: PresenceTodo[]
   /** Children's access requests that were not answered yet, from the parent session. */
   pendingAccessRequests?: PresenceAccessRequest[]

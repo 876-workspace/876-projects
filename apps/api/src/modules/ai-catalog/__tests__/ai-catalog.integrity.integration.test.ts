@@ -10,12 +10,12 @@ import {
   reconcileObservation,
   resolveCatalogLabels,
 } from '../ai-catalog.service.js'
-import { reconcileExactObservations } from '../ai-catalog.reconciliation.js'
+import { reconcileAllExactObservations } from '../ai-catalog.reconciliation.js'
 import { retrieveAiUsage } from '../../reports/reports.ai-repository.js'
 import { resolveCatalogModel } from '../ai-catalog.resolver.js'
 import * as executions from '../../delivery/delivery.execution-service.js'
 import * as runs from '../../delivery/delivery.service.js'
-import { recordClientUsage } from '../../delivery/delivery.usage.js'
+import { recordClientUsage } from '../../delivery/delivery.usage-records.js'
 import * as sessions from '../../harness-sessions/index.js'
 import { executionSchema } from '@876/projects/contracts'
 import { generateId } from '../../../platform/ids.js'
@@ -128,6 +128,30 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         sourceKey: null,
         createdAt: stamp,
         lastSeenAt: stamp,
+      })
+    }
+
+    // Once the catalogue knows a route, a harness must be bound to it.
+    async function bindNativeRoute() {
+      await prisma.aiRoute.upsert({
+        where: { key: 'native' },
+        create: {
+          id: 'native',
+          key: 'native',
+          name: 'Native',
+          sourceKey: 'seed',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+        update: {},
+      })
+      await prisma.aiHarnessRoute.create({
+        data: {
+          id: randomUUID(),
+          harnessKey,
+          routeKey: 'native',
+          createdAt: stamp,
+        },
       })
     }
 
@@ -666,8 +690,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         createdAt: stamp,
         lastSeenAt: stamp,
       })
+      // Every page: other tenants' unresolved rows share the queue.
       expect(
-        (await reconcileExactObservations()).resolved
+        (await reconcileAllExactObservations()).resolved
       ).toBeGreaterThanOrEqual(1)
       const after = await prisma.execution.findUniqueOrThrow({
         where: { id: execution.data.id },
@@ -728,6 +753,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     })
 
     it('refines runtime options, preserves bound identity and freezes terminal evidence', async () => {
+      await bindNativeRoute()
       const projectId = generateId('project'),
         issueId = generateId('issue')
       await prisma.project.create({
@@ -777,8 +803,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         usage: {
           inputTokens: 1000,
           outputTokens: 300,
-          reportedCost: 0.12345678,
-          reportedCurrency: 'USD',
+          costEstimate: 0.12345678,
         },
       }
       const created = await executions.createExecution(
@@ -799,16 +824,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         await prisma.executionUsage.findFirst({
           where: { executionId: created.data.id },
         })
-      ).toMatchObject({ inputTokens: 1000, outputTokens: 350 })
-      await prisma.executionUsage.updateMany({
-        where: { executionId: created.data.id },
-        data: { calculatedCost: '0.23456789', calculatedCurrency: 'USD' },
-      })
-      const costs = await prisma.executionUsage.findFirstOrThrow({
-        where: { executionId: created.data.id },
-      })
-      expect(costs.reportedCost?.toString()).toBe('0.12345678')
-      expect(costs.calculatedCost?.toString()).toBe('0.23456789')
+      ).toMatchObject({ inputTokens: 1000n, outputTokens: 350n })
       for (const runtime of [
         { ...body.runtime, rawReasoningEffort: 'high' },
         {
@@ -917,6 +933,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     })
 
     it('serializes concurrent partial client usage updates without P2002, lost fields, currency drift or cross-tenant writes', async () => {
+      await bindNativeRoute()
       const projectId = generateId('project'),
         issueId = generateId('issue')
       await prisma.project.create({
@@ -959,8 +976,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       await Promise.all([
         recordClientUsage(tenantA, executionId, {
           inputTokens: 1000,
-          reportedCost: 0.12345678,
-          reportedCurrency: 'EUR',
+          costEstimate: 0.12345678,
         }),
         recordClientUsage(tenantA, executionId, {
           outputTokens: 350,
@@ -975,38 +991,37 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         recordClientUsage(tenantB, executionId, {
           inputTokens: 999_999,
           outputTokens: 999_999,
-          reportedCost: 99,
-          reportedCurrency: 'GBP',
+          costEstimate: 99,
         }),
       ])
 
       const observations = await prisma.usageObservation.findMany({
-        where: { tenantId: tenantA, executionId, source: 'client-report' },
+        where: { tenantId: tenantA, executionId },
       })
       expect(observations).toHaveLength(1)
       expect(observations[0]).toMatchObject({
         inputTokens: 1000,
         cachedInputTokens: 200,
-        cacheWriteTokens: 50,
+        cacheWrite5mTokens: 50,
         outputTokens: 350,
         reasoningTokens: 25,
       })
-      expect(observations[0]!.reportedCost?.toString()).toBe('0.12345678')
+      expect(observations[0]!.harnessEstimate?.toString()).toBe('0.12345678')
 
       const usage = await prisma.executionUsage.findUniqueOrThrow({
         where: { tenantId_executionId: { tenantId: tenantA, executionId } },
       })
       expect(usage).toMatchObject({
-        inputTokens: 1000,
-        cachedInputTokens: 200,
-        cacheReads: 200,
-        cacheWrites: 50,
-        outputTokens: 350,
-        reasoningTokens: 25,
+        inputTokens: 1000n,
+        cachedInputTokens: 200n,
+        cacheWrite5mTokens: 50n,
+        outputTokens: 350n,
+        reasoningTokens: 25n,
         durationMs: 42,
-        reportedCurrency: 'EUR',
+        // An agent cannot say what was paid.
+        cash: null,
+        cashState: 'unknown',
       })
-      expect(usage.reportedCost?.toString()).toBe('0.12345678')
       expect(
         await prisma.usageObservation.count({ where: { tenantId: tenantB } })
       ).toBe(0)

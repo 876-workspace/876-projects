@@ -23,6 +23,8 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { canAccessModule, hasAccessFeature } from '@/lib/auth/access-context'
+import { AGENTS_FLAG } from '@/lib/features'
 import { resolvePeriod } from '@/lib/period'
 import { Callout } from '@/design-system/data/callout'
 import { DashboardTileSkeleton } from '@/design-system/data/dashboard-tile'
@@ -55,7 +57,10 @@ function SectionSkeleton({ title }: { title: string }) {
 }
 
 export default async function AiDeliveryPage({ searchParams }: Props) {
-  await requireAppAccess({ module: 'delivery', permission: 'delivery.view' })
+  const access = await requireAppAccess({
+    module: 'delivery',
+    permission: 'delivery.view',
+  })
   const { orgId } = await requireProjectsContext()
   const query = await searchParams
   const project = aiDeliveryProjectSchema
@@ -175,7 +180,14 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
         </Suspense>
 
         <Suspense fallback={<DashboardTileSkeleton title="Daily AI usage" />}>
-          <AiDeliveryCostDashboardData orgId={orgId} period={period} />
+          <AiDeliveryCostDashboardData
+            orgId={orgId}
+            period={period}
+            historyIsOffered={
+              canAccessModule(access, 'usage-dashboards') &&
+              hasAccessFeature(access, AGENTS_FLAG)
+            }
+          />
         </Suspense>
 
         {(

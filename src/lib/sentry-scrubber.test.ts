@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { setScrubbedRoutePattern } from '@/components/ui/analytics/route-scrub'
 import { scrubSentryEvent } from './sentry-scrubber.js'
 
 describe('scrubSentryEvent', () => {
@@ -19,5 +20,18 @@ describe('scrubSentryEvent', () => {
       url: 'https://projects.example/issues',
     })
     expect(JSON.stringify(event)).not.toContain('secret')
+  })
+
+  it('sends no record id while a not-found page is showing', () => {
+    setScrubbedRoutePattern('/issues/[issueRef]')
+    try {
+      const event = scrubSentryEvent({
+        request: { url: 'https://projects.example/issues/ENG-404' },
+        transaction: '/issues/ENG-404',
+      })
+      expect(JSON.stringify(event)).not.toContain('ENG-404')
+    } finally {
+      setScrubbedRoutePattern(null)
+    }
   })
 })

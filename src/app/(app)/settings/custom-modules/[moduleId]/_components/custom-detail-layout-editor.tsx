@@ -11,9 +11,11 @@ import { useRouter } from 'next/navigation'
 import { FormRow } from '@/design-system/forms/form-row'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { RecordDetailLayout } from '@/features/projects/components/record-detail-layout'
 import { request } from '@/lib/client/request'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 const blank: CustomRecordDetailLayout = { pinned: [], hidden: [], groups: [] }
 type Group = CustomRecordDetailLayout['groups'][number]
@@ -51,6 +53,7 @@ export function CustomDetailLayoutEditor({
   module: CustomModule
   fields: readonly CustomModuleField[]
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [draft, setDraft] = useState(module.detailLayout ?? blank)
   const [version, setVersion] = useState(module.version)
@@ -161,6 +164,7 @@ export function CustomDetailLayoutEditor({
           ? 'Default detail layout restored.'
           : 'Record detail layout saved.'
       )
+      unsaved.markClean()
       router.refresh()
     } catch {
       setError('The detail layout could not be saved.')
@@ -174,10 +178,12 @@ export function CustomDetailLayoutEditor({
   }
   return (
     <form
+      {...unsaved.formProps}
       onSubmit={save}
       aria-label="Record detail layout designer"
       className="space-y-5"
     >
+      {unsaved.prompt}
       <p className="text-fg-muted text-caption">
         Arrange properties on record pages. This does not change forms,
         validation, or access to the underlying data.
@@ -344,17 +350,17 @@ export function CustomDetailLayoutEditor({
         <RecordDetailLayout definition={display} fields={items} values={{}} />
       </section>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={busy}>
-          {busy ? 'Saving…' : 'Save detail layout'}
+        <Button type="submit" loading={busy}>
+          Save detail layout
         </Button>
-        <Button
+        <ActionButton
           type="button"
           variant="outline"
-          disabled={busy}
+          busy={busy}
           onClick={() => void persist(true)}
         >
           Restore default
-        </Button>
+        </ActionButton>
       </div>
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}

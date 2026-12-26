@@ -635,6 +635,10 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'read',
     legacy: 'docs_gaps',
   },
+  'docs_page.get': {
+    route: 'read',
+    effect: 'read',
+  },
   'docs_page.search': {
     route: 'read',
     effect: 'read',
@@ -1770,6 +1774,10 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     route: 'read',
     effect: 'read',
     refParam: 'handoffId',
+  },
+  'work_handoff.identify': {
+    route: 'write',
+    effect: 'write',
   },
   'work_handoff.list': {
     route: 'read',

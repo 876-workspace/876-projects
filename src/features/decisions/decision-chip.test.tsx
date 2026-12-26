@@ -49,7 +49,7 @@ describe('DecisionChip', () => {
     const button = screen.getByRole('button', { name: 'Decision D08' })
     expect(request).not.toHaveBeenCalled()
     fireEvent.mouseEnter(button.parentElement!)
-    expect(screen.getByText('Loading…')).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeVisible()
     expect(await screen.findByText('Queue all writes.')).toBeVisible()
     expect(request).toHaveBeenCalledWith(
       '/api/decisions/resolve?planKey=&number=8&projectId=prj_1'

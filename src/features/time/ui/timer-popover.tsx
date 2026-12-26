@@ -5,12 +5,16 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/components/button'
 import { FormRow } from '@/components/ui/components/form-row'
 import { Input } from '@/components/ui/components/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/components/native-select'
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/components/ui/components/native-select'
 import { Textarea } from '@/components/ui/components/textarea'
 
 import { formatElapsedTick } from './duration.js'
 import type { RunningTimer } from './timer-control.js'
 import type { ContextOption } from './shared.js'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export type TimerStartDetails = {
   contextValue: string | null
@@ -42,12 +46,14 @@ export function TimerPopover({
   onDiscard,
   onSaveDetails,
 }: TimerPopoverProps) {
+  const unsaved = useUnsavedChanges()
   const [contextValue, setContextValue] = useState('')
   const [note, setNote] = useState(timer?.note ?? '')
 
   if (!timer) {
     return (
       <form
+        {...unsaved.formProps}
         aria-label="Start timer"
         className="flex w-72 flex-col gap-3 p-1"
         onSubmit={(event) => {
@@ -56,18 +62,25 @@ export function TimerPopover({
             contextValue: contextValue === '' ? null : contextValue,
             note: note.trim() === '' ? null : note.trim(),
           })
+          unsaved.markClean()
         }}
       >
+        {unsaved.prompt}
         <FormRow htmlFor="timer-popover-context" label="Context">
           <NativeSelect
             id="timer-popover-context"
             value={contextValue}
-            onChange={(event) => setContextValue(event.target.value)}
+            onChange={(event) => {
+              console.log('CONTEXT CHANGE', event.target.value)
+              setContextValue(event.target.value)
+            }}
           >
             <NativeSelectOption value="">No context</NativeSelectOption>
             {contextOptions.map((option) => (
               <NativeSelectOption key={option.value} value={option.value}>
-                {option.group ? `${option.group} · ${option.label}` : option.label}
+                {option.group
+                  ? `${option.group} · ${option.label}`
+                  : option.label}
               </NativeSelectOption>
             ))}
           </NativeSelect>
@@ -104,7 +117,9 @@ export function TimerPopover({
           <NativeSelectOption value="">No context</NativeSelectOption>
           {contextOptions.map((option) => (
             <NativeSelectOption key={option.value} value={option.value}>
-              {option.group ? `${option.group} · ${option.label}` : option.label}
+              {option.group
+                ? `${option.group} · ${option.label}`
+                : option.label}
             </NativeSelectOption>
           ))}
         </NativeSelect>

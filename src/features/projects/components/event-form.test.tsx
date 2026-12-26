@@ -1,6 +1,7 @@
 import type { Goal, Project, ProjectEvent } from '@876/projects/contracts'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { pickRecord } from '@/test/pick-record'
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -131,13 +132,11 @@ function event(): ProjectEvent {
   }
 }
 
-function fillBasics() {
+async function fillBasics() {
   fireEvent.change(screen.getByLabelText('Title'), {
     target: { value: 'Design review' },
   })
-  fireEvent.change(screen.getByLabelText('Project'), {
-    target: { value: 'prj_1' },
-  })
+  await pickRecord('Project', project().name)
 }
 
 beforeEach(() => {
@@ -155,7 +154,7 @@ describe('EventForm', () => {
   it('creates with no recurrence when the section is left off', async () => {
     render(<EventForm mode="create" options={OPTIONS} />)
 
-    fillBasics()
+    await fillBasics()
     fireEvent.click(screen.getByLabelText('All day'))
     fireEvent.change(screen.getByLabelText('Starts'), {
       target: { value: '2026-09-20' },
@@ -177,7 +176,7 @@ describe('EventForm', () => {
   it('never sends a creator: the API takes it from the session', async () => {
     render(<EventForm mode="create" options={OPTIONS} />)
 
-    fillBasics()
+    await fillBasics()
     fireEvent.click(screen.getByLabelText('All day'))
     fireEvent.change(screen.getByLabelText('Starts'), {
       target: { value: '2026-09-20' },
@@ -193,7 +192,7 @@ describe('EventForm', () => {
   it('builds a weekly recurrence payload with weekdays and an occurrence count', async () => {
     render(<EventForm mode="create" options={OPTIONS} />)
 
-    fillBasics()
+    await fillBasics()
     fireEvent.click(screen.getByLabelText('All day'))
     fireEvent.change(screen.getByLabelText('Starts'), {
       target: { value: '2026-09-20' },
@@ -229,7 +228,7 @@ describe('EventForm', () => {
   it('carries a daily recurrence that ends on a date', async () => {
     render(<EventForm mode="create" options={OPTIONS} />)
 
-    fillBasics()
+    await fillBasics()
     fireEvent.click(screen.getByLabelText('All day'))
     fireEvent.change(screen.getByLabelText('Starts'), {
       target: { value: '2026-09-20' },
@@ -259,14 +258,12 @@ describe('EventForm', () => {
   it('invites the attendees the user picked onto the created event', async () => {
     render(<EventForm mode="create" options={OPTIONS} />)
 
-    fillBasics()
+    await fillBasics()
     fireEvent.click(screen.getByLabelText('All day'))
     fireEvent.change(screen.getByLabelText('Starts'), {
       target: { value: '2026-09-20' },
     })
-    fireEvent.change(screen.getByLabelText('Member'), {
-      target: { value: 'usr_2' },
-    })
+    await pickRecord('Member', 'Ada Lovelace')
     fireEvent.click(screen.getByRole('button', { name: 'Add attendee' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
@@ -290,9 +287,7 @@ describe('EventForm', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Remove attendee Ada Lovelace' })
     )
-    fireEvent.change(screen.getByLabelText('Member'), {
-      target: { value: 'usr_3' },
-    })
+    await pickRecord('Member', 'Grace Hopper')
     fireEvent.click(screen.getByRole('button', { name: 'Add attendee' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 

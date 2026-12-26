@@ -43,7 +43,7 @@ export function UsageSheetStatus({
         <Button
           size="sm"
           variant="outline"
-          disabled={refreshing}
+          loading={refreshing}
           onClick={onRetry}
         >
           Retry

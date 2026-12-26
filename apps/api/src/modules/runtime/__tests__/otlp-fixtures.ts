@@ -221,3 +221,69 @@ export function encodeTracesRequest(scopes: FixtureScope[]): Uint8Array {
   }
   return new Uint8Array(out)
 }
+
+export type FixtureLog = {
+  timeSeconds: number
+  body?: string
+  attributes: FixtureAttribute[]
+}
+
+/** An ExportLogsServiceRequest: time[1], body[5] and attributes[6] of a record. */
+export function encodeLogsRequest(
+  resourceAttributes: FixtureAttribute[],
+  logs: FixtureLog[]
+): Uint8Array {
+  const resource = resourceAttributes.flatMap(([key, value]) =>
+    delimited(1, keyValue(key, value))
+  )
+  const records = logs.flatMap((log) =>
+    delimited(2, [
+      ...tag(1, 1),
+      ...fixed64Nano(log.timeSeconds),
+      ...(log.body ? delimited(5, anyValue(log.body)) : []),
+      ...log.attributes.flatMap(([key, value]) =>
+        delimited(6, keyValue(key, value))
+      ),
+    ])
+  )
+  return new Uint8Array(
+    delimited(1, [...delimited(1, resource), ...delimited(2, records)])
+  )
+}
+
+/** The same request as JSON, where a 64-bit number is a text. */
+export function jsonLogsRequest(
+  resourceAttributes: FixtureAttribute[],
+  logs: FixtureLog[]
+): Uint8Array {
+  const attribute = ([key, value]: FixtureAttribute) => ({
+    key,
+    value:
+      typeof value === 'string'
+        ? { stringValue: value }
+        : typeof value === 'boolean'
+          ? { boolValue: value }
+          : Number.isInteger(value)
+            ? { intValue: String(value) }
+            : { doubleValue: value },
+  })
+  return Buffer.from(
+    JSON.stringify({
+      resourceLogs: [
+        {
+          resource: { attributes: resourceAttributes.map(attribute) },
+          scopeLogs: [
+            {
+              scope: { name: 'com.anthropic.claude_code.events' },
+              logRecords: logs.map((log) => ({
+                timeUnixNano: `${log.timeSeconds}000000000`,
+                ...(log.body ? { body: { stringValue: log.body } } : {}),
+                attributes: log.attributes.map(attribute),
+              })),
+            },
+          ],
+        },
+      ],
+    })
+  )
+}

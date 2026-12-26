@@ -1,17 +1,15 @@
-import Link from 'next/link'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { canAccess } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
-import {
-  Page,
-  PageBack,
-  PageHeader,
-  PageTitle,
-} from '@/design-system/layout/page'
+import { loadWorkUsage } from '@/features/usage/load-work-usage'
+import { WorkUsageData } from '@/features/usage/work-usage-data'
+import { phaseLines } from '@/features/usage/work-usage-model'
+import { Page } from '@/design-system/layout/page'
 import { loadPlanPhases } from '@/features/projects/plans/phases/load-phases'
 import { PlanPhasesView } from '@/features/projects/plans/phases/plan-phases-view'
 import { Callout } from '@/design-system/data/callout'
@@ -23,10 +21,12 @@ async function PhasesData({
   orgId,
   projectId,
   planId,
+  canViewUsage,
 }: {
   orgId: string
   projectId: string
   planId: string
+  canViewUsage: boolean
 }) {
   const result = await loadPlanPhases(projects, orgId, planId)
   if (!result.ok)
@@ -39,7 +39,24 @@ async function PhasesData({
         {result.message}
       </Callout>
     )
-  return <PlanPhasesView context={result.context} projectId={projectId} />
+  return (
+    <>
+      <PlanPhasesView context={result.context} projectId={projectId} />
+      {canViewUsage ? (
+        <Suspense fallback={<Skeleton className="h-40" />}>
+          <WorkUsageData
+            orgId={orgId}
+            projectId={projectId}
+            usage={loadWorkUsage(
+              orgId,
+              { planId, projectId, groupBy: 'phase' },
+              (summary) => phaseLines(summary, result.context.phases)
+            )}
+          />
+        </Suspense>
+      ) : null}
+    </>
+  )
 }
 
 export default async function PlanPhasesPage({
@@ -47,24 +64,14 @@ export default async function PlanPhasesPage({
 }: {
   params: Promise<{ projectId: string; planId: string }>
 }) {
-  await requireAppAccess({ module: 'delivery', permission: 'projects.view' })
+  const access = await requireAppAccess({
+    module: 'delivery',
+    permission: 'projects.view',
+  })
   const { orgId } = await requireProjectsContext()
   const { projectId, planId } = await params
-  const planHref = `/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planId)}`
   return (
     <Page>
-      <PageBack href={planHref} label="Plan" />
-      <PageHeader>
-        <p className="text-fg-muted text-caption font-medium max-md:hidden">
-          <Link
-            href={planHref}
-            className="hover:text-fg inline-flex min-h-11 items-center"
-          >
-            Plan
-          </Link>
-        </p>
-        <PageTitle>Phases</PageTitle>
-      </PageHeader>
       <Suspense
         fallback={
           <div role="status" aria-label="Loading phases">
@@ -72,7 +79,12 @@ export default async function PlanPhasesPage({
           </div>
         }
       >
-        <PhasesData orgId={orgId} projectId={projectId} planId={planId} />
+        <PhasesData
+          orgId={orgId}
+          projectId={projectId}
+          planId={planId}
+          canViewUsage={canAccess(access, 'delivery.view')}
+        />
       </Suspense>
     </Page>
   )

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 
 import type { CustomModuleStatus } from '@/features/custom-modules/types'
+import { useAnnounceEdit } from '@/design-system/adaptive/form/use-announce-edit'
 import { Label } from '@/design-system/forms/label'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
@@ -59,6 +60,7 @@ export function ProjectsStatusEditor({
   const serialized = JSON.stringify(
     statuses.map((draft, index) => toStatus(draft, index))
   )
+  const serializedRef = useAnnounceEdit(serialized)
 
   function updateStatus(index: number, patch: Partial<StatusDraft>) {
     setStatuses((current) =>
@@ -95,7 +97,13 @@ export function ProjectsStatusEditor({
 
   return (
     <div data-slot="status-editor" className="flex flex-col gap-4">
-      <input type="hidden" name="statuses" value={serialized} readOnly />
+      <input
+        ref={serializedRef}
+        type="hidden"
+        name="statuses"
+        value={serialized}
+        readOnly
+      />
 
       {statuses.length === 0 ? (
         <p className="text-fg-muted text-small">No statuses yet.</p>

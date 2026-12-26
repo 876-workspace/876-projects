@@ -16,8 +16,10 @@ import { NativeSelect } from '@/design-system/forms/native-select'
 import { Callout } from '@/design-system/data/callout'
 import { Input } from '@/design-system/forms/input'
 import { Textarea } from '@/design-system/forms/textarea'
-import { Button, buttonVariants } from '@/design-system/primitives/button'
+import { ActionButton } from '@/design-system/primitives/action-button'
+import { buttonVariants } from '@/design-system/primitives/button'
 import Link from 'next/link'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export type PersonOption = { value: string; label: string }
 
@@ -33,6 +35,7 @@ export function InitiativeForm({
   parents?: readonly PersonOption[]
   defaultParentId?: string
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [name, setName] = useState('')
   const [pending, setPending] = useState(false)
@@ -67,6 +70,7 @@ export function InitiativeForm({
       return setError(
         result.error?.message ?? 'The Initiative could not be created.'
       )
+    unsaved.markClean()
     router.push(`/initiatives/${result.data.id}`)
   }
 
@@ -94,12 +98,14 @@ export function InitiativeForm({
 
   return (
     <form
+      {...unsaved.formProps}
       className="flex max-w-3xl flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault()
         if (!pending && name.trim()) void submit(event.currentTarget)
       }}
     >
+      {unsaved.prompt}
       {error ? (
         <Callout tone="negative" role="alert" label="Initiative not created">
           {error}
@@ -187,9 +193,9 @@ export function InitiativeForm({
         </span>
       </FormRow>
       <div className="flex gap-2">
-        <Button type="submit" disabled={pending || !name.trim()}>
+        <ActionButton type="submit" busy={pending} disabled={!name.trim()}>
           Create Initiative
-        </Button>
+        </ActionButton>
         <Link
           href={'/initiatives'}
           className={buttonVariants({ variant: 'secondary' })}

@@ -54,7 +54,6 @@ vi.mock('../../issues/index.js', () => ({
 }))
 const resolveForProject = vi.hoisted(() => vi.fn())
 vi.mock('../../preferences/index.js', () => ({ resolveForProject }))
-vi.mock('../delivery.usage.js', () => ({ budgetStatus: vi.fn() }))
 vi.mock('../../issue-claims/index.js', () => ({
   claimIssue,
   claimRefusal: () => null,

@@ -25,6 +25,7 @@ import {
   PinnedResourceTable,
   SECONDARY_BUTTON_CLASS,
 } from './shared'
+import { GuardedForm } from '@/design-system/adaptive/form/guarded-form'
 
 export type LibraryCatalogViewProps = {
   catalog: CatalogDto
@@ -166,7 +167,7 @@ export function CreateOfferingForm({
   action: FormAction
 }): ReactNode {
   return (
-    <form
+    <GuardedForm
       action={action}
       data-testid="create-offering-form"
       className="grid gap-3 rounded border p-4 sm:grid-cols-2"
@@ -205,7 +206,7 @@ export function CreateOfferingForm({
           Add offering
         </button>
       </div>
-    </form>
+    </GuardedForm>
   )
 }
 

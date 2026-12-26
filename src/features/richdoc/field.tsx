@@ -19,6 +19,7 @@ import type {
   RichDocEditorProfile,
 } from './editor.js'
 import { summarizeLosses } from './format.js'
+import { Spinner } from '@/components/ui/components/spinner'
 
 // Tiptap and ProseMirror are client-only, so keep them out of the server bundle.
 const RichDocEditorLazy = dynamic(
@@ -26,8 +27,8 @@ const RichDocEditorLazy = dynamic(
   {
     ssr: false,
     loading: () => (
-      <p role="status" className="text-muted-foreground text-sm">
-        Loading rich editor…
+      <p className="text-muted-foreground text-sm">
+        <Spinner aria-label="Loading rich editor" />
       </p>
     ),
   }

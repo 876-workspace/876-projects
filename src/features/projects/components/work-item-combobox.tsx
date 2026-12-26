@@ -7,6 +7,7 @@ import { toneForStateCategory } from '@/features/projects/status-tones'
 import { Button } from '@/design-system/primitives/button'
 import { Input } from '@/design-system/forms/input'
 import { Skeleton } from '@/design-system/data/skeleton'
+import { Spinner } from '@/components/ui/components/spinner'
 
 type SearchStatus = 'idle' | 'searching' | 'loading-more' | 'ready' | 'failed'
 type SearchState = {
@@ -285,7 +286,7 @@ export function WorkItemCombobox({
             ) : null}
             {currentSearch.status === 'loading-more' ? (
               <p className="text-fg-muted px-2 py-2 text-xs" aria-live="polite">
-                Loading more…
+                <Spinner aria-label="Loading more" />
               </p>
             ) : null}
             {currentSearch.status === 'failed' ? (

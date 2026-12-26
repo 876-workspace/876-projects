@@ -23,8 +23,9 @@ import type { HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
 import { collectUsageSnapshot, formatUsageSnapshot } from './usage-snapshot.js'
 import { diagnoseUsageReader } from './usage-debug.js'
+import { connectUsageRescan, parseRescanOptions, runUsageRescan } from './usage-rescan.js'
 
-export const USAGE_HELP = 'Usage: eight76 usage [snapshot [--local|--refresh] [--json]] | check --harness <h> --account <a> --verbose | check|classify|show --harness <h> --account <a> --model <m> [--exit-code <n>] [--signal <s>] [--observed-at <epoch-seconds>]'
+export const USAGE_HELP = 'Usage: eight76 usage [snapshot [--local|--refresh] [--json]] | check --harness <h> --account <a> --verbose | check|classify|show --harness <h> --account <a> --model <m> [--exit-code <n>] [--signal <s>] [--observed-at <epoch-seconds>] | rescan [--since YYYY-MM-DD] [--execution <id>] [--harness <h>] [--apply] [--json]'
 
 /** Shows this machine's failed reads beside the accounts of the merged view. */
 function withLocalErrors(
@@ -34,14 +35,26 @@ function withLocalErrors(
   return {
     ...context,
     accounts: context.accounts.map((account) => {
-      const failed = snapshot?.accounts.find((local) => local.accountRef === account.accountRef && local.lastError)?.lastError
+      const local = snapshot?.accounts.find(
+        (entry) => entry.accountRef === account.accountRef
+      )
+      const failed = local?.lastError
       return failed
         ? {
             ...account,
             collectorHealth: 'failing' as const,
             error: `${failed.reason} on this machine${failed.cause ? ` (${failed.cause})` : ''}${failed.message ? `: ${failed.message}` : ''}`,
           }
-        : account
+        : local?.message
+          ? {
+              ...account,
+              state: 'unknown' as const,
+              ageSeconds: null,
+              collectorHealth: 'healthy' as const,
+              error: local.message,
+              windows: [],
+            }
+          : account
     }),
   }
 }
@@ -118,7 +131,7 @@ export async function commandUsage(
         account: account.account, accountRef: account.accountRef, harness: account.harness,
         machines: remote?.accounts?.find((entry) => entry.accountRef === account.accountRef)?.machines ?? [],
         state: account.quota, ageSeconds: account.ageSeconds, collectorHealth: account.collectorHealth,
-        error: account.lastError?.message ?? account.lastError?.reason ?? account.refusal ?? (account.freshness !== 'fresh' ? 'stale reading' : null),
+        error: account.lastError?.message ?? account.message ?? account.lastError?.reason ?? account.refusal ?? (account.freshness !== 'fresh' ? 'stale reading' : null),
         windows: account.windows.map((window) => ({
           harness: window.harnessKey, bucket: window.bucket, window: window.windowKind, model: window.scopeModel,
           state: window.quota, usedPercent: window.quota === 'unknown' ? null : window.usedPercent,
@@ -134,6 +147,19 @@ export async function commandUsage(
     }
     out.log(json ? JSON.stringify({ ...snapshot, fleetContext }, null, 2) : `${formatUsageSnapshot(snapshot)}\n${formatFleetContext(fleetContext)}`)
     return 0
+  }
+  if (command === 'rescan') {
+    const options = parseRescanOptions(flags, deps.now)
+    if (!options) {
+      out.log(USAGE_HELP)
+      return 2
+    }
+    const connected = await connectUsageRescan(host.homeDir)
+    if (!connected) {
+      out.log('This machine is not enrolled with the server. Run eight76 daemon status.')
+      return 1
+    }
+    return runUsageRescan(connected, out, options)
   }
   const verbose = command === 'check' && flags.includes('--verbose')
   const pairs = verbose ? flags.filter((flag) => flag !== '--verbose') : flags

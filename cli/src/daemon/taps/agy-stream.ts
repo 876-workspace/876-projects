@@ -9,7 +9,9 @@ import {
   type HookEvent,
 } from '../../integration/hook-normalize.js'
 import { parseQuotaReset } from '../quota.js'
+import { fitParts, readCount } from '../usage-session.js'
 import type {
+  OutputUsage,
   ParsedLine,
   ParsedTapEvent,
   StreamParser,
@@ -223,20 +225,50 @@ function extractConversationId(obj: Record<string, unknown>): string | undefined
   )
 }
 
-function extractUsageAttrs(
-  usage: Record<string, unknown>,
+type AgyCounts = Pick<
+  OutputUsage,
+  'inputTokens' | 'cachedInputTokens' | 'outputTokens' | 'reasoningTokens'
+>
+
+/**
+ * The counts of a usage object, null when a count is broken or nothing was
+ * used. The tool counts cache reads beside its input, and leaves them out of
+ * its own total; output holds thinking.
+ */
+function readAgyUsage(usage: Record<string, unknown>): AgyCounts | null {
+  const input = readCount(usage.input_tokens)
+  const cached = readCount(
+    usage.cache_read_tokens ?? usage.cache_read_input_tokens
+  )
+  const output = readCount(usage.output_tokens)
+  const thinking = readCount(usage.thinking_tokens)
+  if (
+    input === undefined ||
+    cached === undefined ||
+    output === undefined ||
+    thinking === undefined ||
+    !(input || cached || output)
+  )
+    return null
+  return fitParts({
+    inputTokens: input === null ? null : input + (cached ?? 0),
+    cachedInputTokens: cached,
+    outputTokens: output,
+    reasoningTokens: thinking,
+  })
+}
+
+function usageAttrs(
+  counts: AgyCounts,
   model: string | undefined,
   durationMs: number | undefined
 ): TapAttributes {
-  const tokensIn = asNumber(usage.input_tokens)
-  const tokensOut = asNumber(usage.output_tokens)
-  const tokensCached =
-    asNumber(usage.cache_read_tokens) ?? asNumber(usage.cache_read_input_tokens)
+  const { inputTokens, outputTokens, cachedInputTokens } = counts
   return {
     ...(model ? { model } : {}),
-    ...(tokensIn !== undefined ? { tokensIn } : {}),
-    ...(tokensOut !== undefined ? { tokensOut } : {}),
-    ...(tokensCached !== undefined ? { tokensCached } : {}),
+    ...(inputTokens != null ? { tokensIn: inputTokens } : {}),
+    ...(outputTokens != null ? { tokensOut: outputTokens } : {}),
+    ...(cachedInputTokens != null ? { tokensCached: cachedInputTokens } : {}),
     ...(durationMs !== undefined ? { durationMs } : {}),
   }
 }
@@ -292,10 +324,12 @@ export function createAgyStreamParser(
   let nativeSessionId = options.nativeSessionId
   let currentModel: string | undefined
   const openTools = new Map<string, OpenAgyTool>()
-  const countedAgentSteps = new Set<number>()
+  const countedSteps = new Set<number>()
   let turnActive = false
   let turnCount = 0
   let turnSawUsage = false
+  let runSawStepUsage = false
+  let unnumberedSteps = 0
 
   const currentTurnId = (): string | undefined =>
     turnActive ? `t${turnCount}` : undefined
@@ -451,7 +485,7 @@ export function createAgyStreamParser(
     at: number,
     taps: ParsedTapEvent[],
     hooks: HookEvent[]
-  ): void => {
+  ): OutputUsage | undefined => {
     const step = asRecord(obj.step_update)
     if (!step) return
     const stepType = asString(step.step_type)
@@ -463,37 +497,42 @@ export function createAgyStreamParser(
       return
     }
 
-    if (stepType === 'agent_response') {
-      ensureTurnStarted(at, taps)
-      const stepModel = asString(step.model)
-      if (stepModel) currentModel = stepModel
-      const usage = asRecord(step.usage)
-      if (
-        usage &&
-        (stepIndex === undefined || !countedAgentSteps.has(stepIndex))
-      ) {
-        if (stepIndex !== undefined) countedAgentSteps.add(stepIndex)
-        turnSawUsage = true
+    if (stepType === 'agent_response') ensureTurnStarted(at, taps)
+    const stepModel = asString(step.model)
+    if (stepModel) currentModel = stepModel
+    // Not only answers use tokens; a checkpoint does too.
+    const rawUsage = asRecord(step.usage)
+    const counts = rawUsage && readAgyUsage(rawUsage)
+    let usage: OutputUsage | undefined
+    if (counts) {
+      runSawStepUsage = true
+      turnSawUsage = true
+      usage = {
+        harness: 'agy',
+        id: String(stepIndex ?? `u${(unnumberedSteps += 1)}`),
+        grain: 'turn',
+        ...(currentModel ? { rawModel: currentModel } : {}),
+        ...counts,
+        observedAt: at,
+      }
+      if (stepIndex === undefined || !countedSteps.has(stepIndex)) {
+        if (stepIndex !== undefined) countedSteps.add(stepIndex)
         taps.push(
           makeTap(
             'model.completed',
             at,
-            extractUsageAttrs(
-              usage,
-              stepModel ?? currentModel,
-              durationMsFrom(step)
-            ),
+            usageAttrs(counts, currentModel, durationMsFrom(step)),
             { turnId: currentTurnId() }
           )
         )
       }
-      return
     }
 
     if (stepType === 'tool') {
       ensureTurnStarted(at, taps)
       handleToolStep(step, state, stepIndex, at, taps, hooks)
     }
+    return usage
   }
 
   const handleResult = (
@@ -501,7 +540,7 @@ export function createAgyStreamParser(
     at: number,
     rawLine: string,
     taps: ParsedTapEvent[]
-  ): string => {
+  ): Pick<ParsedLine, 'terminal' | 'usage' | 'harnessTotalTokens'> => {
     const resultObj = asRecord(obj.result) ?? obj
     const turnId = currentTurnId()
     const rawStatus = asString(resultObj.status)
@@ -512,25 +551,35 @@ export function createAgyStreamParser(
       statusLower === 'failed' ||
       (resultObj.error !== undefined && resultObj.error !== null)
 
-    const usage = asRecord(resultObj.usage)
-    if (!turnSawUsage && usage) {
-      const tokensIn = asNumber(usage.input_tokens) ?? 0
-      const tokensOut = asNumber(usage.output_tokens) ?? 0
-      const tokensCached =
-        asNumber(usage.cache_read_tokens) ??
-        asNumber(usage.cache_read_input_tokens) ??
-        0
-      if (tokensIn > 0 || tokensOut > 0 || tokensCached > 0) {
-        taps.push(
-          makeTap(
-            'model.completed',
-            at,
-            extractUsageAttrs(usage, currentModel, undefined),
-            { turnId }
-          )
+    const rawUsage = asRecord(resultObj.usage)
+    const counts = rawUsage && readAgyUsage(rawUsage)
+    if (!turnSawUsage && counts)
+      taps.push(
+        makeTap(
+          'model.completed',
+          at,
+          usageAttrs(counts, currentModel, undefined),
+          { turnId }
         )
-      }
-    }
+      )
+    // The result adds up the whole run, so it only checks what the steps said.
+    const reported: Pick<ParsedLine, 'usage' | 'harnessTotalTokens'> = !counts
+      ? {}
+      : runSawStepUsage
+        ? {
+            harnessTotalTokens:
+              (counts.inputTokens ?? 0) + (counts.outputTokens ?? 0),
+          }
+        : {
+            usage: {
+              harness: 'agy',
+              id: 'run',
+              grain: 'session-total',
+              ...(currentModel ? { rawModel: currentModel } : {}),
+              ...counts,
+              observedAt: at,
+            },
+          }
 
     turnActive = false
     turnSawUsage = false
@@ -551,7 +600,7 @@ export function createAgyStreamParser(
       )
     )
 
-    return rawLine
+    return { terminal: rawLine, ...reported }
   }
 
   const handleAgyErrorLine = (line: string): ParsedLine => {
@@ -619,17 +668,20 @@ export function createAgyStreamParser(
       const at = resolveAt(obj, options.now)
       const taps: ParsedTapEvent[] = []
       const hooks: HookEvent[] = []
-      let terminal: string | undefined
+      let result: Pick<ParsedLine, 'terminal' | 'usage' | 'harnessTotalTokens'> =
+        {}
 
       switch (eventName) {
         case 'init':
           handleInit(obj, at, taps, hooks)
           break
-        case 'step_update':
-          handleStepUpdate(obj, at, taps, hooks)
+        case 'step_update': {
+          const usage = handleStepUpdate(obj, at, taps, hooks)
+          if (usage) result = { usage }
           break
+        }
         case 'result':
-          terminal = handleResult(obj, at, line, taps)
+          result = handleResult(obj, at, line, taps)
           break
       }
 
@@ -637,7 +689,7 @@ export function createAgyStreamParser(
         taps,
         hooks,
         ...(learnedSessionId ? { nativeSessionId: learnedSessionId } : {}),
-        ...(terminal !== undefined ? { terminal } : {}),
+        ...result,
       }
     },
   }

@@ -16,6 +16,7 @@ import {
   translateIssueFilter,
   type LinearIssueFilter,
 } from './linear-compat.filters.js'
+import { encodeFilterParam } from '@876/projects/views'
 import {
   priorityToName,
   priorityToNumber,
@@ -203,9 +204,15 @@ const Query: Record<string, Fn> = {
       const result = await issues.list(
         context.organizationId,
         {
-          order,
+          // A filtered list runs as a view, which names its sort instead.
+          ...(translated.filter
+            ? {
+                view: 'system:all',
+                filter: encodeFilterParam(translated.filter),
+                sort: order === 'updated' ? '-updatedAt' : '-createdAt',
+              }
+            : { order }),
           limit: take,
-          ...(translated.filterJson ? { filter: translated.filterJson } : {}),
           ...(cursor
             ? direction === 'forward'
               ? { starting_after: cursor }

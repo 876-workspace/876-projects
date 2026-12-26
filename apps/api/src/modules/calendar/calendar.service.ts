@@ -1,5 +1,7 @@
 import type {
+  WorkActingCaller,
   WorkEventResource,
+  WorkRecordCaller,
   WorkRecurrenceDraft,
   WorkRecurrenceRule,
   WorkReminder,
@@ -20,9 +22,9 @@ const projectsGoalWorkContext = (
 const projectsProjectWorkContext = (
   ...args: Parameters<typeof providers.work.projectsProjectWorkContext>
 ) => providers.work.projectsProjectWorkContext(...args)
-const resolveProjectsCalendarId = (
-  ...args: Parameters<typeof providers.work.resolveProjectsCalendarId>
-) => providers.work.resolveProjectsCalendarId(...args)
+const ensurePrimaryCalendarId = (
+  ...args: Parameters<typeof providers.work.ensurePrimaryCalendarId>
+) => providers.work.ensurePrimaryCalendarId(...args)
 const workClient = (...args: Parameters<typeof providers.work.workClient>) =>
   providers.work.workClient(...args)
 const workErrorToProjects = (
@@ -36,9 +38,19 @@ import {
 } from '../../platform/timestamps.js'
 import * as projects from '../projects/index.js'
 import { listActiveAgentSessions } from '../agent-sessions/agent-session.service.js'
+import { resolveAgentWorkState } from '../agent-sessions/agent-session.work-state.js'
 import * as tenants from '../tenants/index.js'
 import { listVisibleWorkflowStates } from '../work-structure/index.js'
 import * as repository from './calendar.repository.js'
+import {
+  buildAgenda,
+  compareAgentStates,
+  emptySectionStates,
+  safeTimeZone,
+  sectionStateFor,
+  startOfLocalDay,
+  toTodayIssue,
+} from './calendar.my-work-today.js'
 import type {
   CalendarIssueRow,
   UpdateEventLinkParams,
@@ -85,6 +97,19 @@ export type ServiceResult<T> =
 type TenantResolution =
   | { tenant: { id: string }; error: null }
   | { tenant: null; error: ProjectsError }
+
+/** Work answers an event call only for the record the event belongs to. */
+function eventRecord(projectId: string): WorkRecordCaller {
+  return { context: projectsProjectWorkContext(projectId) }
+}
+
+/** A change also names the signed-in person who makes it. */
+function eventChange(
+  projectId: string,
+  actingUserId: string
+): WorkActingCaller {
+  return { ...eventRecord(projectId), actingUserId }
+}
 
 async function resolveTenant(
   organizationId: string
@@ -246,11 +271,13 @@ async function retrieveWorkRule(
 
 async function retrieveWorkEventRule(
   organizationId: string,
-  eventId: string
+  eventId: string,
+  projectId: string
 ): Promise<WorkRuleResult> {
   const result = await workClient().events.recurrence.retrieve(
     organizationId,
-    eventId
+    eventId,
+    eventRecord(projectId)
   )
   if (result.error)
     return { rule: null, error: workErrorToProjects(result.error) }
@@ -274,7 +301,11 @@ async function serializeProjectWorkEvent(
   event: WorkEventResource,
   link: ProjectEventLinkRow
 ): Promise<ServiceResult<SerializedEvent>> {
-  const rule = await retrieveWorkEventRule(organizationId, event.id)
+  const rule = await retrieveWorkEventRule(
+    organizationId,
+    event.id,
+    link.projectId
+  )
   if (rule.error) return { data: null, error: rule.error }
   return { data: serializeWorkEvent(event, link, rule.rule), error: null }
 }
@@ -294,7 +325,11 @@ async function findProjectWorkEvent(
       link: null,
       error: getError('projects/event-not-found'),
     }
-  const result = await workClient().events.retrieve(organizationId, eventId)
+  const result = await workClient().events.retrieve(
+    organizationId,
+    eventId,
+    eventRecord(link.projectId)
+  )
   if (result.error)
     return { event: null, link: null, error: workErrorToProjects(result.error) }
   if (!belongsToProjectEvent(result.data, link))
@@ -341,38 +376,68 @@ const PROJECTS_ATTENDEE_TO_WORK = {
   tentative: 'TENTATIVE',
 } as const
 
+/** How many projects' events are read from Work at the same time. */
+const PROJECT_READS_AT_ONCE = 5
+
+/** Every event tied to one project's record, across Work's pages. */
+async function listWorkEventsOfProject(
+  organizationId: string,
+  projectId: string
+): Promise<ServiceResult<WorkEventResource[]>> {
+  const events: WorkEventResource[] = []
+  let startingAfter: string | undefined
+  for (let page = 0; page < 20; page += 1) {
+    const result = await workClient().events.list(
+      organizationId,
+      { limit: 100, ...(startingAfter ? { startingAfter } : {}) },
+      eventRecord(projectId)
+    )
+    if (result.error)
+      return { data: null, error: workErrorToProjects(result.error) }
+    events.push(...result.data.data)
+    if (!result.data.has_more) return { data: events, error: null }
+    const last = result.data.data.at(-1)
+    if (!last) break
+    startingAfter = last.id
+  }
+  return { data: null, error: getError('projects/internal-error') }
+}
+
+/**
+ * `readableProjectIds` is `null` when the caller may read every project.
+ * Projects the caller may not read are never asked of Work.
+ */
 export async function listEvents(
   organizationId: string,
-  query: ListEventsQuery
+  query: ListEventsQuery,
+  readableProjectIds: ReadonlySet<string> | null
 ): Promise<ServiceResult<SerializedEvent[]>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
     return { data: null, error: resolved.error }
-  const links = await repository.listEventLinks(
-    resolved.tenant.id,
-    query.projectId
+  const links = (
+    await repository.listEventLinks(resolved.tenant.id, query.projectId)
+  ).filter(
+    (link) => !readableProjectIds || readableProjectIds.has(link.projectId)
   )
   const linksByEventId = new Map(links.map((link) => [link.eventId, link]))
+  const projectIds = [...new Set(links.map((link) => link.projectId))]
   const events: WorkEventResource[] = []
-  let startingAfter: string | undefined
-  for (let page = 0; page < 20; page += 1) {
-    const result = await workClient().events.list(organizationId, {
-      ...(query.projectId
-        ? { context: projectsProjectWorkContext(query.projectId) }
-        : {}),
-      limit: 100,
-      ...(startingAfter ? { startingAfter } : {}),
-    })
-    if (result.error)
-      return { data: null, error: workErrorToProjects(result.error) }
-    events.push(...result.data.data)
-    if (!result.data.has_more) break
-    const last = result.data.data.at(-1)
-    if (!last) return { data: null, error: getError('projects/internal-error') }
-    startingAfter = last.id
+  for (
+    let start = 0;
+    start < projectIds.length;
+    start += PROJECT_READS_AT_ONCE
+  ) {
+    const pages = await Promise.all(
+      projectIds
+        .slice(start, start + PROJECT_READS_AT_ONCE)
+        .map((projectId) => listWorkEventsOfProject(organizationId, projectId))
+    )
+    for (const page of pages) {
+      if (page.error) return { data: null, error: page.error }
+      events.push(...page.data)
+    }
   }
-  if (startingAfter && events.length >= 2000)
-    return { data: null, error: getError('projects/internal-error') }
 
   const data: SerializedEvent[] = []
   for (const event of events) {
@@ -393,8 +458,10 @@ export async function listEvents(
 
 export async function createEvent(
   organizationId: string,
-  body: CreateEventBody
+  body: CreateEventBody,
+  personId: string | null
 ): Promise<ServiceResult<SerializedEvent>> {
+  if (!personId) return { data: null, error: getError('projects/forbidden') }
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
     return { data: null, error: resolved.error }
@@ -404,19 +471,21 @@ export async function createEvent(
   )
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
-  const createdBy = body.createdBy ?? 'system'
-  const calendarId = await resolveProjectsCalendarId(organizationId, createdBy)
+  const calendarId = await ensurePrimaryCalendarId(organizationId, personId)
   if (typeof calendarId !== 'string') return { data: null, error: calendarId }
-  const created = await workClient().events.create(organizationId, {
-    calendarId,
-    context: projectsProjectWorkContext(project.id),
-    title: body.title,
-    description: body.description ?? null,
-    location: body.location ?? null,
-    meetingUrl: body.meetingUrl ?? null,
-    createdBy,
-    ...workEventTiming(body),
-  })
+  const created = await workClient().events.create(
+    organizationId,
+    {
+      calendarId,
+      title: body.title,
+      description: body.description ?? null,
+      location: body.location ?? null,
+      meetingUrl: body.meetingUrl ?? null,
+      createdBy: personId,
+      ...workEventTiming(body),
+    },
+    eventRecord(project.id)
+  )
   if (created.error)
     return { data: null, error: workErrorToProjects(created.error) }
   const now = toDbUnixSeconds(nowUnixSeconds())
@@ -435,7 +504,8 @@ export async function createEvent(
     const set = await workClient().events.recurrence.set(
       organizationId,
       created.data.id,
-      toWorkRecurrenceDraft(body.recurrence)
+      toWorkRecurrenceDraft(body.recurrence),
+      eventChange(project.id, personId)
     )
     if (set.error) return { data: null, error: workErrorToProjects(set.error) }
     rule = set.data
@@ -462,8 +532,10 @@ export async function retrieveEvent(
 export async function updateEvent(
   organizationId: string,
   eventId: string,
-  body: UpdateEventBody
+  body: UpdateEventBody,
+  personId: string | null
 ): Promise<ServiceResult<SerializedEvent>> {
+  if (!personId) return { data: null, error: getError('projects/forbidden') }
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
     return { data: null, error: resolved.error }
@@ -500,7 +572,8 @@ export async function updateEvent(
     const result = await workClient().events.update(
       organizationId,
       eventId,
-      eventPatch
+      eventPatch,
+      eventChange(found.link.projectId, personId)
     )
     if (result.error)
       return { data: null, error: workErrorToProjects(result.error) }
@@ -521,23 +594,33 @@ export async function updateEvent(
   if (body.recurrence === null) {
     const cleared = await workClient().events.recurrence.clear(
       organizationId,
-      eventId
+      eventId,
+      eventChange(found.link.projectId, personId)
     )
     if (cleared.error)
       return { data: null, error: workErrorToProjects(cleared.error) }
     updated = cleared.data
   } else if (body.recurrence !== undefined) {
-    const previous = await retrieveWorkEventRule(organizationId, eventId)
+    const previous = await retrieveWorkEventRule(
+      organizationId,
+      eventId,
+      found.link.projectId
+    )
     if (previous.error) return { data: null, error: previous.error }
     const set = await workClient().events.recurrence.set(
       organizationId,
       eventId,
-      toWorkRecurrenceDraft(body.recurrence, previous.rule)
+      toWorkRecurrenceDraft(body.recurrence, previous.rule),
+      eventChange(found.link.projectId, personId)
     )
     if (set.error) return { data: null, error: workErrorToProjects(set.error) }
     rule = set.data
   } else {
-    const currentRule = await retrieveWorkEventRule(organizationId, eventId)
+    const currentRule = await retrieveWorkEventRule(
+      organizationId,
+      eventId,
+      found.link.projectId
+    )
     if (currentRule.error) return { data: null, error: currentRule.error }
     rule = currentRule.rule
   }
@@ -546,10 +629,12 @@ export async function updateEvent(
 
 export async function removeEvent(
   organizationId: string,
-  eventId: string
+  eventId: string,
+  personId: string | null
 ): Promise<
   ServiceResult<{ object: 'projects.event'; id: string; deleted: true }>
 > {
+  if (!personId) return { data: null, error: getError('projects/forbidden') }
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
     return { data: null, error: resolved.error }
@@ -562,7 +647,8 @@ export async function removeEvent(
   const deleted = await workClient().events.delete(
     organizationId,
     eventId,
-    found.event.createdBy
+    personId,
+    eventRecord(found.link.projectId)
   )
   if (deleted.error)
     return { data: null, error: workErrorToProjects(deleted.error) }
@@ -576,8 +662,10 @@ export async function removeEvent(
 export async function addAttendee(
   organizationId: string,
   eventId: string,
-  body: AddAttendeeBody
+  body: AddAttendeeBody,
+  personId: string | null
 ): Promise<ServiceResult<SerializedAttendee>> {
+  if (!personId) return { data: null, error: getError('projects/forbidden') }
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
     return { data: null, error: resolved.error }
@@ -600,7 +688,8 @@ export async function addAttendee(
       kind: 'USER',
       participantId: body.userId,
       status: PROJECTS_ATTENDEE_TO_WORK[body.response ?? 'invited'],
-    }
+    },
+    eventChange(found.link.projectId, personId)
   )
   if (created.error)
     return { data: null, error: workErrorToProjects(created.error) }
@@ -614,8 +703,10 @@ export async function respondAttendee(
   organizationId: string,
   eventId: string,
   userId: string,
-  body: RespondAttendeeBody
+  body: RespondAttendeeBody,
+  personId: string | null
 ): Promise<ServiceResult<SerializedAttendee>> {
+  if (!personId) return { data: null, error: getError('projects/forbidden') }
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
     return { data: null, error: resolved.error }
@@ -635,7 +726,8 @@ export async function respondAttendee(
     organizationId,
     eventId,
     existing.id,
-    { status: PROJECTS_ATTENDEE_TO_WORK[body.response] }
+    { status: PROJECTS_ATTENDEE_TO_WORK[body.response] },
+    eventChange(found.link.projectId, personId)
   )
   if (updated.error)
     return { data: null, error: workErrorToProjects(updated.error) }
@@ -648,7 +740,8 @@ export async function respondAttendee(
 export async function removeAttendee(
   organizationId: string,
   eventId: string,
-  userId: string
+  userId: string,
+  personId: string | null
 ): Promise<
   ServiceResult<{
     object: 'projects.event-attendee'
@@ -656,6 +749,7 @@ export async function removeAttendee(
     deleted: true
   }>
 > {
+  if (!personId) return { data: null, error: getError('projects/forbidden') }
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
     return { data: null, error: resolved.error }
@@ -674,7 +768,8 @@ export async function removeAttendee(
   const deleted = await workClient().eventParticipants.delete(
     organizationId,
     eventId,
-    existing.id
+    existing.id,
+    eventChange(found.link.projectId, personId)
   )
   if (deleted.error)
     return { data: null, error: workErrorToProjects(deleted.error) }
@@ -906,15 +1001,17 @@ async function resolveWorkReminderTargetDueAt(
     }
   }
   if (target.eventId) {
-    const link = await repository.retrieveEventStart(tenantId, target.eventId)
+    const link = await repository.retrieveEventLink(tenantId, target.eventId)
     if (!link) return { dueAt: null, error: null }
     const result = await workClient().events.retrieve(
       organizationId,
-      link.eventId
+      link.eventId,
+      eventRecord(link.projectId)
     )
     if (result.error)
       return { dueAt: null, error: workErrorToProjects(result.error) }
-    if (!result.data.context) return { dueAt: null, error: null }
+    if (!belongsToProjectEvent(result.data, link))
+      return { dueAt: null, error: null }
     const event = result.data
     if (event.allDay)
       return {
@@ -1103,7 +1200,8 @@ const CALENDAR_KIND_MODULES: Record<CalendarEntryKind, string> = {
 export async function getCalendar(
   organizationId: string,
   query: CalendarQuery,
-  modules: readonly string[]
+  modules: readonly string[],
+  readableProjectIds: ReadonlySet<string> | null
 ): Promise<ServiceResult<SerializedCalendar>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
@@ -1175,9 +1273,11 @@ export async function getCalendar(
   }
 
   if (wanted('event') || wanted('meeting')) {
-    const events = await listEvents(organizationId, {
-      ...(query.projectId ? { projectId: query.projectId } : {}),
-    })
+    const events = await listEvents(
+      organizationId,
+      { ...(query.projectId ? { projectId: query.projectId } : {}) },
+      readableProjectIds
+    )
     if (events.error) return { data: null, error: events.error }
     for (const event of events.data) {
       if (event.kind === 'meeting' && !wanted('meeting')) continue
@@ -1261,7 +1361,8 @@ export async function getMyWork(
   access: MyWorkAccess = {
     readableProjectIds: null,
     allowUnassignedWorkspace: true,
-  }
+  },
+  options: { timeZone?: string } = {}
 ): Promise<ServiceResult<SerializedMyWork>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
@@ -1272,12 +1373,22 @@ export async function getMyWork(
   const calendarEnabled = modules.includes('calendar')
   const goalsEnabled = modules.includes('goals')
   const sectionErrors: SerializedMyWork['sectionErrors'] = {}
+  const timeZone = safeTimeZone(options.timeZone)
+  const startOfToday = startOfLocalDay(moment, timeZone)
+  const endOfTomorrow = startOfLocalDay(moment, timeZone, 2)
 
+  let inProgress = emptyMyWorkSection<SerializedMyWorkIssue>()
+  let delegated =
+    emptyMyWorkSection<SerializedMyWork['delegated']['items'][number]>()
+  let due = emptyMyWorkSection<SerializedMyWork['due']['items'][number]>()
+  let completedToday =
+    emptyMyWorkSection<SerializedMyWork['completedToday']['items'][number]>()
   let assigned = emptyMyWorkSection<SerializedMyWorkIssue>()
   let teamIssues = emptyMyWorkSection<SerializedMyWorkIssue>()
-  let assignedGoals: SerializedMyWork['assignedGoals'] = emptyMyWorkSection<
-    NonNullable<SerializedMyWork['assignedGoals']>['items'][number]
-  >()
+  let assignedGoals: SerializedMyWork['assignedGoals'] =
+    emptyMyWorkSection<
+      NonNullable<SerializedMyWork['assignedGoals']>['items'][number]
+    >()
   let created = emptyMyWorkSection<SerializedMyWorkIssue>()
   let agentWork = emptyMyWorkSection<SerializedMyWorkAgentIssue>()
 
@@ -1293,6 +1404,11 @@ export async function getMyWork(
       sectionErrors.created = error
       sectionErrors.agentWork = error
       sectionErrors.teamIssues = error
+      sectionErrors.inProgress = error
+      sectionErrors.delegated = error
+      sectionErrors.due = error
+      sectionErrors.completedToday = error
+      sectionErrors.needsYou = error
     } else {
       const openStates = new Map<string, OpenWorkflowState>()
       for (const state of workflow.data)
@@ -1302,36 +1418,89 @@ export async function getMyWork(
             category: state.category,
           })
       const openStateIds = [...openStates.keys()]
-      const [assignedResult, createdResult, agentResult, teamIssuesResult] =
-        await Promise.allSettled([
-          repository.listAssignedMyWorkIssues(
+      const startedStateIds = [...openStates]
+        .filter(([, state]) => state.category === 'started')
+        .map(([id]) => id)
+      // Live View, the fleet board and My Work all read presence from this one call.
+      const activeExecutions = listActiveAgentSessions({
+        tenantId,
+        createdByUserId: userId,
+        now: moment,
+      })
+      const [
+        assignedResult,
+        createdResult,
+        agentResult,
+        teamIssuesResult,
+        inProgressResult,
+        dueResult,
+        delegatedResult,
+        completedResult,
+      ] = await Promise.allSettled([
+        repository.listAssignedMyWorkIssues(
+          tenantId,
+          userId,
+          openStateIds,
+          access
+        ),
+        repository.listCreatedMyWorkIssues(
+          tenantId,
+          userId,
+          openStateIds,
+          access
+        ),
+        activeExecutions.then((executions) =>
+          repository.listAgentWorkMyWorkIssues(
             tenantId,
-            userId,
             openStateIds,
-            access
-          ),
-          repository.listCreatedMyWorkIssues(
-            tenantId,
-            userId,
-            openStateIds,
-            access
-          ),
-          listActiveAgentSessions({
-            tenantId,
-            createdByUserId: userId,
-            now: moment,
-          }).then((executions) =>
-            repository.listAgentWorkMyWorkIssues(
+            access,
+            executions
+          )
+        ),
+        access.memberTeamIds?.length
+          ? repository.listTeamMyWorkIssues(
               tenantId,
+              userId,
               openStateIds,
-              access,
-              executions
+              access
             )
+          : Promise.resolve({ rows: [], totalCount: 0 }),
+        repository.listInProgressMyWorkIssues(
+          tenantId,
+          userId,
+          startedStateIds,
+          access
+        ),
+        repository.listDueMyWorkIssues(
+          tenantId,
+          userId,
+          openStateIds,
+          access,
+          moment + 7 * 24 * 60 * 60
+        ),
+        Promise.all([
+          repository.listDelegatedMyWorkRuns(tenantId, userId, access, moment),
+          activeExecutions,
+        ]).then(async ([runs, executions]) => ({
+          runs,
+          activeExecutionIds: new Set(
+            executions.map((execution) => execution.id)
           ),
-          access.memberTeamIds?.length
-            ? repository.listTeamMyWorkIssues(tenantId, userId, openStateIds, access)
-            : Promise.resolve({ rows: [], totalCount: 0 }),
-        ])
+          agentClosed: await repository.listAgentClosedIssueIds(
+            tenantId,
+            runs
+              .filter((run) => run.runStatus === 'completed')
+              .map((run) => run.issue.id)
+          ),
+        })),
+        repository.listCompletedMyWorkIssues(
+          tenantId,
+          userId,
+          access,
+          startOfToday,
+          moment
+        ),
+      ])
       const failure = {
         code: 'projects/internal-error',
         message: 'Something went wrong. Please try again.',
@@ -1365,8 +1534,101 @@ export async function getMyWork(
         )
       else sectionErrors.agentWork = failure
       if (teamIssuesResult.status === 'fulfilled')
-        teamIssues = toMyWorkSection(teamIssuesResult.value, openStates, (_row, issue) => issue)
+        teamIssues = toMyWorkSection(
+          teamIssuesResult.value,
+          openStates,
+          (_row, issue) => issue
+        )
       else sectionErrors.teamIssues = failure
+
+      if (inProgressResult.status === 'fulfilled')
+        inProgress = toMyWorkSection(
+          inProgressResult.value,
+          openStates,
+          (_row, issue) => issue
+        )
+      else sectionErrors.inProgress = failure
+
+      if (dueResult.status === 'fulfilled') {
+        const items = toMyWorkSection(
+          dueResult.value,
+          openStates,
+          (_row, issue) => ({
+            ...issue,
+            dueBucket:
+              (issue.dueDate ?? 0) < moment
+                ? ('overdue' as const)
+                : ('soon' as const),
+          })
+        )
+        items.items.sort(
+          (a, b) =>
+            Number(a.dueBucket === 'soon') - Number(b.dueBucket === 'soon') ||
+            (a.dueDate ?? 0) - (b.dueDate ?? 0) ||
+            (a.id < b.id ? -1 : 1)
+        )
+        due = items
+      } else sectionErrors.due = failure
+
+      if (delegatedResult.status === 'fulfilled') {
+        const { runs, activeExecutionIds, agentClosed } = delegatedResult.value
+        const seen = new Set<string>()
+        const items: SerializedMyWork['delegated']['items'] = []
+        // Runs arrive newest first, so the first Run seen for an Issue is its latest.
+        for (const run of runs) {
+          if (seen.has(run.issue.id)) continue
+          const agentState = resolveAgentWorkState({
+            runStatus: run.runStatus,
+            runCompletedAt: nullableFromDbUnixSeconds(run.runCompletedAt),
+            latestExecution: run.latestExecution,
+            activeExecutionIds,
+            hasOpenDecision: run.hasOpenDecision,
+            issueClosedByAgent: agentClosed.has(run.issue.id),
+            now: moment,
+          })
+          if (!agentState) continue
+          seen.add(run.issue.id)
+          items.push({
+            ...toTodayIssue(run.issue),
+            runId: run.runId,
+            agentState,
+            execution: run.latestExecution
+              ? {
+                  id: run.latestExecution.id,
+                  status: run.latestExecution.status,
+                  startedAt: nullableFromDbUnixSeconds(
+                    run.latestExecution.startedAt
+                  ),
+                }
+              : null,
+          })
+        }
+        items.sort(
+          (a, b) =>
+            compareAgentStates(a.agentState, b.agentState) ||
+            b.updatedAt - a.updatedAt ||
+            (a.id < b.id ? -1 : 1)
+        )
+        delegated = {
+          items: items.slice(0, repository.MY_WORK_SECTION_LIMIT),
+          totalCount: items.length,
+          hasMore: items.length > repository.MY_WORK_SECTION_LIMIT,
+        }
+      } else sectionErrors.delegated = failure
+
+      if (completedResult.status === 'fulfilled')
+        completedToday = {
+          items: completedResult.value.rows.map((row) => ({
+            ...toTodayIssue(row.issue),
+            completedAt: fromDbUnixSeconds(row.completedAt),
+            completedBy: row.completedBy,
+          })),
+          totalCount: completedResult.value.totalCount,
+          hasMore:
+            completedResult.value.totalCount >
+            completedResult.value.rows.length,
+        }
+      else sectionErrors.completedToday = failure
     }
   }
 
@@ -1376,13 +1638,15 @@ export async function getMyWork(
       assignedGoals = {
         items: result.rows.map((row) => {
           const personal = row.ownerUserId === userId
-          const team = row.teamId !== null && access.memberTeamIds?.includes(row.teamId)
+          const team =
+            row.teamId !== null && access.memberTeamIds?.includes(row.teamId)
           return {
             id: row.id,
             projectId: row.projectId,
             name: row.name,
             targetDate: nullableFromDbUnixSeconds(row.targetDate),
-            assignment: personal && team ? 'both' : personal ? 'personal' : 'team',
+            assignment:
+              personal && team ? 'both' : personal ? 'personal' : 'team',
           }
         }),
         totalCount: result.totalCount,
@@ -1390,14 +1654,19 @@ export async function getMyWork(
       }
     } catch {
       sectionErrors.assignedGoals = {
-        code: 'projects/internal-error', message: 'Assigned goals could not be loaded.',
+        code: 'projects/internal-error',
+        message: 'Assigned goals could not be loaded.',
       }
     }
   }
 
   const upcomingEvents: SerializedMyWork['upcomingEvents'] = []
   if (calendarEnabled) {
-    const events = await listEvents(organizationId, {})
+    const events = await listEvents(
+      organizationId,
+      {},
+      access.readableProjectIds ? new Set(access.readableProjectIds) : null
+    )
     if (events.error) {
       sectionErrors.upcomingEvents = toClientError(events.error)
     } else
@@ -1425,16 +1694,104 @@ export async function getMyWork(
   }
 
   let dueReminders: SerializedDueReminder[] = []
+  let agendaReminders: SerializedDueReminder[] = []
   if (calendarEnabled) {
-    const due = await listDueReminders(organizationId, moment, userId)
+    const [due, agendaDue] = await Promise.all([
+      listDueReminders(organizationId, moment, userId),
+      listDueReminders(organizationId, endOfTomorrow, userId),
+    ])
     if (due.error) sectionErrors.dueReminders = toClientError(due.error)
     else dueReminders = due.data
+    if (agendaDue.error) sectionErrors.agenda = toClientError(agendaDue.error)
+    else agendaReminders = agendaDue.data
   }
+  if (calendarEnabled && sectionErrors.upcomingEvents && !sectionErrors.agenda)
+    sectionErrors.agenda = sectionErrors.upcomingEvents
+  const agendaItems = sectionErrors.agenda
+    ? []
+    : buildAgenda(upcomingEvents, agendaReminders, startOfToday, endOfTomorrow)
+  const agenda = {
+    items: agendaItems.slice(0, repository.MY_WORK_SECTION_LIMIT),
+    totalCount: agendaItems.length,
+    hasMore: agendaItems.length > repository.MY_WORK_SECTION_LIMIT,
+  }
+
+  // Count only: the Inbox view lists the Decisions and approvals that wait on me.
+  const needsYouCount = delegated.items.filter(
+    (item) =>
+      item.agentState === 'needs-approval' || item.agentState === 'needs-input'
+  ).length
+
+  const sectionStates = emptySectionStates()
+  const stateOf = (
+    key: keyof SerializedMyWork['sectionErrors'],
+    configured: boolean,
+    count: number
+  ) =>
+    sectionStateFor({
+      configured,
+      failed: sectionErrors[key] !== undefined,
+      count,
+    })
+  sectionStates.assigned = stateOf(
+    'assigned',
+    issuesEnabled,
+    assigned.items.length
+  )
+  sectionStates.teamIssues = stateOf(
+    'teamIssues',
+    issuesEnabled,
+    teamIssues.items.length
+  )
+  sectionStates.created = stateOf(
+    'created',
+    issuesEnabled,
+    created.items.length
+  )
+  sectionStates.agentWork = stateOf(
+    'agentWork',
+    issuesEnabled,
+    agentWork.items.length
+  )
+  sectionStates.inProgress = stateOf(
+    'inProgress',
+    issuesEnabled,
+    inProgress.items.length
+  )
+  sectionStates.delegated = stateOf(
+    'delegated',
+    issuesEnabled,
+    delegated.items.length
+  )
+  sectionStates.due = stateOf('due', issuesEnabled, due.items.length)
+  sectionStates.completedToday = stateOf(
+    'completedToday',
+    issuesEnabled,
+    completedToday.items.length
+  )
+  sectionStates.needsYou = stateOf('needsYou', issuesEnabled, needsYouCount)
+  sectionStates.assignedGoals = stateOf(
+    'assignedGoals',
+    goalsEnabled,
+    assignedGoals?.items.length ?? 0
+  )
+  sectionStates.upcomingEvents = stateOf(
+    'upcomingEvents',
+    calendarEnabled,
+    upcomingEvents.length
+  )
+  sectionStates.dueReminders = stateOf(
+    'dueReminders',
+    calendarEnabled,
+    dueReminders.length
+  )
+  sectionStates.agenda = stateOf('agenda', calendarEnabled, agenda.items.length)
 
   return {
     data: {
       object: 'my-work',
       userId,
+      scope: 'user',
       assigned,
       teamIssues,
       assignedGoals,
@@ -1442,7 +1799,18 @@ export async function getMyWork(
       agentWork,
       upcomingEvents,
       dueReminders,
-      modules: { issues: issuesEnabled, calendar: calendarEnabled, goals: goalsEnabled },
+      needsYou: { count: needsYouCount },
+      inProgress,
+      delegated,
+      due,
+      agenda,
+      completedToday,
+      sectionStates,
+      modules: {
+        issues: issuesEnabled,
+        calendar: calendarEnabled,
+        goals: goalsEnabled,
+      },
       sectionErrors,
     },
     error: null,

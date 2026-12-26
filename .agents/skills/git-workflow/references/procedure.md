@@ -106,6 +106,8 @@ Follow same convention as commits: `<type>(<scope>): <description>`
 
 What changed and why, in a few sentences.
 
+Issues: <Projects keys separated by commas, or none followed by a reason>
+
 ## Verification
 
 | Check | Result |
@@ -121,10 +123,9 @@ If a real GitHub Issue exists in this repository, add `Closes #123` (or `Refs #1
 
 ### PR Best Practices
 
-Internal Projects identifiers (for example a key such as ABC-123)
-must stay out of PR titles, bodies, Related Issues, closing syntax and new
-branch names. Name the actual capability. Link Projects Issues to branches,
-commits and PRs through Projects development links instead.
+Keep Projects keys out of PR titles and new branch names. Name the actual
+capability. End the Summary with an `Issues:` line listing the Projects keys
+or `Issues: none` followed by a reason.
 
 Before using Closes/Fixes/Refs #N, verify that N is a real GitHub Issue in
 this repository and corresponds to the work. Never derive a GitHub number

@@ -20,6 +20,7 @@ model Repository {
   githubConnection     GitHubRepositoryConnection?
   codePullRequests     CodePullRequest[]
   pendingReleaseMerges RepositoryReleaseMerge[]
+  branchAgentMarks     CodeBranchAgentMark[]
   harnessSessions      HarnessSession[]
   softwareBindings     SoftwareBinding[]
   changes              RepositoryChange[]
@@ -116,8 +117,11 @@ model Run {
   @@unique([issueId, number])
   @@unique([tenantId, sourceRef])
   @@index([tenantId, waitExpectedUntil])
+  @@index([tenantId, status, updatedAt])
   @@index([tenantId, issueId])
-  @@index([tenantId, projectId])
+  @@index([tenantId, createdAt])
+  @@index([tenantId, updatedAt])
+  @@index([tenantId, projectId, createdAt])
   @@index([tenantId, planId, planRevisionId])
   @@index([tenantId, harnessSessionId])
   @@unique([tenantId, id])
@@ -614,6 +618,7 @@ model Execution {
   transcriptSegments AgentTranscriptSegment[]
   traceArtifacts     AgentTraceArtifact[]
   usage              ExecutionUsage?
+  usageDailyTotals   UsageDailyTotal[]
   delegationTokens   DelegationToken[]
   handoffItems       WorkHandoffItem[]
   delegationClaims   DelegationClaim[]
@@ -629,6 +634,7 @@ model Execution {
   @@index([parentExecutionId])
   @@index([tenantId, taskId])
   @@index([tenantId, runId])
+  @@index([tenantId, status])
   @@index([tenantId, briefId])
   @@index([tenantId, briefRevisionId])
   @@index([tenantId, harnessSessionId])
@@ -912,30 +918,47 @@ model GoalReconciliationMapping {
   @@map("projects_goal_reconciliation_mappings")
 }
 
-// Token/latency/cost usage reported for one execution. All fields nullable:
-// unavailable metrics are never mandatory. reportedCost is the trusted
-// provider/harness figure; calculatedCost is derived from usage + catalogue
-// pricing and must never overwrite it.
+/// The usage of one execution, added up from its records by one writer. A null
+/// count or amount is not known; the three amounts of money are never added.
 model ExecutionUsage {
-  id                 String   @id
-  tenantId           String   @map("tenant_id")
-  executionId        String   @map("execution_id")
-  inputTokens        Int?     @map("input_tokens")
-  cachedInputTokens  Int?     @map("cached_input_tokens")
-  outputTokens       Int?     @map("output_tokens")
-  reasoningTokens    Int?     @map("reasoning_tokens")
-  cacheWrites        Int?     @map("cache_writes")
-  cacheReads         Int?     @map("cache_reads")
-  requestCount       Int?     @map("request_count")
-  durationMs         Int?     @map("duration_ms")
-  reportedCost       Decimal? @map("reported_cost") @db.Decimal(18, 8)
-  reportedCurrency   String?  @map("reported_currency")
-  calculatedCost     Decimal? @map("calculated_cost") @db.Decimal(18, 8)
-  calculatedCurrency String?  @map("calculated_currency")
-  pricingId          String?  @map("pricing_id")
-  metadata           Json?
-  createdAt          BigInt   @map("created_at")
-  updatedAt          BigInt   @map("updated_at")
+  id                     String   @id
+  tenantId               String   @map("tenant_id")
+  executionId            String   @map("execution_id")
+  inputTokens            BigInt?  @map("input_tokens")
+  cachedInputTokens      BigInt?  @map("cached_input_tokens")
+  cacheWrite5mTokens     BigInt?  @map("cache_write_5m_tokens")
+  cacheWrite1hTokens     BigInt?  @map("cache_write_1h_tokens")
+  outputTokens           BigInt?  @map("output_tokens")
+  reasoningTokens        BigInt?  @map("reasoning_tokens")
+  webSearchRequests      BigInt?  @map("web_search_requests")
+  requestCount           Int?     @map("request_count")
+  durationMs             Int?     @map("duration_ms")
+  /// What the tokens cost at the developer's public API price; the priced records only.
+  apiValue               Decimal? @map("api_value") @db.Decimal(24, 12)
+  apiValueCurrency       String?  @map("api_value_currency")
+  /// What was paid beyond a subscription; the records whose payment is known.
+  cash                   Decimal? @db.Decimal(24, 12)
+  cashCurrency           String?  @map("cash_currency")
+  /// `none`, `billed`, `estimated`, `mixed` or `unknown`.
+  cashState              String   @default("unknown") @map("cash_state")
+  /// What cache reads saved, less what cache writes cost above plain input.
+  cacheSavings           Decimal? @map("cache_savings") @db.Decimal(24, 12)
+  /// Records without an API price, which `apiValue` leaves out.
+  unpricedRequests       Int      @default(0) @map("unpriced_requests")
+  /// Records whose payment is not known, which `cash` leaves out.
+  unknownFundingRequests Int      @default(0) @map("unknown_funding_requests")
+  /// Rates that a priced record lacked, such as `web-search`.
+  missingRates           String[] @default([]) @map("missing_rates")
+  /// When the last read after the session ended finished; null while more can come.
+  lastReadAt             BigInt?  @map("last_read_at")
+  /// The tool's own total for the session, only for checking.
+  harnessTotalTokens     BigInt?  @map("harness_total_tokens")
+  /// `complete`, `partial` or `unavailable`.
+  completeness           String   @default("partial")
+  incompleteReasons      String[] @default([]) @map("incomplete_reasons")
+  metadata               Json?
+  createdAt              BigInt   @map("created_at")
+  updatedAt              BigInt   @map("updated_at")
 
   tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   execution Execution @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: Cascade)
@@ -944,35 +967,107 @@ model ExecutionUsage {
   @@map("projects_execution_usage")
 }
 
-/// One usage reading for one Execution, deduplicated by its source event.
+/// One provider request, turn or session total, stored once per tenant whatever reported it.
 model UsageObservation {
-  id                String   @id
-  tenantId          String   @map("tenant_id")
-  executionId       String   @map("execution_id")
-  runId             String?  @map("run_id")
-  projectId         String?  @map("project_id")
-  harnessKey        String?  @map("harness_key")
-  modelKey          String?  @map("model_key")
-  rawModel          String?  @map("raw_model")
-  source            String
-  sourceEventId     String   @map("source_event_id")
-  sourceFingerprint String?  @map("source_fingerprint")
-  inputTokens       Int      @default(0) @map("input_tokens")
-  cachedInputTokens Int      @default(0) @map("cached_input_tokens")
-  cacheWriteTokens  Int      @default(0) @map("cache_write_tokens")
-  outputTokens      Int      @default(0) @map("output_tokens")
-  reasoningTokens   Int      @default(0) @map("reasoning_tokens")
-  reportedCost      Decimal? @map("reported_cost") @db.Decimal(18, 8)
-  quality           String
-  observedAt        BigInt   @map("observed_at")
-  createdAt         BigInt   @map("created_at")
+  id                 String   @id
+  tenantId           String   @map("tenant_id")
+  executionId        String   @map("execution_id")
+  runId              String?  @map("run_id")
+  projectId          String?  @map("project_id")
+  accountId          String?  @map("account_id")
+  harnessKey         String?  @map("harness_key")
+  modelKey           String?  @map("model_key")
+  rawModel           String?  @map("raw_model")
+  /// The provider's own identity for this request; unique in the tenant.
+  requestKey         String   @map("request_key")
+  /// `transcript`, `telemetry`, `harness-output` or `self-report`.
+  source             String
+  /// `request`, `turn` or `session-total`.
+  grain              String   @default("request")
+  nativeSessionId    String?  @map("native_session_id")
+  /// Null for the main thread.
+  nativeAgentId      String?  @map("native_agent_id")
+  /// `main`, `subagent` or `background`.
+  querySource        String?  @map("query_source")
+  /// `subscription`, `api`, `gateway`, `credits`, `local` or `unknown`.
+  funding            String   @default("unknown")
+  /// Counts are null when nobody reported them; input holds the cache, output holds reasoning.
+  inputTokens        Int?     @map("input_tokens")
+  cachedInputTokens  Int?     @map("cached_input_tokens")
+  cacheWrite5mTokens Int?     @map("cache_write_5m_tokens")
+  cacheWrite1hTokens Int?     @map("cache_write_1h_tokens")
+  outputTokens       Int?     @map("output_tokens")
+  reasoningTokens    Int?     @map("reasoning_tokens")
+  webSearchRequests  Int?     @map("web_search_requests")
+  /// `fast` or `standard`.
+  speed              String?
+  /// The tool's own estimate; never a charge.
+  harnessEstimate    Decimal? @map("harness_estimate") @db.Decimal(18, 8)
+  billedCost         Decimal? @map("billed_cost") @db.Decimal(18, 8)
+  billedCurrency     String?  @map("billed_currency")
+  /// The re-read of the session that last confirmed this record.
+  scanId             String?  @map("scan_id")
+  observedAt         BigInt   @map("observed_at")
+  createdAt          BigInt   @map("created_at")
+  updatedAt          BigInt   @map("updated_at")
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account Account? @relation(fields: [tenantId, accountId], references: [tenantId, id], onDelete: SetNull)
 
-  @@unique([tenantId, source, sourceEventId])
+  @@unique([tenantId, requestKey])
   @@index([tenantId, executionId])
+  @@index([tenantId, runId])
   @@index([tenantId, projectId, observedAt])
+  @@index([tenantId, nativeSessionId])
+  @@index([tenantId, accountId])
   @@map("projects_usage_observations")
+}
+
+/// Usage per UTC day, execution, model, account and funding. Derived from UsageObservation.
+model UsageDailyTotal {
+  tenantId               String   @map("tenant_id")
+  /// YYYY-MM-DD in UTC.
+  day                    String
+  executionId            String   @map("execution_id")
+  /// Catalog key, else the raw name, else `unknown`.
+  modelLabel             String   @map("model_label")
+  /// Empty when the account is not known.
+  accountId              String   @default("") @map("account_id")
+  funding                String
+  runId                  String?  @map("run_id")
+  projectId              String?  @map("project_id")
+  harnessKey             String?  @map("harness_key")
+  requests               Int
+  inputTokens            BigInt?  @map("input_tokens")
+  cachedInputTokens      BigInt?  @map("cached_input_tokens")
+  cacheWrite5mTokens     BigInt?  @map("cache_write_5m_tokens")
+  cacheWrite1hTokens     BigInt?  @map("cache_write_1h_tokens")
+  outputTokens           BigInt?  @map("output_tokens")
+  reasoningTokens        BigInt?  @map("reasoning_tokens")
+  webSearchRequests      BigInt?  @map("web_search_requests")
+  /// Null when no request has a price, or when their currencies differ.
+  apiValue               Decimal? @map("api_value") @db.Decimal(24, 12)
+  apiValueCurrency       String?  @map("api_value_currency")
+  cacheSavings           Decimal? @map("cache_savings") @db.Decimal(24, 12)
+  cash                   Decimal? @db.Decimal(24, 12)
+  cashCurrency           String?  @map("cash_currency")
+  /// `none`, `billed`, `estimated`, `mixed` or `unknown`.
+  cashState              String   @map("cash_state")
+  /// The part of `cash` that was charged; the rest is estimated.
+  billedCash             Decimal? @map("billed_cash") @db.Decimal(24, 12)
+  unpricedRequests       Int      @map("unpriced_requests")
+  unknownFundingRequests Int      @map("unknown_funding_requests")
+  missingRates           String[] @default([]) @map("missing_rates")
+  updatedAt              BigInt   @map("updated_at")
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  execution Execution @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, day, executionId, modelLabel, accountId, funding])
+  @@index([tenantId, projectId, day])
+  @@index([tenantId, executionId])
+  @@index([tenantId, accountId, day])
+  @@map("projects_usage_daily_totals")
 }
 
 /// A logical provider account shared across machines and harness installs.
@@ -1007,6 +1102,7 @@ model Account {
   tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   instances     AccountInstance[]
   subscriptions Subscription[]
+  usageObservations UsageObservation[]
 
   @@unique([tenantId, accountRef])
   @@index([tenantId, providerKey])
@@ -1415,6 +1511,7 @@ model Verification {
   @@index([tenantId, subjectType, subjectId, kind, createdAt])
   @@index([tenantId, briefId])
   @@index([tenantId, executionId])
+  @@index([tenantId, status])
   @@index([tenantId, stepId])
   @@map("projects_verifications")
 }

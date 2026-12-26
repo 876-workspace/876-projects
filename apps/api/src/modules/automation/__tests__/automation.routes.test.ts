@@ -15,6 +15,10 @@ const { workflowsService, automationService, worker } = vi.hoisted(() => ({
     testRule: vi.fn(),
     listNotifications: vi.fn(),
     readNotification: vi.fn(),
+    notificationCounts: vi.fn(),
+    setNotificationDone: vi.fn(),
+    snoozeNotification: vi.fn(),
+    markNotificationsDone: vi.fn(),
   },
   worker: { drainAutomation: vi.fn() },
 }))
@@ -32,6 +36,9 @@ vi.mock('../../tenants/index.js', () => ({
   })),
 }))
 
+const { providers, setProvidersForTest } = await import(
+  '../../../providers/index.js'
+)
 const { createWorkflowsRouter } =
   await import('../../workflows/workflows.routes.js')
 const { createAutomationRouter } = await import('../automation.routes.js')
@@ -141,7 +148,172 @@ describe('blueprint routes', () => {
   })
 })
 
+describe('who saved a rule', () => {
+  const rule = {
+    name: 'Schedule a review',
+    trigger: 'work-item.created',
+    actions: [{ type: 'create-event', title: 'Review', startsAt: 2000 }],
+  }
+
+  beforeEach(() => {
+    setProvidersForTest({
+      identity: {
+        ...providers.identity,
+        verifySessionToken: async () => ({
+          userId: 'usr_signed_in',
+          organizationId: 'org_1',
+          realm: 'projects',
+        }),
+        resolveSessionAccess: async () => ({
+          status: 'ok',
+          access: {
+            userId: 'usr_signed_in',
+            organizationId: 'org_1',
+            appId: 'app_projects',
+            // An admin, so no project access needs the database.
+            organizationRole: 'admin',
+            memberType: 'member',
+            permissions: ['projects.edit'],
+            modules: ['automation'],
+          },
+        }),
+      },
+    })
+    automationService.updateRule.mockResolvedValue({
+      data: { object: 'projects.automation-rule', id: 'arl_1' },
+      error: null,
+    })
+  })
+
+  it('is the signed-in person, whoever a header names', async () => {
+    const headers = {
+      'x-actor-session-token': 'signed-in',
+      'x-actor-user-id': 'usr_forged',
+    }
+
+    await requestJson('POST', `${ORG}/automation-rules`, rule, headers)
+    await requestJson(
+      'PATCH',
+      `${ORG}/automation-rules/arl_1`,
+      { name: 'Renamed' },
+      headers
+    )
+
+    expect(automationService.createRule.mock.calls[0]?.[2]).toBe(
+      'usr_signed_in'
+    )
+    expect(automationService.updateRule.mock.calls[0]?.[3]).toBe(
+      'usr_signed_in'
+    )
+  })
+
+  it('is nobody without a session, whoever a header names', async () => {
+    await requestJson('POST', `${ORG}/automation-rules`, rule, {
+      'x-actor-user-id': 'usr_forged',
+    })
+
+    expect(automationService.createRule.mock.calls[0]?.[2]).toBeNull()
+  })
+
+  it('cannot be named by the body', async () => {
+    const { status } = await requestJson('POST', `${ORG}/automation-rules`, {
+      ...rule,
+      savedByUserId: 'usr_forged',
+    })
+
+    expect(status).toBe(400)
+    expect(automationService.createRule).not.toHaveBeenCalled()
+  })
+})
+
 describe('notification routes', () => {
+
+  it('passes the state, reason, cursor and limit through', async () => {
+    const { status } = await requestJson(
+      'GET',
+      `${ORG}/notifications?userId=user_1&state=snoozed&reason=agent-failed&cursor=ntf_4&limit=10`
+    )
+
+    expect(status).toBe(200)
+    expect(automationService.listNotifications).toHaveBeenCalledWith(
+      'org_1',
+      'user_1',
+      { state: 'snoozed', reason: 'agent-failed', cursor: 'ntf_4', limit: 10 },
+      undefined
+    )
+  })
+
+  it('rejects an unknown state or reason', async () => {
+    expect(
+      (await requestJson('GET', `${ORG}/notifications?userId=user_1&state=later`))
+        .status
+    ).toBe(400)
+    expect(
+      (await requestJson('GET', `${ORG}/notifications?userId=user_1&reason=because`))
+        .status
+    ).toBe(400)
+  })
+
+  it('reads the counts, marks done and undone, snoozes and marks all done', async () => {
+    automationService.notificationCounts.mockResolvedValue({
+      data: { object: 'projects.notification-counts', needsAction: 1, unread: 2 },
+      error: null,
+    })
+    automationService.setNotificationDone.mockResolvedValue({
+      data: { object: 'projects.notification', id: 'ntf_1' },
+      error: null,
+    })
+    automationService.snoozeNotification.mockResolvedValue({
+      data: { object: 'projects.notification', id: 'ntf_1' },
+      error: null,
+    })
+    automationService.markNotificationsDone.mockResolvedValue({
+      data: { object: 'projects.notification-bulk-result', updated: 3 },
+      error: null,
+    })
+
+    expect(
+      (await requestJson('GET', `${ORG}/notifications/counts?userId=user_1`)).body
+        .data
+    ).toMatchObject({ needsAction: 1, unread: 2 })
+    await requestJson('POST', `${ORG}/notifications/ntf_1/done?userId=user_1`)
+    await requestJson('POST', `${ORG}/notifications/ntf_1/undone?userId=user_1`)
+    await requestJson(
+      'POST',
+      `${ORG}/notifications/ntf_1/snooze?userId=user_1`,
+      { until: 1900000000 }
+    )
+    const all = await requestJson(
+      'POST',
+      `${ORG}/notifications/done?userId=user_1`,
+      { reason: 'mention' }
+    )
+
+    expect(automationService.setNotificationDone).toHaveBeenNthCalledWith(
+      1, 'org_1', 'user_1', 'ntf_1', true)
+    expect(automationService.setNotificationDone).toHaveBeenNthCalledWith(
+      2, 'org_1', 'user_1', 'ntf_1', false)
+    expect(automationService.snoozeNotification).toHaveBeenCalledWith(
+      'org_1', 'user_1', 'ntf_1', 1900000000)
+    expect(automationService.markNotificationsDone).toHaveBeenCalledWith(
+      'org_1', 'user_1', { reason: 'mention' })
+    expect(all.body.data.updated).toBe(3)
+  })
+
+  it('requires the user scope and a future-shaped snooze body', async () => {
+    expect(
+      (await requestJson('POST', `${ORG}/notifications/ntf_1/done`)).status
+    ).toBe(400)
+    expect(
+      (
+        await requestJson(
+          'POST',
+          `${ORG}/notifications/ntf_1/snooze?userId=user_1`,
+          { until: 'tomorrow' }
+        )
+      ).status
+    ).toBe(400)
+  })
 
   it('requires the user scope', async () => {
     const { status } = await requestJson('GET', `${ORG}/notifications`)

@@ -144,7 +144,7 @@ vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../../projects/index.js', () => projectsMod)
 vi.mock('../../issues/index.js', () => issuesMod)
 vi.mock('../delivery.repository.js', () => repository)
-vi.mock('../delivery.usage.js', () => ({
+vi.mock('../delivery.usage-records.js', () => ({
   recordClientUsage: usageMod.recordClientUsage,
 }))
 vi.mock('../delivery.admission.service.js', () => admissionMod)
@@ -481,8 +481,8 @@ describe('Runs', () => {
       expect(repository.updateRun).not.toHaveBeenCalled()
     }
   )
-  it('blocks completion before verifying even with resolved evidence', async () => {
-    repository.retrieveRun.mockResolvedValue(runRow())
+  it('blocks completion of an unstarted Run even with resolved evidence', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow({ status: 'planning' }))
     repository.listChecksByRun.mockResolvedValue([])
     repository.listCriteriaByIssue.mockResolvedValue([])
     const result = await service.completeRun(

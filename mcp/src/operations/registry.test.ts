@@ -188,6 +188,7 @@ describe('operation registry', () => {
         'docs_coverage.get',
         'docs_error.get',
         'docs_error.list',
+        'docs_page.get',
         'docs_page.search',
         'docs_policy.get',
         'docs_publication.get',
@@ -267,6 +268,7 @@ describe('operation registry', () => {
         'webhook_endpoint.update',
         'work_handoff.create',
         'work_handoff.get',
+        'work_handoff.identify',
         'work_handoff.list',
         'work_handoff.update',
         'work_item_type.archive',
@@ -372,20 +374,18 @@ describe('operation registry', () => {
     }
   })
 
-  it('shows the schema on the first invalid input only', async () => {
+  it('answers an invalid input with the shape to read, never the schema', async () => {
     const { registry, close } = await connected()
     try {
       const first = await registry.dispatch('issue.get', { nope: 1 }, extra)
       const second = await registry.dispatch('issue.get', { nope: 1 }, extra)
       expect(first.isError).toBe(true)
-      expect(text(first)).toContain('Invalid input for issue.get')
-      expect(text(first)).toContain('Input schema:')
-      expect(text(first)).toContain('properties')
-      expect(text(first)).not.toContain('$schema')
-      expect(second.isError).toBe(true)
-      expect(text(second)).toContain('Invalid input for issue.get')
-      expect(text(second)).not.toContain('Input schema:')
-      expect(text(second)).toContain('projects_describe')
+      expect(text(second)).toBe(text(first))
+      expect(text(first)).toContain('unknown field nope')
+      expect(text(first)).not.toContain('Input schema')
+      expect(text(first)).toContain(
+        'Shape: projects_describe {\\"resource\\":\\"issue\\",\\"action\\":\\"get\\"}'
+      )
     } finally {
       await close()
     }

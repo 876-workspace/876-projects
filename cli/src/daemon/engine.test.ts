@@ -1,3 +1,4 @@
+import type { RecordUsageInput } from '@876/projects'
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import {
@@ -3134,6 +3135,77 @@ describe('PROJ-244: stalled worker and mid-run quota detection', () => {
         'finalized'
     )
     engine.stop()
+  })
+
+  it('reads a session started by hand from its own tool folder, and the last requests of each execution', async () => {
+    const child = spawn('sleep', ['30'])
+    const pid = child.pid!
+    const startTime = (await processStartTime(pid))!
+    const configDir = join(home, 'work-claude')
+    const folder = join(configDir, 'projects', 'repo')
+    await mkdir(folder, { recursive: true })
+    const request = (id: string) =>
+      `${JSON.stringify({
+        requestId: id,
+        timestamp: '2026-12-02T13:46:14Z',
+        message: {
+          id: `msg_${id}`,
+          model: 'claude-opus-5-5',
+          usage: { input_tokens: 10, output_tokens: 5 },
+        },
+      })}\n`
+    await writeFile(join(folder, 'one.jsonl'), request('first'))
+    await writeFile(join(folder, 'two.jsonl'), request('second'))
+
+    const endedIds = new Set<string>()
+    const { engine, outbox } = await createEngine({
+      api: () =>
+        ({
+          ...api(),
+          session: async (id: string) => ({
+            id,
+            projectId: 'prj_1',
+            identity: { model: { value: null } },
+            children: [],
+            processStatus: null,
+            state: endedIds.has(id) ? 'ended' : 'active',
+            endedAt: endedIds.has(id) ? '2026-12-02T14:00:00Z' : null,
+          }),
+          usageTrackingEnabled: async () => true,
+        }) as unknown as DaemonApi,
+    })
+    const watch = (name: string) =>
+      engine.register({
+        pid,
+        startTime,
+        nativeRef: `claude-code:${name}`,
+        cwd,
+        configDir,
+        executionId: `exe_${name}`,
+      })
+    const lastRead = (name: string) =>
+      delivered
+        .filter((op) => op.kind === 'usage' && op.executionId === `exe_${name}`)
+        .map((op) => op.body as RecordUsageInput)
+        .find((body) => body.final)
+    await engine.start()
+    await watch('one')
+    // The person starts a new conversation in the same process.
+    endedIds.add('exe_one')
+    await watch('two')
+    const first = await until(() => lastRead('one'))
+    expect(first.observations.map((row) => row.requestKey)).toEqual([
+      'claude:first',
+    ])
+
+    child.kill('SIGKILL')
+    const second = await until(() => lastRead('two'))
+    expect(second.observations.map((row) => row.requestKey)).toEqual([
+      'claude:second',
+    ])
+    // The folder is only for this machine.
+    expect(JSON.stringify(delivered)).not.toContain(configDir)
+    await outbox.flush()
   })
 
   it('replaces an ended root execution on the same PID and cross-checks ~/.876/sessions in scan()', async () => {

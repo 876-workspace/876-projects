@@ -23,6 +23,7 @@ import {
   personalThemeSchema,
   DEFAULT_PERSONAL_THEME,
 } from './personal-theme.js'
+import { USAGE_BUDGET_KEY, usageBudgetSchema } from './usage-budget.js'
 import { definePreference, type PreferenceDefinition } from './definitions.js'
 
 import { VIEW_PREFERENCES_KEY, viewPreferenceMapSchema } from './view-preferences.js'
@@ -625,21 +626,13 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     agentVisible: false,
   }),
   definePreference({
-    key: 'usage.budget',
+    key: USAGE_BUDGET_KEY,
     group: 'usage',
     label: 'Usage budget',
     description:
-      'A monthly budget for estimated usage. Estimates use public model prices and are not a bill.',
+      'A monthly budget. Agents that lead work get a warning when usage reaches a percentage of it. Nothing is stopped.',
     scopes: ['organization', 'team', 'project'],
-    schema: z
-      .strictObject({
-        period: z.literal('month'),
-        amount: z.number().positive(),
-        currency: z.string().regex(/^[A-Z]{3}$/),
-        warnAtPercent: z.array(z.number().int().min(1).max(100)).max(5),
-        mode: z.enum(['warn', 'block-delegation']),
-      })
-      .nullable(),
+    schema: usageBudgetSchema.nullable(),
     default: null,
     enforced: true,
     agentVisible: false,

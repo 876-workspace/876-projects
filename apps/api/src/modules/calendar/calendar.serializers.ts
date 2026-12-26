@@ -53,8 +53,7 @@ export function workReminderTarget(reminder: WorkReminder): WorkReminderTarget {
   const isProjects = context?.service === 'projects'
   return {
     issueId: isProjects && context?.resource === 'issue' ? context.id : null,
-    goalId:
-      isProjects && context?.resource === 'goal' ? context.id : null,
+    goalId: isProjects && context?.resource === 'goal' ? context.id : null,
     eventId: isProjects && context?.resource === 'event' ? context.id : null,
   }
 }
@@ -224,6 +223,7 @@ export type SerializedMyWorkSection<T> = {
 export type SerializedMyWork = {
   object: 'my-work'
   userId: string
+  scope: 'user'
   assigned: SerializedMyWorkSection<SerializedMyWorkIssue>
   teamIssues: SerializedMyWorkSection<SerializedMyWorkIssue>
   assignedGoals: NonNullable<MyWork['assignedGoals']>
@@ -231,6 +231,13 @@ export type SerializedMyWork = {
   agentWork: SerializedMyWorkSection<SerializedMyWorkAgentIssue>
   upcomingEvents: SerializedEvent[]
   dueReminders: SerializedDueReminder[]
+  needsYou: MyWork['needsYou']
+  inProgress: SerializedMyWorkSection<SerializedMyWorkIssue>
+  delegated: MyWork['delegated']
+  due: MyWork['due']
+  agenda: MyWork['agenda']
+  completedToday: MyWork['completedToday']
+  sectionStates: MyWork['sectionStates']
   modules: { issues: boolean; calendar: boolean; goals: boolean }
   sectionErrors: MyWork['sectionErrors']
 }

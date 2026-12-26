@@ -49,8 +49,10 @@ import {
   nullableToDbUnixSeconds,
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
+import { reconcileAgentNotifications } from './delivery.agent-notifications.js'
 import * as repository from './delivery.repository.js'
-import { recordClientUsage } from './delivery.usage.js'
+import { closeRunsOfEndedSessionsSafely } from './delivery.run-auto-close.js'
+import { recordClientUsage } from './delivery.usage-records.js'
 import {
   deliveredGuidance,
   mergeSnapshotGuidance,
@@ -438,6 +440,8 @@ async function decorateExecutionAttribution(
     execution.modelIconKey = display.modelIconKey
     execution.harnessIconKey = display.harnessIconKey
     execution.attributionResolution = display.attributionResolution
+    // Executions recorded before prefixed ids were matched have no key stored.
+    execution.canonicalModelKey ??= display.catalogModelKey
   }
 }
 
@@ -1236,8 +1240,12 @@ export async function updateExecution(
       ),
     }
   await applyUsage(tenantId, row.id, body.usage)
-  if (existing.status !== row.status && isTerminalExecutionStatus(row.status))
+  if (existing.status !== row.status && isTerminalExecutionStatus(row.status)) {
     await plans.recordEndCheckpointSafely(tenantId, [row.id])
+    await closeRunsOfEndedSessionsSafely(tenantId, [row.id])
+  }
+  if (existing.status !== row.status)
+    await reconcileAgentNotifications(tenantId, row.runId)
   return { data: serializeExecution(row), error: null }
 }
 
@@ -1322,6 +1330,8 @@ export async function submitExecutionReport(
   if (row.briefId && body.reportResult) {
     await cascadeExecutionReportFinalSafely(tenantId, row.id, body.reportResult)
   }
+  if (isTerminalExecutionStatus(row.status))
+    await closeRunsOfEndedSessionsSafely(tenantId, [row.id])
   return { data: serializeExecution(row), error: null }
 }
 

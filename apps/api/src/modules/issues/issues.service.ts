@@ -1,15 +1,20 @@
+import type { ActivityFilter } from '@876/projects/activity-kinds'
+import {
+  NO_NAME_ACCESS,
+  withRecordNames,
+  type NameAccess,
+} from '../../platform/activity-names.js'
 import { createHash } from 'node:crypto'
+import type { ListViewer } from '../list-views/index.js'
+import { namedIssueOrder } from './issue-view-fields.js'
+import { resolveIssueView } from './issue-view-query.js'
 import { worsensDependencyDates } from './issue-dependency-dates.js'
 import {
   dependencyOrderTransition,
   evaluateDependencyOrder,
 } from './issue-dependency-order.js'
 import { DEFAULT_BRANCH_FORMAT } from '@876/projects/branch-name'
-import {
-  parseIssueFilterJson,
-  type DependencyOrderWarning,
-  type IssueFilter,
-} from '@876/projects/contracts'
+import { type DependencyOrderWarning } from '@876/projects/contracts'
 import { UNPLANNED_ACTOR_ID } from '../delivery/delivery.lifecycle.js'
 import {
   authorizeIssueMutation,
@@ -23,7 +28,6 @@ import {
   type AutomaticAssigneeStatusMove,
   type IssueAutoAssignContext,
 } from './issues.auto-assignee.js'
-import { issueFilterToPrismaWhere } from './issue-filter-query.js'
 import { issueLifecycle } from './issue-lifecycle.js'
 import {
   enforceIssueProjectDates,
@@ -454,24 +458,15 @@ async function resolveChildWorkItemType(
   return { type, error: null }
 }
 
-/**
- * The filter schema already blocks translator-rejected shapes, but a
- * translator failure is still a client filter problem: surface it as a 422
- * instead of an unhandled 500.
- */
-export function issueFilterTranslationError(
-  tenantId: string,
-  filter: IssueFilter
-): ProjectsError | null {
-  try {
-    issueFilterToPrismaWhere(tenantId, filter)
-    return null
-  } catch (error) {
-    getLogger('issues').warn(
-      { error: error instanceof Error ? error.message : String(error) },
-      'issues.filter_translation_failed'
-    )
-    return getError('projects/invalid-issue-filter')
+/** A caller with no identity, limited to the projects the request may read. */
+function anonymousViewer(
+  readableProjectIds: readonly string[] | undefined
+): ListViewer {
+  return {
+    userId: null,
+    permissions: [],
+    readableProjectIds: readableProjectIds ? new Set(readableProjectIds) : null,
+    roleKeys: [],
   }
 }
 
@@ -485,24 +480,37 @@ export async function list(
     readableProjectIds?: readonly string[]
     allowUnassignedWorkspace?: boolean
     requireTeam?: boolean
-  } = {}
+    strictCursor?: boolean
+  } = {},
+  /** Who reads saved views; without one, only shared views resolve. */
+  viewer: ListViewer = anonymousViewer(idScope.readableProjectIds)
 ): Promise<ServiceResult<PaginatedIssues>> {
   const tenantResolution = await resolveTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
   const tenant = tenantResolution.tenant
 
-  const filter =
-    query.filter === undefined ? undefined : parseIssueFilterJson(query.filter)
-  if (query.filter !== undefined && filter === null)
-    return { data: null, error: getError('projects/invalid-issue-filter') }
-  if (filter) {
-    const translationError = issueFilterTranslationError(tenant.id, filter)
-    if (translationError) return { data: null, error: translationError }
-  }
+  const view = await resolveIssueView({
+    organizationId,
+    tenantId: tenant.id,
+    query,
+    viewer,
+  })
+  if (view.error !== null) return { data: null, error: view.error }
 
   const limit = Math.min(Math.max(query.limit ?? 25, 1), 100)
-  const order = query.order ?? 'updated'
+  const named = view.data ? namedIssueOrder(view.data.sort) : undefined
+  // Created and updated page by their ID tie-break, and closed by its own
+  // cursor. Every other view sort is ranked so no row repeats or goes missing.
+  const ranked =
+    view.data && !['updated', 'created', 'completed'].includes(named ?? '')
+      ? view.data.sort
+      : undefined
+  const order = view.data
+    ? ranked
+      ? 'updated'
+      : named!
+    : (query.order ?? 'updated')
   const includeDeleted = query.include_deleted === 'true'
 
   const status = query.status
@@ -531,7 +539,6 @@ export async function list(
     : undefined
 
   const options: repository.ListIssuesOptions = {
-    ...(filter ? { filter } : {}),
     project: query.project,
     team: query.team ?? query.team_id,
     goalId: query.goalId,
@@ -556,7 +563,11 @@ export async function list(
     q: query.q,
     updatedSince: query.updated_since,
     includeDeleted,
-    includeArchived: query.include_archived === 'true',
+    includeArchived:
+      query.include_archived === 'true' ||
+      (view.data?.includesArchived ?? false),
+    ...(view.data ? { viewWhere: view.data.where } : {}),
+    ...(ranked ? { rankedSort: ranked } : {}),
     creator: query.creator,
     ...(query.claimed !== undefined
       ? { claimed: query.claimed === 'true' }
@@ -571,8 +582,9 @@ export async function list(
 
   const rows = await repository.list(tenant.id, options)
   const hasMore = rows.length > limit
+  // A view page read backwards keeps the rows nearest its cursor.
   const takeNewerPage =
-    order === 'completed' &&
+    (order === 'completed' || view.data !== null) &&
     !query.starting_after &&
     Boolean(query.ending_before)
   const pagedRows = hasMore
@@ -581,7 +593,6 @@ export async function list(
       : rows.slice(0, limit)
     : rows
   const totalCount = await repository.count(tenant.id, {
-    ...(filter ? { filter } : {}),
     project: query.project,
     team: query.team ?? query.team_id,
     goalId: query.goalId,
@@ -606,7 +617,8 @@ export async function list(
     q: query.q,
     updatedSince: query.updated_since,
     includeDeleted,
-    includeArchived: query.include_archived === 'true',
+    includeArchived: options.includeArchived,
+    ...(view.data ? { viewWhere: view.data.where } : {}),
     creator: query.creator,
     ...(query.claimed !== undefined
       ? { claimed: query.claimed === 'true' }
@@ -2635,10 +2647,17 @@ async function updateWithoutOutbound(
     }
   }
 
-  // Closing never ends a session (PROJ-107), so the answer names what runs on.
-  const running =
+  if (!transaction && statusChanged && isClosedCategory(targetStatus?.category))
+    await settleHandoffs(tenant.id, [updatedRow.id])
+
+  // Closing never ends a session (PROJ-107), so the answer names what runs on
+  // and which Runs had nothing left to do.
+  const closing =
     !transaction && statusChanged && isClosedCategory(targetStatus?.category)
-      ? await runningSessionsSafely(tenant.id, updatedRow.id)
+      ? {
+          ...(await runningSessionsSafely(tenant.id, updatedRow.id)),
+          ...(await closeRunsSafely(organizationId, [updatedRow.id])),
+        }
       : {}
 
   const enrichment = await repository.getBatchEnrichment([updatedRow.id])
@@ -2661,7 +2680,7 @@ async function updateWithoutOutbound(
         ...structure,
       }),
       ...writing.fields,
-      ...running,
+      ...closing,
       ...(dependencyScheduleWarning
         ? { scheduleWarning: 'dependency-date-conflict' as const }
         : {}),
@@ -2697,6 +2716,34 @@ async function runningSessionsSafely(
     getLogger('delivery-workflow').warn(
       { issueId, err: error },
       'issues.running_sessions_lookup_failed'
+    )
+    return {}
+  }
+}
+
+/** Handoffs to cloud agents follow their Issues; call it after the commit. */
+async function settleHandoffs(
+  tenantId: string | undefined,
+  issueIds: string[]
+): Promise<void> {
+  const { settleHandoffsSafely } = await import('../work-handoffs/index.js')
+  await settleHandoffsSafely({ tenantId, issueIds })
+}
+
+/** Never fails the Issue change: the close logs what it could not do. */
+async function closeRunsSafely(
+  organizationId: string,
+  issueIds: readonly string[]
+): Promise<Pick<SerializedIssue, 'closedRuns'>> {
+  try {
+    const { closeRunsForIssuesSafely } =
+      await import('../delivery/delivery.run-auto-close.js')
+    const closedRuns = await closeRunsForIssuesSafely(organizationId, issueIds)
+    return closedRuns.length ? { closedRuns } : {}
+  } catch (error) {
+    getLogger('delivery-workflow').warn(
+      { issueIds, err: error },
+      'issues.run_auto_close_failed'
     )
     return {}
   }
@@ -2900,19 +2947,25 @@ export async function bulkUpdate(
   }
 
   await cascadeGoalsSafely(resolved.tenant.id, organizationId, affectedGoalIds)
+  const statusSet = body.issueIds.filter((issueId) =>
+    (body.operationsByIssue?.[issueId] ?? body.operations).some(
+      (operation) => operation.type === 'set-status'
+    )
+  )
+  if (statusSet.length) await settleHandoffs(resolved.tenant.id, statusSet)
 
   const data: SerializedIssue[] = []
   for (const issueId of body.issueIds) {
     const result = await retrieve(organizationId, issueId)
     if (result.error) return { data: null, error: result.error }
-    const moved = (body.operationsByIssue?.[issueId] ?? body.operations).some(
-      (operation) => operation.type === 'set-status'
-    )
+    const moved = statusSet.includes(issueId)
     data.push(
       moved && isClosedCategory(result.data.state?.category)
         ? {
             ...result.data,
             ...(await runningSessionsSafely(resolved.tenant.id, issueId)),
+            // After every row committed, so a shared Run sees them all closed.
+            ...(await closeRunsSafely(organizationId, [result.data.id])),
           }
         : result.data
     )
@@ -3324,6 +3377,9 @@ export async function advanceForDeliverySafely(
       results.push({ moved: false, reason: 'error' })
     }
   }
+  // An Issue already Done is looked at again, which repairs a missed handoff.
+  if (target === 'done' && issueRefs.length)
+    await settleHandoffs(undefined, [...new Set(issueRefs)])
   return results
 }
 
@@ -3663,7 +3719,13 @@ export function restoreIssue(
 export async function listIssueActivity(
   organizationId: string,
   issueRef: string,
-  query: { limit?: number; starting_after?: string } = {}
+  query: {
+    limit?: number
+    starting_after?: string
+    kind?: ActivityFilter
+    actor?: string
+  } = {},
+  names: NameAccess = NO_NAME_ACCESS
 ): Promise<ServiceResult<{ items: SerializedIssueEvent[]; hasMore: boolean }>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -3671,13 +3733,44 @@ export async function listIssueActivity(
   if (!issue || issue.deletedAt !== null)
     return { data: null, error: getError('projects/issue-not-found') }
   const limit = Math.min(Math.max(query.limit ?? 50, 1), 100)
-  const rows = await repository.listEvents(resolved.tenant.id, issue.id, {
-    ...query,
-    limit,
+  // Either filter asks for history: newest first, with comments and names.
+  // Without them the list stays the oldest-first event log integrations read.
+  const history = Boolean(query.kind ?? query.actor)
+  const rows = history
+    ? await repository.listHistory(resolved.tenant.id, issue.id, {
+        kind: query.kind ?? 'all',
+        actor: query.actor,
+        limit,
+        startingAfter: query.starting_after,
+      })
+    : await repository.listEvents(resolved.tenant.id, issue.id, {
+        starting_after: query.starting_after,
+        limit,
+      })
+  const items = rows.slice(0, limit).map((row) => {
+    const event = serializeIssueEvent(row)
+    // An agent's event keeps the person it worked for, so history can say who
+    // launched it. The event log itself never presents them as the actor.
+    return history && row.actorType === 'agent' && row.actorUserId
+      ? {
+          ...event,
+          metadata: {
+            ...event.metadata,
+            launchedByUserId: row.actorUserId,
+          },
+        }
+      : event
   })
   return {
     data: {
-      items: rows.slice(0, limit).map(serializeIssueEvent),
+      items: history
+        ? await withRecordNames(
+            resolved.tenant.id,
+            items,
+            { from: 'fromValue', to: 'toValue' },
+            names
+          )
+        : items,
       hasMore: rows.length > limit,
     },
     error: null,

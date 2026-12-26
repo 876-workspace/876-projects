@@ -38,6 +38,7 @@
     "./host-contracts/*",
     "./integration",
     "./issue-state",
+    "./list-views",
     "./layout-rules",
     "./metrics",
     "./reports",
@@ -49,7 +50,6 @@
     "./planning-folder",
     "./agent-features",
     "./product",
-    "./project-execution",
     "./project-identity",
     "./project-progress",
     "./path-claims",
@@ -80,6 +80,7 @@
     "./software-vocabulary",
     "./teams",
     "./teamspaces",
+    "./views",
     "./vocabulary",
     "./vocabulary-analytics",
     "./work-item-icons",
@@ -89,6 +90,7 @@
     "./notices",
     "./delegation-policy",
     "./accounts",
+    "./activity-kinds",
     "./plan-catalog",
     "./route-health",
     "./usage-ledger"
@@ -114,6 +116,7 @@
   },
   "wildcardSources": {
     "./host-contracts/*": [
+      "src/host-contracts/access.ts",
       "src/host-contracts/account.ts",
       "src/host-contracts/billing.ts",
       "src/host-contracts/invoices.ts",
@@ -158,6 +161,7 @@
       "src/shared/ai-branding/index.ts",
       "src/shared/ai-branding/manifest.ts",
       "src/shared/ai-branding/model-id.ts",
+      "src/shared/ai-branding/model-lookup.ts",
       "src/shared/ai-branding/resolver.ts",
       "src/shared/ai-branding/types.ts",
       "src/shared/billing/lib/documents/types.ts",

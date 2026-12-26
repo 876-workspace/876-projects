@@ -1,6 +1,6 @@
 import type { CustomRecordDetailLayout } from '@876/projects/contracts'
 import { RecordDetailLayout } from './record-detail-layout.js'
-import { formatRecordValue } from '@/features/custom-modules/record-list'
+import { formatRecordValue } from '@/features/custom-modules/record-value'
 import type {
   CustomModuleRecord,
   CustomModuleStatus,

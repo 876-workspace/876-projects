@@ -172,6 +172,7 @@ export async function list(
     kind: query.kind,
     goal_id: query.goalId,
     q: query.q,
+    folder: query.folder,
   })
 }
 
@@ -1143,6 +1144,7 @@ export async function listPlans(
     kind?: string
     goal_id?: string
     q?: string
+    folder?: string
   }
 ) {
   const scope = await resolveScope(organizationId, projectRef)
@@ -1157,6 +1159,7 @@ export async function listPlans(
       kind: query.kind,
       goalId: query.goal_id,
       q: query.q,
+      folder: query.folder,
     }
   )
   const hasMore = rows.length > query.limit

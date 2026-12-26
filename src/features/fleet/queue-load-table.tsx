@@ -2,21 +2,16 @@
 
 import { useState } from 'react'
 
+import type { PhoneRowDefinition } from '@/components/ui/phone-list'
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
+import { completeColumns } from '@/design-system/data/complete-table'
+import { DataTable } from '@/design-system/data/data-table'
 import { SegmentedControl } from '@/design-system/data/segmented-control'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/design-system/data/table'
 import { Badge } from '@/design-system/primitives/badge'
 import { formatMb } from './fleet-model'
 import type { AccountLoadRow, MachineLoadRow } from './queue-rota-model'
@@ -62,7 +57,196 @@ function InlineMeter({
   )
 }
 
-/** Load breakdown per machine or per account with Console inline bars (f07.png). */
+const NONE = <span className="text-fg-muted">—</span>
+
+// Made once, so the live refresh keeps the focus and an open menu in place.
+const machineColumns = completeColumns<MachineLoadRow>([
+  {
+    id: 'machine',
+    label: 'Machine',
+    value: ({ label }) => label,
+    cell: ({ label, stateLabel, stateTone }) => (
+      <span className="flex items-center gap-2">
+        <span className="text-fg">{label}</span>
+        <Badge variant="dot" tone={stateTone}>
+          {stateLabel}
+        </Badge>
+      </span>
+    ),
+  },
+  {
+    id: 'memory',
+    label: 'Memory',
+    value: ({ barPercent }) => barPercent,
+    cell: (row) => (
+      <span className="flex flex-col gap-0.5">
+        <InlineMeter
+          percent={row.barPercent}
+          tone={row.barTone}
+          label={`Memory used on ${row.label}`}
+        />
+        {row.memoryDetail !== '—' ? (
+          <span className="ds-cell-meta tabular-nums">{row.memoryDetail}</span>
+        ) : null}
+      </span>
+    ),
+  },
+  {
+    id: 'running',
+    label: 'Running',
+    align: 'right',
+    value: ({ running }) => running,
+    cell: ({ running }) => running,
+    cellClassName: 'tabular-nums',
+  },
+  {
+    id: 'waiting',
+    label: 'Waiting',
+    align: 'right',
+    value: ({ waiting }) => waiting,
+    cell: ({ waiting }) =>
+      waiting > 0 ? (
+        <span className="text-warn-fg font-medium">{waiting}</span>
+      ) : (
+        <span className="text-fg-muted">0</span>
+      ),
+    cellClassName: 'tabular-nums',
+  },
+  {
+    id: 'finished',
+    label: 'Finished',
+    align: 'right',
+    value: ({ finished }) => finished,
+    cell: ({ finished }) => finished,
+    cellClassName: 'text-fg-muted tabular-nums',
+  },
+  {
+    id: 'reserved',
+    label: 'Reserved',
+    align: 'right',
+    value: ({ reservedMb }) => reservedMb,
+    cell: ({ reservedMb }) => (reservedMb > 0 ? formatMb(reservedMb) : '—'),
+    cellClassName: 'text-fg-muted tabular-nums',
+  },
+  {
+    id: 'pressure',
+    label: 'Pressure',
+    align: 'right',
+    value: ({ pressurePercent }) => pressurePercent,
+    cell: ({ pressurePercent, pressureLabel }) =>
+      pressurePercent === null ? (
+        NONE
+      ) : (
+        <Badge
+          variant="dot"
+          tone={pressureLabel === 'High' ? 'warning' : 'positive'}
+        >
+          {Math.round(pressurePercent)}%
+        </Badge>
+      ),
+    cellClassName: 'tabular-nums',
+  },
+])
+const machineRow: PhoneRowDefinition<MachineLoadRow> = {
+  key: ({ machineId }) => machineId,
+  primary: ({ label }) => label,
+  secondary: ({ stateLabel, running, waiting, memoryDetail }) => [
+    stateLabel,
+    `${running} running`,
+    waiting > 0 ? `${waiting} waiting` : null,
+    memoryDetail === '—' ? null : memoryDetail,
+  ],
+  meta: ({ barPercent }) => (barPercent === null ? null : `${barPercent}%`),
+}
+
+const requestsLabel = ({ activeRequests, waitingRequests }: AccountLoadRow) =>
+  activeRequests + waitingRequests === 0
+    ? null
+    : `${activeRequests} active${waitingRequests > 0 ? ` · ${waitingRequests} waiting` : ''}`
+
+const accountColumns = completeColumns<AccountLoadRow>([
+  {
+    id: 'account',
+    label: 'Account',
+    value: ({ label }) => label,
+    cell: ({ label, providerKey }) => (
+      <>
+        <span className="text-fg">{label}</span>
+        {providerKey ? (
+          <span className="ds-cell-meta">{providerKey}</span>
+        ) : null}
+      </>
+    ),
+  },
+  {
+    id: 'quota',
+    label: 'Quota used',
+    value: ({ usedPercent }) => usedPercent,
+    cell: (row) => (
+      <InlineMeter
+        percent={row.usedPercent}
+        tone={row.barTone}
+        label={`Quota used on ${row.label}`}
+      />
+    ),
+  },
+  {
+    id: 'window',
+    label: 'Window',
+    cell: ({ windowLabel, resetText }) =>
+      windowLabel ? (
+        <>
+          <span>{windowLabel}</span>
+          {resetText ? (
+            <span className="ds-cell-meta">Resets in {resetText}</span>
+          ) : null}
+        </>
+      ) : (
+        '—'
+      ),
+    cellClassName: 'text-fg-muted tabular-nums',
+  },
+  {
+    id: 'status',
+    label: 'Status',
+    value: ({ status }) => status,
+    cell: ({ status, statusTone }) => (
+      <Badge variant="dot" tone={statusTone}>
+        {status}
+      </Badge>
+    ),
+  },
+  {
+    id: 'machines',
+    label: 'Machines',
+    align: 'right',
+    value: ({ machineCount }) => machineCount,
+    cell: ({ machineCount }) => (machineCount > 0 ? machineCount : '—'),
+    cellClassName: 'text-fg-muted tabular-nums',
+  },
+  {
+    id: 'requests',
+    label: 'Requests',
+    align: 'right',
+    value: ({ activeRequests, waitingRequests }) =>
+      activeRequests + waitingRequests,
+    cell: (row) => requestsLabel(row) ?? NONE,
+    cellClassName: 'tabular-nums',
+  },
+])
+const accountRow: PhoneRowDefinition<AccountLoadRow> = {
+  key: ({ accountRef }) => accountRef,
+  primary: ({ label }) => label,
+  secondary: (row) => [
+    row.status,
+    row.windowLabel,
+    row.resetText ? `Resets in ${row.resetText}` : null,
+    requestsLabel(row),
+  ],
+  meta: ({ usedPercent }) => (usedPercent === null ? null : `${usedPercent}%`),
+}
+
+/** How busy each machine or account is now. Every row is here, so it sorts. */
 export function QueueLoadTable({
   machineLoad,
   accountLoad,
@@ -97,148 +281,24 @@ export function QueueLoadTable({
               No machines reported.
             </p>
           ) : (
-            <Table density="compact" aria-label="Load by machine">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Machine</TableHead>
-                  <TableHead>Memory</TableHead>
-                  <TableHead className="text-right">Running</TableHead>
-                  <TableHead className="text-right">Waiting</TableHead>
-                  <TableHead className="text-right">Finished</TableHead>
-                  <TableHead className="text-right">Reserved</TableHead>
-                  <TableHead className="text-right">Pressure</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {machineLoad.map((row) => (
-                  <TableRow key={row.machineId} data-testid="load-machine-row">
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <span className="text-fg font-medium">{row.label}</span>
-                        <Badge variant="dot" tone={row.stateTone}>
-                          {row.stateLabel}
-                        </Badge>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col gap-0.5">
-                        <InlineMeter
-                          percent={row.barPercent}
-                          tone={row.barTone}
-                          label={`Memory used on ${row.label}`}
-                        />
-                        {row.memoryDetail !== '—' ? (
-                          <span className="ds-cell-meta tabular-nums">
-                            {row.memoryDetail}
-                          </span>
-                        ) : null}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {row.running}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {row.waiting > 0 ? (
-                        <span className="text-warn-fg font-medium">
-                          {row.waiting}
-                        </span>
-                      ) : (
-                        <span className="text-fg-muted">0</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-fg-muted text-right tabular-nums">
-                      {row.finished}
-                    </TableCell>
-                    <TableCell className="text-fg-muted text-right tabular-nums">
-                      {row.reservedMb > 0 ? formatMb(row.reservedMb) : '—'}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {row.pressurePercent !== null ? (
-                        <Badge
-                          variant="dot"
-                          tone={
-                            row.pressureLabel === 'High'
-                              ? 'warning'
-                              : 'positive'
-                          }
-                        >
-                          {Math.round(row.pressurePercent)}%
-                        </Badge>
-                      ) : (
-                        <span className="text-fg-muted">—</span>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <DataTable
+              caption="Load by machine"
+              density="compact"
+              columns={machineColumns}
+              data={[...machineLoad]}
+              getRowId={({ machineId }) => machineId}
+              phoneRow={machineRow}
+            />
           )
         ) : (
-          <Table density="compact" aria-label="Load by account">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Account</TableHead>
-                <TableHead>Quota used</TableHead>
-                <TableHead>Window</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Machines</TableHead>
-                <TableHead className="text-right">Requests</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {accountLoad.map((row) => (
-                <TableRow key={row.accountRef} data-testid="load-account-row">
-                  <TableCell>
-                    <span className="text-fg font-medium">{row.label}</span>
-                    {row.providerKey ? (
-                      <span className="ds-cell-meta">{row.providerKey}</span>
-                    ) : null}
-                  </TableCell>
-                  <TableCell>
-                    <InlineMeter
-                      percent={row.usedPercent}
-                      tone={row.barTone}
-                      label={`Quota used on ${row.label}`}
-                    />
-                  </TableCell>
-                  <TableCell className="text-fg-muted tabular-nums">
-                    {row.windowLabel ? (
-                      <>
-                        <span>{row.windowLabel}</span>
-                        {row.resetText ? (
-                          <span className="ds-cell-meta">
-                            Resets in {row.resetText}
-                          </span>
-                        ) : null}
-                      </>
-                    ) : (
-                      '—'
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="dot" tone={row.statusTone}>
-                      {row.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-fg-muted text-right tabular-nums">
-                    {row.machineCount > 0 ? row.machineCount : '—'}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {row.activeRequests + row.waitingRequests > 0 ? (
-                      <span>
-                        {row.activeRequests} active
-                        {row.waitingRequests > 0
-                          ? ` · ${row.waitingRequests} waiting`
-                          : ''}
-                      </span>
-                    ) : (
-                      <span className="text-fg-muted">—</span>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <DataTable
+            caption="Load by account"
+            density="compact"
+            columns={accountColumns}
+            data={[...accountLoad]}
+            getRowId={({ accountRef }) => accountRef}
+            phoneRow={accountRow}
+          />
         )}
       </CardContent>
     </Card>

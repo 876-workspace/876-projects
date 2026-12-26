@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { z } from 'zod'
 
 import {
@@ -20,21 +19,6 @@ import {
   type T3UsageWindowSource,
 } from './t3-usage-source.js'
 
-export type HistoryUsageObservation = {
-  source: 'history-scan'
-  sourceEventId: string
-  sourceFingerprint: string
-  harnessKey: string
-  rawModel?: string
-  inputTokens: number
-  cachedInputTokens: number
-  cacheWriteTokens: number
-  outputTokens: number
-  reasoningTokens: number
-  quality: 'reported'
-  observedAt: number
-}
-
 /** A reading as sent to the shared ledger. */
 export type LimitInput = LedgerRow & { observedOnMachineId: string }
 
@@ -48,23 +32,6 @@ function parseTimestamp(raw: unknown): number {
     return raw > 1e11 ? Math.floor(raw / 1000) : Math.floor(raw)
   }
   return Math.floor(Date.now() / 1000)
-}
-
-/** A token count: absent is zero; a present value must be a non-negative integer. */
-function tokenCount(raw: unknown): number | null {
-  if (raw === undefined || raw === null) return 0
-  return typeof raw === 'number' && Number.isInteger(raw) && raw >= 0
-    ? raw
-    : null
-}
-
-export function buildFingerprint(
-  machineId: string,
-  harness: string,
-  historyDir: string
-): string {
-  const dirHash = createHash('sha256').update(historyDir).digest('hex')
-  return `${machineId}:${harness}:${dirHash}`
 }
 
 type RateLimitsPayload = {
@@ -82,29 +49,23 @@ type RateLimitsPayload = {
   plan_type?: string
 }
 
+/** The last account limits and the plan in the lines of a Codex session file. */
 export function readCodexRollout(
   text: string,
   ctx: {
-    sessionId: string
-    fallbackModel?: string
     machineId: string
     /** Canonical account ref; limits belong to an account. */
     accountRef: string
-    fingerprint: string
     harnessKey?: string
     buckets?: BucketMap
     confidence?: LimitConfidence
   }
 ): {
-  observations: HistoryUsageObservation[]
   limits: LimitInput[]
   planType: string | null
 } {
-  const observations: HistoryUsageObservation[] = []
   const limits: LimitInput[] = []
   const harnessKey = ctx.harnessKey ?? 'codex'
-  let detectedModel: string | undefined = undefined
-  let n = 0
   let lastRateLimits: RateLimitsPayload | null = null
   let lastRateLimitsObservedAt: number = Math.floor(Date.now() / 1000)
 
@@ -125,62 +86,10 @@ export function readCodexRollout(
         ? (parsed.payload as Record<string, unknown>)
         : null
 
-    if (!detectedModel) {
-      if (typeof payload?.model === 'string' && payload.model) {
-        detectedModel = payload.model
-      } else if (typeof parsed.model === 'string' && parsed.model) {
-        detectedModel = parsed.model
-      }
-    }
-
     const rawRateLimits = payload?.rate_limits ?? parsed.rate_limits
     if (rawRateLimits && typeof rawRateLimits === 'object') {
       lastRateLimits = rawRateLimits as RateLimitsPayload
       lastRateLimitsObservedAt = parseTimestamp(parsed.timestamp)
-    }
-
-    if (payload && payload.type === 'token_count') {
-      const info =
-        payload.info && typeof payload.info === 'object'
-          ? (payload.info as Record<string, unknown>)
-          : null
-      const lastUsage = (info?.last_token_usage ?? payload.last_token_usage) as
-        Record<string, unknown> | null | undefined
-      if (!lastUsage || typeof lastUsage !== 'object') {
-        continue
-      }
-      n++
-      const observedAt = parseTimestamp(parsed.timestamp)
-      const rawModel = detectedModel ?? ctx.fallbackModel
-      const input = tokenCount(lastUsage.input_tokens)
-      const cached = tokenCount(lastUsage.cached_input_tokens)
-      const cacheWrite = tokenCount(lastUsage.cache_write_input_tokens)
-      const output = tokenCount(lastUsage.output_tokens)
-      const reasoning = tokenCount(lastUsage.reasoning_output_tokens)
-      // One malformed reading is skipped; it must not poison the chunk it travels in.
-      if (
-        input === null ||
-        cached === null ||
-        cacheWrite === null ||
-        output === null ||
-        reasoning === null
-      )
-        continue
-
-      observations.push({
-        source: 'history-scan',
-        sourceEventId: `codex:${ctx.sessionId}:${n}`,
-        sourceFingerprint: ctx.fingerprint,
-        harnessKey,
-        ...(rawModel !== undefined ? { rawModel } : {}),
-        inputTokens: input,
-        cachedInputTokens: cached,
-        cacheWriteTokens: cacheWrite,
-        outputTokens: output,
-        reasoningTokens: reasoning,
-        quality: 'reported',
-        observedAt,
-      })
     }
   }
 
@@ -240,7 +149,6 @@ export function readCodexRollout(
   }
 
   return {
-    observations,
     limits,
     planType: normalizeCodexPlan(lastRateLimits?.plan_type),
   }
@@ -339,84 +247,6 @@ export function readGrokBilling(
       observedAt: ctx.observedAt,
     },
   }
-}
-
-export function readClaudeSession(
-  text: string,
-  ctx: {
-    sessionId: string
-    fingerprint: string
-    harnessKey?: string
-  }
-): { observations: HistoryUsageObservation[] } {
-  const observations: HistoryUsageObservation[] = []
-  const seen = new Set<string>()
-  const harnessKey = ctx.harnessKey ?? 'claude-code'
-
-  const lines = text.split('\n')
-  for (const line of lines) {
-    const trimmed = line.trim()
-    if (!trimmed) continue
-    let parsed: Record<string, unknown>
-    try {
-      parsed = JSON.parse(trimmed) as Record<string, unknown>
-    } catch {
-      continue
-    }
-    if (!parsed || typeof parsed !== 'object') continue
-
-    const message =
-      parsed.message && typeof parsed.message === 'object'
-        ? (parsed.message as Record<string, unknown>)
-        : null
-    if (!message) continue
-    const usage =
-      message.usage && typeof message.usage === 'object'
-        ? (message.usage as Record<string, unknown>)
-        : null
-    if (!usage) continue
-
-    if (message.model === '<synthetic>') continue
-
-    const messageId = String(message.id ?? '')
-    const requestId = String(parsed.requestId ?? '')
-    // Without either id the line has no stable identity: counting it would collapse
-    // every such line into one observation.
-    if (!messageId && !requestId) continue
-    const dedupeKey = `${messageId}:${requestId}`
-    if (seen.has(dedupeKey)) continue
-    seen.add(dedupeKey)
-
-    const observedAt = parseTimestamp(parsed.timestamp)
-    const input = tokenCount(usage.input_tokens)
-    const cacheRead = tokenCount(usage.cache_read_input_tokens)
-    const cacheCreation = tokenCount(usage.cache_creation_input_tokens)
-    const output = tokenCount(usage.output_tokens)
-    if (
-      input === null ||
-      cacheRead === null ||
-      cacheCreation === null ||
-      output === null
-    )
-      continue
-
-    observations.push({
-      source: 'history-scan',
-      sourceEventId: `claude:${ctx.sessionId}:${messageId}:${requestId}`,
-      sourceFingerprint: ctx.fingerprint,
-      harnessKey,
-      ...(message.model ? { rawModel: String(message.model) } : {}),
-      inputTokens: input + cacheRead + cacheCreation,
-      cachedInputTokens: cacheRead,
-      cacheWriteTokens: cacheCreation,
-      outputTokens: output,
-      reasoningTokens: 0,
-      quality: 'reported',
-      observedAt,
-    })
-  }
-
-  return { observations }
 }
 
 const slug = (name: string) =>
@@ -609,16 +439,7 @@ export function readClaudeUsage(
     confidence?: LimitConfidence
   }
 ): LedgerRow[] {
-  let body = text
-  if (body.trimStart().startsWith('{')) {
-    try {
-      const parsed = JSON.parse(body) as { result?: unknown }
-      if (typeof parsed.result === 'string') body = parsed.result
-    } catch {
-      // plain text output
-    }
-  }
-  const clean = body.replace(/\u001b\[[0-9;]*[a-zA-Z]/g, '')
+  const clean = claudeUsageText(text)
   const bucket = (ctx.buckets ?? createBucketMap()).bucketOf('claude', null)
   const rows: LedgerRow[] = []
   for (const line of clean.split(/\r?\n/)) {
@@ -657,6 +478,33 @@ export function readClaudeUsage(
     })
   }
   return rows
+}
+
+/** Claude Code's JSON result body, ANSI removed. */
+function claudeUsageText(text: string): string {
+  let body = text
+  if (body.trimStart().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(body) as { result?: unknown }
+      if (typeof parsed.result === 'string') body = parsed.result
+    } catch {
+      // plain text output
+    }
+  }
+  return body.replace(/\u001b\[[0-9;]*[a-zA-Z]/g, '')
+}
+
+/**
+ * A successful Claude Code usage answer with no limit lines is still a
+ * report: either the subscription header or the notice that the plan ended.
+ */
+export function isClaudeUsageReport(text: string): boolean {
+  const clean = claudeUsageText(text).replace(/\s+/g, ' ').trim().toLowerCase()
+  return (
+    clean.includes(
+      'you are currently using your subscription to power your claude code usage'
+    ) || /claude code (?:can't|can’t) use your claude subscription/.test(clean)
+  )
 }
 
 export type OpenRouterKeyResponse = {

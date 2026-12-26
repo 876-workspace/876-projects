@@ -534,6 +534,14 @@ describe('producePolicyModelDeniedNotice', () => {
 })
 
 describe('produceBudgetWarningNotice', () => {
+  const budget = {
+    period: 'month' as const,
+    amount: 10,
+    currency: 'USD',
+    warnAtPercent: [50, 80],
+    measure: 'cash' as const,
+  }
+
   it('notifies each open orchestrator of the project once, with the recipient in the dedupe key', async () => {
     repository.findOpenParentExecutionIds.mockResolvedValueOnce([
       'exec_parent',
@@ -543,14 +551,12 @@ describe('produceBudgetWarningNotice', () => {
 
     const notices = await produceBudgetWarningNotice({
       tenantId: 'tnt_1',
-      scopeKey: 'prj_1',
       projectId: 'prj_1',
       scope: 'Core Platform',
       month: '2026-04',
       percent: 80,
-      period: 'month',
-      amount: 200,
-      currency: 'USD',
+      budget: { ...budget, amount: 200 },
+      unknownFundingRequests: 12,
       timestamp: 1700000000n,
     })
 
@@ -567,27 +573,31 @@ describe('produceBudgetWarningNotice', () => {
       subjectExecutionId: null,
       kind: 'usage.budget-warning',
       summary:
-        'Estimated usage for Core Platform reached 80% of the month budget (200 USD).',
-      dedupeKey: 'budget:prj_1:2026-04:80:exec_parent',
+        'Paid usage reached 80% of 200 USD this month in Core Platform. 12 requests with unknown payment are not included.',
+      dedupeKey: 'budget:prj_1:2026-04:80:cash:exec_parent',
       createdAt: 1700000000n,
     })
-    expect(notices[1]?.dedupeKey).toBe('budget:prj_1:2026-04:80:exec_parent_2')
+    expect(notices[1]?.dedupeKey).toBe(
+      'budget:prj_1:2026-04:80:cash:exec_parent_2'
+    )
   })
 
   it('does not scope recipients by project for an organization budget', async () => {
-    repository.findOpenParentExecutionIds.mockResolvedValueOnce([])
+    repository.findOpenParentExecutionIds.mockResolvedValueOnce(['exec_1'])
+    repository.createExecutionNotice.mockImplementation(async (n) => n)
     const notices = await produceBudgetWarningNotice({
       tenantId: 'tnt_1',
-      scopeKey: 'org',
+      projectId: null,
       scope: 'organization',
       month: '2026-04',
       percent: 50,
-      period: 'month',
-      amount: 10,
-      currency: 'USD',
+      budget: { ...budget, measure: 'api-value' },
+      unknownFundingRequests: 0,
       timestamp: 1700000000n,
     })
-    expect(notices).toEqual([])
+    expect(notices[0]?.summary).toBe(
+      'API-price value reached 50% of 10 USD this month.'
+    )
     expect(repository.findOpenParentExecutionIds).toHaveBeenCalledWith({
       tenantId: 'tnt_1',
       sinceCreatedAt: 1700000000n - 86400n,

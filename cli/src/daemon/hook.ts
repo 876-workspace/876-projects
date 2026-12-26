@@ -10,6 +10,8 @@ import {
   type WatchRegisterParams,
 } from '@876/projects/agent-daemon'
 
+import { configDirField } from './session-artifacts.js'
+
 /** The daemon bundle that sits next to the CLI entry. */
 export const daemonEntryOf = (cliEntry: string) =>
   join(dirname(cliEntry), 'daemon.js')
@@ -53,7 +55,15 @@ export async function watchWithDaemon(
   if (env.PROJECTS_DAEMON === 'off') return
   await within(
     clientFor(input.homeDir, env)
-      .call('watch.register', { ...params, ...(env.REX_BLOCK ? { rexBlock: env.REX_BLOCK } : {}) }, HOOK_DAEMON_WAIT_MS)
+      .call(
+        'watch.register',
+        {
+          ...params,
+          ...configDirField(params.nativeRef, env),
+          ...(env.REX_BLOCK ? { rexBlock: env.REX_BLOCK } : {}),
+        },
+        HOOK_DAEMON_WAIT_MS
+      )
       .then(() => undefined),
     undefined
   )

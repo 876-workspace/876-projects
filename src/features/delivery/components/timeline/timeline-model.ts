@@ -1,20 +1,26 @@
-import type {
-  Brief,
-  CostBasis,
-  Decision,
-  Execution,
-  ExecutionItemContract,
-  ExecutionReportSummary,
-  ExecutionTimelineContract,
-  Run,
-  RunStep,
-  RunTask,
-  TaskRollupContract,
-  UsageSummary,
-  UsageSummaryQuery,
-  Verification,
+import {
+  addAmounts,
+  totalTokens,
+  type Brief,
+  type Decision,
+  type Execution,
+  type ExecutionItemContract,
+  type ExecutionReportSummary,
+  type ExecutionTimelineContract,
+  type Run,
+  type RunStep,
+  type RunTask,
+  type TaskRollupContract,
+  type UsageSummary,
+  type Verification,
 } from '@876/projects/contracts'
 import { chartTone, type ToneName } from '@/design-system/primitives/tone'
+import {
+  formatAmount,
+  formatCompactNumber,
+  NO_AMOUNTS,
+  type UsageAmounts,
+} from '../../../usage/usage-amounts.js'
 import { resolveExecutionAttribution } from '../../lib/execution-attribution.js'
 
 export type TimelineBarKind =
@@ -46,7 +52,9 @@ export type TimelineBar = {
   tokensOut: number | null
   tokensCached: number | null
   totalTokens: number | null
-  costUsd: number | null
+  /** The API-price value, where it can be told apart from other work. */
+  apiValue: string | null
+  currency: string | null
   stepRowId: string | null
 }
 
@@ -73,7 +81,8 @@ export type TimelineLane = {
   tokensOut: number | null
   tokensCached: number | null
   totalTokens: number | null
-  costUsd: number | null
+  apiValue: string | null
+  currency: string | null
 }
 
 export type TimelineStepStatusKind =
@@ -103,51 +112,6 @@ export type TimelineStepRow = {
   decision?: Decision
 }
 
-export type UsageModelGroup = {
-  key: string
-  inputTokens: number
-  cachedInputTokens: number
-  cacheWriteTokens: number
-  outputTokens: number
-  reasoningTokens: number
-  cost: number | null
-  costBasis: CostBasis
-  currency: string | null
-  unpricedObservations: number
-  cacheHitRate: number | null
-  cacheSavings: number | null
-}
-
-export type UsageBreakdown = {
-  scope: 'execution' | 'run'
-  scopeLabel: string
-  modelKey?: string | null
-  rawModelIdentifier?: string | null
-  modelName: string
-  modelIconKey: string | undefined
-  harnessName: string | null
-  harnessIconKey?: string | null
-  reasoningEffort: string | null
-  routeName: string | null
-  statusLabel: string | null
-  inputTokens: number
-  plainInputTokens: number
-  cachedInputTokens: number
-  cacheWriteTokens: number
-  outputTokens: number
-  reasoningTokens: number
-  totalTokens: number
-  costUsd: number | null
-  currency: string
-  costBasis: CostBasis
-  unpricedObservations: number
-  cacheHitRate: number | null
-  cacheSavings: number | null
-  hasUsage: boolean
-  latencyMs: number | null
-  modelGroups: UsageModelGroup[]
-}
-
 export type TimelineTick = {
   offsetSeconds: number
   percent: number
@@ -167,11 +131,6 @@ export type AgentTimelineData = {
   unassignedRows: TimelineStepRow[]
   openDecisions: Decision[]
   allDecisions: Decision[]
-  totalTokens: number | null
-  totalCostUsd: number | null
-  costCurrency: string
-  costBasis: CostBasis
-  unpricedObservations: number
   legendKinds: TimelineBarKind[]
   srTableRows: string[][]
 }
@@ -189,7 +148,6 @@ export type BuildAgentTimelineInput = {
   runtimeTimelinesByExecution?: Readonly<
     Record<string, ExecutionTimelineContract>
   >
-  usageSummary?: UsageSummary | null
   now: number
 }
 
@@ -298,26 +256,6 @@ export function formatTimelineDuration(seconds: number | null): string {
   return m > 0 ? `${h}h ${m}m` : `${h}h`
 }
 
-export function formatCompactNumber(value: number): string {
-  if (!Number.isFinite(value)) return '0'
-  const abs = Math.abs(value)
-  if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`
-  if (abs >= 10_000) return `${(value / 1_000).toFixed(1)}k`
-  if (abs >= 1_000) return value.toLocaleString('en-US')
-  return String(Math.round(value))
-}
-
-export function formatUsd(
-  cost: number | null,
-  currency = 'USD'
-): string | null {
-  if (cost === null || !Number.isFinite(cost)) return null
-  const symbol = currency.toUpperCase() === 'USD' ? '$' : `${currency} `
-  if (cost === 0) return `${symbol}0.00`
-  if (Math.abs(cost) < 0.01) return `${symbol}${cost.toFixed(4)}`
-  return `${symbol}${cost.toFixed(2)}`
-}
-
 export function formatTimestampUtc(unixSeconds: number | null): string {
   if (unixSeconds === null || !Number.isFinite(unixSeconds))
     return 'Not recorded'
@@ -331,25 +269,6 @@ export function formatTimestampUtc(unixSeconds: number | null): string {
     hour12: false,
     timeZone: 'UTC',
   })} UTC`
-}
-
-/** Build a valid `usage.summary` query clamped within the 366-day API limit. */
-export function buildUsageSummaryQueryForRun(
-  run: Pick<Run, 'id' | 'startedAt' | 'completedAt' | 'createdAt'>,
-  now: number
-): UsageSummaryQuery {
-  const startUnix = run.startedAt ?? run.createdAt
-  const endUnix = Math.max(startUnix, run.completedAt ?? now)
-  const maxRangeSeconds = 365 * 86_400
-  const clampedEnd = Math.min(endUnix, startUnix + maxRangeSeconds)
-  const since = new Date(startUnix * 1000).toISOString().slice(0, 10)
-  const until = new Date(clampedEnd * 1000).toISOString().slice(0, 10)
-  return {
-    runId: run.id,
-    since,
-    until: until >= since ? until : since,
-    groupBy: 'model',
-  }
 }
 
 function capitalizeRole(role: string | null | undefined): string {
@@ -464,8 +383,6 @@ function sumRuntimeUsage(items: readonly ExecutionItemContract[]) {
   let tokensIn = 0
   let tokensOut = 0
   let tokensCached = 0
-  let costUsd = 0
-  let hasCost = false
   let hasUsage = false
   let latencyMsSum = 0
   let latencyCount = 0
@@ -483,10 +400,6 @@ function sumRuntimeUsage(items: readonly ExecutionItemContract[]) {
       tokensOut += mc.tokensOut ?? 0
       tokensCached += mc.tokensCached ?? 0
     }
-    if (mc.costUsd !== null) {
-      hasCost = true
-      costUsd += mc.costUsd
-    }
     if (mc.latencyMs !== null) {
       latencyMsSum += mc.latencyMs
       latencyCount += 1
@@ -498,7 +411,6 @@ function sumRuntimeUsage(items: readonly ExecutionItemContract[]) {
     tokensIn,
     tokensOut,
     tokensCached,
-    costUsd: hasCost ? costUsd : null,
     latencyMs: latencyCount > 0 ? Math.round(latencyMsSum / latencyCount) : null,
   }
 }
@@ -506,41 +418,29 @@ function sumRuntimeUsage(items: readonly ExecutionItemContract[]) {
 function sumRollupUsage(rollups: readonly TaskRollupContract[]) {
   let tokensIn = 0
   let tokensOut = 0
-  let costUsd = 0
   let hasUsage = false
-  let hasCost = false
-
   for (const rollup of rollups) {
-    if (rollup.tokensIn !== null || rollup.tokensOut !== null) {
-      hasUsage = true
-      tokensIn += rollup.tokensIn ?? 0
-      tokensOut += rollup.tokensOut ?? 0
-    }
-    if (rollup.costUsd !== null) {
-      hasCost = true
-      costUsd += rollup.costUsd
-    }
+    if (rollup.tokensIn === null && rollup.tokensOut === null) continue
+    hasUsage = true
+    tokensIn += rollup.tokensIn ?? 0
+    tokensOut += rollup.tokensOut ?? 0
   }
-
-  return {
-    hasUsage,
-    tokensIn,
-    tokensOut,
-    costUsd: hasCost ? costUsd : null,
-  }
+  return { hasUsage, tokensIn, tokensOut, ...sumRollupValue(rollups) }
 }
 
-export function costBasisLabel(basis: CostBasis): string {
-  switch (basis) {
-    case 'api-equivalent':
-      return 'API-equivalent'
-    case 'reported':
-      return 'Reported'
-    case 'mixed':
-      return 'Mixed'
-    case 'unknown':
-      return 'Unknown'
-  }
+/** The value of all the tasks; null when one is unknown, because the sum would be too low. */
+function sumRollupValue(
+  rollups: readonly TaskRollupContract[]
+): Pick<UsageAmounts, 'apiValue' | 'currency'> {
+  const values = rollups.flatMap(({ apiValue }) => apiValue ?? [])
+  const currency = rollups[0]?.currency ?? null
+  if (
+    currency === null ||
+    values.length !== rollups.length ||
+    rollups.some((rollup) => rollup.currency !== currency)
+  )
+    return { apiValue: null, currency: null }
+  return { apiValue: addAmounts(values), currency }
 }
 
 export function formatCacheHitRate(rate: number | null | undefined): string | null {
@@ -549,94 +449,52 @@ export function formatCacheHitRate(rate: number | null | undefined): string | nu
   return `${Number(percent.toFixed(1))}%`
 }
 
-function combineGroupCostBasis(
-  groups: readonly Pick<UsageSummary['groups'][number], 'cost' | 'costBasis' | 'currency'>[],
-  hasSingleCurrency: boolean
-): CostBasis {
-  if (!hasSingleCurrency) return 'unknown'
-  let hasApiEquivalent = false
-  let hasReported = false
-  let hasMixed = false
-  for (const group of groups) {
-    if (group.cost === null || !group.currency) continue
-    if (group.costBasis === 'mixed') hasMixed = true
-    else if (group.costBasis === 'reported') hasReported = true
-    else if (group.costBasis === 'api-equivalent') hasApiEquivalent = true
-  }
-  if (hasMixed || (hasApiEquivalent && hasReported)) return 'mixed'
-  if (hasReported) return 'reported'
-  if (hasApiEquivalent) return 'api-equivalent'
-  return 'unknown'
+/** The amount the cache saved, or cost when its writes were dearer than its reads were cheaper. */
+export function formatCacheSavings(
+  savings: string | null,
+  currency: string | null
+): { isCost: boolean; amount: string } | null {
+  const isCost = savings?.startsWith('-') ?? false
+  const amount = formatAmount(savings?.replace('-', '') ?? null, currency)
+  return amount === null ? null : { isCost, amount }
 }
 
+const amountsOf = (figures: UsageAmounts): UsageAmounts => ({
+  apiValue: figures.apiValue,
+  currency: figures.currency,
+  unpricedRequests: figures.unpricedRequests,
+  cash: figures.cash,
+  cashCurrency: figures.cashCurrency,
+  cashState: figures.cashState,
+  cacheSavings: figures.cacheSavings,
+})
+
 /**
- * Summarize Run-level token and cost totals from `usage.summary`, falling back
- * to `taskRollups` when the usage summary has no groups. Never invents values.
+ * Run-level token and money totals from `usage.summary`, falling back to
+ * `taskRollups` when the usage summary has no groups. Never invents values.
  */
 export function summarizeUsageTotals(
   usageSummary: UsageSummary | null | undefined,
   taskRollups: readonly TaskRollupContract[] = []
 ): {
   totalTokens: number | null
-  totalCostUsd: number | null
-  costCurrency: string
-  costBasis: CostBasis
-  unpricedObservations: number
+  amounts: UsageAmounts
   cacheHitRate: number | null
-  cacheSavings: number | null
 } {
-  if (usageSummary && usageSummary.groups.length > 0) {
-    let input = 0
-    let cachedInput = 0
-    let tok = 0
-    let cost = 0
-    let hasPriced = false
-    let unpricedObservations = 0
-    let cacheSavings = 0
-    let hasCacheSavings = false
-    const currencies = new Set<string>()
-    for (const group of usageSummary.groups) {
-      input += group.inputTokens
-      cachedInput += group.cachedInputTokens
-      tok += group.inputTokens + group.outputTokens
-      unpricedObservations += group.unpricedObservations
-      if (group.cost !== null && group.currency) {
-        cost += group.cost
-        currencies.add(group.currency)
-        hasPriced = true
-      }
-      if (group.cacheSavings !== null) {
-        cacheSavings += group.cacheSavings
-        hasCacheSavings = true
-      }
-    }
-    const singleCurrency = currencies.size === 1
-    const costBasis = combineGroupCostBasis(
-      usageSummary.groups,
-      hasPriced && singleCurrency
-    )
+  if (usageSummary && usageSummary.groups.length > 0)
     return {
-      totalTokens: tok > 0 ? tok : null,
-      totalCostUsd:
-        hasPriced && singleCurrency && costBasis !== 'unknown' ? cost : null,
-      costCurrency: singleCurrency ? [...currencies][0]! : 'USD',
-      costBasis,
-      unpricedObservations,
-      cacheHitRate: input > 0 ? cachedInput / input : null,
-      cacheSavings: hasCacheSavings && singleCurrency ? cacheSavings : null,
+      totalTokens: totalTokens(usageSummary.total) || null,
+      amounts: amountsOf(usageSummary.total),
+      cacheHitRate: usageSummary.total.cacheHitRate,
     }
-  }
 
-  const rollupUsage = sumRollupUsage(taskRollups)
-  const rollupTokens = rollupUsage.tokensIn + rollupUsage.tokensOut
+  const { apiValue, currency, hasUsage, tokensIn, tokensOut } =
+    sumRollupUsage(taskRollups)
+  const tokens = tokensIn + tokensOut
   return {
-    totalTokens: rollupUsage.hasUsage && rollupTokens > 0 ? rollupTokens : null,
-    totalCostUsd: rollupUsage.costUsd,
-    costCurrency: 'USD',
-    costBasis: rollupUsage.costUsd !== null ? 'reported' : 'unknown',
-    unpricedObservations: 0,
+    totalTokens: hasUsage && tokens > 0 ? tokens : null,
+    amounts: { ...NO_AMOUNTS, apiValue, currency },
     cacheHitRate: null,
-    cacheSavings: null,
   }
 }
 
@@ -660,7 +518,6 @@ export function buildAgentTimelineData(
     checks = [],
     taskRollups = [],
     runtimeTimelinesByExecution = {},
-    usageSummary = null,
     now,
   } = input
 
@@ -769,8 +626,6 @@ export function buildAgentTimelineData(
       const metaBadges: string[] = []
       if (totalTokens !== null)
         metaBadges.push(`${formatCompactNumber(totalTokens)} tokens`)
-      const formattedCost = formatUsd(mc?.costUsd ?? null)
-      if (formattedCost) metaBadges.push(formattedCost)
       if (mc?.latencyMs !== null && mc?.latencyMs !== undefined)
         metaBadges.push(`${mc.latencyMs}ms`)
 
@@ -783,7 +638,6 @@ export function buildAgentTimelineData(
           mc.tokensIn !== null ? `in: ${mc.tokensIn}` : null,
           mc.tokensCached !== null ? `cached: ${mc.tokensCached}` : null,
           mc.tokensOut !== null ? `out: ${mc.tokensOut}` : null,
-          mc.costUsd !== null ? `cost: $${mc.costUsd.toFixed(4)}` : null,
           mc.statusCode ? `status: ${mc.statusCode}` : null,
         ]
           .filter(Boolean)
@@ -832,7 +686,8 @@ export function buildAgentTimelineData(
         tokensOut: mc?.tokensOut ?? null,
         tokensCached: mc?.tokensCached ?? null,
         totalTokens,
-        costUsd: mc?.costUsd ?? null,
+        apiValue: null,
+        currency: null,
         stepRowId: rowId,
       })
     }
@@ -885,8 +740,11 @@ export function buildAgentTimelineData(
         )
       if (totalTokens !== null)
         metaBadges.push(`${formatCompactNumber(totalTokens)} tokens`)
-      const costText = formatUsd(rollup?.costUsd ?? null)
-      if (costText) metaBadges.push(costText)
+      const valueText = formatAmount(
+        rollup?.apiValue ?? null,
+        rollup?.currency ?? null
+      )
+      if (valueText) metaBadges.push(valueText)
 
       const detailParts = [
         task.blockingReason ? `Blocked: ${task.blockingReason}` : null,
@@ -946,7 +804,8 @@ export function buildAgentTimelineData(
           tokensOut: rollup?.tokensOut ?? null,
           tokensCached: null,
           totalTokens,
-          costUsd: rollup?.costUsd ?? null,
+          apiValue: rollup?.apiValue ?? null,
+          currency: rollup?.currency ?? null,
           stepRowId: rowId,
         })
       }
@@ -1011,7 +870,8 @@ export function buildAgentTimelineData(
           tokensOut: null,
           tokensCached: null,
           totalTokens: null,
-          costUsd: null,
+          apiValue: null,
+          currency: null,
           stepRowId: rowId,
         })
       }
@@ -1091,7 +951,7 @@ export function buildAgentTimelineData(
       laneTokensIn !== null || laneTokensOut !== null
         ? (laneTokensIn ?? 0) + (laneTokensOut ?? 0)
         : null
-    const laneCostUsd = runtimeUsage.costUsd ?? rollupUsage.costUsd
+    const { apiValue: laneApiValue, currency: laneCurrency } = rollupUsage
 
     // If an execution had a queue wait before starting, show a hatched waiting bar.
     if (
@@ -1117,7 +977,8 @@ export function buildAgentTimelineData(
         tokensOut: null,
         tokensCached: null,
         totalTokens: null,
-        costUsd: null,
+        apiValue: null,
+        currency: null,
         stepRowId: null,
       })
     }
@@ -1154,7 +1015,8 @@ export function buildAgentTimelineData(
         tokensOut: laneTokensOut,
         tokensCached: laneTokensCached,
         totalTokens: laneTotalTokens,
-        costUsd: laneCostUsd,
+        apiValue: laneApiValue,
+        currency: laneCurrency,
         stepRowId: laneRows[0]?.id ?? null,
       })
     }
@@ -1237,7 +1099,8 @@ export function buildAgentTimelineData(
       tokensOut: laneTokensOut,
       tokensCached: laneTokensCached,
       totalTokens: laneTotalTokens,
-      costUsd: laneCostUsd,
+      apiValue: laneApiValue,
+      currency: laneCurrency,
     })
   }
 
@@ -1322,7 +1185,8 @@ export function buildAgentTimelineData(
             tokensOut: rollup?.tokensOut ?? null,
             tokensCached: null,
             totalTokens,
-            costUsd: rollup?.costUsd ?? null,
+            apiValue: rollup?.apiValue ?? null,
+            currency: rollup?.currency ?? null,
             stepRowId: `task:${task.id}`,
           })
         }
@@ -1360,7 +1224,8 @@ export function buildAgentTimelineData(
             tokensOut: null,
             tokensCached: null,
             totalTokens: null,
-            costUsd: null,
+            apiValue: null,
+            currency: null,
             stepRowId: `step:${step.id}`,
           })
         }
@@ -1399,7 +1264,8 @@ export function buildAgentTimelineData(
       tokensOut: null,
       tokensCached: null,
       totalTokens: null,
-      costUsd: null,
+      apiValue: null,
+      currency: null,
       stepRowId: null,
     })
   }
@@ -1448,7 +1314,8 @@ export function buildAgentTimelineData(
           tokensOut: null,
           tokensCached: null,
           totalTokens: null,
-          costUsd: null,
+          apiValue: null,
+          currency: null,
           stepRowId: null,
         })
         lane.bars.sort((a, b) => a.startAt - b.startAt || a.id.localeCompare(b.id))
@@ -1575,28 +1442,6 @@ export function buildAgentTimelineData(
     ? Math.min(100, Math.max(0, ((now - domainStart) / totalDurationSeconds) * 100))
     : null
 
-  // Compute Run-level token and cost totals from usageSummary first, falling back to lanes/rollups.
-  const summaryTotals = summarizeUsageTotals(usageSummary, [])
-  let totalTokens = summaryTotals.totalTokens
-  let totalCostUsd = summaryTotals.totalCostUsd
-  const costCurrency = summaryTotals.costCurrency
-  let costBasis: CostBasis = summaryTotals.costBasis
-  const unpricedObservations = summaryTotals.unpricedObservations
-
-  if (totalTokens === null && totalCostUsd === null) {
-    const laneTokenSum = lanes.reduce(
-      (sum, l) => sum + (l.totalTokens ?? 0),
-      0
-    )
-    const hasAnyLaneTokens = lanes.some((l) => l.totalTokens !== null)
-    if (hasAnyLaneTokens) totalTokens = laneTokenSum
-    const hasAnyLaneCost = lanes.some((l) => l.costUsd !== null)
-    if (hasAnyLaneCost) {
-      totalCostUsd = lanes.reduce((sum, l) => sum + (l.costUsd ?? 0), 0)
-      costBasis = 'reported'
-    }
-  }
-
   // Active legend kinds (ordered cleanly).
   const presentKinds = new Set<TimelineBarKind>()
   let hasHatched = false
@@ -1635,7 +1480,7 @@ export function buildAgentTimelineData(
           : '—',
         formatTimelineDuration(lane.durationSeconds),
         lane.totalTokens !== null ? formatCompactNumber(lane.totalTokens) : '—',
-        formatUsd(lane.costUsd) ?? '—',
+        formatAmount(lane.apiValue, lane.currency) ?? '—',
       ])
     } else {
       for (const bar of lane.bars) {
@@ -1648,7 +1493,7 @@ export function buildAgentTimelineData(
           formatTimelineDuration(Math.max(0, bar.startAt - domainStart)),
           formatTimelineDuration(bar.durationSeconds),
           bar.totalTokens !== null ? formatCompactNumber(bar.totalTokens) : '—',
-          formatUsd(bar.costUsd) ?? '—',
+          formatAmount(bar.apiValue, bar.currency) ?? '—',
         ])
       }
     }
@@ -1669,254 +1514,12 @@ export function buildAgentTimelineData(
     unassignedRows,
     openDecisions,
     allDecisions: [...decisions],
-    totalTokens,
-    totalCostUsd,
-    costCurrency,
-    costBasis,
-    unpricedObservations,
     legendKinds,
     srTableRows,
   }
 }
 
-/**
- * Resolve the Usage card breakdown for the currently selected lane (or Run).
- * Uses execution-scoped runtime/rollup usage when available; otherwise displays
- * Run-level `usage.summary` clearly scoped as "Run usage". Never invents numbers.
- */
-export function buildUsageBreakdown({
-  selectedLane,
-  runtimeTimeline,
-  taskRollups = [],
-  usageSummary = null,
-}: {
-  selectedLane: TimelineLane | null
-  runtimeTimeline?: ExecutionTimelineContract | null
-  taskRollups?: readonly TaskRollupContract[]
-  usageSummary?: UsageSummary | null
-}): UsageBreakdown {
-  const modelKey =
-    selectedLane?.execution.canonicalModelKey ??
-    selectedLane?.execution.modelKey ??
-    null
-  const rawModelIdentifier = selectedLane?.execution.rawModelIdentifier ?? null
-  const modelName = selectedLane?.modelName ?? 'Run models'
-  const modelIconKey = selectedLane?.modelIconKey
-  const harnessName = selectedLane?.harnessName ?? null
-  const harnessIconKey = selectedLane?.harnessIconKey ?? null
-  const reasoningEffort = selectedLane?.reasoningEffort ?? null
-  const routeName = selectedLane?.routeName ?? null
-  const statusLabel = selectedLane?.status ?? null
-
-  // 1. Execution-level runtime model calls (most accurate per-execution breakdown).
-  const items = timelineItemsForExecution(runtimeTimeline ?? undefined)
-  const runtimeUsage = sumRuntimeUsage(items)
-  if (selectedLane && runtimeUsage.hasUsage) {
-    const plainInput = Math.max(
-      0,
-      runtimeUsage.tokensIn - runtimeUsage.tokensCached
-    )
-    const totalTokens =
-      plainInput + runtimeUsage.tokensCached + runtimeUsage.tokensOut
-    return {
-      scope: 'execution',
-      scopeLabel: 'Execution usage',
-      modelKey,
-      rawModelIdentifier,
-      modelName,
-      modelIconKey,
-      harnessName,
-      harnessIconKey,
-      reasoningEffort,
-      routeName,
-      statusLabel,
-      inputTokens: runtimeUsage.tokensIn,
-      plainInputTokens: plainInput,
-      cachedInputTokens: runtimeUsage.tokensCached,
-      cacheWriteTokens: 0,
-      outputTokens: runtimeUsage.tokensOut,
-      reasoningTokens: 0,
-      totalTokens,
-      costUsd: runtimeUsage.costUsd,
-      currency: 'USD',
-      costBasis: runtimeUsage.costUsd !== null ? 'reported' : 'unknown',
-      unpricedObservations: 0,
-      cacheHitRate:
-        runtimeUsage.tokensIn > 0
-          ? runtimeUsage.tokensCached / runtimeUsage.tokensIn
-          : null,
-      cacheSavings: null,
-      hasUsage: totalTokens > 0,
-      latencyMs: runtimeUsage.latencyMs,
-      modelGroups: [],
-    }
-  }
-
-  // 2. Execution-level task rollups (when runtime timeline was not fetched for this lane).
-  if (selectedLane) {
-    const laneRollups = taskRollups.filter(
-      (rollup) => rollup.executionId === selectedLane.id
-    )
-    const rollupUsage = sumRollupUsage(laneRollups)
-    if (rollupUsage.hasUsage) {
-      const totalTokens = rollupUsage.tokensIn + rollupUsage.tokensOut
-      return {
-        scope: 'execution',
-        scopeLabel: 'Execution usage (task rollups)',
-        modelKey,
-        rawModelIdentifier,
-        modelName,
-        modelIconKey,
-        harnessName,
-        harnessIconKey,
-        reasoningEffort,
-        routeName,
-        statusLabel,
-        inputTokens: rollupUsage.tokensIn,
-        plainInputTokens: rollupUsage.tokensIn,
-        cachedInputTokens: 0,
-        cacheWriteTokens: 0,
-        outputTokens: rollupUsage.tokensOut,
-        reasoningTokens: 0,
-        totalTokens,
-        costUsd: rollupUsage.costUsd,
-        currency: 'USD',
-        costBasis: rollupUsage.costUsd !== null ? 'reported' : 'unknown',
-        unpricedObservations: 0,
-        cacheHitRate: null,
-        cacheSavings: null,
-        hasUsage: totalTokens > 0,
-        latencyMs: null,
-        modelGroups: [],
-      }
-    }
-  }
-
-  // 3. Run-level usage summary from `projects.delivery.usage.summary`.
-  if (usageSummary && usageSummary.groups.length > 0) {
-    let inputTokens = 0
-    let cachedInputTokens = 0
-    let cacheWriteTokens = 0
-    let outputTokens = 0
-    let reasoningTokens = 0
-    let costSum = 0
-    let hasPriced = false
-    let unpricedObservations = 0
-    let cacheSavingsSum = 0
-    let hasCacheSavings = false
-    const currencies = new Set<string>()
-    const modelGroups: UsageModelGroup[] = []
-
-    for (const group of usageSummary.groups) {
-      inputTokens += group.inputTokens
-      cachedInputTokens += group.cachedInputTokens
-      cacheWriteTokens += group.cacheWriteTokens
-      outputTokens += group.outputTokens
-      reasoningTokens += group.reasoningTokens
-      unpricedObservations += group.unpricedObservations
-      if (group.cost !== null && group.currency) {
-        costSum += group.cost
-        currencies.add(group.currency)
-        hasPriced = true
-      }
-      if (group.cacheSavings !== null) {
-        cacheSavingsSum += group.cacheSavings
-        hasCacheSavings = true
-      }
-      modelGroups.push({
-        key: group.key,
-        inputTokens: group.inputTokens,
-        cachedInputTokens: group.cachedInputTokens,
-        cacheWriteTokens: group.cacheWriteTokens,
-        outputTokens: group.outputTokens,
-        reasoningTokens: group.reasoningTokens,
-        cost: group.cost,
-        costBasis: group.costBasis,
-        currency: group.currency,
-        unpricedObservations: group.unpricedObservations,
-        cacheHitRate: group.cacheHitRate,
-        cacheSavings: group.cacheSavings,
-      })
-    }
-
-    // In delivery.usage.ts, `inputTokens` includes cached reads and cache writes.
-    const plainInputTokens = Math.max(
-      0,
-      inputTokens - cachedInputTokens - cacheWriteTokens
-    )
-    const totalTokens = inputTokens + outputTokens
-    const singleCurrency = currencies.size === 1
-    const costBasis = combineGroupCostBasis(
-      usageSummary.groups,
-      hasPriced && singleCurrency
-    )
-
-    return {
-      scope: 'run',
-      scopeLabel: 'Run usage',
-      modelKey:
-        modelKey ??
-        (modelGroups.length === 1 && modelGroups[0]!.key !== 'unknown'
-          ? modelGroups[0]!.key
-          : null),
-      rawModelIdentifier,
-      modelName:
-        selectedLane?.modelName ??
-        (modelGroups.length === 1 ? modelGroups[0]!.key : 'All models'),
-      modelIconKey,
-      harnessName,
-      harnessIconKey,
-      reasoningEffort,
-      routeName,
-      statusLabel,
-      inputTokens,
-      plainInputTokens,
-      cachedInputTokens,
-      cacheWriteTokens,
-      outputTokens,
-      reasoningTokens,
-      totalTokens,
-      costUsd:
-        hasPriced && singleCurrency && costBasis !== 'unknown' ? costSum : null,
-      currency: singleCurrency ? [...currencies][0]! : 'USD',
-      costBasis,
-      unpricedObservations,
-      cacheHitRate: inputTokens > 0 ? cachedInputTokens / inputTokens : null,
-      cacheSavings: hasCacheSavings && singleCurrency ? cacheSavingsSum : null,
-      hasUsage: totalTokens > 0,
-      latencyMs: null,
-      modelGroups,
-    }
-  }
-
-  // 4. Honest empty usage state (zero invented numbers).
-  return {
-    scope: selectedLane ? 'execution' : 'run',
-    scopeLabel: selectedLane ? 'Execution usage' : 'Run usage',
-    modelKey,
-    rawModelIdentifier,
-    modelName,
-    modelIconKey,
-    harnessName,
-    harnessIconKey,
-    reasoningEffort,
-    routeName,
-    statusLabel,
-    inputTokens: 0,
-    plainInputTokens: 0,
-    cachedInputTokens: 0,
-    cacheWriteTokens: 0,
-    outputTokens: 0,
-    reasoningTokens: 0,
-    totalTokens: 0,
-    costUsd: null,
-    currency: 'USD',
-    costBasis: 'unknown',
-    unpricedObservations: 0,
-    cacheHitRate: null,
-    cacheSavings: null,
-    hasUsage: false,
-    latencyMs: null,
-    modelGroups: [],
-  }
-}
+/** The average time that the model calls of a session took. */
+export const averageLatencyMs = (
+  timeline: ExecutionTimelineContract | undefined
+): number | null => sumRuntimeUsage(timelineItemsForExecution(timeline)).latencyMs

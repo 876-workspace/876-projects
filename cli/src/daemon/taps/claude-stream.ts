@@ -5,6 +5,8 @@ import type { TapAttributes } from '@876/projects/runtime/tap'
 
 import { deriveToolActivity } from '../../integration/hook-activity.js'
 import type { HookEvent } from '../../integration/hook-normalize.js'
+import { claudeModelUsageTotal } from '../usage-claude.js'
+import { claudeTokenAttributes } from './claude-usage.js'
 import type {
   ParsedLine,
   ParsedTapEvent,
@@ -315,18 +317,13 @@ export function createClaudeStreamParser(
     const usage = asRecord(message.usage)
     if (messageId && usage && !countedMessages.has(messageId)) {
       countedMessages.add(messageId)
-      const tokensIn = asNumber(usage.input_tokens)
-      const tokensOut = asNumber(usage.output_tokens)
-      const tokensCached = asNumber(usage.cache_read_input_tokens)
       taps.push(
         makeTap(
           'model.completed',
           at,
           {
             ...(model ? { model } : {}),
-            ...(tokensIn !== undefined ? { tokensIn } : {}),
-            ...(tokensOut !== undefined ? { tokensOut } : {}),
-            ...(tokensCached !== undefined ? { tokensCached } : {}),
+            ...claudeTokenAttributes(usage),
           },
           { nativeAgentId: parentAgentId, turnId }
         )
@@ -519,6 +516,7 @@ export function createClaudeStreamParser(
       const taps: ParsedTapEvent[] = []
       const hooks: HookEvent[] = []
       let terminal: string | undefined
+      let harnessTotalTokens: number | null = null
 
       switch (type) {
         case 'system':
@@ -545,6 +543,7 @@ export function createClaudeStreamParser(
           break
         case 'result':
           terminal = handleResult(obj, at, parentAgentId, line, taps, hooks)
+          harnessTotalTokens = claudeModelUsageTotal(obj.modelUsage)
           break
       }
 
@@ -553,6 +552,7 @@ export function createClaudeStreamParser(
         hooks,
         ...(learnedSessionId ? { nativeSessionId: learnedSessionId } : {}),
         ...(terminal !== undefined ? { terminal } : {}),
+        ...(harnessTotalTokens !== null ? { harnessTotalTokens } : {}),
       }
     },
   }

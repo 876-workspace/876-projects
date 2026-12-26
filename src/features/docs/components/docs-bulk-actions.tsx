@@ -35,6 +35,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/design-system/overlays/dialog'
+import { Spinner } from '@/components/ui/components/spinner'
 
 export type DocsBulkActionsProps = {
   projectId: string
@@ -397,11 +398,13 @@ function DocsBulkActionsPanel({
                 className="text-fg-muted text-caption tabular-nums"
                 aria-live="polite"
               >
-                {loadingPages
-                  ? 'Loading pages…'
-                  : batchProgress && batchProgress.totalBatches > 1
-                    ? `Batch ${batchProgress.completedBatches} of ${batchProgress.totalBatches}…`
-                    : `${selectedCount} selected`}
+                {loadingPages ? (
+                  <Spinner aria-label="Loading pages" />
+                ) : batchProgress && batchProgress.totalBatches > 1 ? (
+                  `Batch ${batchProgress.completedBatches} of ${batchProgress.totalBatches}…`
+                ) : (
+                  `${selectedCount} selected`
+                )}
               </span>
             </div>
 
@@ -413,6 +416,7 @@ function DocsBulkActionsPanel({
               <Button
                 variant="secondary"
                 size="sm"
+                loading={busyAction === 'archive'}
                 disabled={selectedActiveCount === 0}
                 aria-disabled={busy || loadingPages || undefined}
                 onClick={() => {
@@ -420,12 +424,13 @@ function DocsBulkActionsPanel({
                   void runBulkAction('archive')
                 }}
               >
-                {busyAction === 'archive' ? 'Archiving…' : 'Archive'}
+                Archive
               </Button>
 
               <Button
                 variant="secondary"
                 size="sm"
+                loading={busyAction === 'restore'}
                 disabled={selectedArchivedCount === 0}
                 aria-disabled={busy || loadingPages || undefined}
                 onClick={() => {
@@ -433,7 +438,7 @@ function DocsBulkActionsPanel({
                   void runBulkAction('restore')
                 }}
               >
-                {busyAction === 'restore' ? 'Restoring…' : 'Restore'}
+                Restore
               </Button>
 
               <button
@@ -728,8 +733,15 @@ function DocsBulkActionsPanel({
             >
               Cancel
             </button>
-            <button
+            <Button
               type="button"
+              variant={null}
+              size={null}
+              // Several batches show their count instead of the ring.
+              loading={
+                busyAction === 'delete' &&
+                !(batchProgress && batchProgress.totalBatches > 1)
+              }
               disabled={busyAction === 'delete' || selectedCount === 0}
               onClick={() => void runBulkAction('delete', true)}
               className={cn(
@@ -737,12 +749,12 @@ function DocsBulkActionsPanel({
                 'bg-bad hover:bg-bad/90 text-fg-inverse'
               )}
             >
-              {busyAction === 'delete'
-                ? batchProgress && batchProgress.totalBatches > 1
-                  ? `Deleting (${batchProgress.completedBatches}/${batchProgress.totalBatches})…`
-                  : 'Deleting…'
+              {busyAction === 'delete' &&
+              batchProgress &&
+              batchProgress.totalBatches > 1
+                ? `Deleting (${batchProgress.completedBatches}/${batchProgress.totalBatches})…`
                 : 'Delete permanently'}
-            </button>
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

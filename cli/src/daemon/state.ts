@@ -46,6 +46,8 @@ export type Entry = {
   /** Ordered launch profiles and account labels retained across startup retries. */
   startupAttempts?: string[]
   cwd: string
+  /** The tool folder of a session that no launch of ours started. */
+  configDir?: string
   registeredAt: number
   spawnedAt: number | null
   reportStartedAt?: number

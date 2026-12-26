@@ -207,6 +207,7 @@ export const ENTITY_PREFIXES = {
   statusUpdateComment: 'stuc_',
   resourcePin: 'rpin_',
   savedView: 'view_',
+  listView: 'lview_',
   initiative: 'ini_',
   initiativeProject: 'inip_',
   release: 'rel_',

@@ -6,8 +6,9 @@ import { request } from '@/lib/client/request'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
 import { Switch } from '@/design-system/forms/switch'
-import { NativeSelect } from '@/design-system/forms/native-select'
-import { Button } from '@/design-system/primitives/button'
+import { useDraftGuard } from '@/design-system/adaptive/form/use-draft-guard'
+import { ActionButton } from '@/design-system/primitives/action-button'
+import { RecordSelect } from '@/features/pickers/record-select'
 
 type Person = { userId: string; label: string }
 
@@ -34,8 +35,15 @@ export function TeamTriageSettings({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+  const draft = JSON.stringify([enabled, apiEnabled, owner, rotation])
+  const [baseline, setBaseline] = useState(draft)
+  const unsaved = useDraftGuard(draft !== baseline)
   const label = (userId: string) =>
-    recordDisplayName(people.find((person) => person.userId === userId)?.label, 'Former member', userId)
+    recordDisplayName(
+      people.find((person) => person.userId === userId)?.label,
+      'Former member',
+      userId
+    )
 
   async function save() {
     setPending(true)
@@ -56,7 +64,10 @@ export function TeamTriageSettings({
     )
     setPending(false)
     if (result.error) setError(result.error.message)
-    else setSaved(true)
+    else {
+      setBaseline(draft)
+      setSaved(true)
+    }
   }
 
   return (
@@ -66,6 +77,7 @@ export function TeamTriageSettings({
           aria-labelledby="team-triage-heading"
           className="flex flex-col gap-4 p-4"
         >
+          {unsaved.prompt}
           <div>
             <h2
               id="team-triage-heading"
@@ -109,18 +121,18 @@ export function TeamTriageSettings({
           </div>
           <label className="text-caption flex flex-col gap-1">
             Triage owner (notified of each new item)
-            <NativeSelect
-              value={owner}
+            <RecordSelect
+              kind="person"
               disabled={!canManage || pending}
-              onChange={(event) => setOwner(event.target.value)}
-            >
-              <option value="">No owner</option>
-              {people.map((person) => (
-                <option key={person.userId} value={person.userId}>
-                  {person.label}
-                </option>
-              ))}
-            </NativeSelect>
+              value={owner}
+              onValueChange={(next) => setOwner(next)}
+              options={people.map((item) => ({
+                value: item.userId,
+                name: item.label,
+              }))}
+              placeholder="No owner"
+              clearLabel="No owner"
+            />
           </label>
           <fieldset
             className="flex flex-col gap-1"
@@ -156,9 +168,13 @@ export function TeamTriageSettings({
           </fieldset>
           {canManage ? (
             <div className="flex items-center gap-3">
-              <Button size="sm" disabled={pending} onClick={() => void save()}>
+              <ActionButton
+                size="sm"
+                busy={pending}
+                onClick={() => void save()}
+              >
                 Save triage settings
-              </Button>
+              </ActionButton>
               {saved ? (
                 <span role="status" className="text-fg-muted text-caption">
                   Saved

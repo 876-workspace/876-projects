@@ -77,13 +77,13 @@ export const aiOrganizationsByModel = defineMetric({
 export const aiApiEquivalentCostPlatform = defineMetric({
   ...platform,
   key: 'ai-api-equivalent-cost-platform',
-  name: 'Platform AI API-equivalent cost',
+  name: 'Platform AI API-price value',
   description:
-    'Sum of reported and API-equivalent calculated cost across all organizations in the period.',
+    'What the tokens of all organizations in the period would cost at public API prices. Not a bill.',
   unit: 'money',
   currencyMode: 'grouped',
   dateField: 'created-at',
   dimensions: [{ key: 'model-developer', label: 'Developer' }],
   inclusion:
-    'Sum of reported and API-equivalent calculated cost across all organizations in the period, grouped by currency and model developer. Platform scope only; never names an organization.',
+    'Sum of the API-price value across all organizations in the period, grouped by currency and model developer. Platform scope only; never names an organization.',
 })

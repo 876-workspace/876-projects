@@ -12,14 +12,16 @@ import {
   CardTitle,
 } from '@/design-system/data/card'
 import { Badge } from '@/design-system/primitives/badge'
+import {
+  API_PRICE_LABEL,
+  formatAmount,
+  formatCompactNumber,
+} from '@/features/usage/usage-amounts'
 import { cn } from '@/lib/utils'
 import {
   BAR_KIND_META,
   TIMELINE_SR_COLUMNS,
-  costBasisLabel,
-  formatCompactNumber,
   formatTimelineDuration,
-  formatUsd,
   statusBadgeTone,
   type AgentTimelineData,
   type TimelineBar,
@@ -191,20 +193,6 @@ export function AgentTimeline({
       )
       parts.push(formatTimelineDuration(data.totalDurationSeconds))
     }
-    if (data.totalTokens !== null) {
-      parts.push(`${formatCompactNumber(data.totalTokens)} tokens`)
-    }
-    const cost =
-      data.costBasis === 'unknown'
-        ? null
-        : formatUsd(data.totalCostUsd, data.costCurrency)
-    if (cost) {
-      const suffix =
-        data.costBasis === 'api-equivalent' || data.costBasis === 'mixed'
-          ? ` ${costBasisLabel(data.costBasis)}`
-          : ''
-      parts.push(`${cost}${suffix}`)
-    }
     return parts
   }, [data])
 
@@ -372,7 +360,10 @@ export function AgentTimeline({
                           )
                           const isSelectedBar = bar.id === selectedBarId
                           const isInspectedBar = inspected?.bar.id === bar.id
-                          const barCost = formatUsd(bar.costUsd)
+                          const barValue = formatAmount(
+                            bar.apiValue,
+                            bar.currency
+                          )
                           const barAriaParts = [
                             `${lane.name}: ${bar.title}`,
                             bar.status,
@@ -381,7 +372,7 @@ export function AgentTimeline({
                             bar.totalTokens !== null
                               ? `${formatCompactNumber(bar.totalTokens)} tokens`
                               : null,
-                            barCost,
+                            barValue ? `${barValue} ${API_PRICE_LABEL}` : null,
                           ].filter(Boolean)
 
                           return (
@@ -537,11 +528,14 @@ export function AgentTimeline({
                                   </dd>
                                 </div>
                               ) : null}
-                              {formatUsd(inspected.bar.costUsd) ? (
+                              {inspected.bar.apiValue !== null ? (
                                 <div>
-                                  <dt className="sr-only">Cost</dt>
+                                  <dt className="sr-only">{API_PRICE_LABEL}</dt>
                                   <dd className="text-fg-muted">
-                                    {formatUsd(inspected.bar.costUsd)}
+                                    {formatAmount(
+                                      inspected.bar.apiValue,
+                                      inspected.bar.currency
+                                    )}
                                   </dd>
                                 </div>
                               ) : null}

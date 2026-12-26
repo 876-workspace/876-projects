@@ -9,6 +9,7 @@ import { workflowsClient } from '@/lib/client'
 import { uiTransitionsToServiceInput } from '@/lib/automation-mappers'
 
 import { ProjectsBlueprintEditor } from './blueprint-editor.js'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 import { Callout } from '@/design-system/data/callout'
 import { Button } from '@/design-system/primitives/button'
 
@@ -32,6 +33,7 @@ export function BlueprintForm({
   permissionOptions,
 }: Props) {
   const router = useRouter()
+  const unsaved = useUnsavedChanges()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<ClientAppError | null>(null)
   const [saved, setSaved] = useState(false)
@@ -70,11 +72,17 @@ export function BlueprintForm({
       return
     }
     setSaved(true)
+    unsaved.markClean()
     router.refresh()
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+    <form
+      {...unsaved.formProps}
+      onSubmit={onSubmit}
+      className="flex flex-col gap-4"
+    >
+      {unsaved.prompt}
       {error ? (
         <Callout
           tone="negative"
@@ -96,8 +104,8 @@ export function BlueprintForm({
         permissionOptions={permissionOptions}
       />
       <div className="flex items-center gap-2">
-        <Button type="submit" disabled={pending}>
-          {pending ? 'Saving…' : 'Save blueprint'}
+        <Button type="submit" loading={pending}>
+          Save blueprint
         </Button>
       </div>
     </form>

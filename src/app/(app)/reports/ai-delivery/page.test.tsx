@@ -83,6 +83,7 @@ describe('AI Delivery analytics route', () => {
       })
     expect(mocks.costData).toHaveBeenCalledWith({
       orgId: 'session_org',
+      historyIsOffered: false,
       period: { from: 100, to: 200 },
     })
   })
@@ -114,6 +115,7 @@ it('propagates the selected project to every independently streamed section', as
     expect(props.period).toEqual({ from: 100, to: 200, projectId: 'prj_1' })
   expect(mocks.costData).toHaveBeenCalledWith({
     orgId: 'session_org',
+    historyIsOffered: false,
     period: { from: 100, to: 200, projectId: 'prj_1' },
   })
 })

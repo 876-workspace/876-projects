@@ -25,6 +25,7 @@ import {
   refEventSchema,
   repositoryEventSchema,
 } from './code.events.js'
+import { agentMarkSchema, commitAgentMark } from './code.agent-marks.js'
 import * as repository from './code.repository.js'
 import { z } from 'zod'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
@@ -91,6 +92,7 @@ const pushEventSchema = envelopeSchema.extend({
         title: z.string().max(200).optional(),
         references: referencesSchema.optional(),
         smartCommands: smartCommitCommandsSchema.optional(),
+        agentMark: agentMarkSchema.optional(),
         authorGithubUserId: z.string().nullable().optional(),
         authorGithubLogin: z.string().max(100).nullable().optional(),
         author: z
@@ -176,11 +178,13 @@ export async function ingestGitHubEvent(
             ? String(commit.author.id)
             : null
           const authorGithubLogin = commit.author?.username ?? null
+          const agentMark = commitAgentMark(commit.message)
           return {
             id: commit.id,
             url: commit.url,
             title: (commit.message ?? '').split('\n', 1)[0]?.slice(0, 200),
             references: referencesFromCommit(commit.message),
+            ...(agentMark ? { agentMark } : {}),
             ...(smartCommands.length > 0 ? { smartCommands } : {}),
             ...(authorGithubUserId ? { authorGithubUserId } : {}),
             ...(!authorGithubUserId && authorGithubLogin

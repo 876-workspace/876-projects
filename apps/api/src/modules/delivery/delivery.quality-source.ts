@@ -24,7 +24,8 @@ export type QualityExecutionRow = {
   usage: {
     inputTokens: number | null
     outputTokens: number | null
-    calculatedCost: number | null
+    apiValue: string | null
+    currency: string | null
   } | null
 }
 
@@ -110,7 +111,8 @@ export async function listQualityExecutions(
       executionId: true,
       inputTokens: true,
       outputTokens: true,
-      calculatedCost: true,
+      apiValue: true,
+      apiValueCurrency: true,
     },
   })
   const usageByExecution = new Map(usage.map((u) => [u.executionId, u]))
@@ -136,10 +138,11 @@ export async function listQualityExecutions(
       createdAt: row.createdAt,
       usage: u
         ? {
-            inputTokens: u.inputTokens,
-            outputTokens: u.outputTokens,
-            calculatedCost:
-              u.calculatedCost === null ? null : Number(u.calculatedCost),
+            inputTokens: u.inputTokens === null ? null : Number(u.inputTokens),
+            outputTokens:
+              u.outputTokens === null ? null : Number(u.outputTokens),
+            apiValue: u.apiValue?.toFixed() ?? null,
+            currency: u.apiValueCurrency,
           }
         : null,
     }

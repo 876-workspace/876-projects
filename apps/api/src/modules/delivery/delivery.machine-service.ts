@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { uuidv7Hex } from '@876/projects/shared/core/lib/id/index'
 import {
+  addCounts,
   cleanupReportSchema,
   fleetReadyNow,
   machineFactsSchema,
@@ -25,10 +26,14 @@ import {
   type MachineEnrollment,
   type MachineHeartbeat,
   type MachineOpenSession,
+  type machineSessionsQuerySchema,
   type OperationLock,
 } from '@876/projects/contracts'
 import type { Prisma } from '../../db/generated/prisma/client.js'
-import { listOpenOnMachine } from '../agent-sessions/agent-session.machine-reads.js'
+import {
+  listNativeOnMachine,
+  listOpenOnMachine,
+} from '../agent-sessions/agent-session.machine-reads.js'
 import { z } from 'zod'
 import { getError } from '../../http/errors.js'
 import {
@@ -440,11 +445,15 @@ export async function enrollMachine(
   }
 }
 
-/** Open sessions bound to the calling machine; same credential check as the heartbeat. */
+/**
+ * Sessions bound to the calling machine: the open ones, or with a query every
+ * one with a native reference. Same credential check as the heartbeat.
+ */
 export async function machineOpenSessions(
   organizationId: string,
   machineId: string,
-  token: string | null
+  token: string | null,
+  query: z.output<typeof machineSessionsQuerySchema> | null = null
 ): Promise<ServiceResult<MachineOpenSession[]>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
@@ -456,7 +465,9 @@ export async function machineOpenSessions(
       )
     : null
   if (!credential) return { data: null, error: getError('projects/forbidden') }
-  const rows = await listOpenOnMachine(tenant.data.id, machineId)
+  const rows = query
+    ? await listNativeOnMachine(tenant.data.id, machineId, query)
+    : await listOpenOnMachine(tenant.data.id, machineId)
   const iso = (value: bigint | null | undefined) =>
     value == null ? null : new Date(Number(value) * 1000).toISOString()
   return {
@@ -487,6 +498,18 @@ export async function machineOpenSessions(
           startedAt: iso(row.startedAt),
           heartbeatAt: iso(binding.heartbeatAt),
           updatedAt: iso(binding.runtimeUpdatedAt),
+          endedAt: iso(row.finishedAt),
+          projectId: row.run.projectId,
+          usageTokens: row.usage
+            ? addCounts(
+                row.usage.inputTokens === null
+                  ? null
+                  : Number(row.usage.inputTokens),
+                row.usage.outputTokens === null
+                  ? null
+                  : Number(row.usage.outputTokens)
+              )
+            : null,
         },
       ]
     }),

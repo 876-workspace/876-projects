@@ -1,13 +1,16 @@
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { nowUnixSeconds } from '@876/projects/shared/core/lib/timestamps'
 import type { ExecutionTimelineContract } from '@876/projects/contracts'
 import { ModelName } from '@/ai/catalog/model-name'
 import { Markdown } from '@/components/ui/components/markdown'
+import { WorkUsageData } from '@/features/usage/work-usage-data'
+import { executionUsage } from '@/features/usage/work-usage-model'
 import { ExecutionReviewSection } from '@/features/reviews/execution-review-section'
 import {
   loadExecutionDetail,
   loadExecutionTimelineContext,
+  loadExecutionUsage,
 } from '../lib/load-execution-detail.js'
 import { resolveExecutionAttribution } from '../lib/execution-attribution.js'
 import { runLabel } from '../lib/run-label'
@@ -18,7 +21,6 @@ import { RunDevelopmentPanel } from './run-detail-panels.js'
 import { RunTimelineWorkspace } from './timeline/run-timeline-workspace.js'
 import { TimelineHeader } from './timeline/timeline-header.js'
 import {
-  buildUsageBreakdown,
   formatTimelineDuration,
   formatTimestampUtc,
 } from './timeline/timeline-model.js'
@@ -30,6 +32,7 @@ import {
   CardTitle,
 } from '@/design-system/data/card'
 import { FactList, FactRow } from '@/design-system/data/fact-row'
+import { Skeleton } from '@/design-system/data/skeleton'
 import { Badge } from '@/design-system/primitives/badge'
 import { buttonVariants } from '@/design-system/primitives/button'
 
@@ -96,9 +99,7 @@ export async function ExecutionDetailData({
   const timelineContext = await loadExecutionTimelineContext(
     orgId,
     execution.runId,
-    execution.id,
-    run.data ?? null,
-    now
+    execution.id
   )
 
   const attribution = resolveExecutionAttribution(execution)
@@ -130,41 +131,7 @@ export async function ExecutionDetailData({
     timelineContext.taskRollups && !timelineContext.taskRollups.error
       ? timelineContext.taskRollups.data
       : []
-  const usageSummary =
-    timelineContext.usageSummary && !timelineContext.usageSummary.error
-      ? timelineContext.usageSummary.data
-      : null
-
-  const headerUsage = buildUsageBreakdown({
-    selectedLane: {
-      id: execution.id,
-      execution,
-      parentExecutionId: execution.parentExecutionId,
-      name: brief?.data?.title ?? capitalizeRole(execution.role),
-      roleLabel: capitalizeRole(execution.role),
-      harnessName: attribution.harness.name,
-      harnessIconKey: attribution.harness.iconKey,
-      modelName: attribution.model.name,
-      modelIconKey: attribution.model.iconKey,
-      reasoningEffort: attribution.reasoningEffort,
-      routeName: attribution.route.name,
-      tone: 'blue',
-      status: execution.status,
-      isLive: execution.finishedAt === null,
-      startAt: execution.startedAt,
-      endAt: execution.finishedAt,
-      durationSeconds: duration,
-      bars: [],
-      tokensIn: null,
-      tokensOut: null,
-      tokensCached: null,
-      totalTokens: null,
-      costUsd: null,
-    },
-    runtimeTimeline: initialRuntimeTimelines[execution.id] ?? null,
-    taskRollups,
-    usageSummary,
-  })
+  const usage = loadExecutionUsage(orgId, execution.id)
 
   const executionTitle =
     brief?.data?.title ??
@@ -240,87 +207,87 @@ export async function ExecutionDetailData({
     value: ReactNode
     mono?: boolean
   }> = [
-      { label: 'Role', value: capitalizeRole(execution.role) },
-      { label: 'Status', value: execution.status },
-      {
-        label: 'Attempt',
-        value: attempt && attempt > 0 ? attempt : 'Not available',
-        mono: true,
-      },
-      {
-        label: 'Model provider',
-        value: attribution.model.providerKey ?? 'Unknown',
-      },
-      {
-        label: 'Gateway provider',
-        value: attribution.route.gatewayProviderKey ?? 'Not recorded',
-      },
-      { label: 'Route', value: attribution.route.name ?? 'Not recorded' },
-      {
-        label: 'Harness version',
-        value: execution.harnessVersion ?? 'Not recorded',
-        mono: true,
-      },
-      {
-        label: 'Controller harness',
-        value: execution.controllerHarnessKey ?? 'None',
-      },
-      {
-        label: 'Raw model',
-        value: execution.rawModelIdentifier ?? 'Not recorded',
-        mono: true,
-      },
-      {
-        label: 'Canonical model',
-        value:
-          execution.canonicalModelKey || execution.modelKey ? (
-            <ModelName
-              modelKey={execution.canonicalModelKey ?? execution.modelKey}
-              rawModelIdentifier={execution.rawModelIdentifier}
-              name={attribution.model.name}
-              iconKey={attribution.model.iconKey}
-              showEffort={false}
-              size={14}
-            />
-          ) : (
-            'Not recorded'
-          ),
-      },
-      {
-        label: 'Reasoning',
-        value: <ExecutionEffortDisplay execution={execution} />,
-      },
-      { label: 'Started', value: formatTimestampUtc(execution.startedAt) },
-      { label: 'Finished', value: formatTimestampUtc(execution.finishedAt) },
-      {
-        label: 'Duration',
-        value:
-          duration === null ? 'Not available' : formatTimelineDuration(duration),
-        mono: true,
-      },
-      {
-        label: 'Exit code',
-        value: execution.exitCode ?? 'Not recorded',
-        mono: true,
-      },
-      {
-        label: 'Termination reason',
-        value: execution.terminationReason ?? 'Not recorded',
-      },
-      { label: 'Accepted', value: execution.accepted ? 'Yes' : 'No' },
-      {
-        label: 'Accepted at',
-        value: formatTimestampUtc(execution.acceptedAt),
-      },
-      {
-        label: 'Accepted by',
-        value:
-          execution.acceptedByUserId ??
-          execution.acceptedByExecutionId ??
-          'Not recorded',
-        mono: true,
-      },
-    ]
+    { label: 'Role', value: capitalizeRole(execution.role) },
+    { label: 'Status', value: execution.status },
+    {
+      label: 'Attempt',
+      value: attempt && attempt > 0 ? attempt : 'Not available',
+      mono: true,
+    },
+    {
+      label: 'Model provider',
+      value: attribution.model.providerKey ?? 'Unknown',
+    },
+    {
+      label: 'Gateway provider',
+      value: attribution.route.gatewayProviderKey ?? 'Not recorded',
+    },
+    { label: 'Route', value: attribution.route.name ?? 'Not recorded' },
+    {
+      label: 'Harness version',
+      value: execution.harnessVersion ?? 'Not recorded',
+      mono: true,
+    },
+    {
+      label: 'Controller harness',
+      value: execution.controllerHarnessKey ?? 'None',
+    },
+    {
+      label: 'Raw model',
+      value: execution.rawModelIdentifier ?? 'Not recorded',
+      mono: true,
+    },
+    {
+      label: 'Canonical model',
+      value:
+        execution.canonicalModelKey || execution.modelKey ? (
+          <ModelName
+            modelKey={execution.canonicalModelKey ?? execution.modelKey}
+            rawModelIdentifier={execution.rawModelIdentifier}
+            name={attribution.model.name}
+            iconKey={attribution.model.iconKey}
+            showEffort={false}
+            size={14}
+          />
+        ) : (
+          'Not recorded'
+        ),
+    },
+    {
+      label: 'Reasoning',
+      value: <ExecutionEffortDisplay execution={execution} />,
+    },
+    { label: 'Started', value: formatTimestampUtc(execution.startedAt) },
+    { label: 'Finished', value: formatTimestampUtc(execution.finishedAt) },
+    {
+      label: 'Duration',
+      value:
+        duration === null ? 'Not available' : formatTimelineDuration(duration),
+      mono: true,
+    },
+    {
+      label: 'Exit code',
+      value: execution.exitCode ?? 'Not recorded',
+      mono: true,
+    },
+    {
+      label: 'Termination reason',
+      value: execution.terminationReason ?? 'Not recorded',
+    },
+    { label: 'Accepted', value: execution.accepted ? 'Yes' : 'No' },
+    {
+      label: 'Accepted at',
+      value: formatTimestampUtc(execution.acceptedAt),
+    },
+    {
+      label: 'Accepted by',
+      value:
+        execution.acceptedByUserId ??
+        execution.acceptedByExecutionId ??
+        'Not recorded',
+      mono: true,
+    },
+  ]
 
   const executionChecks = checks.data
     ? checks.data.data.filter((check) => check.executionId === execution.id)
@@ -545,6 +512,17 @@ export async function ExecutionDetailData({
 
   const rightColumnExtra = (
     <>
+      <Suspense fallback={<Skeleton className="h-40" />}>
+        <WorkUsageData
+          orgId={orgId}
+          projectId={run.data?.projectId ?? null}
+          usage={usage.then((result) =>
+            result.error
+              ? result
+              : { data: executionUsage(result.data), error: null }
+          )}
+        />
+      </Suspense>
       <section aria-label="Execution facts" className="min-w-0">
         <Card>
           <CardHeader>
@@ -577,6 +555,7 @@ export async function ExecutionDetailData({
           <CardContent>
             <ExecutionRuntimeSnapshot
               configuration={execution.runtimeConfiguration}
+              canonicalModelKey={execution.canonicalModelKey}
             />
           </CardContent>
         </Card>
@@ -655,29 +634,24 @@ export async function ExecutionDetailData({
         actions={headerActions}
         recordId={execution.id}
         trigger={triggerNode}
-        startedAt={execution.externalWork ? null : execution.startedAt ?? execution.createdAt}
+        startedAt={
+          execution.externalWork
+            ? null
+            : (execution.startedAt ?? execution.createdAt)
+        }
         durationSeconds={duration}
         agentCount={timelineExecutions.length}
-        totalTokens={
-          headerUsage.hasUsage &&
-          (headerUsage.scope === 'execution' || timelineExecutions.length <= 1)
-            ? headerUsage.totalTokens
-            : null
-        }
-        totalCostUsd={
-          headerUsage.hasUsage &&
-          (headerUsage.scope === 'execution' || timelineExecutions.length <= 1)
-            ? headerUsage.costUsd
-            : null
-        }
-        costCurrency={headerUsage.currency}
-        costBasis={headerUsage.costBasis}
       />
 
       {execution.externalWork ? (
         <Callout tone="neutral" label="Recorded outside Projects">
           {execution.externalWork.model} · Unverified report ·{' '}
-          <a href={execution.externalWork.pullRequestUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+          <a
+            href={execution.externalWork.pullRequestUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-4"
+          >
             Open pull request
           </a>
         </Callout>
@@ -725,7 +699,10 @@ export async function ExecutionDetailData({
         checks={checks.data?.data ?? []}
         taskRollups={taskRollups}
         initialRuntimeTimelines={initialRuntimeTimelines}
-        usageSummary={usageSummary}
+        usage={usage.then(
+          ({ data }) => data && { [execution.id]: data.own },
+          () => null
+        )}
         now={now}
         initialExecutionId={execution.id}
         currentExecutionId={execution.id}

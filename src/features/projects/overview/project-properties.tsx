@@ -16,11 +16,13 @@ import {
   useProjectMutation,
   type ProjectConflict,
 } from './use-project-mutation.js'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import { Input } from '@/design-system/forms/input'
 import { Textarea } from '@/design-system/forms/textarea'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Callout } from '@/design-system/data/callout'
+import { RecordSelect } from '@/features/pickers/record-select'
 
 export const PROJECT_STATUS_OPTIONS = [
   'planned',
@@ -135,14 +137,14 @@ export function ConflictBanner({
         ))}
       </ul>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button
+        <ActionButton
           size="sm"
           className="max-sm:min-h-11"
-          disabled={mutation.pending}
+          busy={mutation.pending}
           onClick={() => void mutation.save(conflict.patch)}
         >
           Retry my change
-        </Button>
+        </ActionButton>
         <Button
           size="sm"
           variant="secondary"
@@ -204,14 +206,14 @@ export function ProjectNameEditor({
           className="text-lg font-medium"
         />
         <span className="flex gap-2">
-          <Button
+          <ActionButton
             size="sm"
             className="max-sm:min-h-11"
             onClick={() => void commit()}
-            disabled={mutation.pending}
+            busy={mutation.pending}
           >
             Save name
-          </Button>
+          </ActionButton>
           <Button
             size="sm"
             variant="secondary"
@@ -275,10 +277,10 @@ function SummaryEditor({
           onChange={(event) => setDraft(event.target.value)}
         />
         <div className="flex gap-2">
-          <Button
+          <ActionButton
             size="sm"
             className="max-sm:min-h-11"
-            disabled={mutation.pending}
+            busy={mutation.pending}
             onClick={async () => {
               const next = draft.trim() === '' ? null : draft.trim()
               if (next === (project.description ?? null))
@@ -287,7 +289,7 @@ function SummaryEditor({
             }}
           >
             Save summary
-          </Button>
+          </ActionButton>
           <Button
             size="sm"
             variant="secondary"
@@ -384,10 +386,10 @@ function DateRow({
         ))}
       </NativeSelect>
       {dirty ? (
-        <Button
+        <ActionButton
           size="sm"
           className="max-sm:min-h-11"
-          disabled={mutation.pending}
+          busy={mutation.pending}
           onClick={() =>
             void mutation.save({
               [dateKey]: inputToSeconds(dateDraft),
@@ -396,7 +398,7 @@ function DateRow({
           }
         >
           Save {label.toLowerCase()} date
-        </Button>
+        </ActionButton>
       ) : null}
       <span className="text-fg-muted text-caption">
         {formatPrecisionDate(date, precision)}
@@ -667,23 +669,20 @@ export function ProjectProperties({
       </Row>
       <Row label="Lead">
         {canEdit ? (
-          <NativeSelect
+          <RecordSelect
+            kind="person"
             aria-label="Lead"
             value={lead}
             disabled={mutation.pending}
-            onChange={(event) => {
-              setLead(event.target.value)
-              void mutation.save({ leadUserId: event.target.value || null })
+            onValueChange={(next) => {
+              setLead(next)
+              void mutation.save({ leadUserId: next || null })
             }}
+            options={members.map(([id, name]) => ({ value: id, name }))}
+            placeholder="No lead"
+            clearLabel="No lead"
             className="w-48 max-sm:min-h-11"
-          >
-            <option value="">No lead</option>
-            {members.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </NativeSelect>
+          />
         ) : (
           <span title={READ_ONLY}>{leadName}</span>
         )}

@@ -1,12 +1,7 @@
 /** @vitest-environment jsdom */
+import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { Goal, Project, TaskList } from '@876/projects/contracts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -33,6 +28,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 import { TaskListForm } from './task-list-form.js'
+import { pickRecord } from '@/test/pick-record'
 
 const project: Project = {
   object: 'projects.project',
@@ -121,7 +117,7 @@ beforeEach(() => {
 })
 
 describe('TaskListForm', () => {
-  it('offers only the goals of the selected project', () => {
+  it('offers only the goals of the selected project', async () => {
     render(
       <TaskListForm
         mode="create"
@@ -138,23 +134,25 @@ describe('TaskListForm', () => {
       />
     )
 
-    const goalSelect = screen.getByLabelText('Goal')
+    const user = userEvent.setup()
+    const goalTrigger = screen.getByRole('combobox', { name: 'Goal' })
+    await user.click(goalTrigger)
     expect(
-      within(goalSelect).getByRole('option', { name: 'Release one' })
+      await screen.findByRole('option', { name: 'Release one' })
     ).toBeInTheDocument()
     expect(
-      within(goalSelect).queryByRole('option', { name: 'Widget parity' })
+      screen.queryByRole('option', { name: 'Widget parity' })
     ).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
 
-    fireEvent.change(screen.getByLabelText('Project'), {
-      target: { value: otherProject.id },
-    })
+    await pickRecord('Project', otherProject.name)
+    await user.click(goalTrigger)
 
     expect(
-      within(goalSelect).getByRole('option', { name: 'Widget parity' })
+      await screen.findByRole('option', { name: 'Widget parity' })
     ).toBeInTheDocument()
     expect(
-      within(goalSelect).queryByRole('option', { name: 'Release one' })
+      screen.queryByRole('option', { name: 'Release one' })
     ).not.toBeInTheDocument()
   })
 
@@ -171,12 +169,8 @@ describe('TaskListForm', () => {
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: '  Backend groundwork  ' },
     })
-    fireEvent.change(screen.getByLabelText('Goal'), {
-      target: { value: 'ms_1' },
-    })
-    fireEvent.change(screen.getByLabelText('Owner'), {
-      target: { value: 'usr_ana' },
-    })
+    await pickRecord('Goal', 'Release one')
+    await pickRecord('Owner', 'Ana Brown')
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
 
     await waitFor(() =>
@@ -206,7 +200,7 @@ describe('TaskListForm', () => {
     )
 
     expect(screen.getByLabelText('Name')).toHaveValue('Backend groundwork')
-    expect(screen.getByLabelText('Owner')).toHaveValue('usr_ana')
+    expect(screen.getByLabelText('Owner')).toHaveTextContent('Ana Brown')
     expect(screen.queryByLabelText('Project')).not.toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('Name'), {

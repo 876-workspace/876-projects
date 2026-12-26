@@ -16,6 +16,7 @@ import { FormRow } from '@/design-system/forms/form-row'
 import { Input } from '@/design-system/forms/input'
 import { Textarea } from '@/design-system/forms/textarea'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 export type EditTemplateTarget = {
   id: string
@@ -28,6 +29,7 @@ export function EditTemplateForm({
 }: {
   template: EditTemplateTarget
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [name, setName] = useState(template.name)
   const [description, setDescription] = useState(template.description ?? '')
@@ -56,16 +58,19 @@ export function EditTemplateForm({
       return
     }
 
+    unsaved.markClean()
     router.push(`/settings/templates/${encodeURIComponent(result.data.id)}`)
     router.refresh()
   }
 
   return (
     <form
+      {...unsaved.formProps}
       onSubmit={onSubmit}
       className="flex max-w-3xl flex-col gap-5"
       aria-label="Edit template"
     >
+      {unsaved.prompt}
       {error ? (
         <Callout
           tone="negative"
@@ -105,13 +110,13 @@ export function EditTemplateForm({
             <Button
               type="button"
               variant="secondary"
-              onClick={() => router.back()}
+              onClick={() => unsaved.requestLeave(() => router.back())}
               disabled={pending}
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={!name.trim() || pending}>
-              {pending ? 'Saving…' : 'Save'}
+            <Button type="submit" loading={pending} disabled={!name.trim()}>
+              Save
             </Button>
           </div>
         </CardContent>

@@ -2,6 +2,8 @@ import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireModules } from '../../http/module-access.js'
+import { viewOr } from '../list-views/resource-list.js'
+import { labelList } from './label-view.js'
 import * as controller from './labels.controller.js'
 
 export function createLabelsRouter(): Router {
@@ -10,7 +12,17 @@ export function createLabelsRouter(): Router {
   router.get(
     '/',
     [requireInternalKey, requireModules('issues')],
-    controller.list
+    viewOr(labelList.list, controller.list)
+  )
+  router.get(
+    '/counts',
+    [requireInternalKey, requireModules('issues')],
+    labelList.counts
+  )
+  router.get(
+    '/view-fields',
+    [requireInternalKey, requireModules('issues')],
+    labelList.viewFields
   )
   router.post(
     '/',

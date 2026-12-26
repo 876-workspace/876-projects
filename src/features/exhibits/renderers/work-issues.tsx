@@ -6,6 +6,7 @@ import { toneForStateCategory } from '@/features/projects/status-tones'
 import { WorkItemRow } from '@/components/patterns/work-item-row'
 import { createReferenceResolver } from '@/lib/client/references'
 import type { ResolvedReference } from '@/features/richdoc/references'
+import { Spinner } from '@/components/ui/components/spinner'
 
 type IssueState =
   | { state: 'loading' }
@@ -83,7 +84,9 @@ export default function WorkIssuesExhibit({ data }: { data: unknown }) {
                     </span>
                   }
                   metadata={
-                    <span className="text-caption text-fg-muted">Loading...</span>
+                    <span className="text-caption text-fg-muted">
+                      <Spinner />
+                    </span>
                   }
                 />
               </li>

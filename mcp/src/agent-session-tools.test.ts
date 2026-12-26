@@ -632,11 +632,12 @@ describe('agent sessions', () => {
         stage: 'wrong',
       })
       const message = textOf(invalid)
-      // The first failure per operation carries its input schema on later lines.
       expect(message.split('\n')[0]).toContain(
         'stage: accepted values: planning, implementing, verifying, reviewing, blocked, waiting'
       )
-      expect(message).toContain('Input schema:')
+      expect(message).toContain(
+        'Shape: projects_describe {"resource":"session","action":"update"}'
+      )
       const missing = await callOperation(s.registry, 'session.end', {
         outcome: 'completed',
         summary: 'Done',

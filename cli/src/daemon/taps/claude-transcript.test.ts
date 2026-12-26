@@ -116,7 +116,7 @@ describe('claude-transcript parser', () => {
       turnId: 't1',
       attrs: {
         model: 'claude-fable-5-2',
-        tokensIn: 150,
+        tokensIn: 450,
         tokensOut: 20,
         tokensCached: 100,
       },

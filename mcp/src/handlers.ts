@@ -8,12 +8,14 @@ import {
 import {
   buildWorkHandoffPrompt,
   createWorkHandoffSchema,
+  identifyOutsidePullRequestSchema,
   isLoopbackApiUrl,
   LOOPBACK_HANDOFF_MESSAGE,
   recordExternalExecutionSchema,
   replaceWorkHandoffKeySchema,
   WORK_HANDOFF_LIST_MAX,
   workHandoffSchema,
+  outsidePullRequestSchema,
   type IssuedWorkHandoff,
   type WorkHandoff,
 } from '@876/projects/contracts'
@@ -39,7 +41,10 @@ import type {
   UpdateProjectInput,
   Decision,
 } from '@876/projects/contracts'
+import type { WorkKind } from '@876/projects/contracts'
 import { docsRequirementLine } from './docs-requirement-line.js'
+import { refusal } from './gateway/corrections.js'
+import { unknownIssueType, workKindAdvice } from './gateway/messages.js'
 import {
   lintComment,
   lintIssue,
@@ -128,7 +133,7 @@ import {
   formatDecisionHistory,
   formatDecisionImpact,
   formatRun,
-  formatRunList,
+  formatRunListItems,
   formatRunStep,
   formatRunStepList,
   formatIssueDeliveryProjection,
@@ -1197,6 +1202,46 @@ export function resetUngroupedIssueCounter(): void {
   ungroupedIssuesCreated = 0
 }
 
+const UNKNOWN_TYPE_CODE = 'projects/work-item-type-not-found'
+
+/** Words sent as an Issue type that are a kind of work on a task. */
+const TYPE_WORK_KINDS: Readonly<Record<string, WorkKind>> = {
+  documentation: 'documentation',
+  testing: 'testing',
+  refactor: 'refactor',
+  research: 'investigation',
+}
+
+/**
+ * The error of an Issue write. For a type that does not exist, it lists the
+ * types of the workspace; the API says only that the type was not found.
+ */
+async function issueWriteError(
+  client: ProjectsOperatorClient,
+  config: Config,
+  action: 'create' | 'update',
+  typeKey: string | undefined,
+  error: Extract<Parameters<typeof toolError>[0], object>
+): Promise<ToolResult> {
+  if (error.code !== UNKNOWN_TYPE_CODE || typeKey === undefined)
+    return toolError(error)
+  const list = await client.workItemTypes.list(config.organizationId)
+  if (list.error !== null) return toolError(error)
+  const types = list.data.data
+    .filter((type) => type.archivedAt === null)
+    .map((type) => type.key)
+  // The missing type is another one, such as the parent's.
+  if (types.includes(typeKey)) return toolError(error)
+  const workKind = TYPE_WORK_KINDS[typeKey.toLowerCase()]
+  return refusal(error.code, {
+    lines: () => [
+      unknownIssueType(typeKey, types),
+      ...(workKind ? [workKindAdvice(workKind)] : []),
+    ],
+    shape: { resource: 'issue', action },
+  })
+}
+
 export async function handleIssueCreate(
   client: ProjectsOperatorClient,
   config: Config,
@@ -1275,7 +1320,14 @@ export async function handleIssueCreate(
     input.parentIssueId = parent.data.id
   }
   const result = await client.issues.create(config.organizationId, input)
-  if (result.error !== null) return toolError(result.error)
+  if (result.error !== null)
+    return issueWriteError(
+      client,
+      config,
+      'create',
+      input.typeKey,
+      result.error
+    )
 
   const lints = lintIssue({
     title: result.data.title,
@@ -1406,6 +1458,14 @@ export async function handleIssueUpdate(
     input
   )
   if (result.error !== null) {
+    if (result.error.code === UNKNOWN_TYPE_CODE)
+      return issueWriteError(
+        client,
+        config,
+        'update',
+        input.typeKey,
+        result.error
+      )
     if (result.error.param === 'status' && result.error.description)
       return toolError({
         ...result.error,
@@ -1985,8 +2045,6 @@ export async function handleGoalsList(
     ...(after ? { after } : {}),
   }
   const projectId = parsed.data.projectId ?? config.principal?.grant.projectId
-  if (q && !projectId)
-    return toolError('projects/invalid-request', 'Goal search needs a Project.')
   const result = await client.goals.listAll(config.organizationId, {
     ...filters,
     ...(projectId ? { projectId } : {}),
@@ -2104,8 +2162,7 @@ export async function handleGoalGet(
   ].join('\n')
 
   return toolSuccess(text, {
-    goal: result.data,
-    memberIssues: members.data.issues,
+    goal: { ...result.data, issues: members.data.issues },
     memberIssueTotalCount: members.data.totalCount,
     hasMore: members.data.hasMore,
     nextStartingAfter: members.data.next,
@@ -2992,27 +3049,17 @@ export async function handleRunsList(
 ): Promise<ToolResult> {
   const parsed = runsListSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
-  const result = await client.delivery.runs.list(
+  const result = await client.delivery.runs.listAll(
     config.organizationId,
-    parsed.data.ref
+    parsed.data
   )
   if (result.error !== null) return toolError(result.error)
-  const all = result.data.data
-  const offset = parsed.data.startingAfter
-    ? all.findIndex((run) => run.id === parsed.data.startingAfter) + 1
-    : 0
-  if (parsed.data.startingAfter && offset === 0)
-    return toolError(
-      'projects/invalid-request',
-      'startingAfter: run not found in this result'
-    )
-  const runs = all.slice(offset, offset + (parsed.data.limit ?? 25))
-  const hasMore = offset + runs.length < all.length || result.data.has_more
-  return toolSuccess(formatRunList({ ...result.data, data: runs }), {
+  const { data: runs, has_more: hasMore } = result.data
+  return toolSuccess(formatRunListItems(runs), {
     runs,
     totalCount: result.data.total_count,
     hasMore,
-    nextStartingAfter: hasMore ? (runs.at(-1)?.id ?? null) : null,
+    nextStartingAfter: result.data.next_cursor ?? null,
   })
 }
 
@@ -4258,6 +4305,10 @@ export const workHandoffUpdateSchema = z
     }
   )
 export const workHandoffOutputSchema = z.object({ handoff: workHandoffSchema })
+export const workHandoffIdentifySchema = identifyOutsidePullRequestSchema
+export const workHandoffIdentifyOutputSchema = z.object({
+  pullRequest: outsidePullRequestSchema,
+})
 export const workHandoffListOutputSchema = z.object({
   handoffs: z.array(workHandoffSchema),
   hasMore: z.boolean(),
@@ -4396,6 +4447,29 @@ export async function handleWorkHandoffUpdate(
       : await handoffs.revokeKey(config.organizationId, handoffId)
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(formatWorkHandoff(result.data), { handoff: result.data })
+}
+
+export async function handleWorkHandoffIdentify(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workHandoffIdentifySchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const authz = requireWriteCapability(config, 'execution.create')
+  if (authz) return authz
+  const result = await client.delivery.workHandoffs.identifyOutside(
+    config.organizationId,
+    parsed.data
+  )
+  if (result.error !== null) return toolError(result.error)
+  const { number, title, agentName, model, issueKeys } = result.data
+  return toolSuccess(
+    [`#${number} ${title}`, [agentName, model].filter(Boolean).join(', ')]
+      .concat(issueKeys)
+      .join('  '),
+    { pullRequest: result.data }
+  )
 }
 
 export async function handleExecutionContext(

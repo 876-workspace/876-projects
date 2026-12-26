@@ -2265,6 +2265,67 @@ if (process.env.TEST_QUOTA === '1') {
       expect(launch.mock.calls[0]?.[0].env).not.toHaveProperty('IS_SANDBOX')
     })
 
+    it('gives a Claude worker request telemetry of its own and revokes it at the end', async () => {
+      const launched: { env: Record<string, string>; command: string[] }[] = []
+      const engine = {
+        usageTrackingEnabled: async () => true,
+        launch: async (params: (typeof launched)[number]) => {
+          launched.push(params)
+          return { accepted: true, state: 'running' as const, warnings: [] }
+        },
+      } as unknown as Engine
+      await writeInstalls(home, {
+        profiles: { claude_otlp: { harness: 'claude', model: 'sonnet' } },
+      })
+      const fake = fakeApi([
+        {
+          ...initial,
+          rawModelIdentifier: 'sonnet',
+          requestedAccount: 'claude_otlp',
+        },
+      ])
+      const registered = vi.fn(async (_input: unknown) => ok({ id: 'obs_1' }))
+      const revoked = vi.fn(async (_id: string) => ok(true))
+      Object.assign(fake.api.launch, {
+        registerObserver: registered,
+        revokeObserverCredential: revoked,
+        mintObserverCredential: async () =>
+          ok({
+            id: 'cred_1',
+            token: 'otlp-secret',
+            expiresAt: 1,
+            acceptsLogs: true,
+          }),
+      })
+      const logs: string[] = []
+      const result = await startDelegation({
+        api: fake.api,
+        engine,
+        homeDir: home,
+        env,
+        usage: hermeticUsage(fake),
+        probes: { ...PROBES, listModels: async () => ['sonnet'] },
+        executionId: 'exec_initial',
+        cwd: work,
+        log: (message) => logs.push(message),
+      })
+      const { env: workerEnv, command } = launched[0]!
+      expect(workerEnv.OTEL_EXPORTER_OTLP_LOGS_HEADERS).toContain('otlp-secret')
+      const sessionId = command[command.indexOf('--session-id') + 1]
+      expect(registered).toHaveBeenCalledWith(
+        expect.objectContaining({
+          executionId: 'exec_initial',
+          externalSessionId: sessionId,
+        })
+      )
+      expect(JSON.stringify([result, logs, command])).not.toContain(
+        'otlp-secret'
+      )
+      expect(revoked).not.toHaveBeenCalled()
+      await settleDelegation(engine, fake.api, 'exec_initial')
+      expect(revoked).toHaveBeenCalledWith('cred_1')
+    })
+
     it('caches project liveCapture policy for 60s and falls back to tool-metadata when unreadable', async () => {
       let currentTime = 1_700_000_000
       let policyValue: 'off' | 'tool-metadata' | 'lifecycle' = 'lifecycle'

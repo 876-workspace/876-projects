@@ -2,7 +2,7 @@ import type { ServicePrincipal } from '../shared/core/service-auth/claims.js'
 import type { ServiceCredential } from '../shared/core/service-auth/client.js'
 import type { TeamFlag } from '../teams/contracts.js'
 import type { ClientError, Result } from '../types.js'
-import type { AccountOperations } from '../host-contracts/account.js'
+import type { AccountProviderOperations } from '../host-contracts/account.js'
 import type {
   BillingCapabilities,
   BillingOperations,
@@ -167,7 +167,7 @@ export interface IdentityProvider {
   createHostAccountClient(
     accessToken?: string,
     requestId?: string
-  ): AccountOperations
+  ): AccountProviderOperations
   /** Scoped service-credential verification for Projects routes. */
   readonly serviceAuthenticator: ProviderServiceAuthenticator
   serviceCredential(): ServiceCredential
@@ -240,9 +240,10 @@ export interface ProjectInvoiceDraftEntries {
 
 export interface WorkProvider<TError extends ProviderError = ProviderError> {
   workClient(): WorkOperations
-  resolveProjectsCalendarId(
+  /** The calendar a person's new events go on: their primary one. */
+  ensurePrimaryCalendarId(
     organizationId: string,
-    createdBy: string
+    userId: string
   ): Promise<string | TError>
   workErrorToProjects(error: ClientError | null | undefined): TError
   projectsIssueWorkContext(issueId: string): {

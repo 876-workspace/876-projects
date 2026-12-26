@@ -1,17 +1,13 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import type { CostBasis } from '@876/projects/contracts'
-import { ChevronRight, Clock, Hash, Sparkles, Users } from '@/components/ui/icons'
+import { ChevronRight, Clock, Hash, Users } from '@/components/ui/icons'
 import { PageHeader, PageTitle } from '@/design-system/layout/page'
 import { PageChrome } from '@/design-system/adaptive/shell/page-chrome'
 import { Badge } from '@/design-system/primitives/badge'
 import { cn } from '@/lib/utils'
 import {
-  costBasisLabel,
-  formatCompactNumber,
   formatTimelineDuration,
   formatTimestampUtc,
-  formatUsd,
   statusBadgeTone,
 } from './timeline-model.js'
 
@@ -36,11 +32,54 @@ export type TimelineHeaderProps = {
   startedAt: number | null
   durationSeconds?: number | null
   agentCount?: number | null
-  totalTokens?: number | null
-  totalCostUsd?: number | null
-  costCurrency?: string
-  costBasis?: CostBasis
   className?: string
+}
+
+type TimelineFacts = Pick<
+  TimelineHeaderProps,
+  'recordId' | 'trigger' | 'startedAt' | 'durationSeconds' | 'agentCount'
+>
+
+/** A record's ID, trigger, start, agents and spend, one element for each. */
+export function timelineFacts({
+  recordId,
+  trigger,
+  startedAt,
+  durationSeconds = null,
+  agentCount = null,
+}: TimelineFacts): ReactNode[] {
+  return [
+    <span key="id" className="inline-flex items-center gap-1 font-mono text-xs">
+      <Hash aria-hidden="true" className="text-fg-faint size-3.5" />
+      <span>{recordId}</span>
+    </span>,
+    trigger ? (
+      <span key="trigger" className="inline-flex min-w-0 items-center gap-1.5">
+        {trigger}
+      </span>
+    ) : null,
+    startedAt !== null ? (
+      <span key="started" className="inline-flex items-center gap-1.5">
+        <Clock aria-hidden="true" className="text-fg-faint size-3.5" />
+        <time dateTime={new Date(startedAt * 1000).toISOString()}>
+          {formatTimestampUtc(startedAt)}
+        </time>
+        {durationSeconds !== null ? (
+          <span className="text-fg-faint">
+            ({formatTimelineDuration(durationSeconds)})
+          </span>
+        ) : null}
+      </span>
+    ) : null,
+    agentCount !== null && agentCount > 0 ? (
+      <span key="agents" className="inline-flex items-center gap-1.5">
+        <Users aria-hidden="true" className="text-fg-faint size-3.5" />
+        <span>
+          {agentCount} {agentCount === 1 ? 'agent' : 'agents'}
+        </span>
+      </span>
+    ) : null,
+  ]
 }
 
 /**
@@ -59,19 +98,9 @@ export function TimelineHeader({
   startedAt,
   durationSeconds = null,
   agentCount = null,
-  totalTokens = null,
-  totalCostUsd = null,
-  costCurrency = 'USD',
-  costBasis = 'unknown',
   className,
 }: TimelineHeaderProps) {
   const formattedStatus = status.replaceAll('-', ' ').replaceAll('_', ' ')
-  const formattedCost =
-    costBasis === 'unknown' ? null : formatUsd(totalCostUsd, costCurrency)
-  const costSuffix =
-    costBasis === 'api-equivalent' || costBasis === 'mixed'
-      ? ` ${costBasisLabel(costBasis)}`
-      : ''
 
   return (
     <div className={cn('flex min-w-0 flex-col gap-3', className)}>
@@ -123,57 +152,13 @@ export function TimelineHeader({
           data-slot="timeline-meta-line"
           className="text-small text-fg-muted flex flex-wrap items-center gap-x-4 gap-y-1.5 tabular-nums"
         >
-          <span className="inline-flex items-center gap-1 font-mono text-xs">
-            <Hash aria-hidden="true" className="text-fg-faint size-3.5" />
-            <span>{recordId}</span>
-          </span>
-
-          {trigger ? (
-            <span className="inline-flex min-w-0 items-center gap-1.5">
-              {trigger}
-            </span>
-          ) : null}
-
-          {startedAt !== null ? (
-            <span className="inline-flex items-center gap-1.5">
-              <Clock aria-hidden="true" className="text-fg-faint size-3.5" />
-              <time dateTime={new Date(startedAt * 1000).toISOString()}>
-                {formatTimestampUtc(startedAt)}
-              </time>
-              {durationSeconds !== null ? (
-                <span className="text-fg-faint">
-                  ({formatTimelineDuration(durationSeconds)})
-                </span>
-              ) : null}
-            </span>
-          ) : null}
-
-          {agentCount !== null && agentCount > 0 ? (
-            <span className="inline-flex items-center gap-1.5">
-              <Users aria-hidden="true" className="text-fg-faint size-3.5" />
-              <span>
-                {agentCount} {agentCount === 1 ? 'agent' : 'agents'}
-              </span>
-            </span>
-          ) : null}
-
-          {totalTokens !== null ? (
-            <span className="inline-flex items-center gap-1.5">
-              <Sparkles aria-hidden="true" className="text-fg-faint size-3.5" />
-              <span>{formatCompactNumber(totalTokens)} tokens</span>
-              {formattedCost ? (
-                <span>
-                  · {formattedCost}
-                  {costSuffix}
-                </span>
-              ) : null}
-            </span>
-          ) : formattedCost ? (
-            <span>
-              {formattedCost}
-              {costSuffix}
-            </span>
-          ) : null}
+          {timelineFacts({
+            recordId,
+            trigger,
+            startedAt,
+            durationSeconds,
+            agentCount,
+          })}
         </div>
       </PageHeader>
     </div>

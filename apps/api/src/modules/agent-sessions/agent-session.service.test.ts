@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   attempts: vi.fn(async () => new Map()),
   telemetryLost: vi.fn(() => new Set<string>()),
   runtimeInputs: vi.fn(() => new Map()),
+  ownershipFacts: vi.fn(),
 }))
 vi.mock('../delivery/index.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../delivery/index.js')>()
@@ -49,6 +50,21 @@ vi.mock('../delivery/index.js', async (importOriginal) => {
     isTerminalExecutionStatus: actual.isTerminalExecutionStatus,
     reconcileExpiredDelegateCommands: vi.fn(async () => []),
     expirePendingAccessRequests: actual.expirePendingAccessRequests,
+    hasRecentActivity: actual.hasRecentActivity,
+    takeOverExecutions: actual.takeOverExecutions,
+    // The Run lock itself runs against Postgres in the integration suite.
+    withRunTransaction: async (
+      tenantId: string,
+      runId: string,
+      operation: (tx: unknown, run: unknown) => unknown,
+      transaction: unknown
+    ) =>
+      operation(transaction, {
+        id: runId,
+        tenantId,
+        projectId: 'project',
+        issueId: 'issue',
+      }),
   }
 })
 vi.mock('../plans/index.js', () => ({
@@ -96,6 +112,7 @@ vi.mock('./agent-session.repository.js', () => ({
   replaceTaskWorkers: mocks.replaceWorkers,
   diagnoseInvalidTaskWorkers: mocks.diagnoseInvalidWorkers,
   projectOfSession: mocks.projectOfSession,
+  listOwnershipFacts: mocks.ownershipFacts,
 }))
 // The queries themselves run against Postgres in session-tree.integration.test.ts.
 vi.mock('./agent-session.tree-repository.js', () => {
@@ -305,7 +322,8 @@ const tx = {
   workItemType: { findFirst: vi.fn() },
   run: { update: vi.fn(), updateMany: vi.fn() },
   issueClaim: { updateMany: vi.fn() },
-  execution: { update: vi.fn(), updateMany: vi.fn() },
+  execution: { update: vi.fn(), updateMany: vi.fn(), findMany: vi.fn() },
+  deliveryEvent: { create: vi.fn() },
   machine: { findMany: vi.fn(), findUnique: vi.fn() },
   executionRuntimeBinding: {
     findFirst: vi.fn(),
@@ -458,6 +476,40 @@ beforeEach(() => {
     for (const row of open) Object.assign(row, data)
     return { count: open.length }
   })
+  // Enough of a Prisma filter for the takeover's two reads. Some cases delete it.
+  tx.execution.findMany = vi.fn(({ where }) =>
+    rows.filter((candidate) =>
+      Object.entries(where as Record<string, unknown>).every(
+        ([key, wanted]) => {
+          const value = (candidate as unknown as Record<string, unknown>)[key]
+          if (wanted === null) return (value ?? null) === null
+          if (typeof wanted !== 'object') return value === wanted
+          const filter = wanted as {
+            in?: unknown[]
+            notIn?: unknown[]
+            not?: unknown
+          }
+          if (filter.in) return filter.in.includes(value)
+          if (filter.notIn) return !filter.notIn.includes(value)
+          return value !== filter.not
+        }
+      )
+    )
+  )
+  mocks.ownershipFacts.mockImplementation((_tenant, ids: string[]) =>
+    rows
+      .filter((candidate) => ids.includes(candidate.id))
+      .map((candidate) => {
+        const { ownerUserId } = candidate as unknown as {
+          ownerUserId?: string
+        }
+        return {
+          id: candidate.id,
+          runtimeBinding: null,
+          issueClaims: ownerUserId ? [{ ownerUserId }] : [],
+        }
+      })
+  )
   tx.runTask.update.mockImplementation(({ where, data }) => {
     const task = rows
       .flatMap((row) => row.assignedTasks)
@@ -3888,5 +3940,178 @@ describe('withHarnessFromNativeRef', () => {
     expect(service.withHarnessFromNativeRef(named)).toBe(named)
     const bare = { title: 'Work' }
     expect(service.withHarnessFromNativeRef(bare)).toBe(bare)
+  })
+})
+
+describe('an orchestrator arriving on an Issue Run', () => {
+  const earlier = (extra: Record<string, unknown> = {}) =>
+    row('earlier', {
+      role: 'orchestrator',
+      ownerUserId: 'user-1',
+      briefId: null,
+      lastServerActivityAt: timestamp - 91n,
+      startedAt: timestamp - 600n,
+      createdAt: timestamp - 600n,
+      // Its process still beats, which is not activity of its own.
+      runtimeBinding: {
+        provider: 'local',
+        authority: 'observed',
+        runtimeStatus: 'running',
+        heartbeatAt: timestamp,
+      },
+      ...extra,
+    })
+  const worker = (id: string, extra: Record<string, unknown> = {}) =>
+    row(id, {
+      parentExecutionId: 'earlier',
+      delegationDepth: 1,
+      briefId: 'brief',
+      ...extra,
+    })
+  const arrive = (extra: Record<string, unknown> = {}) =>
+    service.start(
+      'org',
+      {
+        title: 'Take the Run',
+        issueKey: 'PRJ-1',
+        nativeRef: 'claude-code:new',
+        identity: { role: 'orchestrator', source: 'reported' },
+        ...extra,
+      },
+      'user-1'
+    )
+  const find = (id: string) => rows.find((item) => item.id === id)!
+
+  it('ends an idle one of the same person and moves its open workers under itself', async () => {
+    rows.push(
+      earlier(),
+      worker('working'),
+      worker('done', { status: 'completed', finishedAt: timestamp - 10n })
+    )
+
+    const result = await arrive()
+
+    expect(result.error).toBeNull()
+    const successor = result.data!.session.id
+    expect(find('earlier')).toMatchObject({
+      status: 'interrupted',
+      finishedAt: timestamp,
+      terminationReason: `Taken over by Execution ${successor}; previous outcome was not recorded.`,
+    })
+    expect(find('working')).toMatchObject({
+      parentExecutionId: successor,
+      delegationDepth: 1,
+      briefId: 'brief',
+      status: 'running',
+      finishedAt: null,
+    })
+    expect(tx.issueClaim.updateMany).toHaveBeenCalledWith({
+      where: { tenantId: 'tenant', executionId: 'working', releasedAt: null },
+      data: { parentExecutionId: successor },
+    })
+    expect(find('done').parentExecutionId).toBe('earlier')
+    expect(tx.deliveryEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        eventType: 'execution.interrupted',
+        subjectId: 'earlier',
+      }),
+    })
+    expect(result.data!.session.warnings).toEqual([
+      {
+        code: 'sessions-taken-over',
+        message:
+          'Took over 1 idle session on this Run and moved 1 open worker under this session.',
+        required: false,
+      },
+    ])
+  })
+
+  it.each([
+    ['heard from within 90 seconds', { lastServerActivityAt: timestamp - 90n }],
+    ['another person', { ownerUserId: 'user-2' }],
+    ['a person nothing records', { ownerUserId: undefined }],
+    ['on another Run', { runId: 'run-2' }],
+    ['a Brief attempt', { briefId: 'brief' }],
+  ])('leaves an earlier session alone: %s', async (_why, extra) => {
+    rows.push(earlier(extra), worker('working'))
+
+    const result = await arrive()
+
+    expect(result.error).toBeNull()
+    expect(find('earlier')).toMatchObject({
+      status: 'running',
+      finishedAt: null,
+    })
+    expect(find('working').parentExecutionId).toBe('earlier')
+    expect(result.data!.session.warnings).toBeUndefined()
+  })
+
+  it('takes nothing over on the standing no-Issue Run', async () => {
+    tx.issue.findFirst.mockResolvedValue({ id: 'issue' })
+    rows.push(earlier())
+
+    await arrive()
+
+    expect(find('earlier').status).toBe('running')
+  })
+
+  it('changes nothing else when it starts again on its own Run', async () => {
+    mocks.findOpenRunByIssue.mockResolvedValue({
+      id: 'run',
+      status: 'implementing',
+      startedAt: 1n,
+    })
+    rows.push(
+      earlier(),
+      row('again', { role: 'orchestrator', nativeRef: 'claude-code:new' })
+    )
+
+    const result = await arrive()
+
+    expect(result.data!.session.id).toBe('again')
+    expect(find('earlier').status).toBe('running')
+  })
+
+  const hooked = () =>
+    row('hooked', {
+      role: 'orchestrator',
+      nativeRef: 'claude-code:new',
+      runId: 'standing-run',
+      run: {
+        id: 'standing-run',
+        steps: [],
+        projectId: 'project',
+        issueId: 'standing',
+        issue: {
+          id: 'standing',
+          identifier: 'PRJ-0',
+          goalId: null,
+          creatorActorId: 'agent-sessions:standing',
+        },
+      },
+    })
+
+  it('takes over when an open session moves to the Run by starting again', async () => {
+    rows.push(earlier(), hooked())
+
+    const result = await arrive()
+
+    expect(result.data!.session.id).toBe('hooked')
+    expect(find('earlier').status).toBe('interrupted')
+    expect(result.data!.session.warnings?.[0]?.code).toBe('sessions-taken-over')
+  })
+
+  it('takes over when an update moves a session to the Run', async () => {
+    rows.push(earlier(), hooked())
+
+    const result = await service.update(
+      'org',
+      'hooked',
+      { issueKey: 'PRJ-1' },
+      { actorUserId: 'user-1' }
+    )
+
+    expect(result.error).toBeNull()
+    expect(find('earlier').status).toBe('interrupted')
   })
 })

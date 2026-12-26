@@ -1,6 +1,8 @@
 'use client'
 
-import { SrTable } from '@/components/ui/dashboard/charts/sr-table'
+import Link from 'next/link'
+import { Suspense, use } from 'react'
+import type { UsageFigures } from '@876/projects/contracts'
 import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/identity'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { ModelName } from '@/ai/catalog/model-name'
@@ -12,126 +14,109 @@ import {
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/design-system/overlays/tooltip'
+import { Skeleton } from '@/design-system/data/skeleton'
 import { Badge } from '@/design-system/primitives/badge'
+import { TokenBar } from '@/features/usage/token-bar'
+import { UsageFiguresRow } from '@/features/usage/usage-figures'
+import { usageNote } from '@/features/usage/work-usage-model'
 import { cn } from '@/lib/utils'
 import {
-  costBasisLabel,
   formatCacheHitRate,
-  formatCompactNumber,
-  formatUsd,
+  formatCacheSavings,
   statusBadgeTone,
-  type UsageBreakdown,
+  type TimelineLane,
 } from './timeline-model.js'
 
-const API_EQUIVALENT_TOOLTIP =
-  "List price on the developer's API for these tokens. Not your subscription bill."
+/** Figures by execution id; null when they could not be loaded. */
+export type UsageBySession = Record<string, UsageFigures> | null
 
 export type TimelineUsageCardProps = {
-  usage: UsageBreakdown
+  /** The session that is selected in the timeline. */
+  lane: TimelineLane
+  usage: Promise<UsageBySession>
+  latencyMs: number | null
   className?: string
 }
 
-type BarSegment = {
-  key: string
-  label: string
-  tokens: number
-  tone: 'blue' | 'violet' | 'teal' | 'green' | 'amber'
+function CacheLine({ figures }: { figures: UsageFigures }) {
+  const hitRate = formatCacheHitRate(figures.cacheHitRate)
+  const savings = formatCacheSavings(figures.cacheSavings, figures.currency)
+  if (hitRate === null && savings === null) return null
+  return (
+    <p className="text-caption text-fg-muted flex flex-wrap gap-x-3 tabular-nums">
+      {hitRate !== null ? (
+        <span>
+          Cache hit: <span className="text-fg font-medium">{hitRate}</span>
+        </span>
+      ) : null}
+      {savings !== null ? (
+        <span>
+          {savings.isCost ? 'Cache cost' : 'Cache savings'}:{' '}
+          <span className="text-fg font-medium">{savings.amount}</span>
+        </span>
+      ) : null}
+    </p>
+  )
 }
 
-/**
- * Right-column Usage card modelled after f01.png on Console tokens.
- * Shows model attribution, tokens in/out/cached, estimated cost, and a
- * segmented distribution bar. Context-window breakdown is intentionally
- * omitted because no Projects API returns context usage (D03 / Req 4).
- */
-export function TimelineUsageCard({
+function SessionFigures({
+  lane,
   usage,
+}: Pick<TimelineUsageCardProps, 'lane' | 'usage'>) {
+  const bySession = use(usage)
+  if (bySession === null)
+    return (
+      <p className="text-small text-fg-muted">Usage could not be loaded.</p>
+    )
+  const figures = bySession[lane.id]
+  if (!figures && lane.startAt === null)
+    return (
+      <p className="text-small text-fg-muted">This session has not started.</p>
+    )
+  // The page of one session has only its own figures.
+  if (!figures)
+    return (
+      <Link
+        href={`/runs/executions/${encodeURIComponent(lane.id)}`}
+        className="text-small text-fg-muted self-start underline underline-offset-4"
+      >
+        See the usage on this session’s page
+      </Link>
+    )
+  const note = usageNote(figures)
+  return (
+    <>
+      <UsageFiguresRow figures={figures} />
+      <CacheLine figures={figures} />
+      <TokenBar tokens={figures} caption="Tokens of the selected session" />
+      {note ? <p className="text-caption text-fg-muted">{note}</p> : null}
+    </>
+  )
+}
+
+/** The model, the harness and the usage of the session selected in the timeline. */
+export function TimelineUsageCard({
+  lane,
+  usage,
+  latencyMs,
   className,
 }: TimelineUsageCardProps) {
-  const isUnknownCost =
-    usage.costBasis === 'unknown' || usage.costUsd === null
-  const formattedCost = isUnknownCost
-    ? null
-    : formatUsd(usage.costUsd, usage.currency)
-  const formattedCacheHitRate = formatCacheHitRate(usage.cacheHitRate)
-  const formattedCacheSavings =
-    usage.cacheSavings !== null
-      ? formatUsd(usage.cacheSavings, usage.currency)
-      : null
-
-  const segments: BarSegment[] = [
-    ...(usage.plainInputTokens > 0
-      ? [
-          {
-            key: 'input',
-            label: 'Input',
-            tokens: usage.plainInputTokens,
-            tone: 'blue' as const,
-          },
-        ]
-      : []),
-    ...(usage.cachedInputTokens > 0
-      ? [
-          {
-            key: 'cached',
-            label: 'Cached',
-            tokens: usage.cachedInputTokens,
-            tone: 'violet' as const,
-          },
-        ]
-      : []),
-    ...(usage.cacheWriteTokens > 0
-      ? [
-          {
-            key: 'cache-write',
-            label: 'Cache write',
-            tokens: usage.cacheWriteTokens,
-            tone: 'teal' as const,
-          },
-        ]
-      : []),
-    ...(usage.outputTokens > 0
-      ? [
-          {
-            key: 'output',
-            label: 'Output',
-            tokens: usage.outputTokens,
-            tone: 'green' as const,
-          },
-        ]
-      : []),
-    ...(usage.reasoningTokens > 0
-      ? [
-          {
-            key: 'reasoning',
-            label: 'Reasoning',
-            tokens: usage.reasoningTokens,
-            tone: 'amber' as const,
-          },
-        ]
-      : []),
-  ]
-
-  const segmentTotal = segments.reduce((sum, seg) => sum + seg.tokens, 0)
+  const modelKey =
+    lane.execution.canonicalModelKey ?? lane.execution.modelKey ?? null
+  const rawModelIdentifier = lane.execution.rawModelIdentifier ?? null
   const harnessIconKey =
-    usage.harnessIconKey ??
-    (usage.harnessName
-      ? resolvePresenceIdentity({ harness: usage.harnessName }).harnessIconKey
+    lane.harnessIconKey ??
+    (lane.harnessName
+      ? resolvePresenceIdentity({ harness: lane.harnessName }).harnessIconKey
       : null)
   const modelLogoKey = resolveModelLogoKey({
-    model: usage.modelName,
-    iconKey: usage.modelIconKey,
+    model: lane.modelName,
+    iconKey: lane.modelIconKey,
   })
   const detailText = [
-    usage.reasoningEffort ? `${usage.reasoningEffort} reasoning` : null,
-    usage.routeName && usage.routeName !== 'native'
-      ? `via ${usage.routeName}`
+    lane.reasoningEffort ? `${lane.reasoningEffort} reasoning` : null,
+    lane.routeName && lane.routeName !== 'native'
+      ? `via ${lane.routeName}`
       : null,
   ]
     .filter(Boolean)
@@ -142,10 +127,10 @@ export function TimelineUsageCard({
       <CardHeader className="gap-2">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            {!usage.modelKey && !usage.rawModelIdentifier && modelLogoKey ? (
+            {!modelKey && !rawModelIdentifier && modelLogoKey ? (
               <AiBrandIcon
                 iconKey={modelLogoKey}
-                name={usage.modelName}
+                name={lane.modelName}
                 size={16}
               />
             ) : null}
@@ -155,25 +140,25 @@ export function TimelineUsageCard({
                 aria-level={2}
                 className="truncate text-sm font-medium"
               >
-                {usage.modelKey || usage.rawModelIdentifier ? (
+                {modelKey || rawModelIdentifier ? (
                   <ModelName
-                    modelKey={usage.modelKey ?? null}
-                    rawModelIdentifier={usage.rawModelIdentifier ?? null}
-                    name={usage.modelName}
-                    iconKey={usage.modelIconKey ?? null}
+                    modelKey={modelKey}
+                    rawModelIdentifier={rawModelIdentifier}
+                    name={lane.modelName}
+                    iconKey={lane.modelIconKey ?? null}
                     showEffort={false}
                     size={16}
                   />
                 ) : (
-                  usage.modelName
+                  lane.modelName
                 )}
               </CardTitle>
-              {usage.harnessName || detailText ? (
+              {lane.harnessName || detailText ? (
                 <p className="text-caption text-fg-muted flex min-w-0 items-center gap-1.5">
-                  {usage.harnessName ? (
+                  {lane.harnessName ? (
                     <HarnessMark
                       iconKey={harnessIconKey}
-                      name={usage.harnessName}
+                      name={lane.harnessName}
                     />
                   ) : null}
                   {detailText ? (
@@ -185,13 +170,10 @@ export function TimelineUsageCard({
           </div>
 
           <div className="flex shrink-0 flex-col items-end gap-1">
-            <span className="text-caption text-fg-muted">
-              {usage.scopeLabel}
-            </span>
-            {usage.statusLabel ? (
-              <Badge variant="dot" tone={statusBadgeTone(usage.statusLabel)}>
+            {lane.status ? (
+              <Badge variant="dot" tone={statusBadgeTone(lane.status)}>
                 <span className="capitalize">
-                  {usage.statusLabel.replaceAll('-', ' ')}
+                  {lane.status.replaceAll('-', ' ')}
                 </span>
               </Badge>
             ) : null}
@@ -200,198 +182,15 @@ export function TimelineUsageCard({
       </CardHeader>
 
       <CardContent className="flex flex-col gap-4">
-        {usage.hasUsage ? (
-          <>
-            {/* KPI strip: real API values only */}
-            <dl className="grid grid-cols-3 gap-3 tabular-nums">
-              <div className="min-w-0">
-                <dt className="text-caption text-fg-muted">Input</dt>
-                <dd className="text-heading text-fg font-medium">
-                  {formatCompactNumber(usage.inputTokens)}
-                </dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="text-caption text-fg-muted">Output</dt>
-                <dd className="text-heading text-fg font-medium">
-                  {formatCompactNumber(usage.outputTokens)}
-                </dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="text-caption text-fg-muted">
-                  {formattedCost !== null &&
-                  usage.costBasis === 'api-equivalent' ? (
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger
-                          type="button"
-                          className="cursor-help underline decoration-dotted underline-offset-2"
-                        >
-                          {costBasisLabel(usage.costBasis)}
-                        </TooltipTrigger>
-                        <TooltipContent>{API_EQUIVALENT_TOOLTIP}</TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                  ) : formattedCost !== null ? (
-                    costBasisLabel(usage.costBasis)
-                  ) : (
-                    'Cost'
-                  )}
-                </dt>
-                <dd className="text-heading text-fg font-medium">
-                  {formattedCost ?? 'Unknown'}
-                </dd>
-                {usage.unpricedObservations > 0 ? (
-                  <p className="text-caption text-fg-muted">
-                    excludes {usage.unpricedObservations} unpriced
-                  </p>
-                ) : null}
-              </div>
-            </dl>
-
-            {formattedCacheHitRate !== null ||
-            formattedCacheSavings !== null ? (
-              <p className="text-caption text-fg-muted tabular-nums">
-                {formattedCacheHitRate !== null ? (
-                  <>
-                    Cache hit:{' '}
-                    <span className="text-fg font-medium">
-                      {formattedCacheHitRate}
-                    </span>
-                  </>
-                ) : null}
-                {formattedCacheHitRate !== null &&
-                formattedCacheSavings !== null
-                  ? ' · '
-                  : null}
-                {formattedCacheSavings !== null ? (
-                  <>
-                    Cache savings:{' '}
-                    <span className="text-fg font-medium">
-                      {formattedCacheSavings}
-                    </span>
-                  </>
-                ) : null}
-              </p>
-            ) : null}
-
-            {usage.latencyMs !== null ? (
-              <p className="text-caption text-fg-muted tabular-nums">
-                Avg model latency:{' '}
-                <span className="text-fg font-medium">
-                  {usage.latencyMs}ms
-                </span>
-              </p>
-            ) : null}
-
-            {/* Console segmented bar */}
-            {segmentTotal > 0 ? (
-              <div className="flex flex-col gap-2">
-                <div
-                  role="img"
-                  aria-label={`Token breakdown: ${segments
-                    .map(
-                      (seg) =>
-                        `${seg.label} ${formatCompactNumber(seg.tokens)}`
-                    )
-                    .join(', ')}`}
-                  className="bg-track rounded-pill flex h-2.5 gap-0.5 overflow-hidden"
-                >
-                  {segments.map((seg) => {
-                    const share = Math.max(
-                      1,
-                      Math.round((seg.tokens / segmentTotal) * 1000)
-                    )
-                    return (
-                      <div
-                        key={seg.key}
-                        data-segment={seg.key}
-                        data-tone={seg.tone}
-                        className="rounded-pill min-w-0.5 bg-(--tone)"
-                        style={{ flex: `${share} 1 0` }}
-                      />
-                    )
-                  })}
-                </div>
-
-                <div className="text-caption text-fg-muted flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
-                  {segments.map((seg) => (
-                    <span
-                      key={seg.key}
-                      className="inline-flex items-center gap-1.5"
-                    >
-                      <span
-                        aria-hidden="true"
-                        data-tone={seg.tone}
-                        className="size-2 shrink-0 rounded-full bg-(--tone)"
-                      />
-                      <span>
-                        {seg.label}{' '}
-                        <span className="text-fg font-medium">
-                          {formatCompactNumber(seg.tokens)}
-                        </span>
-                      </span>
-                    </span>
-                  ))}
-                </div>
-
-                <SrTable
-                  caption={`${usage.scopeLabel} token breakdown`}
-                  columns={['Category', 'Tokens', 'Share']}
-                  rows={segments.map((seg) => [
-                    seg.label,
-                    String(seg.tokens),
-                    `${Math.round((seg.tokens / segmentTotal) * 100)}%`,
-                  ])}
-                />
-              </div>
-            ) : null}
-
-            {/* Multi-model summary when viewing Run-level usage */}
-            {usage.scope === 'run' && usage.modelGroups.length > 1 ? (
-              <div className="border-divider border-t pt-3">
-                <p className="text-caption text-fg-muted mb-2 font-medium">
-                  By model
-                </p>
-                <ul className="divide-divider flex flex-col divide-y text-xs tabular-nums">
-                  {usage.modelGroups.map((group) => {
-                    const groupTotal = group.inputTokens + group.outputTokens
-                    const groupCost =
-                      group.costBasis === 'unknown' || group.cost === null
-                        ? null
-                        : formatUsd(
-                            group.cost,
-                            group.currency ?? usage.currency
-                          )
-                    return (
-                      <li
-                        key={group.key}
-                        className="flex items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0"
-                      >
-                        <ModelName
-                          modelKey={
-                            group.key === 'unknown' ? null : group.key
-                          }
-                          rawModelIdentifier={group.key}
-                          showEffort={false}
-                          size={14}
-                          className="text-fg min-w-0 font-medium"
-                        />
-                        <span className="text-fg-muted shrink-0">
-                          {formatCompactNumber(groupTotal)}
-                          {groupCost ? ` · ${groupCost}` : ' · Unknown'}
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </div>
-            ) : null}
-          </>
-        ) : (
-          <p className="text-small text-fg-muted">
-            No token usage recorded yet.
+        <Suspense fallback={<Skeleton className="h-24" />}>
+          <SessionFigures lane={lane} usage={usage} />
+        </Suspense>
+        {latencyMs !== null ? (
+          <p className="text-caption text-fg-muted tabular-nums">
+            Avg model latency:{' '}
+            <span className="text-fg font-medium">{latencyMs}ms</span>
           </p>
-        )}
+        ) : null}
       </CardContent>
     </Card>
   )

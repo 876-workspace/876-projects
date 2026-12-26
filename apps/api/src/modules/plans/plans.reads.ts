@@ -31,6 +31,26 @@ export async function resolvePlanById(
   return prisma.plan.findFirst({ where: { tenantId, id: planId } })
 }
 
+/**
+ * Ids of the Plans that a key or id names, in `projectIds` when given. Keys are
+ * unique inside a Project only, so one key can name several Plans.
+ */
+export async function listPlanIdsByRef(
+  tenantId: string,
+  ref: string,
+  projectIds?: readonly string[]
+): Promise<string[]> {
+  const plans = await prisma.plan.findMany({
+    where: {
+      tenantId,
+      OR: [{ id: ref }, { key: ref }],
+      ...(projectIds ? { projectId: { in: [...projectIds] } } : {}),
+    },
+    select: { id: true },
+  })
+  return plans.map((plan) => plan.id)
+}
+
 export async function listPlansByIssue(
   tenantId: string,
   projectId: string,
@@ -281,6 +301,7 @@ export type ListPlansOptions = {
   kind?: string
   goalId?: string
   q?: string
+  folder?: string
 }
 
 export async function listPlans(
@@ -288,11 +309,13 @@ export async function listPlans(
   projectId: string,
   options: ListPlansOptions
 ): Promise<Plan[]> {
-  const { status, kind, goalId, q } = options
+  const { status, kind, goalId, q, folder } = options
   return prisma.plan.findMany({
     where: {
       tenantId,
       projectId,
+      // An imported Plan's source reference names its folder.
+      ...(folder ? { sourceRef: `plan:${folder}` } : {}),
       ...(goalId
         ? {
             links: {
@@ -566,9 +589,17 @@ export async function documentStanding(
 }
 
 /** Id and title for Plans by id, for callers that label linked work. */
-export function listPlanTitles(tenantId: string, ids: string[]) {
+export function listPlanTitles(
+  tenantId: string,
+  ids: string[],
+  projectIds?: readonly string[]
+) {
   return prisma.plan.findMany({
-    where: { tenantId, id: { in: ids } },
+    where: {
+      tenantId,
+      id: { in: ids },
+      ...(projectIds ? { projectId: { in: [...projectIds] } } : {}),
+    },
     select: { id: true, title: true },
   })
 }

@@ -1,4 +1,13 @@
-import { automationDateOffsetSchema, type AutomationDateOffset } from '@876/projects/contracts'
+import {
+  automationDateOffsetSchema,
+  type AutomationDateOffset,
+  type NotificationReason,
+} from '@876/projects/contracts'
+import {
+  NOTIFICATION_REASONS,
+  reasonForKind,
+  snoozeElapsed,
+} from './notification-reasons.js'
 import type { SealedValue } from '../../platform/secure-field.js'
 import type {
   AutomationAction,
@@ -23,6 +32,7 @@ export type AutomationRuleRow = {
   priority?: number
   teamId?: string | null
   developmentConditions?: unknown
+  savedByUserId?: string | null
   createdAt: Timestamp
   updatedAt: Timestamp
 }
@@ -70,6 +80,12 @@ export type NotificationRow = {
   subjectType: string | null
   subjectId: string | null
   readAt: Timestamp | null
+  archivedAt: Timestamp | null
+  snoozedUntil: Timestamp | null
+  reason: string | null
+  actorType: string | null
+  actorId: string | null
+  groupKey: string | null
   createdAt: Timestamp
 }
 
@@ -121,11 +137,23 @@ export type SerializedNotification = {
   userId: string
   kind: string
   category: NotificationCategory
+  reason: NotificationReason
+  actorType: 'user' | 'agent' | 'automation' | null
+  actorId: string | null
+  groupKey: string | null
   title: string
   subjectType: string | null
   subjectId: string | null
   readAt: number | null
+  archivedAt: number | null
+  snoozedUntil: number | null
   createdAt: number
+}
+
+/** One Inbox row: the latest item of a group, and how many items the group holds. */
+export type SerializedNotificationGroup = SerializedNotification & {
+  count: number
+  unreadCount: number
 }
 
 function parseConditions(value: unknown) {
@@ -191,19 +219,33 @@ export function notificationCategory(kind: string): NotificationCategory {
   return kind.startsWith('code.') ? 'code' : 'activity'
 }
 
+const ACTOR_TYPES = ['user', 'agent', 'automation'] as const
+
+/** `now` is unix seconds; a snooze that has run out reads as unread again. */
 export function serializeNotification(
-  row: NotificationRow
+  row: NotificationRow,
+  now: number = Math.floor(Date.now() / 1000)
 ): SerializedNotification {
+  const resurfaced = snoozeElapsed(row, now)
+  const actorType = ACTOR_TYPES.find((type) => type === row.actorType) ?? null
   return {
     object: 'projects.notification',
     id: row.id,
     userId: row.userId,
     kind: row.kind,
     category: notificationCategory(row.kind),
+    reason: (NOTIFICATION_REASONS as readonly string[]).includes(row.reason ?? '')
+      ? (row.reason as NotificationReason)
+      : reasonForKind(row.kind),
+    actorType,
+    actorId: row.actorId,
+    groupKey: row.groupKey,
     title: row.title,
     subjectType: row.subjectType,
     subjectId: row.subjectId,
-    readAt: row.readAt === null ? null : Number(row.readAt),
+    readAt: row.readAt === null || resurfaced ? null : Number(row.readAt),
+    archivedAt: row.archivedAt === null ? null : Number(row.archivedAt),
+    snoozedUntil: row.snoozedUntil === null ? null : Number(row.snoozedUntil),
     createdAt: Number(row.createdAt),
   }
 }

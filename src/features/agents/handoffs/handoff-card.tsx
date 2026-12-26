@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import type { WorkHandoff } from '@876/projects/contracts'
+import type { OutsidePullRequest, WorkHandoff } from '@876/projects/contracts'
 import { resolveAiIdentity } from '@876/projects/shared/ai-branding/identity'
 import { ChevronDown } from '@/components/ui/icons'
 import { Badge } from '@/design-system/primitives/badge'
@@ -23,11 +23,14 @@ export function HandoffCard({
   now,
   canManage,
   onChanged,
+  pullRequests,
 }: {
   handoff: WorkHandoff
   now: number
   canManage: boolean
   onChanged: (handoff: WorkHandoff) => void
+  /** Open pull requests of this handoff's work. */
+  pullRequests?: readonly OutsidePullRequest[]
 }) {
   const [expanded, setExpanded] = useState(false)
   const id = useId()
@@ -116,7 +119,11 @@ export function HandoffCard({
         </div>
         <Collapse open={expanded} id={`${id}-items`}>
           <div className="border-line mt-4 border-t pt-4">
-            <HandoffItems handoff={handoff} now={now} />
+            <HandoffItems
+              handoff={handoff}
+              now={now}
+              pullRequests={pullRequests}
+            />
           </div>
         </Collapse>
       </article>

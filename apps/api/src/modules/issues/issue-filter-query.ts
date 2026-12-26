@@ -1,11 +1,10 @@
 import { EVIDENCE_WHERE } from './issue-dependency-satisfaction.js'
 import { issueLabelTermWhere } from './label-term-where.js'
 import type {
-  IssueFilter,
   IssueFilterCondition,
   IssueFilterOperator,
   IssueFilterValue,
-} from '@876/projects/contracts'
+} from '../list-views/index.js'
 
 /**
  * Mirrors issue-links.service.ts. A blocker or predecessor unblocks when its
@@ -551,7 +550,7 @@ function booleanWhere(
   }
 }
 
-function conditionToWhere(
+export function issueConditionWhere(
   tenantId: string,
   condition: IssueFilterCondition
 ): Where {
@@ -602,22 +601,4 @@ function conditionToWhere(
     default:
       return assertNever(field)
   }
-}
-
-function groupToWhere(tenantId: string, group: IssueFilter['root']): Where {
-  const children = group.children.map((child) =>
-    child.kind === 'group'
-      ? groupToWhere(tenantId, child)
-      : conditionToWhere(tenantId, child)
-  )
-  if (children.length === 0) return {}
-  if (group.op === 'and') return { AND: children }
-  return { OR: children }
-}
-
-export function issueFilterToPrismaWhere(
-  tenantId: string,
-  filter: IssueFilter
-): Where {
-  return groupToWhere(tenantId, filter.root)
 }

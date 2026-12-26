@@ -7,6 +7,7 @@ import {
   formatDateTime,
 } from '@876/projects/shared/core/lib/timestamps'
 
+import { issuesHref } from '@/features/projects/issues/issue-links'
 import { loadNextIssues } from '@/features/projects/load-next-issues'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
@@ -110,7 +111,7 @@ function assignedData(result: MyWorkResult): TileData {
     })),
     seeAllHref:
       data.assigned.totalCount > items.length
-        ? '/issues?view=mine'
+        ? issuesHref('mine')
         : undefined,
   }
 }

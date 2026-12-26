@@ -18,7 +18,7 @@ import {
 } from '@/design-system/data/card'
 import { Skeleton } from '@/design-system/data/skeleton'
 import { Page, PageBack, PageTitle } from '@/design-system/layout/page'
-import { CatalogModelList } from '../../_components/catalog-model-list'
+import { CatalogModelsTable } from '../../_components/catalog-tables'
 
 export const metadata: Metadata = { title: 'Catalogue developer' }
 
@@ -150,11 +150,10 @@ async function DeveloperDetailData({
                 {modelsResult.error.message}
               </Callout>
             ) : (
-              <CatalogModelList
-                items={models}
-                developerLogoKey={developer.logoKey}
+              <CatalogModelsTable
+                rows={models}
                 showDeveloper={false}
-                emptyLabel="No models recorded for this developer."
+                emptyTitle="No models recorded for this developer"
               />
             )}
           </CardContent>

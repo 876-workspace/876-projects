@@ -8,11 +8,13 @@ import { formatDate } from '@/features/projects/format-date'
 import { formatIssuePriority } from '@/features/projects/priority-badges'
 import { labelsClient } from '@/lib/client'
 
+import { RecordSelect } from '@/features/pickers/record-select'
 import { toggleLabelSelection } from '../label-groups.js'
 import { LabelGroupPicker } from './label-group-picker.js'
 
 import { useIssuePropertyMutation } from './issue-property-mutation.js'
 import { NativeSelect } from '@/design-system/forms/native-select'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
 import {
   Popover,
@@ -20,6 +22,7 @@ import {
   PopoverTrigger,
 } from '@/design-system/overlays/popover'
 import { Input } from '@/design-system/forms/input'
+import { Spinner } from '@/components/ui/components/spinner'
 
 const READ_ONLY_TITLE = "You don't have permission to edit issues"
 const PRIORITIES: readonly IssuePriority[] = [
@@ -287,12 +290,20 @@ export function IssueAssigneeControl({
 
   return (
     <span className="flex min-w-0 flex-col items-end gap-1">
-      <NativeSelect
+      <RecordSelect
+        kind="person"
         aria-label="Assignee"
+        placeholder="Not assigned"
+        clearLabel="Not assigned"
         value={selected ?? ''}
         disabled={pending}
-        onChange={(event) => {
-          const next = event.target.value || null
+        options={options.map((option) => ({
+          value: option.id,
+          name: option.name,
+        }))}
+        onValueChange={(value) => {
+          const next = value || null
+          if (next === selected) return
           setSelected(next)
           void mutate(
             { assigneeUserId: next },
@@ -303,20 +314,13 @@ export function IssueAssigneeControl({
           )
         }}
         className="w-40 max-w-full"
-      >
-        <option value="">Not assigned</option>
-        {options.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.name}
-          </option>
-        ))}
-      </NativeSelect>
+      />
       {currentUserId !== assigneeUserId ? (
-        <Button
+        <ActionButton
           variant="ghost"
           size="sm"
           className="text-caption h-auto px-1 py-0.5"
-          disabled={pending}
+          busy={pending}
           onClick={() => {
             setSelected(currentUserId)
             void mutate(
@@ -329,7 +333,7 @@ export function IssueAssigneeControl({
           }}
         >
           Assign to me
-        </Button>
+        </ActionButton>
       ) : null}
     </span>
   )
@@ -416,8 +420,8 @@ export function IssueLabelsControl({
       >
         <p className="text-fg text-small font-medium">Labels</p>
         {loading ? (
-          <p role="status" className="text-fg-muted text-small">
-            Loading labels…
+          <p className="text-fg-muted text-small">
+            <Spinner aria-label="Loading labels" />
           </p>
         ) : loadError ? (
           <div className="flex flex-col items-start gap-2">
@@ -590,17 +594,17 @@ export function IssueDueDateControl({
         className="w-40 max-w-full"
       />
       {draft ? (
-        <Button
+        <ActionButton
           type="button"
           variant="ghost"
           size="icon-sm"
           aria-label="Clear due date"
           title="Clear due date"
-          disabled={pending}
+          busy={pending}
           onClick={() => commitDueDate('')}
         >
           <XMarkIcon aria-hidden="true" />
-        </Button>
+        </ActionButton>
       ) : null}
     </span>
   )
@@ -624,10 +628,13 @@ export function IssueIntroducedInReleaseControl({
   revision,
   introducedInReleaseId,
   releases,
+  projectId,
   canEdit,
 }: ControlProps & {
   introducedInReleaseId: string | null
   releases: readonly IntroducedInReleaseOption[]
+  /** The issue's project, whose releases the search offers. */
+  projectId: string | null
 }) {
   const { mutate, pending } = useIssuePropertyMutation(issueRef, revision)
   const [draft, setDraft] = useState(introducedInReleaseId ?? '')
@@ -649,13 +656,21 @@ export function IssueIntroducedInReleaseControl({
   }
 
   return (
-    <NativeSelect
+    <RecordSelect
+      kind="release"
+      projectId={projectId ?? undefined}
       // TODO(guidance): "Introduced in" control aria-label has no copy in guidance/ui-copy.md.
       aria-label="Introduced in"
+      placeholder="None"
+      clearLabel="None"
       value={draft}
       disabled={pending}
-      onChange={(event) => {
-        const next = event.target.value
+      options={releases.map((release) => ({
+        value: release.id,
+        name: formatIntroducedInReleaseLabel(release),
+      }))}
+      onValueChange={(next) => {
+        if (next === draft) return
         const previous = draft
         setDraft(next)
         void mutate(
@@ -667,13 +682,6 @@ export function IssueIntroducedInReleaseControl({
         )
       }}
       className="w-40 max-w-full"
-    >
-      <option value="">None</option>
-      {releases.map((release) => (
-        <option key={release.id} value={release.id}>
-          {formatIntroducedInReleaseLabel(release)}
-        </option>
-      ))}
-    </NativeSelect>
+    />
   )
 }

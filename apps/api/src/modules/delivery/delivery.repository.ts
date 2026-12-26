@@ -4757,144 +4757,15 @@ export async function restartExecutionRuntime(params: {
 }
 
 export async function upsertExecutionUsage(
-  params: {
-    id: string
-    tenantId: string
-    executionId: string
-    inputTokens: number
-    cachedInputTokens: number
-    outputTokens: number
-    reasoningTokens: number
-    cacheWrites: number
-    cacheReads: number
-    requestCount: number
-    durationMs?: number
-    reportedCost: Prisma.Decimal | null
-    reportedCurrency?: string | null
-    calculatedCost: Prisma.Decimal | null
-    calculatedCurrency: string | null
-    pricingId: string | null
-    metadata: Prisma.InputJsonValue
-    createdAt: bigint
-    updatedAt: bigint
-  },
+  params: Prisma.ExecutionUsageUncheckedCreateInput,
   db: Prisma.TransactionClient | typeof prisma = prisma
 ): Promise<void> {
-  const shared = {
-    inputTokens: params.inputTokens,
-    cachedInputTokens: params.cachedInputTokens,
-    outputTokens: params.outputTokens,
-    reasoningTokens: params.reasoningTokens,
-    cacheWrites: params.cacheWrites,
-    cacheReads: params.cacheReads,
-    requestCount: params.requestCount,
-    durationMs: params.durationMs,
-    reportedCost: params.reportedCost,
-    reportedCurrency: params.reportedCurrency,
-    calculatedCost: params.calculatedCost,
-    calculatedCurrency: params.calculatedCurrency,
-    pricingId: params.pricingId,
-    metadata: params.metadata,
-    updatedAt: params.updatedAt,
-  }
+  const { id, tenantId, executionId, createdAt, ...shared } = params
   await db.executionUsage.upsert({
-    where: {
-      tenantId_executionId: {
-        tenantId: params.tenantId,
-        executionId: params.executionId,
-      },
-    },
-    create: {
-      ...shared,
-      id: params.id,
-      tenantId: params.tenantId,
-      executionId: params.executionId,
-      reportedCurrency: params.reportedCurrency ?? null,
-      durationMs: params.durationMs ?? null,
-      createdAt: params.createdAt,
-    },
+    where: { tenantId_executionId: { tenantId, executionId } },
+    create: { id, tenantId, executionId, createdAt, ...shared },
     update: shared,
   })
-}
-
-export type UsageExecutionScopeFilter = {
-  projectId?: string
-  projectIds?: string[]
-  runId?: string
-  issueId?: string
-  goalId?: string
-}
-
-/**
- * Resolves all execution IDs matching a usage scope filter plus every
- * delegated descendant via `parent_execution_id` (even across runs) in one
- * recursive CTE query.
- */
-export async function findExecutionIdsWithDescendants(
-  tenantId: string,
-  filter: UsageExecutionScopeFilter,
-  db: Prisma.TransactionClient | typeof prisma = prisma
-): Promise<string[]> {
-  if (filter.projectIds !== undefined && filter.projectIds.length === 0) {
-    return []
-  }
-  if (
-    filter.projectId &&
-    filter.projectIds !== undefined &&
-    !filter.projectIds.includes(filter.projectId)
-  ) {
-    return []
-  }
-
-  const conditions: Prisma.Sql[] = [Prisma.sql`e.tenant_id = ${tenantId}`]
-  if (filter.projectId) {
-    conditions.push(Prisma.sql`r.project_id = ${filter.projectId}`)
-  } else if (filter.projectIds !== undefined) {
-    conditions.push(
-      Prisma.sql`r.project_id = ANY(${filter.projectIds}::text[])`
-    )
-  }
-  if (filter.runId) {
-    conditions.push(Prisma.sql`e.run_id = ${filter.runId}`)
-  }
-  if (filter.issueId) {
-    conditions.push(
-      Prisma.sql`(e.assigned_issue_id = ${filter.issueId} OR r.issue_id = ${filter.issueId})`
-    )
-  }
-  if (filter.goalId) {
-    conditions.push(
-      Prisma.sql`(ri.goal_id = ${filter.goalId} OR ai.goal_id = ${filter.goalId})`
-    )
-  }
-
-  const whereClause = Prisma.join(conditions, ' AND ')
-  const rows = await db.$queryRaw<{ id: string }[]>(Prisma.sql`
-    WITH RECURSIVE seed AS (
-      SELECT e.id
-      FROM projects_executions e
-      INNER JOIN projects_runs r
-        ON r.tenant_id = e.tenant_id AND r.id = e.run_id
-      LEFT JOIN projects_issues ri
-        ON ri.tenant_id = r.tenant_id AND ri.id = r.issue_id
-      LEFT JOIN projects_issues ai
-        ON ai.tenant_id = e.tenant_id AND ai.id = e.assigned_issue_id
-      WHERE ${whereClause}
-    ),
-    tree AS (
-      SELECT id, ARRAY[id] AS path
-      FROM seed
-      UNION ALL
-      SELECT child.id, t.path || child.id
-      FROM projects_executions child
-      INNER JOIN tree t
-        ON child.parent_execution_id = t.id
-      WHERE child.tenant_id = ${tenantId}
-        AND NOT (child.id = ANY(t.path))
-    )
-    SELECT DISTINCT id FROM tree
-  `)
-  return rows.map((row) => row.id)
 }
 
 type ExecutionMutationEvent = {
@@ -4905,6 +4776,77 @@ type ExecutionMutationEvent = {
   actorExecutionId?: string | null
   metadata?: Prisma.InputJsonObject | null
   occurredAt: bigint
+}
+
+/** A top-level session heard from within this long keeps its Run. */
+const TAKEOVER_IDLE_SECONDS = 90
+
+/**
+ * Whether a session itself was heard from recently. `lastServerActivityAt`
+ * moves on its own turns and calls; a process heartbeat only moves its runtime
+ * binding, so it does not count.
+ */
+export function hasRecentActivity(
+  execution: {
+    lastServerActivityAt: bigint | null
+    startedAt: bigint | null
+    createdAt: bigint
+  },
+  timestamp: bigint
+): boolean {
+  return (
+    Number(timestamp) -
+      Math.max(
+        Number(execution.lastServerActivityAt ?? 0),
+        Number(execution.startedAt ?? execution.createdAt)
+      ) <=
+    TAKEOVER_IDLE_SECONDS
+  )
+}
+
+/**
+ * Ends the records of earlier top-level sessions that another one took over.
+ * No process is signalled and no worker is touched. The caller holds the Run
+ * lock.
+ */
+export async function takeOverExecutions(
+  tx: Prisma.TransactionClient,
+  run: Pick<RunRow, 'id' | 'tenantId' | 'projectId' | 'issueId'>,
+  successorId: string,
+  predecessorIds: readonly string[],
+  timestamp: bigint
+): Promise<void> {
+  const { tenantId } = run
+  for (const predecessorId of predecessorIds) {
+    await tx.execution.update({
+      where: { id: predecessorId, tenantId },
+      data: {
+        status: 'interrupted',
+        finishedAt: timestamp,
+        updatedAt: timestamp,
+        terminationReason: `Taken over by Execution ${successorId}; previous outcome was not recorded.`,
+      },
+    })
+    await expirePendingAccessRequests(tx, tenantId, [predecessorId], timestamp)
+    const takeoverEvent = deliveryEventData(
+      tenantId,
+      run.projectId,
+      run.issueId,
+      run.id,
+      `devt_takeover_${successorId}_${predecessorId}`,
+      {
+        subjectType: 'execution',
+        subjectId: predecessorId,
+        eventType: 'execution.interrupted',
+        actorType: 'execution',
+        actorExecutionId: successorId,
+        occurredAt: timestamp,
+      }
+    )
+    await tx.deliveryEvent.create({
+      data: { ...takeoverEvent, metadata: Prisma.DbNull },
+    })
+  }
 }
 
 export async function updateExecutionIfStatus(
@@ -4938,57 +4880,23 @@ export async function updateExecutionIfStatus(
           include: { harnessSession: true },
         })
         for (const predecessor of predecessors) {
-          const observedAt = Number(predecessor.lastServerActivityAt ?? 0)
           if (
             !(
               candidate.harnessSessionId !== null &&
               candidate.harnessSessionId === predecessor.harnessSessionId &&
               hasBoundExecutionIdentityChange(predecessor, candidate)
             ) &&
-            Number(params.updatedAt) -
-              Math.max(
-                observedAt,
-                Number(predecessor.startedAt ?? predecessor.createdAt)
-              ) <=
-              90
+            hasRecentActivity(predecessor, params.updatedAt)
           )
             return null
         }
-        for (const predecessor of predecessors) {
-          await tx.execution.update({
-            where: { id: predecessor.id, tenantId },
-            data: {
-              status: 'interrupted',
-              finishedAt: params.updatedAt,
-              updatedAt: params.updatedAt,
-              terminationReason: `Taken over by Execution ${id}; previous outcome was not recorded.`,
-            },
-          })
-          await expirePendingAccessRequests(
-            tx,
-            tenantId,
-            [predecessor.id],
-            params.updatedAt
-          )
-          const takeoverEvent = deliveryEventData(
-            tenantId,
-            run.projectId,
-            run.issueId,
-            run.id,
-            `devt_takeover_${id}_${predecessor.id}`,
-            {
-              subjectType: 'execution',
-              subjectId: predecessor.id,
-              eventType: 'execution.interrupted',
-              actorType: 'execution',
-              actorExecutionId: id,
-              occurredAt: params.updatedAt,
-            }
-          )
-          await tx.deliveryEvent.create({
-            data: { ...takeoverEvent, metadata: Prisma.DbNull },
-          })
-        }
+        await takeOverExecutions(
+          tx,
+          run,
+          id,
+          predecessors.map((predecessor) => predecessor.id),
+          params.updatedAt
+        )
       }
     }
     const finalizerCompletion =

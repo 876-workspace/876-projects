@@ -1,19 +1,15 @@
-import {
-  createIssueFilter,
-  type IssueFilterCondition,
-} from '@876/projects/contracts'
 import { describe, expect, it } from 'vitest'
 
+import type { IssueFilterCondition } from '../../list-views/index.js'
 import {
   blockedIssueWhere,
-  issueFilterToPrismaWhere,
+  issueConditionWhere,
 } from '../issue-filter-query.js'
 import {
   ACCEPTED_EVIDENCE,
   DEPLOYED_EVIDENCE,
   MERGED_EVIDENCE,
 } from '../issue-dependency-satisfaction.js'
-import { buildWhereClause } from '../issues.repository.js'
 
 function condition(
   overrides: Partial<IssueFilterCondition>
@@ -31,10 +27,7 @@ function whereFor(
   child: IssueFilterCondition,
   tenant = 'tnt_1'
 ): Record<string, unknown> {
-  return issueFilterToPrismaWhere(tenant, createIssueFilter([child])) as Record<
-    string,
-    unknown
-  >
+  return { AND: [issueConditionWhere(tenant, child)] }
 }
 
 function firstChild(where: Record<string, unknown>): Record<string, unknown> {
@@ -42,7 +35,7 @@ function firstChild(where: Record<string, unknown>): Record<string, unknown> {
   return and[0]!
 }
 
-describe('issueFilterToPrismaWhere', () => {
+describe('issueConditionWhere', () => {
   it('translates workflow state keys and IDs', () => {
     expect(
       whereFor(condition({ field: 'status', value: 'in-progress' }))
@@ -367,124 +360,5 @@ describe('issueFilterToPrismaWhere', () => {
         },
       ],
     })
-  })
-
-  it('combines nested groups with AND and OR', () => {
-    const filter = createIssueFilter([
-      {
-        kind: 'group',
-        op: 'or',
-        children: [
-          condition({ field: 'priority', value: 'urgent' }),
-          condition({
-            field: 'dueDate',
-            operator: 'before',
-            value: 1700000000,
-          }),
-        ],
-      },
-      condition({ field: 'status', operator: 'isNot', value: 'done' }),
-    ])
-    expect(issueFilterToPrismaWhere('tnt_1', filter)).toEqual({
-      AND: [
-        {
-          OR: [
-            { priority: { equals: 'urgent' } },
-            { dueDate: { lt: BigInt(1700000000) } },
-          ],
-        },
-        { NOT: { status: { in: ['done'] } } },
-      ],
-    })
-  })
-})
-
-describe('buildWhereClause filter composition', () => {
-  const filter = createIssueFilter([
-    condition({ field: 'priority', operator: 'is', value: 'urgent' }),
-  ])
-
-  it('keeps tenant scope and ANDs the AST with flat filters', () => {
-    const where = buildWhereClause('tnt_1', {
-      tenantId: 'ignored',
-      includeDeleted: false,
-      filter,
-      project: 'prj_1',
-      priority: ['high'],
-    } as Parameters<typeof buildWhereClause>[1])
-
-    expect(where).toMatchObject({
-      tenantId: 'tnt_1',
-      archivedAt: null,
-      projectId: 'prj_1',
-      priority: { in: ['high'] },
-    })
-    expect(where.AND).toEqual([{ AND: [{ priority: { equals: 'urgent' } }] }])
-  })
-
-  it('lets an archived AST condition govern archive visibility', () => {
-    const archivedFilter = createIssueFilter([
-      condition({ field: 'archived', operator: 'is', value: true }),
-    ])
-    const where = buildWhereClause('tnt_1', {
-      includeDeleted: false,
-      filter: archivedFilter,
-    } as Parameters<typeof buildWhereClause>[1])
-    expect(where).not.toHaveProperty('archivedAt')
-    expect(where.AND).toEqual([{ AND: [{ archivedAt: { not: null } }] }])
-  })
-
-  it('keeps the default archived scope when archived only appears inside an OR group', () => {
-    const filter = createIssueFilter([
-      {
-        kind: 'group',
-        op: 'or',
-        children: [
-          condition({ field: 'archived', operator: 'is', value: true }),
-          condition({ field: 'priority', operator: 'is', value: 'urgent' }),
-        ],
-      },
-    ])
-    const where = buildWhereClause('tnt_1', {
-      includeDeleted: false,
-      filter,
-    } as Parameters<typeof buildWhereClause>[1])
-    expect(where.archivedAt).toBeNull()
-    expect(where.AND).toEqual([
-      {
-        AND: [
-          {
-            OR: [
-              { archivedAt: { not: null } },
-              { priority: { equals: 'urgent' } },
-            ],
-          },
-        ],
-      },
-    ])
-  })
-
-  it('keeps the default archived scope when the root combines archived with OR', () => {
-    const filter = {
-      v: 1 as const,
-      root: {
-        kind: 'group' as const,
-        op: 'or' as const,
-        children: [
-          condition({ field: 'archived', operator: 'is', value: true }),
-          condition({ field: 'priority', operator: 'is', value: 'urgent' }),
-        ],
-      },
-    }
-    const where = buildWhereClause('tnt_1', {
-      includeDeleted: false,
-      filter,
-    } as Parameters<typeof buildWhereClause>[1])
-    expect(where.archivedAt).toBeNull()
-    expect(where.AND).toEqual([
-      {
-        OR: [{ archivedAt: { not: null } }, { priority: { equals: 'urgent' } }],
-      },
-    ])
   })
 })

@@ -136,13 +136,13 @@ export async function calculateAiExecutions(
   }
 }
 
-const COST_MINOR_SQL = Prisma.sql`COALESCE(ROUND(SUM(COALESCE(u.reported_cost, u.calculated_cost)) * 100), 0)::bigint::text`
-const COST_CURRENCY_SQL = Prisma.sql`COALESCE(u.reported_currency, u.calculated_currency, 'USD')`
+const COST_MINOR_SQL = Prisma.sql`COALESCE(ROUND(SUM(u.api_value) * 100), 0)::bigint::text`
+const COST_CURRENCY_SQL = Prisma.sql`COALESCE(u.api_value_currency, 'USD')`
 
 export function aiCostMetricSql(input: CalcInput) {
   const created = Prisma.raw('e.created_at')
   const usageJoin = Prisma.sql`JOIN projects_execution_usage u ON u.execution_id = e.id AND u.tenant_id = e.tenant_id`
-  const pricedFilter = Prisma.sql`(u.reported_cost IS NOT NULL OR u.calculated_cost IS NOT NULL)`
+  const pricedFilter = Prisma.sql`u.api_value IS NOT NULL`
 
   const withPriced = (extraJoin: Prisma.Sql = Prisma.empty) => {
     if (!input.window) throw new Error('A flow metric needs a window.')
@@ -189,7 +189,7 @@ export function aiCostMetricSql(input: CalcInput) {
           ${COST_MINOR_SQL} AS value
         ${withPriced(spec.join)}
         GROUP BY ${COST_CURRENCY_SQL}, ${spec.key}
-        ORDER BY currency ASC, SUM(COALESCE(u.reported_cost, u.calculated_cost)) DESC, key ASC`
+        ORDER BY currency ASC, SUM(u.api_value) DESC, key ASC`
     },
   }
 }

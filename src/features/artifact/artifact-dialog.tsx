@@ -3,6 +3,9 @@ import {
   type PlanArtifact,
 } from '@876/projects/contracts'
 import { useEffect, useState } from 'react'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
+import { Button } from '@/design-system/primitives/button'
+import { Spinner } from '@/components/ui/components/spinner'
 
 export type ArtifactPick = {
   artifactId: string
@@ -69,6 +72,7 @@ export function ArtifactDialog({
   const [uploadSummary, setUploadSummary] = useState('')
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
+  const unsaved = useUnsavedChanges()
 
   useEffect(() => {
     if (!source) return
@@ -152,6 +156,7 @@ export function ArtifactDialog({
         setChecking(false)
       }
     }
+    unsaved.markClean()
     onApply({
       artifactId: artifactId.trim(),
       version: parsed,
@@ -213,7 +218,14 @@ export function ArtifactDialog({
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Insert artifact">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Insert artifact"
+      onInput={unsaved.formProps.onInput}
+      onChange={unsaved.formProps.onChange}
+    >
+      {unsaved.prompt}
       <h2>Insert artifact</h2>
       {source ? (
         artifacts === null ? (
@@ -225,7 +237,9 @@ export function ArtifactDialog({
               </button>
             </div>
           ) : (
-            <p>Loading…</p>
+            <p>
+              <Spinner />
+            </p>
           )
         ) : artifacts.length === 0 ? (
           <p>No artifacts yet. Upload one first, then insert it here.</p>
@@ -316,13 +330,15 @@ export function ArtifactDialog({
                 />
               </label>
               {uploadError ? <p role="alert">{uploadError}</p> : null}
-              <button
+              <Button
+                variant={null}
+                size={null}
+                loading={uploading}
                 type="button"
                 onClick={() => void upload()}
-                disabled={uploading}
               >
-                {uploading ? 'Uploading…' : 'Upload and select'}
-              </button>
+                Upload and select
+              </Button>
             </div>
           ) : null}
         </div>
@@ -354,10 +370,16 @@ export function ArtifactDialog({
       </label>
       {error ? <p role="alert">{error}</p> : null}
       <div>
-        <button type="button" onClick={() => void apply()} disabled={checking}>
-          {checking ? 'Checking…' : 'Insert'}
-        </button>
-        <button type="button" onClick={onClose}>
+        <Button
+          variant={null}
+          size={null}
+          loading={checking}
+          type="button"
+          onClick={() => void apply()}
+        >
+          Insert
+        </Button>
+        <button type="button" onClick={() => unsaved.requestLeave(onClose)}>
           Cancel
         </button>
       </div>

@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ labels: vi.fn() }))
@@ -24,9 +25,16 @@ describe('NewCapacityData', () => {
   it('offers every member of the directory, in name order', async () => {
     render(await NewCapacityData({ orgId: 'org_1' }))
 
+    const user = userEvent.setup()
+    const member = screen.getByRole('combobox', { name: 'Member' })
+    expect(member).toHaveTextContent('Choose a member')
+    await user.click(member)
+
     expect(
-      screen.getAllByRole('option').map(({ textContent }) => textContent)
-    ).toEqual(['Choose a member', 'Ada', 'Zoe'])
+      (await screen.findAllByRole('option')).map(
+        ({ textContent }) => textContent
+      )
+    ).toEqual(['Ada', 'Zoe'])
   })
 
   it('banners a directory that could not be read', async () => {

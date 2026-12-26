@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { validateSeedCatalog } from './ai-catalog/seed/index.js'
 import {
+  EXTERNAL_WORKER_DEFAULT_MODELS,
+  externalWorkerModel,
   canonicalExternalPullRequest,
   EXTERNAL_WORK_SOURCE_PREFIX,
   readExternalExecutionEvidence,
@@ -55,5 +58,25 @@ describe('outside work evidence', () => {
         reportMarkdown: 'No issue or brief',
       }).success
     ).toBe(false)
+  })
+})
+
+describe('the model of an outside agent', () => {
+  it.each([
+    ['claude-duet', undefined, 'claude-opus-5-6'],
+    ['claude-duet', 'another-model', 'another-model'],
+    ['codex-cloud', undefined, null],
+    ['grok-bot', undefined, null],
+    ['cloud-agent', undefined, ''],
+  ] as const)('%s given %s records %s', (harness, model, recorded) =>
+    expect(externalWorkerModel(harness, model)).toBe(recorded)
+  )
+
+  it('only knows models that the AI catalogue seed has', () => {
+    const known = validateSeedCatalog().harnessModels.map(
+      (binding) => binding.modelKey
+    )
+    for (const model of Object.values(EXTERNAL_WORKER_DEFAULT_MODELS))
+      expect(known).toContain(model)
   })
 })

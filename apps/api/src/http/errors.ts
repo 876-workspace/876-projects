@@ -724,11 +724,6 @@ export const PROJECTS_ERRORS = {
       'This delegation would exceed the project limit: {limit}. Wait for a worker to finish or ask for a higher limit.',
     httpStatus: 409 as HttpStatusCode,
   },
-  'projects/usage-budget-exceeded': {
-    message:
-      'The {scope} usage budget for {period} is used up ({spent} of {amount} {currency}, estimated). New delegations are blocked until the next period or until an admin raises the budget.',
-    httpStatus: 409 as HttpStatusCode,
-  },
   'projects/run-dependency-not-found': {
     message: 'The implementation dependency could not be found.',
     httpStatus: 404 as HttpStatusCode,
@@ -846,6 +841,11 @@ export const PROJECTS_ERRORS = {
   'projects/plan-phase-not-found': {
     message: 'The Plan phase could not be found.',
     httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/usage-filter-ambiguous': {
+    message:
+      'Several records have this key. Add the project, plan or Run, or use the id.',
+    httpStatus: 409 as HttpStatusCode,
   },
   'projects/plan-phase-number-conflict': {
     message: 'A phase with this number already exists in the Plan.',
@@ -1992,6 +1992,50 @@ export const PROJECTS_ERRORS = {
   'projects/resource-pin-not-found': {
     message: 'The resource could not be found.',
     httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/list-view-not-found': {
+    message: 'The view could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/list-view-conflict': {
+    message: 'Someone else changed this view. Reload it and try again.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'views/invalid-filter': {
+    message: 'This filter is invalid.',
+    httpStatus: 400 as HttpStatusCode,
+  },
+  'views/unknown-field': {
+    message: 'This list has no such field.',
+    httpStatus: 400 as HttpStatusCode,
+  },
+  'views/disallowed-operator': {
+    message: 'That comparison does not apply to this field.',
+    httpStatus: 400 as HttpStatusCode,
+  },
+  'views/invalid-value': {
+    message: 'A filter value is invalid.',
+    httpStatus: 400 as HttpStatusCode,
+  },
+  'views/max-depth-exceeded': {
+    message: 'This filter is nested too deeply.',
+    httpStatus: 400 as HttpStatusCode,
+  },
+  'views/max-conditions-exceeded': {
+    message: 'This filter has too many conditions.',
+    httpStatus: 400 as HttpStatusCode,
+  },
+  'views/missing-context': {
+    message: 'This view needs a signed-in user.',
+    httpStatus: 400 as HttpStatusCode,
+  },
+  'views/invalid-sort': {
+    message: 'This list cannot be sorted that way.',
+    httpStatus: 400 as HttpStatusCode,
+  },
+  'views/invalid-query': {
+    message: 'These list options cannot be combined.',
+    httpStatus: 400 as HttpStatusCode,
   },
   'projects/saved-view-not-found': {
     message: 'The view could not be found.',

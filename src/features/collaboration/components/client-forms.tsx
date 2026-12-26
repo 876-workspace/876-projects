@@ -10,6 +10,7 @@ import { SectionHeading } from '@/components/patterns/section'
 import { Callout } from '@/design-system/data/callout'
 import { Button } from '@/design-system/primitives/button'
 import { Input } from '@/design-system/forms/input'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 const GRANT_FLAGS = [
   { key: 'allowComments', label: 'Item comments' },
@@ -29,6 +30,7 @@ type GrantFlagKey = (typeof GRANT_FLAGS)[number]['key']
  * notification with a copyable portal link. There is no email step.
  */
 export function GrantInviteForm({ projectId }: { projectId: string }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [query, setQuery] = useState('')
   const [options, setOptions] = useState<readonly MentionMember[]>([])
@@ -103,6 +105,7 @@ export function GrantInviteForm({ projectId }: { projectId: string }) {
     }
     setSelected(null)
     setQuery('')
+    unsaved.markClean()
     router.refresh()
   }
 
@@ -115,10 +118,12 @@ export function GrantInviteForm({ projectId }: { projectId: string }) {
       <Card>
         <CardContent>
           <form
+            {...unsaved.formProps}
             data-slot="grant-invite-form"
             onSubmit={submit}
             className="flex max-w-[72ch] flex-col gap-3"
           >
+            {unsaved.prompt}
             <SectionHeading title="Invite a client" />
             {error ? (
               <Callout
@@ -210,8 +215,8 @@ export function GrantInviteForm({ projectId }: { projectId: string }) {
               ))}
             </fieldset>
             <div className="flex justify-end">
-              <Button type="submit" disabled={pending || !selected}>
-                {pending ? 'Inviting…' : 'Invite client'}
+              <Button type="submit" loading={pending} disabled={!selected}>
+                Invite client
               </Button>
             </div>
           </form>
@@ -222,6 +227,7 @@ export function GrantInviteForm({ projectId }: { projectId: string }) {
 }
 
 export function SharedFilesForm({ projectId }: { projectId: string }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [url, setUrl] = useState('')
   const [name, setName] = useState('')
@@ -272,6 +278,7 @@ export function SharedFilesForm({ projectId }: { projectId: string }) {
     }
     setUrl('')
     setName('')
+    unsaved.markClean()
     router.refresh()
   }
 
@@ -280,10 +287,12 @@ export function SharedFilesForm({ projectId }: { projectId: string }) {
       <Card>
         <CardContent>
           <form
+            {...unsaved.formProps}
             data-slot="shared-files-form"
             onSubmit={submit}
             className="flex max-w-[72ch] flex-col gap-3"
           >
+            {unsaved.prompt}
             <SectionHeading title="Share a file link" />
             <p className="text-fg-muted text-caption">
               Links stay internal until marked client visible. Only visible
@@ -331,8 +340,8 @@ export function SharedFilesForm({ projectId }: { projectId: string }) {
               />
             </div>
             <div className="flex justify-end">
-              <Button type="submit" disabled={pending || !url.trim()}>
-                {pending ? 'Sharing…' : 'Share file'}
+              <Button type="submit" loading={pending} disabled={!url.trim()}>
+                Share file
               </Button>
             </div>
           </form>

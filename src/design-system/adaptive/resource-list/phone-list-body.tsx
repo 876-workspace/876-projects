@@ -34,15 +34,24 @@ export function PhoneListBody<Row extends { id: string }>({
   definition,
   load,
   resetKey,
+  refreshKey,
   filtered = false,
   onClearFilters,
+  withRows,
 }: {
   definition: PhoneRowDefinition<Row>
   load: ResourceListLoad<Row>
   /** Changes with the view, filter, search and sort; starts the list over. */
   resetKey: string
+  /** Changes when newer rows may exist; reads the shown rows again in place. */
+  refreshKey?: string
   filtered?: boolean
   onClearFilters?: () => void
+  /** Draws the rows with more around them, or with newer copies of them. */
+  withRows?: (
+    rows: Row[],
+    draw: (rows: Row[]) => React.ReactNode
+  ) => React.ReactNode
 }) {
   // Inside a RecordCollectionScope, row links keep the collection (prev and
   // next on the record), as the desktop rows do.
@@ -50,7 +59,13 @@ export function PhoneListBody<Row extends { id: string }>({
   const scoped = React.useMemo<PhoneRowDefinition<Row>>(() => {
     const href = definition.href
     return href
-      ? { ...definition, href: (row) => hrefFor(href(row)) }
+      ? {
+          ...definition,
+          href: (row) => {
+            const target = href(row)
+            return target && hrefFor(target)
+          },
+        }
       : definition
   }, [definition, hrefFor])
   const pathname = usePathname()
@@ -66,6 +81,16 @@ export function PhoneListBody<Row extends { id: string }>({
       ? { rows: restored.rows, hasMore: restored.hasMore }
       : undefined,
   })
+
+  const { refresh } = pages
+  const seen = React.useRef({ refreshKey, resetKey })
+  React.useEffect(() => {
+    const before = seen.current
+    seen.current = { refreshKey, resetKey }
+    // A new query reads its own rows.
+    if (before.resetKey === resetKey && before.refreshKey !== refreshKey)
+      refresh()
+  }, [refresh, refreshKey, resetKey])
 
   React.useLayoutEffect(() => {
     if (!restored) return
@@ -106,6 +131,21 @@ export function PhoneListBody<Row extends { id: string }>({
         online: isOnline(),
       })
 
+  const draw = (rows: Row[]) => (
+    <PhoneRecordList
+      rows={rows}
+      definition={scoped}
+      swipe={Boolean(definition.actions)}
+      rowClassName="ds-list-row"
+      hasMore={pages.hasMore}
+      loadingMore={pages.loadingMore}
+      loadMoreError={pages.loadMoreError?.message ?? null}
+      onLoadMore={pages.loadMore}
+      loadMargin={PHONE_LIST_ROOT_MARGIN}
+      loadMoreButton="on-error"
+    />
+  )
+
   return (
     <div
       data-slot="resource-list-phone"
@@ -122,18 +162,7 @@ export function PhoneListBody<Row extends { id: string }>({
           onClearFilters={onClearFilters}
         />
       ) : (
-        <PhoneRecordList
-          rows={pages.rows}
-          definition={scoped}
-          swipe={false}
-          rowClassName="ds-list-row"
-          hasMore={pages.hasMore}
-          loadingMore={pages.loadingMore}
-          loadMoreError={pages.loadMoreError?.message ?? null}
-          onLoadMore={pages.loadMore}
-          loadMargin={PHONE_LIST_ROOT_MARGIN}
-          loadMoreButton="on-error"
-        />
+        (withRows?.(pages.rows, draw) ?? draw(pages.rows))
       )}
     </div>
   )

@@ -1,3 +1,8 @@
+import {
+  NO_NAME_ACCESS,
+  withRecordNames,
+  type NameAccess,
+} from '../../platform/activity-names.js'
 import { INITIATIVE_MAX_DEPTH } from '@876/projects/contracts'
 
 import { prisma } from '../../db/index.js'
@@ -184,6 +189,7 @@ export async function list(
   })
   const hasMore = rows.length > limit
   const pagedRows = hasMore ? rows.slice(0, limit) : rows
+  const totalCount = await repository.count(tenantId, filters)
   const cadence = await cadenceStatesFor(tenantId, pagedRows)
   return {
     data: {
@@ -191,7 +197,7 @@ export async function list(
         serializeInitiative(row, cadence.get(row.id))
       ),
       hasMore,
-      totalCount: await repository.count(tenantId, filters),
+      totalCount,
     },
     error: null,
   }
@@ -275,7 +281,7 @@ export async function create(
   throw new Error('Could not allocate a unique Initiative slug.')
 }
 
-async function cadenceStatesFor(
+export async function cadenceStatesFor(
   tenantId: string,
   rows: readonly {
     id: string
@@ -557,7 +563,8 @@ export type SerializedInitiativeEvent = {
 export async function listActivity(
   organizationId: string,
   ref: string,
-  query: { limit?: number; starting_after?: string }
+  query: { limit?: number; starting_after?: string },
+  names: NameAccess = NO_NAME_ACCESS
 ): Promise<ServiceResult<Page<SerializedInitiativeEvent>>> {
   const tenant = await tenantFor(organizationId)
   if (tenant.error) return { data: null, error: tenant.error }
@@ -570,23 +577,28 @@ export async function listActivity(
     startingAfter: query.starting_after,
   })
   const hasMore = rows.length > limit
+  const events = (hasMore ? rows.slice(0, limit) : rows).map((row) => {
+    const metadata = (row.metadata ?? {}) as Record<string, unknown>
+    const text = (value: unknown) => (typeof value === 'string' ? value : null)
+    return {
+      object: 'projects.initiative-event' as const,
+      id: row.id,
+      type: row.eventType.replace(/^initiative\./, ''),
+      actorType: row.actorType,
+      actorId: row.actorId,
+      from: text(metadata.from),
+      to: text(metadata.to),
+      createdAt: Number(row.createdAt),
+    }
+  })
   return {
     data: {
-      items: (hasMore ? rows.slice(0, limit) : rows).map((row) => {
-        const metadata = (row.metadata ?? {}) as Record<string, unknown>
-        const text = (value: unknown) =>
-          typeof value === 'string' ? value : null
-        return {
-          object: 'projects.initiative-event' as const,
-          id: row.id,
-          type: row.eventType.replace(/^initiative\./, ''),
-          actorType: row.actorType,
-          actorId: row.actorId,
-          from: text(metadata.from),
-          to: text(metadata.to),
-          createdAt: Number(row.createdAt),
-        }
-      }),
+      items: await withRecordNames(
+        tenant.tenantId,
+        events,
+        { from: 'from', to: 'to' },
+        names
+      ),
       hasMore,
       totalCount: null,
     },

@@ -34,6 +34,8 @@ import {
 } from '../../http/result.js'
 import * as contextService from './delivery.context-service.js'
 import { findPlanProjectId } from '../plans/index.js'
+import * as autoCloseService from './delivery.run-auto-close.js'
+import { admitRunCompletion, callerSessionIds } from './delivery.run-closer.js'
 import * as eventService from './delivery.event-service.js'
 import * as issueProjectionService from './delivery.issue-projection-service.js'
 import * as executionService from './delivery.execution-service.js'
@@ -64,6 +66,7 @@ import {
   usageSummaryQuerySchema,
 } from '@876/projects'
 import * as usageService from './delivery.usage.js'
+import { recordUsage as recordUsageService } from './delivery.usage-records.js'
 import {
   acceptExecutionBodySchema,
   attachExecutionBodySchema,
@@ -139,23 +142,30 @@ import {
   refreshDelegationTokenBodySchema,
   updateRunBodySchema,
   updateDevelopmentPolicyBodySchema,
+  closeFinishedRunsBodySchema,
   completeRunBodySchema,
   humanRunFinalizationSchema,
   operatorActorBodySchema,
   updateStepBodySchema,
   listChecksQuerySchema,
+  listRunsQuerySchema,
   cleanupReceiptParamsSchema,
   upsertCleanupReceiptBodySchema,
   runFinalizeBodySchema,
 } from './delivery.schemas.js'
 import * as service from './delivery.service.js'
+import { listOrganizationRuns as listOrganizationRunsService } from './delivery.run-list.js'
 import { finalizeRun as finalizeRunService } from './delivery.run-finalize.js'
 import { isAgentCaller } from './delivery.decision-approval.js'
 import { prisma } from '../../db/index.js'
 import * as tenants from '../tenants/index.js'
 import {
+  moneyViewerOf,
   canReadSharedScope,
   getRequestProjectAccessScope,
+  isEffectiveAdmin,
+  isPlainService,
+  projectWriteCheck,
   resolveProjectActor,
 } from '../software/project-access.js'
 
@@ -334,6 +344,22 @@ export async function listRuns(req: Request, res: Response) {
   )
 }
 
+/** Runs of every project the caller may read. */
+export async function listOrganizationRuns(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const scope = getRequestProjectAccessScope(res)
+  return sendProjectsList(
+    res,
+    await listOrganizationRunsService(
+      params.organizationId,
+      listRunsQuerySchema.parse(req.query),
+      // A missing scope reads nothing.
+      scope?.unrestricted ? undefined : [...(scope?.readableIds ?? [])]
+    ),
+    `/v1/organizations/${params.organizationId}/delivery/runs`
+  )
+}
+
 export async function createRun(req: Request, res: Response) {
   const params = issueRunsParamsSchema.parse(req.params)
   const parsed = createRunBodySchema.parse(req.body)
@@ -410,13 +436,58 @@ export async function completeRun(req: Request, res: Response) {
     req.body === undefined || req.body === null
       ? {}
       : completeRunBodySchema.parse(req.body)
+  const humanUserId = getSessionUserId(res)
+  if (!humanUserId) {
+    const admission = await admitRunCompletion({
+      organizationId: params.organizationId,
+      runId: params.runId,
+      finalizingExecutionId: body.finalizingExecutionId,
+      callerIds: callerSessionIds(req, res),
+      requestUserId:
+        res.locals.projectsAuth?.userId ?? getActorUserId(req, res),
+    })
+    if (admission.error)
+      return sendProjectsResult(res, { data: null, error: admission.error })
+    if (admission.closedByExecutionId) {
+      // The caller is not on the Run, so there is no root of it to finalize.
+      const { finalizingExecutionId: _caller, ...closing } = body
+      return sendProjectsResult(
+        res,
+        await service.completeRun(
+          params.organizationId,
+          params.runId,
+          closing,
+          null,
+          false,
+          undefined,
+          true,
+          admission.closedByExecutionId
+        )
+      )
+    }
+  }
   return sendProjectsResult(
     res,
     await service.completeRun(
       params.organizationId,
       params.runId,
       body,
-      getSessionUserId(res)
+      humanUserId
+    )
+  )
+}
+
+/** Only an organization admin or a service credential may close Runs in bulk. */
+export async function closeFinishedRuns(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const actor = await resolveProjectActor(req, res)
+  if (!isPlainService(actor) && !isEffectiveAdmin(actor))
+    return sendProjectsError(res, 'projects/forbidden')
+  return sendProjectsResult(
+    res,
+    await autoCloseService.closeFinishedRuns(
+      params.organizationId,
+      closeFinishedRunsBodySchema.parse(req.body ?? {})
     )
   )
 }
@@ -501,6 +572,8 @@ export async function getRunActivity(req: Request, res: Response) {
     await eventService.listRunActivity(params.organizationId, params.runId, {
       limit: query.limit,
       ...(query.starting_after ? { startingAfter: query.starting_after } : {}),
+      ...(query.kind ? { kind: query.kind } : {}),
+      ...(query.actor ? { actor: query.actor } : {}),
     }),
     `/v1/organizations/${params.organizationId}/delivery/runs/${params.runId}/activity`
   )
@@ -1169,13 +1242,21 @@ export async function reconcilePlans(req: Request, res: Response) {
   )
 }
 
+/** The projects that the caller may read; undefined for every project. */
+function readableProjectIdsOf(res: Response): string[] | undefined {
+  const scope = getRequestProjectAccessScope(res)
+  return scope && !scope.unrestricted ? [...scope.readableIds] : undefined
+}
+
 export async function getExecutionUsage(req: Request, res: Response) {
   const params = executionParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
     await usageService.getExecutionUsage(
       params.organizationId,
-      params.executionId
+      params.executionId,
+      moneyViewerOf(await resolveProjectActor(req, res)),
+      readableProjectIdsOf(res)
     )
   )
 }
@@ -1184,10 +1265,11 @@ export async function recordUsage(req: Request, res: Response) {
   const params = executionParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await usageService.recordUsage(
+    await recordUsageService(
       params.organizationId,
       params.executionId,
-      recordUsageInputSchema.parse(req.body)
+      recordUsageInputSchema.parse(req.body),
+      { canWriteProject: projectWriteCheck(req, res, params.organizationId) }
     )
   )
 }
@@ -1205,16 +1287,14 @@ export async function recordLimitSnapshots(req: Request, res: Response) {
 
 export async function usageSummary(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
-  const scope = getRequestProjectAccessScope(res)
-  const readableProjectIds =
-    scope && !scope.unrestricted ? [...scope.readableIds] : undefined
   return sendProjectsResult(
     res,
     await usageService.usageSummary(
       params.organizationId,
       usageSummaryQuerySchema.parse(req.query),
-      readableProjectIds,
-      { userId: getActorUserId(req, res) }
+      readableProjectIdsOf(res),
+      { userId: getActorUserId(req, res) },
+      moneyViewerOf(await resolveProjectActor(req, res))
     )
   )
 }

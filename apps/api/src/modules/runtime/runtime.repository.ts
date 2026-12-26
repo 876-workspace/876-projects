@@ -466,6 +466,19 @@ export async function findBindingByExecution(
   return row as RuntimeSessionBindingRow | null
 }
 
+/** The execution that an observer works for, whatever happened to its session since. */
+export async function findObservedExecution(
+  tenantId: string,
+  observerInstanceId: string
+): Promise<string | null> {
+  const row = await runtimeDatabase().runtimeSessionBinding.findFirst({
+    where: { tenantId, observerInstanceId, executionId: { not: null } },
+    orderBy: { bindingGeneration: 'desc' },
+    select: { executionId: true },
+  })
+  return row?.executionId ?? null
+}
+
 export async function createBinding(
   data: Omit<RuntimeSessionBindingRow, 'endedAt'> & {
     endedAt?: bigint | null
@@ -856,7 +869,6 @@ export type TaskRuntimeRollupRow = {
   filesTouched: number
   tokensIn: number | null
   tokensOut: number | null
-  costUsd: Prisma.Decimal | null
   derived: boolean
 }
 
@@ -952,9 +964,7 @@ export async function maxItemStartedAt(
 }
 
 export async function upsertTaskRollup(
-  data: Omit<TaskRuntimeRollupRow, 'costUsd'> & {
-    costUsd?: Prisma.Decimal | number | string | null
-  }
+  data: TaskRuntimeRollupRow
 ): Promise<TaskRuntimeRollupRow> {
   const { id, tenantId, runId, taskId, ...rest } = data
   const row = await runtimeDatabase().taskRuntimeRollup.upsert({

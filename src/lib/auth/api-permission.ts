@@ -10,6 +10,7 @@ import {
   resolveAccessContext,
 } from './access-context.js'
 import { getProjectsApiContext } from './api-context.js'
+import { getProjectsContextResult } from './context.js'
 import { shouldReauthenticate } from './reauth.js'
 import { getAuthSession, isSignedSession } from './session.js'
 
@@ -34,31 +35,37 @@ async function sessionAccessToken(): Promise<string | null> {
   return isSignedSession(session) ? (session.accessToken ?? null) : null
 }
 
+const sessionEnded = () =>
+  apiJson({ error: 'Your session has ended. Sign in again.' }, { status: 401 })
+
+const unverified = () =>
+  apiJson(
+    { error: 'Access could not be verified. Try again shortly.' },
+    { status: 503 }
+  )
+
+/**
+ * Why there is no context: the context comes from the same read as the
+ * permissions, so its failures are answered as theirs are.
+ */
+async function missingContextResponse(): Promise<Response> {
+  const result = await getProjectsContextResult()
+  if (result.status === 'signed-out' && result.rejected) return sessionEnded()
+  if (result.status === 'unavailable') return unverified()
+  return apiJson({ error: 'Unauthorized.' }, { status: 401 })
+}
+
 async function resolveApiAccess(): Promise<ResolvedApiAccess> {
   const context = await getProjectsApiContext()
-  if (!context)
-    return {
-      response: apiJson({ error: 'Unauthorized.' }, { status: 401 }),
-    }
+  if (!context) return { response: await missingContextResponse() }
 
   const resolution = await resolveAccessContext(context.userId, context.orgId)
   if (
     resolution.status === 'unavailable' &&
     shouldReauthenticate(resolution.code, await sessionAccessToken())
   )
-    return {
-      response: apiJson(
-        { error: 'Your session has ended. Sign in again.' },
-        { status: 401 }
-      ),
-    }
-  if (resolution.status === 'unavailable')
-    return {
-      response: apiJson(
-        { error: 'Access could not be verified. Try again shortly.' },
-        { status: 503 }
-      ),
-    }
+    return { response: sessionEnded() }
+  if (resolution.status === 'unavailable') return { response: unverified() }
 
   return {
     response: null,

@@ -25,6 +25,7 @@ import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Textarea } from '@/design-system/forms/textarea'
 import { Button } from '@/design-system/primitives/button'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 
 function initialValue(plan?: Plan): RichDocFieldValue {
   if (!plan) return { contentFormat: 'markdown', body: '' }
@@ -66,6 +67,7 @@ export function PlanForm({
   members?: readonly MentionMember[]
   draftScope?: DraftScope | null
 }) {
+  const unsaved = useUnsavedChanges()
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<{ code?: string; message: string } | null>(
@@ -193,6 +195,7 @@ export function PlanForm({
     drafts.clear()
     if (result.data.page?.currentRevisionId)
       setToken(result.data.page.currentRevisionId)
+    unsaved.markClean()
     router.push(
       `/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(result.data.id)}`
     )
@@ -255,9 +258,11 @@ export function PlanForm({
 
   return (
     <form
+      {...unsaved.formProps}
       onSubmit={submit}
       className="flex max-w-[72ch] min-w-0 flex-col gap-5"
     >
+      {unsaved.prompt}
       {error ? (
         <Callout tone="negative" role="alert" label="The plan was not saved">
           {error.message}
@@ -349,8 +354,8 @@ export function PlanForm({
         onChange={setFieldValue}
       />
       <div className="flex justify-end">
-        <Button type="submit" disabled={pending}>
-          {pending ? 'Saving…' : 'Save plan'}
+        <Button type="submit" loading={pending}>
+          Save plan
         </Button>
       </div>
     </form>

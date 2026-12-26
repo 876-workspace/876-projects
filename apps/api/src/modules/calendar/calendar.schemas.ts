@@ -75,7 +75,6 @@ export const createEventBodySchema = z.strictObject({
   allDay: z.boolean().optional(),
   location: z.string().trim().max(500).nullable().optional(),
   meetingUrl: z.string().trim().max(2000).nullable().optional(),
-  createdBy: z.string().trim().min(1).nullable().optional(),
   recurrence: recurrenceInputSchema.nullable().optional(),
 })
 
@@ -274,6 +273,8 @@ export function parseCalendarQuery(input: {
 
 export const myWorkQuerySchema = z.strictObject({
   userId: z.string().trim().min(1),
+  /** The person the sections describe. Only the caller is allowed until Teams and roles exist. */
+  subject: z.string().trim().min(1).optional(),
 })
 
 export type MyWorkQuery = z.infer<typeof myWorkQuerySchema>

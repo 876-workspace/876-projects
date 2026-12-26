@@ -1,23 +1,23 @@
 import { notFound } from 'next/navigation'
 import { CycleDetailClient } from '@/features/projects/components/cycle-detail-client'
-import { loadMemberLabels } from '@/features/projects/member-labels'
+import type { SearchParamsInput } from '@/lib/search-params'
+import { loadRecordIssues } from '@/features/projects/issues/issue-list-data'
 import { projects } from '@/lib/clients/projects'
+import { loadCycle, loadProject } from '@/lib/records/loaders'
 import { Callout } from '@/design-system/data/callout'
 
 export async function CycleDetailData({
   orgId,
   cycleId,
   canEdit,
+  searchParams,
 }: {
   orgId: string
   cycleId: string
   canEdit: boolean
+  searchParams: SearchParamsInput
 }) {
-  const resolvedOrgId = orgId
-  const cycleResult = await projects.cycles.retrieve(
-    resolvedOrgId,
-    decodeURIComponent(cycleId)
-  )
+  const cycleResult = await loadCycle(orgId, decodeURIComponent(cycleId))
 
   if (cycleResult.error?.code === 'projects/cycle-not-found') notFound()
   if (cycleResult.error || !cycleResult.data)
@@ -32,40 +32,25 @@ export async function CycleDetailData({
     )
 
   const cycle = cycleResult.data
-  const [projectResult, assignedIssues, unassignedIssues, members] =
-    await Promise.all([
-      cycle.projectId
-        ? projects.projects.retrieve(resolvedOrgId, cycle.projectId)
-        : Promise.resolve({
-            data: null as null,
-            error: null as null,
-          }),
-      projects.issues.list(resolvedOrgId, {
-        project: cycle.projectId ?? undefined,
-        ...(cycle.teamId ? { teamId: cycle.teamId } : {}),
-        limit: 100,
-      }),
-      projects.issues.list(resolvedOrgId, {
-        project: cycle.projectId ?? undefined,
-        ...(cycle.teamId ? { teamId: cycle.teamId } : {}),
-        limit: 100,
-      }),
-      loadMemberLabels(resolvedOrgId),
-    ])
-
-  const assigned = (assignedIssues.data?.data ?? []).filter(
-    (issue) => issue.cycleId === cycle.id
-  )
-  const unassigned = (unassignedIssues.data?.data ?? []).filter(
-    (issue) =>
-      !issue.cycleId && (!cycle.teamId || issue.teamId === cycle.teamId)
-  )
-
-  const loadError =
-    projectResult.error ??
-    assignedIssues.error ??
-    unassignedIssues.error ??
-    members.error
+  const [projectResult, issues, unassignedIssues] = await Promise.all([
+    cycle.projectId
+      ? loadProject(orgId, cycle.projectId)
+      : { data: null, error: null },
+    loadRecordIssues({ cycleId: cycle.id }, searchParams),
+    canEdit
+      ? projects.issues.list(orgId, {
+          project: cycle.projectId ?? undefined,
+          teamId: cycle.teamId ?? undefined,
+          view: 'system:all',
+          filter: {
+            logic: 'and',
+            conditions: [{ field: 'cycle', operator: 'is-empty' }],
+          },
+          limit: 100,
+        })
+      : { data: null, error: null },
+  ])
+  const loadError = projectResult.error ?? unassignedIssues.error
 
   return (
     <div className="space-y-4">
@@ -81,8 +66,8 @@ export async function CycleDetailData({
       <CycleDetailClient
         cycle={cycle}
         projectName={projectResult.data?.name ?? null}
-        assignedIssues={assigned}
-        unassignedIssues={unassigned}
+        issues={issues}
+        unassignedIssues={unassignedIssues.data?.data ?? []}
         canEdit={canEdit}
       />
     </div>

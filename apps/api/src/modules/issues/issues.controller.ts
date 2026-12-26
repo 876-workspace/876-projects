@@ -1,3 +1,5 @@
+import { recordNameAccess } from '../software/project-access.js'
+import { activityFilterShape } from '../../platform/activity-filter.js'
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 
@@ -6,8 +8,14 @@ import {
   sendProjectsList,
   sendProjectsResult,
 } from '../../http/result.js'
-import { getSessionPrincipal, getSessionUserId } from '../../http/session-auth.js'
+import {
+  getSessionPrincipal,
+  getSessionUserId,
+} from '../../http/session-auth.js'
 import { loadCoreTeamPeople } from '../../platform/team-identity.js'
+import * as viewReads from './issue-view-reads.js'
+import { viewerFrom } from '../coordination/coordination.controller.js'
+import type { ListViewer } from '../list-views/index.js'
 import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import { isAgentRequest } from '../../http/person-attestation.js'
 import type { IssueMutationContext } from './issues.service.js'
@@ -19,24 +27,47 @@ import {
   issueVisibilityBodySchema,
   issueActorSchema,
   listIssuesQuerySchema,
+  issueCountsQuerySchema,
   organizationParamsSchema,
   reorderIssueBodySchema,
   updateIssueBodySchema,
 } from './issues.schemas.js'
 import * as service from './issues.service.js'
-import { issueNeighboursInPage, parseIssueNeighbourQuery } from './issue-neighbours.js'
+import {
+  parseIssueNeighbourQuery,
+  readIssueNeighbours,
+} from './issue-neighbours.js'
 import {
   canBulkEditIssue,
   type IssueTeamAccessContext,
   type IssueTeamIdentity,
 } from './issue-team-authorization.js'
 
-async function readIssueCollection(req: Request, res: Response, listQuery: unknown = req.query) {
+function issueListViewer(
+  req: Request,
+  res: Response,
+  scope: IssueTeamAccessContext | undefined
+): ListViewer {
+  return {
+    ...viewerFrom(req, res),
+    readableProjectIds: scope?.readableProjectIds
+      ? new Set(scope.readableProjectIds)
+      : null,
+    roleKeys: [],
+  }
+}
+
+async function readIssueCollection(
+  req: Request,
+  res: Response,
+  listQuery: unknown = req.query,
+  /** Answer nothing for a cursor the list itself doesn't hold. */
+  strictCursor = false
+) {
   const { organizationId } = organizationParamsSchema.parse(req.params)
   const query = listIssuesQuerySchema.parse(listQuery)
   const scope = (res.locals as Record<string, unknown>).issueTeamAccess as
-    | IssueTeamAccessContext
-    | undefined
+    IssueTeamAccessContext | undefined
   const result = await service.list(
     organizationId,
     query,
@@ -52,27 +83,63 @@ async function readIssueCollection(req: Request, res: Response, listQuery: unkno
           ...(scope.requireTeam !== undefined
             ? { requireTeam: scope.requireTeam }
             : {}),
+          strictCursor,
         }
-      : {}
+      : { strictCursor },
+    issueListViewer(req, res, scope)
   )
   return { organizationId, result }
 }
 
 export async function list(req: Request, res: Response) {
   const { organizationId, result } = await readIssueCollection(req, res)
-  return sendProjectsList(res, result, `/v1/organizations/${organizationId}/issues`)
+  return sendProjectsList(
+    res,
+    result,
+    `/v1/organizations/${organizationId}/issues`
+  )
+}
+
+const issueAccess = (res: Response) =>
+  (res.locals as Record<string, unknown>).issueTeamAccess as
+    IssueTeamAccessContext | undefined
+
+export async function counts(req: Request, res: Response) {
+  const { organizationId } = organizationParamsSchema.parse(req.params)
+  const scope = issueAccess(res)
+  return sendProjectsResult(
+    res,
+    await viewReads.counts(
+      organizationId,
+      issueCountsQuerySchema.parse(req.query),
+      scope ?? {},
+      issueListViewer(req, res, scope)
+    )
+  )
+}
+
+export async function viewFields(req: Request, res: Response) {
+  const { organizationId } = organizationParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await viewReads.fields(organizationId, issueAccess(res) ?? {})
+  )
 }
 
 export async function neighbours(req: Request, res: Response) {
-  const { anchor, hideChildren, listQuery: query } = parseIssueNeighbourQuery(req.query)
-  const { result } = await readIssueCollection(req, res, query)
-  if (result.error !== null) return sendProjectsResult(res, result)
-  const page = hideChildren
-    ? result.data.items.filter((issue) => !issue.parentIssueId)
-    : result.data.items
-  const neighbours = issueNeighboursInPage(page, anchor)
-  if (!neighbours) return sendProjectsError(res, 'projects/issue-not-found')
-  return sendProjectsResult(res, neighbours)
+  const { anchor, list } = parseIssueNeighbourQuery(req.query)
+  return sendProjectsResult(
+    res,
+    await readIssueNeighbours(anchor, async (cursor) => {
+      const { result } = await readIssueCollection(
+        req,
+        res,
+        { ...list, ...cursor, limit: 1 },
+        true
+      )
+      return result
+    })
+  )
 }
 
 const SYNTHETIC_OPERATOR_USER_IDS = new Set(['local-operator'])
@@ -86,13 +153,10 @@ export function mutationContext(
   const attestedType = req.header('x-issue-actor-type')?.trim().toLowerCase()
   const attestedId = req.header('x-issue-actor-id')?.trim()
   const delegated = res.locals.projectsDelegation as
-    | { executionId?: string; claims?: { runId?: string } }
-    | undefined
+    { executionId?: string; claims?: { runId?: string } } | undefined
   const auth = res.locals.projectsAuth as
-    | { userId?: string | null; role?: string }
-    | undefined
-  const headerSessionId =
-    req.header('x-876-agent-session')?.trim() || undefined
+    { userId?: string | null; role?: string } | undefined
+  const headerSessionId = req.header('x-876-agent-session')?.trim() || undefined
   const sessionId = userId
     ? undefined
     : (delegated?.executionId ??
@@ -114,7 +178,7 @@ export function mutationContext(
     : (authOperatorUserId ?? attestedActorUserId)
   const actor: IssueMutationContext['actor'] = userId
     ? { type: 'user' as const, id: userId }
-    : (delegated?.executionId || attestedType === 'agent')
+    : delegated?.executionId || attestedType === 'agent'
       ? { type: 'agent' as const, id: sessionId ?? attestedId }
       : attestedType === 'system'
         ? { type: 'system' as const, id: attestedId }
@@ -133,14 +197,20 @@ export function mutationContext(
         ? undefined
         : ('api' as const)
   const membershipId = identity?.principal?.membershipId
-  const resolveMembershipId = userId && organizationId && !membershipId
-    ? async () => {
-        const people = await loadCoreTeamPeople(organizationId)
-        const matches = people.filter((person) => person.userId === userId && person.status === 'active' && person.projectsAccess)
-        if (matches.length !== 1) throw new SessionIdentityUnavailable()
-        return matches[0].membershipId
-      }
-    : undefined
+  const resolveMembershipId =
+    userId && organizationId && !membershipId
+      ? async () => {
+          const people = await loadCoreTeamPeople(organizationId)
+          const matches = people.filter(
+            (person) =>
+              person.userId === userId &&
+              person.status === 'active' &&
+              person.projectsAccess
+          )
+          if (matches.length !== 1) throw new SessionIdentityUnavailable()
+          return matches[0].membershipId
+        }
+      : undefined
   const autoContext: Pick<
     IssueMutationContext,
     'sessionId' | 'runId' | 'tokenOwnerUserId'
@@ -178,7 +248,8 @@ export function mutationContext(
       : undefined,
     draftPublisherTeamId: res.locals.issueDraftAuthorizedTeamId,
     draftPublisherCanRead: Boolean(
-      res.locals.issueDraftCanPublish && getSessionPrincipal(res)?.permissions.includes('issues.view')
+      res.locals.issueDraftCanPublish &&
+      getSessionPrincipal(res)?.permissions.includes('issues.view')
     ),
     ...autoContext,
   }
@@ -285,12 +356,14 @@ export async function listEvents(req: Request, res: Response) {
     .strictObject({
       limit: z.coerce.number().int().min(1).max(100).optional(),
       starting_after: z.string().min(1).optional(),
+      ...activityFilterShape,
     })
     .parse(req.query)
   const result = await service.listIssueActivity(
     params.organizationId,
     params.issueRef,
-    query
+    query,
+    recordNameAccess(req, res, params.organizationId)
   )
   return sendProjectsList(
     res,

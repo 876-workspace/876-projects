@@ -28,6 +28,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/design-system/overlays/dialog'
+import { Spinner } from '@/components/ui/components/spinner'
 import { Button } from '@/design-system/primitives/button'
 
 type Open = {
@@ -96,6 +97,7 @@ export function DrilldownDialog({
           </p>
         ) : state?.items === null || !state ? (
           <p className="text-fg-muted text-small" role="status">
+            <Spinner decorative className="mr-1.5 inline size-3.5" />
             Loading records
           </p>
         ) : state.items.length === 0 ? (

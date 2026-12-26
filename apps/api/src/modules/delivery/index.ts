@@ -37,3 +37,16 @@ export type {
 export * from './delivery.review-source.js'
 export * from './delivery.run-finalize.js'
 export * from './delivery.status-cascade.js'
+export {
+  AGENT_NOTIFICATION_KINDS,
+  agentNotificationDedupeKey,
+  agentNotificationKind,
+  reconcileAgentNotifications,
+  sweepAgentNotifications,
+  type AgentNotificationKind,
+} from './delivery.agent-notifications.js'
+export {
+  NO_MONEY_VIEWER,
+  type UsageMoneyViewer,
+} from './delivery.fleet-access.js'
+export { recordUsage } from './delivery.usage-records.js'

@@ -3,6 +3,7 @@ import 'server-only'
 import { apiJson } from '@876/projects/shared/core/api'
 import { z } from 'zod'
 import {
+  MAX_PINNED_VIEWS,
   VIEW_PREFERENCES_KEY,
   viewPreferenceMapSchema,
 } from '@876/projects/preferences'
@@ -16,12 +17,29 @@ import {
 } from '@/lib/personalization/views'
 
 type Context = { params: Promise<{ resource: string }> }
-const noRef = z.strictObject({ operation: z.literal('clear-default') })
+const clearDefault = z.strictObject({
+  operation: z.literal('clear-default'),
+  /** Clears the default only while it is still this view. */
+  viewRef: viewRefSchema.optional(),
+})
+const reorderPins = z.strictObject({
+  operation: z.literal('reorder-pins'),
+  viewRefs: z.array(viewRefSchema).max(MAX_PINNED_VIEWS),
+})
 const withRef = z.strictObject({
   operation: z.enum(['set-default', 'favorite', 'unfavorite', 'pin', 'unpin']),
   viewRef: viewRefSchema,
 })
-const mutationSchema = z.union([withRef, noRef])
+const mutationSchema = z.union([withRef, clearDefault, reorderPins])
+
+/** Pins in the new order; a pin the sender had not seen yet stays, last. */
+function reorderPinned(
+  pinned: readonly string[] = [],
+  order: readonly string[]
+): string[] {
+  const kept = order.filter((ref) => pinned.includes(ref))
+  return [...new Set([...kept, ...pinned])]
+}
 
 async function scope(context: Context) {
   const auth = await getProjectsApiContext()
@@ -61,7 +79,8 @@ export async function PATCH(request: Request, context: Context) {
     )
   const { orgId, userId, resource } = access
   const { operation } = mutation.data
-  const ref = 'viewRef' in mutation.data ? mutation.data.viewRef : null
+  const ref =
+    'viewRef' in mutation.data ? (mutation.data.viewRef ?? null) : null
   const stored = await readPersonalViews(orgId, userId).catch(() => null)
   if (!stored?.data)
     return apiJson(
@@ -72,14 +91,29 @@ export async function PATCH(request: Request, context: Context) {
   const next = {
     ...current,
     ...(ref && operation === 'pin'
-      ? { pinnedViewRefs: [...new Set([...(current.pinnedViewRefs ?? []), ref])] }
+      ? {
+          pinnedViewRefs: [
+            ...new Set([...(current.pinnedViewRefs ?? []), ref]),
+          ],
+        }
       : ref && operation === 'unpin'
-        ? { pinnedViewRefs: current.pinnedViewRefs?.filter((pin) => pin !== ref) ?? [] }
-        : {}),
+        ? {
+            pinnedViewRefs:
+              current.pinnedViewRefs?.filter((pin) => pin !== ref) ?? [],
+          }
+        : 'viewRefs' in mutation.data
+          ? {
+              pinnedViewRefs: reorderPinned(
+                current.pinnedViewRefs,
+                mutation.data.viewRefs
+              ),
+            }
+          : {}),
     defaultViewRef:
       operation === 'set-default'
         ? ref
-        : operation === 'clear-default'
+        : operation === 'clear-default' &&
+            (!ref || ref === current.defaultViewRef)
           ? null
           : current.defaultViewRef,
     favoriteViewRefs:

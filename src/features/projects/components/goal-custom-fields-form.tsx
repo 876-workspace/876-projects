@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 
 import { goalsClient } from '@/lib/client'
+import { useDraftGuard } from '@/design-system/adaptive/form/use-draft-guard'
 import { FormRow } from '@/design-system/forms/form-row'
 import { Textarea } from '@/design-system/forms/textarea'
 import { NativeSelect } from '@/design-system/forms/native-select'
@@ -74,6 +75,11 @@ export function GoalCustomFieldsForm({
     null
   )
 
+  const [baseline, setBaseline] = useState<Record<string, FieldValue>>(initial)
+  const unsaved = useDraftGuard(
+    JSON.stringify(values) !== JSON.stringify(baseline)
+  )
+
   if (fields.length === 0) return null
 
   const missingRequired = fields.some(
@@ -102,12 +108,14 @@ export function GoalCustomFieldsForm({
       setError(result.error)
       return
     }
+    setBaseline(values)
     setSaved(true)
     router.refresh()
   }
 
   return (
     <section aria-label="Custom fields form" className="flex flex-col gap-4">
+      {unsaved.prompt}
       <div>
         <h2 className="text-fg text-small font-medium">Custom fields</h2>
         <p className="text-fg-muted mt-1 text-xs">
@@ -251,9 +259,10 @@ export function GoalCustomFieldsForm({
           <Button
             type="button"
             onClick={save}
-            disabled={pending || missingRequired}
+            loading={pending}
+            disabled={missingRequired}
           >
-            {pending ? 'Saving…' : 'Save fields'}
+            Save fields
           </Button>
         </div>
       ) : null}

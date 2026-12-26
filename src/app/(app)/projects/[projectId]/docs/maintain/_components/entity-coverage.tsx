@@ -19,7 +19,16 @@ import {
 } from '../_lib/coverage-actions'
 import { Callout } from '@/design-system/data/callout'
 import { Skeleton } from '@/design-system/data/skeleton'
+import { ActionButton } from '@/design-system/primitives/action-button'
 import { Button } from '@/design-system/primitives/button'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
 
 type Props = {
   projectId: string
@@ -156,24 +165,24 @@ export function EntityCoverage({
         {pending ? <Skeleton className="h-20" /> : null}
         {gaps ? (
           <>
-            <table className="text-small w-full text-left">
-              <thead>
-                <tr>
-                  <th>Kind</th>
-                  <th>Page</th>
-                  <th>State</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Kind</TableHead>
+                  <TableHead>Page</TableHead>
+                  <TableHead>State</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {gaps.gaps.map((gap) => (
-                  <tr key={`${gap.entityId}:${gap.suggestedUnitKey}`}>
-                    <td className="text-fg-muted">
+                  <TableRow key={`${gap.entityId}:${gap.suggestedUnitKey}`}>
+                    <TableCell className="text-fg-muted whitespace-normal">
                       {DOCS_KIND_LABELS[gap.kind]}
-                    </td>
-                    <td className="font-medium">
+                    </TableCell>
+                    <TableCell className="font-medium whitespace-normal">
                       {gap.unitKey ?? gap.suggestedUnitKey}
-                    </td>
-                    <td>
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
                       <Badge variant="dot" tone="neutral">
                         {gap.state}
                       </Badge>
@@ -184,11 +193,11 @@ export function EntityCoverage({
                           ))}
                         </ul>
                       ) : null}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {gaps.hasMore && gaps.nextCursor && selected ? (
               <Button
                 variant="secondary"
@@ -243,9 +252,9 @@ function DocumentArea({
           {issue.identifier}
         </Link>
       ) : (
-        <Button
+        <ActionButton
           variant="secondary"
-          disabled={pending}
+          busy={pending}
           onClick={() =>
             startTransition(async () => {
               setError(null)
@@ -263,7 +272,7 @@ function DocumentArea({
           }
         >
           Document this area
-        </Button>
+        </ActionButton>
       )}
       {error ? (
         <Callout tone="negative" role="alert">

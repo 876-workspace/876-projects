@@ -162,6 +162,9 @@ function shortSession(result: CallToolResult): CallToolResult {
       return value === undefined ? [] : [[field, value]]
     })
   )
+  // Said once, by the call that caused it, so the short answer keeps it.
+  if (Array.isArray(structured.notices) && structured.notices.length)
+    picked.notices = structured.notices
   return { ...result, structuredContent: picked }
 }
 

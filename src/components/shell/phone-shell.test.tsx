@@ -342,16 +342,24 @@ describe('PhoneShell', () => {
     expect(screen.queryByTestId('usage')).toBeNull()
   })
 
-  it('opens the account sheet from More', async () => {
-    renderShell('/', { chrome: CHROME })
-    const { user, more } = await openMore()
-
-    await user.click(within(more).getByRole('button', { name: 'Open account' }))
-
+  it('keeps the timer in the top bar on records, where an Issue opens it', () => {
+    renderShell('/issues/PROJ-1', {
+      timer: <span data-testid="timer">timer</span>,
+    })
     expect(
-      await screen.findByRole('dialog', { name: 'Alex Example' })
-    ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible()
+      screen.getByTestId('timer').closest('[data-slot="topbar-status"]')
+    ).not.toBeNull()
+  })
+
+  it('shows the account rows and sign out in More', async () => {
+    renderShell('/', { chrome: CHROME })
+    const { more } = await openMore()
+
+    expect(within(more).getByText('Alex Example')).toBeVisible()
+    expect(
+      within(more).getByRole('link', { name: 'Install app' })
+    ).toHaveAttribute('href', '/install')
+    expect(within(more).getByRole('button', { name: 'Sign out' })).toBeVisible()
   })
 
   it('searches destinations and navigates on select', async () => {

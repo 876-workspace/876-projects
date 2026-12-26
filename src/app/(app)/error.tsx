@@ -30,10 +30,12 @@ export default function ErrorBoundary({
       <div className="flex max-w-xl flex-col gap-3 py-12">
         <PageTitle>Something went wrong</PageTitle>
         <p className="text-fg-muted text-small">
-          {error.message || 'This section could not be rendered.'}
+          This section could not be rendered.
         </p>
         {error.digest ? (
-          <p className="text-fg-muted text-caption font-mono">{error.digest}</p>
+          <p className="text-fg-muted text-caption font-mono">
+            Reference {error.digest}
+          </p>
         ) : null}
         <div>
           <Button type="button" onClick={retry}>

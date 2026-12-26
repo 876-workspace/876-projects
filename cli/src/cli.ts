@@ -582,6 +582,7 @@ function usage(out: CliOutput): number {
   out.log(
     '       eight76 run finalize [--run <id>] [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run]'
   )
+  out.log('       eight76 runs close-finished [--dry-run] [--limit <n>]')
   out.log(
     '       guidance sync [--channel canary]          Write the shared rules and skills that apply to this repository'
   )
@@ -693,7 +694,7 @@ const MORE_USAGE = [
   '       eight76 doctor [--json]',
   '       eight76 hook <event> [--harness <id>]',
   '       eight76 recipe --brief <id> [--harness <name>] [--model <model>] [--account <name>] [--cwd <dir>] [--after <id>] [--runtime rex|t3]',
-  '       eight76 handoff <create|list|show|key|revoke|close>',
+  '       eight76 handoff <create|list|show|key|revoke|close|identify>',
   '       eight76 executions show <executionId> [--json]',
   '       eight76 models [--harness <h>] [--refresh] [--json]',
   '       eight76 usage [snapshot [--local|--refresh] [--json]] | check|classify|show --harness <h> --account <a> --model <m>',
@@ -1609,11 +1610,27 @@ async function commandRecipeInner(
             unconfirmedWarning(recipe.executionId, check.waitedMs)
           )
         const result = delegateLaunchResult(recipe, started, options.usage)
+        const warnings = [...notes, ...result.warnings]
+        if (options.wait)
+          return commandWait(
+            env,
+            out,
+            [
+              recipe.executionId,
+              '--timeout',
+              String(options.timeoutMs),
+              ...(options.inactivityRaw !== undefined
+                ? ['--inactivity-timeout', options.inactivityRaw]
+                : []),
+              ...(options.json ? ['--json'] : []),
+            ],
+            { warnings }
+          )
         out.log(
           JSON.stringify(
             {
               ...result,
-              warnings: [...notes, ...result.warnings],
+              warnings,
               ...launchedBy,
             },
             null,
@@ -3254,6 +3271,14 @@ export async function runCli(
       env,
       out,
       [command, ...rest].filter((a): a is string => a !== undefined)
+    )
+  }
+  if (group === 'runs') {
+    const { commandRuns } = await import('./runs-command.js')
+    return commandRuns(
+      env,
+      out,
+      [command, ...rest].filter((v): v is string => typeof v === 'string')
     )
   }
   if (group === 'executions') {

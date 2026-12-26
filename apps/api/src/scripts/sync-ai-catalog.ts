@@ -5,6 +5,7 @@
  *   pnpm --filter @876/projects-api ai-catalog:seed
  *   pnpm --filter @876/projects-api ai-catalog:sync --source=models-dev [--apply] [--file <path>]
  *   pnpm --filter @876/projects-api ai-catalog:sync --source=openrouter [--apply] [--file <path>]
+ *   pnpm --filter @876/projects-api ai-catalog:sync --source=litellm --apply
  *   pnpm --filter @876/projects-api ai-catalog:sync --source=all [--apply]
  *
  * Default is a dry run that prints the audit summary and writes nothing;
@@ -22,6 +23,7 @@ type LoadedCatalog = {
   syncBootstrapAiCatalog: typeof import('../modules/ai-catalog/ai-catalog.seed.js').syncBootstrapAiCatalog
   syncModelsDevCatalog: typeof import('../modules/ai-catalog/sources/models-dev.sync.js').syncModelsDevCatalog
   syncOpenRouterCatalog: typeof import('../modules/ai-catalog/sources/openrouter.sync.js').syncOpenRouterCatalog
+  syncExtraRates: typeof import('../modules/ai-catalog/sources/extra-rates.js').syncExtraRates
 }
 
 let loaded: LoadedCatalog | undefined
@@ -31,7 +33,13 @@ function modules(): LoadedCatalog {
   return loaded
 }
 
-const SUPPORTED_SOURCES = new Set(['seed', 'models-dev', 'openrouter', 'all'])
+const SUPPORTED_SOURCES = new Set([
+  'seed',
+  'models-dev',
+  'openrouter',
+  'litellm',
+  'all',
+])
 
 function parseArgs(argv: readonly string[]) {
   let apply = false
@@ -153,6 +161,22 @@ async function runOpenRouter(
   return true
 }
 
+/** The one-hour write and search prices; they need the stored price list. */
+async function runExtraRates(apply: boolean): Promise<boolean> {
+  if (!apply) {
+    console.log('Dry run: the LiteLLM rates are only read with --apply.')
+    return true
+  }
+  const summary = await modules().syncExtraRates()
+  console.log(
+    `Applied LiteLLM rates (file ${summary.file}): ` +
+      `${summary.updated} price rows filled, ${summary.replaced} replaced, ` +
+      `${summary.unchanged} unchanged, ` +
+      `${summary.mismatched.length} models with another input price.`
+  )
+  return summary.file !== 'failed'
+}
+
 async function runLogoBackfill(apply: boolean): Promise<boolean> {
   const summary = await modules().backfillCatalogLogos({ apply })
   console.log(
@@ -169,7 +193,7 @@ async function main(): Promise<void> {
 
   if (!SUPPORTED_SOURCES.has(source)) {
     console.error(
-      `Unknown catalogue source "${source}". Supported sources: seed, models-dev, openrouter, all.`
+      `Unknown catalogue source "${source}". Supported sources: seed, models-dev, openrouter, litellm, all.`
     )
     process.exitCode = 1
     return
@@ -182,19 +206,22 @@ async function main(): Promise<void> {
     return
   }
 
-  const [db, logos, seed, modelsDev, openRouter] = await Promise.all([
-    import('../db/index.js'),
-    import('../modules/ai-catalog/ai-catalog.logo-backfill.js'),
-    import('../modules/ai-catalog/ai-catalog.seed.js'),
-    import('../modules/ai-catalog/sources/models-dev.sync.js'),
-    import('../modules/ai-catalog/sources/openrouter.sync.js'),
-  ])
+  const [db, logos, seed, modelsDev, openRouter, extraRates] =
+    await Promise.all([
+      import('../db/index.js'),
+      import('../modules/ai-catalog/ai-catalog.logo-backfill.js'),
+      import('../modules/ai-catalog/ai-catalog.seed.js'),
+      import('../modules/ai-catalog/sources/models-dev.sync.js'),
+      import('../modules/ai-catalog/sources/openrouter.sync.js'),
+      import('../modules/ai-catalog/sources/extra-rates.js'),
+    ])
   loaded = {
     disconnectDb: db.disconnectDb,
     backfillCatalogLogos: logos.backfillCatalogLogos,
     syncBootstrapAiCatalog: seed.syncBootstrapAiCatalog,
     syncModelsDevCatalog: modelsDev.syncModelsDevCatalog,
     syncOpenRouterCatalog: openRouter.syncOpenRouterCatalog,
+    syncExtraRates: extraRates.syncExtraRates,
   }
 
   // Upstream model sources run before the harness seed so harness-model
@@ -204,6 +231,11 @@ async function main(): Promise<void> {
       ? [
           () => runModelsDev(apply, null),
           () => runOpenRouter(apply, null),
+          // The refresh goes on when this file cannot be read.
+          async () => {
+            await runExtraRates(apply)
+            return true
+          },
           () => runSeed(apply),
           () => runLogoBackfill(apply),
         ]
@@ -211,7 +243,9 @@ async function main(): Promise<void> {
         ? [() => runModelsDev(apply, filePath)]
         : source === 'openrouter'
           ? [() => runOpenRouter(apply, filePath)]
-          : [() => runSeed(apply), () => runLogoBackfill(apply)]
+          : source === 'litellm'
+            ? [() => runExtraRates(apply)]
+            : [() => runSeed(apply), () => runLogoBackfill(apply)]
 
   try {
     for (const runStep of orderedSources) {

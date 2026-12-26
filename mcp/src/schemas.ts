@@ -100,6 +100,7 @@ import {
   releaseNoteViewSchema,
   releaseNotesContextSchema,
   releaseWithNotesWarningsSchema,
+  runListItemSchema,
 } from '@876/projects/contracts'
 import {
   activityItemSchema,
@@ -2232,8 +2233,7 @@ export const goalsListOutputSchema = z.object({
 })
 
 export const goalGetOutputSchema = z.object({
-  goal: goalDetailSchema,
-  memberIssues: z.array(issueSchema).optional(),
+  goal: goalDetailSchema.extend({ issues: z.array(issueSchema).optional() }),
   memberIssueTotalCount: z.number().int().nullable().optional(),
   hasMore: z
     .boolean()
@@ -2673,9 +2673,40 @@ export const repositoriesUpdateSchema = z
   })
   .strict()
 
+const runListStatus = z.enum([...deliveryRunStatuses.options, 'open'])
+const runListRef = (description: string) =>
+  trimmedString.optional().describe(description)
+const runListTime = (description: string) =>
+  z.number().int().min(0).optional().describe(description)
+
 export const runsListSchema = z
   .object({
-    ref: deliveryRunRef('The issue ID or identifier that owns the runs.'),
+    status: z
+      .union([runListStatus, z.array(runListStatus).min(1)])
+      .optional()
+      .describe(
+        'One or several Run statuses, or open: all not completed, canceled or failed.'
+      ),
+    project: runListRef('Project key or ID.'),
+    goal: runListRef('Goal key or ID.'),
+    issue: runListRef('Issue ID or identifier.'),
+    plan: runListRef('Plan key or ID.'),
+    issueStatus: z
+      .enum([
+        'triage',
+        'backlog',
+        'unstarted',
+        'started',
+        'completed',
+        'canceled',
+      ])
+      .optional()
+      .describe("Category of the Issue's status."),
+    createdBy: runListRef('User ID of the creator.'),
+    updatedBefore: runListTime('Last changed before this time, Unix seconds.'),
+    updatedSince: runListTime(
+      'Last changed at or after this time, Unix seconds.'
+    ),
     limit: z
       .number()
       .int()
@@ -2688,7 +2719,7 @@ export const runsListSchema = z
       .trim()
       .min(1)
       .optional()
-      .describe('Run ID cursor; returns the runs after it.'),
+      .describe('nextStartingAfter of the page before.'),
   })
   .strict()
 export const runsCreateSchema = z
@@ -2869,7 +2900,7 @@ export const runsCompleteSchema = z
       .trim()
       .min(1)
       .describe(
-        'The admitted root Execution requesting atomic Run finalization. The server terminalizes it with the Run.'
+        'Your own Execution. As the Run’s admitted root it is terminalized with the Run. An orchestrator off the Run, of the same person or of an organization admin, may complete a Run whose sessions have all ended and is left running.'
       ),
   })
   .strict()
@@ -4360,7 +4391,7 @@ export const repositoryOutputSchema = z.object({
   repository: repositoryPayloadSchema,
 })
 export const runsListOutputSchema = z.object({
-  runs: z.array(runPayloadSchema),
+  runs: z.array(runListItemSchema),
   totalCount: z.number().int().nullable().optional(),
   hasMore: z.boolean(),
   nextStartingAfter: z.string().nullable(),

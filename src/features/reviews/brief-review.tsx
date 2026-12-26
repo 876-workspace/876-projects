@@ -3,6 +3,14 @@ import type { Execution, RunTask } from '@876/projects/contracts'
 import type { ExecutionReview, ReviewFinding } from '@876/projects/reviews'
 import { Badge } from '@/design-system/primitives/badge'
 import { VERDICT_LABEL, VERDICT_TONE } from './review-labels'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
 
 /** Attempts of one Brief with the latest review verdict of each. */
 export function BriefAttempts({
@@ -18,31 +26,31 @@ export function BriefAttempts({
   )
   return (
     <div className="mt-3 max-w-full overflow-x-auto">
-      <table aria-label="Attempts" className="text-small w-full">
-        <thead>
-          <tr>
-            <th className="text-left">Attempt</th>
-            <th className="text-left">Execution</th>
-            <th className="text-left">Review</th>
-          </tr>
-        </thead>
-        <tbody>
+      <Table aria-label="Attempts">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Attempt</TableHead>
+            <TableHead>Execution</TableHead>
+            <TableHead>Review</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {attempts.map((execution, index) => {
             const latest = reviews
               ?.filter((review) => review.executionId === execution.id)
               .sort((a, b) => b.createdAt - a.createdAt)[0]
             return (
-              <tr key={execution.id}>
-                <td>{index + 1}</td>
-                <td>
+              <TableRow key={execution.id}>
+                <TableCell className="whitespace-normal">{index + 1}</TableCell>
+                <TableCell className="whitespace-normal">
                   <Link
                     className="underline underline-offset-4"
                     href={`/runs/executions/${encodeURIComponent(execution.id)}#review`}
                   >
                     {execution.status}
                   </Link>
-                </td>
-                <td>
+                </TableCell>
+                <TableCell className="whitespace-normal">
                   {reviews === null ? (
                     'Review unavailable'
                   ) : latest ? (
@@ -52,12 +60,12 @@ export function BriefAttempts({
                   ) : (
                     'not reviewed'
                   )}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )
           })}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   )
 }
