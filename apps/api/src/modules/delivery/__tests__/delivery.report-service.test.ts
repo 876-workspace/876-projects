@@ -49,7 +49,7 @@ vi.mock('../../issues/index.js', () => ({
   advanceForDeliverySafely: advance,
 }))
 const service = await import('../delivery.report-service.js')
-const { createExecutionReportBodySchema, finalizeExecutionReportBodySchema } =
+const { createExecutionReportBodySchema } =
   await import('../delivery.schemas.js')
 
 const timestamp = 1700000000n
@@ -341,7 +341,7 @@ describe('execution report domain', () => {
     )
   })
 
-  it('moves the Issues to In review on a final completed report only', async () => {
+  it('keeps Issues out of In review when a worker finishes without a PR', async () => {
     mocks.delivery.retrieveExecution.mockResolvedValue({
       id: 'agex_1',
       runId: 'run_1',
@@ -354,12 +354,7 @@ describe('execution report domain', () => {
     await create({ status: 'final', result: 'failed' })
     expect(advance).not.toHaveBeenCalled()
     await create({ status: 'final', result: 'completed' })
-    expect(advance).toHaveBeenCalledWith(
-      expect.any(String),
-      ['iss_2', 'iss_1'],
-      'in-review',
-      { type: 'agent', id: 'agex_1' }
-    )
+    expect(advance).not.toHaveBeenCalled()
   })
 
   it('emits only a submitted event for a partial report', async () => {
@@ -537,6 +532,7 @@ describe('execution report domain', () => {
       expect(mocks.scan).toHaveBeenCalledWith('org_1', 'agex_1')
     )
     expect(result.data).toMatchObject({ status: 'final' })
+    expect(advance).not.toHaveBeenCalled()
   })
 
   it('does not finalize superseded historical reports', async () => {

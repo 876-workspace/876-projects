@@ -20,7 +20,10 @@ import {
   type LaunchConfirmation,
 } from './daemon/launch-confirmation.js'
 import { commandUsage, helpRequested } from './help.js'
-import { busyAccountWarning } from './daemon/account-launch-feedback.js'
+import {
+  busyAccountWarning,
+  signedOutInstall,
+} from './daemon/account-launch-feedback.js'
 import { inspectMcpBuildCurrency } from './api-version.js'
 import { findStaleMcpServers, formatStaleMcpServers } from './mcp-processes.js'
 import { agentToolsBuildCommand } from './build-currency.js'
@@ -129,6 +132,7 @@ import { resolveLaunchModel } from './model-catalog.js'
 import {
   newOfflineExecutionId,
   probeDelegationOutage,
+  projectsLaunchDeadline,
   projectsRequestDeadline,
   syncOfflineExecutions,
 } from './daemon/offline-executions.js'
@@ -139,6 +143,7 @@ import {
 } from './native-worker-command.js'
 import {
   checkLocalInstallBeforeLaunch,
+  harnessSignInCommand,
   PREFLIGHT_ERROR_CODES,
   type PreflightCode,
 } from './daemon/preflight.js'
@@ -1145,7 +1150,7 @@ function failDelegate(
     emitCliError(out, formatted)
   } else {
     out.log(formatted)
-    if (extra.quota) out.log(extra.quota.text)
+    if (extra.quota && extra.usage) out.log(extra.quota.text)
   }
   return code
 }
@@ -1275,8 +1280,8 @@ export function delegateLaunchResult(
     pid: started.pid,
     bindingPending: !started.bindingRecorded,
     warnings: [
-      ...recipe.warnings,
       ...(quota && !recipe.warnings.includes(quota) ? [quota] : []),
+      ...recipe.warnings,
     ],
     ...(usage ? { checks: recipe.checks, advice: recipe.advice } : {}),
   }
@@ -1401,8 +1406,10 @@ async function commandRecipeInner(
         'invalid-credentials',
         'Projects credentials unavailable. Run eight76 login.'
       )
-    const { buildLaunchRecipe, resolveRecipeModel } =
+    const { buildLaunchRecipe, checkNamedInstall, resolveRecipeModel } =
       await import('./daemon/launch-recipe.js')
+    const account = options.account ?? preset?.account ?? harness
+    if (account) await checkNamedInstall(env, account)
     const resolved =
       requestedModel || harness
         ? await resolveRecipeModel(api, env.homeDir, harness, requestedModel)
@@ -1615,7 +1622,8 @@ async function commandRecipeInner(
             unconfirmedWarning(recipe.executionId, check.waitedMs)
           )
         const result = delegateLaunchResult(recipe, started, options.usage)
-        const warnings = [...notes, ...result.warnings]
+        const waiting = check.status === 'unconfirmed'
+        const warnings = [...result.warnings, ...notes]
         if (options.wait)
           return commandWait(
             env,
@@ -1635,6 +1643,14 @@ async function commandRecipeInner(
           JSON.stringify(
             {
               ...result,
+              ...(waiting
+                ? {
+                    state: 'waiting',
+                    queuedReason: check.lastStatus
+                      ? `Projects last reported ${check.lastStatus}. Worker startup is unconfirmed.`
+                      : 'Projects has not confirmed worker startup.',
+                  }
+                : {}),
               warnings,
               ...launchedBy,
             },
@@ -2077,6 +2093,28 @@ async function commandDelegateInner(
   }
   const targetMachine = resolvedMachine.target
   const target = targetMachine.local ? localTarget : rawTarget
+  if (!targetMachine.local && target?.account && targetMachine.id) {
+    const install = signedOutInstall(
+      initialFleet,
+      target.account,
+      targetMachine.id
+    )
+    if (install) {
+      const harness =
+        install.installs?.find((item) => item.machineId === targetMachine.id)
+          ?.harnessKey ??
+        target.harness ??
+        install.providerKey
+      const login = harnessSignInCommand(harness)
+      return failDelegate(
+        out,
+        json,
+        `${target.account} is signed out on ${targetMachine.label}. ${login ? `Run ${login} there for ${target.account}.` : 'Sign in there and retry.'}`,
+        1,
+        { errorCode: 'projects/auth-required' }
+      )
+    }
+  }
   const request = buildRequest(target)
   const agyTarget =
     target?.harness === 'agy' || target?.harness === 'antigravity'
@@ -2089,6 +2127,10 @@ async function commandDelegateInner(
   }
 
   if (targetMachine.local && (target?.harness || target?.account)) {
+    if (target.account) {
+      const { checkNamedInstall } = await import('./daemon/launch-recipe.js')
+      await checkNamedInstall(env, target.account)
+    }
     const installCheck = await withPhaseDeadline(
       'checking the local install',
       () =>
@@ -2328,7 +2370,7 @@ async function commandDelegateInner(
       ...(join ? { join: true } : {}),
       ...claim,
     },
-    projectsRequestDeadline()
+    projectsLaunchDeadline()
   )
 
   if (createdRes.error) {
@@ -2665,7 +2707,7 @@ async function commandDelegateInner(
           )
         )
       } else {
-        out.log(`${summary}\n${quota.text}`)
+        out.log(withUsage ? `${summary}\n${quota.text}` : summary)
       }
       return 0
     }
@@ -3057,7 +3099,7 @@ async function commandDelegateInner(
     const launched = parentLine()
     if (launched) out.log(launched)
     for (const warning of allWarnings) out.log(warning)
-    out.log(quota.text)
+    if (withUsage) out.log(quota.text)
   }
   return exitCode
 }

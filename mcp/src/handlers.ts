@@ -1,3 +1,4 @@
+import { issueListQuery } from '@876/projects/contracts'
 import { homedir } from 'node:os'
 
 import { flushSessionUpdate, readSessionState } from '@876/agent-runtime'
@@ -65,6 +66,7 @@ import {
   getCurrentPidEntry,
   getCurrentPidHomeDir,
   registerOwnedChildSession,
+  childSessionNotice,
   registerSessionBrief,
   isSessionBoundToBrief,
   getOwnedBriefChildSession,
@@ -648,19 +650,35 @@ export async function handleIssuesList(
         .join(', '),
     })
 
-  const query: ListIssuesQuery = {}
+  let query: ListIssuesQuery
+  try {
+    query = issueListQuery(parsed.data)
+  } catch (error) {
+    return toolError({
+      code: 'validation/invalid-arguments',
+      message: error instanceof Error ? error.message : String(error),
+    })
+  }
   if (parsed.data.project !== undefined) query.project = parsed.data.project
-  if (parsed.data.goal !== undefined) query.goalId = parsed.data.goal
-  if (parsed.data.status !== undefined) query.status = parsed.data.status
-  if (parsed.data.priority !== undefined) query.priority = parsed.data.priority
-  if (parsed.data.workKind !== undefined) query.workKind = parsed.data.workKind
-  if (parsed.data.assignee !== undefined) query.assignee = parsed.data.assignee
-  if (parsed.data.label !== undefined) query.label = parsed.data.label
-  if (parsed.data.parent !== undefined) query.parent = parsed.data.parent
   if (parsed.data.q !== undefined) query.q = parsed.data.q
-  if (parsed.data.updatedSince !== undefined)
-    query.updatedSince = parsed.data.updatedSince
-  if (parsed.data.order !== undefined) query.order = parsed.data.order
+  if (parsed.data.order !== undefined) {
+    if (query.view) {
+      const field = {
+        updated: 'updatedAt',
+        created: 'createdAt',
+        priority: 'priority',
+        manual: 'position',
+        completed: 'completedAt',
+      }[parsed.data.order]
+      query.sort = [
+        {
+          field,
+          direction:
+            field === 'position' || field === 'priority' ? 'asc' : 'desc',
+        },
+      ]
+    } else query.order = parsed.data.order
+  }
   if (parsed.data.limit !== undefined) query.limit = parsed.data.limit
   if (parsed.data.startingAfter !== undefined)
     query.startingAfter = parsed.data.startingAfter
@@ -3643,6 +3661,7 @@ export async function handleBriefContext(
   let warning = ''
   let attempt: number | undefined
   let executionId: string | undefined
+  let childNotice = ''
   try {
     const entry = getCurrentPidEntry()
     const pidHome = getCurrentPidHomeDir()
@@ -3747,6 +3766,7 @@ export async function handleBriefContext(
         id,
         briefRefs
       )
+      childNotice = `\n${childSessionNotice(id)}`
     }
     noteSessionActivity(id)
     // Best effort: a session without a process record yet cannot be marked
@@ -3772,7 +3792,7 @@ export async function handleBriefContext(
   )
   if (result.error !== null) return toolError(result.error)
   const header = executionId
-    ? `session: ${executionId}\nexecution: ${executionId}\n\n`
+    ? `session: ${executionId}\nexecution: ${executionId}${childNotice}\n\n`
     : ''
   const budget = Math.max(0, 12000 - header.length - warning.length)
   let body = result.data.markdown

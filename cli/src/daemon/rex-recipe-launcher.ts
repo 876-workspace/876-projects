@@ -3,6 +3,7 @@ import { readFile, unlink } from 'node:fs/promises'
 import type { ProjectsClient } from '@876/projects'
 
 import { discardWorkerPrompt } from '../harnesses/worker-prompt-input.js'
+import { discardLaunchRecord } from './launch/launch-record.js'
 import { machineId } from './machine.js'
 import { RexClient } from '../runtimes/rex-client.js'
 import { RexLaunchError, runInRex } from '../runtimes/rex-runner.js'
@@ -20,7 +21,7 @@ export type StartRexRecipeInput = {
 }
 
 export type LaunchRexRecipeInput = StartRexRecipeInput & {
-  projects: Pick<ProjectsClient, 'delivery'>
+  projects: Pick<ProjectsClient, 'delivery' | 'runtime'>
   organizationId: string
   retryDelaysMs?: readonly number[]
   sleep?: (ms: number) => Promise<void>
@@ -121,7 +122,9 @@ export async function recordRexBinding(
     model,
   } = input
   const delays = input.retryDelaysMs ?? BINDING_RETRY_DELAYS_MS
-  const sleep = input.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+  const sleep =
+    input.sleep ??
+    ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
   const machine = await machineId(homeDir)
   const update = {
     provider: 'rex',
@@ -159,19 +162,32 @@ export async function launchRexRecipe(
   input: LaunchRexRecipeInput
 ): Promise<LaunchRexRecipeResult> {
   const started = await startRexRecipe(input).catch(async (error: unknown) => {
-    const detail = error instanceof RexLaunchError
-      ? `${error.kind}: ${error.message}`
-      : error instanceof Error ? error.message : String(error)
-    await input.projects.delivery.delegation.runtimeUpdate(
-      input.organizationId, input.executionId, {
+    const detail =
+      error instanceof RexLaunchError
+        ? `${error.kind}: ${error.message}`
+        : error instanceof Error
+          ? error.message
+          : String(error)
+    // No block means no forwarder, so the launcher revokes the telemetry.
+    await discardLaunchRecord({
+      homeDir: input.homeDir,
+      executionId: input.executionId,
+      revoke: (id) =>
+        input.projects.runtime.revokeObserverCredential(
+          input.organizationId,
+          id
+        ),
+    })
+    await input.projects.delivery.delegation
+      .runtimeUpdate(input.organizationId, input.executionId, {
         provider: 'rex',
         authority: 'projects',
         runtimeStatus: 'startup_failed',
         endReason: 'startup-failed',
         endDetail: detail.slice(0, 900),
         endClass: 'crash',
-      }
-    ).catch(() => undefined)
+      })
+      .catch(() => undefined)
     throw error
   })
   const binding = await recordRexBinding({ ...input, ...started })

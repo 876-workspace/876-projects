@@ -43,7 +43,11 @@ export async function readRunClosureFacts(tenantId: string, runId: string) {
 
   const phaseIds = [
     ...run.briefs.map((brief) => brief.phaseId),
-    ...run.steps.map((step) => step.sourceRef),
+    ...run.steps.map((step) =>
+      step.sourceRef?.startsWith(`${runId}:`)
+        ? step.sourceRef.slice(runId.length + 1)
+        : step.sourceRef
+    ),
   ].filter((id): id is string => Boolean(id))
   const phaseNumbers = run.steps.flatMap((step) => {
     const match = PHASE_STEP_KEY.exec(step.key)
@@ -85,6 +89,24 @@ export async function readRunClosureFacts(tenantId: string, runId: string) {
       })
     : []
 
+  const openBriefIds = run.briefs
+    .filter((brief) => OPEN_COMPLETION_BRIEF_STATUSES.includes(brief.status))
+    .map((brief) => brief.id)
+  const mergedPr =
+    openBriefIds.length && run.issue.completedAt !== null && !openNamed.length
+      ? await prisma.workItemDevelopmentLink.findFirst({
+          where: {
+            tenantId,
+            runId,
+            kind: 'pull-request',
+            state: 'merged',
+            tier: 'closing',
+            workItemId: { in: [run.issue.id, ...namedIds] },
+          },
+          select: { url: true },
+        })
+      : null
+
   return {
     status: run.status as RunStatus,
     projectId: run.projectId,
@@ -98,9 +120,8 @@ export async function readRunClosureFacts(tenantId: string, runId: string) {
     runningSessionIds: run.executions
       .filter((execution) => RUNNING.includes(execution.status))
       .map((execution) => execution.id),
-    openBriefIds: run.briefs
-      .filter((brief) => OPEN_COMPLETION_BRIEF_STATUSES.includes(brief.status))
-      .map((brief) => brief.id),
+    openBriefIds,
+    mergedPrUrl: mergedPr?.url,
     executionCount: run.executions.length,
   }
 }
@@ -133,6 +154,9 @@ export async function listOpenRunIdsNamingIssues(
           ? [
               { briefs: { some: { phaseId: { in: phaseIds } } } },
               { steps: { some: { sourceRef: { in: phaseIds } } } },
+              ...phaseIds.map((id) => ({
+                steps: { some: { sourceRef: { endsWith: `:${id}` } } },
+              })),
               ...phases.map((phase) => ({
                 planId: phase.planId,
                 steps: { some: { key: `phase-${phase.number}` } },

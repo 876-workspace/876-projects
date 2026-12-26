@@ -37,7 +37,11 @@ const request = (over: Partial<ExecutionRequest>): ExecutionRequest => ({
 const boardRequest = (
   over: Partial<ExecutionBoardRequest>
 ): ExecutionBoardRequest => {
-  const { leaseId: _leaseId, attemptNumber: _attemptNumber, ...rest } = request({})
+  const {
+    leaseId: _leaseId,
+    attemptNumber: _attemptNumber,
+    ...rest
+  } = request({})
   return {
     ...rest,
     ...over,
@@ -168,7 +172,7 @@ describe('eight76 fleet board', () => {
       ],
     })
     expect(text).toContain(
-      'hz-main (online): 4096 MB free (machine snapshot at 1970-01-01T00:00:00.000Z), 1 slot free, workers 2 of 3, 0 running, 0 waiting, 1 orchestrator'
+      'hz-main (online): 4096 MB free (machine snapshot at 1970-01-01T00:00:00.000Z), 1 slot free, workers 2 of 3, 2 running, 0 waiting, 1 orchestrator'
     )
     expect(text).toMatch(/orchestrator\s+PROJ-300\s+agex_bob 60s.*Bob$/m)
     expect(text).toContain('Private machine mch_priv (online): 2 running')
@@ -340,14 +344,23 @@ describe('eight76 fleet board', () => {
               protected: false,
               protectedReason: null,
             },
+            {
+              pid: 640,
+              harness: 'codex',
+              cwd: '/root/wt/worker',
+              memoryMb: 140,
+              ageSeconds: 60,
+              executionId: 'agex_rex_worker',
+              protected: false,
+              protectedReason: null,
+            },
           ],
           requests: [
             request({
               key: 'q1',
               state: 'queued',
               reasonCode: 'MACHINE_AT_CAPACITY',
-              reasonDetail:
-                '2 workers running (limit 2)',
+              reasonDetail: '2 workers running (limit 2)',
             }),
           ],
         },
@@ -364,6 +377,7 @@ describe('eight76 fleet board', () => {
     expect(text).toMatch(
       /observed\s+mcp\s+pid 518\s+180 MB\s+60m\s+\/root\/wt\/orphan/
     )
+    expect(text).not.toContain('pid 640')
   })
 })
 
@@ -577,13 +591,21 @@ describe('ServerAdmission', () => {
   })
 })
 
-
 it('shows pending release numbers and redacts a private claim even without machine rows', () => {
-  expect(formatExecutionBoard({
-    machines: [],
-    releaseQueues: [{
-      repositoryId: 'repo_1', name: 'Projects\u001b', pendingNumbers: [41, 42],
-      owner: { executionId: null, machineId: null, expiresAt: 10 }, morePending: true,
-    }],
-  })).toBe('No machines.\nrelease Projects  (repo_1): private owner; pending #41, #42, …')
+  expect(
+    formatExecutionBoard({
+      machines: [],
+      releaseQueues: [
+        {
+          repositoryId: 'repo_1',
+          name: 'Projects\u001b',
+          pendingNumbers: [41, 42],
+          owner: { executionId: null, machineId: null, expiresAt: 10 },
+          morePending: true,
+        },
+      ],
+    })
+  ).toBe(
+    'No machines.\nrelease Projects  (repo_1): private owner; pending #41, #42, …'
+  )
 })

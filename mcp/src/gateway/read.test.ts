@@ -204,7 +204,11 @@ describe('projects_read', () => {
       },
     })
     expect(list).toHaveBeenCalledWith('org_test_123', {
-      status: 'todo',
+      view: 'system:all',
+      filter: {
+        logic: 'and',
+        conditions: [{ field: 'status', operator: 'has-any', value: ['todo'] }],
+      },
       limit: 2,
     })
     expect(textOf(result).split('\n')[0]).toBe('issue.list: 2 record(s)')

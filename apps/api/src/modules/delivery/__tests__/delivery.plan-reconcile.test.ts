@@ -1653,7 +1653,7 @@ describe('plan.reconcile', () => {
 
     // Missing phase-3 RunStep was created via Phase 2 mirror helper and linked to impbrf_3.
     const step3 = [...mocks.store.steps.values()].find(
-      (s) => s.key === 'phase-3' && s.sourceRef === 'pphase_3'
+      (s) => s.key === 'phase-3' && s.sourceRef === 'imprun_243:pphase_3'
     )
     expect(step3).toBeDefined()
     expect(mocks.store.briefs.get('impbrf_3')!.stepId).toBe(step3!.id)

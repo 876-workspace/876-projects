@@ -9,6 +9,7 @@ import {
 import {
   agentParamsSchema,
   listAgentsSchema,
+  listChangesSchema,
   listOrchestratorsSchema,
   listTodosSchema,
   orchestratorParamsSchema,
@@ -17,7 +18,7 @@ import {
 } from './live-record.schemas.js'
 import * as service from './live-record.service.js'
 
-/** Who reads, as the live view of agent-session.controller.ts has it. */
+/** Who reads, and the Projects they can read. */
 async function viewerOf(req: Request, res: Response): Promise<service.Viewer> {
   const scope = getRequestProjectAccessScope(res)
   return {
@@ -44,6 +45,21 @@ export async function listOrchestrators(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await service.listOrchestrators(
+      path.data.organizationId,
+      await viewerOf(req, res),
+      query.data
+    )
+  )
+}
+
+export async function listChanges(req: Request, res: Response) {
+  const path = params(organizationParamsSchema, req)
+  if (path.error !== null) return sendProjectsResult(res, path)
+  const query = queryOf(listChangesSchema, req)
+  if (query.error !== null) return sendProjectsResult(res, query)
+  return sendProjectsResult(
+    res,
+    await service.listChanges(
       path.data.organizationId,
       await viewerOf(req, res),
       query.data

@@ -3200,14 +3200,12 @@ export function withoutRunSteps(sessions: AgentSession[]): AgentSession[] {
 
 /**
  * Lists the agent session tree. `readableProjectIds`, when set, limits it to
- * the caller's readable Projects before the limit is applied. `everyRoot` lifts
- * that limit for a reader that filters after it, so no running agent is cut.
+ * the caller's readable Projects before the limit is applied.
  */
 export async function list(
   organizationId: string,
   query: ListAgentSessionsQuery = {},
-  readableProjectIds?: ReadonlySet<string>,
-  { everyRoot = false }: { everyRoot?: boolean } = {}
+  readableProjectIds?: ReadonlySet<string>
 ) {
   const result = await execute(organizationId, async (tx, tenantId) => {
     const at = Date.now()
@@ -3232,7 +3230,7 @@ export async function list(
     const matchesLiveTree = (session: AgentSession): boolean =>
       isActiveAgentSession(session, at) ||
       (session.children ?? []).some(matchesLiveTree)
-    const limit = everyRoot ? undefined : Math.min(query.limit ?? 50, 200)
+    const limit = Math.min(query.limit ?? 50, 200)
     // Runs on the outlines to choose the sessions, then on their full trees.
     const select = (tree: AgentSession[]): AgentSession[] => {
       const scopedRoots = (

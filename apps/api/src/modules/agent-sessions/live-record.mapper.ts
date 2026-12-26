@@ -13,7 +13,7 @@ import {
   type AgentSessionOutcome,
   type AgentSessionStage,
   type LiveAgentCounts,
-  type LiveAgentRecord,
+  type LiveAgent,
   type LiveBrief,
   type LiveGoal,
   type LiveHealth,
@@ -38,6 +38,7 @@ import {
   sessionPresence,
   taskStatus,
   titleCandidates,
+  type PresenceRow,
   type SessionRow,
 } from './agent-session.mapper.js'
 import type {
@@ -114,6 +115,25 @@ export function liveCounts(states: Iterable<LiveState>): LiveAgentCounts {
 /** Where a list was read, for `changes`: the server's time in Unix seconds. */
 export const liveCursor = (at: number) =>
   `lc_${Buffer.from(String(at)).toString('base64url')}`
+
+/** The time a cursor holds, in Unix seconds; null when it is not a cursor. */
+export function readLiveCursor(cursor: string): number | null {
+  const encoded = /^lc_([A-Za-z0-9_-]+)$/.exec(cursor)?.[1]
+  const text = encoded ? Buffer.from(encoded, 'base64url').toString() : ''
+  return /^\d{1,12}$/.test(text) ? Number(text) : null
+}
+
+// A process that was seen to exit, with no end recorded yet, is stalled.
+const shownHealth = (
+  state: ReturnType<typeof sessionPresence>['state']
+): LiveHealth => (state === 'ended' ? 'stalled' : state)
+
+/** The health a running session has at a moment, in milliseconds. */
+export const liveHealth = (
+  row: PresenceRow,
+  lastMcpActivityAt: bigint | null,
+  now: number
+): LiveHealth => shownHealth(sessionPresence(row, lastMcpActivityAt, now).state)
 
 /** What places a session in a list. */
 export type Ordered = {
@@ -242,8 +262,7 @@ function signals(source: RecordSource) {
     session.lastMcpActivityAt,
     source.now
   )
-  // A process that was seen to exit, with no end recorded yet, is stalled.
-  const shown = presence.state === 'ended' ? 'stalled' : presence.state
+  const shown = shownHealth(presence.state)
   const health: LiveHealth | null = state === 'running' ? shown : null
   const lastActiveAt = seconds(presence.latestServerActivity)
   if (state !== 'running' && state !== 'queued')
@@ -364,7 +383,7 @@ export function orchestratorRecord(source: RecordSource): LiveOrchestrator {
 export function agentRecord(
   source: RecordSource,
   place: { parent: string; orchestrator: string }
-): LiveAgentRecord {
+): LiveAgent {
   const { session, launch, state } = source
   const own = ownIssue(source)
   return {
@@ -427,7 +446,7 @@ const whole = <T>(found: ReadonlyMap<string, T>, id: unknown): T | string =>
 
 /** Puts the records that `paths` name in place of their ids. */
 export function expandRecord(
-  record: LiveOrchestrator | LiveAgentRecord,
+  record: LiveOrchestrator | LiveAgent,
   paths: ReadonlySet<string>,
   found: Expansions
 ): void {

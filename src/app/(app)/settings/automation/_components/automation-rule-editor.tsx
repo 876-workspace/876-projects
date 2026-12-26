@@ -297,16 +297,18 @@ export function ProjectsAutomationRuleEditor({
           </div>
 
           {trigger.endsWith('.property-changed') ? (
-          <p className="text-fg-muted text-small">
-            Match changedProperty using equals or is one of. Use a property key such as title, state or cf:severity.
-          </p>
-        ) : trigger === 'custom-record.button-pressed' ? (
-          <p className="text-fg-muted text-small">
-            Match module with an exact module key. List Set field actions in the order they should run.
-          </p>
-        ) : null}
+            <p className="text-fg-muted text-small">
+              Match changedProperty using equals or is one of. Use a property
+              key such as title, state or cf:severity.
+            </p>
+          ) : trigger === 'custom-record.button-pressed' ? (
+            <p className="text-fg-muted text-small">
+              Match module with an exact module key. List Set field actions in
+              the order they should run.
+            </p>
+          ) : null}
 
-        {conditions.length === 0 ? (
+          {conditions.length === 0 ? (
             <p className="text-fg-muted text-small">
               No conditions. The rule runs on every trigger event.
             </p>
@@ -449,6 +451,12 @@ export function ProjectsAutomationRuleEditor({
 
               <div className="flex flex-wrap items-end gap-2">
                 {ACTION_PARAM_SPECS[action.type].map((spec) => {
+                  if (
+                    spec.key === 'daysFromNow' &&
+                    typeof action.params.startsAt === 'number'
+                  ) {
+                    return null
+                  }
                   const raw = action.params[spec.key]
                   if (spec.kind === 'checkbox') {
                     const id = domId('action', String(index), spec.key)
@@ -477,14 +485,25 @@ export function ProjectsAutomationRuleEditor({
                   }
                   if (spec.kind === 'encoding') {
                     const id = domId('action', String(index), spec.key)
-                    return <div key={spec.key}>
-                      <Label htmlFor={id}>{spec.label}</Label>
-                      <NativeSelect id={id} value={raw === 'json' ? 'json' : 'text'}
-                        onChange={(event) => updateActionParam(index, spec.key, event.target.value)}>
-                        <option value="text">Text</option>
-                        <option value="json">JSON literal</option>
-                      </NativeSelect>
-                    </div>
+                    return (
+                      <div key={spec.key}>
+                        <Label htmlFor={id}>{spec.label}</Label>
+                        <NativeSelect
+                          id={id}
+                          value={raw === 'json' ? 'json' : 'text'}
+                          onChange={(event) =>
+                            updateActionParam(
+                              index,
+                              spec.key,
+                              event.target.value
+                            )
+                          }
+                        >
+                          <option value="text">Text</option>
+                          <option value="json">JSON literal</option>
+                        </NativeSelect>
+                      </div>
+                    )
                   }
                   if (spec.kind === 'number') {
                     return (

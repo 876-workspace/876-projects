@@ -340,6 +340,107 @@ describe('agent sessions', () => {
     }
   })
 
+  it('keeps the calls of a child on a shared connection apart from its parent', async () => {
+    const s = await setup()
+    try {
+      const call = (args: Record<string, unknown>) =>
+        s.client.callTool({ name: 'projects_session', arguments: args })
+      const tasks = [{ title: 'Child step', status: 'in_progress' }]
+      setCurrentSession('root')
+      const started = await call({
+        action: 'start',
+        title: 'Worker',
+        parent: 'root',
+      })
+      expect(textOf(started)).toContain(
+        'Send `session: child` with every later projects_session update and end.'
+      )
+      setCurrentSession('other')
+      setCurrentSession('root')
+
+      const unnamed = await call({ action: 'update', tasks })
+      expect(unnamed.isError).toBe(true)
+      expect(textOf(unnamed)).toContain('Bound session: root.')
+      expect(textOf(unnamed)).toContain('Open children: child.')
+      const unnamedEnd = await call({
+        action: 'end',
+        outcome: 'completed',
+        summary: 'Done',
+      })
+      expect(unnamedEnd.isError).toBe(true)
+      expect(s.update).not.toHaveBeenCalled()
+      expect(s.end).not.toHaveBeenCalled()
+
+      const own = await call({ action: 'update', session: 'child', tasks })
+      expect(own.isError).toBeFalsy()
+      expect(s.update).toHaveBeenLastCalledWith(
+        config.organizationId,
+        'child',
+        expect.objectContaining({ tasks })
+      )
+
+      await call({
+        action: 'end',
+        session: 'child',
+        outcome: 'completed',
+        summary: 'Done',
+      })
+      const after = await call({ action: 'update', tasks })
+      expect(after.isError).toBeFalsy()
+      expect(s.update).toHaveBeenLastCalledWith(
+        config.organizationId,
+        'root',
+        expect.objectContaining({ tasks })
+      )
+    } finally {
+      await s.close()
+    }
+  })
+  it('updates only a direct child it did not start, and stops counting a child ended elsewhere', async () => {
+    const s = await setup()
+    try {
+      const call = (args: Record<string, unknown>) =>
+        s.client.callTool({ name: 'projects_session', arguments: args })
+      const parents: Record<string, string> = {
+        hooked: 'root',
+        foreign: 'someone-else',
+        grandchild: 'hooked',
+      }
+      vi.spyOn(s.operator.agentSessions, 'retrieveStatus').mockImplementation(
+        async (_org, id) =>
+          ({
+            data: { id, parentId: parents[id], state: 'active' },
+            error: null,
+          }) as never
+      )
+      setCurrentSession('root')
+      expect(
+        (await call({ action: 'update', session: 'hooked', note: 'Mine' }))
+          .isError
+      ).toBeFalsy()
+      for (const session of ['foreign', 'grandchild']) {
+        const refused = await call({ action: 'update', session, note: 'No' })
+        expect(textOf(refused)).toContain('does not match the bound session')
+      }
+      expect(s.update).toHaveBeenCalledTimes(1)
+
+      await call({ action: 'start', title: 'Worker', parent: 'root' })
+      s.retrieve.mockResolvedValue({
+        data: { id: 'child', state: 'ended' },
+        error: null,
+      } as never)
+      expect(
+        (await call({ action: 'update', note: 'Parent again' })).isError
+      ).toBeFalsy()
+      expect(s.update).toHaveBeenLastCalledWith(
+        config.organizationId,
+        'root',
+        expect.objectContaining({ note: 'Parent again' })
+      )
+    } finally {
+      await s.close()
+    }
+  })
   it('returns execution and run identifiers in session start text', async () => {
     const emptyDir = mkdtempSync(join(tmpdir(), 'mcp-session-start-'))
     const cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue(emptyDir)

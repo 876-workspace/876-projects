@@ -474,7 +474,8 @@ function parseGoalValue(value: unknown): ParsedGoal | null {
   }
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     const record = value as Record<string, unknown>
-    const key = typeof record.key === 'string' ? record.key.trim() || null : null
+    const key =
+      typeof record.key === 'string' ? record.key.trim() || null : null
     const name =
       typeof record.name === 'string' ? record.name.trim() || null : null
     return key || name ? { key, name } : null
@@ -577,7 +578,10 @@ function extractBriefObjective(
   body: string,
   frontMatter: Record<string, unknown>
 ): string | null {
-  if (typeof frontMatter.objective === 'string' && frontMatter.objective.trim()) {
+  if (
+    typeof frontMatter.objective === 'string' &&
+    frontMatter.objective.trim()
+  ) {
     return frontMatter.objective.trim().slice(0, 500)
   }
   const lines = body.split(/\r?\n/)
@@ -600,13 +604,14 @@ function extractBriefObjective(
   return joined ? joined.slice(0, 500) : null
 }
 
-const SCOPE_PATH_CANDIDATE_RE =
-  /`([A-Za-z0-9_@.-]+(?:\/[A-Za-z0-9_@.*[\]()-]+)+(?:\.[a-z0-9]+|\/\*\*|\/)?)`/g
+const SCOPE_PATH_CANDIDATE_RE = /`([^`\n]+)`/g
 
 function extractBriefScopePaths(body: string): string[] {
   const lines = body.split(/\r?\n/)
   const start = lines.findIndex((line) =>
-    /^##\s+(?:Scope|Touches|Files\s+you\s+own|Your\s+paths)\b/i.test(line.trim())
+    /^##\s+(?:Scope|Touches|Files\s+you\s+own|Your\s+paths)\b/i.test(
+      line.trim()
+    )
   )
   if (start === -1) return []
   const seen = new Set<string>()
@@ -617,13 +622,9 @@ function extractBriefScopePaths(body: string): string[] {
     if (!/^[-*]\s+/.test(trimmed)) continue
     for (const match of trimmed.matchAll(SCOPE_PATH_CANDIDATE_RE)) {
       const candidate = match[1]!.replace(/:\d+(?:-\d+)?$/, '')
-      if (
-        candidate.startsWith('http') ||
-        candidate.startsWith('plans/') ||
-        candidate.startsWith('.agents/')
-      ) {
-        continue
-      }
+      if (/^https?:\/\//i.test(candidate)) continue
+      // A name in backticks beside a path, such as `decideAdmission`, is no path.
+      if (/[\s()]/.test(candidate) || !/[/.]/.test(candidate)) continue
       if (!seen.has(candidate)) {
         seen.add(candidate)
         paths.push(candidate)
@@ -772,8 +773,9 @@ export function parsePlanningFolder(
     if (normPath === 'plan.md') {
       const { frontMatter, body } = parseFrontMatter(file.content)
       const headingMatch = body.match(/^#\s+(.+)$/m)
-      const title = (typeof frontMatter.title === 'string' && frontMatter.title.trim())
-        || (headingMatch ? headingMatch[1].trim() : 'Plan')
+      const title =
+        (typeof frontMatter.title === 'string' && frontMatter.title.trim()) ||
+        (headingMatch ? headingMatch[1].trim() : 'Plan')
       const phases = extractPlanPhases(body)
       plan = {
         title,
@@ -805,7 +807,9 @@ export function parsePlanningFolder(
       const fileName = normPath.split('/').pop()!
       const notesMatch = fileName.match(BRIEF_NOTES_FILE_RE)
       if (notesMatch) {
-        notes.push(...parseBriefNotesFile(normPath, notesMatch[1]!, file.content))
+        notes.push(
+          ...parseBriefNotesFile(normPath, notesMatch[1]!, file.content)
+        )
         continue
       }
       const match = fileName.match(BRIEF_FILE_RE)
@@ -875,9 +879,10 @@ export function parsePlanningFolder(
             ? /^(?:D|#)(\d{2,10})$/i.exec(frontMatter.id.trim())
             : null
         const sourceNumber = sourceMatch ? Number(sourceMatch[1]) : number
-        const recordId = typeof frontMatter.recordId === 'string'
-          ? frontMatter.recordId.trim()
-          : null
+        const recordId =
+          typeof frontMatter.recordId === 'string'
+            ? frontMatter.recordId.trim()
+            : null
 
         const headingMatch = body.match(/^#\s+(.+)$/m)
         const rawTitle = headingMatch ? headingMatch[1].trim() : ''
@@ -1187,7 +1192,8 @@ export function checkPlanningFolderWriting(
     ...parsed.briefs.flatMap((brief) =>
       checkRecordWriting('brief', {
         title: brief.title,
-        description: brief.body,
+        description: stripFileHeaderMetadata(brief.body),
+        summary: brief.objective,
       }).map((finding) => ({ path: brief.path, ...finding }))
     ),
   ]
@@ -1209,7 +1215,12 @@ export function planFolderName(files: readonly FolderFile[]): string {
 /** The summary printed by the CLI and returned by the MCP tool (runtime-text.md section 7). */
 export function formatPlanImportSummary(
   folder: string,
-  items: readonly { path: string; action: string; reason?: string; decisionNumber?: number }[],
+  items: readonly {
+    path: string
+    action: string
+    reason?: string
+    decisionNumber?: number
+  }[],
   problems: readonly { path: string; message: string }[] = [],
   documentResult?: {
     documents: {
@@ -1253,7 +1264,9 @@ export function formatPlanImportSummary(
   }
   for (const item of items) {
     if (item.decisionNumber !== undefined) {
-      lines.push(`Decision #${String(item.decisionNumber).padStart(4, '0')} · ${item.path}`)
+      lines.push(
+        `Decision #${String(item.decisionNumber).padStart(4, '0')} · ${item.path}`
+      )
     }
   }
   for (const problem of problems) {

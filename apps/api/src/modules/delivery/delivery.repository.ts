@@ -586,6 +586,8 @@ export async function reopenCompletedRun(
 // Large Runs with many Executions, tasks and verifications exceed Prisma's 5 s default interactive transaction timeout.
 const RUN_TRANSACTION_MAX_WAIT_MS = 2_000
 const RUN_TRANSACTION_TIMEOUT_MS = 20_000
+// Launches made at the same moment queue on the Run's locks, and the wait counts against each one's transaction.
+const DELEGATION_TRANSACTION_TIMEOUT_MS = 40_000
 
 // Repository-only transaction primitive. Services receive domain operations,
 // never a Prisma client. Evidence writes serialize with run completion here.
@@ -594,7 +596,8 @@ export async function withRunTransaction<T>(
   runId: string,
   operation: (tx: Prisma.TransactionClient, run: RunRow) => Promise<T>,
   transaction?: Prisma.TransactionClient,
-  skipLocked = false
+  skipLocked = false,
+  timeoutMs = RUN_TRANSACTION_TIMEOUT_MS
 ): Promise<T | null> {
   const write = async (tx: Prisma.TransactionClient) => {
     const owner = await tx.run.findFirst({
@@ -630,7 +633,7 @@ export async function withRunTransaction<T>(
     ? write(transaction)
     : prisma.$transaction(write, {
         maxWait: RUN_TRANSACTION_MAX_WAIT_MS,
-        timeout: RUN_TRANSACTION_TIMEOUT_MS,
+        timeout: timeoutMs,
       })
 }
 
@@ -4756,16 +4759,19 @@ export async function restartExecutionRuntime(params: {
   return result ?? { kind: 'not-found' }
 }
 
-export async function upsertExecutionUsage(
-  params: Prisma.ExecutionUsageUncheckedCreateInput,
-  db: Prisma.TransactionClient | typeof prisma = prisma
+/** Writes usage rows whole. The caller holds the locks of their executions. */
+export async function replaceExecutionUsages(
+  tenantId: string,
+  rows: Prisma.ExecutionUsageCreateManyInput[],
+  tx: Prisma.TransactionClient
 ): Promise<void> {
-  const { id, tenantId, executionId, createdAt, ...shared } = params
-  await db.executionUsage.upsert({
-    where: { tenantId_executionId: { tenantId, executionId } },
-    create: { id, tenantId, executionId, createdAt, ...shared },
-    update: shared,
+  await tx.executionUsage.deleteMany({
+    where: {
+      tenantId,
+      executionId: { in: rows.map((row) => row.executionId) },
+    },
   })
+  await tx.executionUsage.createMany({ data: rows })
 }
 
 type ExecutionMutationEvent = {
@@ -5576,7 +5582,7 @@ export async function createManagedDelegation(params: {
   /** Runs in the creating transaction once the Execution exists; a throw rolls the delegation back (Issue claims). */
   afterCreate?: (tx: Prisma.TransactionClient) => Promise<void>
 }): Promise<DelegationSnapshotRow | null> {
-  return withRunTransaction(params.tenantId, params.runId, async (tx, run) => {
+  const create = async (tx: Prisma.TransactionClient, run: RunRow) => {
     if (isTerminalRunStatus(run.status)) return null
 
     const launcherId =
@@ -5790,18 +5796,20 @@ export async function createManagedDelegation(params: {
     })
 
     await params.afterCreate?.(tx)
-
-    const created = await tx.execution.findUniqueOrThrow({
-      where: { id: params.execution.id },
-      include: delegationSnapshotInclude,
-    })
-    const [hydrated] = await attachPendingAccessRequests(
-      params.tenantId,
-      [created],
-      tx
-    )
-    return hydrated!
-  })
+    return true
+  }
+  const created = await withRunTransaction(
+    params.tenantId,
+    params.runId,
+    create,
+    undefined,
+    false,
+    DELEGATION_TRANSACTION_TIMEOUT_MS
+  )
+  // Read after the commit: every query inside holds the locks other launches wait for.
+  return created
+    ? retrieveDelegationSnapshot(params.tenantId, params.execution.id)
+    : null
 }
 
 export type AgentRouteHealthRow = Prisma.AgentRouteHealthGetPayload<

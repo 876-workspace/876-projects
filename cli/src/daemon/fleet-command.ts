@@ -3,6 +3,7 @@ import { createInterface } from 'node:readline/promises'
 import {
   fleetAccountReadiness,
   machinesSummary,
+  machineWorkerCounts,
   quotaCheckIn,
   type CleanupReport,
   type ExecutionBoard,
@@ -47,7 +48,10 @@ export type FleetDependencies = {
   /** Every machine and account the caller may see, from the server; null when unreachable. */
   readFleet?: (homeDir: string) => Promise<FleetStatus | null>
   /** Executions on one harness, newest first, to explain a reached limit. */
-  listSessions?: (homeDir: string, harness: string) => Promise<LimitUsageSession[]>
+  listSessions?: (
+    homeDir: string,
+    harness: string
+  ) => Promise<LimitUsageSession[]>
 }
 
 async function listHarnessSessions(
@@ -83,12 +87,18 @@ async function limitExplanations(
   const explanations = new Map<string, string[]>()
   const byHarness = new Map<string, Promise<LimitUsageSession[]>>()
   for (const account of fleet.accounts) {
-    if (fleetAccountReadiness(account, fleet.suspendedRoutes, now).state !== 'limit-reached')
+    if (
+      fleetAccountReadiness(account, fleet.suspendedRoutes, now).state !==
+      'limit-reached'
+    )
       continue
     const harness = account.windows[0]?.harnessKey
     if (!harness) continue
     if (!byHarness.has(harness))
-      byHarness.set(harness, listSessions(homeDir, harness).catch(() => []))
+      byHarness.set(
+        harness,
+        listSessions(homeDir, harness).catch(() => [])
+      )
     explanations.set(
       account.accountRef,
       explainLimitReached(account, fleet, await byHarness.get(harness)!, now)
@@ -140,9 +150,9 @@ type FleetAccountEntry = FleetStatus['accounts'][number]
 function linked(account: FleetAccountEntry, now: number): boolean {
   return Boolean(
     account.plan?.name ||
-      account.planLabel?.trim() ||
-      account.windows.length > 0 ||
-      (account.collector && account.collector.expiresAt > now)
+    account.planLabel?.trim() ||
+    account.windows.length > 0 ||
+    (account.collector && account.collector.expiresAt > now)
   )
 }
 
@@ -166,7 +176,10 @@ export function groupFleetAccounts(
   }
   return [...groups.values()].map((entries) => {
     const lead = entries.find((entry) => linked(entry, now)) ?? entries[0]!
-    return { account: lead, unlinked: entries.filter((entry) => entry !== lead) }
+    return {
+      account: lead,
+      unlinked: entries.filter((entry) => entry !== lead),
+    }
   })
 }
 
@@ -175,41 +188,49 @@ function fleetAccountLines(
   now: number,
   explanations: ReadonlyMap<string, string[]> = new Map()
 ) {
-  const machines = new Map(fleet.machines.map((machine) => [machine.id, machine]))
+  const machines = new Map(
+    fleet.machines.map((machine) => [machine.id, machine])
+  )
   const label = (id: string) => {
     const machine = machines.get(id)
     if (!machine) return 'unknown machine'
     return `${machine.label} (${!machine.online ? 'offline' : machine.draining ? 'draining' : 'online'})`
   }
-  return groupFleetAccounts(fleet.accounts, now).flatMap(({ account, unlinked }) => {
-    const state = fleetAccountReadiness(account, fleet.suspendedRoutes, now)
-    const plan = account.plan?.name || account.planLabel?.trim() || 'plan unknown'
-    const placement = [...new Set(account.machines)].map(label)
-    const lease = account.collector && account.collector.expiresAt > now
-      ? `collector lease: ${label(account.collector.machineId)}`
-      : 'no active collector lease'
-    const opens = state.opensAt === null
-      ? ''
-      : ` · next known availability ${new Date(state.opensAt * 1000).toISOString()}`
-    const linkedHere = new Set(account.machines)
-    const notLinked = [
-      ...new Set(
-        unlinked.flatMap((entry) =>
-          entry.machines.filter((id) => !linkedHere.has(id))
-        )
-      ),
-    ].map(label)
-    const unlinkedNote = unlinked.length
-      ? ` · install not linked to this account: ${notLinked.join(', ') || 'no machine reported'}`
-      : ''
-    const provider = PROVIDER_OF_HARNESS[account.providerKey] ?? account.providerKey
-    return [
-      `  ${account.displayName?.trim() || account.label} (${provider}) · ${plan} · ${READY_ACCOUNT_LABELS[state.state]}${opens} · machines: ${placement.join(', ') || 'none'} · ${lease}${unlinkedNote}`,
-      ...(state.state === 'limit-reached'
-        ? (explanations.get(account.accountRef) ?? [])
-        : []),
-    ]
-  })
+  return groupFleetAccounts(fleet.accounts, now).flatMap(
+    ({ account, unlinked }) => {
+      const state = fleetAccountReadiness(account, fleet.suspendedRoutes, now)
+      const plan =
+        account.plan?.name || account.planLabel?.trim() || 'plan unknown'
+      const placement = [...new Set(account.machines)].map(label)
+      const lease =
+        account.collector && account.collector.expiresAt > now
+          ? `collector lease: ${label(account.collector.machineId)}`
+          : 'no active collector lease'
+      const opens =
+        state.opensAt === null
+          ? ''
+          : ` · next known availability ${new Date(state.opensAt * 1000).toISOString()}`
+      const linkedHere = new Set(account.machines)
+      const notLinked = [
+        ...new Set(
+          unlinked.flatMap((entry) =>
+            entry.machines.filter((id) => !linkedHere.has(id))
+          )
+        ),
+      ].map(label)
+      const unlinkedNote = unlinked.length
+        ? ` · install not linked to this account: ${notLinked.join(', ') || 'no machine reported'}`
+        : ''
+      const provider =
+        PROVIDER_OF_HARNESS[account.providerKey] ?? account.providerKey
+      return [
+        `  ${account.displayName?.trim() || account.label} (${provider}) · ${plan} · ${READY_ACCOUNT_LABELS[state.state]}${opens} · machines: ${placement.join(', ') || 'none'} · ${lease}${unlinkedNote}`,
+        ...(state.state === 'limit-reached'
+          ? (explanations.get(account.accountRef) ?? [])
+          : []),
+      ]
+    }
+  )
 }
 
 /** Machine capacity, account readiness and collector placement, then separate quota readings. */
@@ -226,7 +247,9 @@ export function formatServerFleet(
   return [
     machinesSummary(fleet),
     ...toolLines,
-    ...(accounts.length ? ['Accounts:', ...accounts] : ['Accounts: none registered']),
+    ...(accounts.length
+      ? ['Accounts:', ...accounts]
+      : ['Accounts: none registered']),
     quotaCheckIn(fleet.accounts, now, fleet.suspendedRoutes).text,
   ].join('\n')
 }
@@ -333,11 +356,14 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
     const topLevelCount = machineOrchestrators.filter(
       (orchestrator) => !orchestrator.parentExecutionId
     ).length
-    const observed = machine.observedProcesses ?? []
-    const running = machine.requests.filter((request) =>
-      ['reserved', 'starting', 'running', 'recovering'].includes(request.state)
-    ).length
-    const waiting = machine.requests.length - running
+    // A process tied to an Execution is a known session, not an outside one.
+    const observed = (machine.observedProcesses ?? []).filter(
+      (proc) => proc.executionId === null
+    )
+    const { running, waiting } = machineWorkerCounts(
+      machine.requests,
+      machine.workerHeadroom?.workers
+    )
     const orchSummary =
       topLevelCount > 0
         ? `, ${topLevelCount} orchestrator${topLevelCount === 1 ? '' : 's'}`
@@ -406,13 +432,21 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
       `claim ${(claim.issueIdentifier ?? 'no Issue yet').padEnd(10)} ${claim.executionId}  ${claim.state} ${formatAge(claim.ageSeconds)}${holder ? `  ${holder}` : ''}${claim.launchedByExecutionId ? `  Launched by ${claim.launchedByExecutionId}` : ''}`
     )
   }
-  const display = (value: string) => value.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')
+  const display = (value: string) =>
+    value.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')
   for (const queue of board.releaseQueues ?? []) {
-    const owner = !queue.owner ? 'unclaimed' : queue.owner.executionId
-      ? display(queue.owner.executionId) + (queue.owner.machineId ? ` on ${display(queue.owner.machineId)}` : '')
-      : 'private owner'
-    const pending = queue.pendingNumbers.length ? queue.pendingNumbers.map((number) => `#${number}`).join(', ') : 'none'
-    lines.push(`release ${display(queue.name)} (${display(queue.repositoryId)}): ${owner}; pending ${pending}${queue.morePending ? ', …' : ''}`)
+    const owner = !queue.owner
+      ? 'unclaimed'
+      : queue.owner.executionId
+        ? display(queue.owner.executionId) +
+          (queue.owner.machineId ? ` on ${display(queue.owner.machineId)}` : '')
+        : 'private owner'
+    const pending = queue.pendingNumbers.length
+      ? queue.pendingNumbers.map((number) => `#${number}`).join(', ')
+      : 'none'
+    lines.push(
+      `release ${display(queue.name)} (${display(queue.repositoryId)}): ${owner}; pending ${pending}${queue.morePending ? ', …' : ''}`
+    )
   }
   if (board.moreReleaseQueues) lines.push('More release queues are not shown.')
   return lines.join('\n')
@@ -470,7 +504,14 @@ export async function commandFleet(
         out.log(
           rest.includes('--json')
             ? JSON.stringify(
-                { fleet, quota: quotaCheckIn(fleet.accounts ?? [], undefined, fleet.suspendedRoutes ?? []) },
+                {
+                  fleet,
+                  quota: quotaCheckIn(
+                    fleet.accounts ?? [],
+                    undefined,
+                    fleet.suspendedRoutes ?? []
+                  ),
+                },
                 null,
                 2
               )
@@ -521,7 +562,9 @@ export async function commandFleet(
       out.log(`${machine}: retired.`)
       return 0
     } catch (error) {
-      out.log(error instanceof Error ? error.message : 'Machine retirement failed.')
+      out.log(
+        error instanceof Error ? error.message : 'Machine retirement failed.'
+      )
       return 1
     }
   }

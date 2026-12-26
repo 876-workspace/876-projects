@@ -57,6 +57,7 @@ export async function counts(
       const match = await resolveIssueView({
         organizationId,
         tenantId,
+        scope,
         query: {
           ...params,
           view: params.view ?? `system:${issueViews.defaultView}`,

@@ -482,7 +482,7 @@ export type MirrorPlanPhasesResult = {
 
 /**
  * Mirrors Plan phases into Run Steps for a Run when missing (matched by
- * `sourceRef === phase.id` or `key === 'phase-<number>'`). Shared between
+ * Run and Phase or by the phase key). Shared between
  * `plan.import` and `plan.reconcile`.
  */
 export async function mirrorPlanPhasesToRunSteps(
@@ -507,8 +507,13 @@ export async function mirrorPlanPhasesToRunSteps(
 
   for (const phase of phases) {
     const stepKey = `phase-${phase.number}`
+    // A Phase can be adopted by several Runs. Step refs are tenant-wide.
+    const sourceRef = `${runId}:${phase.id}`
     const existingStep = existingSteps.find(
-      (step) => step.sourceRef === phase.id || step.key === stepKey
+      (step) =>
+        step.sourceRef === sourceRef ||
+        step.sourceRef === phase.id ||
+        step.key === stepKey
     )
     if (existingStep) {
       stepsByNumber.set(phase.number, existingStep.id)
@@ -546,7 +551,7 @@ export async function mirrorPlanPhasesToRunSteps(
           planService.createStep(organizationId, runId, {
             key: stepKey,
             title: phase.title,
-            sourceRef: phase.id,
+            sourceRef,
             position: phase.number,
           })
       )
@@ -864,9 +869,23 @@ export async function importPlanningFolder(
     }
   }
 
-  if (handedOverFrom && issueId && issueId !== handedOverFrom.issueId) {
-    // The next Run must be on the Issue the planning Run belonged to.
-    return { data: null, error: getError('plan/completed') }
+  // The folder may still name the original planning Run after a handover.
+  const owner = [
+    existingRunByPlan,
+    existingRunBySourceRef,
+    handedOverFrom,
+  ].find((run) => run && run.issueId !== issueId)
+  if (issueId && owner) {
+    const planName = existingPlan?.title ?? input.folder
+    const planRef = existingPlan?.id ?? owner.planId
+    return {
+      data: null,
+      error: getError('projects/plan-import-invalid', {
+        params: {
+          reason: `Folder ${input.folder} belongs to Plan ${planName} (${planRef}), Issue ${owner.issueId}, Run ${owner.id}. Choose another folder name.`,
+        },
+      }),
+    }
   }
   if (!issueId && (existingRun ?? handedOverFrom)) {
     issueId = (existingRun ?? handedOverFrom)!.issueId

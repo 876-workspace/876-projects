@@ -168,6 +168,17 @@ describe('fleet digest budget', () => {
     expect(d.lines.length).toBeLessThanOrEqual(FLEET_DIGEST_MAX_LINES)
   })
 
+  it('counts workers without a queue request, and a started request once', () => {
+    const counted = board([
+      request({ state: 'running' }),
+      request({ key: 'q' }),
+    ])
+    counted.machines[0]!.workerHeadroom = { workers: 7, maxWorkers: 14 }
+    expect(digest({ board: counted }).lines[0]).toContain(
+      'hz-main online, 7 running, 1 waiting'
+    )
+  })
+
   it('an unchanged check-in is exactly one line', () => {
     const first = digest()
     const again = fleetDigestFor(digest(), cursorOf(first))

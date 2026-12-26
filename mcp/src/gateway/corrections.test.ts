@@ -122,7 +122,7 @@ describe('reads with one meaning', () => {
   it.each([
     [{ query: 'a', text: 'b' }, 'all mean `search`; send one'],
     [{ search: 'a', query: 'b' }, '`search` is already sent, send one'],
-    [{ sta: 'open' }, 'use one of status, startingAfter'],
+    [{ sta: 'open' }, 'use one of status, state, startingAfter'],
   ])('runs nothing when %o has no single meaning', async (filter, line) => {
     const g = await gateway()
     const spy = vi.spyOn(g.operator.issues, 'list')

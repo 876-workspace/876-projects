@@ -421,13 +421,20 @@ export async function commitJob(
   })
   const persistedRows = await repository.listJobRows(job.id)
   const bundleRows = storedRows(job.bundle)
-  let successCount = persistedRows.filter((row) => row.status === 'succeeded').length
+  let successCount = persistedRows.filter(
+    (row) => row.status === 'succeeded'
+  ).length
   let failureCount = 0
   const importedIds = new Map<number, string>()
   if (isLinearApi)
     for (const row of persistedRows)
       if (row.status === 'invalid')
-        report.record('issues', row.externalRef ?? String(row.rowIndex), 'failed', 'The source row failed validation.')
+        report.record(
+          'issues',
+          row.externalRef ?? String(row.rowIndex),
+          'failed',
+          'The source row failed validation.'
+        )
   const committable = persistedRows.filter(
     (row) => row.status === 'pending' || row.status === 'failed'
   )
@@ -462,7 +469,12 @@ export async function commitJob(
       const issueRef = persisted.externalRef ?? String(persisted.rowIndex)
       if (!committed.error && committed.outcome === 'conflict') {
         failureCount += 1
-        report.record('issues', issueRef, 'conflict', 'Edited in 876 since the import; not updated.')
+        report.record(
+          'issues',
+          issueRef,
+          'conflict',
+          'Edited in 876 since the import; not updated.'
+        )
         await repository.updateJobRow(persisted.id, {
           status: 'failed',
           createdId: committed.createdId,
@@ -495,7 +507,12 @@ export async function commitJob(
               : committed.outcome === 'unchanged'
                 ? 'skipped'
                 : 'created'
-          report.record('issues', issueRef, outcome, outcome === 'skipped' ? 'No changes in Linear.' : undefined)
+          report.record(
+            'issues',
+            issueRef,
+            outcome,
+            outcome === 'skipped' ? 'No changes in Linear.' : undefined
+          )
         }
         importedIds.set(persisted.rowIndex, committed.createdId)
         await repository.updateJobRow(persisted.id, {
@@ -523,35 +540,66 @@ export async function commitJob(
     const ref = persisted.externalRef ?? String(persisted.rowIndex)
     if (input.workItem.linear.parentRef) {
       const sourceId = `${ref}:parent:${input.workItem.linear.parentRef}`
-      const parent = await issues.resolveIssue(resolved.tenant.id, input.workItem.linear.parentRef)
+      const parent = await issues.resolveIssue(
+        resolved.tenant.id,
+        input.workItem.linear.parentRef
+      )
       const result = parent
-        ? await issues.update(organizationId, createdId, { parentIssueId: parent.id })
+        ? await issues.update(organizationId, createdId, {
+            parentIssueId: parent.id,
+          })
         : { error: getError('projects/issue-not-found') }
       if (result.error) {
-        problems.push(`Parent ${input.workItem.linear.parentRef}: ${result.error.message}`)
+        problems.push(
+          `Parent ${input.workItem.linear.parentRef}: ${result.error.message}`
+        )
         report.record('relations', sourceId, 'failed', result.error.message)
       } else report.record('relations', sourceId, 'created')
     }
     for (const relation of input.workItem.linear.relations ?? []) {
       const sourceId = `${ref}:${relation.type}:${relation.targetRef}`
-      const target = await issues.resolveIssue(resolved.tenant.id, relation.targetRef)
+      const target = await issues.resolveIssue(
+        resolved.tenant.id,
+        relation.targetRef
+      )
       if (!target || target.id === createdId) {
-        problems.push(`Unresolved Linear relation ${relation.type} to ${relation.targetRef}.`)
-        report.record('relations', sourceId, 'failed', 'The related issue was not imported.')
+        problems.push(
+          `Unresolved Linear relation ${relation.type} to ${relation.targetRef}.`
+        )
+        report.record(
+          'relations',
+          sourceId,
+          'failed',
+          'The related issue was not imported.'
+        )
         continue
       }
-      const blocking = relation.type === 'blocks' || relation.type === 'blocked-by'
-      const type = relation.type === 'related' ? 'relates-to'
-        : relation.type === 'duplicate' || relation.type === 'duplicated-by' ? 'duplicates' : null
+      const blocking =
+        relation.type === 'blocks' || relation.type === 'blocked-by'
+      const type =
+        relation.type === 'related'
+          ? 'relates-to'
+          : relation.type === 'duplicate' || relation.type === 'duplicated-by'
+            ? 'duplicates'
+            : null
       if (!type && !blocking) {
-        problems.push(`Unsupported Linear relation ${relation.type} to ${relation.targetRef}.`)
-        report.record('relations', sourceId, 'unsupported', `Relation type '${relation.type}' has no 876 equivalent.`)
+        problems.push(
+          `Unsupported Linear relation ${relation.type} to ${relation.targetRef}.`
+        )
+        report.record(
+          'relations',
+          sourceId,
+          'unsupported',
+          `Relation type '${relation.type}' has no 876 equivalent.`
+        )
         continue
       }
-      const reverse = relation.type === 'blocked-by' || relation.type === 'duplicated-by'
+      const reverse =
+        relation.type === 'blocked-by' || relation.type === 'duplicated-by'
       const from = reverse ? target.id : createdId
       const to = reverse ? createdId : target.id
-      if (blocking) await issues.importIssueDependency(resolved.tenant.id, from, to)
+      if (blocking)
+        await issues.importIssueDependency(resolved.tenant.id, from, to)
       else await issues.importIssueRelation(resolved.tenant.id, from, to, type!)
       report.record('relations', sourceId, 'created')
     }
@@ -559,8 +607,12 @@ export async function commitJob(
       successCount -= 1
       failureCount += 1
       await repository.updateJobRow(persisted.id, {
-        status: 'failed', createdId,
-        error: { code: 'projects/import-row-warning', message: problems.join(' ') },
+        status: 'failed',
+        createdId,
+        error: {
+          code: 'projects/import-row-warning',
+          message: problems.join(' '),
+        },
         updatedAt: toDbUnixSeconds(nowUnixSeconds()),
       })
     }
@@ -569,8 +621,17 @@ export async function commitJob(
     const items: Pass2Item[] = persistedRows.flatMap((persisted) => {
       const input = bundleRows[persisted.rowIndex]
       const issueId = importedIds.get(persisted.rowIndex) ?? persisted.createdId
-      return issueId && persisted.externalRef && input?.kind === 'work-item' && input.workItem.linear
-        ? [{ ref: persisted.externalRef, issueId, linear: input.workItem.linear }]
+      return issueId &&
+        persisted.externalRef &&
+        input?.kind === 'work-item' &&
+        input.workItem.linear
+        ? [
+            {
+              ref: persisted.externalRef,
+              issueId,
+              linear: input.workItem.linear,
+            },
+          ]
         : []
     })
     await runLinearPass2({
@@ -582,7 +643,8 @@ export async function commitJob(
       items,
     })
     // Pass 2 touched Issues through their service; that is not a local edit.
-    for (const item of items) await markLinearIssueSynced(resolved.tenant.id, item.issueId)
+    for (const item of items)
+      await markLinearIssueSynced(resolved.tenant.id, item.issueId)
   }
   if (isLinearApi)
     await repository.updateJobPreview(
@@ -709,9 +771,7 @@ async function resolveOrCreateLinearCycle(
   tenantId: string,
   projectId: string | null,
   linear: NonNullable<ImportWorkItem['linear']>
-): Promise<
-  { id: string; error: null } | { id: null; error: ProjectsError }
-> {
+): Promise<{ id: string; error: null } | { id: null; error: ProjectsError }> {
   const name = linear.cycleName || `Cycle ${linear.cycleNumber}`
   const startsAt = linear.cycleStart
   const endsAt = linear.cycleEnd
@@ -837,7 +897,7 @@ async function reimportExisting(
       }
     }
     if (changed)
-      await issues.updateIssueForIntegration(tenantId, existing.id, fill)
+      await issues.updateIssueForIntegration(tenantId, existing, fill)
     await importMissingComments(tenantId, existing.id, item.comments)
   }
   return { createdId: link.workItemId, error: null }
@@ -858,7 +918,8 @@ async function commitRow(
     }
   | { createdId: null; error: ProjectsError }
 > {
-  const warnings: string[] = input.kind === 'work-item' ? [...(input.workItem.warnings ?? [])] : []
+  const warnings: string[] =
+    input.kind === 'work-item' ? [...(input.workItem.warnings ?? [])] : []
   if (input.kind === 'work-item') {
     const item = input.workItem
 
@@ -892,9 +953,18 @@ async function commitRow(
       })
       if (existingLink) {
         const state = item.linear.stateName
-          ? await resolveLinearWorkflowState(tenantId, item.linear.stateName, teamId)
+          ? await resolveLinearWorkflowState(
+              tenantId,
+              item.linear.stateName,
+              teamId
+            )
           : null
-        const outcome = await catchUpLinearIssue(tenantId, existingLink, item, state?.key ?? null)
+        const outcome = await catchUpLinearIssue(
+          tenantId,
+          existingLink,
+          item,
+          state?.key ?? null
+        )
         if (outcome === 'missing')
           return {
             createdId: null,
@@ -957,7 +1027,8 @@ async function commitRow(
         ['creator', linear.creator],
       ] as const) {
         if (!value) continue
-        const sourceId = role === 'assignee' ? linear.assigneeId : linear.creatorId
+        const sourceId =
+          role === 'assignee' ? linear.assigneeId : linear.creatorId
         const mapped = people.find((person) => person.linearId === sourceId)
         // A reviewed mapping wins; without one the verified email is tried.
         const userId = mapped
@@ -1056,7 +1127,9 @@ async function commitRow(
                       ? { startedAt: toDbUnixSeconds(item.linear.startedAt) }
                       : {}),
                     ...(item.linear.completedAt
-                      ? { completedAt: toDbUnixSeconds(item.linear.completedAt) }
+                      ? {
+                          completedAt: toDbUnixSeconds(item.linear.completedAt),
+                        }
                       : {}),
                     ...(item.linear.canceledAt
                       ? { canceledAt: toDbUnixSeconds(item.linear.canceledAt) }
@@ -1086,14 +1159,24 @@ async function commitRow(
                   })
                   await tx.transactionClient.externalWorkItemLink.create({
                     data: {
-                      id: generateId('externalWorkItem'), tenantId,
-                      workItemId: created.id, provider: 'linear', kind: 'issue',
+                      id: generateId('externalWorkItem'),
+                      tenantId,
+                      workItemId: created.id,
+                      provider: 'linear',
+                      kind: 'issue',
                       externalId: item.externalRef,
-                      url: item.linear.sourceUrl || linearIdentifierOnlyUrl(item.externalRef),
-                      titleSnapshot: item.title, externalState, origin: 'import',
-                      availability: 'available', syncDirection: 'off',
-                      externalUpdatedAt: timestamp, lastSyncedAt: timestamp,
-                      createdAt: timestamp, updatedAt: timestamp,
+                      url:
+                        item.linear.sourceUrl ||
+                        linearIdentifierOnlyUrl(item.externalRef),
+                      titleSnapshot: item.title,
+                      externalState,
+                      origin: 'import',
+                      availability: 'available',
+                      syncDirection: 'off',
+                      externalUpdatedAt: timestamp,
+                      lastSyncedAt: timestamp,
+                      createdAt: timestamp,
+                      updatedAt: timestamp,
                     },
                   })
                   return

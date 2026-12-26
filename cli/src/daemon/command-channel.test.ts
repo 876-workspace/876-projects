@@ -86,6 +86,33 @@ describe('daemon command-channel', () => {
       channel.stop()
     }
   })
+  it('leaves commands for the successor when the lock changes during a poll', async () => {
+    let owner = true
+    const ackCommand = vi.fn()
+    const channel = startCommandChannel({
+      machineId: 'machine-uuid',
+      ownsLock: async () => owner,
+      api: () =>
+        ({
+          commands: async () => {
+            owner = false
+            return [sampleHeavyCommand()]
+          },
+          ackCommand,
+          capabilities: async () => ({ remoteContinue: false }),
+        }) as unknown as DaemonApi,
+      runHeavyJob: vi.fn(),
+      launchResume: vi.fn(),
+      log: vi.fn(),
+    })
+    try {
+      await channel.tick()
+      expect(owner).toBe(false)
+      expect(ackCommand).not.toHaveBeenCalled()
+    } finally {
+      channel.stop()
+    }
+  })
   it('does not resume managed work while draining', async () => {
     const commands = vi.fn(),
       launchResume = vi.fn()

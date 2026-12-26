@@ -221,17 +221,125 @@ describe('GET /delivery/live', () => {
     ])
   })
 
-  it("leaves another's machine, account and queue detail out for a member", async () => {
+  it("gives a member the machine and account of their own orchestrator's workers", async () => {
+    const tree = [row('mine'), row('worker', { parentExecutionId: 'mine' })]
+    db.outlines.mockResolvedValue(tree)
+    db.lineage.mockResolvedValue(tree)
+
+    const agents = await read('/orchestrators/mine/agents')
+
+    // No claim names the worker: it is its orchestrator's owner's.
+    expect(agents.body.data.data).toMatchObject([
+      {
+        id: 'worker',
+        parent: 'mine',
+        user: 'usr_me',
+        machine: 'mach-worker',
+        account: 'account-worker',
+      },
+    ])
+  })
+
+  it('does not take the creator of a Run as the owner of a session on it', async () => {
+    const run = { ...row('theirs').run, createdByUserId: 'usr_me' }
+    db.outlines.mockResolvedValue(
+      ['unclaimed', 'theirs', 'private'].map((id) => row(id, { run }))
+    )
+    db.facts.mockImplementation(async (_tenant: string, ids: string[]) =>
+      ids.map((id) => ({
+        id,
+        runtimeBinding: {
+          account: `account-${id}`,
+          machine:
+            id === 'private'
+              ? { ownerUserId: 'usr_other', visibility: 'private' }
+              : null,
+        },
+        issueClaims:
+          id === 'theirs'
+            ? [
+                {
+                  ownerUserId: 'usr_other',
+                  ownerName: null,
+                  accountLabel: null,
+                },
+              ]
+            : [],
+      }))
+    )
+
+    expect(ids(await read('/orchestrators'))).toEqual([])
+    const team = await read('/orchestrators?scope=team')
+    expect(team.body.data.data).toHaveLength(3)
+    expect(JSON.stringify(team.body)).not.toMatch(/account-|mach-/)
+  })
+
+  it('names the owner no claim names', async () => {
+    vi.spyOn(providers.identity, 'createHostWorkspaceClient').mockReturnValue({
+      members: {
+        list: async () => ({
+          data: {
+            data: [
+              { user_id: 'usr_other', first_name: 'Ada', last_name: 'Byron' },
+            ],
+          },
+          error: null,
+        }),
+      },
+    } as never)
+
+    const team = await read('/orchestrators?scope=team&expand[]=data.user')
+
+    expect(team.body.data.data).toContainEqual(
+      expect.objectContaining({
+        id: 'theirs',
+        user: { object: 'user', id: 'usr_other', name: 'Ada Byron' },
+      })
+    )
+  })
+
+  it('lists every running orchestrator, however many sessions have ended', async () => {
+    const ended = {
+      status: 'completed',
+      sessionOutcome: 'completed',
+      finishedAt: seconds(),
+    }
+    db.outlines.mockResolvedValue([
+      ...Array.from({ length: 250 }, (_, index) => row(`done-${index}`, ended)),
+      ...Array.from({ length: 250 }, (_, index) => row(`live-${index}`)),
+    ])
+    const found = new Set<string>()
+    let after = ''
+
+    for (;;) {
+      const page = await read(
+        `/orchestrators?scope=team&limit=50${after}`,
+        null
+      )
+      const records = page.body.data.data as Rows
+      for (const record of records) found.add(record.id)
+      if (!page.body.data.has_more) break
+      after = `&starting_after=${records.at(-1)!.id}`
+    }
+
+    expect(found.size).toBe(250)
+  })
+
+  it("leaves another's and an unowned agent's machine, account and queue detail out for a member", async () => {
     db.launches.mockResolvedValue([launch])
+    db.outlines.mockResolvedValue(roots(['mine', 'theirs', 'nobody']))
 
     const team = await read('/orchestrators?scope=team')
     const agents = await read('/orchestrators/theirs/agents')
 
-    const theirs = (team.body.data.data as { id: string }[]).find(
-      (record) => record.id === 'theirs'
-    )
-    expect(theirs).not.toHaveProperty('machine')
-    expect(theirs).not.toHaveProperty('account')
+    for (const id of ['theirs', 'nobody']) {
+      const record = (team.body.data.data as { id: string }[]).find(
+        (item) => item.id === id
+      )
+      expect(record).toBeDefined()
+      expect(record).not.toHaveProperty('machine')
+      expect(record).not.toHaveProperty('account')
+    }
     const [queued] = agents.body.data.data as Record<string, unknown>[]
     expect(queued).toMatchObject({ id: 'waiting', state: 'queued' })
     expect(queued).not.toHaveProperty('machine')
@@ -240,7 +348,7 @@ describe('GET /delivery/live', () => {
       since: launch.createdAt,
     })
     expect(JSON.stringify([team.body, agents.body])).not.toMatch(
-      /account-theirs|account-secret|mach-theirs|mach-queue/
+      /account-theirs|account-secret|account-nobody|mach-theirs|mach-queue|mach-nobody/
     )
   })
 
@@ -280,6 +388,7 @@ describe('GET /delivery/live', () => {
       'limit',
     ],
     ['a parameter it does not know', '/orchestrators?sort=title', 'sort'],
+    ['a scope it does not know', '/orchestrators?scope=everyone', 'scope'],
   ])('refuses %s', async (_case, path, param) => {
     const result = await read(path)
 

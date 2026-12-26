@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,7 +20,7 @@ import {
 } from './commands.js'
 import { runDaemon, type RunningDaemon } from './index.js'
 import { localToolsRefreshFile } from './local-tools-refresh.js'
-import { acquireLock } from './lock.js'
+import { acquireLock, releaseDaemon } from './lock.js'
 import { withWholeSession } from './api-fake.js'
 
 let home: string
@@ -1087,6 +1087,18 @@ describe('restartDaemon', () => {
     expect(calls).toEqual(['stop'])
   })
 
+  it('preserves a successor socket and lock after a delayed stop', async () => {
+    const paths = {
+      lock: join(home, 'new.lock'),
+      socket: join(home, 'new.sock'),
+    }
+    const successor = { pid: process.pid, startTime: 'new' }
+    await writeFile(paths.lock, JSON.stringify(successor))
+    await writeFile(paths.socket, 'listening')
+    await releaseDaemon(paths, { pid: process.pid, startTime: 'old' })
+    expect(await readFile(paths.socket, 'utf8')).toBe('listening')
+    expect(JSON.parse(await readFile(paths.lock, 'utf8'))).toEqual(successor)
+  })
   it('cannot leave two daemons: only one start gets the lock', async () => {
     const lock = join(home, 'restart.lock')
     const claims = await Promise.all([acquireLock(lock), acquireLock(lock)])

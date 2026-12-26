@@ -23,6 +23,10 @@ import {
   readPidEntry,
   resolveAncestorEntry,
 } from '@876/projects/agent-lineage'
+import {
+  PROJECTS_API_DELEGATION_TIMEOUT_MS,
+  projectsApiLongTimeoutMs,
+} from '@876/projects/request-timeout'
 import { withSessionStateLock } from '@876/projects/agent-session-state'
 
 import { launchModel } from '../model-token.js'
@@ -100,6 +104,15 @@ const isOfflineId = (id: string) => /^offline-[\da-f-]{36}$/.test(id)
 export const newOfflineExecutionId = () => `offline-${randomUUID()}`
 export const projectsRequestDeadline = () => ({
   signal: AbortSignal.timeout(5000),
+})
+/**
+ * For creating a delegation, which takes longer than a read. Giving up early
+ * would treat a slow API as an outage while the server still records the launch.
+ */
+export const projectsLaunchDeadline = () => ({
+  signal: AbortSignal.timeout(
+    projectsApiLongTimeoutMs(PROJECTS_API_DELEGATION_TIMEOUT_MS)
+  ),
 })
 
 export async function offlineParentHint(
@@ -271,7 +284,7 @@ async function syncExecution(
         parentExecutionId: parentId,
         clientRequestId: record.id,
       },
-      projectsRequestDeadline()
+      projectsLaunchDeadline()
     )
     if (result.error) return result.error
     executionId = result.data.executionId
@@ -300,7 +313,8 @@ async function syncExecution(
       {
         sourceRef: record.id,
         sessionTitle: (title ?? task)?.slice(0, 200),
-        role: ((resolved) => ('type' in resolved ? resolved.type.base : 'implementer'))(
+        role: ((resolved) =>
+          'type' in resolved ? resolved.type.base : 'implementer')(
           resolveAgentType(role ?? 'implementer')
         ),
         briefId,
@@ -457,7 +471,11 @@ export async function syncOfflineExecutions(
           await saveOfflineExecution(homeDir, record, env)
         }
         const failure = await syncExecution(homeDir, env, api, record)
-        if (!failure || isProjectsApiUnavailable(failure) || !options.background)
+        if (
+          !failure ||
+          isProjectsApiUnavailable(failure) ||
+          !options.background
+        )
           return failure
         return { ...failure, notice: await noticeOf(record) }
       },

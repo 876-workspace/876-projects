@@ -112,11 +112,6 @@ export function createAgentSessionRouter(): Router {
     controller.start
   )
   router.get('/delivery/agent-sessions', [...auth, orgScope], controller.list)
-  router.get(
-    '/delivery/agent-sessions/live',
-    [...auth, orgScope],
-    controller.live
-  )
   router.post(
     '/delivery/issue-claims/claim-or-create',
     [...auth, guardStart],

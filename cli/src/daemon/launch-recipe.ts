@@ -29,6 +29,16 @@ import {
 } from '../harnesses/worker-prompt-input.js'
 import type { DelegationApi } from './delegations.js'
 import { delegationReader } from './independent.js'
+import {
+  discardLaunchRecord,
+  writeLaunchRecord,
+} from './launch/launch-record.js'
+import {
+  launchNativeRef,
+  launchSessionId,
+  launchTelemetry,
+} from './launch/native-session.js'
+import { configFolderEnv } from './session-artifacts.js'
 import { buildLaunchPreamble } from './launch/worker-prompt.js'
 import { rightsLine } from './launch-confirmation.js'
 import { resolveLaunchWithSdk, type LaunchTarget } from './launch-target.js'
@@ -38,6 +48,7 @@ import {
 } from './delegation-access.js'
 import {
   getHarnessAuthCheckCommand,
+  harnessSignInCommand,
   runPreflight,
   runWorkspaceInstall,
 } from './preflight.js'
@@ -46,7 +57,11 @@ import {
   packageInstallCommand,
   packageStep,
 } from './launch/packages.js'
-import { detectAccounts, resolveRouteAccount } from './accounts.js'
+import {
+  detectAccounts,
+  readInstallRoutes,
+  resolveRouteAccount,
+} from './accounts.js'
 import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { launchModel } from '../model-token.js'
 import { buildChildEnv } from './child-env.js'
@@ -80,6 +95,52 @@ export class LaunchRecipeError extends Error {
   }
 }
 
+async function probeLogin(
+  host: HostEnvironment,
+  command: string[],
+  env: Record<string, string>
+) {
+  const result = await spawnRunner(host)(command, { env, timeoutMs: 10_000 })
+  const signedOut =
+    !result.timedOut &&
+    (/"loggedIn"\s*:\s*false/.test(result.stdout) ||
+      /not (?:logged|signed) in|please (?:log|sign) in/i.test(
+        `${result.stderr}\n${result.stdout}`
+      ))
+  return {
+    signedOut,
+    ok: !result.timedOut && result.exitCode === 0 && !signedOut,
+    detail: signedOut ? 'Not logged in.' : result.stderr || result.stdout,
+  }
+}
+
+/** A named install can be checked before Projects creates the child. */
+export async function checkNamedInstall(
+  host: HostEnvironment,
+  account: string
+) {
+  const installs = await readInstallRoutes(host.homeDir)
+  const route = Object.hasOwn(installs, account)
+    ? installs[account]
+    : Object.values(installs).find((item) => item.account === account)
+  if (!route || route.runtime === 't3' || (route.apiKeyEnv && !route.authCheck))
+    return
+  const command = route.authCheck ?? getHarnessAuthCheckCommand(route.harness)
+  if (!command) return
+  const { signedOut } = await probeLogin(
+    host,
+    command,
+    headlessInstallEnv(route)
+  )
+  const login = harnessSignInCommand(route.harness)
+  if (signedOut)
+    throw new LaunchRecipeError(
+      'auth-required',
+      `${account} is signed out on ${(await machineConfig(host.homeDir)).label}. ${login ? `Run ${login} for ${account}.` : 'Sign in there and retry.'}`,
+      'invalid-credentials'
+    )
+}
+
 export async function resolveRecipeModel(
   api: DelegationApi,
   homeDir: string,
@@ -99,6 +160,22 @@ export async function resolveRecipeModel(
       'invalid-config'
     )
   return decision
+}
+
+/** As the daemon reads it: without a person it cannot be resolved, so off. */
+async function usageTrackingEnabled(
+  api: DelegationApi,
+  projectId: string
+): Promise<boolean> {
+  if (!api.userId) return false
+  const result = await api.projects.preferences.list(api.organizationId, {
+    projectId,
+    userId: api.userId,
+    keys: ['usage.tracking'],
+  })
+  return (
+    result.data?.find((item) => item.key === 'usage.tracking')?.value === 'on'
+  )
 }
 
 /** A built recipe, with when the worker credential in its env file expires (Unix seconds). */
@@ -373,17 +450,7 @@ export async function buildLaunchRecipe(input: {
     skipMcp: true,
     machineLabel: machine.label,
     probes: {
-      runAuthCheck: async (command, env) => {
-        const result = await spawnRunner(host)(command, {
-          env,
-          timeoutMs: 10_000,
-        })
-        const signedOut = /"loggedIn"\s*:\s*false/.test(result.stdout)
-        return {
-          ok: !result.timedOut && result.exitCode === 0 && !signedOut,
-          detail: signedOut ? 'Not logged in.' : result.stderr || result.stdout,
-        }
-      },
+      runAuthCheck: (command, env) => probeLogin(host, command, env),
     },
   })
   if (!preflight.ok) {
@@ -471,9 +538,8 @@ export async function buildLaunchRecipe(input: {
   const labelFor = (ref: string) =>
     fleet.accounts?.find((item) => item.accountRef === ref)?.label ?? ref
   const selectedAccount = labelFor(account.accountRef)
-  const usage: LaunchRecipe['advice']['usage'] = (
-    await ledger.read().catch(() => [])
-  ).map((row) => {
+  const readings = await ledger.read().catch(() => [])
+  const usage: LaunchRecipe['advice']['usage'] = readings.map((row) => {
     const stale = now - row.observedAt * 1000 > 300_000
     return {
       account: labelFor(row.accountRef),
@@ -507,14 +573,30 @@ export async function buildLaunchRecipe(input: {
         stale: true,
       })
   }
-  const exhausted = usage.find(
-    (row) => row.account === selectedAccount && row.state === 'exhausted'
+  const exhausted = readings.find(
+    (row, index) =>
+      row.accountRef === account.accountRef &&
+      usage[index]?.state === 'exhausted'
   )
   const alternative = usage.find(
-    (row) => row.account !== selectedAccount && row.state === 'available'
+    (row) =>
+      row.account !== selectedAccount &&
+      row.state === 'available' &&
+      row.usedPercent !== null &&
+      !usage.some(
+        (other) => other.account === row.account && other.state === 'exhausted'
+      )
   )
+  const reset = exhausted?.resetsAt
+  const resetTime = reset
+    ? `resets at ${new Date(reset * 1000).toISOString()}`
+    : 'reset time unknown'
+  const otherAccount =
+    alternative && alternative.usedPercent !== null
+      ? `; ${alternative.account} has ${100 - alternative.usedPercent}% remaining in its ${alternative.window} window`
+      : ''
   const suggestion = exhausted
-    ? `${exhausted.account} is exhausted${alternative ? `; ${alternative.account} has ${100 - (alternative.usedPercent ?? 0)}% remaining in its ${alternative.window} window` : ''}.`
+    ? `${selectedAccount} is exhausted (${exhausted.windowKind}, ${resetTime})${otherAccount}.`
     : null
   const issued = await api.launch.issueDelegationToken(executionId, {
     ttlSeconds,
@@ -530,6 +612,8 @@ export async function buildLaunchRecipe(input: {
     )
   const rights = rightsLine(issued.data.extraCapabilities)
   if (rights) warnings.push(rights)
+  const runtime =
+    route.runtime === 't3' ? 't3' : (input.runtime ?? ('rex' as const))
   let envFile: string | undefined
   let command: string[] | undefined
   try {
@@ -559,6 +643,47 @@ export async function buildLaunchRecipe(input: {
       continuationNote: execution.continuationNote,
       harness: route.harness,
     })
+    const nativeSessionId = launchSessionId(route.harness)
+    let telemetryCredentialId: string | undefined
+    // Only the Rex forwarder sees a recipe worker end and can revoke the
+    // credential, so a recipe for another runtime goes without telemetry.
+    if (runtime !== 'rex') {
+      if (route.harness === 'claude')
+        warnings.push(`request telemetry is off: a ${runtime} recipe`)
+    } else {
+      const telemetry = await launchTelemetry({
+        executionId,
+        harness: route.harness,
+        harnessVersion: preflight.harnessVersion ?? null,
+        nativeSessionId,
+        projectId: run.data.projectId ?? null,
+        env: child.env,
+        launch: api.launch,
+        trackingEnabled: (projectId) => usageTrackingEnabled(api, projectId),
+        registerObserver: async (registration) => {
+          const registered = await api.launch.registerObserver(registration)
+          return registered.data
+            ? { id: registered.data.id }
+            : { refused: registered.error ?? 'unknown error' }
+        },
+        log: (message) => warnings.push(message),
+      })
+      if (telemetry) {
+        Object.assign(child.env, telemetry.env)
+        telemetryCredentialId = telemetry.credentialId
+      }
+    }
+    // Before the block starts, so that the forwarder always finds it.
+    if (runtime === 'rex')
+      await writeLaunchRecord(host.homeDir, executionId, {
+        cwd,
+        harness: route.harness,
+        accountRef: account.accountRef ?? null,
+        usageAccount: account.label ?? null,
+        nativeRef: launchNativeRef(route.harness, nativeSessionId),
+        installEnv: configFolderEnv(child.env),
+        ...(telemetryCredentialId ? { telemetryCredentialId } : {}),
+      })
     command = scopedWorkerCommand(
       await workerPromptInput(
         forwardCodexMcpEnv(
@@ -575,7 +700,7 @@ export async function buildLaunchRecipe(input: {
               cwd,
             },
             prompt,
-            { claudeConfigDir: route.env?.CLAUDE_CONFIG_DIR }
+            { nativeSessionId, claudeConfigDir: route.env?.CLAUDE_CONFIG_DIR }
           ),
           Object.keys(child.env).filter((key) => key.startsWith('PROJECTS_'))
         ),
@@ -602,7 +727,7 @@ export async function buildLaunchRecipe(input: {
     const draft = launchRecipeInputSchema.parse({
       executionId,
       machine: machine.label,
-      runtime: route.runtime === 't3' ? 't3' : (input.runtime ?? 'rex'),
+      runtime,
       cwd,
       command,
       envFile: recipeEnvFile,
@@ -650,6 +775,11 @@ export async function buildLaunchRecipe(input: {
   } catch (error) {
     if (envFile) await rm(envFile, { force: true }).catch(() => undefined)
     await discardWorkerPrompt(command)
+    await discardLaunchRecord({
+      homeDir: host.homeDir,
+      executionId,
+      revoke: (id) => api.launch.revokeObserverCredential(id),
+    })
     await api.launch
       .revokeDelegationToken(issued.data.id)
       .catch(() => undefined)
