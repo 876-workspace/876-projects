@@ -135,6 +135,89 @@ async function session(state: Partial<Parameters<typeof writeState>[2]> = {}) {
   return homeDir
 }
 
+describe('PostToolUse todo reminder', () => {
+  const launched = {
+    PROJECTS_EXECUTION_ID: 'agex_parent',
+    PROJECTS_BRIEF_ID: 'impbrf_1',
+    PROJECTS_DAEMON: 'off',
+  }
+  const old = () => ({
+    at: Date.now() - 16 * 60_000,
+    sent: true,
+    current: 'Write tests',
+  })
+  const use = (
+    homeDir: string,
+    extra: {
+      harness?: 'claude-code' | 'codex'
+      env?: Record<string, string>
+      payload?: Record<string, unknown>
+      api?: HookSessionApi
+    } = {}
+  ) =>
+    runHook(
+      extra.harness ?? 'claude-code',
+      'PostToolUseNotices',
+      toolPayload(extra.payload),
+      { homeDir, env: extra.env ?? launched, api: extra.api ?? null }
+    )
+
+  it('reminds a launched Claude worker once, until it sends its list again', async () => {
+    const homeDir = await session({ todoList: old() })
+    const first = context(await use(homeDir))
+    expect(first.hookEventName).toBe('PostToolUse')
+    expect(first.additionalContext).toContain(
+      '16 minutes ago and shows "Write tests" as current'
+    )
+    await expect(use(homeDir)).resolves.toBe('')
+
+    await use(homeDir, {
+      payload: {
+        tool_name: 'mcp__876-projects__projects_session',
+        tool_input: {
+          action: 'update',
+          tasks: [{ title: 'Report', status: 'in_progress' }],
+        },
+      },
+    })
+    const stored = (await readState(homeDir, 'p'))?.todoList
+    expect(stored).toMatchObject({ sent: true, current: 'Report' })
+    expect(stored?.remindedAt).toBeUndefined()
+  })
+
+  it('starts the clock of a worker with no stored state', async () => {
+    const homeDir = home()
+    await expect(use(homeDir)).resolves.toBe('')
+    expect(await readState(homeDir, 'p')).toMatchObject({
+      harness: 'claude-code',
+      todoList: { sent: false },
+    })
+  })
+
+  it('puts the reminder before the notices of children', async () => {
+    const homeDir = await session({
+      todoList: old(),
+      delegating: delegating(),
+    })
+    const api = apiFor(store([notice('n1', 'child.report')]))
+    const { additionalContext } = context(await use(homeDir, { api }))
+    expect(additionalContext).toMatch(
+      /^876: your todo list [^\n]*\n876 notices:[\s\S]*n1\./
+    )
+  })
+
+  it.each([
+    ['a sub-agent event', { payload: { agent_id: 'a1' } }],
+    ['an interactive session', { env: { PROJECTS_DAEMON: 'off' } }],
+    ['a Codex session', { harness: 'codex' as const }],
+  ])('says nothing to %s', async (_name, extra) => {
+    const todoList = old()
+    const homeDir = await session({ todoList })
+    await expect(use(homeDir, extra)).resolves.toBe('')
+    expect((await readState(homeDir, 'p'))?.todoList).toEqual(todoList)
+  })
+})
+
 describe('PostToolUse notices', () => {
   it('returns nothing and uses no network for a session that does not delegate', async () => {
     const homeDir = await session()

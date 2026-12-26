@@ -159,6 +159,24 @@ describe('createCodexStreamParser', () => {
     })
   })
 
+  it('marks the first open item of a recorded todo_list as current', () => {
+    const parser = createCodexStreamParser({ cwd: '/repo', now: () => 5000 })
+    const lines = FIXTURE_LINES.filter((line) => line.includes('"todo_list"'))
+
+    const statuses = lines.map((line) => {
+      const hook = parser.push(line).hooks[0]
+      if (hook?.kind !== 'tool') throw new Error('Expected a todo hook')
+      const { plan } = hook.toolInput as { plan: { status: string }[] }
+      return plan.map((item) => item.status)
+    })
+
+    expect(statuses).toEqual([
+      ['in_progress', 'pending'],
+      ['completed', 'in_progress'],
+      ['completed', 'completed'],
+    ])
+  })
+
   it('converts todo_list updates into update_plan hooks with mapped statuses', () => {
     const parser = createCodexStreamParser({
       cwd: '/repo',
