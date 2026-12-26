@@ -25,12 +25,13 @@ export async function uploadProjectLogo(
   bytes: Buffer,
   contentType: string,
   fileName: string
-): Promise<string | null> {
-  const storage = providers.storage.createClient()
-  const actor = caller(owner)
+): Promise<string | { message: string }> {
   let fileId: string | undefined
   let linked = false
+  let stage = 'starting the upload'
   try {
+    const storage = providers.storage.createClient()
+    const actor = caller(owner)
     const started = await storage.uploads.create({
       route_key: 'projects.projectLogo',
       owner_type: 'organization',
@@ -41,11 +42,19 @@ export async function uploadProjectLogo(
       content_type: contentType,
       size_bytes: bytes.byteLength,
     })
-    if (started.error || !started.data) return null
+    if (started.error || !started.data) {
+      if (started.error?.code === 'storage/route-not-found')
+        return {
+          message: 'Enable the projects.projectLogo upload route in Storage.',
+        }
+      return { message: 'Storage could not start the project logo upload.' }
+    }
     const session = started.data
     fileId = session.file_id
     const body = new Uint8Array(bytes)
-    if (session.upload_body !== 'raw') return null
+    if (session.upload_body !== 'raw')
+      return { message: 'The project logo upload requires a raw upload URL.' }
+    stage = 'uploading the image'
     const uploaded = await fetch(session.upload_url, {
       method: session.method,
       headers: session.headers,
@@ -53,7 +62,11 @@ export async function uploadProjectLogo(
       redirect: 'error',
       signal: AbortSignal.timeout(10000),
     })
-    if (!uploaded.ok) return null
+    if (!uploaded.ok)
+      return {
+        message: `Project logo upload failed (HTTP ${uploaded.status}).`,
+      }
+    stage = 'confirming the upload'
     const completed = await storage.uploads.complete(session.id)
     if (
       completed.error ||
@@ -62,7 +75,8 @@ export async function uploadProjectLogo(
       completed.data.content_type !== contentType ||
       completed.data.size_bytes !== bytes.byteLength
     )
-      return null
+      return { message: 'Storage could not verify the uploaded project logo.' }
+    stage = 'linking the logo to the project'
     const link = await storage.resourceLinks.create(
       {
         file_id: fileId,
@@ -76,11 +90,14 @@ export async function uploadProjectLogo(
       },
       actor
     )
-    if (link.error) return null
+    if (link.error)
+      return {
+        message: 'Storage could not link the uploaded logo to the project.',
+      }
     linked = true
     return fileId
   } catch {
-    return null
+    return { message: `Project logo storage failed while ${stage}.` }
   } finally {
     if (fileId && !linked) await retireProjectLogo(owner, fileId)
   }
