@@ -105,9 +105,24 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       ).toBe(2)
     })
     it('keeps readers and search on published content until approval, replacing pending revisions', async () => {
+      const endpoint = {
+        ...unit,
+        fields: {
+          method: 'GET',
+          path: '/users',
+          auth: 'Bearer token',
+          permissions: ['users.read'],
+          dataScope: 'Users in the current project',
+          params: [],
+          requestBody: 'No request body',
+          responses: { '200': { users: 'User[]' } },
+          errors: ['401 for an invalid token'],
+          sideEffects: [],
+        },
+      }
       const first = await writeUnits(organizationId, projectId, {
         batchId: 'published-first',
-        units: [unit],
+        units: [endpoint],
       })
       const pageId = first.data!.published[0]!.pageId
       const old = await prisma.docsPage.findUniqueOrThrow({
@@ -125,7 +140,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         },
       ])
       const update = {
-        ...unit,
+        ...endpoint,
         sections: [
           {
             heading: 'Request',
@@ -135,7 +150,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       }
       const pending = await writeUnits(organizationId, projectId, {
         batchId: 'pending',
-        units: [update, { ...unit, unitKey: 'endpoint:apps/api/teams' }],
+        units: [update, { ...endpoint, unitKey: 'endpoint:apps/api/teams' }],
       })
       expect(
         pending.data?.published.every(
@@ -245,12 +260,31 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
           {
             ...unit,
             kind: 'config',
+            title: 'Cleanup settings',
+            summary: 'Controls how long the job keeps expired records.',
+            fields: { keys: [{ name: 'RETENTION_DAYS', type: 'number' }] },
+            sections: [
+              {
+                heading: 'Keys',
+                markdown: 'RETENTION_DAYS sets the retention period in days.',
+              },
+            ],
             unitKey: 'config:unowned/settings',
             sources: [{ path: 'unowned/settings.ts' }],
           },
           {
             ...unit,
             kind: 'job',
+            title: 'Remove expired records',
+            summary: 'Deletes records past their retention period.',
+            fields: { trigger: 'Daily at midnight UTC' },
+            sections: [
+              {
+                heading: 'Trigger',
+                markdown:
+                  'The scheduler starts cleanup after the daily backup.',
+              },
+            ],
             unitKey: 'job:separate/cleanup',
             sources: [{ path: 'separate/cleanup.ts' }],
           },
