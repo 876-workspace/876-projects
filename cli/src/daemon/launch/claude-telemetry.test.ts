@@ -77,6 +77,11 @@ describe('claudeTelemetry', () => {
       JSON.stringify({ env: { OTEL_METRICS_EXPORTER: 'otlp' } })
     )
     expect(await s.start({ CLAUDE_CONFIG_DIR: work })).toBeNull()
+    expect(s.logs).toEqual(
+      Array(setups.length + 1).fill(
+        'request telemetry is off: Claude telemetry already configured'
+      )
+    )
     expect(s.launch.mintObserverCredential).not.toHaveBeenCalled()
     // Settings without telemetry do not count.
     await writeFile(
@@ -87,7 +92,9 @@ describe('claudeTelemetry', () => {
   })
 
   it('stays off without tracking, a credential or an API that reads events', async () => {
-    expect(await setup({ tracking: false }).start()).toBeNull()
+    const disabled = setup({ tracking: false })
+    expect(await disabled.start()).toBeNull()
+    expect(disabled.logs).toEqual([])
 
     const refused = setup()
     refused.launch.mintObserverCredential.mockResolvedValueOnce({

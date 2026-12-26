@@ -3,7 +3,6 @@ import { resolveDelegationApi } from './delegations.js'
 import { execFile } from 'node:child_process'
 import { existsSync, realpathSync } from 'node:fs'
 import { createPollBackoff } from './poll-backoff.js'
-import { rm } from 'node:fs/promises'
 import { cpus, totalmem } from 'node:os'
 
 import {
@@ -52,7 +51,7 @@ import {
   formatToolsStatus,
   readInstalledTools,
 } from './tools-status.js'
-import { readLock, type LockRecord } from './lock.js'
+import { readLock, releaseDaemon, type LockRecord } from './lock.js'
 import { heavyConcurrencyLimit, defaultWorkerMemoryMaxMb } from './queue.js'
 import { guardScriptBeside } from './guard-bin.js'
 import {
@@ -252,9 +251,7 @@ async function stopDaemon(
       () => false
     )
   if (!socketOk && !aliveBefore) {
-    await rm(paths.socket, { force: true })
-    if (!holder || holder.pid !== process.pid)
-      await rm(paths.lock, { force: true })
+    if (externalPid) await releaseDaemon(paths, externalPid)
     out.log('daemon is not running')
     return 0
   }
@@ -283,10 +280,7 @@ async function stopDaemon(
     )
     return 1
   }
-  await rm(paths.socket, { force: true })
-  if (!holder || holder.pid !== process.pid) {
-    await rm(paths.lock, { force: true })
-  }
+  if (externalPid) await releaseDaemon(paths, externalPid)
   out.log(
     signalSent && externalPid
       ? `daemon stopped (${signalSent}, pid ${externalPid.pid})`
