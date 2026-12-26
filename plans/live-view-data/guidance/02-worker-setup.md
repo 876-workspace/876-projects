@@ -4,7 +4,8 @@
 | --- | --- | --- |
 | 1 | `/root/wt/lv-01` on hz-main | PROJ-1377 |
 | 2 | `/root/wt/lv-02` on hz-main | PROJ-1378 |
-| 3 to 6 | The folder the launch opens | The one in the Brief's phase |
+| 3 | `/root/wt/lv-03` on hz-main | PROJ-1378 |
+| 4 to 6 | The folder the launch opens | The one in the Brief's phase |
 
 - Work only in your worktree, with absolute paths. Never edit `/root/projects/876-projects` or another phase's worktree.
 - Start your 876 session with `projects_session start`: your Issue, role `agent`, parent `agex_01a2b269f3317353a3f33197e2a5770e`. If 876 refuses a call, keep working and say so in the report. End the session when done.
