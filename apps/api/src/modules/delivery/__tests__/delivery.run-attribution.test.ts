@@ -152,7 +152,12 @@ describe('Run creator on delivery requests', () => {
     expect(mocks.importPlan).toHaveBeenCalledWith(
       organizationId,
       'prj_delivery',
-      { ...input, verifiedPersonId: null, createdByUserId: 'usr_launcher' }
+      {
+        ...input,
+        verifiedPersonId: null,
+        createdByUserId: 'usr_launcher',
+        canReadIssue: expect.any(Function),
+      }
     )
   })
 })

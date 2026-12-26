@@ -45,7 +45,7 @@ describe('buildRecoveryReport', () => {
       title: 'Recovery report (synthetic): exited',
       sourceRef: 'daemon:recovery:agex_1',
       summary:
-        '876 wrote this report because the worker ended without one. 1 changed paths; 0 outside scope; no checks observed.',
+        'The worker exited with code 0 without a report. Review the working tree. 1 changed paths; 0 outside scope; no checks observed.',
     })
     expect(report.bodyMarkdown).toContain('- Duration: 1m 5s')
     expect(report.bodyMarkdown).toContain('- Last activity: none recorded')
@@ -55,18 +55,18 @@ describe('buildRecoveryReport', () => {
     expect(report.bodyMarkdown).not.toMatch(/passed/i)
   })
 
-  it('is a failed final report when nothing changed', () => {
+  it('leaves a clean exit open for review even when nothing changed', () => {
     const report = buildRecoveryReport(
       input({
         changes: { paths: [], diffStat: '' },
         scope: { inScope: [], outsideScope: [], forbidden: [] },
       })
     )
-    expect(report).toMatchObject({ status: 'final', result: 'failed' })
+    expect(report).toMatchObject({ status: 'partial', result: 'partial' })
     expect(report.bodyMarkdown).toContain(
       'No changes in the working tree since the worker started.'
     )
-    expect(report.bodyMarkdown).toContain('Nothing was changed.')
+    expect(report.bodyMarkdown).toContain('Review the working tree')
   })
 
   it('says a worker that did no work failed, and shows its output (PROJ-226)', () => {

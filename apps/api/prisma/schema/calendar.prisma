@@ -18,3 +18,21 @@ model ProjectEventLink {
   @@index([tenantId, issueId])
   @@map("projects_event_links")
 }
+
+model ReminderOffset {
+  reminderId String @id @map("reminder_id")
+  tenantId String @map("tenant_id")
+  targetKind String @map("target_kind")
+  targetId String @map("target_id")
+  userId String @map("user_id")
+  minutes Int
+  paused Boolean @default(false)
+  pending Boolean @default(false)
+  revision Int @default(0)
+  retryAt DateTime @default(now()) @map("retry_at")
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, targetKind, targetId])
+  @@index([pending, retryAt])
+  @@map("projects_reminder_offsets")
+}

@@ -17,6 +17,7 @@ import {
   endOrphanExecutions,
 } from '../delivery/delivery.execution-sweep.js'
 import { exceptHandoffSessions } from '../delivery/handoff-runtime.js'
+import { cancelLaunchesOfEndedSessions } from '../execution-requests/execution-request.service.js'
 
 // Include launcher-created workers and roots whose session metadata is absent.
 // Session-enabled Runs are the boundary; a partial row set can invent roots.
@@ -500,7 +501,9 @@ const RECONCILE_CHECKPOINT_LIMIT = 50
 
 export function buildServerRecoveryReport(
   cause: { executionId: string } & (
-    { kind: 'lost' } | { kind: 'terminal'; causeText: string }
+    | { kind: 'lost' }
+    | { kind: 'terminal'; causeText: string }
+    | { kind: 'unreported' }
   )
 ): {
   title: string
@@ -511,9 +514,12 @@ export function buildServerRecoveryReport(
   const title = isLost
     ? 'Recovery report (synthetic): process lost'
     : 'Recovery report (synthetic): worker ended without a report'
-  const causeLine = isLost
-    ? 'No process heartbeat for 10 minutes; 876 marked the worker lost.'
-    : `The worker's process ended (${cause.causeText}) and no report followed.`
+  const causeLine =
+    cause.kind === 'lost'
+      ? 'No process heartbeat for 10 minutes; 876 marked the worker lost.'
+      : cause.kind === 'unreported'
+        ? 'exited with code 0 without a report. Review the working tree.'
+        : `The worker's process ended (${cause.causeText}) and no report followed.`
   const summary = `${causeLine} No diff is available on the server; no checks observed.`
   const restart = `restart with eight76 restart --execution ${cause.executionId}`
   const bodyMarkdown = [
@@ -657,6 +663,22 @@ export async function reconcile(
       },
     },
   } satisfies Prisma.ExecutionWhereInput
+  // A binding that never had a heartbeat or a process id gives the lost rule
+  // nothing to time, so its session ends on the stale time instead. A
+  // `pending` one is a launch that still waits, which is not lost.
+  const unheardBinding = {
+    ...lostBinding,
+    AND: [exceptHandoffSessions, silentSince(cutoff)],
+    runtimeBinding: {
+      is: {
+        provider: { not: 'local' },
+        runtimeStatus: { in: ['starting', 'connected', 'running'] },
+        heartbeatAt: null,
+        pid: null,
+        runtimeUpdatedAt: { lte: cutoff },
+      },
+    },
+  } satisfies Prisma.ExecutionWhereInput
   const terminalCutoff = timestamp - 120n
   const terminalBinding = {
     tenantId,
@@ -684,16 +706,24 @@ export async function reconcile(
     },
   } satisfies Prisma.ExecutionWhereInput
   const hasBindingQueries = Boolean(tx.executionRuntimeBinding)
+  // Launches left open under sessions that ended on a path that names no ids.
+  const canceledIds = await cancelLaunchesOfEndedSessions(
+    tx,
+    tenantId,
+    timestamp,
+    undefined,
+    RECONCILE_CHECKPOINT_LIMIT
+  )
   const pending = await tx.execution.findMany({
     where: {
       OR: hasBindingQueries
-        ? [stale, lostBinding, terminalBinding, staleChild]
+        ? [stale, lostBinding, terminalBinding, staleChild, unheardBinding]
         : [stale, staleChild],
     },
     select: { id: true },
     take: RECONCILE_CHECKPOINT_LIMIT,
   })
-  if (pending.length === 0) return []
+  if (pending.length === 0) return canceledIds
   const staleEnded = await tx.execution.updateMany({
     where: stale,
     data: {
@@ -720,11 +750,11 @@ export async function reconcile(
     },
   })
   // Return only Executions that this call actually ended, never racing candidates.
-  const reconciledIds = new Set<string>()
+  const reconciledIds = new Set<string>(canceledIds)
   const bindingCandidateIds = new Set<string>()
   if (hasBindingQueries) {
     const lostCandidates = await tx.execution.findMany({
-      where: lostBinding,
+      where: { OR: [lostBinding, unheardBinding] },
       include: {
         runtimeBinding: true,
         brief: { select: { key: true } },
@@ -859,7 +889,17 @@ export async function reconcile(
       bindingCandidateIds.add(candidate.id)
       const binding = candidate.runtimeBinding
       if (!binding) continue
-      const finalReport = candidate.reports.find((r) => r.status === 'final')
+      // A synthetic report is not the worker's account of its work.
+      const finalReport = candidate.reports.find(
+        (r) => r.status === 'final' && r.kind !== 'recovery'
+      )
+      const cleanExit =
+        !finalReport &&
+        binding.runtimeStatus === 'exited' &&
+        binding.exitCode === 0
+      const workerReported = candidate.reports.some(
+        (r) => r.kind !== 'recovery'
+      )
       const hasRecoveryReport = candidate.reports.some(
         (r) => r.kind === 'recovery'
       )
@@ -879,6 +919,10 @@ export async function reconcile(
       } else if (binding.runtimeStatus === 'cancelled') {
         nextStatus = 'canceled'
         nextOutcome = 'cancelled'
+      } else if (cleanExit) {
+        // The result is not known, so a person or the parent must review it.
+        nextStatus = 'completed'
+        nextOutcome = 'handed_off'
       } else {
         nextStatus = 'failed'
         nextOutcome = 'failed'
@@ -896,7 +940,9 @@ export async function reconcile(
       const recovery = buildServerRecoveryReport(
         binding.runtimeStatus === 'lost'
           ? { kind: 'lost', executionId: candidate.id }
-          : { kind: 'terminal', causeText, executionId: candidate.id }
+          : cleanExit
+            ? { kind: 'unreported', executionId: candidate.id }
+            : { kind: 'terminal', causeText, executionId: candidate.id }
       )
       const terminalEnded = await tx.execution.updateMany({
         where: {
@@ -912,9 +958,11 @@ export async function reconcile(
           updatedAt: timestamp,
           reportResult:
             finalReport?.result ??
-            (!hasRecoveryReport && candidate.reports.length === 0
-              ? 'failed'
-              : candidate.reportResult),
+            (cleanExit
+              ? 'partial'
+              : !hasRecoveryReport && candidate.reports.length === 0
+                ? 'failed'
+                : candidate.reportResult),
           reportSummary: candidate.reportSummary ?? recovery.summary,
           terminationReason:
             candidate.terminationReason ??
@@ -926,13 +974,20 @@ export async function reconcile(
                   ? 'startup-timeout'
                   : binding.runtimeStatus === 'lost'
                     ? 'lost'
-                    : 'crashed',
+                    : cleanExit
+                      ? 'exited-without-report'
+                      : 'crashed',
               recovery.summary
             ),
         },
       })
       if (terminalEnded.count > 0) reconciledIds.add(candidate.id)
-      if (!finalReport && !hasRecoveryReport && tx.executionReport) {
+      if (
+        !finalReport &&
+        !hasRecoveryReport &&
+        !(cleanExit && workerReported) &&
+        tx.executionReport
+      ) {
         const sourceRef = `server:recovery:${candidate.id}`
         const maxSequence = candidate.reports.reduce(
           (max, r) => Math.max(max, r.sequence),
@@ -952,7 +1007,7 @@ export async function reconcile(
             sequence: maxSequence + 1,
             kind: 'recovery',
             status: 'partial',
-            result: 'failed',
+            result: cleanExit ? 'partial' : 'failed',
             title: recovery.title,
             summary: recovery.summary,
             bodyMarkdown: recovery.bodyMarkdown,

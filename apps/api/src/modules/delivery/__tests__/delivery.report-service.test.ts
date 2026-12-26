@@ -727,6 +727,21 @@ none.
     expect(result.data?.findings).toEqual([])
   })
 
+  it('leaves a clean recovery to the exit notice and announces the worker report', async () => {
+    store.execution.parentExecutionId = 'agex_parent'
+    const recovery = await create({
+      kind: 'recovery',
+      status: 'partial',
+      result: 'partial',
+    })
+    expect(recovery.error).toBeNull()
+    expect(notice).not.toHaveBeenCalled()
+    const worker = await create({ status: 'final', result: 'completed' })
+    expect(worker.error).toBeNull()
+    expect(notice).toHaveBeenCalledOnce()
+    expect(rows.map((row) => row.status)).toEqual(['partial', 'final'])
+  })
+
   it('returns findings: [] for a recovery report', async () => {
     const result = await create({
       kind: 'recovery',

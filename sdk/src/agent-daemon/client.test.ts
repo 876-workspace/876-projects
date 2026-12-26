@@ -1,12 +1,17 @@
 import { EventEmitter } from 'node:events'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createDaemonClient, DaemonCallError, ensureDaemon } from './client.js'
-import { createFrameReader, encodeFrame } from './protocol.js'
+import {
+  createFrameReader,
+  daemonPaths,
+  encodeFrame,
+  systemdUnitPath,
+} from './protocol.js'
 
 let dir: string
 let server: Server | undefined
@@ -19,6 +24,11 @@ afterEach(async () => {
 async function serve(answer: (method: string) => object) {
   dir = await mkdtemp(join(tmpdir(), '876-sock-'))
   const socket = join(dir, 'd.sock')
+  await listen(socket, answer)
+  return socket
+}
+
+async function listen(socket: string, answer: (method: string) => object) {
   server = createServer((connection) =>
     connection.on(
       'data',
@@ -31,7 +41,6 @@ async function serve(answer: (method: string) => object) {
     )
   )
   await new Promise<void>((resolve) => server!.listen(socket, resolve))
-  return socket
 }
 
 function makeFakeSpawn(calls: Array<{ file: string; args: string[] }>) {
@@ -226,5 +235,56 @@ describe('daemon client', () => {
       file: process.execPath,
       args: [join(dir, 'daemon.js')],
     })
+  })
+})
+
+describe('daemon start with the systemd unit', () => {
+  async function start(input: { unit: boolean; reachable: boolean }) {
+    dir = await mkdtemp(join(tmpdir(), '876-unit-'))
+    if (input.unit) {
+      await mkdir(dirname(systemdUnitPath(dir)), { recursive: true })
+      await writeFile(systemdUnitPath(dir), '[Service]\n')
+    }
+    const spawned: Array<{ file: string; args: string[] }> = []
+    const systemctl: string[] = []
+    const client = await ensureDaemon({
+      homeDir: dir,
+      daemonEntry: '/opt/eight76/daemon.js',
+      env: {},
+      startTimeoutMs: 400,
+      scopeSupport: null,
+      requireIsolation: false,
+      spawn: makeFakeSpawn(spawned),
+      systemctl: async (args) => {
+        systemctl.push(args[0]!)
+        if (!input.reachable) return false
+        if (args[0] === 'start') {
+          const paths = daemonPaths(dir)
+          await mkdir(paths.dir, { recursive: true })
+          await listen(paths.socket, () => ({ result: { pid: 7 } }))
+        }
+        return true
+      },
+    })
+    return { client, spawned: spawned.length, systemctl }
+  }
+
+  it('starts the installed unit and no process of its own', async () => {
+    const result = await start({ unit: true, reachable: true })
+    expect(result.client).not.toBeNull()
+    expect(result.spawned).toBe(0)
+    expect(result.systemctl).toEqual(['show', 'start'])
+  })
+
+  it('starts a process of its own where no unit is installed', async () => {
+    const result = await start({ unit: false, reachable: true })
+    expect(result.spawned).toBe(1)
+    expect(result.systemctl).toEqual([])
+  })
+
+  it('starts a process of its own when systemd cannot be reached', async () => {
+    const result = await start({ unit: true, reachable: false })
+    expect(result.spawned).toBe(1)
+    expect(result.systemctl).toEqual(['show'])
   })
 })

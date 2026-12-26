@@ -4,6 +4,7 @@ import {
   type AgentTypeKey,
 } from '@876/projects/agent-types'
 import {
+  AGENT_SESSION_IDLE_MS,
   agentSessionState,
   isFailedLaunch,
   type AgentActivityKind,
@@ -511,12 +512,21 @@ function resolveWaiting(
 function resolveEndClass(
   row: SessionRow,
   endReason: ReturnType<typeof parseEndReason>,
-  sortedEvents: readonly RuntimeEventInput[]
+  sortedEvents: readonly RuntimeEventInput[],
+  lastRuntimeEventAt: bigint | null,
+  latestServerActivity: bigint | null
 ): EndClass | null {
   const endedEvent = sortedEvents.find(
     (event) => event.kind === 'session.ended'
   )
-  if (endedEvent) {
+  // A sign of life after the end clears what that end stored.
+  const revived =
+    endedEvent !== undefined &&
+    ((lastRuntimeEventAt !== null &&
+      lastRuntimeEventAt > endedEvent.occurredAt) ||
+      (latestServerActivity !== null &&
+        latestServerActivity > endedEvent.occurredAt + END_WRITES_SECONDS))
+  if (endedEvent && !revived) {
     const raw = readStringAttr(endedEvent.safeAttributesJson, 'endClass')
     if (raw && (END_CLASSES as readonly string[]).includes(raw))
       return raw as EndClass
@@ -535,7 +545,8 @@ function buildRuntimeSummary(
   state: AgentSession['state'],
   endReason: ReturnType<typeof parseEndReason>,
   executions: readonly SessionRow[],
-  inputs: RuntimeInputs
+  inputs: RuntimeInputs,
+  latestServerActivity: bigint | null
 ): AgentSessionRuntime {
   const sortedItems = [...inputs.items].sort(
     (a, b) => Number(b.startedAt - a.startedAt) || b.id.localeCompare(a.id)
@@ -545,16 +556,19 @@ function buildRuntimeSummary(
       Number(b.occurredAt - a.occurredAt) ||
       Number((b.receivedAt ?? 0n) - (a.receivedAt ?? 0n))
   )
+  const filesTouched = resolveFilesTouched(
+    sortedItems,
+    sortedEvents,
+    isObserved(inputs)
+  )
+  const ended = state === 'ended'
   return {
     source: resolveRuntimeSource(row, sortedEvents),
     observerHealth: resolveObserverHealth(inputs.projection),
     openTurnStartedAt: iso(inputs.projection?.openTurnStartedAt ?? null),
-    currentTool: resolveCurrentTool(sortedItems),
-    filesTouched: resolveFilesTouched(
-      sortedItems,
-      sortedEvents,
-      isObserved(inputs)
-    ),
+    currentTool: ended ? null : resolveCurrentTool(sortedItems),
+    // The count is history; the list is what the agent is on now.
+    filesTouched: ended ? { ...filesTouched, recent: [] } : filesTouched,
     tokens: resolveTokens(sortedItems, sortedEvents),
     lastActivityAt: resolveRuntimeLastActivityAt(row, inputs.projection),
     waiting: resolveWaiting(
@@ -565,7 +579,13 @@ function buildRuntimeSummary(
       sortedItems,
       sortedEvents
     ),
-    endClass: resolveEndClass(row, endReason, sortedEvents),
+    endClass: resolveEndClass(
+      row,
+      endReason,
+      sortedEvents,
+      inputs.projection?.lastRuntimeEventAt ?? null,
+      latestServerActivity
+    ),
   }
 }
 /** The columns that decide whether a session is live. */
@@ -893,6 +913,9 @@ export function titleCandidates(
     reserved: [row.harnessKey, row.modelKey, row.rawModelIdentifier],
   })
 }
+/** A server write this soon after a process ended belongs to its ending. */
+const END_WRITES_SECONDS = 60n
+
 /** Work this long after a "waiting" line means the line no longer holds. */
 const WAITING_CONTRADICTED_AFTER_MS = 60_000
 
@@ -908,7 +931,8 @@ const TOOL_ACTIVITY: [RegExp, AgentActivityKind, string][] = [
 ]
 
 /**
- * The "doing now" line a session shows. An ended session shows none. A tool
+ * The "doing now" line a session shows. An ended session shows none, and one
+ * with no sign of activity within the idle limit is unknown (no line). A tool
  * the runtime saw start after the stored line wins over it, so stream-json
  * workers that fire no prompt hooks still show their tool. A stored "waiting"
  * line older than the runtime's last activity is a contradiction and reads as
@@ -921,11 +945,20 @@ export function liveActivity(
     currentTool: AgentSessionRuntime['currentTool']
     /** Newest sign of work: runtime events, MCP calls, server writes (not process heartbeats). */
     workSignalAt: string | null
+    /** The moment freshness is judged at, in milliseconds. */
+    now: number
   }
 ): NonNullable<AgentSession['activity']> | null {
   if (state === 'ended') return null
   const storedAt = stored ? Date.parse(stored.at) : Number.NEGATIVE_INFINITY
   const tool = runtime.currentTool
+  const newest = Math.max(
+    storedAt,
+    ...[tool?.startedAt, runtime.workSignalAt].flatMap((at) =>
+      at ? [Date.parse(at)] : []
+    )
+  )
+  if (runtime.now - newest >= AGENT_SESSION_IDLE_MS) return null
   if (tool && Date.parse(tool.startedAt) > storedAt) {
     const match = TOOL_ACTIVITY.find(([pattern]) => pattern.test(tool.name))
     return {
@@ -1039,7 +1072,8 @@ export function mapSession(
     state,
     endReason,
     executions,
-    runtimeInputs ?? EMPTY_RUNTIME_INPUTS
+    runtimeInputs ?? EMPTY_RUNTIME_INPUTS,
+    latestServerActivity
   )
   return {
     id: row.id,
@@ -1112,6 +1146,7 @@ export function mapSession(
         state,
         {
           currentTool: runtimeSummary.currentTool,
+          now,
           workSignalAt: iso(
             [
               runtimeInputs?.projection?.lastRuntimeEventAt ?? null,

@@ -11,11 +11,12 @@ import {
   formatBuildProvenance,
   type BuildCurrency,
 } from '@876/projects/agent-tools/build-provenance'
-import { daemonPaths } from '@876/projects/agent-daemon'
+import { daemonPaths, SYSTEMD_UNIT } from '@876/projects/agent-daemon'
 import {
   formatRefreshRecord,
   readRefreshRecord,
 } from '../daemon/local-tools-refresh.js'
+import { daemonOutsideUnit } from '../daemon/service.js'
 import { apiVersion, inspectMcpBuildCurrency } from '../api-version.js'
 import type { AgentToolsBuilds } from '../build-currency.js'
 import { checkCharterBlock, findRepoRootForCharter } from '../charter-block.js'
@@ -48,8 +49,10 @@ import { resolveDelegationApi } from '../daemon/delegations.js'
 import { readFleetStatus } from '../daemon/fleet-read.js'
 import { probeMcpLoading } from './mcp-loading.js'
 import { findMcpRepoRoot, mcpDotEnvMismatches } from './mcp-connection.js'
+import { strayMcpWrappers } from './mcp-wrapper.js'
 import {
   detectTargets,
+  claudeTodosEnabled,
   hasHooks,
   staleHooks,
   hasMcpEntry,
@@ -240,6 +243,25 @@ export async function runDoctor(
             }`,
     })
   }
+  for (const stray of strayMcpWrappers(env))
+    // TODO(guidance): say that the wrapper starts another checkout than the
+    // installed eight76, and that `eight76 mcp sync` repairs it.
+    checks.push({
+      name: 'mcp wrapper',
+      ok: false,
+      detail: `${stray.path} -> ${stray.starts}; eight76 -> ${stray.installed}`,
+    })
+  const outside = await daemonOutsideUnit({
+    homeDir: env.homeDir,
+    platform: env.platform,
+    env: processEnv,
+  })
+  if (outside !== null)
+    checks.push({
+      name: 'agent service',
+      ok: false,
+      detail: `the daemon, pid ${outside}, runs outside ${SYSTEMD_UNIT}; run eight76 daemon restart to move it into the service`,
+    })
   const refresh = await readRefreshRecord(
     daemonPaths(env.homeDir, process.env).dir
   )
@@ -301,7 +323,7 @@ export async function runDoctor(
         detail: problem,
       })
   }
-  const detected = await detectTargets(env)
+  const detected = await detectTargets(env, processEnv)
   const codexHomes = new Set([
     resolve(
       expandConfigLocation(
@@ -408,6 +430,12 @@ export async function runDoctor(
     if (target.hooks && target.hooksFile) {
       const hooks = await readOptional(target.hooksFile(env.homeDir))
       const ok = hasHooks(target.id as HookHarness, hooks)
+      if (target.id === 'claude-code')
+        checks.push({
+          name: `${target.name} CLAUDE_CODE_ENABLE_TODO_TOOLS`,
+          ok: claudeTodosEnabled(hooks),
+          detail: target.hooksFile(env.homeDir),
+        })
       // OpenCode reads plugins from two folders; more than one managed copy
       // forwards every event twice.
       const copies =
@@ -415,7 +443,7 @@ export async function runDoctor(
           ? await managedOpenCodePlugins(env.homeDir)
           : []
       checks.push({
-        name: `${target.id} hooks`,
+        name: `${target.id === 'claude-code' ? target.name : target.id} hooks`,
         ok: ok && copies.length <= 1,
         detail: !ok
           ? 'missing; run eight76 setup'

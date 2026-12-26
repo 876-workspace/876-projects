@@ -417,3 +417,48 @@ describe('handleHookEvent', () => {
     ).resolves.toBeUndefined()
   })
 })
+
+it('keeps the whole plan when a native session resumes after exit', async () => {
+  const homeDir = tempHome()
+  const api = makeApi()
+  const deps = {
+    homeDir,
+    api,
+    env: { PROJECTS_DAEMON: 'off', PROJECTS_PROJECT_KEY: 'PROJ' },
+  }
+  await writeState(homeDir, 'plan', {
+    harness: 'claude-code',
+    sessionId: 'agex_first',
+    tasks: [
+      { id: '1', title: 'Read', status: 'done' },
+      { id: '2', title: 'Write', status: 'pending' },
+    ],
+  })
+  await runHook(
+    'claude-code',
+    'SessionEnd',
+    JSON.stringify({ session_id: 'plan' }),
+    deps
+  )
+  await runHook(
+    'claude-code',
+    'SessionStart',
+    JSON.stringify({ session_id: 'plan', source: 'resume' }),
+    deps
+  )
+  await runHook(
+    'claude-code',
+    'PostToolUse',
+    JSON.stringify({
+      session_id: 'plan',
+      tool_name: 'TaskUpdate',
+      tool_input: { taskId: '2', status: 'in_progress' },
+      tool_response: { success: true },
+    }),
+    deps
+  )
+  expect((await readState(homeDir, 'plan'))?.tasks).toEqual([
+    { id: '1', title: 'Read', status: 'done' },
+    { id: '2', title: 'Write', status: 'in_progress' },
+  ])
+})

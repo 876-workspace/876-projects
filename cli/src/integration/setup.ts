@@ -21,10 +21,16 @@ import {
 import type { HostEnvironment } from '../env.js'
 import { fileExists, findBinary } from '../harnesses/shared.js'
 import { HARNESS_ADAPTERS } from '../harnesses/adapters.js'
+import {
+  expandConfigLocation,
+  installConfigEnv,
+  readAccountsConfig,
+} from '../daemon/accounts.js'
 import type { HarnessId } from '../harness.js'
 import { entryLaunchProblem, mcpKeyPath, readPath } from '../registration.js'
 import {
   hooksPresent,
+  claudePlanHooksPresent,
   staleHookMatchers,
   mergeHooks,
   opencodePluginSource,
@@ -102,12 +108,52 @@ SETUP_TARGETS.push({
   },
 })
 export async function detectTargets(
-  env: HostEnvironment
+  env: HostEnvironment,
+  processEnv: NodeJS.ProcessEnv = process.env
 ): Promise<{ target: SetupTarget; evidence: string }[]> {
   const found: { target: SetupTarget; evidence: string }[] = []
   for (const target of SETUP_TARGETS) {
     const evidence = await target.detect(env)
-    if (evidence) found.push({ target, evidence })
+    if (target.id !== 'claude-code') {
+      if (evidence) found.push({ target, evidence })
+      continue
+    }
+    const accounts = await readAccountsConfig(env.homeDir)
+    const folders = new Map<string, string>()
+    const active = processEnv.CLAUDE_CONFIG_DIR?.trim()
+    if (evidence || active)
+      folders.set(
+        active
+          ? expandConfigLocation(active, env.homeDir)
+          : join(env.homeDir, '.claude'),
+        target.name
+      )
+    for (const [id, instance] of Object.entries(accounts.instances)) {
+      if (instance.harness !== 'claude' && instance.harness !== 'claude-code')
+        continue
+      const dir = installConfigEnv(
+        'claude',
+        instance,
+        env.homeDir
+      ).CLAUDE_CONFIG_DIR
+      const home = instance.env?.HOME
+        ? expandConfigLocation(instance.env.HOME, env.homeDir)
+        : env.homeDir
+      folders.set(
+        dir ? expandConfigLocation(dir, home) : join(home, '.claude'),
+        id
+      )
+    }
+    for (const [dir, name] of folders) {
+      found.push({
+        target: {
+          ...target,
+          name,
+          hooksFile: () => join(dir, 'settings.json'),
+        },
+        evidence: dir,
+      })
+    }
   }
   return found
 }
@@ -307,15 +353,24 @@ export function applyHooks(
   if (id === 'agy')
     return setJson(text, ['eight76'], mergeHooks(id, undefined, cli))
   let next = setJson(text, ['hooks'], mergeHooks(id, parsed.hooks, cli))
+  if (id === 'claude-code')
+    next = setJson(next, ['env', 'CLAUDE_CODE_ENABLE_TODO_TOOLS'], '1')
   if (id === 'cursor' && parsed.version === undefined)
     next = setJson(next, ['version'], 1)
   return next
+}
+
+export function claudeTodosEnabled(text: string | null): boolean {
+  return (
+    text !== null && parse(text)?.env?.CLAUDE_CODE_ENABLE_TODO_TOOLS === '1'
+  )
 }
 
 export function hasHooks(id: HookHarness, text: string | null): boolean {
   if (text === null) return false
   if (id === 'opencode') return text.includes('hook')
   const parsed = parse(text) as Record<string, unknown> | undefined
+  if (id === 'claude-code') return claudePlanHooksPresent(parsed?.hooks)
   return hooksPresent(id, id === 'agy' ? parsed?.eight76 : parsed?.hooks)
 }
 

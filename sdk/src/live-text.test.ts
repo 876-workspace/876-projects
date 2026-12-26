@@ -40,6 +40,7 @@ const session = {
   account: 'claude3',
   machine: 'mach_1',
   agent_counts: counts(),
+  todo_state: 'none',
   todo_counts: { done: 0, total: 0 },
   current_todo: null,
   activity: null,

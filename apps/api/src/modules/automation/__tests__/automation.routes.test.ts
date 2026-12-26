@@ -26,6 +26,8 @@ const { workflowsService, automationService, worker } = vi.hoisted(() => ({
 vi.mock('../../workflows/workflows.service.js', () => workflowsService)
 vi.mock('../automation.service.js', () => automationService)
 vi.mock('../../../workers/automation.js', () => worker)
+const drainReminderOffsets = vi.hoisted(()=>vi.fn(async (_limit:number)=>({processed:1,retrying:0})))
+vi.mock('../../calendar/index.js',()=>({drainReminderOffsets}))
 vi.mock('../../templates/issue-template-schedule.service.js', () => ({
   drainIssueTemplateSchedules: vi.fn(async () => ({ created: 1, suspended: 0, skipped: 0, retried: 0 })),
 }))
@@ -332,6 +334,7 @@ describe('drain route', () => {
 
     expect(status).toBe(200)
     expect(worker.drainAutomation).toHaveBeenCalledWith(10)
+    expect(drainReminderOffsets).toHaveBeenCalledWith(10)
     expect(body.data).toMatchObject({ claimed: 1, succeeded: 1, issueTemplateSchedules: { created: 1 } })
   })
 

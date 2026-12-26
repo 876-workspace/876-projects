@@ -1,12 +1,16 @@
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import { daemonPaths, systemdUnitPath } from '@876/projects/agent-daemon'
+
+import { acquireLock } from './lock.js'
 import {
+  daemonOutsideUnit,
   installService,
   launchdPlistPath,
-  systemdUnitPath,
   uninstallService,
+  updateService,
   type ServiceRunner,
 } from './service.js'
 
@@ -93,6 +97,43 @@ describe('daemon service', () => {
       '<string>/opt/eight76/daemon.js</string>'
     )
     expect(calls).toEqual([`launchctl bootstrap gui/501 ${file}`])
+  })
+
+  it('gives an old unit the current settings and keeps its command and PATH', async () => {
+    const file = await installService({ ...input(), platform: 'linux' })
+    const current = await readFile(file, 'utf8')
+    await writeFile(
+      file,
+      current.replace(/^RestartPreventExitStatus=.*\n/m, '')
+    )
+    calls = []
+    const update = () =>
+      updateService({ homeDir: home, platform: 'linux', runner })
+    expect(await update()).toBe(file)
+    expect(await readFile(file, 'utf8')).toBe(current)
+    expect(current).toContain('RestartPreventExitStatus=75')
+    expect(calls).toEqual(['systemctl --user daemon-reload'])
+    expect(await update()).toBeNull()
+  })
+
+  it('names a live daemon only when it runs outside the installed unit', async () => {
+    const paths = daemonPaths(home)
+    await mkdir(paths.dir, { recursive: true })
+    await acquireLock(paths.lock)
+    const find = (cgroup: string) =>
+      daemonOutsideUnit({
+        homeDir: home,
+        platform: 'linux',
+        env: {},
+        readCgroup: async () => cgroup,
+      })
+    const scope = '0::/user.slice/app.slice/eight76-daemon-1a2b.scope'
+    expect(await find(scope)).toBeNull()
+    await installService({ ...input(), platform: 'linux' })
+    expect(await find(scope)).toBe(process.pid)
+    expect(
+      await find('0::/user.slice/app.slice/eight76-daemon.service')
+    ).toBeNull()
   })
 
   it('removes the unit again', async () => {

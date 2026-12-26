@@ -35,6 +35,7 @@ import {
   probeMcpLoadingAccounts,
   type McpLoadAccount,
 } from './integration/mcp-loading.js'
+import { repairMcpWrappers } from './integration/mcp-wrapper.js'
 import type { HarnessDetection, HarnessId, HarnessMcpState } from './harness.js'
 import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { readCredentials } from './integration/credentials.js'
@@ -488,10 +489,15 @@ async function commandSync(
     dryRun: args.includes('--dry-run'),
     force: args.includes('--force'),
   }
+  const wrappers = await repairMcpWrappers(env, options)
   const summary = await syncAllHarnesses(env, options)
   if (json) {
-    out.log(JSON.stringify(summary, null, 2))
+    out.log(JSON.stringify({ ...summary, wrappers }, null, 2))
   } else {
+    for (const wrapper of wrappers)
+      out.log(
+        `${wrapper.path}: ${syncLabel(wrapper.action)} — ${wrapper.starts} -> ${wrapper.installed}`
+      )
     for (const result of summary.harnesses) {
       const detail = result.detail ? ` — ${result.detail}` : ''
       const label =
@@ -501,10 +507,12 @@ async function commandSync(
       out.log(`${result.displayName}: ${label}${detail}`)
     }
   }
-  const failed = summary.harnesses.some(
-    (result: HarnessSyncResult) =>
-      result.action === 'failed' || result.action === 'misconfigured'
-  )
+  const failed =
+    wrappers.some((wrapper) => wrapper.action === 'failed') ||
+    summary.harnesses.some(
+      (result: HarnessSyncResult) =>
+        result.action === 'failed' || result.action === 'misconfigured'
+    )
   return failed ? 1 : 0
 }
 

@@ -448,7 +448,9 @@ async function replaceTasks(
         : await resolveIssue(row.tenantId, task.issueId)
       if (
         !issue ||
-        issue.projectId !== row.run.projectId ||
+        // The session's own Issue may be its phase's, from another Project.
+        (issue.projectId !== row.run.projectId &&
+          issue.id !== row.assignedIssueId) ||
         issue.deletedAt ||
         issue.archivedAt
       ) {
@@ -857,7 +859,11 @@ export function treeWithReports(
             ...request
           }) => request
         )
-      session.milestones = milestones.get(session.runId) ?? []
+      // The root shows what the whole Run earned, a worker only its own.
+      session.milestones =
+        milestones.get(
+          session.parentId === null ? session.runId : session.id
+        ) ?? []
       const runAttempts = attempts.get(session.runId) ?? []
       session.attempts = executionAttempts(session, runAttempts)
       // The Run's attempts across Executions (which relaunch replaced which)
@@ -2868,11 +2874,15 @@ export async function end(
         })
     }
     let outcome = input.outcome
+    let summary = input.summary
     if (row.parentExecutionId && outcome === 'completed') {
       const reports = await repository.reports(tx, tenantId, [id])
-      const final = reports[0]?.status === 'final' ? reports[0] : undefined
-      if (!final || final.result === 'failed') outcome = 'failed'
-      else if (final.result === 'partial') outcome = 'handed_off'
+      const report = reports.find((item) => item.kind !== 'recovery')
+      if (!report) summary = `No report was filed. ${summary}`
+      if (report?.status === 'final' && report.result === 'failed')
+        outcome = 'failed'
+      else if (report?.status === 'partial' || report?.result === 'partial')
+        outcome = 'handed_off'
     }
     const status = outcome === 'handed_off' ? 'completed' : outcome
     await tx.execution.update({
@@ -2881,7 +2891,7 @@ export async function end(
         status,
         finishedAt: timestamp,
         sessionOutcome: outcome,
-        reportSummary: input.summary,
+        reportSummary: summary,
         ...(input.endReason
           ? {
               terminationReason: formatEndReason(

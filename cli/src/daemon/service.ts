@@ -1,11 +1,20 @@
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 
-import { SESSION_ENV_NAMES } from '@876/projects/agent-daemon'
+import {
+  DAEMON_LOCK_HELD_EXIT_CODE,
+  daemonPaths,
+  SESSION_ENV_NAMES,
+  SYSTEMD_UNIT,
+  systemdUnitPath,
+} from '@876/projects/agent-daemon'
+
+import { readLock } from './lock.js'
+import { isProcessAlive } from './watcher.js'
 
 const run = promisify(execFile)
 
@@ -23,11 +32,8 @@ export const execRunner: ServiceRunner = async (file, args) => {
   await run(file, args, { timeout: 15_000, env })
 }
 
-export const SYSTEMD_UNIT = 'eight76-daemon.service'
 export const LAUNCHD_LABEL = 'com.876.eight76-daemon'
 
-export const systemdUnitPath = (homeDir: string) =>
-  join(homeDir, '.config', 'systemd', 'user', SYSTEMD_UNIT)
 export const launchdPlistPath = (homeDir: string) =>
   join(homeDir, 'Library', 'LaunchAgents', `${LAUNCHD_LABEL}.plist`)
 
@@ -47,6 +53,8 @@ Environment=PATH=${input.path}
 UnsetEnvironment=${SESSION_ENV_NAMES.join(' ')}
 Restart=always
 RestartSec=5
+# Another live daemon holds the lock: end here instead of restarting until it exits.
+RestartPreventExitStatus=${DAEMON_LOCK_HELD_EXIT_CODE}
 # Workers run in their own scopes; stopping or losing the daemon leaves them running.
 KillMode=process
 OOMScoreAdjust=-500
@@ -116,6 +124,57 @@ export async function installService(input: {
     user ? ['enable-linger', user] : ['enable-linger']
   ).catch(() => undefined)
   return file
+}
+
+/**
+ * Rewrites an installed systemd unit that differs from the current one, keeping
+ * the command and PATH it was installed with. Returns its path when it changed.
+ * The running service is not restarted.
+ */
+export async function updateService(input: {
+  homeDir: string
+  platform: string
+  runner?: ServiceRunner
+}): Promise<string | null> {
+  if (input.platform !== 'linux') return null
+  const file = systemdUnitPath(input.homeDir)
+  const current = await readFile(file, 'utf8').catch(() => null)
+  const command = current?.match(/^ExecStart=(\S+) (.+)$/m)
+  const path = current?.match(/^Environment=PATH=(.*)$/m)
+  if (!command || !path) return null
+  const next = systemdUnit({
+    node: command[1]!,
+    daemonEntry: command[2]!,
+    path: path[1]!,
+  })
+  if (next === current) return null
+  await writeFile(file, next)
+  await (input.runner ?? execRunner)('systemctl', ['--user', 'daemon-reload'])
+  return file
+}
+
+/**
+ * The pid of a live daemon that runs outside the installed systemd unit, so
+ * the service cannot run. Null when there is none or no unit is installed.
+ */
+export async function daemonOutsideUnit(input: {
+  homeDir: string
+  platform: string
+  env: Record<string, string | undefined>
+  readCgroup?: (pid: number) => Promise<string>
+}): Promise<number | null> {
+  if (input.platform !== 'linux' || input.env.PROJECTS_DAEMON_DIR) return null
+  if (!existsSync(systemdUnitPath(input.homeDir))) return null
+  const holder = await readLock(daemonPaths(input.homeDir).lock)
+  if (!holder || !(await isProcessAlive(holder.pid, holder.startTime)))
+    return null
+  const readCgroup =
+    input.readCgroup ??
+    ((pid: number) => readFile(`/proc/${pid}/cgroup`, 'utf8'))
+  const cgroup = await readCgroup(holder.pid).catch(() => null)
+  return cgroup === null || cgroup.includes(`/${SYSTEMD_UNIT}`)
+    ? null
+    : holder.pid
 }
 
 export async function uninstallService(input: {

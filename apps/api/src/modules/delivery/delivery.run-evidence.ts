@@ -19,6 +19,7 @@ type Launch = {
 type Report = {
   id: string
   runId: string
+  executionId: string
   kind: string
   status: string
   result: string | null
@@ -40,9 +41,9 @@ type Attempt = Omit<
 
 /**
  * The evidence behind the milestones and attempts that sessions show, in one
- * statement. Of each milestone kind only the first per Run is read. Attempts
- * are whole for the Runs of root sessions, which list them, and limited to
- * `executionIds` elsewhere.
+ * statement. Of each milestone kind only the first per Run and the first per
+ * Execution in `executionIds` are read. Attempts are whole for the Runs of root
+ * sessions, which list them, and limited to `executionIds` elsewhere.
  */
 export async function listRunEvidence(
   tx: Prisma.TransactionClient,
@@ -53,11 +54,19 @@ export async function listRunEvidence(
   milestones: MilestoneEvidence
   attempts: AttemptEvidence
 }> {
-  const reportColumns = Prisma.sql`t.id, e.run_id AS "runId", t.kind, t.status,
-    t.result, t.submitted_at AS "submittedAt", t.finalized_at AS "finalizedAt"`
+  const reportColumns = Prisma.sql`t.id, e.run_id AS "runId",
+    t.execution_id AS "executionId", t.kind, t.status, t.result,
+    t.submitted_at AS "submittedAt", t.finalized_at AS "finalizedAt"`
   const linkColumns = Prisma.sql`l.id, coalesce(l.run_id, e.run_id) AS "runId",
     l.execution_id AS "executionId", l.kind, l.state, l.url,
     l.created_at AS "createdAt", l.updated_at AS "updatedAt"`
+  const launchColumns = Prisma.sql`id, run_id AS "runId",
+    parent_execution_id AS "parentExecutionId", started_at AS "startedAt"`
+  const executionReports = Prisma.sql`projects_executions e
+    JOIN projects_execution_reports t
+      ON t.tenant_id = e.tenant_id AND t.execution_id = e.id`
+  const verification = Prisma.sql`t.kind = 'verification' AND t.status = 'final'
+    AND t.finalized_at IS NOT NULL AND t.result IN ('completed', 'failed')`
   const found = await read<{
     tasks: Task
     launches: Launch
@@ -75,29 +84,40 @@ export async function listRunEvidence(
         WHERE tenant_id = ${tenantId} AND run_id IN (SELECT id FROM runs)
         ORDER BY run_id, created_at, task_id`,
       launches: Prisma.sql`
-        SELECT DISTINCT ON (run_id) id, run_id AS "runId",
-          parent_execution_id AS "parentExecutionId", started_at AS "startedAt"
+        (SELECT DISTINCT ON (run_id) ${launchColumns}
         FROM projects_executions
         WHERE tenant_id = ${tenantId} AND run_id IN (SELECT id FROM runs)
           AND parent_execution_id IS NOT NULL AND started_at IS NOT NULL
-        ORDER BY run_id, started_at, id`,
+        ORDER BY run_id, started_at, id)
+        UNION
+        SELECT ${launchColumns}
+        FROM projects_executions
+        WHERE tenant_id = ${tenantId} AND id IN (SELECT id FROM shown)
+          AND parent_execution_id IS NOT NULL AND started_at IS NOT NULL`,
       reports: Prisma.sql`
-        SELECT DISTINCT ON (e.run_id) ${reportColumns}
-        FROM projects_executions e
-        JOIN projects_execution_reports t
-          ON t.tenant_id = e.tenant_id AND t.execution_id = e.id
+        (SELECT DISTINCT ON (e.run_id) ${reportColumns}
+        FROM ${executionReports}
         WHERE e.tenant_id = ${tenantId} AND e.run_id IN (SELECT id FROM runs)
-        ORDER BY e.run_id, t.submitted_at, t.id`,
+        ORDER BY e.run_id, t.submitted_at, t.id)
+        UNION
+        (SELECT DISTINCT ON (e.id) ${reportColumns}
+        FROM ${executionReports}
+        WHERE e.tenant_id = ${tenantId} AND e.id IN (SELECT id FROM shown)
+        ORDER BY e.id, t.submitted_at, t.id)`,
       verifications: Prisma.sql`
-        SELECT DISTINCT ON (e.run_id, t.result) ${reportColumns}
-        FROM projects_executions e
-        JOIN projects_execution_reports t
-          ON t.tenant_id = e.tenant_id AND t.execution_id = e.id
+        (SELECT DISTINCT ON (e.run_id, t.result) ${reportColumns}
+        FROM ${executionReports}
         WHERE e.tenant_id = ${tenantId} AND e.run_id IN (SELECT id FROM runs)
-          AND t.kind = 'verification' AND t.status = 'final'
-          AND t.finalized_at IS NOT NULL AND t.result IN ('completed', 'failed')
-        ORDER BY e.run_id, t.result, t.finalized_at, t.id`,
-      // The first opened and the first updated link of each kind and state.
+          AND ${verification}
+        ORDER BY e.run_id, t.result, t.finalized_at, t.id)
+        UNION
+        (SELECT DISTINCT ON (e.id, t.result) ${reportColumns}
+        FROM ${executionReports}
+        WHERE e.tenant_id = ${tenantId} AND e.id IN (SELECT id FROM shown)
+          AND ${verification}
+        ORDER BY e.id, t.result, t.finalized_at, t.id)`,
+      // The first opened and the first updated link of each kind and state,
+      // of each Run and of each shown Execution.
       links: Prisma.sql`
         SELECT id, "runId", "executionId", kind, state, url, "createdAt", "updatedAt"
         FROM (
@@ -105,13 +125,19 @@ export async function listRunEvidence(
             row_number() OVER (PARTITION BY coalesce(l.run_id, e.run_id), l.kind
               ORDER BY l.created_at, l.id) AS opened,
             row_number() OVER (PARTITION BY coalesce(l.run_id, e.run_id), l.kind, l.state
-              ORDER BY l.updated_at, l.id) AS reached
+              ORDER BY l.updated_at, l.id) AS reached,
+            row_number() OVER (PARTITION BY coalesce(l.run_id, e.run_id), l.execution_id, l.kind
+              ORDER BY l.created_at, l.id) AS own_opened,
+            row_number() OVER (PARTITION BY coalesce(l.run_id, e.run_id), l.execution_id, l.kind, l.state
+              ORDER BY l.updated_at, l.id) AS own_reached
           FROM work_item_development_links l
           LEFT JOIN projects_executions e
             ON e.tenant_id = l.tenant_id AND e.id = l.execution_id AND l.run_id IS NULL
           WHERE l.tenant_id = ${tenantId} AND l.kind IN ('pull-request', 'deploy')
             AND coalesce(l.run_id, e.run_id) IN (SELECT id FROM runs)
-        ) ranked WHERE opened = 1 OR reached = 1`,
+        ) ranked WHERE opened = 1 OR reached = 1
+          OR ("executionId" IN (SELECT id FROM shown)
+            AND (own_opened = 1 OR own_reached = 1))`,
       attempts: Prisma.sql`
         SELECT e.id, e.run_id AS "runId", e.assigned_issue_id AS "assignedIssueId",
           e.brief_id AS "briefId", e.created_at AS "createdAt", e.status,

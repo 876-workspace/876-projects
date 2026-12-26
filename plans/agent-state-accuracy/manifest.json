@@ -1,0 +1,258 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798320822,
+  "project": "PROJ",
+  "planId": "wpg_01a2b3a4063c776a95075b3a89892919",
+  "runId": "imprun_01a2b3a40cf575799c1421e5b02025c4",
+  "issueId": "iss_01a2b3a25d1977908102a2cfa1b4ce37",
+  "issue": "PROJ-1442",
+  "goal": "agent-and-fleet-defect-repairs",
+  "goalId": "ms_01a29dd74a6d757484ebc5511707214a",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2b3a4063c776a95075b3a89892919",
+      "action": "updated",
+      "base": {
+        "title": "Accurate agent state across the live view and the fleet board",
+        "body": "Base: `main` at `e191579df` (2026-12-26).\nIntegration branch: `feature/agent-state-accuracy`\nGoal: `agent-and-fleet-defect-repairs`. Plan Issue: PROJ-1442\n\n## Summary\n\nThe live view, the fleet board, the command line and MCP read the same records, but some of those records are wrong. Finished work is recorded as failed, ended processes and old claims stay, and a plan with ten merged phases shows one. This plan repairs the records where they are written, so every reader is right without a change of its own. The queue and messages plan reads the same records, so this comes first.\n\n## Decisions\n\n- [Separate facts about an agent](decisions/D01-separate-facts-about-an-agent.md)\n\n## Phases\n\n| Phase | Name | Issue | Needs | Brief |\n| --- | --- | --- | --- | --- |\n| 1 | Plan phases and their Issues | PROJ-1438, PROJ-1437 | none | briefs/01-plan-phases-and-their-issues.md |\n| 2 | Worker outcome, launches and claims | PROJ-1416, PROJ-1442, PROJ-1440 | none | briefs/02-worker-outcome-launches-and-claims.md |\n| 3 | Current activity and observed processes | PROJ-1083, PROJ-1439 | none | briefs/03-current-activity-and-observed-processes.md |\n| 4 | Own milestones and shorter My Work reads | PROJ-1441, PROJ-1443 | none | briefs/04-own-milestones-and-my-work-reads.md |\n| 5 | Native to-do lists of every agent | PROJ-1444 | none | briefs/05-native-to-do-lists.md |\n| 6 | Clean exits at session end and in the daemon | PROJ-1416 | 2, 4, 5 | briefs/06-clean-exits-at-session-end-and-in-the-daemon.md |\n| 7 | Projects reminders on the new Work contract | PROJ-1446 | 4 | briefs/07-projects-reminders-on-the-new-work-contract.md |\n| 8 | Reminder calls in the Projects provider | PROJ-1446 | 7 | briefs/08-reminder-calls-in-the-projects-provider.md |\n| 9 | One agent service and passing command-line tests | PROJ-1448 | 3, 6 | briefs/09-one-agent-service-and-passing-command-line-tests.md |\n\nPhases 1 to 4 change different files and run at the same time. Phase 5 touches one file of Phase 3, `hook-run.ts`; the orchestrator merges Phase 3 first.\n\nPhase 7 joined on 2026-12-26: the release of 876 Calendar needs it, and one release of Projects is better than two.\n\n## Risks\n\n- Phases 2 and 3 change what ends a session or a claim. A mistake there ends live work, so each Brief lists the cases that must stay open.\n- Existing wrong records stay until something repairs them. Phases 1 and 2 repair them through the paths that already run, not with a script.\n\n## Verification\n\n1. Changed tests and the typecheck of each changed package pass.\n2. After the release: `eight76 live` lists no finished session, `eight76 fleet board` lists no process missing from `/proc` and no claim of a dead session.\n3. A new worker shows its tool, files and tokens while it runs (PROJ-1436), the Issue of its phase, and only its own milestones.\n4. My Work answers in 0.5 seconds or less on live data."
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a29dd74a6d757484ebc5511707214a",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2b3a25d1977908102a2cfa1b4ce37",
+      "action": "updated"
+    },
+    "briefs/01-plan-phases-and-their-issues.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b3a428e371d9b0806b8357835855",
+      "action": "unchanged",
+      "base": {
+        "title": "Plan phases and their Issues",
+        "objective": "A phase keeps the Issue its plan names, also in another project, and is completed when its Issues are Done. Follow D01 and `guidance/01-worker-rules.md`.",
+        "body": "Issues: PROJ-1438, PROJ-1437. Report: `reports/01-plan-phases-and-their-issues.md`\n\n## Objective\n\nA phase keeps the Issue its plan names, also in another project, and is completed when its Issues are Done. Follow D01 and `guidance/01-worker-rules.md`.\n\n## Scope\n\n- `apps/api/src/modules/delivery/delivery.plan-import.ts`\n- `apps/api/src/modules/delivery/delivery.status-cascade.ts`\n- `apps/api/src/modules/issues/issues.service.ts`\n- `apps/api/src/modules/run-tasks`\n\n## Today\n\n- `resolvePhaseIssues` in `delivery.plan-import.ts` (near line 583) drops an Issue whose `projectId` is not the plan's and adds the problem \"The Issue belongs to another Project.\" The worker of that phase then shows and claims the Issue of the whole plan.\n- Statuses follow a final report (`cascadeExecutionReportFinal`). When an Issue becomes Done without one, the phase stays planned and its Brief ready. The same happens when an Issue was already Done at import.\n\n## Requirements\n\n1. `resolvePhaseIssues` links an Issue of any project in the same organization. The person or agent importing must be allowed to read it: use the check other cross-project links use. An Issue they may not read, or that does not exist, stays a problem line that does not reveal which of the two it is.\n2. The Issue of the whole plan (`input.issue`, near line 826) must still belong to the plan's project.\n3. Follow every reader of a phase's `issueIds`. A worker launched on such a phase shows the phase's Issue, claims it, and moves it to In progress. The Run stays in the plan's project. Look for joins and filters that compare the Issue's project with the Run's.\n4. When the last open Issue of a phase becomes Done, the phase, its Run task and its Brief are completed. A Canceled Issue counts as closed, but a phase whose Issues are all Canceled is not completed.\n5. An import applies the same rule to a phase whose Issues are already closed. Importing twice changes nothing the second time.\n6. A phase with a running worker is not completed by its Issue. The worker's final report settles it.\n7. Reopening an Issue does not reopen the phase.\n\n## Cases to test\n\n| Case | Result |\n| --- | --- |\n| Phase names an Issue of another project the importer may read | Linked, no problem line |\n| The same, not readable | Problem line, not linked |\n| Two Issues, one Done | Phase stays planned |\n| Second one Done | Phase and Brief completed |\n| Import with all Issues already Done | Completed at import, unchanged at the next |\n| Issue Done while a worker runs | Phase stays in progress |\n\n## Verification\n\nThe changed tests, and the typecheck of `apps/api`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/modules/delivery/delivery.plan-import.ts",
+          "apps/api/src/modules/delivery/delivery.status-cascade.ts",
+          "apps/api/src/modules/issues/issues.service.ts",
+          "apps/api/src/modules/run-tasks"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-worker-outcome-launches-and-claims.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b3a42d7175619ca0b514b41c159f",
+      "action": "unchanged",
+      "base": {
+        "title": "Worker outcome, launches and claims",
+        "objective": "Finished work is recorded as finished, and what a dead session leaves behind closes with it. Follow D01 and `guidance/01-worker-rules.md`.",
+        "body": "Issues: PROJ-1416, PROJ-1442, PROJ-1440. Report: `reports/02-worker-outcome-launches-and-claims.md`\n\n## Objective\n\nFinished work is recorded as finished, and what a dead session leaves behind closes with it. Follow D01 and `guidance/01-worker-rules.md`.\n\n## Scope\n\n- `apps/api/src/modules/agent-sessions/agent-session.repository.ts`\n- `apps/api/src/modules/agent-sessions/live-record.repository.ts`\n- `apps/api/src/modules/delivery/delivery.repository.ts`\n- `apps/api/src/modules/issue-claims`\n- `apps/api/src/modules/execution-requests/execution-request.service.ts`\n- `cli/src/integration`\n- `cli/src/commands/doctor.ts`\n\n`agent-session.service.ts` belongs to Phase 4 and `hook-run.ts` to Phase 3. Keep out of both.\n\n## Today\n\n- `reconcile` in `agent-session.repository.ts` (near line 860) turns a worker that exited without a final report into `failed`, whatever the exit code and whatever outcome the worker gave. On 2026-12-26 three finished workers were recorded so. One had called `projects_session end` with `completed`, and the call was accepted.\n- `eight76 mcp sync` and `eight76 doctor` do not notice when `/root/.local/bin/876-projects-mcp` starts another checkout than the current tools. That was the first cause of those refused reports.\n- `queuedLaunches` and `agentCounts` in `live-record.repository.ts` count every open row of `projects_run_dispatch_items`. A launch whose parent ended days ago keeps the parent in the live view.\n- `liveClaimWhere` in `issue-claim.reads.ts` keeps a claim while its execution is open. Three sessions stopped four and seven days ago and never ended: PROJ-992 `agex_01a28f80d01d…`, CORE-180 `agex_01a29f871f46…` and `agex_01a29f893a7f…`. The stale rule in `reconcile` passes them over. Find out why: `runtimeBinding: null`, the parent, or the machine.\n\n## Requirements\n\n1. The outcome a worker gave when it ended its session stands. An exit after it never changes it.\n2. A worker that exits with code 0, without a report and without an outcome, gets an outcome that says the result is not known and must be reviewed. Use an existing one: `handed_off` with status `completed`, as a partial report does today. The synthetic report says \"exited with code 0 without a report. Review the working tree.\" Its `result` is `partial`, not `failed`.\n3. A non-zero exit, a lost process and a failed start stay `failed`.\n4. The parent still gets one notice for each case, with the matching words.\n5. `eight76 doctor` reports a wrapper that starts another checkout than the installed command line, and `eight76 mcp sync` repairs it. Compare resolved paths, not versions.\n6. When a session ends, its launches that have not started are canceled with the reason that the session ended. A launch taken over by another session stays. So does a launch whose worker is starting or running.\n7. Old open launches under ended sessions close by the same rule at the next reconcile, at most 50 at a time as the others do.\n8. A session with a binding whose process is gone, or whose machine has not reported it for the stale time, ends in `reconcile`, and its claim with it. A session on a machine that is offline for less than that time stays open.\n9. A claim needs no expiry of its own.\n\n## Cases to test\n\n| Case | Result |\n| --- | --- |\n| Session ended `completed`, then exit 0 or 1 | `completed` |\n| Exit 0, no report, no outcome | Completed, `handed_off`, partial synthetic report |\n| Exit 1, no report | `failed` |\n| Parent ends with a queued and a running child | Queued canceled, running untouched |\n| Queued child moved to another live session | Stays |\n| Binding connected, no signal for four days | Session ended, claim gone |\n| Machine offline for ten minutes | Session and claim stay |\n\n## Verification\n\nThe changed tests, database tests of `reconcile` among them, and the typechecks of `apps/api` and `cli`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/modules/agent-sessions/agent-session.repository.ts",
+          "apps/api/src/modules/agent-sessions/live-record.repository.ts",
+          "apps/api/src/modules/delivery/delivery.repository.ts",
+          "apps/api/src/modules/issue-claims",
+          "apps/api/src/modules/execution-requests/execution-request.service.ts",
+          "cli/src/integration",
+          "cli/src/commands/doctor.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03-current-activity-and-observed-processes.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b3a431fe70f7819e6573046eeb93",
+      "action": "unchanged",
+      "base": {
+        "title": "Current activity and observed processes",
+        "objective": "The live view says what an agent does now, and the fleet board lists only processes that exist. Follow D01 and `guidance/01-worker-rules.md`.",
+        "body": "Issues: PROJ-1083, PROJ-1439. Report: `reports/03-current-activity-and-observed-processes.md`\n\n## Objective\n\nThe live view says what an agent does now, and the fleet board lists only processes that exist. Follow D01 and `guidance/01-worker-rules.md`.\n\n## Scope\n\n- `cli/src/integration/hook-run.ts`\n- `cli/src/daemon/machine-monitor.ts`\n- `cli/src/daemon/observer.ts`\n- `apps/api/src/modules/delivery/delivery.machine-repository.ts`\n- `apps/api/src/modules/agent-sessions/live-record.mapper.ts`\n- `apps/api/src/modules/agent-sessions/agent-session.mapper.ts`\n\n`agent-session.repository.ts` and `execution-request.service.ts` belong to Phase 2, and `agent-session.service.ts` to Phase 4.\n\n## Today\n\n- The end of a turn sends \"Waiting for the next prompt\" (`hook-run.ts`, near line 1549). `touch` (line 892) then drops every activity for `TOUCH_INTERVAL_MS`, so the tool calls that follow do not replace it when the connection does not coalesce. An orchestrator that worked for three hours showed \"Waiting\", `currentTool: null`, no files, an `openTurnStartedAt` three hours old, and `endClass: killed` although it never ended.\n- A session that has ended keeps its last activity, such as \"Editing layout.tsx\".\n- The daemon sends its process list only when `observedSignature` changed (`machine-monitor.ts`, line 371). The board showed pids 345040, 412523 and 438910 on hz-main long after they ended, while heartbeats arrived. At 18:26 UTC on 2026-12-26 two were still there. The cause is not known. Check these first: `scan()` that fails is swallowed by `.catch(() => null)` and sends nothing for ever; the server ignores a list; `sentSet` marks a list as sent that the server did not store.\n\n## Requirements\n\n1. An activity of another kind than the last one is always sent. The interval limits only repeats of one kind. Waiting after a turn, and the first tool after waiting, both arrive at once.\n2. The first tool or prompt after the end of a turn opens a new turn, so `openTurnStartedAt` is the start of the current one.\n3. A sign of life after an end class was stored clears it.\n4. An ended session has no current activity, tool or files in any answer. Its history stays.\n5. When the newest activity signal is older than the freshness limit the live view already uses, the activity is unknown, never waiting.\n6. The board's list matches the machine within two heartbeats of a change. Repair the cause you find.\n7. A scan that fails twice in a row is in `eight76 daemon status`, and the machine's list is then unknown, not old. An empty list is a valid list.\n8. The hook stays inside its time limit and adds no call for each tool use beyond requirement 1.\n\n## Cases to test\n\n| Case | Result |\n| --- | --- |\n| Turn ends, tool call two seconds later | Activity is the tool |\n| Two tool calls of one kind in five seconds | One send |\n| Session ended while editing | No current activity |\n| Process ends between two scans | Gone from the stored list |\n| Last process ends | Empty list stored |\n| Scan throws twice | List unknown, daemon status names it |\n\n## Verification\n\nThe changed tests, and the typechecks of `cli` and `apps/api`. Do not restart the daemon: the orchestrator checks it live after the release.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "cli/src/integration/hook-run.ts",
+          "cli/src/daemon/machine-monitor.ts",
+          "cli/src/daemon/observer.ts",
+          "apps/api/src/modules/delivery/delivery.machine-repository.ts",
+          "apps/api/src/modules/agent-sessions/live-record.mapper.ts",
+          "apps/api/src/modules/agent-sessions/agent-session.mapper.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/04-own-milestones-and-my-work-reads.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b3a4370674919229c46597adf305",
+      "action": "unchanged",
+      "base": {
+        "title": "Own milestones and shorter My Work reads",
+        "objective": "A worker shows its own milestones, and My Work answers in 0.5 seconds or less. Follow D01 and `guidance/01-worker-rules.md`.",
+        "body": "Issues: PROJ-1441, PROJ-1443. Report: `reports/04-own-milestones-and-my-work-reads.md`\n\n## Objective\n\nA worker shows its own milestones, and My Work answers in 0.5 seconds or less. Follow D01 and `guidance/01-worker-rules.md`.\n\n## Scope\n\n- `apps/api/src/modules/agent-sessions/agent-session.service.ts`\n- `apps/api/src/modules/delivery/delivery.milestone-service.ts`\n- `apps/api/src/modules/delivery/delivery.milestone-repository.ts`\n- `apps/api/src/modules/calendar`\n\n## Today\n\n- `agent-session.service.ts` line 860 gives every session `milestones.get(session.runId)`. `deriveRunMilestones` keeps the first entry of each kind for the whole Run, so a second worker lists the launch and report of the first.\n- My Work takes 0.86 seconds. Its database statement takes 40 ms. The rest is calls to the Work service in `calendar.service.ts`: `listEvents` asks for the events of each project, then `serializeProjectWorkEvent` asks for the repeat rule of each event with one more call. `listScheduledReminders` does the same for reminders.\n\n## Requirements\n\n1. The root session of a Run keeps the milestones of the Run. Any other session gets those whose source is its own execution, its own reports, or a pull request or deploy linked to its execution. \"First of each kind\" is applied after that choice.\n2. No new read for each session. Use the evidence already loaded.\n3. The number of Work calls for My Work does not grow with the number of events or reminders. First read what the vendored Work client offers: a list that carries the repeat rule, a list for several records, or a filter by date. If it offers one, use it.\n4. If it offers none, do not change the Work service. Ask for a repeat rule only where the resource says it repeats, and only for what My Work shows after its limits and dates are applied. Start the reads that do not depend on each other together. Write in the report what the Work service would need.\n5. My Work reads only the days it shows. Other callers of `listEvents` keep their answer.\n6. A failed or slow Work service leaves the other sections readable, with the same section states as today.\n7. The answer has the same content and order as before.\n\n## Cases to test\n\n| Case | Result |\n| --- | --- |\n| Orchestrator and two workers in one Run | Run's milestones on the root, own ones on each worker |\n| Twenty events, three repeating, five shown | Number of Work calls does not depend on the twenty |\n| Work service fails | Calendar sections unavailable, others unchanged |\n\n## Verification\n\nThe changed tests and the typecheck of `apps/api`. Count the Work calls before and after with a fake client, and put both numbers in the report. The orchestrator measures the time on live data after the release.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/modules/agent-sessions/agent-session.service.ts",
+          "apps/api/src/modules/delivery/delivery.milestone-service.ts",
+          "apps/api/src/modules/delivery/delivery.milestone-repository.ts",
+          "apps/api/src/modules/calendar"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-separate-facts-about-an-agent.md": {
+      "kind": "decision",
+      "id": "impdec_01a2b3a43ba97781a42e136d9f2149af",
+      "action": "unchanged",
+      "base": {
+        "title": "Separate facts about an agent",
+        "body": "Several defects come from reading one fact as another. A process that exits with code 0 and no report is recorded as failed work. A quiet hook is shown as \"Waiting for the next prompt\". An open launch request keeps a finished session alive.\n\nEach fact has one source, and no fact is worked out from another unless this table says so.\n\n| Fact | Source | Never worked out from |\n| --- | --- | --- |\n| Outcome of the work | The final report, or the outcome the worker gave when it ended its session | The exit code alone |\n| Process is alive | The daemon's observation of the process | Hooks, reports |\n| Current activity | The newest prompt, tool or turn event | Session state |\n| Progress of a task | The worker's todo list | Activity |\n| Progress of a plan | The phase's Issues and final reports | The number of workers |\n| Ownership of an Issue | A claim of an open session | The status of the Issue |\n| Freshness | The time of the newest signal of that fact | The time of the request |\n\nA fact with no fresh source is \"unknown\". It is never shown as idle, waiting or failed.",
+        "consequences": "No new table, field or status. The queue and messages plan can read these facts and does not work them out again."
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a2b3a4079e759ab277af896c9b4f57",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook\n\n## Roles\n\n- **Workers** write the phases: Claude Sonnet 5.6 at high effort, on powerhouse, one checkout each, launched with `eight76 delegate --brief`. They edit and report.\n- **The orchestrator** reviews each diff, commits, merges into `feature/agent-state-accuracy`, and releases the API and the tools once.\n\n## Status\n\n| Phase | Branch | Needs | Worker | Pull request | Status |\n| --- | --- | --- | --- | --- | --- |\n| 1 | `feature/agent-state-accuracy-01-phases` | | Sonnet, claude5 | #677 | Merged |\n| 2 | `feature/agent-state-accuracy-02-outcomes` | | Sonnet, claude4 | #680 | Merged, two points in Phase 6 |\n| 3 | `feature/agent-state-accuracy-03-activity` | | Sonnet, claude5 | #681 | Merged |\n| 4 | `feature/agent-state-accuracy-04-reads` | | Sonnet, claude4 | #678 | Merged |\n| 5 | `feature/agent-state-accuracy-05-to-do-lists` | | Codex Sol, high | #679 | Merged |\n| 6 | `feature/agent-state-accuracy-06-clean-exits` | 2, 4, 5 | Codex Sol, high | #682 | Merged |\n| 7 | `feature/agent-state-accuracy-07-reminders` | 4 | Codex Sol, high | | Stopped at its limit, finished in Phase 8 |\n| 8 | the same, and `fix/projects-provider-reminders` in 876 | 7 | Sonnet, claude4 | | In progress |\n| 9 | `feature/agent-state-accuracy-09-service` | 3, 6 | Sonnet, claude3 | | In progress |\n\n## Release\n\n1. Merge the seven phases, run the typechecks of `apps/api`, `cli`, `sdk` and `mcp`, and the changed tests.\n2. Deploy the API first, then merge to `main`. The machines rebuild their tools from `main`, and the new tools need the field `todo_state` in the answers. Then restart both daemons and run `eight76 setup --yes --harness claude-code` on both machines.\n3. Check what Verification in the plan lists, then close the Issues.\n\n## Together with the calendar release of 876\n\nWork from 876 `main` and this Projects release go live one right after the other: Core, the scope grant, Work with its migrations, then the Projects API with its migration and a provider built from the same 876 commit, then CRM, Billing, Console and Invoice.\n"
+      }
+    },
+    "guidance/01-worker-rules.md": {
+      "kind": "guidance",
+      "id": "pdoc_01a2b3a40736743a84f197c552c1deab",
+      "action": "unchanged"
+    },
+    "briefs/05-native-to-do-lists.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b3a8957c7616944a42fdefe51194",
+      "action": "unchanged",
+      "base": {
+        "title": "Native to-do lists of every agent",
+        "objective": "An agent keeps its to-do list in its own harness, 876 syncs it without a call by the agent, and a card without a list says why. Follow D01 and `guidance/01-worker-rules.md`.",
+        "body": "## Objective\n\nAn agent keeps its to-do list in its own harness, 876 syncs it without a call by the agent, and a card without a list says why. Follow D01 and `guidance/01-worker-rules.md`.\n\n## Scope\n\n- `cli/src/integration/hook-config.ts`\n- `cli/src/integration/hook-todos.ts`\n- `cli/src/integration/hook-run.ts`\n- `cli/src/integration/setup.ts`\n- `cli/src/daemon/taps/claude-transcript.ts`\n- `cli/src/integration/doctor.ts`\n- `cli/src/daemon/launch/worker-prompt.ts`\n- `sdk/src/agent-types.ts`\n- `sdk/src/types/live-records.ts`\n- `apps/api/src/modules/agent-sessions/live-record.mapper.ts`\n\n## Today\n\nChecked on 2026-12-26 with seven running workers. None had a list in its hook state, and only two showed one, which they had sent by hand.\n\n- **The tools were hidden.** Claude Code offers `TaskCreate` and `TaskUpdate` to Sonnet 5.6 only when `CLAUDE_CODE_ENABLE_TODO_TOOLS` is `1`. `CLAUDE_CODE_ENABLE_TASKS` changes nothing. The variable was added by hand to `settings.json` of five accounts on both machines.\n- **The transcript reader loses the lists of workers.** A launched worker is `tapped` by `transcript`, so `hook-run.ts` (near line 2077) drops its own `tool` events. The reader in `cli/src/daemon/taps/claude-transcript.ts` (lines 300 to 350) sends the event when the call starts, with `toolResponse: undefined`. `applyTaskTool` needs the id from the answer of `TaskCreate`, so it returns null and the task is lost. Later updates then name an unknown task.\n- **The hooks of accounts 2 to 5 were old.** `eight76 setup` writes only `~/.claude` and ignores `CLAUDE_CONFIG_DIR`. The reminder and activity hooks were missing on four of five accounts on each machine, and claude2 on powerhouse had no hooks at all. They were added by hand.\n- **The prompt asks for the wrong thing.** `todoWithSession` in `sdk/src/agent-types.ts` tells a Claude worker to send its list with `projects_session`.\n- `todoReminderText` in `hook-run.ts` reminds only a launched worker, so an orchestrator is never reminded.\n\n## Requirements\n\n1. The transcript reader forwards `TaskCreate` and `TaskUpdate` when their result is there, with the answer, once each. A list survives a restart of the daemon: reading the transcript again builds the same list. Lists of sub-agents stay with the sub-agent.\n2. `eight76 setup` and `eight76 doctor` cover every Claude account the machine knows, from the accounts registry, and respect `CLAUDE_CONFIG_DIR` when it is set. Setup writes the hooks and the variable, and keeps every other key and every hook that is not its own. Doctor names an account with missing hooks or without the variable.\n3. A launch sets the variable for Claude Code too, so that it does not depend on the settings file.\n4. The launch prompt of a Claude worker names the native tools first, says that they may need loading, and gives `projects_session` only as the way out when they are missing. A list goes out once, not both ways.\n5. The reminder covers root sessions and launched workers. A root session gets it after 15 minutes of tool use without a list, or with an old one, at most once every 15 minutes. A session with fewer than ten tool uses never gets it. Sub-agents stay without it.\n6. The reminder names the native tool when the session has used it, or when the variable is set.\n7. After a compaction or a resume, the next native update must not replace the stored list with one item.\n8. The live record says why there is no list, with one field `todo_state`:\n\n| Value | When |\n| --- | --- |\n| `synced` | A list was received |\n| `none` | The harness has a to-do tool and no list was received |\n| `unsupported` | The harness has none, by the table that `hook-config.ts` already implies |\n\n9. No change to how a card looks. The owner designs that.\n\nPhase 3 changes other parts of `hook-run.ts` at the same time. Keep your changes there small.\n\n## Cases to test\n\n| Case | Result |\n| --- | --- |\n| Transcript with `TaskCreate`, its result, then `TaskUpdate` | One list with the right states |\n| The same transcript read twice | The same list, no duplicates |\n| Five accounts, one without hooks | Setup repairs it, doctor named it |\n| Settings file with other `env` keys | Kept, variable added, second run changes nothing |\n| Root session, 20 minutes and 30 tool uses, no list | One reminder |\n| Root session, 20 minutes and 3 tool uses | None |\n| Resume, then `TaskUpdate` of a known task | Whole list kept |\n| Codex, Claude Code and a harness without a tool, no list | `none`, `none`, `unsupported` |\n\n## Verification\n\nThe changed tests, and the typechecks of `cli`, `sdk` and `apps/api`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "cli/src/integration/hook-config.ts",
+          "cli/src/integration/hook-todos.ts",
+          "cli/src/integration/hook-run.ts",
+          "cli/src/integration/setup.ts",
+          "cli/src/daemon/taps/claude-transcript.ts",
+          "cli/src/integration/doctor.ts",
+          "cli/src/daemon/launch/worker-prompt.ts",
+          "sdk/src/agent-types.ts",
+          "sdk/src/types/live-records.ts",
+          "apps/api/src/modules/agent-sessions/live-record.mapper.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/06-clean-exits-at-session-end-and-in-the-daemon.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b3feb26776d99a4d42056732c0df",
+      "action": "unchanged",
+      "base": {
+        "title": "Clean exits at session end and in the daemon",
+        "objective": "Finished work is never recorded as failed because its report is missing. This closes the two points Phase 2 left open. Follow D01 and `guidance/01-worker-rules.md`. Read `reports/02-worker-outcome-launches-and-claims.md` first.",
+        "body": "## Objective\n\nFinished work is never recorded as failed because its report is missing. This closes the two points Phase 2 left open. Follow D01 and `guidance/01-worker-rules.md`. Read `reports/02-worker-outcome-launches-and-claims.md` first.\n\n## Scope\n\n- `apps/api/src/modules/agent-sessions/agent-session.service.ts`\n- `cli/src/daemon/engine.ts`\n- `cli/src/daemon/recovery-report.ts`\n- `apps/api/src/modules/work-handoffs`\n- `cli/src/integration/integration.test.ts`\n\n`cli/src/integration/hook-run.ts`, `machine-monitor.ts` and `observer.ts` belong to Phase 3, which is still running.\n\n## Today\n\n- `end` in `agent-session.service.ts` (search for `row.parentExecutionId && outcome === 'completed'`) stores a child's `completed` as `failed` when it has no final report.\n- `engine.ts` (near line 4421) sends `classification.outcome` to end the session, and it is `failed` for exit code 0 without a report.\n- `buildRecoveryReport` in `recovery-report.ts` (near line 283) writes a final report with result `failed` for a clean exit without changed files.\n- Six tests failed before this plan: three in `work-handoffs.agent-items` and three in `cli/src/integration/integration.test.ts`. Phase 5 has changed the second file since, so run it first.\n\n## Requirements\n\n1. The outcome a child gives stands. `completed` without a final report stays `completed`. A final report still wins: `failed` gives `failed`, `partial` gives `handed_off`. The parent's notice says that no report was filed.\n2. The daemon sends `handed_off` for exit code 0 without a report. A non-zero exit, a kill, a lost process, a failed start, a usage limit and a refused sign-in keep their outcome.\n3. The daemon's own report for a clean exit has status `partial` and result `partial`, also without changed files, and says \"exited with code 0 without a report. Review the working tree.\" It never replaces a report of the worker.\n4. The server and the daemon agree whichever writes first. One notice reaches the parent.\n5. A Brief is not completed by a session without a final report. That is as today: check it.\n6. Find the cause of each old failing test and repair the code or the test, whichever is wrong. Say which in the report. Do not raise a timeout or skip a test.\n\n## Cases to test\n\n| Case | Outcome | Brief |\n| --- | --- | --- |\n| Child ends `completed`, no report | `completed` | Open |\n| Child ends `completed`, final report `failed` | `failed` | As today |\n| Exit 0, no report, daemon first, then server | `handed_off` | Open |\n| The same, server first | `handed_off` | Open |\n| Exit 1, no report | `failed` | Open |\n| Usage limit | As today | Open |\n\n## Verification\n\nThe changed tests, the six old ones among them, and the typechecks of `apps/api` and `cli`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/modules/agent-sessions/agent-session.service.ts",
+          "cli/src/daemon/engine.ts",
+          "cli/src/daemon/recovery-report.ts",
+          "apps/api/src/modules/work-handoffs",
+          "cli/src/integration/integration.test.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/07-projects-reminders-on-the-new-work-contract.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b40b57c976dca76c35b6477fc397",
+      "action": "unchanged",
+      "base": {
+        "title": "Projects reminders on the new Work contract",
+        "objective": "Projects works with the Work service that is on `main` of 876, and \"2 days before due\" still follows the due date. Follow `guidance/01-worker-rules.md`.",
+        "body": "## Objective\n\nProjects works with the Work service that is on `main` of 876, and \"2 days before due\" still follows the due date. Follow `guidance/01-worker-rules.md`.\n\n## Scope\n\n- `apps/api/prisma`\n- `apps/api/src/modules/calendar`\n- `apps/api/src/modules/automation`\n- `apps/api/src/modules/issues/issues.service.ts`\n- `apps/api/src/providers/work`\n- `apps/api/src/workers/automation.ts`\n- `sdk/src/host-contracts/work.ts`\n- `sdk/src/shared/work/types.ts`\n\nThe 876 repository is at `/root/rel-876-1226` on this machine, at the commit to be released. Read it. Change nothing in it.\n\n## Today\n\nWork changed in 876 (WORK-35, WORK-36). Read `apps/work-api/src/http/caller.ts`, `packages/work/src/types.ts` and `packages/projects-provider-876/src/providers/work` there.\n\n- `offsetMinutesBeforeDue` is gone. `remindAt` is required on create and cannot be cleared.\n- A service call for one reminder must name the record (`caller_context` with service `projects`) or a person (`acting_user_id`). Otherwise Work answers `work/caller-required`. A list with `user_id` passes.\n- `calendar.service.ts` here sends the offset on create and update, and names nobody on `retrieve`, `update`, `delete` and the three `recurrence` calls. `sdk/src/shared/work/types.ts` and `sdk/src/host-contracts/work.ts` require the offset in answers.\n- The offset comes from people (`src/features/projects/components/reminders-panel.tsx`) and from automations (`src/lib/automation-mappers/index.ts`).\n- The live Work database has no reminder, so nothing is moved.\n\n## Requirements\n\n1. The Work contracts in `sdk` match the new Work, with the caller types that events already use (`WorkRecordCaller`, `WorkActingCaller`). The Projects contracts that people and automations use keep `offsetMinutesBeforeDue`.\n2. Projects keeps the offset. A new table holds, for each Work reminder id: tenant, target kind and id, the person, the offset. The migration only adds.\n3. Create and update work out `remindAt` from the target and the offset. When the target has no due date, refuse with a clear message that asks for a due date. Never send a time in the past as if it were due: follow what the panel does today for a past time.\n4. When the due date of an Issue, the target date of a Goal or the start of an event changes, the open reminders with an offset get their new time in Work. When the date is removed, the reminder is canceled in Work and its row stays, so that a new date schedules it again. A deleted reminder or target loses its row.\n5. A failed Work call never undoes or blocks the change of the Issue, Goal or event. It is tried again: use the way this module already repeats work, and say which.\n6. Every reminder call names the person it is for, or the record.\n7. Reads answer the same fields as today, the offset among them, filled from the table with one read for a list.\n8. Compare every other Work answer the provider reads with the new Work: events, calendars and participants. A new field in an answer must not make a read fail. Say in the report what you compared and what you changed.\n9. No change to how a screen looks.\n\n## Cases to test\n\n| Case | Result |\n| --- | --- |\n| Create \"2 days before due\" | Work gets the exact time, the answer has the offset |\n| Issue moved by three days | One update in Work, three days later |\n| Due date removed, then set again | Canceled, then scheduled |\n| No due date | Refused with the message |\n| Work fails while the Issue is moved | Issue saved, reminder corrected later |\n| Automation creates a relative reminder | Works |\n| Someone else's reminder | Refused as today |\n| List of twenty reminders with offsets | One extra read |\n\n## Verification\n\nThe changed tests, a database test on a scratch database, the typechecks of `sdk` and `apps/api`, and one run of the reminder and event calls against the real Work service of `/root/rel-876-1226` on a scratch database. If that service cannot be started with made-up settings, say so and describe how far you got. Never use the files in `/root/rel-876-1226/.secrets`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/prisma",
+          "apps/api/src/modules/calendar",
+          "apps/api/src/modules/automation",
+          "apps/api/src/modules/issues/issues.service.ts",
+          "apps/api/src/providers/work",
+          "apps/api/src/workers/automation.ts",
+          "sdk/src/host-contracts/work.ts",
+          "sdk/src/shared/work/types.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/08-reminder-calls-in-the-projects-provider.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b41c96f371d9afca610c37ac2228",
+      "action": "unchanged",
+      "base": {
+        "title": "Reminder calls in the Projects provider",
+        "objective": "Finish Phase 7, which stopped when its account ran out, and give the 876 side of the connection what it needs. Both releases wait for this. Read `briefs/07-projects-reminders-on-the-new-work-contract.md` first: its requirements and cases apply. Follow `guidance/01-worker-rules.md`. Never run `eight76 check --changed` or a full suite, whatever the launch prompt says.",
+        "body": "## Objective\n\nFinish Phase 7, which stopped when its account ran out, and give the 876 side of the connection what it needs. Both releases wait for this. Read `briefs/07-projects-reminders-on-the-new-work-contract.md` first: its requirements and cases apply. Follow `guidance/01-worker-rules.md`. Never run `eight76 check --changed` or a full suite, whatever the launch prompt says.\n\n## Scope\n\n- `apps/api/src/modules/calendar`\n- `apps/api/src/modules/automation`\n- `apps/api/src/providers/work`\n- `apps/api/prisma`\n- `sdk/src/host-contracts/work.ts`\n- `sdk/src/shared/work/types.ts`\n\nA second checkout belongs to you too: `/root/wt/cal-14`, the 876 repository on branch `fix/projects-provider-reminders`. There, change `packages/projects-provider-876`, `packages/projects-hosted` and `vendor/projects-sdk`, and nothing else.\n\n## Today\n\nThe last commit in your folder holds the work of Phase 7. It was read by the orchestrator: the design is accepted. Nothing was run. Known faults:\n\n1. `remindersCreateArgsSchema` in `sdk/src/host-contracts/work.ts` became `z.tuple([z.string()])`. The input is missing. Read the whole file against the resource of the provider: the edit was cut off there.\n2. `packages/projects-provider-876/src/providers/work/resources/reminders.ts` in 876 takes no caller on `retrieve`, `update`, `delete` and the three `recurrence` calls, and knows no `callerService`, `callerResources` or `actingUserId` in a list. `events.ts` and `caller.ts` beside it are the pattern.\n\n## Requirements\n\n1. Repair what the cut-off edit left, and finish what Brief 07 asks and the commit lacks.\n2. The provider sends the caller as the Work service reads it in `apps/work-api/src/http/caller.ts`. `packages/projects-hosted` follows if it has the same resource.\n3. `vendor/projects-sdk` in 876 is packed again from your Projects checkout, as commit `3e87cf0c10` did it.\n4. Every reminder call runs against the real Work service of the 876 checkout, on a scratch database on 127.0.0.1:55439, through the provider as Projects uses it: create, list, retrieve, change, repeat, clear, delete, and the retry after a moved due date. Use made-up settings. If Core is needed to accept the credential, use the test authenticator of Work and say so.\n5. The event calls that exist today still pass the same way.\n\n## Cases to test\n\nThose of Brief 07. Add one for the provider: each reminder call names its person or its record.\n\n## Verification\n\nIn Projects: the changed tests, the database test, the typechecks of `sdk` and `apps/api`. In 876: the tests and typechecks of `packages/projects-provider-876` and `packages/projects-hosted`. Put the output of the run against the real Work service in the report.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/modules/calendar",
+          "apps/api/src/modules/automation",
+          "apps/api/src/providers/work",
+          "apps/api/prisma",
+          "sdk/src/host-contracts/work.ts",
+          "sdk/src/shared/work/types.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/09-one-agent-service-and-passing-command-line-tests.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b446123f73e1aadbd520d04badfb",
+      "action": "created",
+      "base": {
+        "title": "One agent service and passing command-line tests",
+        "objective": "A machine runs one agent service, under systemd where its unit is installed. Every test of `cli` and `mcp` passes beside a running service. Follow `guidance/01-worker-rules.md`. This rule wins over the launch prompt: never run `eight76 check --changed` or a full suite.",
+        "body": "Issues: PROJ-1448, PROJ-1447. Report: `reports/09-one-agent-service-and-passing-command-line-tests.md`\n\n## Objective\n\nA machine runs one agent service, under systemd where its unit is installed. Every test of `cli` and `mcp` passes beside a running service. Follow `guidance/01-worker-rules.md`. This rule wins over the launch prompt: never run `eight76 check --changed` or a full suite.\n\n## Scope\n\n- `cli/src/daemon`: `hook.ts`, `commands.ts`, `main.ts` and where a client starts a daemon\n- `cli/src/integration/hook-run.ts`, `cli/src/runtimes/rex-client.ts`, only where they start a daemon\n- the check of the service in `eight76 doctor`\n- `mcp/src/test-support/no-leaked-daemon.ts` and its test\n- `preflight.test.ts`, `hook-lineage.test.ts` and the code they test\n\n## Today\n\n- On powerhouse on 2026-12-26 the service was killed at 19:09:07. A command found no daemon and started one in its own scope at 19:09:09. systemd started the service at 19:09:13. It found the lock held and ended with code 0. `Restart=always` started it again every six seconds, 1,260 times.\n- `no-leaked-daemon.ts` reads every process of the machine, so a service that starts beside the tests fails them.\n- Four tests in `preflight.test.ts` and two in `hook-lineage.test.ts` fail on main on powerhouse.\n\n## Requirements\n\n1. A command that finds no daemon starts the installed unit and waits for it as it waits for its own today. It starts a daemon itself only where no unit is installed, or systemd cannot be reached.\n2. A service that finds the lock held by a live daemon does not restart without end. Choose the smallest rule that works with systemd, for example an exit code named in `RestartPreventExitStatus`. The service takes over when the other daemon ends, or `doctor` says how. Write down the choice.\n3. A machine that has the old unit gets the new one from `eight76 setup`.\n4. `eight76 doctor` names a daemon that runs outside the installed unit, with its process id and the command that repairs it.\n5. Workers keep running through every one of these changes. They run in scopes of their own.\n6. The leak check of the MCP tests counts only a daemon that the test's own process tree started. It still fails for one that a test leaves behind.\n7. Find the cause of each of the six failing tests and repair the code or the test, whichever is wrong. No longer timeout and no skipped test.\n\n## Limits\n\nNever stop, start, restart or signal the service or a daemon of this machine. Four workers depend on it. Test with a made-up systemd command and a temporary home. Do not edit `/root/.config/systemd`.\n\n## Cases to test\n\n| Case | Result |\n| --- | --- |\n| No daemon, unit installed | The unit is started, no copy |\n| No daemon, no unit | A daemon is started as today |\n| Unit installed, systemd not reachable | A daemon is started, and `doctor` names it |\n| Service starts while a live daemon holds the lock | It ends once, without a loop |\n| Service starts with the lock of a dead process | It takes over |\n| Another daemon starts during an MCP test | The test passes |\n| A test leaves a daemon it started | The test fails |\n\n## Verification\n\nThe changed tests, the six old ones, and the typechecks of `cli` and `mcp`. No live check: the orchestrator does it at the release.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "cli/src/daemon",
+          "hook.ts",
+          "commands.ts",
+          "main.ts",
+          "cli/src/integration/hook-run.ts",
+          "cli/src/runtimes/rex-client.ts",
+          "mcp/src/test-support/no-leaked-daemon.ts",
+          "preflight.test.ts",
+          "hook-lineage.test.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    }
+  }
+}

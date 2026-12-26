@@ -20,17 +20,17 @@ export type WorkerPreambleParams = {
   includeBriefBody?: boolean
 }
 
-/**
- * The todo line for a coding tool. Claude Code has no todo tool when launched,
- * so it sends its list itself, and gets no line without the 876 tools.
- */
+/** Inline Brief launches have no session tool for the fallback. */
 function todoLines(
   harness: string | undefined,
   includeBriefBody: boolean | undefined
 ): string[] {
   if (!harness || harnessCatalogKey(harness) !== 'claude-code')
     return [SHARED_AGENT_LINES.todo]
-  return includeBriefBody ? [] : [SHARED_AGENT_LINES.todoWithSession]
+  return [
+    SHARED_AGENT_LINES.claudeTodo,
+    ...(includeBriefBody ? [] : [SHARED_AGENT_LINES.todoWithSession]),
+  ]
 }
 
 /** The Brief an Execution works on, or the reason it could not be read. */

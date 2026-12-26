@@ -480,8 +480,11 @@ export const machineHeartbeatSchema = z
     snapshot: machineSnapshotSchema.optional(),
     facts: machineFactsSchema.optional(),
     inventories: machineInventoryReportSchema.optional(),
-    /** The full set of observed harness processes, sent when it changes. */
-    processes: z.array(observedProcessSchema).max(500).optional(),
+    /**
+     * The full set of observed harness processes, sent when it changes; null
+     * when the machine can no longer scan, so the set is unknown.
+     */
+    processes: z.array(observedProcessSchema).max(500).nullable().optional(),
     /** Observed processes the safe-to-stop rule allows stopping, sent when the set changes. */
     stopCandidates: z.array(stopCandidateSchema).max(200).optional(),
     /** Heavy-work statistics, sent when they change and at most every ten minutes. */

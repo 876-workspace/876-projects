@@ -142,6 +142,7 @@ describe('PostToolUse todo reminder', () => {
     PROJECTS_DAEMON: 'off',
   }
   const old = () => ({
+    uses: 10,
     at: Date.now() - 16 * 60_000,
     sent: true,
     current: 'Write tests',
@@ -185,6 +186,20 @@ describe('PostToolUse todo reminder', () => {
     expect(stored?.remindedAt).toBeUndefined()
   })
 
+  it('reminds an interactive root once after thirty uses', async () => {
+    const homeDir = await session({
+      todoList: { at: Date.now() - 20 * 60_000, uses: 2, sent: false },
+    })
+    const env = { PROJECTS_DAEMON: 'off', CLAUDE_CODE_ENABLE_TODO_TOOLS: '1' }
+    const replies = []
+    for (let i = 3; i <= 30; i++) {
+      const reply = await use(homeDir, { env })
+      if (reply) replies.push(reply)
+    }
+    expect(replies).toHaveLength(1)
+    expect(replies[0]).toContain('TaskCreate')
+  })
+
   it('starts the clock of a worker with no stored state', async () => {
     const homeDir = home()
     await expect(use(homeDir)).resolves.toBe('')
@@ -208,7 +223,7 @@ describe('PostToolUse todo reminder', () => {
 
   it.each([
     ['a sub-agent event', { payload: { agent_id: 'a1' } }],
-    ['an interactive session', { env: { PROJECTS_DAEMON: 'off' } }],
+
     ['a Codex session', { harness: 'codex' as const }],
   ])('says nothing to %s', async (_name, extra) => {
     const todoList = old()

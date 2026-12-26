@@ -610,14 +610,13 @@ function sentTodoList(
       ? (tasks as { title: string; status: string }[])
       : null
   }
-  // Were Claude Code to get its task tools back, they would keep this quiet.
   if (event.toolName === 'TaskCreate' || event.toolName === 'TaskUpdate')
     return state?.tasks ?? []
   return mapNativeTodos(event.toolName, event.toolInput)
 }
 
 /**
- * The reminder a launched Claude worker earns when its todo list is old, or ''.
+ * The reminder a Claude session earns when its todo list is old, or ''.
  * Decided under the session's lock, so hooks that run together remind once.
  */
 async function todoReminderText(
@@ -626,11 +625,19 @@ async function todoReminderText(
   state: SessionState | null,
   deps: HookDeps
 ): Promise<string> {
-  if (harness !== 'claude-code' || !isLaunchedEnv(deps.env)) return ''
-  const use = { list: sentTodoList(event, state) }
+  if (harness !== 'claude-code' || state?.parentNativeId) return ''
+  const use = {
+    list: sentTodoList(event, state),
+    native:
+      deps.env.CLAUDE_CODE_ENABLE_TODO_TOOLS === '1' ||
+      ['TaskCreate', 'TaskUpdate', 'TodoWrite'].includes(event.toolName),
+  }
   const now = Date.now()
   // Most tool uses leave the clock alone and cost no lock and no write.
-  if (todoReminder(state?.todoList, use, now).next === state?.todoList)
+  if (
+    state?.todoList?.uses === 10 &&
+    todoReminder(state.todoList, use, now).next === state.todoList
+  )
     return ''
   try {
     return await withSessionStateLock(
@@ -640,7 +647,12 @@ async function todoReminderText(
         const latest = (await readState(deps.homeDir, event.nativeId)) ?? {
           harness,
         }
-        const { next, text } = todoReminder(latest.todoList, use, now)
+        if (latest.parentNativeId) return ''
+        const { next, text } = todoReminder(
+          latest.todoList,
+          { ...use, list: sentTodoList(event, latest) },
+          now
+        )
         if (next !== latest.todoList)
           await writeState(deps.homeDir, event.nativeId, {
             ...latest,
@@ -684,7 +696,7 @@ async function handleNotices(
 }
 
 const PRECREATED_WORKER_WINDOW_MS = 5 * 60_000
-/** Activity updates for one agent coalesce into at most one send per window. */
+/** Repeats of one kind of activity coalesce into at most one send per window. */
 const TOUCH_INTERVAL_MS = 30_000
 /** The Stop hook re-reads the session from the server at most this often. */
 const INSPECT_INTERVAL_MS = 10 * 60_000
@@ -881,25 +893,36 @@ async function handle(
     )
     return { t3Thread: isT3 }
   }
-  // A client that combines updates times every send itself. Otherwise, at most
-  // one send per agent each 30 s, so tool hooks do not post per tool call.
+  // A client that combines updates times every send itself. Otherwise repeats
+  // of one kind go at most once per agent each 30 s, so tool hooks do not post
+  // per tool call; a change of kind goes at once.
   type Live = {
     text: string
     kind: AgentActivityKind
     source: 'plan' | 'tool' | 'harness'
     title?: string
   }
-  const touch = async (target: string, activity?: Live, force = false) => {
-    if (!api) return
-    const elapsed = Date.now() - (state.sent?.[target] ?? 0)
-    if (!force && !api.coalesces && elapsed < TOUCH_INTERVAL_MS) return
-    await api.update(target, activity ? { activity } : {})
-    if (api.coalesces) return
+  /** Records what was last sent for an agent, for a client that does not combine. */
+  const remember = async (target: string, kind?: AgentActivityKind) => {
+    if (api?.coalesces) return
     await commit((latest) => {
-      latest.sent = { ...latest.sent, [target]: Date.now() }
+      const last = kind ?? latest.sent?.[target]?.kind
+      latest.sent = {
+        ...latest.sent,
+        [target]: { at: Date.now(), ...(last ? { kind: last } : {}) },
+      }
       for (const key of Object.keys(latest.sent).slice(0, -50))
         delete latest.sent[key]
     })
+  }
+  const touch = async (target: string, activity?: Live, force = false) => {
+    if (!api) return
+    const last = state.sent?.[target]
+    const repeat = !activity || activity.kind === last?.kind
+    const recent = Date.now() - (last?.at ?? 0) < TOUCH_INTERVAL_MS
+    if (!force && !api.coalesces && repeat && recent) return
+    await api.update(target, activity ? { activity } : {})
+    await remember(target, activity?.kind)
   }
   const ensureSession = async (
     title: string,
@@ -1540,17 +1563,19 @@ async function handle(
         observed && ((model && (observed.model ?? '').toLowerCase() !== model.toLowerCase()) ||
           (state.effort && observed.effort !== state.effort))
       )
-      if (!changed && !serverDrift) {
-        // A turn ended: that is activity, even when nothing about the agent changed.
-        if (api && state.sessionId && !event.agentId)
-          await touch(
-            state.sessionId,
-            {
+      // Only the end of a turn says the agent waits. Other identity events
+      // arrive in the middle of work.
+      const waiting: Live | undefined =
+        event.stop || event.turnEnd
+          ? {
               text: 'Waiting for the next prompt',
               kind: 'waiting',
               source: 'harness',
             }
-          )
+          : undefined
+      if (!changed && !serverDrift) {
+        // A turn ended: that is activity, even when nothing about the agent changed.
+        if (api && state.sessionId) await touch(state.sessionId, waiting)
         return stopNotices()
       }
       if (model) state.model = model
@@ -1558,11 +1583,14 @@ async function handle(
       if (event.version) state.version = event.version
       if (event.role) state.role = event.role
       await save()
-      if (api && state.sessionId)
+      if (api && state.sessionId) {
         await api.update(state.sessionId, {
           ...identityOrigin,
           identity: identityOf(harness, state),
+          ...(waiting ? { activity: waiting } : {}),
         })
+        if (waiting) await remember(state.sessionId, waiting.kind)
+      }
       return stopNotices()
     }
     case 'pre-compact':
@@ -1698,14 +1726,17 @@ async function handle(
         })
       // Incremental task tools never send the whole plan; rebuild it here,
       // per agent: a sub-agent's plan belongs to its own Execution.
-      const rebuilt = applyTaskTool(
-        event.toolName,
-        event.toolInput,
-        event.toolResponse,
-        owner ? state.agentTasks?.[owner] : state.tasks
-      )
-      if (rebuilt) {
+      let rebuilt: SessionState['tasks']
+      if (event.toolName === 'TaskCreate' || event.toolName === 'TaskUpdate') {
         await commit((latest) => {
+          rebuilt =
+            applyTaskTool(
+              event.toolName,
+              event.toolInput,
+              event.toolResponse,
+              owner ? latest.agentTasks?.[owner] : latest.tasks
+            ) ?? undefined
+          if (!rebuilt) return
           if (owner)
             latest.agentTasks = { ...latest.agentTasks, [owner]: rebuilt }
           else latest.tasks = rebuilt
@@ -1766,6 +1797,7 @@ async function handle(
               }
             : {}),
         })
+        if (plan && activity) await remember(target, activity.kind)
         return ''
       }
       if (todos.length === 0) return ''
@@ -1900,7 +1932,15 @@ async function handle(
           })
         )
       }
-      await removeState(homeDir, event.nativeId)
+      // Claude resumes the same native id after SessionEnd. Retain the task
+      // ids needed by TaskUpdate, without reviving the ended Execution.
+      if (harness === 'claude-code' && state.tasks?.length && !state.parentNativeId)
+        await writeState(homeDir, event.nativeId, {
+          harness,
+          tasks: state.tasks,
+          todoList: state.todoList,
+        })
+      else await removeState(homeDir, event.nativeId)
       return ''
     }
   }

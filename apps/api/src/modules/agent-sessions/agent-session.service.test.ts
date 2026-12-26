@@ -67,6 +67,9 @@ vi.mock('../delivery/index.js', async (importOriginal) => {
       }),
   }
 })
+vi.mock('../execution-requests/execution-request.service.js', () => ({
+  cancelLaunchesOfEndedSessions: async () => [],
+}))
 vi.mock('../plans/index.js', () => ({
   recordEndCheckpointSafely: mocks.checkpoint,
 }))
@@ -726,28 +729,33 @@ describe('agent sessions', () => {
       'completed'
     )
   })
-  it('exposes the shared Run milestones on root and child sessions', async () => {
+  it("shows the Run's milestones on the root and each worker's own on the worker", async () => {
     rows.push(
       row('root'),
-      row('child', { parentExecutionId: 'root', delegationDepth: 1 })
+      row('first', { parentExecutionId: 'root', delegationDepth: 1 }),
+      row('second', { parentExecutionId: 'root', delegationDepth: 1 })
     )
-    const milestones = [
+    const filed = (id: string) => [
       {
         kind: 'report-filed',
         at: 30,
-        source: {
-          type: 'execution-report',
-          id: 'report',
-          url: '/reports/report',
-        },
+        source: { type: 'execution-report', id, url: `/reports/${id}` },
       },
     ]
-    mocks.milestones.mockResolvedValueOnce(new Map([['run', milestones]]))
-    const result = await service.list('org', { state: 'all' })
-    expect(result.data?.sessions[0]?.milestones).toEqual(milestones)
-    expect(result.data?.sessions[0]?.children?.[0]?.milestones).toEqual(
-      milestones
+    mocks.milestones.mockResolvedValueOnce(
+      new Map([
+        ['run', filed('of-run')],
+        ['first', filed('of-first')],
+      ])
     )
+    const result = await service.list('org', { state: 'all' })
+    const root = result.data!.sessions[0]!
+    expect(root.milestones).toEqual(filed('of-run'))
+    expect(
+      Object.fromEntries(
+        root.children!.map((child) => [child.id, child.milestones])
+      )
+    ).toEqual({ first: filed('of-first'), second: [] })
   })
   it("lists only the session's own attempt from the Run's attempts", async () => {
     rows.push(row('root'))
@@ -1308,10 +1316,11 @@ Without Projects access, return report for orchestrator to save, then:
     )
   })
   it.each([
-    [null, 'failed'],
+    [null, 'completed'],
+    ['failed', 'failed'],
     ['partial', 'handed_off'],
   ] as const)(
-    'does not end a child completed with final report result %s',
+    'ends a child according to its declared outcome and report result %s',
     async (result, outcome) => {
       rows.push(
         row('root'),
@@ -1368,7 +1377,7 @@ Without Projects access, return report for orchestrator to save, then:
     await service.end('org', 'child', { outcome: 'completed', summary: 'Done' })
     expect(tx.execution.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ sessionOutcome: 'failed' }),
+        data: expect.objectContaining({ sessionOutcome: 'handed_off' }),
       })
     )
   })

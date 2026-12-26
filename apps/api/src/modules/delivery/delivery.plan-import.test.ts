@@ -165,6 +165,10 @@ vi.mock('./delivery.policy-repository.js', () => ({
   retrieveDecisionApproval: mocks.retrieveDecisionApproval,
 }))
 
+vi.mock('./delivery.status-cascade.js', () => ({
+  cascadePhaseIssuesClosedSafely: vi.fn(),
+}))
+
 vi.mock('./delivery.phase-service.js', () => ({
   createScopedDecision: mocks.phaseServiceCreateScopedDecision,
 }))
@@ -3562,10 +3566,13 @@ describe('delivery.plan-import', () => {
       },
     ]
     const PROBLEMS = [
-      { path: 'plan.md', message: 'Issue CRM-9: projects/issue-not-found' },
       {
         path: 'plan.md',
-        message: 'Issue OTHER-1: The Issue belongs to another Project.',
+        message: 'Issue CRM-9: The issue could not be found.',
+      },
+      {
+        path: 'plan.md',
+        message: 'Issue OTHER-1: The issue could not be found.',
       },
     ]
 
@@ -3601,7 +3608,8 @@ describe('delivery.plan-import', () => {
           number: 1,
           title: 'Conversation editor',
           issueIds: ['iss_CRM-1', 'iss_CRM-2'],
-        }
+        },
+        { readableIssueIds: new Set(['iss_CRM-1', 'iss_CRM-2']) }
       )
       expect(result.data?.problems).toEqual(expect.arrayContaining(PROBLEMS))
     })
@@ -3633,7 +3641,8 @@ describe('delivery.plan-import', () => {
         projectId,
         'plan_1',
         'phase_1',
-        ['iss_CRM-2']
+        ['iss_CRM-2'],
+        { readableIssueIds: new Set(['iss_CRM-2']) }
       )
       expect(mocks.planPhasesUpdatePhase).toHaveBeenCalledExactlyOnceWith(
         orgId,

@@ -29,7 +29,10 @@ import {
   redactPrivateMachine,
   type FleetViewer,
 } from '../delivery/delivery.fleet-access.js'
-import { ORPHAN_SILENCE_SECONDS } from '../delivery/delivery.execution-sweep.js'
+import {
+  endHandoffExecutions,
+  ORPHAN_SILENCE_SECONDS,
+} from '../delivery/delivery.execution-sweep.js'
 import {
   TERMINAL_RUN_STATUSES,
   UNPLANNED_ACTOR_ID,
@@ -40,6 +43,7 @@ import {
   observedProcessIds,
 } from '../delivery/delivery.machine-identity.js'
 import { liveClaimWhere } from '../issue-claims/issue-claim.reads.js'
+import { releaseForExecutions } from '../issue-claims/issue-claim.service.js'
 import { claimRefusalsEnabled } from '../issue-claims/issue-claim.enforcement.js'
 import type { ServiceResult } from '../delivery/delivery.service.js'
 import { exceptHandoffSessions } from '../delivery/handoff-runtime.js'
@@ -1121,6 +1125,83 @@ export async function cancelExecutionRequest(
   return { data: (await serialize(tenantId, [after], now))[0]!, error: null }
 }
 
+/** A launch in one of these states has no worker process yet. */
+const UNSTARTED_STATES = [...WAITING_STATES, 'reserved']
+const SESSION_ENDED_REASON = 'session ended'
+
+/**
+ * Cancels the launches of ended sessions that have not started, with the
+ * Execution and Issue claim each one holds. A launch whose worker is starting
+ * or running stays. So does one another session took over, because it no
+ * longer names the ended session. Without `parentIds` it looks at every ended
+ * session. Returns the ids of the Executions it ended.
+ */
+export async function cancelLaunchesOfEndedSessions(
+  tx: Tx,
+  tenantId: string,
+  timestamp: bigint,
+  parentIds?: readonly string[],
+  limit = 50
+): Promise<string[]> {
+  if (parentIds && !parentIds.length) return []
+  const ofParents = parentIds
+    ? Prisma.sql`AND d.parent_execution_id = ANY(${[...parentIds]}::text[])`
+    : Prisma.empty
+  const launches = await tx.$queryRaw<{ id: string; taskId: string }[]>(
+    Prisma.sql`
+      SELECT d.id, d.task_id AS "taskId"
+      FROM projects_run_dispatch_items d
+      JOIN projects_executions parent
+        ON parent.tenant_id = d.tenant_id AND parent.id = d.parent_execution_id
+      LEFT JOIN projects_executions worker
+        ON worker.tenant_id = d.tenant_id AND worker.id = d.task_id
+      LEFT JOIN projects_execution_runtime_bindings binding
+        ON binding.tenant_id = worker.tenant_id
+        AND binding.execution_id = worker.id
+      WHERE d.tenant_id = ${tenantId}
+        AND d.state = ANY(${UNSTARTED_STATES}::text[])
+        AND (parent.finished_at IS NOT NULL
+          OR parent.session_outcome IS NOT NULL
+          OR parent.status NOT IN ('queued', 'running'))
+        AND NOT COALESCE(
+          worker.finished_at IS NULL AND worker.session_outcome IS NULL
+          AND (worker.status = 'running' OR (worker.status = 'queued'
+            AND binding.runtime_status IN ('starting', 'connected', 'running'))),
+          false)
+        ${ofParents}
+      ORDER BY d.created_at, d.id
+      LIMIT ${limit}
+      FOR UPDATE OF d SKIP LOCKED`
+  )
+  if (!launches.length) return []
+  const itemIds = launches.map((launch) => launch.id)
+  await tx.runDispatchItem.updateMany({
+    where: { tenantId, id: { in: itemIds } },
+    data: {
+      state: 'cancelled',
+      reasonCode: null,
+      reasonDetail: SESSION_ENDED_REASON,
+      leaseId: null,
+      leaseExpiresAt: null,
+      updatedAt: timestamp,
+    },
+  })
+  await tx.runDispatchAttempt.updateMany({
+    where: { tenantId, itemId: { in: itemIds }, finishedAt: null },
+    data: { status: 'cancelled', finishedAt: timestamp },
+  })
+  // The same ending as a closed handoff's sessions: nothing was lost.
+  const ended = await endHandoffExecutions(
+    tx,
+    tenantId,
+    timestamp,
+    launches.map((launch) => launch.taskId),
+    SESSION_ENDED_REASON
+  )
+  await releaseForExecutions(tx, tenantId, ended, 'ended', timestamp)
+  return ended
+}
+
 /** `--move`: a waiting request goes to another machine or account in its own route list. */
 export async function moveExecutionRequest(
   tenantId: string,
@@ -1312,7 +1393,10 @@ export async function executionBoard(
   const seenObservedKeysByMachine = new Map<string, Set<string>>()
   for (const machine of canonicalFirstMachines) {
     const canonicalId = canonicalIdOf(machine.id)
-    if (!online.has(canonicalId)) continue
+    // A superseded row of the same machine keeps the list of its last
+    // heartbeat for ever: only a row that still reports has processes.
+    if (!online.has(canonicalId) || !isBoardMachineOnline(machine, now))
+      continue
     const parsed = observedProcessIds(machine.observedProcesses)
     const bucket = observedByMachine.get(canonicalId) ?? {
       executionIds: new Set<string>(),

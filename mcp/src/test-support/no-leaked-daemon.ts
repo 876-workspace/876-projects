@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -9,14 +10,28 @@ export type DaemonProcessInfo = {
 const EIGHT76_DAEMON_COMMAND =
   /(?:^|[\s/\\])(?:cli[/\\]dist[/\\]daemon\.js|agent-runtime[/\\]dist[/\\]daemon\.js|eight76(?:\.js)?\s+daemon\s+run)(?:\s|$)/
 
+// Every process this test process starts inherits the mark, however it detaches.
+const TEST_TREE_MARK = `EIGHT76_TEST_TREE=${(process.env.EIGHT76_TEST_TREE ??= randomUUID())}`
+
+function startedByThisTest(pid: number): boolean {
+  try {
+    return readFileSync(`/proc/${pid}/environ`, 'utf8')
+      .split('\0')
+      .includes(TEST_TREE_MARK)
+  } catch {
+    return false
+  }
+}
+
 /** True when a command line belongs to an 876 agent daemon process. */
 export function isEight76DaemonCommand(command: string): boolean {
   return EIGHT76_DAEMON_COMMAND.test(command)
 }
 
 /**
- * Lists live 876 agent daemon processes visible in `/proc` without spawning a
- * subprocess. Returns an empty list when `/proc` is unavailable.
+ * Lists live 876 agent daemon processes that this test's process tree started,
+ * read from `/proc` without spawning a subprocess. The machine's own service
+ * and daemons of other test runs are not listed. Returns an empty list when `/proc` is unavailable.
  */
 export function listEight76DaemonProcesses(
   currentPid = process.pid
@@ -41,7 +56,7 @@ export function listEight76DaemonProcesses(
     }
     if (!raw) continue
     const command = raw.replace(/\0+/g, ' ').trim()
-    if (isEight76DaemonCommand(command)) {
+    if (isEight76DaemonCommand(command) && startedByThisTest(pid)) {
       daemons.push({ pid, command })
     }
   }
@@ -59,7 +74,7 @@ export function snapshotDaemonPids(
 }
 
 /**
- * Fails a test if any new 876 agent daemon process appeared since `before`, or
+ * Fails a test if it started a new 876 agent daemon process since `before`, or
  * if an isolated `daemonDir` acquired a live daemon socket or lock file.
  */
 export function assertNoLeakedDaemon(

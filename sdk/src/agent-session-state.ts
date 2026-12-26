@@ -37,7 +37,7 @@ export interface SessionState {
     status: 'pending' | 'in_progress' | 'done' | 'skipped'
     activeForm?: string
   }[]
-  /** When this session last sent its todo list, for the reminder of launched Claude workers. */
+  /** When this session last sent its todo list, for the session reminder. */
   todoList?: {
     /** Time (ms) of the last list, or of the first tool use when there is no list yet. */
     at: number
@@ -45,6 +45,8 @@ export interface SessionState {
     current?: string
     /** False until a list was sent. */
     sent: boolean
+    uses?: number
+    native?: boolean
     remindedAt?: number
   }
   /** Plans of sub-agents rebuilt the same way, keyed by the harness subagent id. */
@@ -70,8 +72,8 @@ export interface SessionState {
   created?: string[]
   /** The in-progress task's present-tense text per agent key (`_root` for the main session). */
   forms?: Record<string, string>
-  /** Last time (ms) a hook sent a throttled signal, keyed by 876 session id. */
-  sent?: Record<string, number>
+  /** When (ms) a hook last sent a throttled signal, and its activity kind, keyed by 876 session id. */
+  sent?: Record<string, { at: number; kind?: string }>
   /** The fleet digest this session last saw: injected only when its revision moves. */
   fleet?: { revision: string; values: Record<string, string>; checkedAt: number }
   /** Set when a daemon tap owns session bookkeeping so hooks skip duplicate updates. */

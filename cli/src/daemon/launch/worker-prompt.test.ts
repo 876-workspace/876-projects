@@ -32,14 +32,14 @@ describe('buildLaunchPreamble', () => {
         'Scope: src/parser.ts, src/lexer.ts. Do not edit: src/legacy/**.\n' +
         'Work in /path/to/project. Do not commit, push, switch branches, stash or reset. Run formatters and lint fixes only on files you changed.\n' +
         "Keep your plan in your harness's native todo tool (TodoWrite, update_plan, update_steps, write_todos or todowrite) as you go; hooks sync it to 876.\n" +
-        'Before reporting implementation work in a pnpm workspace, run eight76 check --changed from your worktree as your main check, plus any checks required by the Brief. Report the exact commands and observed results.\n' +
+        'Before reporting implementation work in a pnpm workspace, run the checks the Brief and its rules name, and only those. If they name none, run eight76 check --changed from your worktree. Report the exact commands and observed results.\n' +
         'Before you stop for any reason, call the execution.report workflow (status final, or partial naming the blocker), then projects_session end.\n' +
         'If 876 refuses a call or its tools are unavailable, do the work anyway, note the 876 problem in your report, and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.'
     )
   })
 
   it.each(['claude', 'Claude Code'])(
-    'tells %s to send its todo list itself',
+    'puts native tools first for %s',
     (harness) => {
       const lines = buildLaunchPreamble({
         type: AGENT_TYPES.implementer,
@@ -47,12 +47,15 @@ describe('buildLaunchPreamble', () => {
         cwd: '/w',
         harness,
       }).split('\n')
-      expect(lines).toContain(SHARED_AGENT_LINES.todoWithSession)
+      expect(lines).toContain(SHARED_AGENT_LINES.claudeTodo)
+      expect(lines.indexOf(SHARED_AGENT_LINES.todoWithSession)).toBeGreaterThan(
+        lines.indexOf(SHARED_AGENT_LINES.claudeTodo)
+      )
       expect(lines).not.toContain(SHARED_AGENT_LINES.todo)
     }
   )
 
-  it('gives Claude Code without 876 tools no todo line', () => {
+  it('keeps native tools available without MCP', () => {
     const lines = buildLaunchPreamble({
       type: AGENT_TYPES.implementer,
       brief,
@@ -60,6 +63,7 @@ describe('buildLaunchPreamble', () => {
       harness: 'claude',
       includeBriefBody: true,
     }).split('\n')
+    expect(lines).toContain(SHARED_AGENT_LINES.claudeTodo)
     expect(lines).not.toContain(SHARED_AGENT_LINES.todoWithSession)
     expect(lines).not.toContain(SHARED_AGENT_LINES.todo)
   })

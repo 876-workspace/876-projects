@@ -598,10 +598,18 @@ export async function createExecution(
   const assignedIssue = body.issueId
     ? await resolveIssue(tenantId, body.issueId)
     : null
+  // A Brief's phase may name an Issue of another Project; its worker keeps it.
+  const phaseIssueIds =
+    assignedIssue &&
+    assignedIssue.projectId !== run.data.projectId &&
+    body.briefId
+      ? await repository.listBriefPhaseIssueIds(tenantId, body.briefId)
+      : []
   if (
     body.issueId &&
     (!assignedIssue ||
-      assignedIssue.projectId !== run.data.projectId ||
+      (assignedIssue.projectId !== run.data.projectId &&
+        !phaseIssueIds.includes(assignedIssue.id)) ||
       assignedIssue.deletedAt ||
       assignedIssue.archivedAt)
   )

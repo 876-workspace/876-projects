@@ -31,6 +31,18 @@ export function daemonPaths(
 }
 export type DaemonPaths = ReturnType<typeof daemonPaths>
 
+/** The systemd user unit that runs the daemon where it is installed. */
+export const SYSTEMD_UNIT = 'eight76-daemon.service'
+export const systemdUnitPath = (homeDir: string) =>
+  join(homeDir, '.config', 'systemd', 'user', SYSTEMD_UNIT)
+
+/**
+ * Exit code of a daemon that found the lock held by a live daemon. The unit
+ * names it in `RestartPreventExitStatus`, so the service ends instead of
+ * restarting for as long as the other daemon lives.
+ */
+export const DAEMON_LOCK_HELD_EXIT_CODE = 75
+
 export type DaemonRequest = {
   id: string
   method: string

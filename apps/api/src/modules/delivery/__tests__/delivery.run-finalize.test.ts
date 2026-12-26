@@ -102,6 +102,7 @@ vi.mock('../../automation/index.js', () => ({
 vi.mock('../delivery.status-cascade.js', () => ({
   cascadeRunCompletedSafely: mocks.cascadeRunCompletedSafely,
   cascadeGoalStatusForIssueSafely: mocks.cascadeGoalStatusForIssueSafely,
+  cascadePhasesOfIssuesSafely: vi.fn(),
 }))
 
 vi.mock('../delivery.attribution.js', () => ({

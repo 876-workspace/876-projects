@@ -882,6 +882,10 @@ describe('report ready', () => {
     const reports = delivered.filter((op) => op.kind === 'report')
     expect(reports).toHaveLength(1)
     expect(reports[0]?.key).toMatch(/^report:daemon:recovery:/)
+    expect(reports[0]?.body).toMatchObject({ status: 'partial', result: 'partial' })
+    expect(
+      await until(() => delivered.find((op) => op.kind === 'end-session'))
+    ).toMatchObject({ body: { outcome: 'handed_off' } })
     expect(JSON.stringify(reports)).not.toContain(
       'private draft from a previous run'
     )

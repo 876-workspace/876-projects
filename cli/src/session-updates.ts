@@ -124,13 +124,10 @@ function dueAt(stored: Stored, pending: UpdateAgentSessionInput): number {
   const last = stored.lastSentAt
   if (last === undefined) return 0
   const { activity, ...rest } = pending
-  // A turn that just ended is waiting for someone: tell them at once.
-  if (activity?.kind === 'waiting' && stored.lastKind !== 'waiting') return 0
-  const changed =
-    Object.keys(rest).length > 0 ||
-    (activity !== undefined &&
-      stored.lastKind !== undefined &&
-      (activity.kind === 'waiting') !== (stored.lastKind === 'waiting'))
+  // Another kind of activity than the last one goes at once; the windows only
+  // hold back repeats of one kind.
+  if (activity && activity.kind !== stored.lastKind) return 0
+  const changed = Object.keys(rest).length > 0
   return last + (changed ? CHANGE_WINDOW_MS : ACTIVITY_WINDOW_MS)
 }
 
