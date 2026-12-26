@@ -622,6 +622,7 @@ The daemon sends a normalized plan label read only from non-secret metadata.
 
 - \`cli/src/daemon/account-profile.ts\`
 - \`cli/src/daemon/plan-label.ts\` (new)
+- \`AGENTS.md\` and \`.agents/rules/**\`
 
 ## Target design
 
@@ -641,6 +642,8 @@ Normalize provider labels into shared catalogue keys.
     expect(parsed.briefs[0]?.scopePaths).toEqual([
       'cli/src/daemon/account-profile.ts',
       'cli/src/daemon/plan-label.ts',
+      'AGENTS.md',
+      '.agents/rules/**',
     ])
     expect(stripFileHeaderMetadata(planMd)).toMatch(/^## Summary\n/)
     expect(stripFileHeaderMetadata(briefMd)).toMatch(/^## Objective\n/)
