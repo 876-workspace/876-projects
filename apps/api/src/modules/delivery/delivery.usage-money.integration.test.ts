@@ -128,8 +128,10 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       )
       return data!
     }
-    const execution = async (id: string, viewer: UsageMoneyViewer) =>
-      (await getExecutionUsage(org.organizationId, id, viewer)).data!
+    const execution = async (id: string, viewer: UsageMoneyViewer) => {
+      const { data } = await getExecutionUsage(org.organizationId, id, viewer)
+      return { ...data!.own, subscriptionShare: data!.subscriptionShare }
+    }
 
     it('shows one value in the summary, the report, the statistics and the execution', async () => {
       const runId = await org.addRun(org.main)
@@ -157,7 +159,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       }
       const { total, groups } = await summary(runId, OWNER)
       expect(total).toMatchObject({ ...figures, cacheSavings: '0.029' })
-      expect(groups).toEqual([{ key: id, ...total }])
+      expect(groups).toEqual([{ key: id, label: null, ...total }])
       expect(await execution(id, OWNER)).toMatchObject(figures)
       const [row] = (
         await retrieveAiUsage(

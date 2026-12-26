@@ -699,7 +699,13 @@ export function createDeliveryRouter(): Router {
   )
   router.get(
     '/delivery/executions/:executionId/usage',
-    [requireInternalKey, requireModules('delivery'), guardExecution],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      guardExecution,
+      // What it started can be in a project that the caller may not read.
+      attachOrganizationProjectScope(),
+    ],
     controller.getExecutionUsage
   )
   router.post(

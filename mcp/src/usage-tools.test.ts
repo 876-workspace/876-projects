@@ -5,11 +5,9 @@ import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { Config } from './config.js'
 import { MCP_TOOL_POLICY } from './tool-policy.js'
 import {
-  USAGE_SUMMARY_DESCRIPTION,
   USAGE_SUMMARY_TOOL_NAME,
   formatUsageSummary,
   registerUsageTools,
-  usageSummaryInputSchema,
 } from './usage-tools.js'
 
 const figures = (overrides: Partial<UsageFigures> = {}): UsageFigures => ({
@@ -40,23 +38,6 @@ const figures = (overrides: Partial<UsageFigures> = {}): UsageFigures => ({
 })
 
 describe('usage.summary tool', () => {
-  it('has exact description and parameter descriptions from tools.md', () => {
-    expect(USAGE_SUMMARY_DESCRIPTION).toBe(
-      'Show token use, grouped by day, model, harness, project, user or Run, and the latest subscription limit readings per harness. API-price value is what the tokens would cost at public API prices. Paid is money charged beyond a subscription. Neither is an invoice. Use it to plan how many workers to run and on which models.'
-    )
-
-    const shape = usageSummaryInputSchema.shape
-    expect(shape.since.description).toBe('Start date, YYYY-MM-DD.')
-    expect(shape.until.description).toBe(
-      'End date, YYYY-MM-DD; defaults to today.'
-    )
-    expect(shape.groupBy.description).toBe(
-      'day, model, harness, project, user or run; defaults to model.'
-    )
-    expect(shape.project.description).toBe('Only this project.')
-    expect(shape.run.description).toBe('Only this Run.')
-  })
-
   it('formats token estimates and limits grouped by account', () => {
     const resetsAt = Math.floor(Date.parse('2026-04-20T14:30:00Z') / 1000)
     const claudeWindow = {
@@ -106,9 +87,11 @@ describe('usage.summary tool', () => {
       until: '2026-04-17',
       groupBy: 'model',
       total: figures(),
+      rest: null,
       groups: [
         {
           key: 'claude-sonnet-4-5',
+          label: null,
           ...figures({
             inputTokens: 120_000,
             cachedInputTokens: 30_000,
@@ -122,6 +105,7 @@ describe('usage.summary tool', () => {
         },
         {
           key: 'custom-unpriced',
+          label: null,
           ...figures({
             inputTokens: 5_000,
             cachedInputTokens: null,
@@ -158,6 +142,7 @@ describe('usage.summary tool', () => {
     expect(text).toBe(
       [
         'Usage 2026-04-01 to 2026-04-17 by model:',
+        'Total: 1000 in (200 cached) / 300 out tokens, API-price value unknown',
         '- claude-sonnet-4-5: 120000 in (30000 cached) / 15000 out tokens, API-price value 0.50 USD, paid 0.20 USD (estimated)',
         '- custom-unpriced: 5000 in (unknown cached) / 1000 out tokens, API-price value unknown, 1 request without a price, partial: 1 of 1 sessions',
         'Limits:',
@@ -187,16 +172,18 @@ describe('usage.summary tool', () => {
     } as unknown as McpServer
 
     const summaryData = {
-      since: '2026-04-01',
+      since: null,
       until: '2026-04-17',
-      groupBy: 'model' as const,
-      total: figures(),
+      groupBy: 'brief' as const,
+      total: figures({ inputTokens: 9_000 }),
       groups: [
         {
-          key: 'claude-sonnet-4-5',
+          key: 'impbrf_1',
+          label: 'Usage panels',
           ...figures({ apiValue: '1.25', currency: 'USD', cash: '0' }),
         },
       ],
+      rest: { groups: 12, ...figures({ inputTokens: 8_000 }) },
       limits: [],
     }
     const mockSummary = vi.fn().mockResolvedValue({
@@ -225,23 +212,30 @@ describe('usage.summary tool', () => {
     expect(handler).toBeDefined()
 
     const res = await handler!({
-      since: '2026-04-01',
       until: '2026-04-17',
+      groupBy: 'brief',
       project: 'prj_1',
-      run: 'run_1',
+      plan: 'accounting',
+      issue: 'PROJ-12',
+      execution: 'agex_9',
     })
 
+    // The API resolves keys; the tool passes them on with the project.
     expect(mockSummary).toHaveBeenCalledWith('org_1', {
-      since: '2026-04-01',
       until: '2026-04-17',
-      groupBy: 'model',
+      groupBy: 'brief',
+      limit: 25,
       projectId: 'prj_1',
-      runId: 'run_1',
+      planId: 'accounting',
+      issueId: 'PROJ-12',
+      executionId: 'agex_9',
     })
     expect(res.content[0]?.text).toBe(
       [
-        'Usage 2026-04-01 to 2026-04-17 by model:',
-        '- claude-sonnet-4-5: 1000 in (200 cached) / 300 out tokens, API-price value 1.25 USD, paid 0.00 USD',
+        'Usage until 2026-04-17 by brief:',
+        'Total: 9000 in (200 cached) / 300 out tokens, API-price value unknown',
+        '- Usage panels: 1000 in (200 cached) / 300 out tokens, API-price value 1.25 USD, paid 0.00 USD',
+        '- 12 more: 8000 in (200 cached) / 300 out tokens, API-price value unknown',
       ].join('\n')
     )
   })

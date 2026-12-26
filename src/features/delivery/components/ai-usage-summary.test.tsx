@@ -1,7 +1,11 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UsageSummary, UsageSummaryQuery } from '@876/projects/contracts'
-import { usageFigures, usageSummaryOf } from '@/features/usage/usage-figures-fixtures'
+import {
+  usageFigures,
+  usageSummaryOf,
+  type UsageGroupFixture,
+} from '@/features/usage/usage-figures-fixtures'
 
 const mocks = vi.hoisted(() => ({
   summary: vi.fn(),
@@ -97,7 +101,7 @@ describe('AiUsageSummary', () => {
       cashState: 'estimated',
       cacheHitRate: 0.5,
     })
-    const groups: Partial<Record<string, UsageSummary['groups']>> = {
+    const groups: Partial<Record<string, UsageGroupFixture[]>> = {
       execution: ['agex_1', 'agex_2', 'agex_3'].map((key) => ({
         key,
         ...usageFigures(),

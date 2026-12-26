@@ -14,13 +14,6 @@ import type {
   CalcResult,
 } from './statistics.types.js'
 
-/** Execution statuses that count as a failure. `canceled` is not one. */
-export const FAILED_EXECUTION_STATUSES = [
-  'failed',
-  'killed',
-  'interrupted',
-  'quota-exhausted',
-] as const
 export type ProjectPredicate = 'active' | 'at-risk'
 
 const LABELS: Record<string, string> = {

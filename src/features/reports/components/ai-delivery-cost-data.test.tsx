@@ -45,7 +45,7 @@ beforeEach(() => {
     error: null,
   })
   mocks.summary.mockImplementation(
-    async (_orgId: string, { groupBy = 'day', since }: UsageSummaryQuery) => {
+    async (_orgId: string, { groupBy = 'day', since = '' }: UsageSummaryQuery) => {
       const previous = since < '2026-11-01'
       const key = {
         day: previous ? '2026-10-25' : '2026-11-01',

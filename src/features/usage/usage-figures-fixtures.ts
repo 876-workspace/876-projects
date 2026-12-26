@@ -1,8 +1,4 @@
-import type {
-  UsageFigures,
-  UsageSummary,
-  UsageSummaryGroup,
-} from '@876/projects/contracts'
+import type { UsageFigures, UsageSummary } from '@876/projects/contracts'
 
 /** Complete usage of nothing, for tests to fill in. */
 export function usageFigures(
@@ -36,9 +32,14 @@ export function usageFigures(
   }
 }
 
+export type UsageGroupFixture = UsageFigures & {
+  key: string
+  label?: string | null
+}
+
 export function usageSummaryOf(
   groupBy: UsageSummary['groupBy'],
-  groups: UsageSummaryGroup[],
+  groups: UsageGroupFixture[],
   total: UsageFigures = usageFigures(groups[0])
 ): UsageSummary {
   return {
@@ -46,7 +47,8 @@ export function usageSummaryOf(
     until: '2026-12-07',
     groupBy,
     total,
-    groups,
+    groups: groups.map((group) => ({ label: null, ...group })),
+    rest: null,
     limits: [],
   }
 }
