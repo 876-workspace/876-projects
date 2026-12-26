@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798298428,
+  "project": "PROJ",
+  "planId": "wpg_01a2b2f03aec77a6af7d286c946a6a5d",
+  "runId": "imprun_01a2b2f040c47603b7fc439e979468e5",
+  "issueId": "iss_01a2b2ef01be707f8c6d9bc87e6342e6",
+  "issue": "PROJ-1431",
+  "goal": "faster-issue-filters",
+  "goalId": "ms_01a2b2eed1c0772e9bbda54dcb14ecd2",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2b2f03aec77a6af7d286c946a6a5d",
+      "action": "created",
+      "base": {
+        "title": "Faster Issue filters",
+        "body": "## Summary\n\nThe filters of Issue lists are complete since 2026-12-26, in the web app, the command line and the agent tools. A filter with three conditions still takes several steps, and a person sees only afterwards that it gives nothing.\n\nThis plan adds three things on the existing view system: ready-made views, a number beside each choice, and a filter that a person types. Status: planned. The owner decides when it starts.\n\nWhat exists, checked in the code at `ca361bb95`:\n\n| Part | Where |\n| --- | --- |\n| Fields, operators and standard views of Issues | `sdk/src/views/resources/issues.ts` |\n| Dates such as `this-week`, with the operator `relative` | `sdk/src/views/dates.ts` |\n| Counts for a view, and for each value of one field | `apps/api/src/platform/views/list-counts.ts`, `issue-view-reads.ts` |\n| Filters of the command line and the agent tools | `sdk/src/issue-list-filters.ts` |\n| Names of records that a caller may read | `apps/api/src/modules/issues/issue-filter-references.ts` |\n| Filter builder and search of the web app | `src/design-system/views/filter-panel.tsx`, `record-search.tsx`, `src/components/ui/views/use-resource-view.ts` |\n\n## Decisions\n\n- [Fixed words instead of a language model](decisions/D01-words-instead-of-a-model.md)\n- [What a match count counts](decisions/D02-meaning-of-a-match-count.md)\n\n## Phases\n\n| Phase | Name | Issues | Brief |\n| --- | --- | --- | --- |\n| 1 | Ready-made views | PROJ-1432 | briefs/01-ready-made-views.md |\n| 2 | Match counts | PROJ-1433 | briefs/02-match-counts.md |\n| 3 | Filters in plain words | PROJ-1434 | briefs/03-filters-in-plain-words.md |\n| 4 | Guide to Issue filters | PROJ-1435 | briefs/04-filter-guide.md |\n\nThe phases can be built in any order. Phase 3 is the largest. Phase 4 comes after the release. No phase needs a migration.\n\n## Impact\n\n| Area | Status | What changes |\n| --- | --- | --- |\n| Issue lists, workspace and project | Affected | All phases |\n| Other lists | Not applicable | They share the filter builder; the numbers appear only where the API counts |\n| Command line and agent tools | Affected | Phases 1 and 3 |\n| Saved views and links | Reused | A typed filter becomes the same filter in the address |\n\n## Risks\n\n- **Counting costs time.** One request counts all values of one field, and only for the open field.\n- **A word is understood wrongly.** The result is always shown as conditions, and text that is not understood stays a search.\n- **`feature/live-view-data` changes Home, not the lists.** Little overlap.\n\n## Acceptance criteria\n\n- [ ] \"open bugs from last week assigned to me\" sets four conditions, without a menu.\n- [ ] Words that are not understood search the title, and the person sees that.\n- [ ] The numbers beside the values equal the length of the list after the choice.\n- [ ] A number never tells a person about Issues that they cannot read.\n- [ ] Open bugs and Issues closed this week open with one click, and by name for an agent.\n\n## Verification\n\n- Each phase runs the test files its Brief names and the typecheck of each package it touches.\n- The orchestrator checks the lists at 390 and 1440 pixels, light and dark, before the release.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a2b2eed1c0772e9bbda54dcb14ecd2",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2b2ef01be707f8c6d9bc87e6342e6",
+      "action": "updated"
+    },
+    "briefs/01-ready-made-views.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b2f051307670a5ee3e949b4be6f0",
+      "action": "created",
+      "base": {
+        "title": "Ready-made views",
+        "objective": "Five common lists are standard views of Issues, for people and agents.",
+        "body": "## Objective\n\nFive common lists are standard views of Issues, for people and agents.\n\n## Scope\n\n- `sdk/src/views/resources/issues.ts`, and `sdk/src/views/resources/standard-view.ts` for the shape\n- `apps/api/src/modules/issues/issue-view-reads.ts`, for the counts of the views\n- The list of views in the header of the Issue lists\n- `mcp/src/gateway/summaries.ts`, for the example\n\n## Requirements\n\nAdd after `started`, with `standardView`:\n\n| Id | Label | Conditions | Sort |\n| --- | --- | --- | --- |\n| `open-bugs` | Open bugs | `type` has any `bug`, and open categories | Priority |\n| `urgent` | Urgent and high | `priority` is any of `urgent`, `high`, and open categories | Priority |\n| `unassigned` | Unassigned issues | `assignee` is empty, and open categories | Newest first |\n| `created-this-week` | New this week | `createdAt` relative `this-week` | Newest first |\n| `closed-this-week` | Closed this week | `category` is any of `completed`, and `completedAt` relative `this-week` | `completedAt`, newest first |\n\n- Use `OPEN_CATEGORIES`. The week follows the viewer's time zone, as `relative` does today.\n- An organization can rename or archive the type `bug`. When it has no type with the key `bug`, `open-bugs` is left out of the list of views, and its address shows the existing message for an unknown view.\n- The picker shows the views in this order: Active, My issues, Created by me, Open bugs, Urgent and high, Unassigned, In progress, New this week, Closed this week, Completed, Canceled, All.\n- The counts request takes at most 20 views (`LIST_VIEW_COUNTS_MAX_VIEWS`). Check that 12 standard views and the pinned ones stay below it, and count the pinned ones first.\n- An agent uses them by name: `view: \"open-bugs\"`, and `eight76 issues list --view open-bugs`. Test one call of each.\n\n## Constraints\n\n- No new operator and no new field.\n- The default view stays Active.\n\n## Out of scope\n\nViews of other lists.\n\n## Verification\n\n- Tests: the conditions of each view, an organization without the type `bug`, and the order.\n- The tests of `sdk/src/views` and `issue-view-query`, and the typecheck of `sdk`, `apps/api` and the web app.\n\n## Deliverables\n\nThe code, a changeset, and `reports/01-ready-made-views.md`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "sdk/src/views/resources/issues.ts",
+          "sdk/src/views/resources/standard-view.ts",
+          "apps/api/src/modules/issues/issue-view-reads.ts",
+          "mcp/src/gateway/summaries.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-match-counts.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b2f0557f703ba9ed3457f2b494b9",
+      "action": "created",
+      "base": {
+        "title": "Match counts",
+        "objective": "Beside each value of a filter a person sees how many Issues it gives.",
+        "body": "## Objective\n\nBeside each value of a filter a person sees how many Issues it gives.\n\n## Scope\n\nRead D02 first.\n\n- `apps/api/src/platform/views/list-counts.ts`, `apps/api/src/modules/issues/issue-view-fields.ts` (`ISSUE_GROUP_COLUMNS`), `issue-view-reads.ts` (`counts`, `countByColumn`)\n- `sdk/src/list-views.ts`, `sdk/src/resources/issues.ts`\n- `src/design-system/views/filter-panel.tsx`, `filter-value-input.tsx`, `option-picker.tsx`, `relation-picker.tsx`, `src/components/ui/views/use-resource-view.ts`\n\n## Requirements\n\n### 1. API\n\n- The request for counts by group exists. Add `without=<field>`: conditions on that field are left out of `filter`. Only conditions in the outermost \"and\" group are left out. When the field also stands inside an \"or\" group, answer without numbers: `data: []` and `partial: true`.\n- Add `creator` to the columns that can be grouped, and two fields that need their own query:\n\n| Field | How |\n| --- | --- |\n| `label` | Group the table of Issue labels, joined to the Issues that match |\n| `none` for each field that can be empty | The row with the value null, which exists already |\n\n- `status` groups by key, as today. Archived values are counted only when the filter names them.\n- Access comes from `buildWhereClause`, as for the list. Never count without it.\n- One request counts one field. No request for all fields.\n\n### 2. Web app\n\n- When the values of a field open, ask for its counts with the filter as it is in the builder. Wait 200 ms after a change. Cancel the request before.\n- Show the number at the right of the value, in the muted text colour, with `tabular-nums`. Values that give 0 stay, and come last.\n- While it loads, no number and no moving layout. After an error, no number and no message.\n- A search of values (projects, goals) shows numbers for the values on the screen.\n- The builder shows the total of the whole filter beside \"Apply\": `Apply · 29`.\n- The label for a screen reader: \"Bug, 29 issues\".\n\n### 3. Speed\n\nThe answer for a project with 10,000 Issues takes less than 300 ms in the database. Read the query plan for `type`, `assignee` and `label`. Add an index only when it is needed, and say why.\n\n## Constraints\n\n- Keep the look of the pickers. Use existing tokens.\n- Other lists keep working without numbers.\n\n## Out of scope\n\nCharts, and counts in the command line.\n\n## Verification\n\n- Database tests: the number equals the length of the list for each field, a private project is not counted, a label on two Issues, \"none\", and a field inside an \"or\" group.\n- A component test: numbers appear, an error shows none, and an old answer does not replace a new one.\n- Screenshots at 390 and 1440 pixels, light and dark.\n- The typecheck of `sdk`, `apps/api` and the web app.\n\n## Deliverables\n\nThe code, a changeset, and `reports/02-match-counts.md`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/platform/views/list-counts.ts",
+          "apps/api/src/modules/issues/issue-view-fields.ts",
+          "issue-view-reads.ts",
+          "sdk/src/list-views.ts",
+          "sdk/src/resources/issues.ts",
+          "src/design-system/views/filter-panel.tsx",
+          "filter-value-input.tsx",
+          "option-picker.tsx",
+          "relation-picker.tsx",
+          "src/components/ui/views/use-resource-view.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03-filters-in-plain-words.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b2f059c472aebcd79db18f22a146",
+      "action": "created",
+      "base": {
+        "title": "Filters in plain words",
+        "objective": "A person or an agent types what they look for, and sees the filter that it became.",
+        "body": "## Objective\n\nA person or an agent types what they look for, and sees the filter that it became.\n\n## Scope\n\nRead D01 first.\n\n- `sdk/src/issue-filter-words.ts`, new, beside `sdk/src/issue-list-filters.ts`\n- `apps/api/src/modules/issues/issue-filter-references.ts`, and one route for names\n- `src/design-system/views/record-search.tsx`, `src/components/ui/views/use-resource-view.ts`\n- `cli/src/operator/issues.ts`, `mcp/src/schemas.ts` (`issuesListSchema`), `mcp/src/handlers.ts`\n\n## Requirements\n\n### 1. Parser\n\n```ts\nexport type IssueWords = {\n  /** The input of `issueListQuery`: the same filters as the command line. */\n  filters: z.infer<typeof issueListFilters>\n  order?: 'priority' | 'created' | 'updated' | 'completed'\n  /** Words that were not understood, in their order. They search the title. */\n  rest: string\n  /** Where each condition came from, for the display. */\n  parts: { text: string; start: number; end: number; field: string }[]\n}\nexport type WordNames = {\n  types: Named[]; statuses: Named[]; labels: Named[]; teams: Named[]\n  people: Named[]; goals: Named[]; cycles: Named[]; releases: Named[]; projects: Named[]\n}\nexport function readIssueWords(text: string, names: WordNames, now: Date): IssueWords\n```\n\nIt is a pure function. It never throws, and it never changes a condition that it did not read.\n\n### 2. Words\n\n| Words | Filter |\n| --- | --- |\n| open, active | `state: open` |\n| closed, done, finished, completed | `state: completed` |\n| canceled, cancelled | `state: canceled` |\n| in progress, started | `state: started` |\n| not started, todo, to do | `state: unstarted` |\n| bug, bugs, and each type by name, also in the plural | `type` |\n| urgent, high priority, low priority, no priority | `priority` |\n| my, mine, assigned to me | `assignee: me` |\n| created by me, I created | `creator: me` |\n| assigned to Ana, by Ana, Ana's | `assignee`, `creator`, `assignee` |\n| unassigned, nobody | `assignee: none` |\n| no label, no goal, no cycle | `none` for the field |\n| blocked, not blocked | `blocked` |\n| label billing, labelled billing, #billing | `label` |\n| in Launch, goal Launch, release 2.1, team Web | The field whose record has that name |\n| this cycle, current cycle | `cycle: active` |\n| today, yesterday, this week, last week, this month, last 3 days | A date |\n| since Monday, since 3 December | A date |\n| due this week, overdue | `dueBefore`; `overdue` also sets `state: open` |\n| newest, oldest, by priority | The order |\n\nRules:\n\n- Longest match first. Text in quotation marks is never read: it is searched.\n- Upper and lower case are the same. Filler words (\"issues\", \"from\", \"that are\", \"the\", \"with\", \"and\") are dropped, only beside a word that was understood.\n- A date belongs to the state in front of it: \"closed last week\" is `completedAt`, \"created last week\" and \"new this week\" are `createdAt`, \"updated today\" is `updatedAt`. With no such word it is `createdAt`, and for `state: completed` it is `completedAt`.\n- \"last week\" is the calendar week before this one, in the person's time zone. Use the ranges in `sdk/src/views/dates.ts`. `issueListFilters` has only \"since\", so add `createdBefore`, `updatedBefore` and `completedBefore` to it, for the command line and the agent tools too.\n- A name that fits several records of one field becomes a condition with all of them. A name that fits several fields is not read, and stays in `rest`.\n- \"not\" is understood only in \"not started\" and \"not blocked\".\n\n| Text | Result |\n| --- | --- |\n| `open bugs from last week assigned to me` | state open, type bug, created last week, assignee me |\n| `urgent unassigned` | priority urgent, assignee none |\n| `closed this week by priority` | state completed, completed this week, order priority |\n| `login error bugs` | type bug, rest \"login error\" |\n| `\"open bugs\"` | rest \"open bugs\" |\n| `bugs in Launch or Billing` | type bug, rest \"in Launch or Billing\" |\n\n### 3. Names\n\nThe web app has types, statuses, labels and teams from `/view-fields`. People, goals, cycles, releases and projects are searched. Add `POST /issues/read-words` with `{ text, project? }`: it finds the names that the text may mean among records the caller may read, runs `readIssueWords` with them, and answers `IssueWords`. All three interfaces use this route, so that they agree. A name of a record that the caller cannot read stays in `rest`, and nothing says that it exists.\n\n### 4. Web app\n\n- The search of the Issue lists takes the words. While a person types, a line below shows what was understood: `Open · Bug · Created last week · Assigned to me`, and `Search for \"login\"` for the rest.\n- Enter applies it: the conditions join the filter in the address as chips that can be changed, and the rest stays in the search. The view stays as it is; \"open\" in the view \"Completed\" replaces the state, with the line saying so.\n- Escape, or Shift and Enter, searches for the text as typed.\n- The placeholder is `Search, or type \"open bugs from last week\"`.\n- The press of `/` focuses it, when no other field has the focus. If the key is used already, keep the existing use and leave this out.\n- Without conditions in the text, the search works as today, also without the route.\n\n### 5. Command line and agent tools\n\n- `eight76 issues list \"open bugs from last week\"`: the first line says what was understood.\n- `issue.list` gets `words`, which can stand beside other filters. A named filter wins over a word for the same field. The answer starts with `Read as: state open, type bug, created last week.`\n\n## Constraints\n\n- No model, no request to another service, and no stored text.\n- The filter in the address stays the only state of the list.\n\n## Out of scope\n\nLanguages other than English, \"or\", and other lists.\n\n## Verification\n\n- A test of the parser for each row of both tables, for a name that is also a word (\"Open\" as a label), a text of 500 characters, and only spaces.\n- An API test: a private goal is not named and not used.\n- A component test: Enter, Escape, and a change of the text while an answer is on its way.\n- Screenshots at 390 and 1440 pixels, light and dark.\n- The typecheck of `sdk`, `apps/api`, `cli`, `mcp` and the web app.\n\n## Deliverables\n\nThe code, a changeset, and `reports/03-filters-in-plain-words.md`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "sdk/src/issue-filter-words.ts",
+          "sdk/src/issue-list-filters.ts",
+          "apps/api/src/modules/issues/issue-filter-references.ts",
+          "src/design-system/views/record-search.tsx",
+          "src/components/ui/views/use-resource-view.ts",
+          "cli/src/operator/issues.ts",
+          "mcp/src/schemas.ts",
+          "mcp/src/handlers.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/04-filter-guide.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b2f05e1475fb93015fd61cc83521",
+      "action": "created",
+      "base": {
+        "title": "Guide to Issue filters",
+        "objective": "A person finds Issues by typing, and an agent finds the same with one call.",
+        "body": "## Objective\n\nA person finds Issues by typing, and an agent finds the same with one call.\n\n## Scope\n\nThe existing pages about Issue lists in the documentation of the Projects project. Read the merged code first.\n\n## Requirements\n\n- The words that are understood, with ten examples\n- What the numbers beside the choices mean\n- The ready-made views, and how to pin one\n- The same filters in `eight76 issues list` and in `issue.list`\n- What to do for \"or\" and \"not\": the filter builder\n\n## Constraints\n\nPublish with the `docs.write` workflow. Do not add a documentation folder to the repository.\n\n## Verification\n\n- Run each example once against the released version.\n- `docs.check` for the changed paths.\n\n## Deliverables\n\nThe updated pages, and `reports/04-filter-guide.md`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-words-instead-of-a-model.md": {
+      "kind": "decision",
+      "id": "impdec_01a2b2f061e97249a2ff2208acb85bca",
+      "action": "created",
+      "base": {
+        "title": "Fixed words instead of a language model",
+        "body": "Linear turns a sentence into filters with a language model. 876 Projects has no model call in its web app, and the owner pays for each token.\n\n- A parser in the SDK reads a fixed set of English words, the names of the organization's own records, and people.\n- No text leaves 876 Projects.\n- Text that is not understood stays as a search in the title.\n\nThe parser answers at once, costs nothing, gives the same result each time, and works in the command line and for agents. The words people use for Issue filters are few.",
+        "consequences": "Sentences with \"or\", \"except\" or comparisons between Issues are not understood. The builder stays for them."
+      }
+    },
+    "decisions/D02-meaning-of-a-match-count.md": {
+      "kind": "decision",
+      "id": "impdec_01a2b2f062fc715c9a9e3192b18c0595",
+      "action": "created",
+      "base": {
+        "title": "Meaning of a match count",
+        "body": "A number beside a choice can mean the whole organization, or the list as it is now.\n\nThe number is how many Issues the list has when the person chooses that value, with the view, the search and all other conditions in place. The condition on the same field is left out.\n\nIt answers what a person asks: what do I get when I click this?",
+        "consequences": "The numbers of one field do not add up to the list for fields with several values, such as labels."
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a2b2f03be67651926469862fbd7e64",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook\n\n## State\n\nPlanned on 2026-12-26. Not started. The owner chooses who builds it: Claude Duet from the branch, or Codex and Sonnet workers.\n\n| Phase | Branch | Status |\n| --- | --- | --- |\n| 1 | `feature/faster-issue-filters-01-views` | Not started |\n| 2 | `feature/faster-issue-filters-02-counts` | Not started |\n| 3 | `feature/faster-issue-filters-03-words` | Not started |\n| 4 | None | After the release |\n\nEvery pull request goes into `feature/faster-issue-filters`. Its body ends the Summary with the lines `Issues:` and `Plan:`.\n\n## Release, by the orchestrator\n\n1. Take in main, run the typecheck of all packages and the database tests of Issues.\n2. Deploy the API first: new tools send `words`, and the earlier API refuses it.\n3. Merge to main, deploy the web app, and rebuild the tools on both machines.\n4. Check on the live lists: the five views, the numbers for Type and Assignee, and \"open bugs from last week assigned to me\" on a phone.\n"
+      }
+    }
+  }
+}
