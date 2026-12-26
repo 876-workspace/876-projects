@@ -1,4 +1,10 @@
-import { accessSync, constants, existsSync } from 'node:fs'
+import {
+  accessSync,
+  constants,
+  existsSync,
+  readFileSync,
+  statSync,
+} from 'node:fs'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -62,6 +68,34 @@ function ownCheckoutRoot(): string | null {
   }
 }
 
+// The installed agent-tools wrapper records its checkout at install time.
+// Inspect the script as data. Never execute a harness configuration to probe it.
+export function wrapperLaunchProblem(
+  command: string,
+  env: NodeJS.ProcessEnv = process.env
+): string | null {
+  const path =
+    command === PROJECTS_MCP_BINARY ? findOnPath(command, env.PATH) : command
+  if (!path || !path.endsWith('/' + PROJECTS_MCP_BINARY)) return null
+  try {
+    const stat = statSync(path)
+    if (!stat.isFile() || stat.size > 65536) return null
+    const script = readFileSync(path, 'utf8')
+    const recorded = /^recorded=['"](\/[^'"\n]+)['"]$/m.exec(script)?.[1]
+    if (!recorded || !script.includes('$repo/mcp')) return null
+    const root = resolve(env.PROJECTS_REPO_DIR || recorded)
+    const target = join(root, 'mcp', 'dist', 'index.js')
+    if (!existsSync(target))
+      return `${path} starts a missing build at ${target}`
+    const current = ownCheckoutRoot()
+    if (current && root !== current)
+      return `${path} starts ${target} but eight76 runs from ${current}`
+  } catch {
+    // An opaque launcher has no recorded checkout we can verify.
+  }
+  return null
+}
+
 /** Absolute launch of a checkout's built server. */
 export function checkoutMcpLaunch(repoRoot: string): McpLaunch {
   return {
@@ -87,7 +121,8 @@ export function resolveMcpLaunch(
   const override = env.EIGHT76_MCP_COMMAND?.trim().split(/\s+/)
   if (override?.[0]) return { command: override[0], args: override.slice(1) }
   const binary = findOnPath(PROJECTS_MCP_BINARY, env.PATH)
-  if (binary) return { command: binary, args: [] }
+  if (binary && !wrapperLaunchProblem(binary, env))
+    return { command: binary, args: [] }
   const root = ownCheckoutRoot()
   if (root && existsSync(join(root, 'mcp', 'dist', 'index.js')))
     return checkoutMcpLaunch(root)
