@@ -159,7 +159,8 @@ vi.mock('@/features/agents/polling/use-live-snapshot', () => ({
   },
 }))
 describe('Home dashboard', () => {
-  it('refreshes the headline when the agent snapshot succeeds', async () => {
+  // Regression: PROJ-1381, Home loaded itself again every minute
+  it('does not reload Home when the agent card gets a good answer', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
@@ -169,8 +170,10 @@ describe('Home dashboard', () => {
       })
     )
     render(<HomeDashboard {...base} />)
-    await live.fetchSnapshot!({ signal: new AbortController().signal })
-    expect(live.refresh).toHaveBeenCalledOnce()
+    await expect(
+      live.fetchSnapshot!({ signal: new AbortController().signal })
+    ).resolves.toMatchObject({ kind: 'ok' })
+    expect(live.refresh).not.toHaveBeenCalled()
     vi.unstubAllGlobals()
   })
 

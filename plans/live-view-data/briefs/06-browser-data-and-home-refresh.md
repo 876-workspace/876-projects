@@ -1,10 +1,19 @@
-# Browser data and Home refresh
+# Browser data
 
 ## Objective
 
-The web app can read the live records and keep them current with changes, ready for the owner's redesign. Home stops loading itself again at every refresh of its agent card. Nothing looks different.
+The web app can read the live records and keep them current with changes, ready for the owner's redesign. Nothing looks different. The refresh of Home is Phase 8, `08-home-refresh.md`, and is done before this phase.
 
 Read `../guidance/02-worker-setup.md` first: where to work, what you may run and what other workers hold.
+
+## Built beside the other phases
+
+This phase starts on 2026-12-26 with only the contract (Phase 2) in the branch. Others build the API (Phase 3) and the command line (Phase 5) at the same time.
+
+- Write everything against the SDK client `projects.live` and the types of `sdk/src/types/live-records.ts`, with a fake client in the tests. The type of an agent is `LiveAgentRecord`: read `LiveAgent` below as that name.
+- The comparison that gives the order goes in a new file, `sdk/src/live-order.ts`, exported from `sdk/src/contracts.ts` and `index.ts`. The orchestrator makes the API use it afterwards.
+- Change nothing in `apps/api`, `cli`, `mcp` or `src/features/home`.
+- Do not run the typecheck of the web app: the orchestrator runs it on powerhouse. Run the SDK typecheck with `NODE_OPTIONS=--max-old-space-size=3584`.
 
 ## Scope
 
@@ -13,16 +22,12 @@ Read `../guidance/02-worker-setup.md` first: where to work, what you may run and
 | `src/app/api/live/orchestrators/route.ts`, `orchestrators/[orchestratorId]/agents/route.ts`, `agents/[agentId]/route.ts`, `agents/[agentId]/todos/route.ts`, `changes/route.ts` | New routes for the browser |
 | `src/app/api/_lib/error-status.ts` | `live/not-found` 404, `live/cursor-expired` 410 |
 | `src/features/agents/live/apply-live-changes.ts`, `use-live-records.ts` | New: the client data |
-| `src/features/home/home-dashboard.tsx` | The refresh |
-| `src/app/(app)/_components/home-data.tsx` | The session read starts with the others |
 | The tests beside these files | |
 
-Phase 4 must be in your branch. Read `../research/02-what-home-and-the-live-view-load.md` first. For any change to Next.js behaviour, read the matching guide in `node_modules/next/dist/docs/`.
+Read `../research/02-what-home-and-the-live-view-load.md` first. For any change to Next.js behaviour, read the matching guide in `node_modules/next/dist/docs/`.
 
 ## Current behaviour
 
-- `fetchSnapshot` in `src/features/home/home-dashboard.tsx:358` calls `router.refresh()` at line 370 after each good answer: at once when the page opens, every 60 seconds, and at each return to the tab. Each call repeats every read of Home, with one of about 4 seconds.
-- `src/app/(app)/_components/home-data.tsx:86` starts the session list only after the five other reads have ended.
 - `useLiveSnapshot` (`src/features/agents/polling/use-live-snapshot.ts`) already handles a hidden tab, an idle one, retries, sign-in and time limits. Its `fetchSnapshot` returns the whole data.
 - `src/app/api/agent-sessions/route.ts` is the pattern for a route: access, strict query, SDK call, `private, no-store`.
 
@@ -76,16 +81,6 @@ Poll every 15 seconds while an agent runs or is queued, else every 60. Level 2 s
 
 No page uses the hook in this phase. It is for the redesign, so keep it to what this Brief names.
 
-### 4. Home
-
-- Remove `router.refresh()` from `fetchSnapshot`, with its dependency.
-- Reload Home when the tab becomes visible again, or the window gets the focus, and its data is older than 5 minutes. The age counts from the last time the server sent the page's data: a new `initialNow`, or the mount when that is null. The two events arrive together, so start at most one reload for them. While a reload runs, start no second one; if it brings no new data, wait 5 minutes before the next.
-- Put this in a small hook, `src/features/home/use-home-reload.ts`, so that it can be tested with a fake clock.
-- The card keeps its own refresh of 60 seconds and its request `/api/agent-sessions?state=live&limit=5`.
-- In `home-data.tsx`, the session list joins the `Promise.all`. The rule for who gets it stays.
-
-After this the headline figures no longer change every minute on an open page. Issue PROJ-1381 accepts that.
-
 ## Constraints
 
 - No visual change: no class, text, order or spacing.
@@ -101,13 +96,10 @@ Tests to write or change:
 
 - `apply-live-changes.test.ts`: the table, and the order after a queued agent starts.
 - `use-live-records.test.tsx`: the list first, then changes; a 410 reads the list in the same refresh; a full read after 10 minutes.
-- `use-home-reload.test.tsx`: a return after 4 minutes does nothing; after 6 minutes one reload for both events; no reload while the page stays open.
-- `home-dashboard.test.tsx:100`: this test expects the refresh that is the defect. Replace it: a good answer of the agent card does not call `refresh`. `// Regression: PROJ-1381, Home loaded itself again every minute`.
-- `home-data.test.tsx`: the session list starts before the other reads have ended.
 - One test for the routes: no access means no SDK call; an organization in the query is refused; two `state[]` values both arrive.
 
 Commands: `pnpm exec vitest run` with these files and `src/features/agents`, then `pnpm exec tsc --noEmit` and `pnpm --filter @876/projects typecheck`.
 
 ## Deliverables
 
-The code, the tests, and `plans/live-view-data/reports/06-browser-data-and-home-refresh.md`. If you can run the app, count the requests of an open Home in 3 minutes before and after.
+The code, the tests, and `plans/live-view-data/reports/06-browser-data-and-home-refresh.md`.

@@ -108,6 +108,8 @@ export function createHomeReads({
   })
   const scopes = once(() => loadScopeOptions(orgId, userId))
   return {
+    /** When the server began this page's reads. A refresh gives a new value. */
+    startedAt: Date.now(),
     orgId,
     userId,
     canViewDelivery,

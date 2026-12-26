@@ -109,10 +109,12 @@ function inferToolName(item: Record<string, unknown>): string | undefined {
   return undefined
 }
 
+/** `codex exec` items carry only `completed`, so the first open one is current. */
 function mapTodoItems(
   items: unknown[]
 ): { step: string; status: string }[] {
   const plan: { step: string; status: string }[] = []
+  let hasStatus = false
   for (const raw of items) {
     const entry = asRecord(raw)
     if (!entry) continue
@@ -126,8 +128,13 @@ function mapTodoItems(
       entry.completed === true
         ? 'completed'
         : (asString(entry.status) ?? 'pending')
+    if (asString(entry.status)) hasStatus = true
     plan.push({ step, status })
   }
+  const open = hasStatus
+    ? undefined
+    : plan.find((item) => item.status !== 'completed')
+  if (open) open.status = 'in_progress'
   return plan
 }
 

@@ -2,6 +2,7 @@ import {
   removeTriggerWords,
   type FeaturePolicy,
 } from '@876/projects/agent-features'
+import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 import type { Brief, ProjectsClient } from '@876/projects'
 import {
   SHARED_AGENT_LINES,
@@ -17,6 +18,19 @@ export type WorkerPreambleParams = {
   continuationNote?: string | null
   /** Include full Brief text inline when the worker route lacks 876 MCP tools. */
   includeBriefBody?: boolean
+}
+
+/**
+ * The todo line for a coding tool. Claude Code has no todo tool when launched,
+ * so it sends its list itself, and gets no line without the 876 tools.
+ */
+function todoLines(
+  harness: string | undefined,
+  includeBriefBody: boolean | undefined
+): string[] {
+  if (!harness || harnessCatalogKey(harness) !== 'claude-code')
+    return [SHARED_AGENT_LINES.todo]
+  return includeBriefBody ? [] : [SHARED_AGENT_LINES.todoWithSession]
 }
 
 /** The Brief an Execution works on, or the reason it could not be read. */
@@ -97,7 +111,7 @@ export function buildLaunchPreamble({
     ...opening,
     ...type.instructions,
     ...(type.extraInstructions ? [type.extraInstructions] : []),
-    SHARED_AGENT_LINES.todo,
+    ...todoLines(harness, includeBriefBody),
     ...(type.edits === 'all' && !orchestrator
       ? [SHARED_AGENT_LINES.check]
       : []),

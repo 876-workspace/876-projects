@@ -555,7 +555,8 @@ async function resolveAttachPrompt(
   api: DelegationApi,
   briefId: string | undefined,
   effectiveCwd: string,
-  includeBriefBody: boolean
+  includeBriefBody: boolean,
+  harness: string
 ): Promise<string | undefined> {
   if (!briefId) return args.prompt || undefined
   const briefRes = await api.projects?.delivery?.briefs
@@ -592,6 +593,7 @@ async function resolveAttachPrompt(
     cwd: effectiveCwd,
     continuationNote: args.prompt,
     includeBriefBody,
+    harness,
   })
   return args.report
     ? `${preamble}\nWrite your report to ${args.report}.`
@@ -870,7 +872,8 @@ async function runAttached(
     api,
     briefId,
     effectiveCwd,
-    mcpTools.status === 'missing' || mcpTools.status === 'broken'
+    mcpTools.status === 'missing' || mcpTools.status === 'broken',
+    target.harness
   )
   const recorded = launchModel(target.route).record
   const command = buildInteractiveHarnessCommand({

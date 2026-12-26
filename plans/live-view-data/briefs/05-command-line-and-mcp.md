@@ -6,6 +6,15 @@
 
 Read `../guidance/02-worker-setup.md` first: where to work, what you may run and what other workers hold.
 
+## Built beside the API phase
+
+This phase starts on 2026-12-26 with only the contract (Phase 2) in the branch. Another worker builds the API (Phase 3) at the same time.
+
+- Write everything against the SDK client `projects.live` and the types of `sdk/src/types/live-records.ts`, with a fake client in the tests.
+- Change nothing in `apps/api`. Do not delete `sdk/src/live-view.ts`, `liveAgentSchema`, `agentSessions.live` or the old route, although the table below names them: the API still uses them. The orchestrator removes them after Phase 4.
+- The type stays `LiveAgentRecord`. Read `LiveAgent` below as that name. Do not rename it.
+- Another worker builds the browser data (Phase 6) at the same time, in `src/` and one new SDK file, `sdk/src/live-order.ts`. Do not touch those.
+
 ## Scope
 
 | File | Change |

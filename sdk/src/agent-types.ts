@@ -159,6 +159,8 @@ const TYPE_ALIASES: Readonly<Record<string, AgentTypeKey>> = {
 /** The lines every type's prompt shares, written once. */
 export const SHARED_AGENT_LINES = {
   todo: "Keep your plan in your harness's native todo tool (TodoWrite, update_plan, update_steps, write_todos or todowrite) as you go; hooks sync it to 876.",
+  todoWithSession:
+    'Keep a todo list for this Brief in 876: at the start, call projects_session with action update and tasks, one item per step, with exactly one in_progress. Call it again with the whole list each time you finish a step. Nothing sends it for you.',
   check:
     'Before reporting implementation work in a pnpm workspace, run eight76 check --changed from your worktree as your main check, plus any checks required by the Brief. Report the exact commands and observed results.',
   report:
