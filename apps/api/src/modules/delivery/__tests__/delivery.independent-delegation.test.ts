@@ -55,7 +55,6 @@ vi.mock('../../issues/index.js', () => ({
 vi.mock('../../preferences/index.js', () => ({
   resolveForProject: vi.fn(async () => []),
 }))
-vi.mock('../delivery.usage.js', () => ({ budgetStatus: vi.fn() }))
 vi.mock('../../issue-claims/index.js', () => ({
   claimIssue,
   claimRefusal: () => null,

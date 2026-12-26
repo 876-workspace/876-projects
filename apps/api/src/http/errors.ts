@@ -724,11 +724,6 @@ export const PROJECTS_ERRORS = {
       'This delegation would exceed the project limit: {limit}. Wait for a worker to finish or ask for a higher limit.',
     httpStatus: 409 as HttpStatusCode,
   },
-  'projects/usage-budget-exceeded': {
-    message:
-      'The {scope} usage budget for {period} is used up ({spent} of {amount} {currency}, estimated). New delegations are blocked until the next period or until an admin raises the budget.',
-    httpStatus: 409 as HttpStatusCode,
-  },
   'projects/run-dependency-not-found': {
     message: 'The implementation dependency could not be found.',
     httpStatus: 404 as HttpStatusCode,

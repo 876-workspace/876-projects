@@ -75,18 +75,18 @@ export function completenessOf(input: {
 }
 
 /** The state of a group from the states of its executions. */
-export function groupCompleteness(states: Iterable<UsageState>): UsageState & {
-  incompleteExecutions: number
-} {
+export function groupCompleteness(
+  states: Iterable<UsageState & { executions: number }>
+): UsageState & { executions: number; incompleteExecutions: number } {
   const reasons = new Set<UsageIncompleteReason>()
   let incompleteExecutions = 0
   let captured = 0
-  let total = 0
+  let executions = 0
   for (const state of states) {
-    total += 1
-    if (state.completeness !== 'unavailable') captured += 1
+    executions += state.executions
+    if (state.completeness !== 'unavailable') captured += state.executions
     if (state.completeness === 'complete') continue
-    incompleteExecutions += 1
+    incompleteExecutions += state.executions
     for (const reason of state.incompleteReasons) reasons.add(reason)
   }
   return {
@@ -96,7 +96,8 @@ export function groupCompleteness(states: Iterable<UsageState>): UsageState & {
         : incompleteExecutions === 0
           ? 'complete'
           : 'partial',
-    incompleteReasons: [...reasons],
+    incompleteReasons: [...reasons].sort(),
+    executions,
     incompleteExecutions,
   }
 }

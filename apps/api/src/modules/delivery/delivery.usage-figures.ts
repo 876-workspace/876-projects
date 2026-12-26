@@ -1,77 +1,31 @@
 import type { TokenCounts, UsageFigures } from '@876/projects'
 import { addCounts, addTokenCounts, emptyTokenCounts } from '@876/projects'
 import { Prisma } from '../../db/generated/prisma/client.js'
-import { canSeeMoney, type UsageMoneyViewer } from './delivery.fleet-access.js'
 import {
   groupCompleteness,
   type UsageState,
 } from './delivery.usage-completeness.js'
-import {
-  addMoney,
-  type MoneyTotals,
-  type RequestMoney,
-  type UsageRecordRow,
-} from './delivery.usage-money.js'
+import { sumMoney, type MoneyTotals } from './delivery.usage-money.js'
 
-/** The owners of the accounts in a set of records. */
-export type AccountOwners = ReadonlyMap<string, { ownerUserId: string | null }>
-
-/** What is added up for one group of records. */
-export type WorkUsage = {
+/** Some usage that is already added up: a day of an execution, or more. */
+export type UsagePart = {
   tokens: TokenCounts
   webSearchRequests: number | null
-  requests: number
-  executionIds: Set<string>
-  money: RequestMoney[]
-  /** A record whose payment this viewer may not see is among them. */
-  restricted: boolean
+  money: MoneyTotals
 }
 
-export function emptyWork(): WorkUsage {
-  return {
-    tokens: emptyTokenCounts(),
-    webSearchRequests: null,
-    requests: 0,
-    executionIds: new Set(),
-    money: [],
-    restricted: false,
+export function sumParts(parts: readonly UsagePart[]): UsagePart {
+  const tokens = emptyTokenCounts()
+  let webSearchRequests: number | null = null
+  for (const part of parts) {
+    addTokenCounts(tokens, part.tokens)
+    webSearchRequests = addCounts(webSearchRequests, part.webSearchRequests)
   }
-}
-
-/**
- * Whether the payment of a record is hidden from the viewer. A charge without
- * an account has no owner to show it to, so only an administrator sees it.
- */
-export function hidesPayment(
-  viewer: UsageMoneyViewer,
-  record: Pick<UsageRecordRow, 'accountId' | 'funding'>,
-  owners: AccountOwners
-): boolean {
-  if (record.accountId === null)
-    return (
-      !viewer.all && record.funding !== 'unknown' && record.funding !== 'local'
-    )
-  return !canSeeMoney(
-    viewer,
-    owners.get(record.accountId) ?? { ownerUserId: null }
-  )
-}
-
-export function addWork(
-  work: WorkUsage,
-  record: UsageRecordRow,
-  money: RequestMoney,
-  hidden: boolean
-): void {
-  addTokenCounts(work.tokens, record)
-  work.webSearchRequests = addCounts(
-    work.webSearchRequests,
-    record.webSearchRequests
-  )
-  work.requests += 1
-  work.executionIds.add(record.executionId)
-  work.money.push(money)
-  if (hidden) work.restricted = true
+  return {
+    tokens,
+    webSearchRequests,
+    money: sumMoney(parts.map((part) => part.money)),
+  }
 }
 
 export function cacheHitRateOf(
@@ -89,31 +43,25 @@ const amount = (value: Prisma.Decimal | null) => value?.toFixed() ?? null
  * hidden is hidden whole, because the visible part would reveal the rest.
  */
 export function figuresOf(
-  work: Omit<WorkUsage, 'money'>,
-  money: MoneyTotals,
-  states: readonly UsageState[]
+  { tokens, webSearchRequests, money }: UsagePart,
+  states: Iterable<UsageState & { executions: number }>,
+  restricted: boolean
 ): UsageFigures {
   return {
-    ...work.tokens,
-    webSearchRequests: work.webSearchRequests,
-    requests: work.requests,
-    executions: work.executionIds.size,
+    ...tokens,
+    webSearchRequests,
+    requests: money.requests,
     ...groupCompleteness(states),
     apiValue: amount(money.apiValue),
     currency: money.currency,
     unpricedRequests: money.unpricedRequests,
     missingRates: money.missingRates,
-    cash: work.restricted ? null : amount(money.cash),
-    cashCurrency: work.restricted ? null : money.cashCurrency,
-    cashState: work.restricted ? 'unknown' : money.cashState,
+    cash: restricted ? null : amount(money.cash),
+    cashCurrency: restricted ? null : money.cashCurrency,
+    cashState: restricted ? 'unknown' : money.cashState,
     unknownFundingRequests: money.unknownFundingRequests,
-    restricted: work.restricted,
-    cacheHitRate: cacheHitRateOf(
-      work.tokens.inputTokens,
-      work.tokens.cachedInputTokens
-    ),
+    restricted,
+    cacheHitRate: cacheHitRateOf(tokens.inputTokens, tokens.cachedInputTokens),
     cacheSavings: amount(money.cacheSavings),
   }
 }
-
-export { addMoney }

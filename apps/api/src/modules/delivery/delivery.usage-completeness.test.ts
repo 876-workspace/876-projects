@@ -84,24 +84,31 @@ describe('completenessOf', () => {
 
 describe('groupCompleteness', () => {
   it('is complete only when every execution is', () => {
-    const complete: UsageState = {
-      completeness: 'complete',
+    const complete = {
+      completeness: 'complete' as const,
       incompleteReasons: [],
+      executions: 2,
     }
-    expect(groupCompleteness([complete, complete])).toMatchObject({
+    expect(groupCompleteness([complete])).toMatchObject({
       completeness: 'complete',
+      executions: 2,
       incompleteExecutions: 0,
     })
     expect(
       groupCompleteness([
         complete,
-        { completeness: 'partial', incompleteReasons: ['running'] },
-        { completeness: 'unavailable', incompleteReasons: [] },
+        {
+          completeness: 'partial',
+          incompleteReasons: ['running'],
+          executions: 3,
+        },
+        { completeness: 'unavailable', incompleteReasons: [], executions: 1 },
       ])
     ).toEqual({
       completeness: 'partial',
       incompleteReasons: ['running'],
-      incompleteExecutions: 2,
+      executions: 6,
+      incompleteExecutions: 4,
     })
   })
 })

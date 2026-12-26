@@ -1,3 +1,4 @@
+import type { UsageBudget } from '@876/projects/preferences'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
@@ -767,52 +768,62 @@ export async function produceRouteHealthNotices(params: {
 /**
  * Notifies every open orchestrator Execution of the budget's project (or of the
  * tenant for an organization budget). The recipient is part of the dedupe key,
- * so each orchestrator receives each threshold once per month.
+ * so each orchestrator gets each percentage and measure once per month.
  */
 export async function produceBudgetWarningNotice(params: {
   tenantId: string
-  scopeKey: string
+  /** Null for a budget of the whole organization. */
+  projectId: string | null
+  /** The name of the project, or `organization`. */
   scope: string
   month: string
   percent: number
-  period: string
-  amount: number
-  currency: string
-  projectId?: string
+  budget: UsageBudget
+  /** Requests that a budget for paid usage leaves out. */
+  unknownFundingRequests: number
   timestamp?: bigint
 }): Promise<repository.ExecutionNoticeRow[]> {
+  const { tenantId, projectId, scope, month, percent, budget } = params
+  const { period, amount, currency, measure } = budget
   const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
   const recipients = await repository.findOpenParentExecutionIds({
-    tenantId: params.tenantId,
+    tenantId,
     sinceCreatedAt: createdAt - 86400n,
     limit: 50,
-    ...(params.projectId ? { projectId: params.projectId } : {}),
+    ...(projectId ? { projectId } : {}),
   })
 
-  const summary =
-    `Estimated usage for ${params.scope} reached ${params.percent}% of the ${params.period} budget (${params.amount} ${params.currency}).`.slice(
-      0,
-      300
-    )
+  const name = measure === 'cash' ? 'Paid usage' : 'API-price value'
+  const unknown = params.unknownFundingRequests
+  const summary = [
+    `${name} reached ${percent}% of ${amount} ${currency} this month${projectId ? ` in ${scope}` : ''}.`,
+    ...(unknown > 0
+      ? [
+          `${unknown} ${unknown === 1 ? 'request with unknown payment is' : 'requests with unknown payment are'} not included.`,
+        ]
+      : []),
+  ].join(' ')
+  const scopeKey = projectId ?? 'org'
   const created: repository.ExecutionNoticeRow[] = []
   for (const recipientId of recipients) {
     const notice = await repository.createExecutionNotice({
       id: generateId('executionNotice'),
-      tenantId: params.tenantId,
+      tenantId,
       recipientExecutionId: recipientId,
       subjectExecutionId: null,
       kind: 'usage.budget-warning',
-      summary,
+      summary: summary.slice(0, 300),
       payload: {
-        scope: params.scope,
-        scopeKey: params.scopeKey,
-        month: params.month,
-        percent: params.percent,
-        period: params.period,
-        amount: params.amount,
-        currency: params.currency,
+        scope,
+        scopeKey,
+        month,
+        percent,
+        period,
+        amount,
+        currency,
+        measure,
       },
-      dedupeKey: `budget:${params.scopeKey}:${params.month}:${params.percent}:${recipientId}`,
+      dedupeKey: `budget:${scopeKey}:${month}:${percent}:${measure}:${recipientId}`,
       createdAt,
     })
     if (notice) created.push(notice)

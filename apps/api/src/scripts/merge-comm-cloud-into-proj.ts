@@ -108,6 +108,7 @@ const SIMPLE_PROJECT_ID_TABLES = [
   'projects_software_statements',
   'projects_task_lists',
   'projects_time_entries',
+  'projects_usage_daily_totals',
   'projects_usage_observations',
   'projects_walkthroughs',
   'reconciliation_obligations',

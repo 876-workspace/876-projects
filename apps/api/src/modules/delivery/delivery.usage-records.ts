@@ -22,8 +22,8 @@ import {
   executionServiceTier,
   type UsageRecordRow,
 } from './delivery.usage-money.js'
+import { checkBudgets } from './delivery.usage-budget.js'
 import {
-  checkBudgets,
   readExecutionRollup,
   recomputeExecutionUsage,
   type UsageReadUpdate,
@@ -541,7 +541,7 @@ async function readingRows(input: {
 }
 
 /** Locks the executions in one order; every writer of their usage does the same. */
-async function lockExecutions(tx: Tx, tenantId: string, ids: string[]) {
+export async function lockExecutions(tx: Tx, tenantId: string, ids: string[]) {
   await tx.$queryRaw`
     SELECT id FROM projects_executions
     WHERE tenant_id = ${tenantId} AND id = ANY(${ids}::text[])
@@ -845,8 +845,7 @@ export async function recordUsage(
     }
 
   if (stored.changedExecutionIds.size > 0)
-    for (const projectId of stored.changedProjectIds)
-      await checkBudgets(organizationId, tenantId, projectId)
+    await checkBudgets(organizationId, tenantId, stored.changedProjectIds)
   const rollup = await readExecutionRollup(tenantId, executionId)
   const { inserted, updated, unchanged, conflicts, removed } = stored
   return {
@@ -857,11 +856,12 @@ export async function recordUsage(
 
 /**
  * Finds the account and payment of records that were stored without them.
- * Returns how many it changed; the caller adds the execution up again.
+ * Returns how many it changes; the caller adds the execution up again.
  */
 export async function assignMissingFunding(
   tenantId: string,
-  executionId: string
+  executionId: string,
+  apply: boolean
 ): Promise<number> {
   const rows = await prisma.usageObservation.findMany({
     where: { tenantId, executionId, accountId: null, funding: 'unknown' },
@@ -882,11 +882,12 @@ export async function assignMissingFunding(
   let changed = 0
   for (const [funding, ids] of byFunding) {
     if (funding === 'unknown' && !launch.account) continue
-    const { count } = await prisma.usageObservation.updateMany({
+    changed += ids.length
+    if (!apply) continue
+    await prisma.usageObservation.updateMany({
       where: { tenantId, id: { in: ids }, accountId: null, funding: 'unknown' },
       data: { funding, accountId: launch.account?.id ?? null },
     })
-    changed += count
   }
   return changed
 }

@@ -41,7 +41,6 @@ import {
 import { OpenChildLimitReachedError } from './delivery.delegation-errors.js'
 import type { RunRow } from './delivery.serializers.js'
 import * as repository from './delivery.repository.js'
-import { budgetStatus } from './delivery.usage.js'
 import { resolveBriefIssueId } from './delivery.brief-issue.js'
 import { checkDelegation } from './delivery.execution-policy-service.js'
 import { advanceForDeliverySafely, resolveIssue } from '../issues/index.js'
@@ -739,34 +738,6 @@ export async function createDelegation(
         params: { limit: `${rules.maxConcurrentWorkers} workers at once` },
       }),
     }
-  }
-
-  try {
-    const status = await budgetStatus(
-      organizationId,
-      tenantId,
-      targetRun.projectId
-    )
-    if (
-      status &&
-      status.budget.mode === 'block-delegation' &&
-      status.spent.gte(status.budget.amount)
-    ) {
-      return {
-        data: null,
-        error: getError('projects/usage-budget-exceeded', {
-          params: {
-            scope: status.scope,
-            period: status.month,
-            spent: status.spent.toFixed(2),
-            amount: String(status.budget.amount),
-            currency: status.budget.currency,
-          },
-        }),
-      }
-    }
-  } catch {
-    // Fail open: a budget lookup failure never blocks a delegation.
   }
 
   // Stored as its catalog key (D06), whatever name the launcher used.

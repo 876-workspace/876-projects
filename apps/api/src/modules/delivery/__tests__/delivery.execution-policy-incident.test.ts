@@ -25,7 +25,6 @@ const mocks = vi.hoisted(() => ({
   },
   issues: { resolveIssue: vi.fn(), retrieve: vi.fn() },
   preferences: { resolveForProject: vi.fn() },
-  usage: { budgetStatus: vi.fn() },
   policyRepository: { retrieveExecutionRules: vi.fn() },
   events: { emitDeliveryEvent: vi.fn() },
 }))
@@ -36,7 +35,6 @@ vi.mock('../delivery.execution-service.js', () => mocks.executionService)
 vi.mock('../../ai-catalog/index.js', () => mocks.aiCatalog)
 vi.mock('../../issues/index.js', () => mocks.issues)
 vi.mock('../../preferences/index.js', () => mocks.preferences)
-vi.mock('../delivery.usage.js', () => mocks.usage)
 vi.mock('../delivery.policy-repository.js', () => mocks.policyRepository)
 vi.mock('../delivery.event-write.js', () => mocks.events)
 
@@ -92,7 +90,6 @@ beforeEach(() => {
   mocks.executionService.resolveDelegationDepth.mockResolvedValue({ depth: 1 })
   mocks.repository.countOpenChildren.mockResolvedValue(0)
   mocks.preferences.resolveForProject.mockResolvedValue([])
-  mocks.usage.budgetStatus.mockResolvedValue(null)
   mocks.policyRepository.retrieveExecutionRules.mockResolvedValue(rules)
   mocks.issues.retrieve.mockResolvedValue({
     data: { labels: [], type: null },

@@ -227,8 +227,10 @@ export function moneyOf(record: PricedRecord, books: PriceBooks): RequestMoney {
   }
 }
 
-/** The money of a group of records. */
+/** The money of a group of records, or a part of such a group. */
 export type MoneyTotals = {
+  requests: number
+  /** Null when no request has a price, or when their currencies differ. */
   apiValue: Decimal | null
   /** The currency of `apiValue` and `cacheSavings`. */
   currency: string | null
@@ -236,6 +238,8 @@ export type MoneyTotals = {
   cash: Decimal | null
   cashCurrency: string | null
   cashState: UsageCashState
+  /** The part of `cash` that was charged; the rest is estimated. */
+  billedCash: Decimal | null
   unpricedRequests: number
   unknownFundingRequests: number
   missingRates: UsageMissingRate[]
@@ -245,55 +249,84 @@ function only(currencies: ReadonlySet<string>): string | null {
   return currencies.size === 1 ? [...currencies][0]! : null
 }
 
-/** Amounts in different currencies are not added: the sum is then null. */
-export function addMoney(parts: Iterable<RequestMoney>): MoneyTotals {
+/**
+ * The one way to add money up, from requests, days or groups. Amounts in
+ * different currencies are not added: the sum is then null.
+ */
+export function sumMoney(parts: Iterable<MoneyTotals>): MoneyTotals {
+  let requests = 0
   let apiValue = ZERO
   let cacheSavings = ZERO
   let cash = ZERO
+  let billedCash = ZERO
   let unpricedRequests = 0
   let unknownFundingRequests = 0
+  let canAddValue = true
+  let canAddCash = true
   const currencies = new Set<string>()
   const cashCurrencies = new Set<string>()
-  const states = new Set<'none' | 'billed' | 'estimated'>()
+  const paid = new Set<'billed' | 'estimated'>()
+  let cashKnown = false
   const missingRates = new Set<UsageMissingRate>()
   for (const part of parts) {
-    if (part.apiValue === null) unpricedRequests += 1
-    else {
+    requests += part.requests
+    unpricedRequests += part.unpricedRequests
+    unknownFundingRequests += part.unknownFundingRequests
+    for (const rate of part.missingRates) missingRates.add(rate)
+    if (part.apiValue !== null) {
       apiValue = apiValue.add(part.apiValue)
       cacheSavings = cacheSavings.add(part.cacheSavings ?? ZERO)
       currencies.add(part.currency!)
+    } else if (part.requests > part.unpricedRequests) canAddValue = false
+    if (part.cashState === 'unknown') continue
+    cashKnown = true
+    if (part.cashState === 'none') continue
+    if (part.cashState !== 'estimated') paid.add('billed')
+    if (part.cashState !== 'billed') paid.add('estimated')
+    if (part.cash === null) canAddCash = false
+    else {
+      cash = cash.add(part.cash)
+      billedCash = billedCash.add(part.billedCash ?? ZERO)
+      cashCurrencies.add(part.cashCurrency!)
     }
-    for (const rate of part.missingRates) missingRates.add(rate)
-    if (part.cash.state === 'unknown') {
-      unknownFundingRequests += 1
-      continue
-    }
-    states.add(part.cash.state)
-    if (part.cash.state === 'none') continue
-    cash = cash.add(part.cash.amount)
-    cashCurrencies.add(part.cash.currency)
   }
-  const currency = only(currencies)
-  const paid = [...states].filter((state) => state !== 'none')
-  const cashState: UsageCashState =
-    states.size === 0
-      ? 'unknown'
-      : paid.length === 0
-        ? 'none'
-        : paid.length > 1 || cashCurrencies.size > 1
-          ? 'mixed'
-          : paid[0]!
+  const currency = canAddValue ? only(currencies) : null
+  canAddCash &&= cashKnown && cashCurrencies.size <= 1
   return {
+    requests,
     apiValue: currency === null ? null : apiValue,
     currency,
     cacheSavings: currency === null ? null : cacheSavings,
-    cash: states.size === 0 || cashCurrencies.size > 1 ? null : cash,
-    cashCurrency: only(cashCurrencies),
-    cashState,
+    cash: canAddCash ? cash : null,
+    cashCurrency: canAddCash ? only(cashCurrencies) : null,
+    cashState: !cashKnown
+      ? 'unknown'
+      : paid.size === 0
+        ? 'none'
+        : paid.size > 1 || !canAddCash
+          ? 'mixed'
+          : [...paid][0]!,
+    billedCash: canAddCash ? billedCash : null,
     unpricedRequests,
     unknownFundingRequests,
     missingRates: [...missingRates].sort(),
   }
+}
+
+/** The money of single requests, added up. */
+export function addMoney(requests: Iterable<RequestMoney>): MoneyTotals {
+  return sumMoney(
+    Array.from(requests, ({ cash, ...request }) => ({
+      ...request,
+      requests: 1,
+      unpricedRequests: request.apiValue === null ? 1 : 0,
+      unknownFundingRequests: cash.state === 'unknown' ? 1 : 0,
+      cashState: cash.state,
+      cash: 'amount' in cash ? cash.amount : null,
+      cashCurrency: 'currency' in cash ? cash.currency : null,
+      billedCash: cash.state === 'billed' ? cash.amount : null,
+    }))
+  )
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
