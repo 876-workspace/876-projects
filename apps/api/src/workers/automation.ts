@@ -5,6 +5,10 @@ import * as calendar from '../modules/calendar/index.js'
 import * as issues from '../modules/issues/index.js'
 import * as labels from '../modules/labels/index.js'
 import {
+  isRuleAuthorRefusal,
+  ruleAuthorRefusal,
+} from '../modules/automation/rule-author.js'
+import {
   computeRetryDelaySeconds,
   MAX_EVENT_ATTEMPTS,
   recordEventAttempt,
@@ -326,13 +330,21 @@ async function executeCreateEvent(
     startsAt: number
     endsAt?: number | null
   },
+  rule: AutomationRuleRow,
   subject: SubjectSnapshot,
   ctx: AutomationActionContext
 ): Promise<ActionResult> {
   if (!subject.projectId)
     return { ok: false, errorCode: 'automation/project-missing' }
-  // A rule records no author, so there is no person to create the event as.
-  // The calendar refuses it and the run records why.
+  // The event is the author's: on their primary calendar, created by them.
+  const authorId = rule.savedByUserId ?? null
+  const refusal = await ruleAuthorRefusal({
+    organizationId: ctx.organizationId,
+    tenantId: ctx.tenantId,
+    projectId: subject.projectId,
+    userId: authorId,
+  })
+  if (refusal) return { ok: false, errorCode: refusal }
   const created = await calendar.createEvent(
     ctx.organizationId,
     {
@@ -346,7 +358,7 @@ async function executeCreateEvent(
       startsAt: action.startsAt,
       endsAt: action.endsAt ?? null,
     },
-    null
+    authorId
   )
   return created.error
     ? { ok: false, errorCode: created.error.code }
@@ -443,7 +455,7 @@ export async function executeAutomationAction(
     case 'create-reminder':
       return executeCreateReminder(action, subject, ctx)
     case 'create-event':
-      return executeCreateEvent(action, subject, ctx)
+      return executeCreateEvent(action, rule, subject, ctx)
     case 'notify': {
       await createNotificationRecord(ctx.tenantId, {
         userId: action.userId,
@@ -671,7 +683,12 @@ export async function processAutomationEvent(
     )
       continue
     const existing = await findRun(rule.id, event.id)
-    if (existing?.status === 'succeeded') {
+    // A refused author changes only when someone saves the rule, and the rule's
+    // other actions already ran, so a retry of the event must not repeat them.
+    if (
+      existing?.status === 'succeeded' ||
+      (existing?.status === 'failed' && isRuleAuthorRefusal(existing.errorCode))
+    ) {
       counts.skipped += 1
       continue
     }
@@ -717,6 +734,7 @@ export async function processAutomationEvent(
       } : {}),
     }
     let failure: string | null = null
+    let refusal: string | null = null
     let responseCode: number | null = null
     try {
       for (const [index, action] of ruleActions(rule).entries()) {
@@ -732,6 +750,11 @@ export async function processAutomationEvent(
           schedule ? { ...ctx, dedupeKey: `${event.id}:${rule.id}:${index}` } : ctx
         )
         if (!actionResult.ok) {
+          // The rule's other actions need no author, so they still run.
+          if (isRuleAuthorRefusal(actionResult.errorCode)) {
+            refusal = actionResult.errorCode
+            continue
+          }
           failure = actionResult.errorCode
           break
         }
@@ -741,14 +764,15 @@ export async function processAutomationEvent(
     } catch {
       failure = 'automation/action-failed'
     }
-    if (failure) {
-      eventFailed = true
+    if (failure || refusal) {
+      // Retrying cures a failure, never a refusal.
+      if (failure) eventFailed = true
       await writeRun({
         tenantId: event.tenantId,
         ruleId: rule.id,
         eventId: event.id,
         status: 'failed',
-        errorCode: failure,
+        errorCode: failure ?? refusal,
         attempt,
         startedAtMs,
       })

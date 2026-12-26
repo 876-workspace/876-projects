@@ -32,6 +32,7 @@ export type AutomationRuleRow = {
   priority?: number
   teamId?: string | null
   developmentConditions?: unknown
+  savedByUserId?: string | null
   createdAt: Timestamp
   updatedAt: Timestamp
 }

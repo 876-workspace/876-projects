@@ -440,7 +440,8 @@ export const SUGGESTED_RULES = [
 ] as const
 
 export async function applySuggestedRules(
-  organizationId: string
+  organizationId: string,
+  savedByUserId: string | null
 ): Promise<ServiceResult<{ created: number; existing: number }>> {
   const tid = await tenantId(organizationId)
   if (!tid) return { data: null, error: getError('projects/tenant-not-found') }
@@ -457,14 +458,18 @@ export async function applySuggestedRules(
   let created = 0
   for (const rule of SUGGESTED_RULES) {
     if (have.has(rule.name)) continue
-    const result = await automation.createRule(organizationId, {
-      name: rule.name,
-      trigger: rule.trigger,
-      mode: 'shadow',
-      enabled: true,
-      priority: -100,
-      actions: [{ type: 'set-field', fieldKey: 'status', value: rule.status }],
-    } as Parameters<typeof automation.createRule>[1])
+    const result = await automation.createRule(
+      organizationId,
+      {
+        name: rule.name,
+        trigger: rule.trigger,
+        mode: 'shadow',
+        enabled: true,
+        priority: -100,
+        actions: [{ type: 'set-field', fieldKey: 'status', value: rule.status }],
+      } as Parameters<typeof automation.createRule>[1],
+      savedByUserId
+    )
     if (result.error) return { data: null, error: result.error }
     created++
   }

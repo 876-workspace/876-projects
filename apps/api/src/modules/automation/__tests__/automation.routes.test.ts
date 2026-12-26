@@ -36,6 +36,9 @@ vi.mock('../../tenants/index.js', () => ({
   })),
 }))
 
+const { providers, setProvidersForTest } = await import(
+  '../../../providers/index.js'
+)
 const { createWorkflowsRouter } =
   await import('../../workflows/workflows.routes.js')
 const { createAutomationRouter } = await import('../automation.routes.js')
@@ -142,6 +145,84 @@ describe('blueprint routes', () => {
     )
 
     expect(status).toBe(401)
+  })
+})
+
+describe('who saved a rule', () => {
+  const rule = {
+    name: 'Schedule a review',
+    trigger: 'work-item.created',
+    actions: [{ type: 'create-event', title: 'Review', startsAt: 2000 }],
+  }
+
+  beforeEach(() => {
+    setProvidersForTest({
+      identity: {
+        ...providers.identity,
+        verifySessionToken: async () => ({
+          userId: 'usr_signed_in',
+          organizationId: 'org_1',
+          realm: 'projects',
+        }),
+        resolveSessionAccess: async () => ({
+          status: 'ok',
+          access: {
+            userId: 'usr_signed_in',
+            organizationId: 'org_1',
+            appId: 'app_projects',
+            // An admin, so no project access needs the database.
+            organizationRole: 'admin',
+            memberType: 'member',
+            permissions: ['projects.edit'],
+            modules: ['automation'],
+          },
+        }),
+      },
+    })
+    automationService.updateRule.mockResolvedValue({
+      data: { object: 'projects.automation-rule', id: 'arl_1' },
+      error: null,
+    })
+  })
+
+  it('is the signed-in person, whoever a header names', async () => {
+    const headers = {
+      'x-actor-session-token': 'signed-in',
+      'x-actor-user-id': 'usr_forged',
+    }
+
+    await requestJson('POST', `${ORG}/automation-rules`, rule, headers)
+    await requestJson(
+      'PATCH',
+      `${ORG}/automation-rules/arl_1`,
+      { name: 'Renamed' },
+      headers
+    )
+
+    expect(automationService.createRule.mock.calls[0]?.[2]).toBe(
+      'usr_signed_in'
+    )
+    expect(automationService.updateRule.mock.calls[0]?.[3]).toBe(
+      'usr_signed_in'
+    )
+  })
+
+  it('is nobody without a session, whoever a header names', async () => {
+    await requestJson('POST', `${ORG}/automation-rules`, rule, {
+      'x-actor-user-id': 'usr_forged',
+    })
+
+    expect(automationService.createRule.mock.calls[0]?.[2]).toBeNull()
+  })
+
+  it('cannot be named by the body', async () => {
+    const { status } = await requestJson('POST', `${ORG}/automation-rules`, {
+      ...rule,
+      savedByUserId: 'usr_forged',
+    })
+
+    expect(status).toBe(400)
+    expect(automationService.createRule).not.toHaveBeenCalled()
   })
 })
 
