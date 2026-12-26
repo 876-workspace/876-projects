@@ -249,7 +249,7 @@ export type UsageSession = {
   createdAt: number
 }
 
-const words = (value: string) =>
+export const words = (value: string) =>
   value.replaceAll('-', ' ').replace(/^\w/, (letter) => letter.toUpperCase())
 
 const executionHref = (id: string) =>

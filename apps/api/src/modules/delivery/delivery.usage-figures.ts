@@ -36,6 +36,13 @@ export function cacheHitRateOf(
   return new Prisma.Decimal(cachedInputTokens).div(inputTokens).toNumber()
 }
 
+/** Amounts in one of several currencies. */
+export type CurrencyAmounts = {
+  currency: string
+  apiValue: Prisma.Decimal | null
+  cash: Prisma.Decimal | null
+}
+
 const amount = (value: Prisma.Decimal | null) => value?.toFixed() ?? null
 
 /**
@@ -45,8 +52,17 @@ const amount = (value: Prisma.Decimal | null) => value?.toFixed() ?? null
 export function figuresOf(
   { tokens, webSearchRequests, money }: UsagePart,
   states: Iterable<UsageState & { executions: number }>,
-  restricted: boolean
+  restricted: boolean,
+  currencies?: readonly CurrencyAmounts[]
 ): UsageFigures {
+  const shown = currencies
+    ?.map(({ currency, apiValue, cash }) => ({
+      currency,
+      apiValue: amount(apiValue),
+      cash: restricted ? null : amount(cash),
+    }))
+    // The currency of a hidden payment is hidden too.
+    .filter(({ apiValue, cash }) => apiValue !== null || cash !== null)
   return {
     ...tokens,
     webSearchRequests,
@@ -63,5 +79,6 @@ export function figuresOf(
     restricted,
     cacheHitRate: cacheHitRateOf(tokens.inputTokens, tokens.cachedInputTokens),
     cacheSavings: amount(money.cacheSavings),
+    ...(shown && shown.length > 1 ? { currencies: shown } : {}),
   }
 }

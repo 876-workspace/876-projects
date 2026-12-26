@@ -19,7 +19,7 @@
 | 8 | `feature/ai-usage-accounting-08-daily-totals` | 6 | | In review |
 | 9 | `feature/ai-usage-accounting-09-groupings` | 8 | | In review |
 | 10 | `feature/ai-usage-accounting-10-panels` | 9 | | In review |
-| 11 | `feature/ai-usage-accounting-11-history` | 10 | | After Phase 10 |
+| 11 | `feature/ai-usage-accounting-11-history` | 10 | | In review |
 | 12 | None | Release | | After the release |
 
 Every pull request goes into `feature/ai-usage-accounting`. Each branch starts from the one before it when that one is not merged yet.

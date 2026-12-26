@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import {
   totalTokens,
   type UsageFigures,
@@ -12,8 +13,6 @@ import {
   buildCountRankedMetric,
   buildMoneyRankedMetric,
   buildTrendMetric,
-  computeDelta,
-  formatCompactTokens,
   parseCalendarDateSeconds,
   previousPeriodOf,
   toUsageSummaryRange,
@@ -21,9 +20,16 @@ import {
 import {
   API_PRICE_LABEL,
   formatApiValue,
+  formatCompactNumber,
   paidAmount,
   unpricedNote,
 } from '@/features/usage/usage-amounts'
+import {
+  addDays,
+  daysOf,
+  historyHref,
+} from '@/features/usage/history/usage-history-query'
+import { usageChange } from '@/features/usage/usage-change'
 import { DashboardKpiStrip, type DashboardKpiItem } from './dashboard-kpi-strip'
 import {
   TabbedRankedListTile,
@@ -76,11 +82,16 @@ const AI_USAGE_DASHBOARD = resolveDashboard(
   { permissions: [], modules: [] }
 )
 
-/** Whole cents, for charts that draw minor units. */
-function cents(figures: Pick<UsageFigures, 'apiValue'>): number | null {
-  return figures.apiValue === null
-    ? null
-    : Math.round(Number(figures.apiValue) * 100)
+/** Whole cents, for charts that draw minor units. Rounded from the exact text. */
+function cents({ apiValue }: Pick<UsageFigures, 'apiValue'>): bigint | null {
+  if (apiValue === null) return null
+  const [whole = '0', fraction = ''] = apiValue.split('.')
+  const thousandths = BigInt(whole + fraction.slice(0, 3).padEnd(3, '0'))
+  return (thousandths + 5n) / 10n
+}
+const plotCents = (figures: UsageFigures) => {
+  const minor = cents(figures)
+  return minor === null ? null : Number(minor)
 }
 
 /** Groups with a value in the currency of the whole range. */
@@ -93,7 +104,7 @@ function valueRows(
     const minor = cents(group)
     return minor === null || currency === null || group.currency !== currency
       ? []
-      : [{ key: group.key, label: labelOf(group.key), minor: BigInt(minor) }]
+      : [{ key: group.key, label: labelOf(group.key), minor }]
   })
 }
 
@@ -113,9 +124,12 @@ function tokenRows(
 export async function AiDeliveryCostDashboardData({
   orgId,
   period,
+  historyIsOffered,
 }: {
   orgId: string
   period: AiDeliveryReportQuery
+  /** Whether this person may open the usage history. */
+  historyIsOffered: boolean
 }) {
   const range = toUsageSummaryRange(period)
   const prevPeriod = previousPeriodOf(period)
@@ -192,15 +206,23 @@ export async function AiDeliveryCostDashboardData({
     prevDayGroups.length > 0 ? (prevDayResult?.data?.total ?? null) : null
 
   const sortedDays = [...dayGroups].sort((a, b) => a.key.localeCompare(b.key))
-  const sortedPrevDays = [...prevDayGroups].sort((a, b) =>
-    a.key.localeCompare(b.key)
-  )
+  const prevDays = new Map(prevDayGroups.map((group) => [group.key, group]))
+  /** The day at the same place in the previous range. Days without usage have none. */
+  const prevDayOf = (day: string) =>
+    prevRange
+      ? prevDays.get(
+          addDays(
+            prevRange.since,
+            daysOf({ since: range.since, until: day }).length - 1
+          )
+        )
+      : undefined
 
-  const tokenBuckets = sortedDays.flatMap((group, index) => {
+  const tokenBuckets = sortedDays.flatMap((group) => {
     const start = parseCalendarDateSeconds(group.key)
     const value = totalTokens(group)
     if (start === null || value === null) return []
-    const prevGroup = sortedPrevDays[index]
+    const prevGroup = prevDayOf(group.key)
     return [
       {
         start,
@@ -220,18 +242,18 @@ export async function AiDeliveryCostDashboardData({
   })
 
   const currency = total?.currency ?? null
-  const valueBuckets = sortedDays.flatMap((group, index) => {
+  const valueBuckets = sortedDays.flatMap((group) => {
     const start = parseCalendarDateSeconds(group.key)
-    const value = cents(group)
+    const value = plotCents(group)
     // A day without a price is not a day that cost nothing.
     if (start === null || value === null) return []
-    const prevGroup = sortedPrevDays[index]
+    const prevGroup = prevDayOf(group.key)
     return [
       {
         start,
         end: start + 86_400,
         value,
-        previous: prevGroup ? cents(prevGroup) : null,
+        previous: prevGroup ? plotCents(prevGroup) : null,
       },
     ]
   })
@@ -363,46 +385,29 @@ export async function AiDeliveryCostDashboardData({
   ]
 
   const paid = total ? paidAmount(total) : null
-  const totalCents = total ? cents(total) : null
-  const prevCents = prevTotal ? cents(prevTotal) : null
   const tokensOf = (figures: UsageFigures | null) =>
     figures && totalTokens(figures)
+  const count = (
+    key: string,
+    label: string,
+    of: (figures: UsageFigures | null) => number | null
+  ): DashboardKpiItem => ({
+    key,
+    label,
+    value: formatCompactNumber(of(total)),
+    delta: usageChange(of(total), of(prevTotal)),
+  })
   const kpis: DashboardKpiItem[] = [
-    {
-      key: 'tokens-total',
-      label: 'Total tokens',
-      value: formatCompactTokens(tokensOf(total)),
-      delta: computeDelta(tokensOf(total), tokensOf(prevTotal), 'neutral'),
-    },
-    {
-      key: 'tokens-input',
-      label: 'Input tokens',
-      value: formatCompactTokens(total?.inputTokens ?? null),
-      delta: computeDelta(
-        total?.inputTokens ?? null,
-        prevTotal?.inputTokens,
-        'neutral'
-      ),
-    },
-    {
-      key: 'tokens-output',
-      label: 'Output tokens',
-      value: formatCompactTokens(total?.outputTokens ?? null),
-      delta: computeDelta(
-        total?.outputTokens ?? null,
-        prevTotal?.outputTokens,
-        'neutral'
-      ),
-    },
+    count('tokens-total', 'Total tokens', tokensOf),
+    count('tokens-input', 'Input tokens', (of) => of && of.inputTokens),
+    count('tokens-output', 'Output tokens', (of) => of && of.outputTokens),
     {
       key: 'api-value',
       label: API_PRICE_LABEL,
       value: (total && formatApiValue(total)) ?? '—',
       delta:
-        totalCents !== null &&
-        prevCents !== null &&
-        prevTotal?.currency === currency
-          ? computeDelta(totalCents, prevCents, 'neutral')
+        total && prevTotal?.currency === currency
+          ? usageChange(total.apiValue, prevTotal.apiValue)
           : null,
       hint: unpricedNote(total?.unpricedRequests ?? 0) ?? undefined,
     },
@@ -411,7 +416,15 @@ export async function AiDeliveryCostDashboardData({
 
   return (
     <div className="flex flex-col gap-4">
-      {tokensOf(total) || totalCents !== null ? (
+      {historyIsOffered ? (
+        <Link
+          href={historyHref({ range: 'custom', ...range, ...projectFilter })}
+          className="text-small text-fg-muted hover:text-fg self-end hover:underline"
+        >
+          Open history
+        </Link>
+      ) : null}
+      {tokensOf(total) || total?.apiValue ? (
         <DashboardKpiStrip items={kpis} label="AI token usage and value" />
       ) : null}
       <Dashboard

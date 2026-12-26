@@ -8161,6 +8161,16 @@ const usageFiguresShape = {
   cacheHitRate: z.number().nullable(),
   /** What cache reads saved, less what cache writes cost above plain input. */
   cacheSavings: usageAmountSchema,
+  /** The amounts of each currency, only when there are several. */
+  currencies: z
+    .array(
+      z.object({
+        currency: z.string(),
+        apiValue: usageAmountSchema,
+        cash: usageAmountSchema,
+      })
+    )
+    .optional(),
 }
 
 /** The tokens, amounts and state of any piece of work. */
@@ -8302,6 +8312,18 @@ export type UsageStage = (typeof USAGE_STAGES)[number]
 /** The key of the group for accounts that the viewer may not know by name. */
 export const PRIVATE_ACCOUNT_GROUP = 'private'
 
+/** What each group of a summary can be split by, and what decides which keys are the largest. */
+export const usageSplitBySchema = usageSummaryGroupBySchema.exclude([
+  'agent',
+  'stage',
+])
+export type UsageSplitBy = z.infer<typeof usageSplitBySchema>
+export const usageRankBySchema = z.enum(['api-value', 'tokens', 'cash'])
+export type UsageRankBy = z.infer<typeof usageRankBySchema>
+
+/** The key of everything but the five largest keys of a split. */
+export const OTHER_USAGE_GROUP = 'other'
+
 const USAGE_SUMMARY_MAX_DAYS = 366
 /** Filters that name some work. With one of them, the dates may be left out. */
 const USAGE_WORK_FILTERS = [
@@ -8353,6 +8375,9 @@ export const usageSummaryQuerySchema = z
     descendants: z.enum(['include', 'exclude']).default('include'),
     /** Return this many groups, the largest first, and the others as `rest`. */
     limit: z.coerce.number<number>().int().min(1).max(200).optional(),
+    /** Splits each group by the five largest keys of the whole range, and `other`. */
+    splitBy: usageSplitBySchema.optional(),
+    rankBy: usageRankBySchema.default('api-value'),
     /** `share` adds the subscription share of one Run. */
     include: z.literal('share').optional(),
   })
@@ -8368,6 +8393,15 @@ export const usageSummaryQuerySchema = z
   .refine(
     (query) => query.groupBy !== 'agent' || query.executionId !== undefined,
     { message: 'groupBy=agent needs executionId.', path: ['groupBy'] }
+  )
+  .refine(
+    (query) =>
+      query.splitBy === undefined ||
+      (query.groupBy !== 'agent' && query.splitBy !== query.groupBy),
+    {
+      message: 'splitBy needs another grouping than groupBy, and not agent.',
+      path: ['splitBy'],
+    }
   )
   .refine((query) => query.include === undefined || query.runId !== undefined, {
     message: 'include=share needs runId.',
@@ -8398,6 +8432,16 @@ export const usageSummaryGroupSchema = z.object({
   /** The name of the record behind the key. Null when there is none to show. */
   label: z.string().nullable(),
   ...usageFiguresShape,
+  /** With `splitBy`: the largest keys in the order of `splitGroups`, then `other`. */
+  split: z
+    .array(
+      z.object({
+        key: z.string(),
+        label: z.string().nullable(),
+        figures: usageFiguresSchema,
+      })
+    )
+    .optional(),
 })
 export type UsageSummaryGroup = z.infer<typeof usageSummaryGroupSchema>
 
@@ -8423,6 +8467,8 @@ export const usageSummarySchema = z.object({
   groups: z.array(usageSummaryGroupSchema),
   /** The groups that `limit` left out, added up. Null when none were. */
   rest: z.object({ groups: z.number().int(), ...usageFiguresShape }).nullable(),
+  /** With `splitBy`: every key of it over the whole range, the largest by `rankBy` first. */
+  splitGroups: z.array(usageSummaryGroupSchema).optional(),
   /** Present when the query asked for it. */
   subscriptionShare: subscriptionShareSchema.nullable().optional(),
   limits: z.array(usageAccountLimitsSchema),
