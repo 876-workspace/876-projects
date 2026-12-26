@@ -5,7 +5,7 @@
 import { liveText } from './types/live-records.js'
 import type {
   LiveAgentCounts,
-  LiveAgentRecord,
+  LiveAgent,
   LiveCursorList,
   LiveDeleted,
   LiveList,
@@ -35,7 +35,7 @@ const agentCounts = (counts: LiveAgentCounts) => {
   return found.length ? `agents ${found.join(', ')}` : null
 }
 
-function sessionLine(record: LiveOrchestrator | LiveAgentRecord): string {
+function sessionLine(record: LiveOrchestrator | LiveAgent): string {
   const agent = record.object === 'live.agent' ? record : null
   const issues =
     record.object === 'live.agent'
@@ -96,7 +96,7 @@ export function formatLiveOrchestrators(
   return lines(list, sessionLine, 'No agents running.')
 }
 
-export function formatLiveAgents(list: LiveList<LiveAgentRecord>): string {
+export function formatLiveAgents(list: LiveList<LiveAgent>): string {
   return lines(list, sessionLine, 'No agents.')
 }
 
@@ -105,7 +105,7 @@ export function formatLiveTodos(list: LiveList<LiveTodo>): string {
 }
 
 function changeLine(
-  record: LiveOrchestrator | LiveAgentRecord | LiveDeleted
+  record: LiveOrchestrator | LiveAgent | LiveDeleted
 ): string {
   if ('deleted' in record) return `${record.id} gone`
   // A newer API can add kinds of record, which the client keeps as they are.
@@ -116,7 +116,7 @@ function changeLine(
 
 /** Changes cannot be continued: past the limit the list is read again. */
 export function formatLiveChanges(
-  list: LiveCursorList<LiveOrchestrator | LiveAgentRecord | LiveDeleted>
+  list: LiveCursorList<LiveOrchestrator | LiveAgent | LiveDeleted>
 ): string {
   const found = list.data.map(changeLine)
   if (list.has_more)

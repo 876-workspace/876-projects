@@ -1,20 +1,18 @@
 import type {
-  LiveAgentRecord,
+  LiveAgent,
   LiveCursorList,
   LiveOrchestrator,
   LiveScope,
 } from '@876/projects/contracts'
 
-export interface LiveRecordsOptions<
-  T extends LiveOrchestrator | LiveAgentRecord,
-> {
+export interface LiveRecordsOptions<T extends LiveOrchestrator | LiveAgent> {
   scope?: LiveScope
   /** What the server read, or null when it read nothing. Read once. */
   initial: LiveCursorList<T> | null
   enabled: boolean
 }
 
-export interface LiveRecords<T extends LiveOrchestrator | LiveAgentRecord> {
+export interface LiveRecords<T extends LiveOrchestrator | LiveAgent> {
   records: T[]
   /**
    * The orchestrator of `records`, once a change has named it. Null before that

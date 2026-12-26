@@ -1,15 +1,15 @@
 import {
   compareLiveAgents,
   compareLiveOrchestrators,
-  type LiveAgentRecord,
+  type LiveAgent,
   type LiveDeleted,
   type LiveOrchestrator,
 } from '@876/projects/contracts'
 
 /** The list after one answer of `changes`. Pure; returns the same object when nothing changed. */
-export function applyLiveChanges<T extends LiveOrchestrator | LiveAgentRecord>(
+export function applyLiveChanges<T extends LiveOrchestrator | LiveAgent>(
   current: readonly T[],
-  changes: readonly (LiveOrchestrator | LiveAgentRecord | LiveDeleted)[],
+  changes: readonly (LiveOrchestrator | LiveAgent | LiveDeleted)[],
   object: T['object']
 ): readonly T[] {
   const records = new Map(current.map((record) => [record.id, record]))
