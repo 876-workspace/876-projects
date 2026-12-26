@@ -11,11 +11,12 @@ import {
   formatBuildProvenance,
   type BuildCurrency,
 } from '@876/projects/agent-tools/build-provenance'
-import { daemonPaths } from '@876/projects/agent-daemon'
+import { daemonPaths, SYSTEMD_UNIT } from '@876/projects/agent-daemon'
 import {
   formatRefreshRecord,
   readRefreshRecord,
 } from '../daemon/local-tools-refresh.js'
+import { daemonOutsideUnit } from '../daemon/service.js'
 import { apiVersion, inspectMcpBuildCurrency } from '../api-version.js'
 import type { AgentToolsBuilds } from '../build-currency.js'
 import { checkCharterBlock, findRepoRootForCharter } from '../charter-block.js'
@@ -249,6 +250,17 @@ export async function runDoctor(
       name: 'mcp wrapper',
       ok: false,
       detail: `${stray.path} -> ${stray.starts}; eight76 -> ${stray.installed}`,
+    })
+  const outside = await daemonOutsideUnit({
+    homeDir: env.homeDir,
+    platform: env.platform,
+    env: processEnv,
+  })
+  if (outside !== null)
+    checks.push({
+      name: 'agent service',
+      ok: false,
+      detail: `the daemon, pid ${outside}, runs outside ${SYSTEMD_UNIT}; run eight76 daemon restart to move it into the service`,
     })
   const refresh = await readRefreshRecord(
     daemonPaths(env.homeDir, process.env).dir

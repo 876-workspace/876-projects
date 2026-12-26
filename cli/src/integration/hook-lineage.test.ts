@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { runHook } from './hook-run.js'
 import {
   processStartTime,
@@ -17,7 +17,10 @@ vi.mock('@876/projects/agent-lineage', async (original) => ({
   findHarnessPid: async () => process.pid,
 }))
 const dirs: string[] = []
+// Inside a Rex block the daemon follows the block, not the harness process.
+beforeEach(() => void vi.stubEnv('REX_BLOCK', undefined))
 afterEach(async () => {
+  vi.unstubAllEnvs()
   await Promise.all(
     dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true }))
   )

@@ -1,12 +1,13 @@
 import { readFleetContext, formatFleetContext } from '../fleet-context.js'
 import { resolveDelegationApi } from './delegations.js'
 import { execFile } from 'node:child_process'
-import { existsSync, realpathSync } from 'node:fs'
+import { realpathSync } from 'node:fs'
 import { createPollBackoff } from './poll-backoff.js'
 import { cpus, totalmem } from 'node:os'
 
 import {
   createDaemonClient,
+  DAEMON_LOCK_HELD_EXIT_CODE,
   daemonPaths,
   dropSessionEnv,
   ensureDaemon,
@@ -54,13 +55,7 @@ import {
 import { readLock, releaseDaemon, type LockRecord } from './lock.js'
 import { heavyConcurrencyLimit, defaultWorkerMemoryMaxMb } from './queue.js'
 import { guardScriptBeside } from './guard-bin.js'
-import {
-  execRunner,
-  installService,
-  SYSTEMD_UNIT,
-  systemdUnitPath,
-  uninstallService,
-} from './service.js'
+import { installService, uninstallService } from './service.js'
 import { isProcessAlive } from './watcher.js'
 import { waitExitCode, workerEndReason } from './exit-reasons.js'
 import {
@@ -180,35 +175,6 @@ async function startDaemon(
         : `daemon process ${holder.pid} is already alive without a working socket; run eight76 daemon stop first`
     )
     return 1
-  }
-  // Prefer starting via the installed systemd user service when available
-  // so the daemon runs inside systemd --user instead of the caller's session.
-  if (
-    process.platform === 'linux' &&
-    !process.env.PROJECTS_DAEMON_DIR &&
-    existsSync(systemdUnitPath(env.homeDir))
-  ) {
-    const startedService = await execRunner('systemctl', [
-      '--user',
-      'start',
-      SYSTEMD_UNIT,
-    ]).then(
-      () => true,
-      () => false
-    )
-    if (startedService) {
-      const deadline = Date.now() + 2000
-      while (Date.now() < deadline) {
-        const ping = await clientFor(env)
-          .call('ping', {}, 500)
-          .catch(() => null)
-        if (ping) {
-          out.log(`daemon running, pid ${ping.pid}`)
-          return 0
-        }
-        await sleep(100)
-      }
-    }
   }
   const client = await (deps.ensureDaemon ?? ensureDaemon)({
     homeDir: env.homeDir,
@@ -382,7 +348,7 @@ export async function commandDaemon(
         workerMemoryMaxMb: defaultWorkerMemoryMaxMb(totalmem() / 1024 / 1024),
         ...(guardScript ? { guardScript } : {}),
       })
-      if (!daemon) return 0
+      if (!daemon) return DAEMON_LOCK_HELD_EXIT_CODE
       // Survive controlling-terminal / SSH session hangups when started without systemd.
       const ignoreHup = () => undefined
       process.on('SIGHUP', ignoreHup)
