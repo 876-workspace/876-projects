@@ -2874,11 +2874,15 @@ export async function end(
         })
     }
     let outcome = input.outcome
+    let summary = input.summary
     if (row.parentExecutionId && outcome === 'completed') {
       const reports = await repository.reports(tx, tenantId, [id])
-      const final = reports[0]?.status === 'final' ? reports[0] : undefined
-      if (!final || final.result === 'failed') outcome = 'failed'
-      else if (final.result === 'partial') outcome = 'handed_off'
+      const report = reports.find((item) => item.kind !== 'recovery')
+      if (!report) summary = `No report was filed. ${summary}`
+      if (report?.status === 'final' && report.result === 'failed')
+        outcome = 'failed'
+      else if (report?.status === 'partial' || report?.result === 'partial')
+        outcome = 'handed_off'
     }
     const status = outcome === 'handed_off' ? 'completed' : outcome
     await tx.execution.update({
@@ -2887,7 +2891,7 @@ export async function end(
         status,
         finishedAt: timestamp,
         sessionOutcome: outcome,
-        reportSummary: input.summary,
+        reportSummary: summary,
         ...(input.endReason
           ? {
               terminationReason: formatEndReason(
