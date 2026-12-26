@@ -95,26 +95,12 @@ const sessionBriefRefs = new Map<string, Set<string>>()
 const ownedBriefChildren = new Map<string, string>()
 let attemptedRequestPidAdoption = false
 
-function pruneOwnedForParent(parentId?: string) {
-  if (!parentId) {
-    ownedChildSessions.clear()
-    detachedOwnedChildren.clear()
-    endedBoundSessionOrgs.clear()
-    sessionBriefRefs.clear()
-    ownedBriefChildren.clear()
-    return
-  }
-  const suffix = `:${parentId}`
-  for (const key of ownedChildSessions.keys()) {
-    if (key.endsWith(suffix)) ownedChildSessions.delete(key)
-  }
-  const briefPrefixToken = `:${parentId}:`
-  for (const key of ownedBriefChildren.keys()) {
-    if (key.includes(briefPrefixToken)) ownedBriefChildren.delete(key)
-  }
-  for (const key of sessionBriefRefs.keys()) {
-    if (key.endsWith(suffix)) sessionBriefRefs.delete(key)
-  }
+function forgetOwnedSessions() {
+  ownedChildSessions.clear()
+  detachedOwnedChildren.clear()
+  endedBoundSessionOrgs.clear()
+  sessionBriefRefs.clear()
+  ownedBriefChildren.clear()
 }
 
 function releaseEndedCurrentSession(organizationId: string, endedId: string) {
@@ -167,7 +153,7 @@ const LIVE_PROCESS_STATUSES = new Set([
 ])
 
 /** True when `childId` is a direct child of `parentId` with no live process. */
-async function isEndableDirectChild(
+async function isDirectChildWithoutProcess(
   client: ProjectsOperatorClient,
   organizationId: string,
   parentId: string,
@@ -184,15 +170,17 @@ async function isEndableDirectChild(
 }
 
 export const getCurrentSession = () => currentSession
+/**
+ * Children stay owned by their parent when the current session changes: their
+ * agents still run. Only clearing the current session forgets them.
+ */
 export function setCurrentSession(id?: string) {
-  const previous = currentSession
   currentSession = id
   if (id) {
     endedSessions.delete(id)
-    if (previous && previous !== id) pruneOwnedForParent(previous)
   } else {
     attemptedRequestPidAdoption = false
-    pruneOwnedForParent()
+    forgetOwnedSessions()
   }
 }
 
@@ -277,6 +265,34 @@ export function isOwnedChildSession(
       .get(`${organizationId}:${parentSessionId}`)
       ?.has(childSessionId) ?? false
   )
+}
+
+/** Told to a child that shares this connection, when it starts or joins. */
+export const childSessionNotice = (childSessionId: string) =>
+  `Send \`session: ${childSessionId}\` with every later projects_session update and end.`
+
+/**
+ * The children of `parentId` that this connection started or joined and that
+ * have not ended, each with its title. The server says who has ended, because
+ * hooks and other processes end sessions too.
+ */
+async function openOwnedChildren(
+  client: ProjectsOperatorClient,
+  organizationId: string,
+  parentId: string
+): Promise<string[]> {
+  const owned = ownedChildSessions.get(`${organizationId}:${parentId}`) ?? []
+  const open = await Promise.all(
+    [...owned].map(async (id) => {
+      const r = await client.agentSessions.retrieve(organizationId, id)
+      if (r.data?.state === 'ended') {
+        removeOwnedChild(organizationId, id)
+        return []
+      }
+      return [r.data?.title ? `${id} (${r.data.title})` : id]
+    })
+  )
+  return open.flat()
 }
 
 export function getOwnedBriefChildSession(
@@ -760,7 +776,7 @@ export function registerAgentSessionTools(
     reasoningEffort: 'Reported reasoning effort.',
     role: 'Reported agent role.',
     harness: 'Reported worker harness; roots use initialize identity.',
-    session: 'Session id; defaults to current.',
+    session: 'Session id; defaults to current. A child sends its own.',
     note: 'Progress note.',
     tasks: 'Complete plan with current statuses.',
     outcome: 'Final outcome.',
@@ -1299,9 +1315,11 @@ export function registerAgentSessionTools(
                 `issue: ${session.unplanned ? 'none assigned' : (session.issueKey ?? session.issueId)}`,
                 url,
                 await fleetSummary(client, org),
-                a.parent
-                  ? brief
-                  : 'To give another agent work, use the delegate.start workflow or launch it with the Brief id in its prompt.',
+                ...(a.parent
+                  ? [childSessionNotice(session.id), brief]
+                  : [
+                      'To give another agent work, use the delegate.start workflow or launch it with the Brief id in its prompt.',
+                    ]),
                 ...(identityWarning ? [identityWarning] : []),
                 ...notices,
                 `next: keep using your own todo tool; send plan progress with projects_session update`,
@@ -1387,31 +1405,42 @@ export function registerAgentSessionTools(
             'projects/invalid-request',
             'session: supply a session id or call projects_session start'
           )
-        // A parent ends its own direct child once no child process is running
-        // (in-process sub-agents never have one), even when this connection
-        // did not start it (PROJ-218). The API re-checks the same rule.
-        const endsDirectChild =
-          name === 'session.end' &&
-          Boolean(a.session && boundSession && a.session !== boundSession) &&
-          !isOwnedChildSession(org, boundSession!, a.session!) &&
-          (await isEndableDirectChild(client, org, boundSession!, a.session!))
+        // A parent updates and ends its own direct child: one this connection
+        // started or joined, or one with no process of its own, as in-process
+        // sub-agents have none (PROJ-218). The API re-checks who may write.
+        const otherSession =
+          boundSession && a.session !== boundSession ? a.session : undefined
+        const targetsChild =
+          otherSession !== undefined &&
+          (((!config.principal || config.principal.role === 'orchestrator') &&
+            isOwnedChildSession(org, boundSession!, otherSession)) ||
+            (await isDirectChildWithoutProcess(
+              client,
+              org,
+              boundSession!,
+              otherSession
+            )))
         if (config.principal || process.env.PROJECTS_CALLER_EXECUTION_ID) {
           const denial = requireWriteCapability(
             config,
             'execution.self.write',
-            { executionId: endsDirectChild ? boundSession! : id }
+            { executionId: targetsChild ? boundSession! : id }
           )
           if (denial) return denial
         }
-        if (a.session && boundSession && a.session !== boundSession) {
-          const mayTargetOwnedChild =
-            endsDirectChild ||
-            ((!config.principal || config.principal.role === 'orchestrator') &&
-              isOwnedChildSession(org, boundSession, a.session))
-          if (!mayTargetOwnedChild)
+        if (otherSession !== undefined && !targetsChild)
+          return toolError(
+            'auth/forbidden-capability',
+            `session "${otherSession}" does not match the bound session "${boundSession}".`
+          )
+        // With children on this connection, a call naming no session may come
+        // from any of them, so it must not write to the parent.
+        if (!a.session && boundSession) {
+          const open = await openOwnedChildren(client, org, boundSession)
+          if (open.length)
             return toolError(
-              'auth/forbidden-capability',
-              `session "${a.session}" does not match the bound session "${boundSession}".`
+              'projects/session-required',
+              `session: nothing changed, because this connection has open child sessions. Send \`session\` with your own id. Bound session: ${boundSession}. Open children: ${open.join(', ')}.`
             )
         }
         if (

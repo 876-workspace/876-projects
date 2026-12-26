@@ -65,6 +65,7 @@ import {
   getCurrentPidEntry,
   getCurrentPidHomeDir,
   registerOwnedChildSession,
+  childSessionNotice,
   registerSessionBrief,
   isSessionBoundToBrief,
   getOwnedBriefChildSession,
@@ -3643,6 +3644,7 @@ export async function handleBriefContext(
   let warning = ''
   let attempt: number | undefined
   let executionId: string | undefined
+  let childNotice = ''
   try {
     const entry = getCurrentPidEntry()
     const pidHome = getCurrentPidHomeDir()
@@ -3747,6 +3749,7 @@ export async function handleBriefContext(
         id,
         briefRefs
       )
+      childNotice = `\n${childSessionNotice(id)}`
     }
     noteSessionActivity(id)
     // Best effort: a session without a process record yet cannot be marked
@@ -3772,7 +3775,7 @@ export async function handleBriefContext(
   )
   if (result.error !== null) return toolError(result.error)
   const header = executionId
-    ? `session: ${executionId}\nexecution: ${executionId}\n\n`
+    ? `session: ${executionId}\nexecution: ${executionId}${childNotice}\n\n`
     : ''
   const budget = Math.max(0, 12000 - header.length - warning.length)
   let body = result.data.markdown
