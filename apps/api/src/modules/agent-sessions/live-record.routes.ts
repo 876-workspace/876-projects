@@ -33,5 +33,6 @@ export function createLiveRecordRouter(
     guards,
     controller.listTodos
   )
+  router.get('/delivery/live/changes', guards, controller.listChanges)
   return router
 }

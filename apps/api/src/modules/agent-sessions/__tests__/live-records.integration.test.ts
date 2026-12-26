@@ -1,10 +1,26 @@
-import { LIVE_SIZES, type LiveAgentRecord } from '@876/projects/contracts'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  LIVE_SIZES,
+  type LiveAgentRecord,
+  type LiveDeleted,
+  type LiveOrchestrator,
+} from '@876/projects/contracts'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { disconnectDb, prisma } from '../../../db/index.js'
 import { withDatabaseQueryCount } from '../../../db/query-count.js'
 import { createIssueFixture } from '../../../test/issue-fixture.js'
+import { liveCursor } from '../live-record.mapper.js'
+import * as repository from '../live-record.repository.js'
 import {
   listAgentsSchema,
+  listChangesSchema,
   listOrchestratorsSchema,
   listTodosSchema,
   retrieveRecordSchema,
@@ -299,6 +315,55 @@ const countsOf = (agents: readonly LiveAgentRecord[]) => {
   return counts
 }
 
+async function changesSince(
+  of: Fixture,
+  cursor: string,
+  query: Record<string, unknown> = {},
+  viewer = admin
+) {
+  const read = await service.listChanges(
+    of.organizationId,
+    viewer,
+    listChangesSchema.parse({ since: cursor, ...query })
+  )
+  expect(read.error).toBeNull()
+  return read.data!
+}
+
+/** Sets the server's clock, in Unix seconds, and nothing else. */
+function clock(seconds: number) {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(seconds * 1000)
+  return BigInt(seconds)
+}
+
+/** A list a caller holds, with one answer of `changes` applied. */
+function apply<T extends LiveOrchestrator | LiveAgentRecord>(
+  held: Map<string, T>,
+  changed: readonly (LiveOrchestrator | LiveAgentRecord | LiveDeleted)[],
+  object: T['object']
+) {
+  for (const record of changed) {
+    if (record.object !== object) continue
+    if ('deleted' in record) held.delete(record.id)
+    else held.set(record.id, record as T)
+  }
+}
+
+const byId = <T extends { id: string }>(records: readonly T[]) =>
+  new Map(records.map((record) => [record.id, record]))
+
+const finish = (executionId: string, at: bigint) =>
+  prisma.execution.update({
+    where: { id: executionId },
+    data: {
+      status: 'completed',
+      sessionOutcome: 'completed',
+      finishedAt: at,
+      updatedAt: at,
+    },
+  })
+
 /** The statements one read takes. */
 async function statements(work: () => Promise<{ error: unknown }>) {
   return withDatabaseQueryCount(async (count) => {
@@ -469,6 +534,300 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ])
       await remove(of.tenantId)
     }, 60_000)
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('finds a stored time of each table a record is read from', async () => {
+      const of = await fixture('f0', 1, { finished: 0, queued: 0, running: 10 })
+      const root = of.roots[0]!
+      const at = BigInt(NOW + 600)
+      const agents = (await everyAgent(of, root)).map((agent) => agent.id)
+      const [
+        activity,
+        finished,
+        heartbeat,
+        projection,
+        todo,
+        dispatch,
+        claim,
+        report,
+        otherRun,
+        untouched,
+      ] = agents as string[]
+      const base = { tenantId: of.tenantId, createdAt: 1n, updatedAt: at }
+      const issueId = of.issues[0]!
+      const runId = of.runs[0]!
+      await prisma.execution.update({
+        where: { id: activity! },
+        data: { lastServerActivityAt: at },
+      })
+      await prisma.execution.update({
+        where: { id: finished! },
+        data: { finishedAt: at },
+      })
+      await prisma.executionRuntimeBinding.update({
+        where: { executionId: heartbeat! },
+        data: { heartbeatAt: at },
+      })
+      await prisma.executionRuntimeProjection.create({
+        data: {
+          executionId: projection!,
+          runtimeActivity: 'idle',
+          tenantId: of.tenantId,
+          updatedAt: at,
+        },
+      })
+      await prisma.runTask.create({
+        data: {
+          ...base,
+          id: of.id('itask', 50),
+          projectId: of.projectId,
+          issueId,
+          title: 'Another todo',
+          status: 'pending',
+          position: 1,
+          assignedExecutionId: todo!,
+        },
+      })
+      await of.launch(runId, root, issueId, dispatch!, 'running')
+      await prisma.runDispatchItem.updateMany({
+        where: { tenantId: of.tenantId, taskId: dispatch! },
+        data: { updatedAt: at },
+      })
+      await prisma.issueClaim.create({
+        data: {
+          ...base,
+          id: of.id('iclm', 50),
+          projectId: of.projectId,
+          issueId,
+          runId,
+          executionId: claim!,
+          scopePaths: [],
+          startedAt: 1n,
+          lastHeartbeatAt: 1n,
+          releasedAt: at,
+        },
+      })
+      await prisma.executionReport.create({
+        data: {
+          ...base,
+          id: of.id('rpt', 1),
+          executionId: report!,
+          sequence: 1,
+          kind: 'interim',
+          status: 'final',
+          title: 'Report',
+          summary: 'Done',
+          bodyMarkdown: 'Done',
+          submittedAt: at,
+        },
+      })
+      const second = await of.run(2, of.projectId, issueId)
+      await prisma.execution.update({
+        where: { id: otherRun! },
+        data: { runId: second },
+      })
+      await prisma.run.update({
+        where: { id: second },
+        data: { updatedAt: at },
+      })
+
+      const changed = await prisma.$transaction((tx) =>
+        repository.changedIds(tx, of.tenantId, [root, ...agents], at)
+      )
+
+      expect(changed).not.toContain(untouched)
+      expect([...changed].sort()).toEqual(
+        [
+          activity,
+          finished,
+          heartbeat,
+          projection,
+          todo,
+          dispatch,
+          claim,
+          report,
+          otherRun,
+        ].sort()
+      )
+      await remove(of.tenantId)
+    }, 60_000)
+
+    it('returns a write of the same second as the cursor', async () => {
+      const of = await fixture('f1', 1, { finished: 0, queued: 0, running: 1 })
+      const root = of.roots[0]!
+      const at = clock(NOW + 60)
+      const agent = (await everyAgent(of, root))[0]!.id
+      const { cursor } = await orchestrators(of)
+      expect((await changesSince(of, cursor!)).data).toEqual([])
+
+      await prisma.execution.update({
+        where: { id: agent },
+        data: { updatedAt: at },
+      })
+      const next = await changesSince(of, cursor!, { orchestrator: root })
+
+      expect(next.data.map((record) => record.id)).toEqual([root, agent])
+      await remove(of.tenantId)
+    }, 60_000)
+
+    it('gives new counts when an agent two levels down finishes', async () => {
+      const of = await fixture('f2', 1, { finished: 0, queued: 0, running: 1 })
+      const root = of.roots[0]!
+      const worker = (await everyAgent(of, root))[0]!.id
+      const deep = await of.execution(of.runs[0]!, worker, {
+        delegationDepth: 2,
+      })
+      const at = clock(NOW + 60)
+      const { cursor } = await orchestrators(of)
+
+      await finish(deep, at)
+      const changed = await changesSince(of, cursor!)
+
+      expect(changed.data).toMatchObject([
+        { id: root, agent_counts: { running: 1, finished: 1, total: 2 } },
+      ])
+      await remove(of.tenantId)
+    }, 60_000)
+
+    it('deletes an ended orchestrator when its last agent finishes', async () => {
+      const of = await fixture('f3', 1, { finished: 0, queued: 0, running: 1 })
+      const root = of.roots[0]!
+      const agent = (await everyAgent(of, root))[0]!.id
+      await finish(root, BigInt(NOW))
+      const at = clock(NOW + 60)
+      const list = await orchestrators(of)
+      expect(list.data.map((record) => record.id)).toEqual([root])
+
+      await finish(agent, at)
+      const level1 = await changesSince(of, list.cursor!)
+      const level2 = await changesSince(of, list.cursor!, {
+        orchestrator: root,
+      })
+
+      expect(level1.data).toEqual([
+        { object: 'live.orchestrator', id: root, deleted: true },
+      ])
+      // The agent stays a record of its orchestrator.
+      expect(level2.data).toMatchObject([
+        { id: root },
+        { id: agent, state: 'finished' },
+      ])
+      await remove(of.tenantId)
+    }, 60_000)
+
+    it('says nothing of a change in a hidden Project', async () => {
+      const of = await fixture('f4', 1, { finished: 0, queued: 0, running: 1 })
+      const root = of.roots[0]!
+      const hiddenRun = await of.run(2, of.hiddenProjectId, of.issues[0]!)
+      const hidden = await of.execution(hiddenRun, root)
+      const readable = { ...admin, readable: new Set([of.projectId]) }
+      const at = clock(NOW + 60)
+      const cursor = liveCursor(NOW + 60)
+
+      await finish(hidden, at)
+      await of.launch(
+        hiddenRun,
+        root,
+        of.issues[0]!,
+        of.id('agex', 900),
+        'cancelled'
+      )
+      await prisma.runDispatchItem.updateMany({
+        where: { tenantId: of.tenantId, taskId: of.id('agex', 900) },
+        data: { updatedAt: at },
+      })
+
+      for (const query of [{}, { orchestrator: root }])
+        expect((await changesSince(of, cursor, query, readable)).data).toEqual(
+          []
+        )
+      await remove(of.tenantId)
+    }, 60_000)
+
+    it('keeps a first list right through ten steps of changes', async () => {
+      const of = await fixture('f5', 2, { finished: 1, queued: 0, running: 2 })
+      const [root, second] = of.roots as [string, string]
+      const [runId] = of.runs as [string]
+      const issueId = of.issues[0]!
+      let now = NOW + 60
+      clock(now)
+      const [one, two] = (await everyAgent(of, root)).map((agent) => agent.id)
+      const orchestratorsHeld = byId((await orchestrators(of)).data)
+      const first = await agentsPage(of, root)
+      const agentsHeld = byId(first.data)
+      let level1 = first.cursor!
+      let level2 = first.cursor!
+
+      const launched = of.id('agex', 901)
+      const cancelled = of.id('agex', 902)
+      const stamp = (taskId: string, at: bigint, state: string) =>
+        prisma.runDispatchItem.updateMany({
+          where: { tenantId: of.tenantId, taskId },
+          data: { state, updatedAt: at },
+        })
+      const steps: ((at: bigint) => Promise<unknown>)[] = [
+        async (at) => {
+          await of.launch(runId, root, issueId, launched)
+          await stamp(launched, at, 'queued')
+        },
+        async (at) => {
+          await of.launch(runId, root, issueId, cancelled)
+          await stamp(cancelled, at, 'queued')
+        },
+        async (at) => {
+          await of.execution(
+            runId,
+            root,
+            { startedAt: at, createdAt: at, updatedAt: at },
+            launched
+          )
+          await stamp(launched, at, 'running')
+        },
+        (at) => stamp(cancelled, at, 'cancelled'),
+        (at) =>
+          prisma.runTask.updateMany({
+            where: { tenantId: of.tenantId, assignedExecutionId: root },
+            data: { status: 'done', completedAt: at, updatedAt: at },
+          }),
+        (at) =>
+          prisma.execution.update({
+            where: { id: one! },
+            data: {
+              sessionActivityText: 'Reading the answer',
+              sessionActivityAt: at,
+              lastServerActivityAt: at,
+            },
+          }),
+        (at) => finish(two!, at),
+        // Nothing is written for six minutes, so health alone changes.
+        async () => clock((now += 360)),
+        (at) => finish(second, at),
+        async (at) => {
+          for (const agent of (await everyAgent(of, second)).map((a) => a.id))
+            await finish(agent, at)
+        },
+      ]
+      for (const step of steps) {
+        await step(clock((now += 20)))
+        clock((now += 10))
+        const top = await changesSince(of, level1)
+        const under = await changesSince(of, level2, { orchestrator: root })
+        apply(orchestratorsHeld, top.data, 'live.orchestrator')
+        apply(agentsHeld, under.data, 'live.agent')
+        level1 = top.cursor!
+        level2 = under.cursor!
+      }
+
+      expect(steps).toHaveLength(10)
+      expect(orchestratorsHeld).toEqual(byId((await orchestrators(of)).data))
+      expect(agentsHeld).toEqual(byId((await agentsPage(of, root)).data))
+      expect(agentsHeld.has(cancelled)).toBe(false)
+      expect(orchestratorsHeld.has(second)).toBe(false)
+      await remove(of.tenantId)
+    }, 120_000)
 
     it('takes the same statements however many agents have finished', async () => {
       const reads = (of: Fixture) => {

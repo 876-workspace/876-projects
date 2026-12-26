@@ -9,6 +9,7 @@ import {
 import {
   agentParamsSchema,
   listAgentsSchema,
+  listChangesSchema,
   listOrchestratorsSchema,
   listTodosSchema,
   orchestratorParamsSchema,
@@ -44,6 +45,21 @@ export async function listOrchestrators(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await service.listOrchestrators(
+      path.data.organizationId,
+      await viewerOf(req, res),
+      query.data
+    )
+  )
+}
+
+export async function listChanges(req: Request, res: Response) {
+  const path = params(organizationParamsSchema, req)
+  if (path.error !== null) return sendProjectsResult(res, path)
+  const query = queryOf(listChangesSchema, req)
+  if (query.error !== null) return sendProjectsResult(res, query)
+  return sendProjectsResult(
+    res,
+    await service.listChanges(
       path.data.organizationId,
       await viewerOf(req, res),
       query.data

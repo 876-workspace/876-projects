@@ -4,6 +4,7 @@
  */
 import {
   LIVE_AGENT_EXPAND,
+  LIVE_CURSOR_MAX_AGE_SECONDS,
   LIVE_LIMITS,
   LIVE_ORCHESTRATOR_EXPAND,
   LIVE_TEXT,
@@ -13,6 +14,8 @@ import {
   type LiveAgentCounts,
   type LiveAgentRecord,
   type LiveCursorList,
+  type LiveDeleted,
+  type LiveHealth,
   type LiveList,
   type LiveOrchestrator,
   type LiveState,
@@ -39,10 +42,12 @@ import {
   expandRecord,
   liveCounts,
   liveCursor,
+  liveHealth,
   liveState,
   liveTodo,
   newestFirst,
   orchestratorRecord,
+  readLiveCursor,
   type Expansions,
   type Ordered,
   type RecordSource,
@@ -50,6 +55,7 @@ import {
 import * as repository from './live-record.repository.js'
 import type {
   ListAgentsInput,
+  ListChangesInput,
   ListOrchestratorsInput,
   ListTodosInput,
   RetrieveRecordInput,
@@ -70,6 +76,8 @@ type Node = Ordered & {
   projectId: string
   harness: string | null
   launch: repository.QueuedLaunch | null
+  /** The health at a moment in milliseconds; null when it is not running. */
+  healthAt: ((moment: number) => LiveHealth) | null
   children: Node[]
 }
 
@@ -109,10 +117,11 @@ function viewerTree(
     ;(parent.children ??= []).push(queued)
     placed.set(queued.id, queued)
   }
-  const rows = new Map(kept.map(({ row }) => [row.id, row]))
+  const rows = new Map(kept.map((outline) => [outline.row.id, outline]))
   const open = new Map(launches.map((launch) => [launch.id, launch]))
   const node = (session: AgentSession): Node => {
-    const row = rows.get(session.id)
+    const outline = rows.get(session.id)
+    const row = outline?.row
     const launch = open.get(session.id) ?? null
     const state = row
       ? liveState({
@@ -137,6 +146,11 @@ function viewerTree(
         row?.runtimeBinding?.harness ?? (row ? row.harnessKey : null) ?? null,
       // Once the session has begun, it is the Execution alone.
       launch: !row || row.status === 'queued' ? launch : null,
+      healthAt:
+        outline && state === 'running'
+          ? (moment) =>
+              liveHealth(outline.row, outline.lastMcpActivityAt, moment)
+          : null,
       children: (session.children ?? []).map(node),
     }
   }
@@ -533,6 +547,78 @@ function agentsAfter(
   return all.filter((agent) => agentOrder(place, agent) < 0)
 }
 
+/** The tree of level 1, with every root, listed or not. */
+async function levelOneTree(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  readable: ReadonlySet<string> | undefined,
+  at: number
+): Promise<{ roots: Node[]; launches: repository.QueuedLaunch[] }> {
+  const outlines = await treeRepository.listOutlines(tx, tenantId, {
+    endedSince: BigInt(Math.floor(at / 1000)) - ENDED_SESSION_WINDOW_SECONDS,
+    projectIds: readable ? [...readable] : undefined,
+  })
+  const launches = await repository.queuedLaunches(tx, tenantId)
+  return { roots: viewerTree(outlines, launches, readable, at), launches }
+}
+
+/** Whether level 1 has a reason to list a root. */
+const isWorking = (root: Node) => withDescendants([root]).some(isOpen)
+
+/**
+ * The filters of level 1 on the given roots: `matching` pass `scope`, `project`
+ * and `harness`; `listed` are those of them that are working and pass
+ * `machine`.
+ */
+async function chooseOrchestrators(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  viewer: Viewer,
+  query: Pick<
+    ListOrchestratorsInput,
+    'scope' | 'project' | 'machine' | 'harness'
+  >,
+  ownership: Ownership,
+  roots: readonly Node[]
+): Promise<{ matching: Node[]; listed: Node[] }> {
+  await readOwners(tx, tenantId, roots, ownership)
+  const owner = (node: Node) => ownership.owners.get(node.id) ?? null
+  const matching = roots.filter(
+    (root) =>
+      (query.scope === 'team' ||
+        viewer.userId === null ||
+        owner(root) === viewer.userId) &&
+      (!query.project || root.projectId === query.project) &&
+      (!query.harness || root.harness === query.harness)
+  )
+  let listed = matching.filter(isWorking)
+  if (query.machine) {
+    // A machine the viewer may not see is never found by filtering on it.
+    const candidates = new Map(
+      listed.map((root) => [
+        root.id,
+        [root, ...descendants(root).filter(isOpen)].filter((node) =>
+          seesDetail(viewer, owner(node))
+        ),
+      ])
+    )
+    const machines = await repository.machineIds(
+      tx,
+      tenantId,
+      [...candidates.values()].flat().map((node) => node.id)
+    )
+    listed = listed.filter((root) =>
+      candidates
+        .get(root.id)!
+        .some(
+          (node) =>
+            (machines.get(node.id) ?? node.launch?.machineId) === query.machine
+        )
+    )
+  }
+  return { matching, listed }
+}
+
 export async function listOrchestrators(
   organizationId: string,
   viewer: Viewer,
@@ -553,50 +639,21 @@ export async function listOrchestrators(
   }
   const { readable } = viewer
   const read = await execute(organizationId, async (tx, tenantId) => {
-    const outlines = await treeRepository.listOutlines(tx, tenantId, {
-      endedSince: BigInt(Math.floor(at / 1000)) - ENDED_SESSION_WINDOW_SECONDS,
-      projectIds: readable ? [...readable] : undefined,
-    })
-    const launches = await repository.queuedLaunches(tx, tenantId)
-    const working = viewerTree(outlines, launches, readable, at).filter(
-      (root) => withDescendants([root]).some(isOpen)
+    const { roots: tree, launches } = await levelOneTree(
+      tx,
+      tenantId,
+      readable,
+      at
     )
     const { ownership } = context
-    await readOwners(tx, tenantId, working, ownership)
-    const owner = (node: Node) => ownership.owners.get(node.id) ?? null
-    let roots = working.filter(
-      (root) =>
-        (query.scope === 'team' ||
-          viewer.userId === null ||
-          owner(root) === viewer.userId) &&
-        (!query.project || root.projectId === query.project) &&
-        (!query.harness || root.harness === query.harness)
+    const { listed: roots } = await chooseOrchestrators(
+      tx,
+      tenantId,
+      viewer,
+      query,
+      ownership,
+      tree.filter(isWorking)
     )
-    if (query.machine) {
-      // A machine the viewer may not see is never found by filtering on it.
-      const candidates = new Map(
-        roots.map((root) => [
-          root.id,
-          [root, ...descendants(root).filter(isOpen)].filter((node) =>
-            seesDetail(viewer, owner(node))
-          ),
-        ])
-      )
-      const machines = await repository.machineIds(
-        tx,
-        tenantId,
-        [...candidates.values()].flat().map((node) => node.id)
-      )
-      roots = roots.filter((root) =>
-        candidates
-          .get(root.id)!
-          .some(
-            (node) =>
-              (machines.get(node.id) ?? node.launch?.machineId) ===
-              query.machine
-          )
-      )
-    }
     roots.sort(newestFirst)
     const start = pageStart(roots, query.starting_after)
     const page = roots.slice(start, start + limit.data)
@@ -808,4 +865,230 @@ export async function listTodos(
       data: todos.slice(start, start + limit).map(liveTodo),
     }
   })
+}
+
+/** How far before a cursor the search goes, for a write that commits late. */
+const CURSOR_OVERLAP_SECONDS = 5
+
+/** The time of `since`, in Unix seconds, when the changes since it can be told. */
+function cursorTime(since: string, at: number): ServiceResult<number> {
+  const time = readLiveCursor(since)
+  if (time === null || time * 1000 > at + CURSOR_OVERLAP_SECONDS * 1000)
+    return refused('since', 'Invalid since: not a cursor of a live list.')
+  return Math.floor(at / 1000) - time > LIVE_CURSOR_MAX_AGE_SECONDS
+    ? { data: null, error: getError('live/cursor-expired') }
+    : { data: time, error: null }
+}
+
+/**
+ * Which of the sessions and queued launches changed since the cursor: a stored
+ * time, a launch under one that ended without an Execution, or time alone (D05).
+ */
+async function changesSince(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  nodes: readonly Node[],
+  context: Pick<Context, 'viewer' | 'at'>,
+  since: number
+): Promise<{ changed: Set<string>; ended: repository.EndedLaunch[] }> {
+  const from = since - CURSOR_OVERLAP_SECONDS
+  const ids = nodes.map((node) => node.id)
+  const present = new Set(ids)
+  const changed = await repository.changedIds(tx, tenantId, ids, BigInt(from))
+  const { readable } = context.viewer
+  const ended = (
+    await repository.endedLaunches(tx, tenantId, ids, BigInt(from))
+  ).filter(
+    (launch) =>
+      !present.has(launch.id) && (!readable || readable.has(launch.projectId))
+  )
+  for (const launch of ended) changed.add(launch.parentId)
+  for (const { id, launch, healthAt } of nodes)
+    if (
+      (launch && launch.updatedAt >= from) ||
+      (healthAt && healthAt(since * 1000) !== healthAt(context.at))
+    )
+      changed.add(id)
+  return { changed, ended }
+}
+
+/** The changes of one level, cut at the limit. */
+type Changes = {
+  /** The answer in order: the id of a record to build, or one that left. */
+  order: (string | LiveDeleted)[]
+  subjects: Subject[]
+  hasMore: boolean
+}
+
+/** Level 1: the roots whose tree changed, as records or as deleted. */
+async function orchestratorChanges(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  context: Context,
+  query: ListChangesInput,
+  since: number,
+  limit: number
+): Promise<Changes> {
+  const { viewer, at, ownership } = context
+  const { roots } = await levelOneTree(tx, tenantId, viewer.readable, at)
+  const { changed } = await changesSince(
+    tx,
+    tenantId,
+    withDescendants(roots),
+    context,
+    since
+  )
+  // An agent can change the counts of every record above it.
+  const moved = roots.filter((root) =>
+    withDescendants([root]).some((node) => changed.has(node.id))
+  )
+  const { matching, listed } = await chooseOrchestrators(
+    tx,
+    tenantId,
+    viewer,
+    { ...query, scope: query.scope ?? 'mine' },
+    ownership,
+    moved
+  )
+  const shown = new Set(listed.map((root) => root.id))
+  const page = matching.sort(newestFirst).slice(0, limit)
+  const counts = await repository.agentCounts(
+    tx,
+    tenantId,
+    page.filter((root) => shown.has(root.id)).map((root) => root.id),
+    viewer.readable
+  )
+  return {
+    order: page.map<string | LiveDeleted>(({ id }) =>
+      shown.has(id) ? id : { object: 'live.orchestrator', id, deleted: true }
+    ),
+    subjects: page
+      .filter((root) => shown.has(root.id))
+      .map((root) => ({ node: root, root, counts: counts.get(root.id)! })),
+    hasMore: matching.length > limit,
+  }
+}
+
+/** Level 2: the orchestrator when its tree changed, then its changed agents. */
+async function agentChanges(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  context: Context,
+  orchestratorId: string,
+  since: number,
+  limit: number
+): Promise<Changes> {
+  const { viewer, at, ownership } = context
+  const place = await placeOf(tx, tenantId, orchestratorId, viewer.readable, at)
+  if (!place || place.node !== place.root) return fail('live/not-found')
+  const { root } = place
+  const nodes = withDescendants([root])
+  const { changed, ended } = await changesSince(
+    tx,
+    tenantId,
+    nodes,
+    context,
+    since
+  )
+  // A launch that left is placed where it waited.
+  const left = ended.map((launch) => ({
+    id: launch.id,
+    state: 'queued' as const,
+    startedAt: null,
+    createdAt: launch.createdAt,
+  }))
+  const agents = descendants(root).filter((agent) => changed.has(agent.id))
+  const all = [
+    ...(nodes.some((node) => changed.has(node.id)) ? [root] : []),
+    ...[...agents, ...left].sort(agentOrder),
+  ]
+  const page = all.slice(0, limit)
+  await readOwners(tx, tenantId, [root], ownership)
+  const gone = new Set(left.map((launch) => launch.id))
+  const present = new Set(page.map((entry) => entry.id))
+  return {
+    order: page.map<string | LiveDeleted>(({ id }) =>
+      gone.has(id) ? { object: 'live.agent', id, deleted: true } : id
+    ),
+    subjects: nodes
+      .filter((node) => present.has(node.id))
+      .map((node) => subjectOf(node, root)),
+    hasMore: all.length > limit,
+  }
+}
+
+/**
+ * The records that changed since a cursor, about level 1 or about one
+ * orchestrator. When more changed than `limit`, there is no new cursor: the
+ * caller reads the list again (D05).
+ */
+export async function listChanges(
+  organizationId: string,
+  viewer: Viewer,
+  query: ListChangesInput
+): Promise<
+  ServiceResult<
+    LiveCursorList<LiveOrchestrator | LiveAgentRecord | LiveDeleted>
+  >
+> {
+  // Taken before the first read: it is the new cursor.
+  const at = Date.now()
+  const since = cursorTime(query.since, at)
+  if (since.error !== null) return since
+  const { orchestrator } = query
+  if (orchestrator !== undefined) {
+    const filter = (['scope', 'project', 'machine', 'harness'] as const).find(
+      (name) => query[name] !== undefined
+    )
+    if (filter)
+      return refused(
+        filter,
+        `Invalid ${filter}: not taken together with orchestrator.`
+      )
+  }
+  const limit = query.limit ?? LIVE_LIMITS.changes.default
+  const context: Context = {
+    organizationId,
+    viewer,
+    at,
+    paths: new Set(),
+    ownership: newOwnership(),
+  }
+  const read = await execute(organizationId, async (tx, tenantId) => {
+    const changes =
+      orchestrator === undefined
+        ? await orchestratorChanges(
+            tx,
+            tenantId,
+            context,
+            query,
+            since.data,
+            limit
+          )
+        : await agentChanges(
+            tx,
+            tenantId,
+            context,
+            orchestrator,
+            since.data,
+            limit
+          )
+    const loaded = await load(tx, tenantId, context, changes.subjects)
+    return { ...changes, records: loaded.records }
+  })
+  if (read.error !== null) return read
+  const { order, records, hasMore } = read.data
+  const built = new Map(records.map((record) => [record.id, record]))
+  return {
+    data: {
+      object: 'list',
+      url: `/v1/organizations/${organizationId}/delivery/live/changes`,
+      has_more: hasMore,
+      cursor: hasMore ? null : liveCursor(Math.floor(at / 1000)),
+      data: order.map((entry) =>
+        typeof entry === 'string' ? built.get(entry)! : entry
+      ),
+    },
+    error: null,
+  }
 }
