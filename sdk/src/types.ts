@@ -2260,6 +2260,8 @@ export interface AddProjectMemberInput {
 }
 
 export interface ListIssuesQuery extends ResourceViewListParams {
+  /** true: `filter` narrows a saved view instead of replacing its conditions. */
+  keepViewFilter?: boolean
   statusIds?: string[]
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string

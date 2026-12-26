@@ -127,6 +127,8 @@ export const OPERATION_EXAMPLES: Readonly<Record<string, string>> = {
   'metric.get':
     'projects_read {"resource":"metric","action":"get","refs":["issues-completed","issue-cycle-time"],"filter":{"scope":{"type":"project","id":"prj_123"},"window":{"kind":"period","period":"last-30-days"},"compare":"previous-period"}}',
   'metric.list': 'projects_read {"resource":"metric","action":"list"}',
+  'issue.list':
+    'projects_read {"resource":"issue","action":"list","filter":{"project":"APP","type":"bug","state":"open","order":"priority"}}\nprojects_read {"resource":"issue","action":"list","filter":{"state":"completed","completedSince":"-P7D"}}',
   'issue.delete':
     'projects_write {"resource":"issue","action":"delete","confirm":true,"items":[{"ref":"PROJ-12","input":{}}]}',
   'time_entry.update':
