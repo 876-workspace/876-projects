@@ -37,7 +37,10 @@ const { repository, accountsRepo, shared, delivery, routeHealth, locksRepo } =
     routeHealth: { listRouteHealth: vi.fn() },
     locksRepo: { list: vi.fn() },
   }))
-const sessions = vi.hoisted(() => ({ listOpenOnMachine: vi.fn() }))
+const sessions = vi.hoisted(() => ({
+  listOpenOnMachine: vi.fn(),
+  listNativeOnMachine: vi.fn(),
+}))
 vi.mock('../../agent-sessions/agent-session.machine-reads.js', () => sessions)
 vi.mock('../delivery.machine-repository.js', () => repository)
 vi.mock('../delivery.accounts-repository.js', () => accountsRepo)
@@ -182,6 +185,9 @@ describe('delivery.machine enrollment and fleet routes', () => {
         briefId: null,
         nativeRef: null,
         startedAt: 1000n,
+        finishedAt: null,
+        run: { projectId: 'prj_1' },
+        usage: null,
         runtimeBinding: {
           provider: 'local',
           authority: 'observed',
@@ -209,6 +215,15 @@ describe('delivery.machine enrollment and fleet routes', () => {
       }),
     ])
     sessions.listOpenOnMachine.mockClear()
+    sessions.listNativeOnMachine.mockResolvedValue([])
+    await request(app())
+      .get(`${base}/machines/machine/open-sessions?ended=true&since=5&after=a`)
+      .set('x-876-machine-token', 'synthetic-credential')
+    expect(sessions.listNativeOnMachine).toHaveBeenCalledWith(
+      'tenant',
+      'machine',
+      { ended: 'true', since: 5, after: 'a', limit: 200 }
+    )
     expect(
       (await request(app()).get(`${base}/machines/machine/open-sessions`))
         .status

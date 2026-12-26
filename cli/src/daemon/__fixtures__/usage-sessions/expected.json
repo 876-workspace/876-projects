@@ -1,0 +1,142 @@
+{
+ "claude-subagents": {
+  "pricesPerMillionUsd": {
+   "claude-opus-5-5": {
+    "input": "4",
+    "output": "2E+1",
+    "cacheRead": "0.2",
+    "write5m": "5",
+    "write1h": "8"
+   },
+   "claude-sonnet-5-5": {
+    "input": "2",
+    "output": "1E+1",
+    "cacheRead": "0.1",
+    "write5m": "2.5",
+    "write1h": "4"
+   }
+  },
+  "main": {
+   "requests": 54,
+   "input": 6269256,
+   "cacheRead": 6141223,
+   "cacheWrite5m": 0,
+   "cacheWrite1h": 127897,
+   "output": 26527,
+   "reasoning": 4165,
+   "requestsByModel": {
+    "claude-opus-5-5": 54
+   },
+   "apiValueUsd": "2.7825046"
+  },
+  "subagents": {
+   "agent-agent0f4afe6e41977f26.jsonl": {
+    "requests": 11,
+    "input": 689426,
+    "cacheRead": 636084,
+    "cacheWrite5m": 53320,
+    "cacheWrite1h": 0,
+    "output": 7530,
+    "reasoning": 1131,
+    "requestsByModel": {
+     "claude-sonnet-5-5": 11
+    },
+    "apiValueUsd": "0.2722524"
+   },
+   "agent-agent36fd0bab82f2a9a3.jsonl": {
+    "requests": 5,
+    "input": 273829,
+    "cacheRead": 233896,
+    "cacheWrite5m": 39923,
+    "cacheWrite1h": 0,
+    "output": 3351,
+    "reasoning": 278,
+    "requestsByModel": {
+     "claude-sonnet-5-5": 5
+    },
+    "apiValueUsd": "0.1567271"
+   },
+   "agent-agent4396c0a1cd65910b.jsonl": {
+    "requests": 17,
+    "input": 1008904,
+    "cacheRead": 942483,
+    "cacheWrite5m": 66387,
+    "cacheWrite1h": 0,
+    "output": 8001,
+    "reasoning": 1646,
+    "requestsByModel": {
+     "claude-sonnet-5-5": 17
+    },
+    "apiValueUsd": "0.3402938"
+   },
+   "agent-agent74116f1517c4250b.jsonl": {
+    "requests": 6,
+    "input": 325862,
+    "cacheRead": 287385,
+    "cacheWrite5m": 38465,
+    "cacheWrite1h": 0,
+    "output": 1689,
+    "reasoning": 0,
+    "requestsByModel": {
+     "claude-sonnet-5-5": 6
+    },
+    "apiValueUsd": "0.141815"
+   },
+   "agent-agentccd36006080c6406.jsonl": {
+    "requests": 5,
+    "input": 298563,
+    "cacheRead": 227400,
+    "cacheWrite5m": 71153,
+    "cacheWrite1h": 0,
+    "output": 3586,
+    "reasoning": 425,
+    "requestsByModel": {
+     "claude-sonnet-5-5": 5
+    },
+    "apiValueUsd": "0.2365025"
+   },
+   "agent-agentf9f9612d37dfee38.jsonl": {
+    "requests": 5,
+    "input": 328578,
+    "cacheRead": 273079,
+    "cacheWrite5m": 55489,
+    "cacheWrite1h": 0,
+    "output": 6865,
+    "reasoning": 188,
+    "requestsByModel": {
+     "claude-sonnet-5-5": 5
+    },
+    "apiValueUsd": "0.2347004"
+   }
+  }
+ },
+ "claude-copied-session": {
+  "note": "made from claude-subagents; project-a is the older, shorter copy",
+  "project-a": {
+   "requests": 18,
+   "input": 1510979,
+   "cacheRead": 1429756,
+   "cacheWrite5m": 0,
+   "cacheWrite1h": 81183,
+   "output": 8758,
+   "reasoning": 2103,
+   "requestsByModel": {
+    "claude-opus-5-5": 18
+   },
+   "apiValueUsd": "1.1107352"
+  },
+  "both": {
+   "requests": 54,
+   "input": 6269256,
+   "cacheRead": 6141223,
+   "cacheWrite5m": 0,
+   "cacheWrite1h": 127897,
+   "output": 26527,
+   "reasoning": 4165,
+   "requestsByModel": {
+    "claude-opus-5-5": 54
+   },
+   "apiValueUsd": "2.7825046"
+  }
+ }
+}

@@ -1,10 +1,11 @@
 import { spawn } from 'node:child_process'
-import { readdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { readdir, realpath, stat } from 'node:fs/promises'
+import { basename, join } from 'node:path'
 
 import type { AgentSession, RuntimeCapabilities } from '@876/projects'
 
 import { inspectAgentToolsBuilds } from '../build-currency.js'
+import { expandConfigLocation, readAccountsConfig } from './accounts.js'
 import type { DaemonApi } from './api.js'
 import { codexGoalState } from './codex-goal.js'
 import { buildResumeMetadata, identifySession } from './resume.js'
@@ -25,42 +26,144 @@ export type TranscriptUpload = (input: {
   runId: string
 }) => Promise<boolean>
 
-/** Where each harness documents its session transcripts; bounded directory walks. */
-export async function findTranscript(
-  homeDir: string,
-  harness: string,
-  nativeSessionId: string
-): Promise<string | null> {
-  const names = async (dir: string) =>
-    (await readdir(dir, { withFileTypes: true }).catch(() => [])).map(
-      (item) => ({ name: item.name, dir: item.isDirectory() })
-    )
-  if (harness === 'claude-code' || harness === 'claude') {
-    const root = join(homeDir, '.claude', 'projects')
-    for (const project of await names(root)) {
-      if (!project.dir) continue
-      const file = `${nativeSessionId}.jsonl`
-      if ((await names(join(root, project.name))).some((f) => f.name === file))
-        return join(root, project.name, file)
-    }
-    return null
-  }
-  if (harness === 'codex' || harness === 'codex-cli') {
-    const root = join(homeDir, '.codex', 'sessions')
-    for (const year of await names(root))
-      for (const month of await names(join(root, year.name)))
-        for (const day of await names(join(root, year.name, month.name)))
-          for (const file of await names(
-            join(root, year.name, month.name, day.name)
-          ))
-            if (
-              file.name.endsWith('.jsonl') &&
-              file.name.includes(nativeSessionId)
-            )
-              return join(root, year.name, month.name, day.name, file.name)
-    return null
-  }
+export type SessionFiles = {
+  /** Every copy of the main file, newest first. */
+  main: string[]
+  /** Sub-agent files, with the agent id from the name. */
+  agents: { path: string; agentId: string }[]
+}
+
+/** The tool a harness name stands for, when its session files can be read. */
+export function sessionTool(harness: string): 'claude' | 'codex' | null {
+  if (harness === 'claude' || harness === 'claude-code') return 'claude'
+  if (harness === 'codex' || harness === 'codex-cli') return 'codex'
   return null
+}
+
+const CONFIG_FOLDER_KEYS = ['HOME', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR'] as const
+
+/** Only the folders of an environment, which can hold credentials. */
+export function configFolderEnv(
+  env: Record<string, string> | undefined
+): Record<string, string> {
+  const picked: Record<string, string> = {}
+  for (const key of CONFIG_FOLDER_KEYS) {
+    const value = env?.[key]
+    if (typeof value === 'string' && value.trim()) picked[key] = value
+  }
+  return picked
+}
+
+/** The tool folder that a launch used, from its non-secret environment. */
+export function launchConfigDir(
+  harness: string,
+  env: Record<string, string> | null | undefined
+): string | null {
+  const tool = sessionTool(harness)
+  if (!tool || !env) return null
+  const dir = tool === 'claude' ? env.CLAUDE_CONFIG_DIR : env.CODEX_HOME
+  return dir || (env.HOME ? join(env.HOME, `.${tool}`) : null)
+}
+
+const entriesOf = (dir: string) =>
+  readdir(dir, { withFileTypes: true }).catch(() => [])
+
+/**
+ * The folders of a tool on this machine: the launch's own, those of the
+ * configured accounts, and the default ones. A folder that is not configured
+ * is not ours to read.
+ */
+async function toolFolders(
+  homeDir: string,
+  tool: 'claude' | 'codex',
+  configDir: string | null | undefined
+): Promise<string[]> {
+  const config = await readAccountsConfig(homeDir).catch(() => null)
+  const configured = Object.values(config?.instances ?? {}).flatMap(
+    (instance) =>
+      sessionTool(instance.harness) === tool && instance.configDir
+        ? [expandConfigLocation(instance.configDir, homeDir)]
+        : []
+  )
+  const defaults =
+    tool === 'claude'
+      ? [join(homeDir, '.claude'), join(homeDir, '.config', 'claude')]
+      : [join(homeDir, '.codex')]
+  const found = new Set<string>()
+  for (const dir of [
+    ...(configDir ? [configDir] : []),
+    ...configured,
+    ...defaults,
+  ]) {
+    const real = await realpath(dir).catch(() => null)
+    if (real) found.add(real)
+  }
+  return [...found]
+}
+
+/** Finds every file that a session left on this machine. */
+export async function findSessionFiles(input: {
+  homeDir: string
+  harness: string
+  nativeSessionId: string
+  /** The folder this launch used, when known. It is searched first. */
+  configDir?: string | null
+}): Promise<SessionFiles> {
+  const { nativeSessionId } = input
+  const main = new Map<string, number>()
+  const agents: SessionFiles['agents'] = []
+  const tool = sessionTool(input.harness)
+  // The id becomes part of a path, so it may not name another folder.
+  if (
+    !tool ||
+    !/^[\w.-]+$/.test(nativeSessionId) ||
+    /^\.+$/.test(nativeSessionId)
+  )
+    return { main: [], agents }
+  const addMain = async (path: string) => {
+    const info = await stat(path).catch(() => null)
+    if (info?.isFile()) main.set(path, info.mtimeMs)
+  }
+  const folders = await toolFolders(input.homeDir, tool, input.configDir)
+  if (tool === 'claude')
+    for (const folder of folders)
+      for (const project of await entriesOf(join(folder, 'projects'))) {
+        if (!project.isDirectory()) continue
+        const root = join(folder, 'projects', project.name)
+        await addMain(join(root, `${nativeSessionId}.jsonl`))
+        const subagents = join(root, nativeSessionId, 'subagents')
+        const files = await readdir(subagents, {
+          withFileTypes: true,
+          recursive: true,
+        }).catch(() => [])
+        for (const file of files)
+          if (file.isFile() && file.name.endsWith('.jsonl'))
+            agents.push({
+              path: join(file.parentPath, file.name),
+              agentId: basename(file.name, '.jsonl').replace(/^agent-/, ''),
+            })
+      }
+  else
+    for (const folder of folders) {
+      const root = join(folder, 'sessions')
+      for (const year of await entriesOf(root))
+        for (const month of await entriesOf(join(root, year.name)))
+          for (const day of await entriesOf(join(root, year.name, month.name)))
+            for (const file of await entriesOf(
+              join(root, year.name, month.name, day.name)
+            ))
+              if (
+                file.name.endsWith('.jsonl') &&
+                file.name.includes(nativeSessionId)
+              )
+                await addMain(
+                  join(root, year.name, month.name, day.name, file.name)
+                )
+    }
+  return {
+    main: [...main].sort(([, a], [, b]) => b - a).map(([path]) => path),
+    agents,
+  }
 }
 
 /**
@@ -149,11 +252,12 @@ export function createSessionArtifacts(options: SessionArtifactsOptions) {
     if (resume) metadata.resume = resume
     else
       metadata.resumeUnavailable = `no verified resume command for ${identity.harness}`
-    const transcriptPath = await findTranscript(
-      options.homeDir,
-      identity.harness,
-      identity.nativeSessionId
-    )
+    const files = await findSessionFiles({
+      homeDir: options.homeDir,
+      ...identity,
+      configDir: launchConfigDir(identity.harness, entry.launch?.installEnv),
+    })
+    const transcriptPath = files.main[0] ?? null
     // Only a worker that was asked for a goal can be missing one.
     if (
       entry.launch?.goalRequested &&

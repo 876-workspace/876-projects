@@ -276,6 +276,29 @@ export const findOpenByNativeRef = (
     select: openSessionSelect,
   })
 
+const machineSessionSelect = {
+  id: true,
+  parentExecutionId: true,
+  briefId: true,
+  nativeRef: true,
+  startedAt: true,
+  finishedAt: true,
+  run: { select: { projectId: true } },
+  usage: { select: { inputTokens: true, outputTokens: true } },
+  runtimeBinding: {
+    select: {
+      provider: true,
+      authority: true,
+      runtimeStatus: true,
+      pid: true,
+      pidStartTime: true,
+      heartbeatAt: true,
+      runtimeUpdatedAt: true,
+      metadata: true,
+    },
+  },
+} satisfies Prisma.ExecutionSelect
+
 /** Most open sessions one machine's orphan check reads. */
 const MACHINE_OPEN_SESSION_LIMIT = 500
 
@@ -296,26 +319,52 @@ export const listOpenOnMachine = (tenantId: string, machineId: string) =>
     },
     orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
     take: MACHINE_OPEN_SESSION_LIMIT,
-    select: {
-      id: true,
-      parentExecutionId: true,
-      briefId: true,
-      nativeRef: true,
-      startedAt: true,
-      runtimeBinding: {
-        select: {
-          provider: true,
-          authority: true,
-          runtimeStatus: true,
-          pid: true,
-          pidStartTime: true,
-          heartbeatAt: true,
-          runtimeUpdatedAt: true,
-          metadata: true,
-        },
-      },
-    },
+    select: machineSessionSelect,
   })
+
+/**
+ * One page of the executions of a machine that ran a native session of their
+ * own, newest first. A sub-agent's usage is in its parent's session. With an
+ * execution ID: every execution of the same session, whatever its age.
+ */
+export async function listNativeOnMachine(
+  tenantId: string,
+  machineId: string,
+  query: {
+    since?: number
+    executionId?: string
+    after?: string
+    limit: number
+  }
+) {
+  const named = query.executionId
+    ? await prisma.execution.findFirst({
+        where: { tenantId, id: query.executionId },
+        select: { nativeRef: true },
+      })
+    : null
+  if (query.executionId && !named?.nativeRef) return []
+  return prisma.execution.findMany({
+    where: {
+      tenantId,
+      runtimeBinding: { is: { tenantId, machineId } },
+      nativeRef: named?.nativeRef ?? { not: null },
+      NOT: { nativeRef: { contains: '#' } },
+      ...(query.since !== undefined && !named
+        ? {
+            OR: [
+              { finishedAt: null },
+              { finishedAt: { gte: BigInt(query.since) } },
+            ],
+          }
+        : {}),
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: query.limit,
+    ...(query.after ? { cursor: { id: query.after }, skip: 1 } : {}),
+    select: machineSessionSelect,
+  })
+}
 
 /** The last MCP call of each session, for its liveness. */
 export async function lastMcpActivity(

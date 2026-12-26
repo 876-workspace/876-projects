@@ -11,6 +11,8 @@ export interface ParsedLine {
   nativeSessionId?: string
   /** The raw line when it is the harness's terminal event for end classification. */
   terminal?: string
+  /** The tool's own token total of the run so far; a later line replaces it. */
+  harnessTotalTokens?: number
   /** True when the line was valid JSON with a type this parser does not know. */
   unknown?: boolean
 }

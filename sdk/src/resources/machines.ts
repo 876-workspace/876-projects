@@ -17,6 +17,7 @@ import {
   type EnrollMachine,
   type MachineCommandRequest,
   type MachineHeartbeat,
+  type MachineSessionsQuery,
 } from '../machines.js'
 import {
   claimResultSchema,
@@ -406,18 +407,22 @@ export function createMachinesResource(
         machineHeartbeatResponseSchema
       )
     },
-    /** Open sessions bound to one machine; authorized by the machine credential. */
+    /**
+     * Open sessions bound to one machine, or with a query every session with a
+     * native reference; authorized by the machine credential.
+     */
     openSessions(
       organizationId: string,
       machine: string,
       credential: string,
-      options: RequestOptions = {}
+      options: RequestOptions & { query?: MachineSessionsQuery } = {}
     ) {
       return request(
         runtime,
         {
           method: 'GET',
           path: `${base(organizationId)}/machines/${encodeURIComponent(machine)}/open-sessions`,
+          ...(options.query ? { query: options.query } : {}),
           signal: options.signal,
           headers: { 'x-876-machine-token': credential },
         },

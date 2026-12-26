@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { RecordUsageInput } from '@876/projects'
 import { disconnectDb, prisma } from '../../db/index.js'
+import { listNativeOnMachine } from '../agent-sessions/agent-session.machine-reads.js'
 import {
   createUsageOrganization,
   usageReading as reading,
@@ -355,6 +356,104 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         harnessTotalTokens: 1_000_000,
       })
       expect(await state()).toEqual(['partial', 'tool-total-higher'])
+    })
+
+    it('compares the total of a resumed session with everything stored for it', async () => {
+      const nativeRef = 'claude-code:resumed'
+      const inSession = { nativeSessionId: 'resumed' }
+      const key = (name: string) => `claude:${org.id(name)}`
+      const first = await org.addExecution('resumed_1', {
+        nativeRef,
+        startedAt: BigInt(org.at),
+        finishedAt: BigInt(org.at + 50),
+      })
+      const second = await org.addExecution('resumed_2', {
+        nativeRef,
+        startedAt: BigInt(org.at + 100),
+        finishedAt: BigInt(org.at + 150),
+      })
+      await send(first, {
+        observations: [
+          reading(key('before'), { ...inSession, inputTokens: 50_000 }),
+        ],
+        final: true,
+      })
+      await send(second, {
+        observations: [
+          reading(key('after'), {
+            ...inSession,
+            inputTokens: 20_000,
+            observedAt: org.at + 120,
+          }),
+        ],
+        final: true,
+        harnessTotalTokens: 70_002,
+      })
+      expect(await totals(second)).toMatchObject({
+        inputTokens: 20_000,
+        completeness: 'complete',
+      })
+    })
+
+    it('lists the native sessions of a machine in pages', async () => {
+      const machineId = org.id('machine')
+      await prisma.machine.create({
+        data: {
+          id: machineId,
+          tenantId: org.tenantId,
+          label: 'worker',
+          ...org.stamps,
+        },
+      })
+      const add = async (
+        name: string,
+        data: Parameters<typeof org.addExecution>[1]
+      ) => {
+        const id = await org.addExecution(name, data)
+        await prisma.executionRuntimeBinding.create({
+          data: {
+            executionId: id,
+            tenantId: org.tenantId,
+            machineId,
+            provider: 'local',
+            authority: 'projects',
+          },
+        })
+        return id
+      }
+      const at = BigInt(org.at)
+      const old = await add('list_old', {
+        nativeRef: 'claude-code:one',
+        createdAt: at,
+        finishedAt: at,
+      })
+      const again = await add('list_again', {
+        nativeRef: 'claude-code:one',
+        createdAt: at + 10n,
+        finishedAt: at + 20n,
+      })
+      const open = await add('list_open', {
+        nativeRef: 'claude-code:two',
+        createdAt: at + 30n,
+      })
+      await add('list_child', { nativeRef: 'claude-code:two#a1' })
+      await add('list_none', {})
+      const page = async (query: { [key: string]: unknown }) =>
+        (
+          await listNativeOnMachine(org.tenantId, machineId, {
+            limit: 10,
+            ...query,
+          })
+        ).map((row) => row.id)
+      expect(await page({})).toEqual([open, again, old])
+      expect(await page({ limit: 2 })).toEqual([open, again])
+      expect(await page({ limit: 2, after: again })).toEqual([old])
+      expect(await page({ since: org.at + 5 })).toEqual([open, again])
+      // One execution brings the others of its session, whatever their age.
+      expect(await page({ executionId: again, since: org.at + 5 })).toEqual([
+        again,
+        old,
+      ])
     })
 
     it('replaces only the counts that a later self-report has, and drops the report for real records', async () => {

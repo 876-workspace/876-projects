@@ -44,6 +44,8 @@ export type LaunchTapSinkHooks = {
   markObserverRefused: (reason: string | null) => Promise<void>
   markObserverRegistered: (observerId: string) => Promise<void>
   onActivity?: (atMs: number) => void
+  /** The tool's own token total of the run so far. */
+  onHarnessTotal?: (tokens: number) => void
   onModelTurnSucceeded?: (observedAt: number) => Promise<void>
   onQuotaExhausted?: (info: { at: number; resetsAt?: number }) => Promise<void>
 }
@@ -150,6 +152,9 @@ export function createLaunchTap(input: LaunchTapContext): LaunchTap | null {
     handleHook,
     ...(input.sink.onActivity
       ? { onActivity: input.sink.onActivity }
+      : {}),
+    ...(input.sink.onHarnessTotal
+      ? { onHarnessTotal: input.sink.onHarnessTotal }
       : {}),
     ...(input.sink.onQuotaExhausted
       ? { onQuotaExhausted: input.sink.onQuotaExhausted }

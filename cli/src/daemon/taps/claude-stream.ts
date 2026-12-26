@@ -5,6 +5,7 @@ import type { TapAttributes } from '@876/projects/runtime/tap'
 
 import { deriveToolActivity } from '../../integration/hook-activity.js'
 import type { HookEvent } from '../../integration/hook-normalize.js'
+import { claudeModelUsageTotal } from '../usage-claude.js'
 import { claudeTokenAttributes } from './claude-usage.js'
 import type {
   ParsedLine,
@@ -515,6 +516,7 @@ export function createClaudeStreamParser(
       const taps: ParsedTapEvent[] = []
       const hooks: HookEvent[] = []
       let terminal: string | undefined
+      let harnessTotalTokens: number | null = null
 
       switch (type) {
         case 'system':
@@ -541,6 +543,7 @@ export function createClaudeStreamParser(
           break
         case 'result':
           terminal = handleResult(obj, at, parentAgentId, line, taps, hooks)
+          harnessTotalTokens = claudeModelUsageTotal(obj.modelUsage)
           break
       }
 
@@ -549,6 +552,7 @@ export function createClaudeStreamParser(
         hooks,
         ...(learnedSessionId ? { nativeSessionId: learnedSessionId } : {}),
         ...(terminal !== undefined ? { terminal } : {}),
+        ...(harnessTotalTokens !== null ? { harnessTotalTokens } : {}),
       }
     },
   }

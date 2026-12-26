@@ -23,8 +23,9 @@ import type { HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
 import { collectUsageSnapshot, formatUsageSnapshot } from './usage-snapshot.js'
 import { diagnoseUsageReader } from './usage-debug.js'
+import { connectUsageRescan, parseRescanOptions, runUsageRescan } from './usage-rescan.js'
 
-export const USAGE_HELP = 'Usage: eight76 usage [snapshot [--local|--refresh] [--json]] | check --harness <h> --account <a> --verbose | check|classify|show --harness <h> --account <a> --model <m> [--exit-code <n>] [--signal <s>] [--observed-at <epoch-seconds>]'
+export const USAGE_HELP = 'Usage: eight76 usage [snapshot [--local|--refresh] [--json]] | check --harness <h> --account <a> --verbose | check|classify|show --harness <h> --account <a> --model <m> [--exit-code <n>] [--signal <s>] [--observed-at <epoch-seconds>] | rescan [--since YYYY-MM-DD] [--execution <id>] [--harness <h>] [--apply] [--json]'
 
 /** Shows this machine's failed reads beside the accounts of the merged view. */
 function withLocalErrors(
@@ -146,6 +147,19 @@ export async function commandUsage(
     }
     out.log(json ? JSON.stringify({ ...snapshot, fleetContext }, null, 2) : `${formatUsageSnapshot(snapshot)}\n${formatFleetContext(fleetContext)}`)
     return 0
+  }
+  if (command === 'rescan') {
+    const options = parseRescanOptions(flags, deps.now)
+    if (!options) {
+      out.log(USAGE_HELP)
+      return 2
+    }
+    const connected = await connectUsageRescan(host.homeDir)
+    if (!connected) {
+      out.log('This machine is not enrolled with the server. Run eight76 daemon status.')
+      return 1
+    }
+    return runUsageRescan(connected, out, options)
   }
   const verbose = command === 'check' && flags.includes('--verbose')
   const pairs = verbose ? flags.filter((flag) => flag !== '--verbose') : flags

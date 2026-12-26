@@ -12,19 +12,13 @@ import {
   type DetectedPlan,
 } from './plan-label.js'
 import { parseQuotaReset } from './quota.js'
-import type { UsageObservationInput } from '@876/projects'
 import type { LimitConfidence } from '@876/projects/usage-ledger'
 import type { LedgerRow } from './usage-ledger.js'
+import type { UsageRecord } from './usage-session.js'
 import {
   readT3UsageWindows,
   type T3UsageWindowSource,
 } from './t3-usage-source.js'
-
-/** One request of a session file, as sent to the usage ledger. */
-export type UsageRecord = UsageObservationInput & {
-  source: 'transcript'
-  grain: 'request'
-}
 
 /** A reading as sent to the shared ledger. */
 export type LimitInput = LedgerRow & { observedOnMachineId: string }
@@ -320,84 +314,6 @@ export function readGrokBilling(
       observedAt: ctx.observedAt,
     },
   }
-}
-
-export function readClaudeSession(
-  text: string,
-  ctx: {
-    sessionId: string
-    harnessKey?: string
-  }
-): { observations: UsageRecord[] } {
-  const observations: UsageRecord[] = []
-  const seen = new Set<string>()
-  const harnessKey = ctx.harnessKey ?? 'claude-code'
-
-  const lines = text.split('\n')
-  for (const line of lines) {
-    const trimmed = line.trim()
-    if (!trimmed) continue
-    let parsed: Record<string, unknown>
-    try {
-      parsed = JSON.parse(trimmed) as Record<string, unknown>
-    } catch {
-      continue
-    }
-    if (!parsed || typeof parsed !== 'object') continue
-
-    const message =
-      parsed.message && typeof parsed.message === 'object'
-        ? (parsed.message as Record<string, unknown>)
-        : null
-    if (!message) continue
-    const usage =
-      message.usage && typeof message.usage === 'object'
-        ? (message.usage as Record<string, unknown>)
-        : null
-    if (!usage) continue
-
-    if (message.model === '<synthetic>') continue
-
-    const messageId = String(message.id ?? '')
-    const requestId = String(parsed.requestId ?? '')
-    // Without either id the line has no stable identity: counting it would collapse
-    // every such line into one observation.
-    if (!messageId && !requestId) continue
-    const requestKey = requestId
-      ? `claude:${requestId}`
-      : `claude:msg:${messageId}`
-    if (seen.has(requestKey)) continue
-    seen.add(requestKey)
-
-    const observedAt = parseTimestamp(parsed.timestamp)
-    const input = tokenCount(usage.input_tokens)
-    const cacheRead = tokenCount(usage.cache_read_input_tokens)
-    const cacheCreation = tokenCount(usage.cache_creation_input_tokens)
-    const output = tokenCount(usage.output_tokens)
-    if (
-      input === null ||
-      cacheRead === null ||
-      cacheCreation === null ||
-      output === null
-    )
-      continue
-
-    observations.push({
-      requestKey,
-      source: 'transcript',
-      grain: 'request',
-      harnessKey,
-      nativeSessionId: ctx.sessionId,
-      ...(message.model ? { rawModel: String(message.model) } : {}),
-      inputTokens: input + cacheRead + cacheCreation,
-      cachedInputTokens: cacheRead,
-      cacheWrite5mTokens: cacheCreation,
-      outputTokens: output,
-      observedAt,
-    })
-  }
-
-  return { observations }
 }
 
 const slug = (name: string) =>

@@ -15,7 +15,6 @@ import { emptyState, type Entry } from './state.js'
 import {
   readAgyTier,
   readAgyUsage,
-  readClaudeSession,
   readClaudeUsage,
   readCodexRollout,
   grokPrincipalId,
@@ -356,65 +355,6 @@ describe('usage-readers', () => {
     ).toBeNull()
   })
 
-  it('2. Claude fixture (5 usage lines, one duplicated, one <synthetic>) -> 3 observations with exact numbers, including the input sum rule', async () => {
-    const text = await readFile(
-      join(FIXTURES_DIR, 'claude-session.jsonl'),
-      'utf8'
-    )
-
-    const result = readClaudeSession(text, {
-      sessionId: 'sess_claude_456',
-    })
-
-    expect(result.observations).toHaveLength(3)
-
-    // First line: inputTokens = 1000 + 300 (cache read) + 200 (cache write) = 1500
-    expect(result.observations[0]).toEqual({
-      requestKey: 'claude:req_1',
-      source: 'transcript',
-      grain: 'request',
-      nativeSessionId: 'sess_claude_456',
-      harnessKey: 'claude-code',
-      rawModel: 'claude-3-5-sonnet-20241022',
-      inputTokens: 1500,
-      cachedInputTokens: 300,
-      cacheWrite5mTokens: 200,
-      outputTokens: 150,
-      observedAt: Math.floor(Date.parse('2026-11-09T11:00:00.000Z') / 1000),
-    })
-
-    // Third line (<synthetic>) was skipped; line 4 is sidechain subagent:
-    // inputTokens = 400 + 100 + 50 = 550
-    expect(result.observations[1]).toEqual({
-      requestKey: 'claude:req_3',
-      source: 'transcript',
-      grain: 'request',
-      nativeSessionId: 'sess_claude_456',
-      harnessKey: 'claude-code',
-      rawModel: 'claude-3-5-haiku-20241022',
-      inputTokens: 550,
-      cachedInputTokens: 100,
-      cacheWrite5mTokens: 50,
-      outputTokens: 80,
-      observedAt: Math.floor(Date.parse('2026-11-09T11:10:00.000Z') / 1000),
-    })
-
-    // Line 5: inputTokens = 2000 + 500 + 100 = 2600
-    expect(result.observations[2]).toEqual({
-      requestKey: 'claude:req_4',
-      source: 'transcript',
-      grain: 'request',
-      nativeSessionId: 'sess_claude_456',
-      harnessKey: 'claude-code',
-      rawModel: 'claude-3-5-sonnet-20241022',
-      inputTokens: 2600,
-      cachedInputTokens: 500,
-      cacheWrite5mTokens: 100,
-      outputTokens: 300,
-      observedAt: Math.floor(Date.parse('2026-11-09T11:15:00.000Z') / 1000),
-    })
-  })
-
   it('3. Malformed lines are skipped without throwing', async () => {
     const text = await readFile(join(FIXTURES_DIR, 'malformed.jsonl'), 'utf8')
 
@@ -430,14 +370,6 @@ describe('usage-readers', () => {
     expect(codexResult?.observations).toHaveLength(1)
     expect(codexResult?.observations[0].inputTokens).toBe(50)
     expect(codexResult?.limits).toHaveLength(0)
-
-    let claudeResult: ReturnType<typeof readClaudeSession> | undefined
-    expect(() => {
-      claudeResult = readClaudeSession(text, {
-        sessionId: 'sess_malformed',
-      })
-    }).not.toThrow()
-    expect(claudeResult?.observations).toHaveLength(0)
   })
 
   it('skips readings with a malformed number instead of poisoning the batch', () => {
@@ -503,24 +435,6 @@ describe('usage-readers', () => {
     expect(bothWeekly.limits.map((l) => [l.windowKind, l.usedPercent])).toEqual(
       [['weekly', 10]]
     )
-  })
-
-  it('skips Claude usage lines that have neither a message id nor a request id', () => {
-    const line = (message: Record<string, unknown>, requestId?: string) =>
-      JSON.stringify({
-        timestamp: '2026-11-09T11:00:00.000Z',
-        ...(requestId ? { requestId } : {}),
-        message: {
-          model: 'claude-x',
-          usage: { input_tokens: 5, output_tokens: 1 },
-          ...message,
-        },
-      })
-    const result = readClaudeSession(
-      [line({}), line({}), line({ id: 'm1' }, 'r1')].join('\n'),
-      { sessionId: 's' }
-    )
-    expect(result.observations.map((o) => o.requestKey)).toEqual(['claude:r1'])
   })
 
   it('readOpenRouterUsage reads key budget, free daily quota, and account credits from the official API without leaking the key', async () => {

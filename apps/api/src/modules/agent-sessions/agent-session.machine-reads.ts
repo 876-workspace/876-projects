@@ -6,3 +6,10 @@ export function listOpenOnMachine(
 ) {
   return repository.listOpenOnMachine(...args)
 }
+
+/** Every session of a machine that has a native reference, in pages. */
+export function listNativeOnMachine(
+  ...args: Parameters<typeof repository.listNativeOnMachine>
+) {
+  return repository.listNativeOnMachine(...args)
+}
