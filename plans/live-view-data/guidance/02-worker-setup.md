@@ -9,6 +9,7 @@
 | 5 | `/root/wt/lv-05` on hz-main | PROJ-1380 |
 | 6 | `/root/wt/lv-06` on hz-main | PROJ-1414 |
 | 4 | `/root/wt/lv-04` on hz-main | PROJ-1379 |
+| 11 | `/root/wt/lv-11` on powerhouse | PROJ-158 |
 
 - Work only in your worktree, with absolute paths. Never edit `/root/projects/876-projects` or another phase's worktree.
 - Workers started with `eight76` start their session as the launch prompt says. A sub-agent does not start or update a session: its calls would change the orchestrator's (PROJ-158).

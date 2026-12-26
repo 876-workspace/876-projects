@@ -143,6 +143,7 @@ The example of 6 orchestrators with 35 agents each: about 1,050,000 characters t
 | 8 | Home refresh | PROJ-1381 | briefs/08-home-refresh.md | Medium | None |
 | 10 | Removal of the old live view | PROJ-1380 | briefs/10-old-live-view-removal.md | Small | 3 to 6 |
 | 9 | Read time of the Home snapshot | PROJ-1383 | briefs/09-home-snapshot-read-time.md | Large | None |
+| 11 | Sessions of sub-agents on a shared connection | PROJ-158 | briefs/11-sub-agent-sessions.md | Small | None |
 | 7 | Live records guide | PROJ-1382 | briefs/07-live-records-guide.md | Small | All, released |
 
 Fleet workers write Phases 1 to 6, 8, 9 and 10. Phase 7 needs the release and access to 876 Projects, so the orchestrator writes it. `runbook.md` has the branches and the release steps.
