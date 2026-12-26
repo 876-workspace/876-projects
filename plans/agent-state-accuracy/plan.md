@@ -23,8 +23,11 @@ The live view, the fleet board, the command line and MCP read the same records, 
 | 4 | Own milestones and shorter My Work reads | PROJ-1441, PROJ-1443 | none | briefs/04-own-milestones-and-my-work-reads.md |
 | 5 | Native to-do lists of every agent | PROJ-1444 | none | briefs/05-native-to-do-lists.md |
 | 6 | Clean exits at session end and in the daemon | PROJ-1416 | 2, 4, 5 | briefs/06-clean-exits-at-session-end-and-in-the-daemon.md |
+| 7 | Projects reminders on the new Work contract | PROJ-1446 | 4 | briefs/07-projects-reminders-on-the-new-work-contract.md |
 
 Phases 1 to 4 change different files and run at the same time. Phase 5 touches one file of Phase 3, `hook-run.ts`; the orchestrator merges Phase 3 first.
+
+Phase 7 joined on 2026-12-26: the release of 876 Calendar needs it, and one release of Projects is better than two.
 
 ## Risks
 

@@ -15,9 +15,14 @@
 | 4 | `feature/agent-state-accuracy-04-reads` | | Sonnet, claude4 | #678 | Merged |
 | 5 | `feature/agent-state-accuracy-05-to-do-lists` | | Codex Sol, high | #679 | Merged |
 | 6 | `feature/agent-state-accuracy-06-clean-exits` | 2, 4, 5 | Codex Sol, high | | In progress |
+| 7 | `feature/agent-state-accuracy-07-reminders` | 4 | Codex Sol, high | | In progress |
 
 ## Release
 
-1. Merge the six phases, run the typechecks of `apps/api`, `cli`, `sdk` and `mcp`, and the changed tests.
+1. Merge the seven phases, run the typechecks of `apps/api`, `cli`, `sdk` and `mcp`, and the changed tests.
 2. Deploy the API first, then merge to `main`. The machines rebuild their tools from `main`, and the new tools need the field `todo_state` in the answers. Then restart both daemons and run `eight76 setup --yes --harness claude-code` on both machines.
 3. Check what Verification in the plan lists, then close the Issues.
+
+## Together with the calendar release of 876
+
+Work from 876 `main` and this Projects release go live one right after the other: Core, the scope grant, Work with its migrations, then the Projects API with its migration and a provider built from the same 876 commit, then CRM, Billing, Console and Invoice.
