@@ -99,6 +99,17 @@ async function primaryCalendar(org: string, userId: string) {
   return (await repository.list(org, 'calendar')).map((row) => workCalendarSchema.parse(row.data))
     .find((calendar) => calendar.isPrimary && calendar.ownerUserId === userId)
 }
+async function readReminder(org:string,id:string,caller:WorkRecordCaller | {actingUserId:string}) {
+  const current = await read(org,'reminder',id,workReminderSchema)
+  if (current.error) return current
+  const {context,userId} = current.data
+  const allowed = 'context' in caller ?
+    context?.service===caller.context.service && context.resource===caller.context.resource && context.id===caller.context.id :
+    caller.actingUserId===userId
+  return allowed ? current : fail('work/reminder-not-found')
+}
+
+const reminderRules = recurrence('reminder',workReminderSchema)
 const eventRules = recurrence('event', workEventResourceSchema)
 
 const client: Client = {
@@ -162,13 +173,32 @@ const client: Client = {
   },
   reminders: {
     list: (org, filter) => list(org, 'reminder', workReminderSchema, filter),
-    retrieve: (org, id) => read(org, 'reminder', id, workReminderSchema),
+    retrieve: readReminder,
     create: (org, input) => save(org, 'reminder', workReminderSchema.parse({ object: 'reminder', id: generateId('localWorkReminder'), organizationId: org,
-      context: null, note: null, remindAt: null, offsetMinutesBeforeDue: null, channel: 'in-app', timeZone: null,
+      context: null, note: null, channel: 'in-app', timeZone: null,
       recurrenceRuleId: null, status: 'SCHEDULED', sentAt: null, dismissedAt: null, ...input, createdAt: now(), updatedAt: now() })),
-    update: (org, id, input) => update(org, 'reminder', id, input, workReminderSchema),
-    delete: (org, id) => remove(org, 'reminder', id),
-    recurrence: recurrence('reminder', workReminderSchema),
+    async update(org,id,input,caller) {
+      const current = await readReminder(org,id,caller)
+      return current.error ? current : update(org,'reminder',id,input,workReminderSchema)
+    },
+    async delete(org,id,_deletedBy,caller) {
+      const current = await readReminder(org,id,caller)
+      return current.error ? current : remove(org,'reminder',id)
+    },
+    recurrence: {
+      async retrieve(org,id,caller) {
+        const current=await readReminder(org,id,caller)
+        return current.error ? current : reminderRules.retrieve(org,id)
+      },
+      async set(org, id, input, caller) {
+        const current=await readReminder(org,id,caller)
+        return current.error ? current : reminderRules.set(org,id,input,caller.actingUserId)
+      },
+      async clear(org,id,caller) {
+        const current=await readReminder(org,id,caller)
+        return current.error ? current : reminderRules.clear(org,id)
+      },
+    },
   },
   eventParticipants: {
     async create(org, eventId, input, caller) {

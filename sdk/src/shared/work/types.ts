@@ -3,6 +3,7 @@ import { z } from 'zod'
 export const WORK_SERVICE_KEY = 'work' as const
 
 const titleSchema = z.string().trim().min(1).max(240)
+const reminderNoteSchema = z.string().max(4000)
 const longTextSchema = z.string().max(10_000)
 const idSchema = z.string().trim().min(1)
 const unixSchema = z.number().int()
@@ -496,7 +497,6 @@ export const workReminderSchema = z.object({
   title: z.string(),
   note: z.string().nullable(),
   remindAt: unixSchema.nullable(),
-  offsetMinutesBeforeDue: z.number().int().min(0).max(525600).nullable(),
   channel: z.string().trim().min(1).max(120),
   timeZone: z.string().nullable(),
   recurrenceRuleId: z.string().nullable(),
@@ -510,33 +510,18 @@ export const workReminderSchema = z.object({
 })
 export type WorkReminder = z.infer<typeof workReminderSchema>
 
-export const createWorkReminderInputSchema = z
-  .strictObject({
-    context: workContextSchema.optional().nullable(),
-    title: titleSchema,
-    note: longTextSchema.optional().nullable(),
-    remindAt: unixSchema.optional().nullable(),
-    offsetMinutesBeforeDue: z
-      .number()
-      .int()
-      .min(0)
-      .max(525600)
-      .optional()
-      .nullable(),
-    channel: z.string().trim().min(1).max(120).optional(),
-    timeZone: timeZoneSchema.optional().nullable(),
-    recurrenceRuleId: idSchema.optional().nullable(),
-    userId: idSchema,
-    status: workReminderStatusSchema.optional(),
-    createdBy: idSchema,
-  })
-  .superRefine((value, context) => {
-    if (value.remindAt == null && value.offsetMinutesBeforeDue == null)
-      context.addIssue({
-        code: 'custom',
-        message: 'Either remindAt or offsetMinutesBeforeDue must be provided.',
-      })
-  })
+export const createWorkReminderInputSchema = z.strictObject({
+  context: workContextSchema.optional().nullable(),
+  title: titleSchema,
+  note: reminderNoteSchema.optional().nullable(),
+  remindAt: unixSchema,
+  channel: z.string().trim().min(1).max(120).optional(),
+  timeZone: timeZoneSchema.optional().nullable(),
+  recurrenceRuleId: idSchema.optional().nullable(),
+  userId: idSchema,
+  status: workReminderStatusSchema.optional(),
+  createdBy: idSchema,
+})
 export type CreateWorkReminderInput = z.infer<
   typeof createWorkReminderInputSchema
 >
@@ -545,15 +530,8 @@ export const updateWorkReminderInputSchema = z
   .strictObject({
     context: workContextSchema.optional().nullable(),
     title: titleSchema.optional(),
-    note: longTextSchema.optional().nullable(),
-    remindAt: unixSchema.optional().nullable(),
-    offsetMinutesBeforeDue: z
-      .number()
-      .int()
-      .min(0)
-      .max(525600)
-      .optional()
-      .nullable(),
+    note: reminderNoteSchema.optional().nullable(),
+    remindAt: unixSchema.optional(),
     channel: z.string().trim().min(1).max(120).optional(),
     timeZone: timeZoneSchema.optional().nullable(),
     recurrenceRuleId: idSchema.optional().nullable(),
@@ -640,6 +618,13 @@ export const workCalendarSchema = z.object({
   description: z.string().nullable(),
   timeZone: z.string(),
   visibility: workCalendarVisibilitySchema,
+  kind: z.enum(['personal', 'organization']).optional(),
+  isDefault: z.boolean().optional(),
+  access: z.enum(['OWNER', 'EDITOR', 'VIEWER']).optional(),
+  subscriptionId: z.string().nullable().optional(),
+  color: z.string().nullable().optional(),
+  isVisible: z.boolean().nullable().optional(),
+  defaultReminderMinutes: z.array(z.number().int()).nullable().optional(),
   isPrimary: z.boolean(),
   createdBy: z.string(),
   createdAt: unixSchema,
@@ -792,6 +777,7 @@ export const workEventSchema = z.object({
   endDate: dateOnlySchema.nullable(),
   recurrenceRuleId: z.string().nullable(),
   recurrenceId: z.string().nullable(),
+  seriesId: z.string().nullable().optional(),
   participants: z.array(workEventParticipantSchema),
   createdBy: z.string(),
   createdAt: unixSchema,
@@ -1028,6 +1014,9 @@ export type WorkTaskListResourceFilter = {
 }
 
 export type WorkReminderListFilter = {
+  actingUserId?: string
+  callerService?: 'projects'
+  callerResources?: string[]
   context?: WorkContext
   userId?: string
   status?: WorkReminderStatus

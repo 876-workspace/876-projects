@@ -75,6 +75,20 @@ async function reconcileAgentSessions(env: Env) {
   await reconcileOpenTenants()
 }
 
+/**
+ * The one-minute move of reminders whose due date changed, and the retry of
+ * moves Work refused. The same drain runs with `/internal/automation/drain`.
+ */
+async function moveReminders(env: Env) {
+  routeThroughHyperdrive(env)
+  await import('./configuration/startup.js')
+  const { initializeProviders } = await import('./providers/index.js')
+  await initializeProviders()
+  const { drainReminderOffsets } =
+    await import('./modules/calendar/calendar.service.js')
+  await drainReminderOffsets(25)
+}
+
 const worker = {
   async scheduled(controller, env, context) {
     // Each has its own promise, so that a failure of one never stops the other.
@@ -85,6 +99,7 @@ const worker = {
         return
       case MINUTE_CRON:
         context.waitUntil(reconcileAgentSessions(env))
+        context.waitUntil(moveReminders(env))
         return
       default:
         throw new Error(`No scheduled job for the cron "${controller.cron}"`)

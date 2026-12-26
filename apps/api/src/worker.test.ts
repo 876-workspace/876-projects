@@ -8,6 +8,17 @@ const mocks = vi.hoisted(() => ({
   reconcileOpenTenants: vi.fn(async () => undefined),
   initialize: vi.fn(),
   captureMessage: vi.fn(),
+  drainReminderOffsets: vi.fn(async () => ({ processed: 0, retrying: 0 })),
+}))
+
+vi.mock('./configuration/startup.js', () => ({}))
+// The shared test setup resets providers through the same module.
+vi.mock('./providers/index.js', () => ({
+  initializeProviders: vi.fn(),
+  setProvidersForTest: vi.fn(),
+}))
+vi.mock('./modules/calendar/calendar.service.js', () => ({
+  drainReminderOffsets: mocks.drainReminderOffsets,
 }))
 
 vi.mock('cloudflare:node', () => ({
@@ -111,8 +122,9 @@ describe('API worker instrumentation', () => {
       const { pending, context } = scheduledContext()
       await worker.scheduled(controllerFor('* * * * *'), {}, context)
       await Promise.all(pending)
-      expect(pending).toHaveLength(1)
+      expect(pending).toHaveLength(2)
       expect(mocks.reconcileOpenTenants).toHaveBeenCalledOnce()
+      expect(mocks.drainReminderOffsets).toHaveBeenCalledWith(25)
       expect(mocks.runAiCatalogSync).not.toHaveBeenCalled()
       expect(mocks.closeExpiredHandoffs).not.toHaveBeenCalled()
     })

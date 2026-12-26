@@ -307,7 +307,7 @@ async function executeCreateReminder(
   ctx: AutomationActionContext
 ): Promise<ActionResult> {
   const timing =
-    (action.remindAt ?? action.offsetMinutesBeforeDue)
+    (action.remindAt ?? action.offsetMinutesBeforeDue) != null
       ? {
           ...(action.remindAt !== undefined && action.remindAt !== null
             ? { remindAt: action.remindAt }
