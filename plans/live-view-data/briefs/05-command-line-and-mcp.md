@@ -4,6 +4,8 @@
 
 `eight76 live` and the MCP operation `session.live` read the live records, one level at a time, as short text or as the JSON of the API. The old nested shape and its route are removed.
 
+Read `../guidance/02-worker-setup.md` first: where to work, what you may run and what other workers hold.
+
 ## Scope
 
 | File | Change |

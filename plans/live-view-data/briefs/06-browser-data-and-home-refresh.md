@@ -4,6 +4,8 @@
 
 The web app can read the live records and keep them current with changes, ready for the owner's redesign. Home stops loading itself again at every refresh of its agent card. Nothing looks different.
 
+Read `../guidance/02-worker-setup.md` first: where to work, what you may run and what other workers hold.
+
 ## Scope
 
 | File | Change |

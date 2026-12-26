@@ -4,6 +4,8 @@
 
 The API answers the five read requests of the plan with the records of Phase 2, one level at a time, within the size limits, and shows each viewer only what they may see.
 
+Read `../guidance/02-worker-setup.md` first: where to work, what you may run and what other workers hold.
+
 ## Scope
 
 | File | Content |

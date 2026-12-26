@@ -4,6 +4,8 @@
 
 A caller that keeps watching sends the cursor of its last answer and gets only the records that changed since, with a new cursor.
 
+Read `../guidance/02-worker-setup.md` first: where to work, what you may run and what other workers hold.
+
 ## Scope
 
 - `apps/api/src/modules/agent-sessions/live-record.*`: one route, its parameters, its service function and one statement

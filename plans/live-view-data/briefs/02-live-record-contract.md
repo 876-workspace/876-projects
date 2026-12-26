@@ -4,6 +4,8 @@
 
 The SDK defines the live records once: their fields, states, limits, expandable paths and requests. The API, command line, MCP and web import them in later phases.
 
+Read `../guidance/02-worker-setup.md` first: where to work, what you may run and what other workers hold.
+
 ## Scope
 
 | File | Change |

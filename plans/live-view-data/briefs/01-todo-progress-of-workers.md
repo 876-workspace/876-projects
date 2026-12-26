@@ -4,6 +4,8 @@
 
 The current todo of a worker follows its work. A Claude worker is told how to send its todos and is reminded when they are old. A Codex plan without a status shows its first open item as the current one.
 
+Read `../guidance/02-worker-setup.md` first: where to work, what you may run and what other workers hold.
+
 ## Scope
 
 | File | Change |
