@@ -27,6 +27,7 @@ import {
   finishUnchangedUsage,
   readExecutionRollup,
   recomputeExecutionUsage,
+  recomputeExecutionUsages,
   type UsageReadUpdate,
 } from './delivery.usage.js'
 
@@ -845,8 +846,7 @@ export async function recordUsage(
           const closed = await finishUnchangedUsage(tenantId, ids, tx)
           for (const row of closed) updates.delete(row.executionId)
         }
-        for (const id of [...updates.keys()].sort())
-          await recomputeExecutionUsage(tenantId, id, updates.get(id), tx)
+        await recomputeExecutionUsages(tenantId, updates, tx)
         return stored
       },
       { timeout: 30_000, maxWait: 10_000 }
