@@ -36,6 +36,8 @@ model AutomationRule {
   teamId        String? @map("team_id")
   /// development.* only: target and source branch (exact or regex), repository, draft.
   developmentConditions Json @default("{}") @map("development_conditions")
+  /// Core user who last saved the rule, or null. "create event" actions run as this person.
+  savedByUserId String? @map("saved_by_user_id")
   deletedAt     BigInt? @map("deleted_at")
   createdAt     BigInt  @map("created_at")
   updatedAt     BigInt  @map("updated_at")

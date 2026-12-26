@@ -385,7 +385,10 @@ export function createCodeRouter() {
       const p = orgParams.parse(req.params)
       return sendProjectsResult(
         res,
-        await overview.applySuggestedRules(p.organizationId),
+        await overview.applySuggestedRules(
+          p.organizationId,
+          getSessionUserId(res)
+        ),
         201
       )
     }

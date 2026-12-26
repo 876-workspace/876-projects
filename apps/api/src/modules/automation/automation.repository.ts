@@ -168,6 +168,7 @@ export async function createRule(data: {
   priority?: number
   teamId?: string | null
   developmentConditions?: Prisma.InputJsonValue
+  savedByUserId: string | null
   createdAt: bigint
   updatedAt: bigint
 }): Promise<AutomationRuleRow> {
@@ -193,6 +194,7 @@ export async function updateRule(
     priority: number
     teamId: string | null
     developmentConditions: Prisma.InputJsonValue
+    savedByUserId: string | null
     updatedAt: bigint
   }>
 ): Promise<AutomationRuleRow> {

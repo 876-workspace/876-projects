@@ -35,6 +35,16 @@ export const RUN_STATUS_LABELS: Record<string, string> = {
   SHADOW_ONLY: 'Shadow only',
 }
 
+/** Run errors a person can act on, in words. Other errors show their code. */
+export const RUN_ERROR_LABELS: Record<string, string> = {
+  'automation/rule-author-missing':
+    'This rule has no saved author to create the event as. Open the rule and save it again.',
+  'automation/rule-author-not-allowed':
+    'The person who last saved this rule cannot create events in this project. Someone who can must open the rule and save it again.',
+  'automation/calendar-off':
+    'The calendar is turned off for this organization.',
+}
+
 export function triggerLabel(trigger: AutomationTrigger): string {
   return TRIGGER_LABELS[trigger]
 }

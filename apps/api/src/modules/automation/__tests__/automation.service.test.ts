@@ -150,7 +150,7 @@ describe('createRule', () => {
       ...body,
       trigger: 'development.pull-request.opened',
       actions: [{ type: 'set-field', fieldKey: 'state', value: 'in-review' }],
-    })
+    }, null)
     expect(result.error).toBeNull()
     expect(repository.createRule).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -164,7 +164,7 @@ describe('createRule', () => {
     const result = await service.createRule('org_1', {
       ...body,
       webhookSecret: 'super-secret',
-    })
+    }, null)
 
     expect(result.error).toBeNull()
     expect(secureField.sealWebhookSecret).toHaveBeenCalledWith(
@@ -179,7 +179,7 @@ describe('createRule', () => {
   })
 
   it('creates rules without a secret', async () => {
-    const result = await service.createRule('org_1', body)
+    const result = await service.createRule('org_1', body, null)
 
     expect(result.error).toBeNull()
     expect(secureField.sealWebhookSecret).not.toHaveBeenCalled()
@@ -192,7 +192,7 @@ describe('createRule', () => {
     const result = await service.createRule('org_1', {
       ...body,
       webhookSecret: 'super-secret',
-    })
+    }, null)
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/internal-error')
@@ -201,10 +201,19 @@ describe('createRule', () => {
 })
 
 describe('updateRule', () => {
+  it('replaces the saved author on every save, with nobody too', async () => {
+    await service.updateRule('org_1', 'arl_1', { name: 'Renamed' }, 'usr_2')
+    await service.updateRule('org_1', 'arl_1', { enabled: false }, null)
+
+    expect(
+      repository.updateRule.mock.calls.map(([, data]) => data.savedByUserId)
+    ).toEqual(['usr_2', null])
+  })
+
   it('rotates the webhook secret', async () => {
     const result = await service.updateRule('org_1', 'arl_1', {
       webhookSecret: 'rotated',
-    })
+    }, null)
 
     expect(result.error).toBeNull()
     expect(secureField.sealWebhookSecret).toHaveBeenCalledWith(
@@ -220,7 +229,7 @@ describe('updateRule', () => {
 
     const result = await service.updateRule('org_1', 'arl_1', {
       webhookSecret: null,
-    })
+    }, null)
 
     expect(result.error).toBeNull()
     expect(repository.updateRule).toHaveBeenCalledWith(
@@ -235,7 +244,7 @@ describe('updateRule', () => {
 
     const result = await service.updateRule('org_1', 'arl_missing', {
       name: 'Renamed',
-    })
+    }, null)
 
     expect(result.error?.code).toBe('projects/automation-rule-not-found')
     expect(secureField.sealWebhookSecret).not.toHaveBeenCalled()
@@ -302,13 +311,13 @@ describe('manual record button scope and event identity', () => {
       conditions: [{ fieldKey: 'module', op: 'equals' as const, value: 'risk-log' }],
       actions: [{ type: 'set-field' as const, fieldKey: 'cf:severity', value: 'high' }],
     }
-    expect((await service.createRule('org_1', button)).error).toBeNull()
-    expect((await service.createRule('org_1', { ...button, conditions: [] })).error?.code)
+    expect((await service.createRule('org_1', button, null)).error).toBeNull()
+    expect((await service.createRule('org_1', { ...button, conditions: [] }, null)).error?.code)
       .toBe('projects/invalid-request')
     expect((await service.createRule('org_1', {
       ...button, trigger: 'work-item.updated',
       conditions: [{ fieldKey: 'changedProperty', op: 'equals', value: 'title' }],
-    })).error?.code).toBe('projects/invalid-request')
+    }, null)).error?.code).toBe('projects/invalid-request')
   })
 })
 
@@ -418,14 +427,14 @@ describe('testRule dry-run', () => {
     }
     const result = await service.createRule('org_1', {
       ...rule, conditions: [{ fieldKey: 'recordType', op: 'is-empty' }],
-    })
+    }, null)
     expect(result.error?.code).toBe('projects/invalid-request')
     const scoped = await service.createRule('org_1', {
       ...rule, conditions: [{ fieldKey: 'layoutId', op: 'equals', value: 'lay_1' }],
-    })
+    }, null)
     expect(scoped.error).toBeNull()
     repository.retrieveRule.mockResolvedValue(ruleRow({ conditions: scoped.data?.conditions }))
-    expect((await service.updateRule('org_1', 'arl_1', { trigger: 'time-entry.submitted' })).error?.code)
+    expect((await service.updateRule('org_1', 'arl_1', { trigger: 'time-entry.submitted' }, null)).error?.code)
       .toBe('projects/invalid-request')
   })
 
@@ -798,15 +807,15 @@ describe('date-offset settings', () => {
       dateOffset: { field: 'issue.dueDate' as const, days: -3 },
     }
     repository.createRule.mockResolvedValue(ruleRow({ trigger: input.trigger, dateOffset: input.dateOffset }))
-    expect((await service.createRule('org_1', input)).error).toBeNull()
+    expect((await service.createRule('org_1', input, null)).error).toBeNull()
     expect(repository.createRule).toHaveBeenCalledWith(expect.objectContaining({
       enabled: false, dateOffset: input.dateOffset,
     }))
-    expect((await service.createRule('org_1', { ...input, dateOffset: null })).error?.param).toBe('dateOffset')
-    expect((await service.createRule('org_1', { ...input, trigger: 'work-item.updated' })).error?.param).toBe('dateOffset')
+    expect((await service.createRule('org_1', { ...input, dateOffset: null }, null)).error?.param).toBe('dateOffset')
+    expect((await service.createRule('org_1', { ...input, trigger: 'work-item.updated' }, null)).error?.param).toBe('dateOffset')
     expect((await service.createRule('org_1', { ...input, actions: [
       { type: 'call-webhook', url: 'https://example.com/dev/null' },
-    ] })).error?.param).toBe('actions')
+    ] }, null)).error?.param).toBe('actions')
     expect(repository.createRule).toHaveBeenCalledTimes(1)
   })
 

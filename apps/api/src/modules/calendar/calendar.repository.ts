@@ -670,14 +670,3 @@ export async function retrieveGoalTargetDate(
   })
   return row as unknown as { targetDate: bigint | number | null } | null
 }
-
-export async function retrieveEventStart(
-  tenantId: string,
-  eventId: string
-): Promise<{ eventId: string } | null> {
-  const row = await prisma['projectEventLink'].findFirst({
-    where: { tenantId, eventId },
-    select: { eventId: true },
-  })
-  return row
-}

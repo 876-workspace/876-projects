@@ -278,9 +278,11 @@ function validateDateOffsetRule(input: {
   return null
 }
 
+/** `savedByUserId` is the verified session user, or null when no person is saving. */
 export async function createRule(
   organizationId: string,
-  body: CreateRuleBody
+  body: CreateRuleBody,
+  savedByUserId: string | null
 ): Promise<ServiceResult<SerializedAutomationRule>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -325,6 +327,7 @@ export async function createRule(
     conditions: toJson(body.conditions ?? []),
     actions: toJson(body.actions),
     webhookSecret: sealed ? toJson({ ...sealed }) : null,
+    savedByUserId,
     createdAt: timestamp,
     updatedAt: timestamp,
   })
@@ -349,7 +352,8 @@ export async function retrieveRule(
 export async function updateRule(
   organizationId: string,
   id: string,
-  body: UpdateRuleBody
+  body: UpdateRuleBody,
+  savedByUserId: string | null
 ): Promise<ServiceResult<SerializedAutomationRule>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -414,6 +418,9 @@ export async function updateRule(
     ...(sealed !== undefined
       ? { webhookSecret: sealed ? toJson({ ...sealed }) : null }
       : {}),
+    // Replaced on every save, so a rule never runs as someone who has not seen
+    // what it now does.
+    savedByUserId,
     updatedAt: now(),
   })
   return { data: serializeAutomationRule(row), error: null }
