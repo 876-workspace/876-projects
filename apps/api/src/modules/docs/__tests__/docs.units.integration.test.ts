@@ -15,6 +15,7 @@ import type { DocsWriteUnitsInput } from '@876/projects/contracts'
 import * as preferences from '../../preferences/index.js'
 import { retrieveDetail, search } from '../docs.reads.js'
 import { getProjectConfig } from '../docs.project-config.js'
+import { upsertPolicyRow } from '../docs.policy.repository.js'
 import { approvePending } from '../docs.approval.repository.js'
 import { getProjectDocsReadiness } from '../../projects/project-docs.service.js'
 import { getProjectProgress } from '../../projects/project-progress.service.js'
@@ -104,22 +105,22 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         (await getProjectProgress(tenantId, projectId))?.documentation.current
       ).toBe(2)
     })
+    const endpoint = {
+      ...unit,
+      fields: {
+        method: 'GET',
+        path: '/users',
+        auth: 'Bearer token',
+        permissions: ['users.read'],
+        dataScope: 'Users in the current project',
+        params: [],
+        requestBody: 'No request body',
+        responses: { '200': { users: 'User[]' } },
+        errors: ['401 for an invalid token'],
+        sideEffects: [],
+      },
+    }
     it('keeps readers and search on published content until approval, replacing pending revisions', async () => {
-      const endpoint = {
-        ...unit,
-        fields: {
-          method: 'GET',
-          path: '/users',
-          auth: 'Bearer token',
-          permissions: ['users.read'],
-          dataScope: 'Users in the current project',
-          params: [],
-          requestBody: 'No request body',
-          responses: { '200': { users: 'User[]' } },
-          errors: ['401 for an invalid token'],
-          sideEffects: [],
-        },
-      }
       const first = await writeUnits(organizationId, projectId, {
         batchId: 'published-first',
         units: [endpoint],
@@ -128,17 +129,12 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       const old = await prisma.docsPage.findUniqueOrThrow({
         where: { id: pageId },
       })
-      vi.mocked(preferences.resolveForProject).mockResolvedValue([
-        {
-          key: 'docs.approval',
-          value: 'on',
-          source: 'project',
-          sourceScopeId: projectId,
-          lockedBy: null,
-          revision: 1,
-          enforced: true,
-        },
-      ])
+      await upsertPolicyRow(
+        tenantId,
+        projectId,
+        { publishing: { requireReview: true } },
+        null
+      )
       const update = {
         ...endpoint,
         sections: [
@@ -389,27 +385,41 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         /bodyMarkdown|Returns the users/
       )
     })
-    it('rolls the entire batch back when one unit fails content validation', async () => {
-      const result = await writeUnits(organizationId, projectId, {
-        batchId: 'invalid',
-        units: [
-          unit,
-          {
-            ...unit,
+    it.each([
+      { markdown: '- [ ] Implement this later', httpStatus: 400 },
+      { markdown: '{% callout type="tip" %}unclosed tag', httpStatus: 422 },
+    ])(
+      'publishes only the valid page when the other page fails with $httpStatus',
+      async ({ markdown, httpStatus }) => {
+        const result = await writeUnits(organizationId, projectId, {
+          batchId: 'invalid',
+          units: [
+            endpoint,
+            {
+              ...unit,
+              unitKey: 'module:apps/api/invalid',
+              kind: 'module',
+              sections: [{ heading: 'Overview', markdown }],
+            },
+          ],
+        })
+        expect(result.error).toBeNull()
+        expect(result.data?.errors).toEqual([
+          expect.objectContaining({
             unitKey: 'module:apps/api/invalid',
-            kind: 'module',
-            sections: [
-              { heading: 'Todo', markdown: '- [ ] Implement this later' },
-            ],
-          },
-        ],
-      })
-      expect(result.error).not.toBeNull()
-      expect(await prisma.docsPage.count({ where: { projectId } })).toBe(0)
-      expect(
-        await prisma.docsPublicationBatch.count({ where: { projectId } })
-      ).toBe(0)
-    })
+            httpStatus,
+          }),
+        ])
+        expect(result.data?.published).toEqual([
+          expect.objectContaining({ unitKey: endpoint.unitKey }),
+        ])
+        expect(
+          await prisma.docsPage.count({
+            where: { projectId, unitKey: 'module:apps/api/invalid' },
+          })
+        ).toBe(0)
+      }
+    )
     it('preserves inferred section provenance and rejects changed payloads with a reused batch id', async () => {
       const body: DocsWriteUnitsInput = {
         batchId: 'inferred',
