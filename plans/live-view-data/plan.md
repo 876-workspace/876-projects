@@ -141,10 +141,11 @@ The example of 6 orchestrators with 35 agents each: about 1,050,000 characters t
 | 5 | Command line and MCP | PROJ-1380 | briefs/05-command-line-and-mcp.md | Medium | 3, 4 |
 | 6 | Browser data | PROJ-1414 | briefs/06-browser-data-and-home-refresh.md | Medium | 4, 5 |
 | 8 | Home refresh | PROJ-1381 | briefs/08-home-refresh.md | Medium | None |
+| 10 | Removal of the old live view | PROJ-1380 | briefs/10-old-live-view-removal.md | Small | 3 to 6 |
 | 9 | Read time of the Home snapshot | PROJ-1383 | briefs/09-home-snapshot-read-time.md | Large | None |
 | 7 | Live records guide | PROJ-1382 | briefs/07-live-records-guide.md | Small | All, released |
 
-Fleet workers write Phases 1 to 6, 8 and 9. Phase 7 needs the release and access to 876 Projects, so the orchestrator writes it. `runbook.md` has the branches and the release steps.
+Fleet workers write Phases 1 to 6, 8, 9 and 10. Phase 7 needs the release and access to 876 Projects, so the orchestrator writes it. `runbook.md` has the branches and the release steps.
 
 ## Out of scope
 
