@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildAiDeliveryHref, buildDrillBreadcrumbs, drillDownRowState, formatUsageDuration, formatUsageRowCost, resolveInitialBreakdown, splitModelEffort, switchBreakdownState } from './ai-delivery-drilldown.js'
+import { buildAiDeliveryHref, buildDrillBreadcrumbs, drillDownRowState, formatUsageDuration, resolveInitialBreakdown, splitModelEffort, switchBreakdownState } from './ai-delivery-drilldown.js'
 
 const PERIOD = { from: 100, to: 200, projectId: 'prj_1' }
 
@@ -124,60 +124,6 @@ describe('ai-delivery-drilldown', () => {
       '/reports/ai-delivery?from=100&to=200&projectId=prj_1&breakdown=model&developer=anthropic&family=claude-sonnet'
     )
     expect(crumbs[4]!.href).toBeNull()
-  })
-
-  it('formats cost basis labels, unpriced notes, and never shows $0 for unknown cost', () => {
-    expect(
-      formatUsageRowCost({
-        cost: '4.25000000',
-        costBasis: 'api-equivalent',
-        unpricedExecutions: 2,
-      })
-    ).toEqual({
-      primary: '$4.25',
-      basisLabel: 'API-equivalent',
-      unpricedNote: 'excludes 2 unpriced',
-      isUnknown: false,
-    })
-
-    expect(
-      formatUsageRowCost({
-        cost: '1.5',
-        costBasis: 'reported',
-        unpricedExecutions: 0,
-      })
-    ).toEqual({
-      primary: '$1.50',
-      basisLabel: 'Reported',
-      unpricedNote: null,
-      isUnknown: false,
-    })
-
-    expect(
-      formatUsageRowCost({
-        cost: '9.1',
-        costBasis: 'mixed',
-        unpricedExecutions: 1,
-      })
-    ).toEqual({
-      primary: '$9.10',
-      basisLabel: 'Mixed',
-      unpricedNote: 'excludes 1 unpriced',
-      isUnknown: false,
-    })
-
-    expect(
-      formatUsageRowCost({
-        cost: null,
-        costBasis: 'unknown',
-        unpricedExecutions: 3,
-      })
-    ).toEqual({
-      primary: 'Unknown',
-      basisLabel: 'Unknown',
-      unpricedNote: 'excludes 3 unpriced',
-      isUnknown: true,
-    })
   })
 
   it('splits model-effort keys and formats durations', () => {

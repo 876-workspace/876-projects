@@ -5,9 +5,11 @@ import type {
   AiDeliveryReportQuery,
 } from '@/types/reporting'
 import {
-  costBasisLabel,
-  formatUsd,
-} from '@/features/delivery/components/timeline/timeline-model'
+  formatApiValue,
+  paidAmount,
+  unpricedNote,
+  type UsageAmounts,
+} from '@/features/usage/usage-amounts'
 
 export const AI_DELIVERY_BREAKDOWNS: ReadonlyArray<{
   key: AiDeliveryBreakdown
@@ -215,34 +217,24 @@ export function buildDrillBreadcrumbs(
   }))
 }
 
-export type FormattedRowCost = {
-  primary: string
-  basisLabel: string
+export type FormattedRowValue = {
+  apiValue: string
+  /** Shown on its own line, and only when something was paid. */
+  paid: { label: string; amount: string } | null
   unpricedNote: string | null
-  isUnknown: boolean
 }
 
-export function formatUsageRowCost(
-  row: Pick<AiDeliveryUsageRow, 'cost' | 'costBasis' | 'unpricedExecutions'>
-): FormattedRowCost {
-  const numericCost = row.cost === null ? null : Number(row.cost)
-  const isUnknown =
-    row.costBasis === 'unknown' ||
-    numericCost === null ||
-    !Number.isFinite(numericCost)
-  const basisLabel = costBasisLabel(row.costBasis)
-  const primary = isUnknown
-    ? 'Unknown'
-    : (formatUsd(numericCost, 'USD') ?? 'Unknown')
-  const unpricedNote =
-    row.unpricedExecutions > 0
-      ? `excludes ${row.unpricedExecutions} unpriced`
-      : null
+export function formatUsageRowValue(
+  row: Pick<
+    AiDeliveryUsageRow,
+    Exclude<keyof UsageAmounts, 'cacheSavings'>
+  >
+): FormattedRowValue {
+  const amounts = { ...row, cacheSavings: null }
   return {
-    primary,
-    basisLabel,
-    unpricedNote,
-    isUnknown,
+    apiValue: formatApiValue(amounts) ?? 'Unknown',
+    paid: paidAmount(amounts),
+    unpricedNote: unpricedNote(row.unpricedRequests),
   }
 }
 

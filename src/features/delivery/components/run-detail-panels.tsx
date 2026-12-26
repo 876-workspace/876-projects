@@ -1259,9 +1259,7 @@ export function RunDetailSections({
         durationSeconds={durationSeconds}
         agentCount={detail.executions.data?.data.length ?? null}
         totalTokens={usageTotals.totalTokens}
-        totalCostUsd={usageTotals.totalCostUsd}
-        costCurrency={usageTotals.costCurrency}
-        costBasis={usageTotals.costBasis}
+        amounts={usageTotals.amounts}
       />
       <RunSectionTabs runId={detail.run.id} />
       <section aria-label={activeLabel} className="mt-4">

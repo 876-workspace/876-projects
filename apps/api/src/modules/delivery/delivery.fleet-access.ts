@@ -50,6 +50,29 @@ export function canSee(
   return record.ownerUserId === viewer.userId
 }
 
+/**
+ * Who may see what was paid, and the share of a plan: the account's owner and
+ * organization administrators. Unlike `canSee`, an account that is shared with
+ * the organization does not show its payments to every member.
+ */
+export type UsageMoneyViewer = {
+  /** An organization administrator, or a service that acts for no person. */
+  all: boolean
+  userId: string | null
+}
+
+export const NO_MONEY_VIEWER: UsageMoneyViewer = { all: false, userId: null }
+
+export function canSeeMoney(
+  viewer: UsageMoneyViewer,
+  account: { ownerUserId: string | null }
+): boolean {
+  return (
+    viewer.all ||
+    (account.ownerUserId !== null && account.ownerUserId === viewer.userId)
+  )
+}
+
 export type RedactedPrivateMachine = {
   machineId: string
   label: 'Private machine'

@@ -11,8 +11,8 @@ import {
   runStepSchema,
   runTaskSchema,
   taskRollupSchema,
-  usageSummarySchema,
 } from '@876/projects/contracts'
+import { usageFigures, usageSummaryOf } from '@/features/usage/usage-figures-fixtures'
 
 const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -225,7 +225,8 @@ const rollupEarly = taskRollupSchema.parse({
   filesTouched: 2,
   tokensIn: 1200,
   tokensOut: 400,
-  costUsd: 0.012,
+  apiValue: '0.012',
+  currency: 'USD',
   derived: true,
 })
 
@@ -279,32 +280,19 @@ const openDecision = decisionSchema.parse({
   updatedAt: 1025,
 })
 
-const usageSummary = usageSummarySchema.parse({
-  since: '2026-12-01',
-  until: '2026-12-01',
-  groupBy: 'model',
-  groups: [
-    {
-      key: 'claude-opus-4-6',
-      inputTokens: 49000,
-      cachedInputTokens: 22100,
-      cacheWrite5mTokens: 0,
-      cacheWrite1hTokens: 0,
-      outputTokens: 9200,
-      reasoningTokens: 0,
-      completeness: 'complete',
-      incompleteReasons: [],
-      incompleteExecutions: 0,
-      cost: 0.16,
-      costBasis: 'api-equivalent',
-      currency: 'USD',
-      unpricedObservations: 0,
-      cacheHitRate: 22100 / 49000,
-      cacheSavings: 0.04,
-    },
-  ],
-  limits: [],
-})
+const usageSummary = usageSummaryOf('model', [
+  {
+    key: 'claude-opus-4-6',
+    ...usageFigures({
+      inputTokens: 49_000,
+      cachedInputTokens: 22_100,
+      outputTokens: 9_200,
+      apiValue: '0.16',
+      cacheHitRate: 22_100 / 49_000,
+      cacheSavings: '0.04',
+    }),
+  },
+])
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -347,7 +335,7 @@ describe('timeline-model', () => {
     const earlyWorkBar = data.lanes[1]!.bars.find((b) => b.sourceType === 'task')
     expect(earlyWorkBar?.hatched).toBe(false)
     expect(earlyWorkBar?.totalTokens).toBe(1600)
-    expect(earlyWorkBar?.costUsd).toBe(0.012)
+    expect(earlyWorkBar?.apiValue).toBe('0.012')
 
     const lateQueueBar = data.lanes[2]!.bars.find((b) => b.sourceType === 'wait')
     expect(lateQueueBar?.hatched).toBe(true)
@@ -413,7 +401,7 @@ describe('timeline-model', () => {
     })
     expect(usage.hasUsage).toBe(false)
     expect(usage.totalTokens).toBeNull()
-    expect(usage.costUsd).toBeNull()
+    expect(usage.apiValue).toBeNull()
   })
 
   it('prefers execution runtime modelCalls over run-level usage summary', () => {
@@ -475,7 +463,8 @@ describe('timeline-model', () => {
     expect(usage.inputTokens).toBe(2400)
     expect(usage.cachedInputTokens).toBe(1000)
     expect(usage.outputTokens).toBe(600)
-    expect(usage.costUsd).toBe(0.008)
+    // The runtime's own estimate is not the API-price value.
+    expect(usage.apiValue).toBeNull()
     expect(usage.latencyMs).toBe(420)
   })
 })

@@ -24,7 +24,8 @@ export async function listUsageCells(
     filter,
     dimension,
     orchestratorsOnly,
-    readable
+    readable,
+    context.money
   )
   const unresolvedKeys = found
     .filter((row) => row.key !== 'unknown' && row.label === row.key)
@@ -58,9 +59,14 @@ export async function listUsageCells(
     'cached-input-tokens': row.cachedInputTokens,
     'output-tokens': row.outputTokens,
     'reasoning-tokens': row.reasoningTokens,
-    cost: row.cost,
-    'unpriced-executions': row.unpricedExecutions,
-    'cost-basis': row.costBasis,
+    'api-value': row.apiValue,
+    currency: row.currency,
+    'unpriced-requests': row.unpricedRequests,
+    cash: row.cash,
+    'cash-currency': row.cashCurrency,
+    'cash-state': row.cashState,
+    'unknown-funding-requests': row.unknownFundingRequests,
+    restricted: Boolean(row.restricted),
     ...(filter.developer ? { developer: filter.developer } : {}),
     ...(filter.family ? { family: filter.family } : {}),
     ...(filter.model ? { model: filter.model } : {}),

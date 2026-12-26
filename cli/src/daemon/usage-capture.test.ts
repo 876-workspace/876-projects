@@ -149,7 +149,7 @@ describe('usage capture', () => {
           machineId: 'm1',
           log: (message) => logs.push(message),
         },
-        entry: { nativeRef, launch: null },
+        entry: { nativeRef, launch: { command: [], accountRef: 'work' } },
         executionId: 'agex_1',
         state,
         final,
@@ -192,7 +192,11 @@ describe('usage capture', () => {
     s.state.harnessTotalTokens = 78
     await s.capture(true)
     expect(s.queued.slice(1).map(({ body }) => body)).toEqual([
-      { observations: [expect.objectContaining({ outputTokens: 40 })] },
+      {
+        observations: [
+          expect.objectContaining({ outputTokens: 40, accountRef: 'work' }),
+        ],
+      },
       {
         observations: [expect.objectContaining({ requestKey: 'claude:r3' })],
         final: true,

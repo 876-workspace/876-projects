@@ -14,6 +14,7 @@ import {
   runResultSchema,
   runStrategySchema,
   stepStatusSchema,
+  usageCashStateSchema,
   type ExecutionRole,
   type ReportResult,
 } from './delivery-enums.js'
@@ -573,14 +574,6 @@ export const aiDeliveryOverviewSchema = z.object({
   }),
 })
 export type AiDeliveryOverview = z.infer<typeof aiDeliveryOverviewSchema>
-export const costBasisSchema = z.enum([
-  'api-equivalent',
-  'reported',
-  'mixed',
-  'unknown',
-])
-export type CostBasis = z.infer<typeof costBasisSchema>
-
 export const aiReportFilterSchema = z.object({
   from: z.number().int().nonnegative(),
   to: z.number().int().nonnegative(),
@@ -627,13 +620,22 @@ export const aiDeliveryUsageRowSchema = z.object({
   averageDurationMs: z.number().nonnegative().nullable(),
   distinctRuns: count,
   distinctIssues: count,
-  inputTokens: count,
-  cachedInputTokens: count,
-  outputTokens: count,
-  reasoningTokens: count,
-  cost: z.string().nullable(),
-  unpricedExecutions: count,
-  costBasis: costBasisSchema,
+  /** Null when no execution of the row reported the count. */
+  inputTokens: count.nullable(),
+  cachedInputTokens: count.nullable(),
+  outputTokens: count.nullable(),
+  reasoningTokens: count.nullable(),
+  /** What the tokens cost at public API prices, as a decimal text. */
+  apiValue: z.string().nullable(),
+  currency: z.string().nullable(),
+  unpricedRequests: count,
+  /** Paid beyond a subscription; never added to `apiValue`. */
+  cash: z.string().nullable(),
+  cashCurrency: z.string().nullable(),
+  cashState: usageCashStateSchema,
+  unknownFundingRequests: count,
+  /** The viewer may not see what was paid for some of this work. */
+  restricted: z.boolean(),
 })
 export type AiDeliveryUsageRow = z.infer<typeof aiDeliveryUsageRowSchema>
 export const aiDeliveryUsageReportSchema = z.object({

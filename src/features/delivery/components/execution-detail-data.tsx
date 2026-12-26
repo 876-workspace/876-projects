@@ -159,7 +159,8 @@ export async function ExecutionDetailData({
       tokensOut: null,
       tokensCached: null,
       totalTokens: null,
-      costUsd: null,
+      apiValue: null,
+      currency: null,
     },
     runtimeTimeline: initialRuntimeTimelines[execution.id] ?? null,
     taskRollups,
@@ -669,14 +670,12 @@ export async function ExecutionDetailData({
             ? headerUsage.totalTokens
             : null
         }
-        totalCostUsd={
+        amounts={
           headerUsage.hasUsage &&
           (headerUsage.scope === 'execution' || timelineExecutions.length <= 1)
-            ? headerUsage.costUsd
-            : null
+            ? headerUsage
+            : undefined
         }
-        costCurrency={headerUsage.currency}
-        costBasis={headerUsage.costBasis}
       />
 
       {execution.externalWork ? (

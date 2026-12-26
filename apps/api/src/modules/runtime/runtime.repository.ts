@@ -856,7 +856,6 @@ export type TaskRuntimeRollupRow = {
   filesTouched: number
   tokensIn: number | null
   tokensOut: number | null
-  costUsd: Prisma.Decimal | null
   derived: boolean
 }
 
@@ -952,9 +951,7 @@ export async function maxItemStartedAt(
 }
 
 export async function upsertTaskRollup(
-  data: Omit<TaskRuntimeRollupRow, 'costUsd'> & {
-    costUsd?: Prisma.Decimal | number | string | null
-  }
+  data: TaskRuntimeRollupRow
 ): Promise<TaskRuntimeRollupRow> {
   const { id, tenantId, runId, taskId, ...rest } = data
   const row = await runtimeDatabase().taskRuntimeRollup.upsert({

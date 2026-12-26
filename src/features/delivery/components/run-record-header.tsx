@@ -116,9 +116,7 @@ export async function RunRecordHeader({
                   ),
             agentCount: executions.data?.data.length ?? null,
             totalTokens: totals.totalTokens,
-            totalCostUsd: totals.totalCostUsd,
-            costCurrency: totals.costCurrency,
-            costBasis: totals.costBasis,
+            amounts: totals.amounts,
           }),
         ]}
       />

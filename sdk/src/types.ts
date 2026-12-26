@@ -102,6 +102,7 @@ import {
   checkLevelSchema,
   checkStatusSchema,
   criterionStatusSchema,
+  usageCashStateSchema,
 } from './delivery-enums.js'
 import { createListSchema } from './list-schema.js'
 import { projectProgressSchema } from './project-progress.js'
@@ -124,8 +125,6 @@ import {
   executionAttributionResolutionSchema,
   trackingHealthResultSchema,
   type CompletionBlocker,
-  type CostBasis,
-  costBasisSchema,
 } from './delivery-provenance-types.js'
 
 export * from './delivery-enums.js'
@@ -7992,10 +7991,13 @@ export const runFinalizeResultSchema = z.object({
 })
 export type RunFinalizeResult = z.infer<typeof runFinalizeResultSchema>
 
+/** The largest count of one request that the database holds. */
+const MAX_REQUEST_COUNT = 2_147_483_647
 const reportedCountSchema = z
   .number()
   .int()
   .nonnegative()
+  .max(MAX_REQUEST_COUNT)
   .nullable()
   .default(null)
 
@@ -8121,21 +8123,76 @@ const usageTokenCountShape = {
   reasoningTokens: usageCountSchema,
 }
 
-export const executionUsageRollupSchema = z.object({
-  executionId: z.string(),
+/** A rate that a priced request needed and its price did not have. */
+export const usageMissingRateSchema = z.enum(['web-search'])
+export type UsageMissingRate = z.infer<typeof usageMissingRateSchema>
+
+/** An exact amount of money as a decimal text. Round it only to show it. */
+const usageAmountSchema = z.string().nullable()
+
+const usageFiguresShape = {
   ...usageTokenCountShape,
-  requestCount: z.number().int(),
+  webSearchRequests: usageCountSchema,
+  requests: z.number().int(),
+  executions: z.number().int(),
+  /** `complete` when the usage of every execution is. */
   completeness: usageCompletenessSchema,
   incompleteReasons: z.array(usageIncompleteReasonSchema),
-  reportedCost: z.string().nullable(),
-  calculatedCost: z.string().nullable(),
-  calculatedCurrency: z.string().nullable(),
-  pricingId: z.string().nullable(),
-  unpricedObservations: z.number().int(),
+  incompleteExecutions: z.number().int(),
+  /**
+   * What the tokens cost at the developer's public API price. Null without a
+   * priced request, or when the prices are in several currencies.
+   */
+  apiValue: usageAmountSchema,
+  /** The currency of `apiValue` and `cacheSavings`. */
+  currency: z.string().nullable(),
+  /** Requests that `apiValue` leaves out because they have no price. */
+  unpricedRequests: z.number().int(),
+  missingRates: z.array(usageMissingRateSchema),
+  /** Null when it is unknown, restricted, or in several currencies. */
+  cash: usageAmountSchema,
+  cashCurrency: z.string().nullable(),
+  cashState: usageCashStateSchema,
+  /** Requests that `cash` leaves out because their payment is not known. */
+  unknownFundingRequests: z.number().int(),
+  /** The viewer may not see what was paid for some of this work. */
+  restricted: z.boolean(),
   cacheHitRate: z.number().nullable(),
-  cacheSavings: z.number().nullable(),
+  /** What cache reads saved, less what cache writes cost above plain input. */
+  cacheSavings: usageAmountSchema,
+}
+
+/** The tokens, amounts and state of any piece of work. */
+export const usageFiguresSchema = z.object(usageFiguresShape)
+export type UsageFigures = z.infer<typeof usageFiguresSchema>
+
+/**
+ * The part of a plan's price that some work used: the price of each period,
+ * times the work's API-price value, divided by the value of everything
+ * captured for the account in that period.
+ */
+export const subscriptionShareSchema = z.object({
+  amount: z.string(),
+  currency: z.string(),
+  /** The plan, when all of the work ran on one. */
+  planName: z.string().nullable(),
+  /** Captured for the account in the same periods; missing usage makes the share too large. */
+  accountApiValue: z.string(),
+  accountApiValueCurrency: z.string(),
+  accountIncompleteExecutions: z.number().int(),
+})
+export type SubscriptionShare = z.infer<typeof subscriptionShareSchema>
+
+export const executionUsageRollupSchema = z.object({
+  executionId: z.string(),
+  ...usageFiguresShape,
 })
 export type ExecutionUsageRollup = z.infer<typeof executionUsageRollupSchema>
+
+export const executionUsageReadSchema = executionUsageRollupSchema.extend({
+  subscriptionShare: subscriptionShareSchema.nullable(),
+})
+export type ExecutionUsageRead = z.infer<typeof executionUsageReadSchema>
 
 export const recordUsageResultSchema = z.object({
   inserted: z.number().int(),
@@ -8228,6 +8285,12 @@ export const usageSummaryQuerySchema = z
     runId: z.string().min(1).optional(),
     issueId: z.string().min(1).optional(),
     goalId: z.string().min(1).optional(),
+    /** `share` adds the subscription share of one Run. */
+    include: z.literal('share').optional(),
+  })
+  .refine((query) => query.include === undefined || query.runId !== undefined, {
+    message: 'include=share needs runId.',
+    path: ['include'],
   })
   .refine((query) => !query.until || query.since <= query.until, {
     message: 'since must not be after until.',
@@ -8247,20 +8310,7 @@ export type UsageSummaryQuery = z.input<typeof usageSummaryQuerySchema>
 
 export const usageSummaryGroupSchema = z.object({
   key: z.string(),
-  ...usageTokenCountShape,
-  /** `complete` when the usage of every execution in the group is. */
-  completeness: usageCompletenessSchema,
-  incompleteReasons: z.array(usageIncompleteReasonSchema),
-  /** Executions in the group whose usage is not complete. */
-  incompleteExecutions: z.number().int(),
-  /** Priced sum even when some observations are unpriced; a consumer must show "excludes N unpriced" when unpricedObservations > 0. */
-  cost: z.number().nullable(),
-  costBasis: costBasisSchema,
-  currency: z.string().nullable(),
-  /** Observations in this group without a price; a consumer must show "excludes N unpriced" when > 0. */
-  unpricedObservations: z.number().int(),
-  cacheHitRate: z.number().nullable(),
-  cacheSavings: z.number().nullable(),
+  ...usageFiguresShape,
 })
 export type UsageSummaryGroup = z.infer<typeof usageSummaryGroupSchema>
 
@@ -8279,7 +8329,11 @@ export const usageSummarySchema = z.object({
   since: z.string(),
   until: z.string(),
   groupBy: usageSummaryGroupBySchema,
+  /** All groups together. An execution in several groups counts once here. */
+  total: usageFiguresSchema,
   groups: z.array(usageSummaryGroupSchema),
+  /** Present when the query asked for it. */
+  subscriptionShare: subscriptionShareSchema.nullable().optional(),
   limits: z.array(usageAccountLimitsSchema),
 })
 export type UsageSummary = z.infer<typeof usageSummarySchema>

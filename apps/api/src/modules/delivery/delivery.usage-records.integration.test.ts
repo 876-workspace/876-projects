@@ -38,12 +38,20 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         where: { tenantId: org.tenantId, executionId },
         orderBy: { requestKey: 'asc' },
       })
-    const totals = (executionId: string) =>
-      prisma.executionUsage.findUniqueOrThrow({
+    const totals = async (executionId: string) => {
+      const usage = await prisma.executionUsage.findUniqueOrThrow({
         where: {
           tenantId_executionId: { tenantId: org.tenantId, executionId },
         },
       })
+      return {
+        ...usage,
+        inputTokens:
+          usage.inputTokens === null ? null : Number(usage.inputTokens),
+        outputTokens:
+          usage.outputTokens === null ? null : Number(usage.outputTokens),
+      }
+    }
 
     it('keeps one record per request through every source and re-read', async () => {
       const execution = await org.addExecution('states', {
@@ -479,7 +487,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       await recordClientUsage(org.tenantId, execution, { inputTokens: 900 })
       await recordClientUsage(org.tenantId, execution, {
         outputTokens: 70,
-        reportedCost: 0.5,
+        costEstimate: 0.5,
       })
       const [report] = await records(execution)
       expect(report).toMatchObject({

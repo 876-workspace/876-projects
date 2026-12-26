@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { McpServer } from '@modelcontextprotocol/server'
+import type { UsageFigures } from '@876/projects'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { Config } from './config.js'
 import { MCP_TOOL_POLICY } from './tool-policy.js'
@@ -11,10 +12,37 @@ import {
   usageSummaryInputSchema,
 } from './usage-tools.js'
 
+const figures = (overrides: Partial<UsageFigures> = {}): UsageFigures => ({
+  inputTokens: 1_000,
+  cachedInputTokens: 200,
+  cacheWrite5mTokens: 0,
+  cacheWrite1hTokens: 0,
+  outputTokens: 300,
+  reasoningTokens: 0,
+  webSearchRequests: null,
+  requests: 1,
+  executions: 1,
+  completeness: 'complete',
+  incompleteReasons: [],
+  incompleteExecutions: 0,
+  apiValue: null,
+  currency: null,
+  unpricedRequests: 0,
+  missingRates: [],
+  cash: null,
+  cashCurrency: null,
+  cashState: 'unknown',
+  unknownFundingRequests: 0,
+  restricted: false,
+  cacheHitRate: null,
+  cacheSavings: null,
+  ...overrides,
+})
+
 describe('usage.summary tool', () => {
   it('has exact description and parameter descriptions from tools.md', () => {
     expect(USAGE_SUMMARY_DESCRIPTION).toBe(
-      'Show token use and cost, grouped by day, model, harness, project, user or Run, and the latest subscription limit readings per harness. Costs may be reported or estimated at public model prices and are not your bill. Use it to plan how many workers to run and on which models.'
+      'Show token use, grouped by day, model, harness, project, user or Run, and the latest subscription limit readings per harness. API-price value is what the tokens would cost at public API prices. Paid is money charged beyond a subscription. Neither is an invoice. Use it to plan how many workers to run and on which models.'
     )
 
     const shape = usageSummaryInputSchema.shape
@@ -77,42 +105,32 @@ describe('usage.summary tool', () => {
       since: '2026-04-01',
       until: '2026-04-17',
       groupBy: 'model',
+      total: figures(),
       groups: [
         {
           key: 'claude-sonnet-4-5',
-          inputTokens: 120000,
-          cachedInputTokens: 30000,
-          cacheWrite5mTokens: 0,
-          cacheWrite1hTokens: 0,
-          completeness: 'complete' as const,
-          incompleteReasons: [],
-          incompleteExecutions: 0,
-          outputTokens: 15000,
-          reasoningTokens: 0,
-          cost: 0.504,
-          costBasis: 'api-equivalent',
-          currency: 'USD',
-          unpricedObservations: 0,
-          cacheHitRate: 0.25,
-          cacheSavings: null,
+          ...figures({
+            inputTokens: 120_000,
+            cachedInputTokens: 30_000,
+            outputTokens: 15_000,
+            apiValue: '0.504',
+            currency: 'USD',
+            cash: '0.2',
+            cashCurrency: 'USD',
+            cashState: 'estimated',
+          }),
         },
         {
           key: 'custom-unpriced',
-          inputTokens: 5000,
-          cachedInputTokens: 0,
-          cacheWrite5mTokens: 0,
-          cacheWrite1hTokens: 0,
-          completeness: 'complete' as const,
-          incompleteReasons: [],
-          incompleteExecutions: 0,
-          outputTokens: 1000,
-          reasoningTokens: 0,
-          cost: null,
-          costBasis: 'unknown',
-          currency: null,
-          unpricedObservations: 1,
-          cacheHitRate: 0,
-          cacheSavings: null,
+          ...figures({
+            inputTokens: 5_000,
+            cachedInputTokens: null,
+            outputTokens: 1_000,
+            unpricedRequests: 1,
+            completeness: 'partial',
+            incompleteReasons: ['running'],
+            incompleteExecutions: 1,
+          }),
         },
       ],
       limits: [
@@ -139,9 +157,9 @@ describe('usage.summary tool', () => {
 
     expect(text).toBe(
       [
-        'Usage 2026-04-01 to 2026-04-17 by model (reported or estimated costs, not a bill):',
-        '- claude-sonnet-4-5: 120000 in / 15000 out tokens (30000 cached), 0.50 USD (api-equivalent)',
-        '- custom-unpriced: 5000 in / 1000 out tokens (0 cached), cost unknown, excludes 1 unpriced',
+        'Usage 2026-04-01 to 2026-04-17 by model:',
+        '- claude-sonnet-4-5: 120000 in (30000 cached) / 15000 out tokens, API-price value 0.50 USD, paid 0.20 USD (estimated)',
+        '- custom-unpriced: 5000 in (unknown cached) / 1000 out tokens, API-price value unknown, 1 request without a price, partial: 1 of 1 sessions',
         'Limits:',
         '- Claude Personal (anthropic, subscription, active; tightest weekly (64% used, resets in 1h, 2026-04-20T13:30:00.000Z (55m ago, stale))):',
         '  - claude-code claude/weekly (claude-sonnet-4-5): available, 64% used, resets 2026-04-20 14:30 UTC (reported, high), 2026-04-20T13:30:00.000Z (55m ago, stale)',
@@ -172,24 +190,11 @@ describe('usage.summary tool', () => {
       since: '2026-04-01',
       until: '2026-04-17',
       groupBy: 'model' as const,
+      total: figures(),
       groups: [
         {
           key: 'claude-sonnet-4-5',
-          inputTokens: 1000,
-          cachedInputTokens: 200,
-          cacheWrite5mTokens: 0,
-          cacheWrite1hTokens: 0,
-          completeness: 'complete' as const,
-          incompleteReasons: [],
-          incompleteExecutions: 0,
-          outputTokens: 300,
-          reasoningTokens: 0,
-          cost: 1.25,
-          costBasis: 'reported',
-          currency: 'USD',
-          unpricedObservations: 0,
-          cacheHitRate: 0.2,
-          cacheSavings: null,
+          ...figures({ apiValue: '1.25', currency: 'USD', cash: '0' }),
         },
       ],
       limits: [],
@@ -235,8 +240,8 @@ describe('usage.summary tool', () => {
     })
     expect(res.content[0]?.text).toBe(
       [
-        'Usage 2026-04-01 to 2026-04-17 by model (reported or estimated costs, not a bill):',
-        '- claude-sonnet-4-5: 1000 in / 300 out tokens (200 cached), 1.25 USD (reported)',
+        'Usage 2026-04-01 to 2026-04-17 by model:',
+        '- claude-sonnet-4-5: 1000 in (200 cached) / 300 out tokens, API-price value 1.25 USD, paid 0.00 USD',
       ].join('\n')
     )
   })

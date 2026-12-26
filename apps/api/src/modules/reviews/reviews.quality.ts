@@ -4,6 +4,8 @@ import type {
   QualityRole,
   UnreviewedExecutions,
 } from '@876/projects/reviews'
+import { addCounts } from '@876/projects'
+import { Prisma } from '../../db/generated/prisma/client.js'
 import { getError } from '../../http/errors.js'
 import { resolveCatalogModel } from '../ai-catalog/index.js'
 import {
@@ -40,7 +42,7 @@ type ExcludedCause =
   'brief_ambiguity' | 'environment' | 'preexisting' | 'review_error' | 'unknown'
 
 const NOTE_UNREVIEWED = 'Unreviewed work is unknown, not successful.'
-const NOTE_COSTS = 'Costs are estimates from the usage ledger, not bills.'
+const NOTE_COSTS = 'The API-price value is what the tokens would cost at public prices, not a bill.'
 const NOTE_SMALL = 'Small samples: do not rank models on them.'
 const NOTE_ESCAPED =
   'Escaped defects are bugs reported after acceptance; a low count can also mean few bugs were reported.'
@@ -160,18 +162,29 @@ function emptyGroup(
   }
 }
 
-function addUsage(
-  side: ModelQualityGroup['usage']['firstAttempt'],
-  usage: Usage | null
+/** What some executions used, in exact decimals. Two currencies are not added. */
+function usageOf(
+  usages: readonly Usage[]
 ): ModelQualityGroup['usage']['firstAttempt'] {
-  if (!usage) return side
-  const sum = (a: number | null, b: number | null) =>
-    a === null && b === null ? null : (a ?? 0) + (b ?? 0)
+  if (usages.length === 0) return null
+  const sum = (counts: (number | null)[]) =>
+    counts.reduce((total, count) => addCounts(total, count), null)
+  const priced = usages.filter((usage) => usage.apiValue !== null)
+  const currencies = new Set(priced.map((usage) => usage.currency))
+  const oneCurrency = currencies.size === 1
   return {
     measured: true,
-    inputTokens: sum(side?.inputTokens ?? null, usage.inputTokens),
-    outputTokens: sum(side?.outputTokens ?? null, usage.outputTokens),
-    calculatedCost: sum(side?.calculatedCost ?? null, usage.calculatedCost),
+    inputTokens: sum(usages.map((usage) => usage.inputTokens)),
+    outputTokens: sum(usages.map((usage) => usage.outputTokens)),
+    apiValue: oneCurrency
+      ? priced
+          .reduce(
+            (total, usage) => total.add(usage.apiValue!),
+            new Prisma.Decimal(0)
+          )
+          .toFixed()
+      : null,
+    currency: oneCurrency ? priced[0]!.currency : null,
   }
 }
 
@@ -277,6 +290,16 @@ export async function computeModelQuality(
 
   const groups = new Map<string, ModelQualityGroup>()
   const tallies = new Map<ModelQualityGroup, Map<string, RevisionTally>>()
+  const usages = new Map<
+    ModelQualityGroup,
+    { firstAttempt: Usage[]; corrections: Usage[] }
+  >()
+  const usagesOf = (group: ModelQualityGroup) => {
+    let sides = usages.get(group)
+    if (!sides)
+      usages.set(group, (sides = { firstAttempt: [], corrections: [] }))
+    return sides
+  }
   for (const row of inScope) {
     const modelKey = row.modelKey ?? row.rawModelIdentifier
     const key = JSON.stringify([modelKey, row.harnessKey, row.reasoningEffort])
@@ -296,9 +319,9 @@ export async function computeModelQuality(
     group.executions += 1
     if (work === 'corrective') {
       group.reworkExecutions += 1
-      group.usage.corrections = addUsage(group.usage.corrections, row.usage)
+      if (row.usage) usagesOf(group).corrections.push(row.usage)
     } else if (firstIds.has(row.id)) {
-      group.usage.firstAttempt = addUsage(group.usage.firstAttempt, row.usage)
+      if (row.usage) usagesOf(group).firstAttempt.push(row.usage)
     } else {
       group.reworkExecutions += 1
     }
@@ -378,6 +401,10 @@ export async function computeModelQuality(
 
   const result = [...groups.values()].map((group) => ({
     ...group,
+    usage: {
+      firstAttempt: usageOf(usagesOf(group).firstAttempt),
+      corrections: usageOf(usagesOf(group).corrections),
+    },
     sampleSize: group.reviewed,
     unreviewed: group.executions - group.reviewed,
     reviewCoverage:

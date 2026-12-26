@@ -10,6 +10,7 @@
 import { pathToFileURL } from 'node:url'
 import { Prisma } from '../db/generated/prisma/client.js'
 import { disconnectDb, prisma } from '../db/index.js'
+import { assignMissingFunding } from '../modules/delivery/delivery.usage-records.js'
 import { recomputeExecutionUsage } from '../modules/delivery/delivery.usage.js'
 
 const DEFAULT_PAGE_SIZE = 200
@@ -112,6 +113,8 @@ export async function recomputeUsageBackfill(options: {
 
     if (options.apply) {
       for (const row of rows) {
+        // Records of the earlier reader say nothing about their payment.
+        await assignMissingFunding(row.tenant_id, row.execution_id)
         await recomputeExecutionUsage(row.tenant_id, row.execution_id)
         recomputed += 1
       }

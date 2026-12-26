@@ -71,7 +71,11 @@ const MODULES = [
   'project-finance',
   'delivery',
 ]
-const OPEN_ACCESS = { readable: null, permissions: null }
+const OPEN_ACCESS = {
+  readable: null,
+  permissions: null,
+  money: { all: false, userId: 'user_1' },
+}
 const PERIOD = { key: 'custom' as const, from: NOW - 30 * DAY, to: NOW }
 const org = { type: 'organization' as const }
 
@@ -272,9 +276,14 @@ beforeEach(() => {
       cachedInputTokens: 40_000,
       outputTokens: 15_000,
       reasoningTokens: 5_000,
-      cost: '1.25000000',
-      unpricedExecutions: 1,
-      costBasis: 'api-equivalent',
+      apiValue: '1.25',
+      currency: 'USD',
+      unpricedRequests: 1,
+      cash: null,
+      cashCurrency: null,
+      cashState: 'unknown',
+      unknownFundingRequests: 3,
+      restricted: true,
     },
   ])
   mocks.ai.retrieveAiOrchestration.mockResolvedValue({
@@ -469,7 +478,7 @@ describe('report executors', () => {
     'harness-usage',
     'provider-usage',
     'route-usage',
-  ])('labels %s rows and includes token and cost columns', async (key) => {
+  ])('labels %s rows and includes tokens, value and payment', async (key) => {
     expect(await cells({ key, scope: org })).toMatchObject([
       {
         key: 'codex',
@@ -479,9 +488,12 @@ describe('report executors', () => {
         'cached-input-tokens': 40_000,
         'output-tokens': 15_000,
         'reasoning-tokens': 5_000,
-        cost: '1.25000000',
-        'unpriced-executions': 1,
-        'cost-basis': 'api-equivalent',
+        'api-value': '1.25',
+        currency: 'USD',
+        'unpriced-requests': 1,
+        cash: null,
+        'cash-state': 'unknown',
+        restricted: true,
       },
     ])
   })
@@ -508,7 +520,8 @@ describe('report executors', () => {
       }),
       'reasoning',
       false,
-      undefined
+      undefined,
+      OPEN_ACCESS.money
     )
   })
 

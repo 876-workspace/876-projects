@@ -501,7 +501,14 @@ export async function machineOpenSessions(
           endedAt: iso(row.finishedAt),
           projectId: row.run.projectId,
           usageTokens: row.usage
-            ? addCounts(row.usage.inputTokens, row.usage.outputTokens)
+            ? addCounts(
+                row.usage.inputTokens === null
+                  ? null
+                  : Number(row.usage.inputTokens),
+                row.usage.outputTokens === null
+                  ? null
+                  : Number(row.usage.outputTokens)
+              )
             : null,
         },
       ]

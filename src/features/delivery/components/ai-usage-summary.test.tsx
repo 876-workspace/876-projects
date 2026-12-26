@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UsageSummary, UsageSummaryQuery } from '@876/projects/contracts'
+import { usageFigures, usageSummaryOf } from '@/features/usage/usage-figures-fixtures'
 
 const mocks = vi.hoisted(() => ({
   summary: vi.fn(),
@@ -42,21 +43,7 @@ vi.mock('@/lib/clients/projects', () => ({
 
 const { AiUsageSummary } = await import('./ai-usage-summary.js')
 
-function makeSummary(
-  groupBy: UsageSummary['groupBy'],
-  groups: UsageSummary['groups']
-): { data: UsageSummary; error: null } {
-  return {
-    data: {
-      since: '2026-01-01',
-      until: '2026-12-06',
-      groupBy,
-      groups,
-      limits: [],
-    },
-    error: null,
-  }
-}
+const answer = (summary: UsageSummary) => ({ data: summary, error: null })
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -67,7 +54,7 @@ describe('AiUsageSummary', () => {
   it('hides completely when there are no executions', async () => {
     mocks.summary.mockImplementation(
       async (_orgId: string, query: UsageSummaryQuery) =>
-        makeSummary(query.groupBy ?? 'model', [])
+        answer(usageSummaryOf(query.groupBy ?? 'model', []))
     )
 
     const { container } = render(
@@ -98,128 +85,38 @@ describe('AiUsageSummary', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('renders executions, tokens, partial pricing with unpriced note, cache hit rate, models with effort and token share, and delegated work note', async () => {
+  it('shows the total of the server, what it leaves out, and the models with their effort and share', async () => {
+    const total = usageFigures({
+      inputTokens: 100_000,
+      cachedInputTokens: 50_000,
+      outputTokens: 20_000,
+      executions: 3,
+      apiValue: '1.5',
+      unpricedRequests: 2,
+      cash: '0.25',
+      cashState: 'estimated',
+      cacheHitRate: 0.5,
+    })
+    const groups: Partial<Record<string, UsageSummary['groups']>> = {
+      execution: ['agex_1', 'agex_2', 'agex_3'].map((key) => ({
+        key,
+        ...usageFigures(),
+      })),
+      reasoning: [{ key: 'high', ...total }],
+      model: [
+        {
+          key: 'claude-sonnet-5-5',
+          ...usageFigures({ inputTokens: 80_000, outputTokens: 10_000 }),
+        },
+        {
+          key: 'gpt-6-2-sol',
+          ...usageFigures({ inputTokens: 20_000, outputTokens: 10_000 }),
+        },
+      ],
+    }
     mocks.summary.mockImplementation(
-      async (_orgId: string, query: UsageSummaryQuery) => {
-        if (query.groupBy === 'execution') {
-          return makeSummary('execution', [
-            {
-              key: 'agex_1',
-              inputTokens: 80_000,
-              cachedInputTokens: 40_000,
-              cacheWrite5mTokens: 0,
-              cacheWrite1hTokens: 0,
-              outputTokens: 10_000,
-              reasoningTokens: 0,
-              completeness: 'complete',
-              incompleteReasons: [],
-              incompleteExecutions: 0,
-              cost: 1.0,
-              costBasis: 'api-equivalent',
-              currency: 'USD',
-              unpricedObservations: 0,
-              cacheHitRate: 0.5,
-              cacheSavings: 0.2,
-            },
-            {
-              key: 'agex_2',
-              inputTokens: 20_000,
-              cachedInputTokens: 10_000,
-              cacheWrite5mTokens: 0,
-              cacheWrite1hTokens: 0,
-              outputTokens: 10_000,
-              reasoningTokens: 0,
-              completeness: 'complete',
-              incompleteReasons: [],
-              incompleteExecutions: 0,
-              cost: 0.5,
-              costBasis: 'api-equivalent',
-              currency: 'USD',
-              unpricedObservations: 2,
-              cacheHitRate: 0.5,
-              cacheSavings: 0.05,
-            },
-            {
-              key: 'agex_3',
-              inputTokens: 0,
-              cachedInputTokens: 0,
-              cacheWrite5mTokens: 0,
-              cacheWrite1hTokens: 0,
-              outputTokens: 0,
-              reasoningTokens: 0,
-              completeness: 'complete',
-              incompleteReasons: [],
-              incompleteExecutions: 0,
-              cost: null,
-              costBasis: 'unknown',
-              currency: null,
-              unpricedObservations: 1,
-              cacheHitRate: null,
-              cacheSavings: null,
-            },
-          ])
-        }
-        if (query.groupBy === 'reasoning') {
-          return makeSummary('reasoning', [
-            {
-              key: 'high',
-              inputTokens: 100_000,
-              cachedInputTokens: 50_000,
-              cacheWrite5mTokens: 0,
-              cacheWrite1hTokens: 0,
-              outputTokens: 20_000,
-              reasoningTokens: 0,
-              completeness: 'complete',
-              incompleteReasons: [],
-              incompleteExecutions: 0,
-              cost: 1.5,
-              costBasis: 'api-equivalent',
-              currency: 'USD',
-              unpricedObservations: 2,
-              cacheHitRate: 0.5,
-              cacheSavings: 0.25,
-            },
-          ])
-        }
-        return makeSummary('model', [
-          {
-            key: 'claude-sonnet-5-5',
-            inputTokens: 80_000,
-            cachedInputTokens: 40_000,
-            cacheWrite5mTokens: 0,
-            cacheWrite1hTokens: 0,
-            outputTokens: 10_000,
-            reasoningTokens: 0,
-            completeness: 'complete',
-            incompleteReasons: [],
-            incompleteExecutions: 0,
-            cost: 1.0,
-            costBasis: 'api-equivalent',
-            currency: 'USD',
-            unpricedObservations: 0,
-            cacheHitRate: 0.5,
-            cacheSavings: 0.2,
-          },
-          {
-            key: 'gpt-6-2-sol',
-            inputTokens: 20_000,
-            cachedInputTokens: 10_000,
-            cacheWrite5mTokens: 0,
-            cacheWrite1hTokens: 0,
-            outputTokens: 10_000,
-            reasoningTokens: 0,
-            completeness: 'complete',
-            incompleteReasons: [],
-            incompleteExecutions: 0,
-            cost: 0.5,
-            costBasis: 'api-equivalent',
-            currency: 'USD',
-            unpricedObservations: 2,
-            cacheHitRate: 0.5,
-            cacheSavings: 0.05,
-          },
-        ])
-      }
+      async (_orgId: string, { groupBy = 'model' }: UsageSummaryQuery) =>
+        answer(usageSummaryOf(groupBy, groups[groupBy]!, total))
     )
 
     render(
@@ -236,46 +133,39 @@ describe('AiUsageSummary', () => {
       'org_1',
       expect.objectContaining({ issueId: 'iss_1', groupBy: 'model' })
     )
-    expect(screen.getByText('AI usage')).toBeInTheDocument()
-    expect(screen.getByText('3')).toBeInTheDocument()
-    expect(screen.getByText('$1.50')).toBeInTheDocument()
-    expect(screen.getByText('API-equivalent')).toBeInTheDocument()
-    expect(screen.getByText('excludes 2 unpriced')).toBeInTheDocument()
-    expect(screen.getByText('50%')).toBeInTheDocument()
-    expect(screen.getByText('75%')).toBeInTheDocument()
-    expect(screen.getByText('25%')).toBeInTheDocument()
-    expect(
-      screen.getByText('claude-sonnet-5-5 · high')
-    ).toBeInTheDocument()
-    expect(screen.getByText('gpt-6-2-sol · high')).toBeInTheDocument()
-    expect(screen.getByText('Includes delegated work')).toBeInTheDocument()
+    for (const text of [
+      'AI usage',
+      '3',
+      'API-price value',
+      '$1.50',
+      'Paid (estimated)',
+      '$0.25',
+      '2 requests have no price and are not included.',
+      '50%',
+      '75%',
+      '25%',
+      'claude-sonnet-5-5 · high',
+      'gpt-6-2-sol · high',
+      'Includes delegated work',
+    ])
+      expect(screen.getByText(text)).toBeInTheDocument()
   })
 
-  it('shows Unknown and never $0 when cost is unknown, and supports goalId scope', async () => {
+  it('shows an unknown value as Unknown, never as $0.00, for a Goal', async () => {
     mocks.summary.mockImplementation(
-      async (_orgId: string, query: UsageSummaryQuery) => {
-        if (query.groupBy === 'reasoning') return makeSummary('reasoning', [])
-        return makeSummary(query.groupBy ?? 'model', [
-          {
-            key: 'custom-local-model',
-            inputTokens: 10_000,
-            cachedInputTokens: 0,
-            cacheWrite5mTokens: 0,
-            cacheWrite1hTokens: 0,
-            outputTokens: 2_000,
-            reasoningTokens: 0,
-            completeness: 'complete',
-            incompleteReasons: [],
-            incompleteExecutions: 0,
-            cost: null,
-            costBasis: 'unknown',
-            currency: null,
-            unpricedObservations: 1,
-            cacheHitRate: 0,
-            cacheSavings: null,
-          },
-        ])
-      }
+      async (_orgId: string, { groupBy = 'model' }: UsageSummaryQuery) =>
+        answer(
+          usageSummaryOf(groupBy, [
+            {
+              key: 'custom-local-model',
+              ...usageFigures({
+                inputTokens: 10_000,
+                outputTokens: 2_000,
+                unpricedRequests: 1,
+              }),
+            },
+          ])
+        )
     )
 
     render(
@@ -292,7 +182,8 @@ describe('AiUsageSummary', () => {
     )
     expect(screen.getByText('Unknown')).toBeInTheDocument()
     expect(screen.queryByText('$0.00')).not.toBeInTheDocument()
-    expect(screen.getByText('excludes 1 unpriced')).toBeInTheDocument()
-    expect(screen.getByText('Includes delegated work')).toBeInTheDocument()
+    expect(
+      screen.getByText('1 request has no price and is not included.')
+    ).toBeInTheDocument()
   })
 })

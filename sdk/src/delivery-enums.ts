@@ -222,3 +222,17 @@ export type ExecutionRole = z.infer<typeof executionRoleSchema>
 export type ExecutionStatus = z.infer<typeof executionStatusSchema>
 export type ReportResult = z.infer<typeof reportResultSchema>
 export type ReasoningEffort = z.infer<typeof reasoningEffortSchema>
+
+/**
+ * What was paid beyond a subscription: `none` is 0, `billed` is a provider's
+ * own amount, `estimated` is the list price of requests that are paid per use,
+ * `mixed` holds both or several currencies, and `unknown` is not 0.
+ */
+export const usageCashStateSchema = z.enum([
+  'none',
+  'billed',
+  'estimated',
+  'mixed',
+  'unknown',
+])
+export type UsageCashState = z.infer<typeof usageCashStateSchema>

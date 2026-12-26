@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { tokenParts, totalTokens } from './usage-math.js'
+import { addAmounts, tokenParts, totalTokens } from './usage-math.js'
 
 describe('tokenParts', () => {
   it.each([
@@ -64,5 +64,17 @@ describe('totalTokens', () => {
     [null, 0, 0],
   ])('adds what is known of %s and %s', (inputTokens, outputTokens, total) => {
     expect(totalTokens({ inputTokens, outputTokens })).toBe(total)
+  })
+})
+
+describe('addAmounts', () => {
+  it.each([
+    [['0.1', '0.2'], '0.3'],
+    [['99999999999.999999999999', '0.000000000001'], '100000000000'],
+    [['0.25', '-1.5'], '-1.25'],
+    [['100', '20'], '120'],
+    [[], '0'],
+  ])('adds %j exactly', (amounts, total) => {
+    expect(addAmounts(amounts)).toBe(total)
   })
 })

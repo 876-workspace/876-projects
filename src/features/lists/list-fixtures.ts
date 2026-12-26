@@ -195,7 +195,7 @@ export const LIST_ROWS = {
     startedAt: 1_767_225_600,
     completedAt: null,
     durationSeconds: 90,
-    cost: { amount: 1.5, currency: 'USD' },
+    apiValue: { amount: '1.5', currency: 'USD' },
     tokens: 12_000,
     tasks: { total: 3, completed: 1 },
     checks: { total: 2, failed: 1 },
