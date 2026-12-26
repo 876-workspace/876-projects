@@ -17,6 +17,7 @@
 | 6 | `feature/agent-state-accuracy-06-clean-exits` | 2, 4, 5 | Codex Sol, high | #682 | Merged |
 | 7 | `feature/agent-state-accuracy-07-reminders` | 4 | Codex Sol, high | | Stopped at its limit, finished in Phase 8 |
 | 8 | the same, and `fix/projects-provider-reminders` in 876 | 7 | Sonnet, claude4 | | In progress |
+| 9 | `feature/agent-state-accuracy-09-service` | 3, 6 | Sonnet, claude3 | | In progress |
 
 ## Release
 
