@@ -31,7 +31,15 @@ import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import { unfinishedChildren } from '@876/projects/contracts'
-import { describeExecution, formatLiveLines } from '@876/projects'
+import {
+  describeExecution,
+  formatLiveAgents,
+  formatLiveChanges,
+  formatLiveOrchestrators,
+  formatLiveTodos,
+  LIVE_LIMITS,
+  LIVE_STATES,
+} from '@876/projects'
 import { AGENT_END_REASONS } from '@876/projects/agent-end-reason'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
@@ -582,9 +590,118 @@ export const sessionSchemas = {
     startingAfter: text.optional(),
   }),
   'session.live': z.object({
-    team: z.boolean().optional(),
+    scope: z.enum(['mine', 'team']).optional(),
+    project: text.optional(),
     machine: text.optional(),
+    harness: text.optional(),
+    orchestrator: text.optional(),
+    agent: text.optional(),
+    state: z.array(z.enum(LIVE_STATES)).min(1).optional(),
+    since: text.optional(),
+    limit: z.number().int().min(1).max(LIVE_LIMITS.agents.max).optional(),
+    starting_after: text.optional(),
+    expand: z.array(text).min(1).optional(),
   }),
+}
+
+/** Inputs of session.live, whose names mean something else elsewhere. */
+const liveDescriptions: Record<string, string> = {
+  scope: 'mine (default) or team: everyone in the Projects you can read.',
+  project: 'Project id.',
+  machine: 'Only orchestrators with themselves or an agent on this machine id.',
+  harness: 'Only orchestrators of this harness.',
+  orchestrator: "Orchestrator id: list its agents, or its agents' changes.",
+  agent: 'Agent or orchestrator id: list its todos.',
+  state: 'Agent states to keep; only with orchestrator.',
+  since:
+    'The cursor of an earlier answer: only what changed. Takes the level 1 filters or orchestrator.',
+  limit: 'Page size.',
+  starting_after: 'The last id of the page before.',
+  expand: 'Records to include in full, e.g. data.issue.',
+}
+
+type LiveInput = z.infer<(typeof sessionSchemas)['session.live']>
+
+/** The first two inputs of a call that do not fit together. */
+function liveConflict(input: LiveInput): [string, string] | null {
+  const sent = (names: (keyof LiveInput)[]) =>
+    names.find((name) => input[name] !== undefined)
+  const filter = sent(['scope', 'project', 'machine', 'harness'])
+  const paging = sent(['state', 'starting_after', 'expand'])
+  if (input.orchestrator !== undefined && input.agent !== undefined)
+    return ['orchestrator', 'agent']
+  if (filter && input.orchestrator !== undefined)
+    return [filter, 'orchestrator']
+  if (filter && input.agent !== undefined) return [filter, 'agent']
+  if (input.since !== undefined && input.agent !== undefined)
+    return ['since', 'agent']
+  if (input.since !== undefined && paging) return ['since', paging]
+  if (input.agent !== undefined && input.state) return ['state', 'agent']
+  if (input.agent !== undefined && input.expand) return ['expand', 'agent']
+  return null
+}
+
+/** `session.live`: one level of the running work, or what changed in it. */
+async function readLive(
+  client: ProjectsOperatorClient,
+  organizationId: string,
+  input: LiveInput
+) {
+  const conflict = liveConflict(input)
+  if (conflict)
+    return toolError(
+      'validation/invalid-arguments',
+      `\`${conflict[0]}\` and \`${conflict[1]}\` do not fit together.`
+    )
+  if (input.state && input.orchestrator === undefined)
+    return toolError(
+      'validation/invalid-arguments',
+      '`state` does not fit without `orchestrator`.'
+    )
+  const answer = <T extends object>(
+    result: {
+      data: T | null
+      error: { code: string; message: string } | null
+    },
+    format: (list: T) => string
+  ) => {
+    if (result.error || !result.data)
+      return toolError(
+        result.error ?? { code: 'live/no-data', message: 'No data.' }
+      )
+    const cursor = (result.data as { cursor?: string | null }).cursor
+    return toolSuccess(
+      [format(result.data), ...(cursor ? [`cursor ${cursor}`] : [])].join('\n'),
+      result.data
+    )
+  }
+  const { orchestrator, agent, state, since, ...query } = input
+  if (since !== undefined)
+    return answer(
+      await client.live.changes(organizationId, {
+        ...query,
+        since,
+        ...(orchestrator !== undefined ? { orchestrator } : {}),
+      }),
+      formatLiveChanges
+    )
+  if (agent !== undefined)
+    return answer(
+      await client.live.agents.todos(organizationId, agent, query),
+      formatLiveTodos
+    )
+  if (orchestrator !== undefined)
+    return answer(
+      await client.live.orchestrators.agents(organizationId, orchestrator, {
+        ...query,
+        ...(state ? { state } : {}),
+      }),
+      formatLiveAgents
+    )
+  return answer(
+    await client.live.orchestrators.list(organizationId, query),
+    formatLiveOrchestrators
+  )
 }
 type SessionListRow = {
   id: string
@@ -657,8 +774,6 @@ export function registerAgentSessionTools(
     state: 'Session state filter.',
     limit: 'Page size (default 25).',
     startingAfter: 'Session ID cursor; returns the sessions after it.',
-    team: 'Every running agent in readable Projects, not only yours.',
-    machine: 'Only orchestrators with themselves or a worker on this machine.',
   }
   const workerSession =
     config.principal?.grant.executionId ??
@@ -680,7 +795,7 @@ export function registerAgentSessionTools(
             'Finish a session with outcome and changed paths. For delegated work, submit the execution.report workflow first; this summary alone is not its written report.',
           'session.list': 'List current session activity as a compact tree.',
           'session.live':
-            'List running orchestrators with their running workers: harness, model, effort and, where you may see them, machine and account.',
+            "Running work one level at a time: orchestrators, an orchestrator's agents, or an agent's todos. Pass `orchestrator` or `agent` for the next level instead of asking for everything; `since` reads only what changed.",
         }[name],
         inputSchema: lenientSchema(
           // A list filter that is silently dropped returns the wrong records.
@@ -691,7 +806,11 @@ export function registerAgentSessionTools(
               Object.entries(sessionSchemas[name].shape).map(
                 ([field, schema]) => [
                   field,
-                  schema.describe(descriptions[field]!),
+                  schema.describe(
+                    (name === 'session.live' ? liveDescriptions : descriptions)[
+                      field
+                    ]!
+                  ),
                 ]
               )
             )
@@ -710,19 +829,9 @@ export function registerAgentSessionTools(
         const a = raw as z.infer<(typeof sessionSchemas)['session.start']> &
           z.infer<(typeof sessionSchemas)['session.update']> &
           z.infer<(typeof sessionSchemas)['session.end']> &
-          z.infer<(typeof sessionSchemas)['session.list']> &
-          z.infer<(typeof sessionSchemas)['session.live']>
-        if (name === 'session.live') {
-          const r = await client.agentSessions.live(org, {
-            ...(a.team ? { scope: 'team' as const } : {}),
-            ...(a.machine ? { machine: a.machine } : {}),
-          })
-          if (r.error) return toolError(r.error)
-          return toolSuccess(
-            formatLiveLines(r.data.data).join('\n') || 'No agents running.',
-            { agents: r.data.data }
-          )
-        }
+          z.infer<(typeof sessionSchemas)['session.list']>
+        if (name === 'session.live')
+          return readLive(client, org, raw as LiveInput)
         if (name === 'session.start') {
           const offlineId = process.env[OFFLINE_EXECUTION_ENV]
           if (offlineId && !a.parent) {
