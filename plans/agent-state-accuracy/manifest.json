@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1798312067,
+  "importedAt": 1798316144,
   "project": "PROJ",
   "planId": "wpg_01a2b3a4063c776a95075b3a89892919",
   "runId": "imprun_01a2b3a40cf575799c1421e5b02025c4",
@@ -15,7 +15,7 @@
       "action": "updated",
       "base": {
         "title": "Accurate agent state across the live view and the fleet board",
-        "body": "Base: `main` at `e191579df` (2026-12-26).\nIntegration branch: `feature/agent-state-accuracy`\nGoal: `agent-and-fleet-defect-repairs`. Plan Issue: PROJ-1442\n\n## Summary\n\nThe live view, the fleet board, the command line and MCP read the same records, but some of those records are wrong. Finished work is recorded as failed, ended processes and old claims stay, and a plan with ten merged phases shows one. This plan repairs the records where they are written, so every reader is right without a change of its own. The queue and messages plan reads the same records, so this comes first.\n\n## Decisions\n\n- [Separate facts about an agent](decisions/D01-separate-facts-about-an-agent.md)\n\n## Phases\n\n| Phase | Name | Issue | Needs | Brief |\n| --- | --- | --- | --- | --- |\n| 1 | Plan phases and their Issues | PROJ-1438, PROJ-1437 | none | briefs/01-plan-phases-and-their-issues.md |\n| 2 | Worker outcome, launches and claims | PROJ-1416, PROJ-1442, PROJ-1440 | none | briefs/02-worker-outcome-launches-and-claims.md |\n| 3 | Current activity and observed processes | PROJ-1083, PROJ-1439 | none | briefs/03-current-activity-and-observed-processes.md |\n| 4 | Own milestones and shorter My Work reads | PROJ-1441, PROJ-1443 | none | briefs/04-own-milestones-and-my-work-reads.md |\n| 5 | Native to-do lists of every agent | PROJ-1444 | none | briefs/05-native-to-do-lists.md |\n\nPhases 1 to 4 change different files and run at the same time. Phase 5 touches one file of Phase 3, `hook-run.ts`; the orchestrator merges Phase 3 first.\n\n## Risks\n\n- Phases 2 and 3 change what ends a session or a claim. A mistake there ends live work, so each Brief lists the cases that must stay open.\n- Existing wrong records stay until something repairs them. Phases 1 and 2 repair them through the paths that already run, not with a script.\n\n## Verification\n\n1. Changed tests and the typecheck of each changed package pass.\n2. After the release: `eight76 live` lists no finished session, `eight76 fleet board` lists no process missing from `/proc` and no claim of a dead session.\n3. A new worker shows its tool, files and tokens while it runs (PROJ-1436), the Issue of its phase, and only its own milestones.\n4. My Work answers in 0.5 seconds or less on live data."
+        "body": "Base: `main` at `e191579df` (2026-12-26).\nIntegration branch: `feature/agent-state-accuracy`\nGoal: `agent-and-fleet-defect-repairs`. Plan Issue: PROJ-1442\n\n## Summary\n\nThe live view, the fleet board, the command line and MCP read the same records, but some of those records are wrong. Finished work is recorded as failed, ended processes and old claims stay, and a plan with ten merged phases shows one. This plan repairs the records where they are written, so every reader is right without a change of its own. The queue and messages plan reads the same records, so this comes first.\n\n## Decisions\n\n- [Separate facts about an agent](decisions/D01-separate-facts-about-an-agent.md)\n\n## Phases\n\n| Phase | Name | Issue | Needs | Brief |\n| --- | --- | --- | --- | --- |\n| 1 | Plan phases and their Issues | PROJ-1438, PROJ-1437 | none | briefs/01-plan-phases-and-their-issues.md |\n| 2 | Worker outcome, launches and claims | PROJ-1416, PROJ-1442, PROJ-1440 | none | briefs/02-worker-outcome-launches-and-claims.md |\n| 3 | Current activity and observed processes | PROJ-1083, PROJ-1439 | none | briefs/03-current-activity-and-observed-processes.md |\n| 4 | Own milestones and shorter My Work reads | PROJ-1441, PROJ-1443 | none | briefs/04-own-milestones-and-my-work-reads.md |\n| 5 | Native to-do lists of every agent | PROJ-1444 | none | briefs/05-native-to-do-lists.md |\n| 6 | Clean exits at session end and in the daemon | PROJ-1416 | 2, 4, 5 | briefs/06-clean-exits-at-session-end-and-in-the-daemon.md |\n\nPhases 1 to 4 change different files and run at the same time. Phase 5 touches one file of Phase 3, `hook-run.ts`; the orchestrator merges Phase 3 first.\n\n## Risks\n\n- Phases 2 and 3 change what ends a session or a claim. A mistake there ends live work, so each Brief lists the cases that must stay open.\n- Existing wrong records stay until something repairs them. Phases 1 and 2 repair them through the paths that already run, not with a script.\n\n## Verification\n\n1. Changed tests and the typecheck of each changed package pass.\n2. After the release: `eight76 live` lists no finished session, `eight76 fleet board` lists no process missing from `/proc` and no claim of a dead session.\n3. A new worker shows its tool, files and tokens while it runs (PROJ-1436), the Issue of its phase, and only its own milestones.\n4. My Work answers in 0.5 seconds or less on live data."
       }
     },
     "plan.md#goal": {
@@ -128,7 +128,7 @@
       "id": "pdoc_01a2b3a4079e759ab277af896c9b4f57",
       "action": "unchanged",
       "base": {
-        "body": "# Runbook\n\n## Roles\n\n- **Workers** write the phases: Claude Sonnet 5.6 at high effort, on powerhouse, one checkout each, launched with `eight76 delegate --brief`. They edit and report.\n- **The orchestrator** reviews each diff, commits, merges into `feature/agent-state-accuracy`, and releases the API and the tools once.\n\n## Status\n\n| Phase | Branch | Needs | Worker | Pull request | Status |\n| --- | --- | --- | --- | --- | --- |\n| 1 | `feature/agent-state-accuracy-01-phases` | | Sonnet, claude5 | | In progress |\n| 2 | `feature/agent-state-accuracy-02-outcomes` | | Sonnet, claude4 | | In progress |\n| 3 | `feature/agent-state-accuracy-03-activity` | | Sonnet, claude5 | | In progress |\n| 4 | `feature/agent-state-accuracy-04-reads` | | Sonnet, claude4 | | In progress |\n| 5 | `feature/agent-state-accuracy-05-to-do-lists` | | Codex Sol, high | | In progress |\n\n## Release\n\n1. Merge the five phases, run the typechecks of `apps/api`, `cli`, `sdk` and `mcp`, and the changed tests.\n2. Merge to `main`, deploy the API, let both machines rebuild their tools, and restart both daemons.\n3. Check what Verification in the plan lists, then close the Issues.\n"
+        "body": "# Runbook\n\n## Roles\n\n- **Workers** write the phases: Claude Sonnet 5.6 at high effort, on powerhouse, one checkout each, launched with `eight76 delegate --brief`. They edit and report.\n- **The orchestrator** reviews each diff, commits, merges into `feature/agent-state-accuracy`, and releases the API and the tools once.\n\n## Status\n\n| Phase | Branch | Needs | Worker | Pull request | Status |\n| --- | --- | --- | --- | --- | --- |\n| 1 | `feature/agent-state-accuracy-01-phases` | | Sonnet, claude5 | #677 | Merged |\n| 2 | `feature/agent-state-accuracy-02-outcomes` | | Sonnet, claude4 | #680 | Merged, two points in Phase 6 |\n| 3 | `feature/agent-state-accuracy-03-activity` | | Sonnet, claude5 | | In progress |\n| 4 | `feature/agent-state-accuracy-04-reads` | | Sonnet, claude4 | #678 | Merged |\n| 5 | `feature/agent-state-accuracy-05-to-do-lists` | | Codex Sol, high | #679 | Merged |\n| 6 | `feature/agent-state-accuracy-06-clean-exits` | 2, 4, 5 | Codex Sol, high | | In progress |\n\n## Release\n\n1. Merge the six phases, run the typechecks of `apps/api`, `cli`, `sdk` and `mcp`, and the changed tests.\n2. Deploy the API first, then merge to `main`. The machines rebuild their tools from `main`, and the new tools need the field `todo_state` in the answers. Then restart both daemons and run `eight76 setup --yes --harness claude-code` on both machines.\n3. Check what Verification in the plan lists, then close the Issues.\n"
       }
     },
     "guidance/01-worker-rules.md": {
@@ -139,7 +139,7 @@
     "briefs/05-native-to-do-lists.md": {
       "kind": "brief",
       "id": "impbrf_01a2b3a8957c7616944a42fdefe51194",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "Native to-do lists of every agent",
         "objective": "An agent keeps its to-do list in its own harness, 876 syncs it without a call by the agent, and a card without a list says why. Follow D01 and `guidance/01-worker-rules.md`.",
@@ -158,6 +158,27 @@
           "sdk/src/agent-types.ts",
           "sdk/src/types/live-records.ts",
           "apps/api/src/modules/agent-sessions/live-record.mapper.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/06-clean-exits-at-session-end-and-in-the-daemon.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b3feb26776d99a4d42056732c0df",
+      "action": "created",
+      "base": {
+        "title": "Clean exits at session end and in the daemon",
+        "objective": "Finished work is never recorded as failed because its report is missing. This closes the two points Phase 2 left open. Follow D01 and `guidance/01-worker-rules.md`. Read `reports/02-worker-outcome-launches-and-claims.md` first.",
+        "body": "## Objective\n\nFinished work is never recorded as failed because its report is missing. This closes the two points Phase 2 left open. Follow D01 and `guidance/01-worker-rules.md`. Read `reports/02-worker-outcome-launches-and-claims.md` first.\n\n## Scope\n\n- `apps/api/src/modules/agent-sessions/agent-session.service.ts`\n- `cli/src/daemon/engine.ts`\n- `cli/src/daemon/recovery-report.ts`\n- `apps/api/src/modules/work-handoffs`\n- `cli/src/integration/integration.test.ts`\n\n`cli/src/integration/hook-run.ts`, `machine-monitor.ts` and `observer.ts` belong to Phase 3, which is still running.\n\n## Today\n\n- `end` in `agent-session.service.ts` (search for `row.parentExecutionId && outcome === 'completed'`) stores a child's `completed` as `failed` when it has no final report.\n- `engine.ts` (near line 4421) sends `classification.outcome` to end the session, and it is `failed` for exit code 0 without a report.\n- `buildRecoveryReport` in `recovery-report.ts` (near line 283) writes a final report with result `failed` for a clean exit without changed files.\n- Six tests failed before this plan: three in `work-handoffs.agent-items` and three in `cli/src/integration/integration.test.ts`. Phase 5 has changed the second file since, so run it first.\n\n## Requirements\n\n1. The outcome a child gives stands. `completed` without a final report stays `completed`. A final report still wins: `failed` gives `failed`, `partial` gives `handed_off`. The parent's notice says that no report was filed.\n2. The daemon sends `handed_off` for exit code 0 without a report. A non-zero exit, a kill, a lost process, a failed start, a usage limit and a refused sign-in keep their outcome.\n3. The daemon's own report for a clean exit has status `partial` and result `partial`, also without changed files, and says \"exited with code 0 without a report. Review the working tree.\" It never replaces a report of the worker.\n4. The server and the daemon agree whichever writes first. One notice reaches the parent.\n5. A Brief is not completed by a session without a final report. That is as today: check it.\n6. Find the cause of each old failing test and repair the code or the test, whichever is wrong. Say which in the report. Do not raise a timeout or skip a test.\n\n## Cases to test\n\n| Case | Outcome | Brief |\n| --- | --- | --- |\n| Child ends `completed`, no report | `completed` | Open |\n| Child ends `completed`, final report `failed` | `failed` | As today |\n| Exit 0, no report, daemon first, then server | `handed_off` | Open |\n| The same, server first | `handed_off` | Open |\n| Exit 1, no report | `failed` | Open |\n| Usage limit | As today | Open |\n\n## Verification\n\nThe changed tests, the six old ones among them, and the typechecks of `apps/api` and `cli`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/modules/agent-sessions/agent-session.service.ts",
+          "cli/src/daemon/engine.ts",
+          "cli/src/daemon/recovery-report.ts",
+          "apps/api/src/modules/work-handoffs",
+          "cli/src/integration/integration.test.ts"
         ],
         "forbiddenPaths": []
       }
