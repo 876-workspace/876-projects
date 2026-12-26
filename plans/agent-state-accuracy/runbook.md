@@ -13,7 +13,7 @@
 | 2 | `feature/agent-state-accuracy-02-outcomes` | | Sonnet, claude4 | | In progress |
 | 3 | `feature/agent-state-accuracy-03-activity` | | Sonnet, claude5 | | In progress |
 | 4 | `feature/agent-state-accuracy-04-reads` | | Sonnet, claude4 | | In progress |
-| 5 | `feature/agent-state-accuracy-05-to-do-lists` | 2, 3 | | | |
+| 5 | `feature/agent-state-accuracy-05-to-do-lists` | | Codex Sol, high | | In progress |
 
 ## Release
 
