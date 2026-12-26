@@ -11,6 +11,7 @@ import { getError } from '../../http/errors.js'
 import type { AgentTypeDefinition } from '@876/projects/agent-types'
 import { resolveDelegationType } from './delivery.agent-type.js'
 import { generateId } from '../../platform/ids.js'
+import { getLogger } from '../../platform/logger.js'
 import {
   checkModelPolicy,
   DELEGATION_RULE_KEYS,
@@ -64,6 +65,8 @@ import {
   findOpenDecisionBlockersForBrief,
   formatOpenDecisionBlockerList,
 } from './delivery.status-cascade.js'
+
+const log = getLogger('delegations')
 
 function now(): bigint {
   return BigInt(Math.floor(Date.now() / 1000))
@@ -313,6 +316,14 @@ export function buildDelegationBriefKey(
   return `${baseSlug || 'delegation'}-${suffix || 'brief'}`
 }
 
+/** Prisma gave up on a transaction that expired on a lock wait or hit a write conflict; it wrote nothing. */
+function isAbortedTransaction(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    (error.code === 'P2028' || error.code === 'P2034')
+  )
+}
+
 function isSourceRefConflict(error: unknown): boolean {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -335,7 +346,20 @@ function toStatusFromSnapshot(
   )
 }
 
+/** Answers a retryable "busy" instead of a 500 when the database aborts a launch. */
 export async function createDelegation(
+  ...args: Parameters<typeof launchDelegation>
+): Promise<ServiceResult<DelegationStatus>> {
+  try {
+    return await launchDelegation(...args)
+  } catch (error) {
+    if (!isAbortedTransaction(error)) throw error
+    log.warn({ err: error }, 'delegation_transaction_aborted')
+    return { data: null, error: getError('projects/database-busy') }
+  }
+}
+
+async function launchDelegation(
   organizationId: string,
   body: CreateDelegationBody & { allowOpenDecisions?: boolean },
   callerPrincipal?: DelegationCallerPrincipal | null,
@@ -473,7 +497,10 @@ export async function createDelegation(
       const projectId = effectiveIssue?.projectId ?? contextRun?.data.projectId
       if (projectId)
         brief = await repository.findImportedBriefByPath(
-          tenantId, projectId, file.key, file.planSourceRefs
+          tenantId,
+          projectId,
+          file.key,
+          file.planSourceRefs
         )
     }
     if (!brief) {
@@ -953,7 +980,11 @@ export async function createDelegation(
             }
           }
         }
-        if (lineage && rebindParentFrom && typeof tx.execution?.update === 'function') {
+        if (
+          lineage &&
+          rebindParentFrom &&
+          typeof tx.execution?.update === 'function'
+        ) {
           await tx.execution.update({
             where: { id: lineage.id },
             data: {
