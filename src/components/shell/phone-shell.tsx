@@ -40,7 +40,6 @@ import { syncListRestoreOwner } from '@/design-system/adaptive/resource-list/use
 import { GroupedListRow } from '@/design-system/navigation/grouped-list'
 import { OPEN_ISSUE_TIMER } from '@/features/time/components/issue-timer-trigger'
 import type { CreateAction } from '@/lib/auth/create-actions'
-import { cn } from '@/lib/utils'
 
 import {
   getInitials,
@@ -48,7 +47,7 @@ import {
   MoreSignOutRow,
 } from './account-sheet.js'
 import { isActiveProjectsPath } from './nav-active.js'
-import { NavIcon } from './nav-icons.js'
+import { DestinationTile, NavIcon } from './nav-icons.js'
 import { PhoneSearch } from './phone-search.js'
 import { useShellChrome } from './shell-chrome.js'
 import { ThemeToggle } from './theme-toggle.js'
@@ -203,7 +202,7 @@ export function activityGroup({
       key: 'triage',
       href: '/triage',
       title: triageCount > 0 ? `Triage (${triageCount})` : 'Triage',
-      icon: <NavIcon icon="triage" className="size-full" />,
+      icon: <DestinationTile destination="triage" />,
       current: isActiveProjectsPath(pathname, '/triage'),
     })
   if (!hrefs.has('/notifications'))
@@ -214,7 +213,7 @@ export function activityGroup({
         notificationCount > 0
           ? `Notifications (${notificationCount})`
           : 'Notifications',
-      icon: <NavIcon icon="notifications" className="size-full" />,
+      icon: <DestinationTile destination="notifications" />,
       current: isActiveProjectsPath(pathname, '/notifications'),
     })
   return entries.length > 0
@@ -341,9 +340,10 @@ export function PhoneShell({
         href: entry.href,
         title: entry.title,
         icon: (
-          <NavIcon
-            icon={entry.icon}
-            className={cn('size-full', entry.colorClassName)}
+          <DestinationTile
+            destination={entry.key}
+            fallbackIcon={entry.icon}
+            className={entry.colorClassName}
           />
         ),
         current: isActiveProjectsPath(pathname, entry.href),
@@ -405,7 +405,7 @@ export function PhoneShell({
                 {timer ? (
                   // The sheet it opens takes More's place.
                   <GroupedListRow
-                    icon={<NavIcon icon="time" className="size-full" />}
+                    icon={<DestinationTile destination="time" />}
                     title="Time tracker"
                     chevron={false}
                     onClick={() =>

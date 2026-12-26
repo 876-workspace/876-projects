@@ -362,6 +362,26 @@ describe('PhoneShell', () => {
     expect(within(more).getByRole('button', { name: 'Sign out' })).toBeVisible()
   })
 
+  // A bare icon has no box to size against in a grouped row.
+  it('puts every More row icon in the sized destination tile', async () => {
+    renderShell('/', {
+      chrome: CHROME,
+      timer: <span data-testid="timer" />,
+    })
+    const { more } = await openMore()
+
+    const rows = more.querySelectorAll('li[data-has-icon]')
+    expect(within(more).getByRole('link', { name: 'Triage (1)' })).toBeVisible()
+    expect(
+      within(more).getByRole('button', { name: 'Time tracker' })
+    ).toBeVisible()
+    for (const row of rows) {
+      expect(
+        row.querySelector('[data-slot="destination-icon"] svg')
+      ).not.toBeNull()
+    }
+  })
+
   it('searches destinations and navigates on select', async () => {
     const user = userEvent.setup()
     renderShell('/', { showSearch: true })
