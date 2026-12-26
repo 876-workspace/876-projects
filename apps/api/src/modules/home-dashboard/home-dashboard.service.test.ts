@@ -2,17 +2,12 @@ import type { CompletedScope } from '@876/projects/contracts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  listIssues: vi.fn(),
+  readHomeLists: vi.fn(),
   resolveTenant: vi.fn(),
   readClosedFeed: vi.fn(),
-  readActiveTeams: vi.fn(),
   readCompletedHighlights: vi.fn(),
-  listMyWorkTeamScope: vi.fn(),
-  listReadableTeamIds: vi.fn(),
-  listProjects: vi.fn(),
-  listActiveWork: vi.fn(),
-  listWorkflowStates: vi.fn(),
-  listModels: vi.fn(),
+  loadTeamAccess: vi.fn(),
+  listModelNames: vi.fn(),
   retrieveUser: vi.fn(),
 }))
 
@@ -21,27 +16,22 @@ vi.mock('./home-dashboard.closed-feed.repository.js', () => ({
   CLOSED_WINDOW_SECONDS: 86400,
   QUIET_WINDOW_SECONDS: 604800,
   readClosedFeed: mocks.readClosedFeed,
-  readActiveTeams: mocks.readActiveTeams,
 }))
 vi.mock('./home-dashboard.completed-highlights.repository.js', () => ({
   readCompletedHighlights: mocks.readCompletedHighlights,
 }))
+vi.mock('./home-dashboard.lists.repository.js', () => ({
+  HOME_ISSUE_LIMIT: 100,
+  readHomeLists: mocks.readHomeLists,
+}))
 vi.mock('../teams/index.js', () => ({
-  listMyWorkTeamScope: mocks.listMyWorkTeamScope,
-  listReadableTeamIds: mocks.listReadableTeamIds,
-}))
-vi.mock('../issues/index.js', () => ({ list: mocks.listIssues }))
-vi.mock('../projects/index.js', () => ({ list: mocks.listProjects }))
-vi.mock('../delivery/index.js', () => ({
-  listActiveDeliveryScopes: mocks.listActiveWork,
-}))
-vi.mock('../work-structure/index.js', () => ({
-  listWorkflowStates: mocks.listWorkflowStates,
+  loadTeamAccess: mocks.loadTeamAccess,
 }))
 vi.mock('../ai-catalog/index.js', () => ({
-  listModels: mocks.listModels,
+  listModelNames: mocks.listModelNames,
 }))
 
+import { clearSharedCacheMemory } from '../../http/shared-cache.js'
 import { providers } from '../../providers/index.js'
 import { retrieveHomeDashboard } from './home-dashboard.service.js'
 
@@ -54,175 +44,62 @@ const openIssue = {
   dueDate: Math.floor(Date.now() / 1000) + 100,
   startedAt: 100,
   updatedAt: 200,
-  assigneeUserId: 'user_1',
-  blocked: true,
-}
-
-const work = {
-  object: 'projects.active-delivery-work',
-  issue: {
-    id: 'iss_1',
-    identifier: 'PROJ-1',
-    title: 'Home dashboard',
-    status: 'in-progress',
-    assigneeUserId: 'user_1',
-  },
-  project: { id: 'prj_1', key: 'PROJ', name: 'Projects' },
-  goal: null,
-  cycle: null,
-  run: {
-    id: 'imprun_1',
-    number: 1,
-    title: 'Home dashboard',
-    status: 'implementing',
-    strategy: 'direct',
-    startedAt: 100,
-    harnessSessionId: null,
-    executionPattern: 'direct',
-    baseRevision: null,
-    result: null,
-    completionSummary: null,
-  },
-  currentStep: null,
-  orchestrator: null,
-  activeExecutions: [
-    {
-      id: 'agex_1',
-      role: 'implementer',
-      status: 'running',
-      modelKey: 'gpt-6-sol',
-      rawModelIdentifier: null,
-      harnessKey: 'codex-cli',
-      routeKey: null,
-      startedAt: 100,
-      lastActivityAt: 200,
-      presence: {
-        state: 'live',
-        lastActivityAt: 200,
-        ageSeconds: 1,
-        expiresAt: Math.floor(Date.now() / 1000) + 59,
-      },
-      reportStatus: null,
-      harnessSessionId: null,
-    },
-  ],
-  branch: null,
-  latestActivity: { type: null, at: 200 },
-  presence: {
-    state: 'live',
-    lastActivityAt: 200,
-    ageSeconds: 1,
-    expiresAt: Math.floor(Date.now() / 1000) + 59,
-  },
-  taskCounts: {
-    total: 2,
-    pending: 0,
-    inProgress: 1,
-    blocked: 1,
-    completed: 0,
-    canceled: 0,
-    skipped: 0,
-    failed: 0,
-  },
-  verification: { passed: 2, failed: 1, pending: 0, skipped: 0 },
-  harnessSession: null,
-  developmentLinks: [],
-  blocked: true,
-  softwareEntities: [],
 }
 
 const project = {
   id: 'prj_1',
   key: 'PROJ',
   name: 'Projects',
+  manualIdentity: null,
+  detectedIdentity: null,
   status: 'active',
   targetDate: null,
   updatedAt: 300,
 }
 
-function listResult(
-  items: unknown[],
-  totalCount: number | null = items.length
+function lists(
+  overrides: {
+    rows?: unknown[]
+    blockedIds?: string[]
+    projects?: unknown[]
+    hasOpenStates?: boolean
+  } = {}
 ) {
-  return { data: { items, hasMore: false, totalCount }, error: null }
-}
-
-function scope(
-  item: {
-    issue: { id: string; identifier: string; title: string }
-    project: typeof work.project
-  },
-  state = 'live'
-) {
+  const rows = overrides.rows ?? [openIssue]
   return {
-    object: 'active-delivery-scope',
-    scope: {
-      kind: 'issue',
-      id: item.issue.id,
-      identifier: item.issue.identifier,
-      title: item.issue.title,
+    hasOpenStates: overrides.hasOpenStates ?? true,
+    open: { total: 12, dueSoon: 1 },
+    mine: {
+      total: 12,
+      rows,
+      blockedIds: new Set(overrides.blockedIds ?? []),
     },
-    project: item.project,
-    deliveryState: 'active',
-    lifecycle: {
-      state,
-      reason: null,
-      startedAt: 100,
-      lastActivityAt: 200,
-      completedAt: null,
-      failedAt: null,
-      contested: false,
-    },
-    presence: {
-      state: state === 'live' ? 'live' : 'offline',
-      liveAgentCount: state === 'live' ? 1 : 0,
-      liveRunCount: state === 'live' ? 1 : 0,
-      lastActivityAt: 200,
-    },
-    progress: {
-      issueTotal: 1,
-      issueCompleted: 0,
-      issueActive: 1,
-      issueBlocked: 0,
-      percent: 0,
-    },
-    currentWork: [item],
-    currentWorkHasMore: false,
-    lastCompletedIssue: null,
-    nextIssue: null,
-    cycle: null,
-    latestActivityAt: 200,
+    projects: overrides.projects ?? [project],
   }
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
+  clearSharedCacheMemory()
   mocks.resolveTenant.mockResolvedValue({ id: 'tenant_1' })
-  mocks.readActiveTeams.mockResolvedValue([])
   mocks.readCompletedHighlights.mockResolvedValue({ goals: [], releases: [] })
-  mocks.listMyWorkTeamScope.mockResolvedValue({ readable: [], member: [] })
-  mocks.listReadableTeamIds.mockResolvedValue([])
+  mocks.loadTeamAccess.mockResolvedValue({
+    readable: [],
+    member: [],
+    activeTeams: [],
+  })
   mocks.readClosedFeed.mockResolvedValue({
     counts: { issues: 0, agents: 0, people: 0 },
     issues: [],
   })
-  mocks.listWorkflowStates.mockResolvedValue({
-    data: [
-      { id: 'wfs_backlog', key: 'backlog', category: 'backlog' },
-      { id: 'wfs_started', key: 'in-progress', category: 'started' },
-      { id: 'wfs_done', key: 'done', category: 'completed' },
-      { id: 'wfs_canceled', key: 'canceled', category: 'canceled' },
-    ],
-    error: null,
-  })
-  mocks.listIssues.mockResolvedValue(listResult([openIssue], 12))
-  mocks.listProjects.mockResolvedValue(listResult([project], 1))
-  mocks.listActiveWork.mockResolvedValue(listResult([scope(work)]))
-  mocks.listModels.mockResolvedValue({ data: [], error: null })
+  mocks.readHomeLists.mockResolvedValue(lists())
+  mocks.listModelNames.mockResolvedValue({ data: [], error: null })
   mocks.retrieveUser.mockResolvedValue({ data: null, error: null })
   vi.spyOn(providers.identity, 'createHostPlatformClient').mockReturnValue({
     users: { retrieve: mocks.retrieveUser },
-  } as unknown as ReturnType<typeof providers.identity.createHostPlatformClient>)
+  } as unknown as ReturnType<
+    typeof providers.identity.createHostPlatformClient
+  >)
 })
 
 describe('Home dashboard projection', () => {
@@ -269,88 +146,108 @@ describe('Home dashboard projection', () => {
     })
   })
 
-  it('filters open issues by workflow state IDs for tenants with many custom states', async () => {
-    const customStates = Array.from({ length: 40 }, (_, index) => ({
-      id: `wfs_custom_${index}`,
-      key: `custom-state-${index}`,
-      category: index % 2 === 0 ? 'backlog' : 'started',
-    }))
-    const states = [
-      ...customStates,
-      { id: 'wfs_done', key: 'done', category: 'completed' },
-      { id: 'wfs_canceled', key: 'canceled', category: 'canceled' },
-    ]
-    mocks.listWorkflowStates.mockResolvedValue({ data: states, error: null })
+  it('asks for the personal list and the member Projects of the person', async () => {
+    await retrieveHomeDashboard('org_1', { assigneeUserId: 'user_1' }, [
+      'issues',
+      'projects',
+    ])
+
+    expect(mocks.readHomeLists).toHaveBeenCalledWith(
+      'tenant_1',
+      expect.objectContaining({
+        assignee: 'user_1',
+        readableTeamIds: undefined,
+      }),
+      {
+        memberUserId: 'user_1',
+        memberMembershipId: undefined,
+        excludeIds: [],
+      }
+    )
+  })
+
+  it('refuses a tenant with no open workflow state', async () => {
+    mocks.readHomeLists.mockResolvedValue(lists({ hasOpenStates: false }))
 
     const result = await retrieveHomeDashboard(
       'org_1',
       { assigneeUserId: 'user_1' },
-      ['issues', 'projects']
+      ['issues']
     )
 
-    expect(result.error).toBeNull()
-    expect(mocks.listIssues).toHaveBeenCalledTimes(2)
-    expect(mocks.listIssues).toHaveBeenNthCalledWith(1, 'org_1', {
-      status_ids: customStates.map((state) => state.id).join(','),
-      limit: 100,
-      order: 'updated',
-    }, undefined, {})
-    expect(mocks.listIssues).toHaveBeenNthCalledWith(2, 'org_1', {
-      status_ids: customStates.map((state) => state.id).join(','),
-      assignee: 'user_1',
-      limit: 100,
-      order: 'priority',
-    }, undefined, {})
+    expect(result.error?.code).toBe('projects/workflow-state-not-found')
+  })
+
+  it('orders my Issues by priority then newest, marks blockers and keeps 100', async () => {
+    const row = (id: string, priority: string, updatedAt: number) => ({
+      ...openIssue,
+      id,
+      priority,
+      updatedAt,
+    })
+    mocks.readHomeLists.mockResolvedValue(
+      lists({
+        // As read: newest first, one more than is shown.
+        rows: [
+          ...Array.from({ length: 99 }, (_, index) =>
+            row(`iss_low_${index}`, 'low', 1000 - index)
+          ),
+          row('iss_none', 'none', 20),
+          row('iss_urgent', 'urgent', 10),
+        ],
+        blockedIds: ['iss_urgent'],
+      })
+    )
+
+    const result = await retrieveHomeDashboard(
+      'org_1',
+      { assigneeUserId: 'user_1' },
+      ['issues']
+    )
+    const mine = result.data!.myIssues
+
+    expect(mine).toHaveLength(100)
+    expect(mine[0]).toMatchObject({ id: 'iss_urgent', blocked: true })
+    expect(mine[1]).toMatchObject({ id: 'iss_low_0', blocked: false })
+    expect(mine.map((issue) => issue.id)).not.toContain('iss_none')
   })
 
   it('omits issue and project reads when their modules are disabled', async () => {
+    mocks.readHomeLists.mockResolvedValue(lists({ rows: [], projects: [] }))
+
     const result = await retrieveHomeDashboard(
       'org_1',
-      {
-        assigneeUserId: 'user_1',
-      },
+      { assigneeUserId: 'user_1' },
       ['delivery']
     )
 
     expect(result.error).toBeNull()
-    expect(result.data?.myIssues).toEqual([])
-    expect(result.data?.projects).toEqual([])
-    expect(result.data?.summary).toMatchObject({ mine: 0, open: 0, dueSoon: 0 })
-    expect(mocks.listIssues).not.toHaveBeenCalled()
-    expect(mocks.listProjects).not.toHaveBeenCalled()
-    expect(mocks.listWorkflowStates).not.toHaveBeenCalled()
+    expect(mocks.readHomeLists).toHaveBeenCalledWith('tenant_1', null, null)
+    expect(mocks.readClosedFeed).not.toHaveBeenCalled()
   })
 
-  it('caps member projects at five most recently updated when member of seven of eight open projects', async () => {
-    const allOpen = Array.from({ length: 8 }, (_, index) => ({
+  it('shows the five most recently updated of the open Projects', async () => {
+    const open = Array.from({ length: 7 }, (_, index) => ({
+      ...project,
       id: `prj_${index + 1}`,
-      key: `PRJ${index + 1}`,
-      name: `Project ${index + 1}`,
-      status: 'active' as const,
-      targetDate: null,
       updatedAt: (index + 1) * 100,
-      members: index === 7 ? ['user_other'] : ['user_1'],
     }))
-    mocks.listProjects.mockImplementation(async (_orgId, query) => {
-      const items = allOpen.filter(
-        (item) => !query.memberUserId || item.members.includes(query.memberUserId)
-      )
-      return listResult(items, items.length)
-    })
+    mocks.readHomeLists.mockResolvedValue(
+      lists({
+        projects: [
+          ...open,
+          { ...project, id: 'prj_done', status: 'completed', updatedAt: 900 },
+          { ...project, id: 'prj_cut', status: 'canceled', updatedAt: 950 },
+        ],
+      })
+    )
 
     const result = await retrieveHomeDashboard(
       'org_1',
       { assigneeUserId: 'user_1' },
-      ['issues', 'projects']
+      ['projects']
     )
 
-    expect(result.error).toBeNull()
-    expect(mocks.listProjects).toHaveBeenCalledWith(
-      'org_1',
-      { limit: 100, memberUserId: 'user_1' },
-      undefined
-    )
-    expect(result.data?.projects).toHaveLength(5)
     expect(result.data?.projects.map((item) => item.id)).toEqual([
       'prj_7',
       'prj_6',
@@ -360,77 +257,33 @@ describe('Home dashboard projection', () => {
     ])
   })
 
-  it('returns only the three open projects when member of three open and two completed projects', async () => {
-    mocks.listProjects.mockResolvedValue(
-      listResult([
-        { ...project, id: 'prj_1', key: 'P1', status: 'active', updatedAt: 100 },
-        { ...project, id: 'prj_2', key: 'P2', status: 'planned', updatedAt: 300 },
-        { ...project, id: 'prj_3', key: 'P3', status: 'paused', updatedAt: 200 },
-        { ...project, id: 'prj_4', key: 'P4', status: 'completed', updatedAt: 500 },
-        { ...project, id: 'prj_5', key: 'P5', status: 'completed', updatedAt: 400 },
-        { ...project, id: 'prj_6', key: 'P6', status: 'canceled', updatedAt: 600 },
-      ])
-    )
-
-    const result = await retrieveHomeDashboard(
+  it('reads Projects of the signed-in person and never a hidden one', async () => {
+    await retrieveHomeDashboard(
       'org_1',
       { assigneeUserId: 'user_1' },
-      ['issues', 'projects']
+      ['projects'],
+      {
+        actor: {
+          kind: 'person',
+          userId: 'user_signed_in',
+          membershipId: 'mem_signed_in',
+          executionId: null,
+          delegatedProjectId: null,
+        },
+        scope: {
+          unrestricted: false,
+          readableIds: new Set(['prj_1']),
+          writableIds: new Set<string>(),
+          hiddenIds: ['prj_secret'],
+        },
+      }
     )
 
-    expect(result.error).toBeNull()
-    expect(result.data?.projects.map((item) => item.id)).toEqual([
-      'prj_2',
-      'prj_3',
-      'prj_1',
-    ])
-  })
-
-  it('excludes a non-member project even when it is busy and uses the signed-in actor id', async () => {
-    const busyNonMember = {
-      ...project,
-      id: 'prj_busy',
-      key: 'BUSY',
-      name: 'Busy Other Project',
-      updatedAt: 9999,
-      members: ['user_other'],
-    }
-    const memberProject = {
-      ...project,
-      id: 'prj_mine',
-      key: 'MINE',
-      name: 'My Project',
-      updatedAt: 100,
-      members: ['user_signed_in'],
-    }
-    mocks.listProjects.mockImplementation(async (_orgId, query) => {
-      const items = [busyNonMember, memberProject].filter(
-        (item) => !query.memberUserId || item.members.includes(query.memberUserId)
-      )
-      return listResult(items, items.length)
+    expect(mocks.readHomeLists).toHaveBeenCalledWith('tenant_1', null, {
+      memberUserId: 'user_signed_in',
+      memberMembershipId: 'mem_signed_in',
+      excludeIds: ['prj_secret'],
     })
-
-    const actor = {
-      kind: 'person' as const,
-      userId: 'user_signed_in',
-      membershipId: 'mem_signed_in',
-      executionId: null,
-      delegatedProjectId: null,
-    }
-    const result = await retrieveHomeDashboard(
-      'org_1',
-      { assigneeUserId: 'user_1' },
-      ['issues', 'projects'],
-      { actor }
-    )
-
-    expect(result.error).toBeNull()
-    expect(mocks.listProjects).toHaveBeenCalledWith(
-      'org_1',
-      { limit: 100, memberUserId: 'user_signed_in' },
-      actor
-    )
-    expect(result.data?.projects.map((item) => item.id)).toEqual(['prj_mine'])
   })
 
   it('builds rows with one lookup per person and no harness', async () => {
@@ -468,7 +321,7 @@ describe('Home dashboard projection', () => {
         close('c', 100, { personId: 'usr_1', runCreatedByUserId: 'usr_gone' }),
       ],
     })
-    mocks.listModels.mockResolvedValue({
+    mocks.listModelNames.mockResolvedValue({
       data: [{ key: 'model-1', name: 'Model One', aliases: [] }],
       error: null,
     })
@@ -515,6 +368,25 @@ describe('Home dashboard projection', () => {
     })
     expect(JSON.stringify(rows)).not.toContain('usr_gone')
     expect(JSON.stringify(rows)).not.toContain('codex')
+
+    // A name is kept for a few minutes; a person not found is asked again.
+    mocks.retrieveUser.mockClear()
+    await retrieveHomeDashboard(
+      'org_1',
+      { assigneeUserId: 'user_1' },
+      ['issues'],
+      {
+        scope: {
+          unrestricted: true,
+          readableIds: new Set<string>(),
+          writableIds: new Set<string>(),
+          hiddenIds: [],
+        },
+      }
+    )
+    expect(mocks.retrieveUser.mock.calls.map(([args]) => args.id)).toEqual([
+      'usr_gone',
+    ])
   })
 })
 
@@ -527,11 +399,12 @@ describe('Completed work views per viewer', () => {
   }
 
   function viewer(memberTeams: string[], unrestricted = false) {
-    mocks.listMyWorkTeamScope.mockResolvedValue({
+    mocks.loadTeamAccess.mockResolvedValue({
       member: memberTeams,
       readable: [...memberTeams, 'team_open'],
+      // By name, as read.
+      activeTeams: Object.entries(names).map(([id, name]) => ({ id, name })),
     })
-    mocks.listReadableTeamIds.mockResolvedValue([...memberTeams, 'team_open'])
     return {
       scope: {
         unrestricted,
@@ -580,13 +453,6 @@ describe('Completed work views per viewer', () => {
       .filter((option) => option.placement === placement)
       .map((option) => option.label)
   }
-
-  beforeEach(() => {
-    mocks.readActiveTeams.mockImplementation(
-      async (_tenantId: string, ids: string[]) =>
-        ids.map((id) => ({ id, name: names[id]! }))
-    )
-  })
 
   it.each([
     {
@@ -652,12 +518,15 @@ describe('Completed work views per viewer', () => {
   it.each([
     ['a forged team', 'team:xyz', false],
     ['For you for an admin', 'for-you', true],
-  ] as const)('refuses %s without reading the feed', async (_, scope, admin) => {
-    const result = await feed(viewer(['team_a'], admin), scope)
+  ] as const)(
+    'refuses %s without reading the feed',
+    async (_, scope, admin) => {
+      const result = await feed(viewer(['team_a'], admin), scope)
 
-    expect(result.error?.code).toBe('projects/invalid-issue-filter')
-    expect(mocks.readClosedFeed).not.toHaveBeenCalled()
-  })
+      expect(result.error?.code).toBe('projects/invalid-issue-filter')
+      expect(mocks.readClosedFeed).not.toHaveBeenCalled()
+    }
+  )
 })
 
 describe('Completed goals, releases and the quiet-day window', () => {
@@ -692,6 +561,7 @@ describe('Completed goals, releases and the quiet-day window', () => {
     canonicalModelKey: null,
     rawModelIdentifier: null,
     harnessKey: null,
+    closedByAgent: false,
   })
   const feedOf = (...issues: ReturnType<typeof closed>[]) => ({
     counts: { issues: issues.length, agents: 0, people: 0 },
@@ -726,29 +596,33 @@ describe('Completed goals, releases and the quiet-day window', () => {
     return result.data!.recentlyCompleted
   }
 
-  const windows = () =>
-    mocks.readClosedFeed.mock.calls.map(([input]) => input.windowSeconds)
-
-  it('reads once when the day already fills three rows', async () => {
+  it('reads the week once and counts only the day when it fills three rows', async () => {
     mocks.readClosedFeed.mockResolvedValue(
-      feedOf(closed('a', 1), closed('b', 2), closed('c', 3, 'g'))
+      feedOf(
+        { ...closed('a', 1), closedByAgent: true },
+        closed('b', 2),
+        closed('c', 3, 'g'),
+        { ...closed('old', 48), closedByAgent: true }
+      )
     )
 
     const result = await feed()
 
     expect(result.windowSeconds).toBe(86400)
+    expect(result.counts).toMatchObject({ issues: 3, agents: 1, people: 0 })
     expect(mocks.readClosedFeed).toHaveBeenCalledTimes(1)
+    expect(mocks.readClosedFeed).toHaveBeenCalledWith(
+      expect.objectContaining({ windowSeconds: 604800 })
+    )
     expect(mocks.readCompletedHighlights).toHaveBeenCalledTimes(1)
   })
 
-  it('widens a quiet day to seven days with one more read', async () => {
-    const day = feedOf(closed('a', 1))
-    const week = feedOf(
-      closed('a', 1),
-      ...Array.from({ length: 8 }, (_, index) => closed(`w${index}`, 48, 'g'))
-    )
-    mocks.readClosedFeed.mockImplementation(async (input) =>
-      input.windowSeconds === 604800 ? week : day
+  it('widens a quiet day to seven days without a further read', async () => {
+    mocks.readClosedFeed.mockResolvedValue(
+      feedOf(
+        closed('a', 1),
+        ...Array.from({ length: 8 }, (_, index) => closed(`w${index}`, 48, 'g'))
+      )
     )
     mocks.readCompletedHighlights.mockResolvedValue({
       goals: [],
@@ -758,7 +632,7 @@ describe('Completed goals, releases and the quiet-day window', () => {
     const result = await feed()
 
     expect(result.windowSeconds).toBe(604800)
-    expect(windows()).toEqual([undefined, 604800])
+    expect(mocks.readClosedFeed).toHaveBeenCalledTimes(1)
     expect(mocks.readCompletedHighlights).toHaveBeenCalledTimes(1)
     expect(result.counts).toMatchObject({ issues: 9, goals: 0, releases: 1 })
     expect(result.rows.map((row) => row.type)).toEqual([
@@ -811,7 +685,7 @@ describe('Completed goals, releases and the quiet-day window', () => {
       ],
       releases: [release('r', 2)],
     })
-    mocks.listModels.mockResolvedValue({
+    mocks.listModelNames.mockResolvedValue({
       data: [{ key: 'model-1', name: 'Model One', aliases: [] }],
       error: null,
     })

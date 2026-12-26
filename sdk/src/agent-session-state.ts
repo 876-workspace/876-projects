@@ -37,6 +37,16 @@ export interface SessionState {
     status: 'pending' | 'in_progress' | 'done' | 'skipped'
     activeForm?: string
   }[]
+  /** When this session last sent its todo list, for the reminder of launched Claude workers. */
+  todoList?: {
+    /** Time (ms) of the last list, or of the first tool use when there is no list yet. */
+    at: number
+    /** Title of the todo in progress in that list. */
+    current?: string
+    /** False until a list was sent. */
+    sent: boolean
+    remindedAt?: number
+  }
   /** Plans of sub-agents rebuilt the same way, keyed by the harness subagent id. */
   agentTasks?: Record<string, NonNullable<SessionState['tasks']>>
   /**

@@ -474,7 +474,7 @@ export function applyTaskTool(
 }
 
 /** True when the tool name is `base` on the 876 MCP server. */
-function isProjectsTool(toolName: string, base: string): boolean {
+export function isProjectsTool(toolName: string, base: string): boolean {
   return (
     new RegExp(`(^|__|\\.|:|-|_)${base}$`).test(toolName) &&
     /876/.test(toolName)

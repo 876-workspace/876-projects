@@ -31,7 +31,15 @@ import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import { unfinishedChildren } from '@876/projects/contracts'
-import { describeExecution, formatLiveLines } from '@876/projects'
+import {
+  describeExecution,
+  formatLiveAgents,
+  formatLiveChanges,
+  formatLiveOrchestrators,
+  formatLiveTodos,
+  LIVE_LIMITS,
+  LIVE_STATES,
+} from '@876/projects'
 import { AGENT_END_REASONS } from '@876/projects/agent-end-reason'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
@@ -87,26 +95,12 @@ const sessionBriefRefs = new Map<string, Set<string>>()
 const ownedBriefChildren = new Map<string, string>()
 let attemptedRequestPidAdoption = false
 
-function pruneOwnedForParent(parentId?: string) {
-  if (!parentId) {
-    ownedChildSessions.clear()
-    detachedOwnedChildren.clear()
-    endedBoundSessionOrgs.clear()
-    sessionBriefRefs.clear()
-    ownedBriefChildren.clear()
-    return
-  }
-  const suffix = `:${parentId}`
-  for (const key of ownedChildSessions.keys()) {
-    if (key.endsWith(suffix)) ownedChildSessions.delete(key)
-  }
-  const briefPrefixToken = `:${parentId}:`
-  for (const key of ownedBriefChildren.keys()) {
-    if (key.includes(briefPrefixToken)) ownedBriefChildren.delete(key)
-  }
-  for (const key of sessionBriefRefs.keys()) {
-    if (key.endsWith(suffix)) sessionBriefRefs.delete(key)
-  }
+function forgetOwnedSessions() {
+  ownedChildSessions.clear()
+  detachedOwnedChildren.clear()
+  endedBoundSessionOrgs.clear()
+  sessionBriefRefs.clear()
+  ownedBriefChildren.clear()
 }
 
 function releaseEndedCurrentSession(organizationId: string, endedId: string) {
@@ -159,7 +153,7 @@ const LIVE_PROCESS_STATUSES = new Set([
 ])
 
 /** True when `childId` is a direct child of `parentId` with no live process. */
-async function isEndableDirectChild(
+async function isDirectChildWithoutProcess(
   client: ProjectsOperatorClient,
   organizationId: string,
   parentId: string,
@@ -176,15 +170,17 @@ async function isEndableDirectChild(
 }
 
 export const getCurrentSession = () => currentSession
+/**
+ * Children stay owned by their parent when the current session changes: their
+ * agents still run. Only clearing the current session forgets them.
+ */
 export function setCurrentSession(id?: string) {
-  const previous = currentSession
   currentSession = id
   if (id) {
     endedSessions.delete(id)
-    if (previous && previous !== id) pruneOwnedForParent(previous)
   } else {
     attemptedRequestPidAdoption = false
-    pruneOwnedForParent()
+    forgetOwnedSessions()
   }
 }
 
@@ -269,6 +265,34 @@ export function isOwnedChildSession(
       .get(`${organizationId}:${parentSessionId}`)
       ?.has(childSessionId) ?? false
   )
+}
+
+/** Told to a child that shares this connection, when it starts or joins. */
+export const childSessionNotice = (childSessionId: string) =>
+  `Send \`session: ${childSessionId}\` with every later projects_session update and end.`
+
+/**
+ * The children of `parentId` that this connection started or joined and that
+ * have not ended, each with its title. The server says who has ended, because
+ * hooks and other processes end sessions too.
+ */
+async function openOwnedChildren(
+  client: ProjectsOperatorClient,
+  organizationId: string,
+  parentId: string
+): Promise<string[]> {
+  const owned = ownedChildSessions.get(`${organizationId}:${parentId}`) ?? []
+  const open = await Promise.all(
+    [...owned].map(async (id) => {
+      const r = await client.agentSessions.retrieve(organizationId, id)
+      if (r.data?.state === 'ended') {
+        removeOwnedChild(organizationId, id)
+        return []
+      }
+      return [r.data?.title ? `${id} (${r.data.title})` : id]
+    })
+  )
+  return open.flat()
 }
 
 export function getOwnedBriefChildSession(
@@ -582,9 +606,118 @@ export const sessionSchemas = {
     startingAfter: text.optional(),
   }),
   'session.live': z.object({
-    team: z.boolean().optional(),
+    scope: z.enum(['mine', 'team']).optional(),
+    project: text.optional(),
     machine: text.optional(),
+    harness: text.optional(),
+    orchestrator: text.optional(),
+    agent: text.optional(),
+    state: z.array(z.enum(LIVE_STATES)).min(1).optional(),
+    since: text.optional(),
+    limit: z.number().int().min(1).max(LIVE_LIMITS.agents.max).optional(),
+    starting_after: text.optional(),
+    expand: z.array(text).min(1).optional(),
   }),
+}
+
+/** Inputs of session.live, whose names mean something else elsewhere. */
+const liveDescriptions: Record<string, string> = {
+  scope: 'mine (default) or team: everyone in the Projects you can read.',
+  project: 'Project id.',
+  machine: 'Only orchestrators with themselves or an agent on this machine id.',
+  harness: 'Only orchestrators of this harness.',
+  orchestrator: "Orchestrator id: list its agents, or its agents' changes.",
+  agent: 'Agent or orchestrator id: list its todos.',
+  state: 'Agent states to keep; only with orchestrator.',
+  since:
+    'The cursor of an earlier answer: only what changed. Takes the level 1 filters or orchestrator.',
+  limit: 'Page size.',
+  starting_after: 'The last id of the page before.',
+  expand: 'Records to include in full, e.g. data.issue.',
+}
+
+type LiveInput = z.infer<(typeof sessionSchemas)['session.live']>
+
+/** The first two inputs of a call that do not fit together. */
+function liveConflict(input: LiveInput): [string, string] | null {
+  const sent = (names: (keyof LiveInput)[]) =>
+    names.find((name) => input[name] !== undefined)
+  const filter = sent(['scope', 'project', 'machine', 'harness'])
+  const paging = sent(['state', 'starting_after', 'expand'])
+  if (input.orchestrator !== undefined && input.agent !== undefined)
+    return ['orchestrator', 'agent']
+  if (filter && input.orchestrator !== undefined)
+    return [filter, 'orchestrator']
+  if (filter && input.agent !== undefined) return [filter, 'agent']
+  if (input.since !== undefined && input.agent !== undefined)
+    return ['since', 'agent']
+  if (input.since !== undefined && paging) return ['since', paging]
+  if (input.agent !== undefined && input.state) return ['state', 'agent']
+  if (input.agent !== undefined && input.expand) return ['expand', 'agent']
+  return null
+}
+
+/** `session.live`: one level of the running work, or what changed in it. */
+async function readLive(
+  client: ProjectsOperatorClient,
+  organizationId: string,
+  input: LiveInput
+) {
+  const conflict = liveConflict(input)
+  if (conflict)
+    return toolError(
+      'validation/invalid-arguments',
+      `\`${conflict[0]}\` and \`${conflict[1]}\` do not fit together.`
+    )
+  if (input.state && input.orchestrator === undefined)
+    return toolError(
+      'validation/invalid-arguments',
+      '`state` does not fit without `orchestrator`.'
+    )
+  const answer = <T extends object>(
+    result: {
+      data: T | null
+      error: { code: string; message: string } | null
+    },
+    format: (list: T) => string
+  ) => {
+    if (result.error || !result.data)
+      return toolError(
+        result.error ?? { code: 'live/no-data', message: 'No data.' }
+      )
+    const cursor = (result.data as { cursor?: string | null }).cursor
+    return toolSuccess(
+      [format(result.data), ...(cursor ? [`cursor ${cursor}`] : [])].join('\n'),
+      result.data
+    )
+  }
+  const { orchestrator, agent, state, since, ...query } = input
+  if (since !== undefined)
+    return answer(
+      await client.live.changes(organizationId, {
+        ...query,
+        since,
+        ...(orchestrator !== undefined ? { orchestrator } : {}),
+      }),
+      formatLiveChanges
+    )
+  if (agent !== undefined)
+    return answer(
+      await client.live.agents.todos(organizationId, agent, query),
+      formatLiveTodos
+    )
+  if (orchestrator !== undefined)
+    return answer(
+      await client.live.orchestrators.agents(organizationId, orchestrator, {
+        ...query,
+        ...(state ? { state } : {}),
+      }),
+      formatLiveAgents
+    )
+  return answer(
+    await client.live.orchestrators.list(organizationId, query),
+    formatLiveOrchestrators
+  )
 }
 type SessionListRow = {
   id: string
@@ -643,7 +776,7 @@ export function registerAgentSessionTools(
     reasoningEffort: 'Reported reasoning effort.',
     role: 'Reported agent role.',
     harness: 'Reported worker harness; roots use initialize identity.',
-    session: 'Session id; defaults to current.',
+    session: 'Session id; defaults to current. A child sends its own.',
     note: 'Progress note.',
     tasks: 'Complete plan with current statuses.',
     outcome: 'Final outcome.',
@@ -657,8 +790,6 @@ export function registerAgentSessionTools(
     state: 'Session state filter.',
     limit: 'Page size (default 25).',
     startingAfter: 'Session ID cursor; returns the sessions after it.',
-    team: 'Every running agent in readable Projects, not only yours.',
-    machine: 'Only orchestrators with themselves or a worker on this machine.',
   }
   const workerSession =
     config.principal?.grant.executionId ??
@@ -680,7 +811,7 @@ export function registerAgentSessionTools(
             'Finish a session with outcome and changed paths. For delegated work, submit the execution.report workflow first; this summary alone is not its written report.',
           'session.list': 'List current session activity as a compact tree.',
           'session.live':
-            'List running orchestrators with their running workers: harness, model, effort and, where you may see them, machine and account.',
+            "Running work one level at a time: orchestrators, an orchestrator's agents, or an agent's todos. Pass `orchestrator` or `agent` for the next level instead of asking for everything; `since` reads only what changed.",
         }[name],
         inputSchema: lenientSchema(
           // A list filter that is silently dropped returns the wrong records.
@@ -691,7 +822,11 @@ export function registerAgentSessionTools(
               Object.entries(sessionSchemas[name].shape).map(
                 ([field, schema]) => [
                   field,
-                  schema.describe(descriptions[field]!),
+                  schema.describe(
+                    (name === 'session.live' ? liveDescriptions : descriptions)[
+                      field
+                    ]!
+                  ),
                 ]
               )
             )
@@ -710,19 +845,9 @@ export function registerAgentSessionTools(
         const a = raw as z.infer<(typeof sessionSchemas)['session.start']> &
           z.infer<(typeof sessionSchemas)['session.update']> &
           z.infer<(typeof sessionSchemas)['session.end']> &
-          z.infer<(typeof sessionSchemas)['session.list']> &
-          z.infer<(typeof sessionSchemas)['session.live']>
-        if (name === 'session.live') {
-          const r = await client.agentSessions.live(org, {
-            ...(a.team ? { scope: 'team' as const } : {}),
-            ...(a.machine ? { machine: a.machine } : {}),
-          })
-          if (r.error) return toolError(r.error)
-          return toolSuccess(
-            formatLiveLines(r.data.data).join('\n') || 'No agents running.',
-            { agents: r.data.data }
-          )
-        }
+          z.infer<(typeof sessionSchemas)['session.list']>
+        if (name === 'session.live')
+          return readLive(client, org, raw as LiveInput)
         if (name === 'session.start') {
           const offlineId = process.env[OFFLINE_EXECUTION_ENV]
           if (offlineId && !a.parent) {
@@ -1190,9 +1315,11 @@ export function registerAgentSessionTools(
                 `issue: ${session.unplanned ? 'none assigned' : (session.issueKey ?? session.issueId)}`,
                 url,
                 await fleetSummary(client, org),
-                a.parent
-                  ? brief
-                  : 'To give another agent work, use the delegate.start workflow or launch it with the Brief id in its prompt.',
+                ...(a.parent
+                  ? [childSessionNotice(session.id), brief]
+                  : [
+                      'To give another agent work, use the delegate.start workflow or launch it with the Brief id in its prompt.',
+                    ]),
                 ...(identityWarning ? [identityWarning] : []),
                 ...notices,
                 `next: keep using your own todo tool; send plan progress with projects_session update`,
@@ -1278,31 +1405,42 @@ export function registerAgentSessionTools(
             'projects/invalid-request',
             'session: supply a session id or call projects_session start'
           )
-        // A parent ends its own direct child once no child process is running
-        // (in-process sub-agents never have one), even when this connection
-        // did not start it (PROJ-218). The API re-checks the same rule.
-        const endsDirectChild =
-          name === 'session.end' &&
-          Boolean(a.session && boundSession && a.session !== boundSession) &&
-          !isOwnedChildSession(org, boundSession!, a.session!) &&
-          (await isEndableDirectChild(client, org, boundSession!, a.session!))
+        // A parent updates and ends its own direct child: one this connection
+        // started or joined, or one with no process of its own, as in-process
+        // sub-agents have none (PROJ-218). The API re-checks who may write.
+        const otherSession =
+          boundSession && a.session !== boundSession ? a.session : undefined
+        const targetsChild =
+          otherSession !== undefined &&
+          (((!config.principal || config.principal.role === 'orchestrator') &&
+            isOwnedChildSession(org, boundSession!, otherSession)) ||
+            (await isDirectChildWithoutProcess(
+              client,
+              org,
+              boundSession!,
+              otherSession
+            )))
         if (config.principal || process.env.PROJECTS_CALLER_EXECUTION_ID) {
           const denial = requireWriteCapability(
             config,
             'execution.self.write',
-            { executionId: endsDirectChild ? boundSession! : id }
+            { executionId: targetsChild ? boundSession! : id }
           )
           if (denial) return denial
         }
-        if (a.session && boundSession && a.session !== boundSession) {
-          const mayTargetOwnedChild =
-            endsDirectChild ||
-            ((!config.principal || config.principal.role === 'orchestrator') &&
-              isOwnedChildSession(org, boundSession, a.session))
-          if (!mayTargetOwnedChild)
+        if (otherSession !== undefined && !targetsChild)
+          return toolError(
+            'auth/forbidden-capability',
+            `session "${otherSession}" does not match the bound session "${boundSession}".`
+          )
+        // With children on this connection, a call naming no session may come
+        // from any of them, so it must not write to the parent.
+        if (!a.session && boundSession) {
+          const open = await openOwnedChildren(client, org, boundSession)
+          if (open.length)
             return toolError(
-              'auth/forbidden-capability',
-              `session "${a.session}" does not match the bound session "${boundSession}".`
+              'projects/session-required',
+              `session: nothing changed, because this connection has open child sessions. Send \`session\` with your own id. Bound session: ${boundSession}. Open children: ${open.join(', ')}.`
             )
         }
         if (

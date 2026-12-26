@@ -23,6 +23,7 @@ export {
 } from './issue-links.service.js'
 
 export { openBlockedProjectIssuesWhere } from './issue-filter-query.js'
+export { blockedIssueIdsSql } from './issue-blocked-query.js'
 
 export type { IssueActor } from './issue-authorization.js'
 export type { IssueStatusCategory } from './issue-lifecycle.js'

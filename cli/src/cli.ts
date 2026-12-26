@@ -565,7 +565,12 @@ function usage(out: CliOutput): number {
     '       eight76 claim --fingerprint-from <command|test id|error text> --title <text> --finding <owned-defect|operational|unverified> [--scope <glob>…] [--evidence <text>] [--project <key>] [--join] [--json]'
   )
   out.log('       eight76 children [--parent <id>] [--json]')
-  out.log('       eight76 live [--team] [--machine <machineId>] [--json]')
+  out.log(
+    '       eight76 live [--team] [--project <id>] [--machine <machineId>] [--harness <name>] [--limit <n>] [--after <id>] [--expand <path>]... [--json]'
+  )
+  out.log(
+    '       eight76 live <id> [--state <state>]... [--todos] [--limit <n>] [--after <id>] [--expand <path>]... [--json]'
+  )
   out.log(
     '       eight76 reparent <executionId> (--parent <id> | --root) [--json]'
   )

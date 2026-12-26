@@ -11,6 +11,7 @@ import {
 } from '../software/project-access.js'
 import * as tenants from '../tenants/index.js'
 import * as controller from './agent-session.controller.js'
+import { createLiveRecordRouter } from './live-record.routes.js'
 
 async function projectIdForSessionParam(
   req: Request,
@@ -104,17 +105,13 @@ export function createAgentSessionRouter(): Router {
     'write'
   )
 
+  router.use(createLiveRecordRouter(auth))
   router.post(
     '/delivery/agent-sessions',
     [...auth, guardStart],
     controller.start
   )
   router.get('/delivery/agent-sessions', [...auth, orgScope], controller.list)
-  router.get(
-    '/delivery/agent-sessions/live',
-    [...auth, orgScope],
-    controller.live
-  )
   router.post(
     '/delivery/issue-claims/claim-or-create',
     [...auth, guardStart],

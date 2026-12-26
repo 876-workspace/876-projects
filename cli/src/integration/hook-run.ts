@@ -62,6 +62,7 @@ import {
   applyTaskTool,
   isAgentTool,
   isDelegateTool,
+  isProjectsTool,
   mapNativeTodos,
   normalizeHookPayload,
   type HookEvent,
@@ -72,8 +73,10 @@ import {
   removeState,
   updateState,
   withSessionStateLock,
+  writeState,
   type SessionState,
 } from '@876/projects/agent-session-state'
+import { todoReminder } from './hook-todos.js'
 
 /** Hard ceiling for any hook invocation. Harness timeouts are larger. */
 export const HOOK_TIMEOUT_MS = 8000
@@ -509,24 +512,29 @@ const NOTICE_HARNESSES = {
 /**
  * Unseen notices as hook context, or '' (no network) when the session is not
  * delegating. Stop carries only terminal notices behind the Stop lead line.
+ * `lead` is delivered first, with or without notices.
  */
 async function noticeContext(
   harness: HookHarness,
   trigger: keyof typeof NOTICE_HARNESSES,
   state: SessionState,
   deps: HookDeps,
-  api: () => Promise<HookSessionApi | null>
+  api: () => Promise<HookSessionApi | null>,
+  lead = ''
 ): Promise<string> {
   if (!(NOTICE_HARNESSES[trigger] as readonly string[]).includes(harness))
     return ''
-  if (!state.sessionId || !isDelegating(state)) return ''
-  const block = await noticeBlock({
-    homeDir: deps.homeDir,
-    env: deps.env,
-    executionId: state.sessionId,
-    api,
-    ...(trigger === 'stop' ? { kinds: TERMINAL_NOTICE_KINDS } : {}),
-  })
+  const notices =
+    state.sessionId && isDelegating(state)
+      ? await noticeBlock({
+          homeDir: deps.homeDir,
+          env: deps.env,
+          executionId: state.sessionId,
+          api,
+          ...(trigger === 'stop' ? { kinds: TERMINAL_NOTICE_KINDS } : {}),
+        })
+      : ''
+  const block = [lead, notices].filter(Boolean).join('\n')
   if (!block) return ''
   return trigger === 'stop'
     ? contextOutput(harness, 'identity', `${STOP_NOTICE_LEAD}\n${block}`)
@@ -591,6 +599,61 @@ export async function fleetDigestText(
   }
 }
 
+/** The todo list a tool use sends, or null when it sends none. */
+function sentTodoList(
+  event: Extract<HookEvent, { kind: 'notices' }>,
+  state: SessionState | null
+): { title: string; status: string }[] | null {
+  if (isProjectsTool(event.toolName, 'projects_session')) {
+    const { tasks } = parseObject(event.toolInput)
+    return Array.isArray(tasks)
+      ? (tasks as { title: string; status: string }[])
+      : null
+  }
+  // Were Claude Code to get its task tools back, they would keep this quiet.
+  if (event.toolName === 'TaskCreate' || event.toolName === 'TaskUpdate')
+    return state?.tasks ?? []
+  return mapNativeTodos(event.toolName, event.toolInput)
+}
+
+/**
+ * The reminder a launched Claude worker earns when its todo list is old, or ''.
+ * Decided under the session's lock, so hooks that run together remind once.
+ */
+async function todoReminderText(
+  harness: HookHarness,
+  event: Extract<HookEvent, { kind: 'notices' }>,
+  state: SessionState | null,
+  deps: HookDeps
+): Promise<string> {
+  if (harness !== 'claude-code' || !isLaunchedEnv(deps.env)) return ''
+  const use = { list: sentTodoList(event, state) }
+  const now = Date.now()
+  // Most tool uses leave the clock alone and cost no lock and no write.
+  if (todoReminder(state?.todoList, use, now).next === state?.todoList)
+    return ''
+  try {
+    return await withSessionStateLock(
+      deps.homeDir,
+      event.nativeId,
+      async () => {
+        const latest = (await readState(deps.homeDir, event.nativeId)) ?? {
+          harness,
+        }
+        const { next, text } = todoReminder(latest.todoList, use, now)
+        if (next !== latest.todoList)
+          await writeState(deps.homeDir, event.nativeId, {
+            ...latest,
+            todoList: next,
+          })
+        return text ?? ''
+      }
+    )
+  } catch {
+    return ''
+  }
+}
+
 /** The notice-only tool hook: reads local state first and stays offline unless delegating. */
 async function handleNotices(
   harness: HookHarness,
@@ -599,7 +662,9 @@ async function handleNotices(
 ): Promise<string> {
   if (event.agentId) return ''
   const state = await readState(deps.homeDir, event.nativeId)
-  if (!state?.sessionId) return ''
+  const reminder = await todoReminderText(harness, event, state, deps)
+  if (!state?.sessionId)
+    return reminder ? contextOutput(harness, 'tool', reminder) : ''
   // The `delegate.start` workflow is the signal that starts the window; its own result has no notices yet.
   if (isDelegateTool(event.toolName, event.toolInput))
     Object.assign(
@@ -608,7 +673,14 @@ async function handleNotices(
         latest.delegating = delegatingUntil()
       })
     )
-  return noticeContext(harness, 'tool', state, deps, () => resolveApi(deps))
+  return noticeContext(
+    harness,
+    'tool',
+    state,
+    deps,
+    () => resolveApi(deps),
+    reminder
+  )
 }
 
 const PRECREATED_WORKER_WINDOW_MS = 5 * 60_000
@@ -1752,9 +1824,11 @@ async function handle(
         ? contextOutput(
             harness,
             event.kind,
-            harness === 'claude-code'
-              ? `876 session ${childId} is active. Do not start another session. Keep your plan with your todo tool if you have one; otherwise send it as tasks in projects_session update.`
-              : ACTIVE_LINE(childId)
+            `${
+              harness === 'claude-code'
+                ? `876 session ${childId} is active. Do not start another session. Keep your plan with your todo tool if you have one; otherwise send it as tasks in projects_session update.`
+                : ACTIVE_LINE(childId)
+            } Send \`session: ${childId}\` with every projects_session update and end.`
           )
         : ''
     }

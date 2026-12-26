@@ -34,6 +34,15 @@ export const PROJECTS_ERRORS = {
     message: 'Agent session not found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'live/not-found': {
+    message:
+      'This agent is not in the live view, or you cannot read its Project.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'live/cursor-expired': {
+    message: 'This cursor is older than one hour. Read the list again.',
+    httpStatus: 410 as HttpStatusCode,
+  },
   'agent-sessions/transaction-timeout': {
     message: 'The agent session operation timed out. Retry the operation.',
     httpStatus: 503 as HttpStatusCode,

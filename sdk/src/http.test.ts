@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { sendClientRequest } from './http.js'
+import { buildClientQuery, sendClientRequest } from './http.js'
 import { isProjectsApiUnavailable } from './api-availability.js'
 import {
   projectsApiLongTimeoutMs,
@@ -213,5 +213,20 @@ describe('Projects HTTP deadline', () => {
     expect(projectsApiTimeoutMs()).toBe(15_000)
     expect(projectsApiTimeoutMs()).toBe(15_000)
     expect(warn).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Projects HTTP query', () => {
+  it('repeats a list as key[], and leaves out an empty one', () => {
+    const query = buildClientQuery({
+      expand: ['data.goal', 'data.user'],
+      state: [],
+      limit: 5,
+    })
+    expect([...new URLSearchParams(query)]).toEqual([
+      ['expand[]', 'data.goal'],
+      ['expand[]', 'data.user'],
+      ['limit', '5'],
+    ])
   })
 })

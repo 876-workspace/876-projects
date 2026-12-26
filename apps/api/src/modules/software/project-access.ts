@@ -31,6 +31,8 @@ import {
   canEditTeamIssue,
   canReadTeamIssue,
   listReadableTeamIds,
+  loadTeamAccess,
+  type TeamAccess,
   TeamOperationError,
 } from '../teams/index.js'
 import * as tenants from '../tenants/index.js'
@@ -263,6 +265,8 @@ export type AccessibleProjectScope = {
   readableIds: Set<string>
   writableIds: Set<string>
   hiddenIds: string[]
+  /** The Team rules read to resolve this scope, for a caller that needs them. */
+  teamAccess?: TeamAccess
 }
 
 function routeParam(value: string | string[] | undefined): string | null {
@@ -877,6 +881,8 @@ export async function ensureDirectoryIdentity(
 type TeamEvalCache = {
   read: Map<string, boolean>
   edit: Map<string, boolean>
+  /** Answers without a read of its own when it knows the Team. */
+  loaded?: TeamAccess
 }
 
 async function evalTeamRead(
@@ -885,7 +891,9 @@ async function evalTeamRead(
   cache?: TeamEvalCache
 ): Promise<boolean> {
   if (cache?.read.has(teamId)) return cache.read.get(teamId)!
-  const allowed = await canReadTeamIssue(principal, teamId)
+  const allowed =
+    cache?.loaded?.canRead(teamId) ??
+    (await canReadTeamIssue(principal, teamId))
   cache?.read.set(teamId, allowed)
   return allowed
 }
@@ -896,7 +904,9 @@ async function evalTeamEdit(
   cache?: TeamEvalCache
 ): Promise<boolean> {
   if (cache?.edit.has(teamId)) return cache.edit.get(teamId)!
-  const allowed = await canEditTeamIssue(principal, teamId)
+  const allowed =
+    cache?.loaded?.canEdit(teamId) ??
+    (await canEditTeamIssue(principal, teamId))
   cache?.edit.set(teamId, allowed)
   return allowed
 }
@@ -1153,6 +1163,14 @@ export async function evaluateLauncherProjectCeiling(
   return evaluateProjectAccess(project, inherited.launcher, access)
 }
 
+export type ProjectScopeOptions = {
+  /**
+   * Reads every Team rule beside the Project reads, instead of one Team after
+   * another, and returns them as `teamAccess`. For a read that needs them too.
+   */
+  loadTeams?: boolean
+}
+
 /**
  * Computes the readable, writable and hidden project sets for an entire tenant
  * in fixed query count (projects + roster rows + project teams) using the one
@@ -1161,7 +1179,8 @@ export async function evaluateLauncherProjectCeiling(
  */
 export async function getAccessibleProjectScope(
   tenantId: string,
-  actor: KnowledgeActor
+  actor: KnowledgeActor,
+  options: ProjectScopeOptions = {}
 ): Promise<AccessibleProjectScope> {
   const resolved = await ensureDirectoryIdentity(tenantId, actor)
 
@@ -1182,10 +1201,11 @@ export async function getAccessibleProjectScope(
     }
   }
 
-  const allProjects = await prisma.project.findMany({
-    where: { tenantId },
-    select: { id: true, tenantId: true, visibility: true },
-  })
+  const readAllProjects = () =>
+    prisma.project.findMany({
+      where: { tenantId },
+      select: { id: true, tenantId: true, visibility: true },
+    })
 
   const resolvedLauncher =
     resolved.kind === 'agent' && resolved.launcher
@@ -1201,7 +1221,7 @@ export async function getAccessibleProjectScope(
       unrestricted: false,
       readableIds: new Set(),
       writableIds: new Set(),
-      hiddenIds: allProjects.map((project) => project.id),
+      hiddenIds: (await readAllProjects()).map((project) => project.id),
     }
   }
 
@@ -1213,19 +1233,26 @@ export async function getAccessibleProjectScope(
     membershipId: rosterSubject.membershipId,
   })
 
-  const [rosterRows, projectTeams] = await Promise.all([
-    keys.length > 0
-      ? prisma.projectMember.findMany({
-          where: { tenantId, OR: keys },
-          select: { projectId: true, role: true },
-        })
-      : [],
-    prisma.projectTeam.findMany({
-      where: { tenantId },
-      select: { projectId: true, teamId: true },
-      orderBy: [{ projectId: 'asc' }, { teamId: 'asc' }],
-    }),
-  ])
+  const principal = options.loadTeams
+    ? (evalActor.teamPrincipal ?? evalActor.launcher?.teamPrincipal)
+    : undefined
+  const [allProjects, rosterRows, projectTeams, teamAccess] = await Promise.all(
+    [
+      readAllProjects(),
+      keys.length > 0
+        ? prisma.projectMember.findMany({
+            where: { tenantId, OR: keys },
+            select: { projectId: true, role: true },
+          })
+        : [],
+      prisma.projectTeam.findMany({
+        where: { tenantId },
+        select: { projectId: true, teamId: true },
+        orderBy: [{ projectId: 'asc' }, { teamId: 'asc' }],
+      }),
+      principal ? loadTeamAccess(principal) : undefined,
+    ]
+  )
 
   const rolesByProject = new Map<string, string[]>()
   for (const row of rosterRows) {
@@ -1240,7 +1267,11 @@ export async function getAccessibleProjectScope(
     else teamsByProject.set(row.projectId, [row.teamId])
   }
 
-  const teamCache: TeamEvalCache = { read: new Map(), edit: new Map() }
+  const teamCache: TeamEvalCache = {
+    read: new Map(),
+    edit: new Map(),
+    loaded: teamAccess,
+  }
   const readableIds = new Set<string>()
   const writableIds = new Set<string>()
   const hiddenIds: string[] = []
@@ -1265,7 +1296,13 @@ export async function getAccessibleProjectScope(
     }
   }
 
-  return { unrestricted: false, readableIds, writableIds, hiddenIds }
+  return {
+    unrestricted: false,
+    readableIds,
+    writableIds,
+    hiddenIds,
+    ...(teamAccess ? { teamAccess } : {}),
+  }
 }
 
 /** Projects the actor may not read, to leave out of organization-wide lists. */
@@ -1466,7 +1503,9 @@ export function requireProjectAccessVia(
  * `res.locals.projectAccessScope` (plus `readableDocsProjectIds` /
  * `editableDocsProjectIds` for Docs/glossary/behaviour routes).
  */
-export function attachOrganizationProjectScope(): RequestHandler {
+export function attachOrganizationProjectScope(
+  options: ProjectScopeOptions = {}
+): RequestHandler {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
       const organizationId = routeParam(req.params?.organizationId)
@@ -1484,7 +1523,7 @@ export function attachOrganizationProjectScope(): RequestHandler {
       }
       const tenant = await tenants.resolveTenant(organizationId)
       if (!tenant) return next()
-      const scope = await getAccessibleProjectScope(tenant.id, actor)
+      const scope = await getAccessibleProjectScope(tenant.id, actor, options)
       const locals = res.locals as Record<string, unknown>
       locals[PROJECT_ACCESS_SCOPE] = scope
       if (!scope.unrestricted) {

@@ -182,6 +182,26 @@ describe('registerObserver', () => {
     expect(result.error?.message).toContain('harnessKey')
   })
 
+  it('resumes for a daemon that does not name the project', async () => {
+    const existing = observerRow()
+    mocks.findObserverBySession.mockResolvedValue(existing)
+    mocks.updateObserver.mockImplementation(
+      async (_tenant: string, _id: string, data: unknown) => ({
+        ...existing,
+        ...(data as object),
+      })
+    )
+
+    const result = await service.registerObserver('org_1', {
+      externalSessionId: 'native_1',
+      harnessKey: 'claude-code',
+      adapterInstanceId: 'adapter_1',
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({ id: 'rtobs_1', projectId: 'prj_1' })
+  })
+
   it('attributes projectId conflicts when registering an observer', async () => {
     mocks.findObserverBySession.mockResolvedValue(observerRow())
 

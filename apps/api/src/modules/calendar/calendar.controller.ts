@@ -1,4 +1,4 @@
-import type { Request, Response } from 'express'
+import type { NextFunction, Request, Response } from 'express'
 
 import {
   sendProjectsError,
@@ -6,7 +6,9 @@ import {
   sendProjectsResult,
 } from '../../http/result.js'
 import { requestModules } from '../../http/module-access.js'
-import { listMyWorkTeamScope } from '../teams/index.js'
+import { memoizeRequest } from '../../platform/request-memo.js'
+import { startRequestReads } from '../home-dashboard/home-dashboard.request-reads.js'
+import { loadTeamAccess } from '../teams/index.js'
 import {
   getSessionPrincipal,
   getSessionUserId,
@@ -290,7 +292,13 @@ export async function getCalendar(req: Request, res: Response) {
 }
 
 /** The person's own time zone preference; UTC when unset or unreadable. */
-async function personalTimeZone(
+function personalTimeZone(organizationId: string, userId: string) {
+  return memoizeRequest(`time-zone:${organizationId}:${userId}`, () =>
+    readTimeZone(organizationId, userId)
+  )
+}
+
+async function readTimeZone(
   organizationId: string,
   userId: string
 ): Promise<string | undefined> {
@@ -309,6 +317,27 @@ async function personalTimeZone(
   }
 }
 
+/**
+ * Starts what My Work reads whoever the caller is allowed to see, beside the
+ * access check. Mount it after authentication; nothing is answered from it
+ * before the controller has checked the caller.
+ */
+export function startMyWorkReads(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  const { organizationId } = req.params
+  const { userId } = req.query
+  if (typeof organizationId === 'string' && typeof userId === 'string') {
+    personalTimeZone(organizationId, userId).catch(() => {})
+    service.startEventListReads(organizationId).catch(() => {})
+  }
+  // A session-tier request already carries its modules.
+  if (getSessionPrincipal(res)) return next()
+  startRequestReads(req, res, next)
+}
+
 export async function getMyWork(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = myWorkQuerySchema.parse(req.query)
@@ -321,16 +350,19 @@ export async function getMyWork(req: Request, res: Response) {
     query.subject !== (sessionUserId ?? query.userId)
   )
     return sendProjectsError(res, 'projects/forbidden')
-  // The session tier already resolved effective modules; internal callers
-  // resolve them once per request through the memoized module reader.
-  const modules =
-    getSessionPrincipal(res)?.modules ?? (await requestModules(req))
-  if (!modules) return sendProjectsError(res, 'projects/identity-unavailable')
   const scope = getRequestProjectAccessScope(res)
   const restricted = scope && !scope.unrestricted ? scope : null
   const actor = await resolveProjectActor(req, res)
   const principal = effectiveTeamPrincipal(actor)
-  const teamScope = principal ? await listMyWorkTeamScope(principal) : null
+  // The session tier already resolved effective modules; internal callers
+  // resolve them once per request through the memoized module reader.
+  const [modules, teamScope, timeZone] = await Promise.all([
+    getSessionPrincipal(res)?.modules ?? requestModules(req),
+    // The access check already read the Team rules when the scope needed them.
+    principal ? (scope?.teamAccess ?? loadTeamAccess(principal)) : null,
+    personalTimeZone(params.organizationId, query.userId),
+  ])
+  if (!modules) return sendProjectsError(res, 'projects/identity-unavailable')
   const ownRequest = (actor.userId ?? actor.attestedUserId) === query.userId
   // Issue sections filter by readable project and Team inside their queries, so
   // counts and the 50-row limit only cover what the caller may see.
@@ -353,7 +385,7 @@ export async function getMyWork(req: Request, res: Response) {
         ? canReadSharedScope(actorFromRequest(req, res))
         : true,
     },
-    { timeZone: await personalTimeZone(params.organizationId, query.userId) }
+    { timeZone }
   )
   if (result.error === null && restricted) {
     result.data = {

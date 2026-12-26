@@ -8,9 +8,7 @@ import {
 } from '../../http/session-auth.js'
 import {
   getRequestProjectAccessScope,
-  isEffectiveAdmin,
   projectWriteCheck,
-  resolveProjectActor,
 } from '../software/project-access.js'
 import { listClaims } from '../issue-claims/issue-claim.list.js'
 import {
@@ -21,13 +19,11 @@ import {
   pathIndex,
 } from '../issue-claims/issue-claim.api.js'
 import * as service from './agent-session.service.js'
-import { live as liveView } from './agent-session.live.js'
 import {
   startSchema,
   updateSchema,
   endSchema,
   listSchema,
-  liveSchema,
   paramsSchema,
   retrieveSchema,
 } from './agent-session.schemas.js'
@@ -66,27 +62,6 @@ export async function list(req: Request, res: Response) {
     await service.list(
       params.data.organizationId,
       query.data,
-      scope && !scope.unrestricted ? scope.readableIds : undefined
-    )
-  )
-}
-export async function live(req: Request, res: Response) {
-  const params = parseRequestInput(organizationSchema, req.params, {
-    rootParam: 'params',
-  })
-  if (params.error !== null) return sendProjectsResult(res, params)
-  const query = parseRequestInput(liveSchema, req.query, { rootParam: 'query' })
-  if (query.error !== null) return sendProjectsResult(res, query)
-  const scope = getRequestProjectAccessScope(res)
-  return sendProjectsResult(
-    res,
-    await liveView(
-      params.data.organizationId,
-      {
-        userId: getActorUserId(req, res),
-        admin: isEffectiveAdmin(await resolveProjectActor(req, res)),
-      },
-      { scope: query.data.scope, machineId: query.data.machine },
       scope && !scope.unrestricted ? scope.readableIds : undefined
     )
   )

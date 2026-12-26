@@ -6,6 +6,7 @@ import { DashboardData } from '@/features/insights/dashboard-data'
 import { loadHomeDashboard } from '@/features/insights/load'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { LiveAgentsProvider } from '@/features/home/live-agents'
+import { HomeReload } from '@/features/home/use-home-reload'
 import {
   createHomeReads,
   HomeLiveSeed,
@@ -114,6 +115,7 @@ export async function HomeData({
           />
         </div>
       )}
+      <HomeReload initialNow={reads.startedAt} />
       <LiveAgentsProvider>
         {canViewDelivery && agentsEnabled ? (
           <Suspense fallback={null}>

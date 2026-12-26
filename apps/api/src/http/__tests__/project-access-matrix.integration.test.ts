@@ -14,10 +14,14 @@ import {
   createFakeServiceAuthenticator,
   fakePrincipal,
 } from '../../test/fake-service-auth.js'
+import { liveCursor } from '../../modules/agent-sessions/live-record.mapper.js'
 import * as delegationService from '../../modules/delivery/delivery.delegation-service.js'
 import * as issuesService from '../../modules/issues/issues.service.js'
 import * as projectsService from '../../modules/projects/projects.service.js'
 import { seedPreset as seedWorkStructurePreset } from '../../modules/work-structure/work-structure.service.js'
+
+/** A cursor older than the fixture's writes, built at each request. */
+const liveCursorNow = () => liveCursor(Math.floor(Date.now() / 1000) - 600)
 
 type ExtractedRoute = {
   method: string
@@ -524,6 +528,9 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       accessRequestId: string
       delegationTokenId: string
       handoffId: string
+      /** A running orchestrator of the live view, and an agent under it. */
+      liveRootId: string
+      liveAgentId: string
     }
 
     let pub!: ProjectFixture
@@ -704,6 +711,30 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
           updatedAt: now,
         },
       })
+      const liveRootId = generateId('execution')
+      const liveAgentId = generateId('execution')
+      // Written now, so that `changes` has them; its cursor is at most an hour old.
+      const written = BigInt(Math.floor(Date.now() / 1000))
+      for (const [id, parentExecutionId] of [
+        [liveRootId, null],
+        [liveAgentId, liveRootId],
+      ] as const)
+        await prisma.execution.create({
+          data: {
+            id,
+            tenantId: TENANT_ID,
+            runId,
+            parentExecutionId,
+            delegationDepth: parentExecutionId ? 1 : 0,
+            role: parentExecutionId ? 'implementer' : 'orchestrator',
+            status: 'running',
+            sessionTitle: `${label} live session`,
+            startedAt: now,
+            lastServerActivityAt: now,
+            createdAt: now,
+            updatedAt: written,
+          },
+        })
       const reportId = generateId('executionReport')
       await prisma.executionReport.create({
         data: {
@@ -1267,6 +1298,8 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         accessRequestId,
         delegationTokenId,
         handoffId,
+        liveRootId,
+        liveAgentId,
       }
     }
 
@@ -1648,6 +1681,8 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         ':baselineId': target.baselineId,
         ':initiativeId': initiativeId,
         ':sessionId': target.executionId,
+        ':orchestratorId': target.liveRootId,
+        ':agentId': target.liveAgentId,
         ':requestId': target.accessRequestId,
         ':handoffId': target.handoffId,
         ':moduleId': target.customModuleId,
@@ -1770,6 +1805,12 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
             path === '/v1/organizations/:organizationId/reactions' ||
             path === '/v1/organizations/:organizationId/reviews' ||
             path === '/v1/organizations/:organizationId/review-findings/:id' ||
+            path.startsWith(
+              '/v1/organizations/:organizationId/delivery/live/orchestrators/:orchestratorId'
+            ) ||
+            path.startsWith(
+              '/v1/organizations/:organizationId/delivery/live/agents/:agentId'
+            ) ||
             path ===
               '/v1/organizations/:organizationId/delivery/agent-sessions/:sessionId' ||
             path ===
@@ -2108,6 +2149,29 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       },
       {
         routeTemplate:
+          '/v1/organizations/:organizationId/delivery/live/orchestrators',
+        path: () =>
+          `/v1/organizations/${ORG_ID}/delivery/live/orchestrators?scope=team&expand[]=data.project&expand[]=data.issues&expand[]=data.agents`,
+        checkLeak: (text, hidden, hiddenName) => {
+          expect(text).not.toContain(hidden.id)
+          expect(text).not.toContain(hidden.liveRootId)
+          expect(text).not.toContain(hidden.liveAgentId)
+          expect(text).not.toContain(hidden.issueIdentifier)
+          expect(text).not.toContain(hiddenName)
+        },
+      },
+      {
+        routeTemplate:
+          '/v1/organizations/:organizationId/delivery/live/changes',
+        path: () =>
+          `/v1/organizations/${ORG_ID}/delivery/live/changes?scope=team&since=${liveCursorNow()}`,
+        checkLeak: (text, hidden) => {
+          expect(text).not.toContain(hidden.liveRootId)
+          expect(text).not.toContain(hidden.liveAgentId)
+        },
+      },
+      {
+        routeTemplate:
           '/v1/organizations/:organizationId/delivery/work-handoffs',
         path: () =>
           `/v1/organizations/${ORG_ID}/delivery/work-handoffs?state=all`,
@@ -2244,6 +2308,28 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         .filter((path) => !covered.has(path))
       expect(uncovered).toEqual([])
       expect(SINGLE_PROJECT_GET_TEMPLATES.length).toBeGreaterThan(70)
+    })
+
+    // The 404s of the matrix mean something only if these can be read at all.
+    it('reads the live sessions of a private project for an admin', async () => {
+      const live = `/v1/organizations/${ORG_ID}/delivery/live`
+      for (const path of [
+        `${live}/orchestrators/${prv.liveRootId}`,
+        `${live}/orchestrators/${prv.liveRootId}/agents`,
+        `${live}/agents/${prv.liveAgentId}`,
+        `${live}/agents/${prv.liveAgentId}/todos`,
+      ]) {
+        const res = await request(app).get(path).set(headersFor('admin'))
+        expect(res.status, `admin GET ${path}`).toBe(200)
+      }
+      const listed = await request(app)
+        .get(`${live}/orchestrators?scope=team`)
+        .set(headersFor('admin'))
+      expect(listed.text).toContain(prv.liveRootId)
+      const changed = await request(app)
+        .get(`${live}/changes?scope=team&since=${liveCursorNow()}`)
+        .set(headersFor('admin'))
+      expect(changed.text).toContain(prv.liveRootId)
     })
 
     it('hides individual updates outside the reader’s project scope', async () => {

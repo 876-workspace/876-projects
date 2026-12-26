@@ -27,7 +27,9 @@ export const sessionInputSchema = z.strictObject({
   action: z.enum(['start', 'update', 'end']),
   session: z
     .string()
-    .describe('On update or end: session id; defaults to current.')
+    .describe(
+      'On update or end: session id; defaults to current. A sub-agent sends its own.'
+    )
     .optional(),
   title: z
     .string()
@@ -81,7 +83,7 @@ export const SESSION_TOOL = {
   name: 'projects_session',
   title: 'Track session',
   description:
-    'Start, update or end your work session. Launchers and hooks usually start and end it for you. Update at meaningful progress, not as a heartbeat; end with outcome, summary and changed paths.',
+    'Start, update or end your work session. Launchers and hooks usually start and end it for you. Update at meaningful progress, not as a heartbeat; end with outcome, summary and changed paths. A sub-agent sharing this connection sends its own `session` on every update and end.',
   annotations: {
     title: 'Track session',
     readOnlyHint: false,

@@ -134,6 +134,7 @@ export async function buildNativeWorkerCommand(
       brief: input.brief,
       cwd: input.cwd,
       continuationNote: input.continuationNote,
+      harness: route.harness,
     }),
     // No daemon here, so no telemetry, but the session still has a known id.
     { nativeSessionId: launchSessionId(route.harness) }

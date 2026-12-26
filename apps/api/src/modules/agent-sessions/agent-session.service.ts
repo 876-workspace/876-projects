@@ -92,7 +92,10 @@ class SessionError extends Error {
     super(code)
   }
 }
-const fail = (code: ProjectsErrorCode, options?: ErrorOptions): never => {
+export const fail = (
+  code: ProjectsErrorCode,
+  options?: ErrorOptions
+): never => {
   throw new SessionError(code, options)
 }
 const now = () => BigInt(Math.floor(Date.now() / 1000))
@@ -147,7 +150,7 @@ async function checkpointEnded(tenantId: string, executionIds: string[]) {
   await closeRunsOfEndedSessionsSafely(tenantId, executionIds)
 }
 
-async function execute<T>(
+export async function execute<T>(
   organizationId: string,
   operation: (tx: Prisma.TransactionClient, tenantId: string) => Promise<T>,
   /** The organization's enabled tenant, when the caller has resolved it. */
@@ -879,7 +882,7 @@ const flatten = (sessions: readonly AgentSession[]): AgentSession[] =>
   sessions.flatMap((session) => [session, ...flatten(session.children ?? [])])
 
 /** The tree of outlines alone: who is under whom, and who is live. */
-const outlineTree = (
+export const outlineTree = (
   outlines: readonly treeRepository.SessionOutline[],
   at: number
 ) =>
@@ -3056,7 +3059,7 @@ export async function end(
  * The readable sessions under a dropped one take its place and keep its id as
  * their parent, so their reader sees that a parent exists and nothing else.
  */
-function sessionsInScope(
+export function sessionsInScope(
   sessions: AgentSession[],
   readableIds: ReadonlySet<string>
 ): AgentSession[] {
@@ -3074,7 +3077,7 @@ function sessionsInScope(
  * shared host process can keep a heartbeat fresh long after its work ended.
  */
 /** Ended sessions stay in the live tree this long, so a parent outlives its last child. */
-const ENDED_SESSION_WINDOW_SECONDS = 24n * 60n * 60n
+export const ENDED_SESSION_WINDOW_SECONDS = 24n * 60n * 60n
 export const IDLE_DROP_MS = 60 * 60_000
 export function idleExpired(session: AgentSession, at = Date.now()): boolean {
   const last = Date.parse(session.lastActivityAt ?? session.startedAt)
@@ -3197,14 +3200,12 @@ export function withoutRunSteps(sessions: AgentSession[]): AgentSession[] {
 
 /**
  * Lists the agent session tree. `readableProjectIds`, when set, limits it to
- * the caller's readable Projects before the limit is applied. `everyRoot` lifts
- * that limit for a reader that filters after it, so no running agent is cut.
+ * the caller's readable Projects before the limit is applied.
  */
 export async function list(
   organizationId: string,
   query: ListAgentSessionsQuery = {},
-  readableProjectIds?: ReadonlySet<string>,
-  { everyRoot = false }: { everyRoot?: boolean } = {}
+  readableProjectIds?: ReadonlySet<string>
 ) {
   const result = await execute(organizationId, async (tx, tenantId) => {
     const at = Date.now()
@@ -3229,7 +3230,7 @@ export async function list(
     const matchesLiveTree = (session: AgentSession): boolean =>
       isActiveAgentSession(session, at) ||
       (session.children ?? []).some(matchesLiveTree)
-    const limit = everyRoot ? undefined : Math.min(query.limit ?? 50, 200)
+    const limit = Math.min(query.limit ?? 50, 200)
     // Runs on the outlines to choose the sessions, then on their full trees.
     const select = (tree: AgentSession[]): AgentSession[] => {
       const scopedRoots = (

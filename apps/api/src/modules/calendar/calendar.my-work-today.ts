@@ -7,7 +7,7 @@ import type {
 } from '@876/projects/contracts'
 
 import { nullableFromDbUnixSeconds } from '../../platform/timestamps.js'
-import type { MyWorkClosedIssueRow } from './calendar.repository.js'
+import type { MyWorkIssueRow } from './calendar.repository.js'
 import type {
   SerializedDueReminder,
   SerializedEvent,
@@ -113,7 +113,7 @@ function todayCategory(category: string): TodayCategory {
   }
 }
 
-export function toTodayIssue(row: MyWorkClosedIssueRow) {
+export function toTodayIssue(row: MyWorkIssueRow) {
   return {
     object: 'projects.my-work-issue' as const,
     id: row.id,

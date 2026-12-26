@@ -1,4 +1,5 @@
 import { createAgentSessionsResource } from './resources/agent-sessions.js'
+import { createLiveResource } from './resources/live.js'
 import { createCustomerResources } from './resources/customers/index.js'
 import { createDeliveryLibraryResource } from './resources/delivery-library/delivery-library.js'
 import { createAgentConfigurationResource } from './resources/agent-configuration.js'
@@ -136,6 +137,7 @@ function createBaseProjectsClientMiddle(runtime: Runtime) {
     delivery: createDeliveryResource(runtime),
     runs: createDeliveryResource(runtime, 'runs'),
     agentSessions: createAgentSessionsResource(runtime),
+    live: createLiveResource(runtime),
     layouts: createLayoutsResource(runtime),
     projectCustomFields: createProjectCustomFieldsResource(runtime),
     comments: createCommentsResource(runtime),
