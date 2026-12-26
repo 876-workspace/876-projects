@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   briefSchema,
@@ -12,7 +12,7 @@ import {
   runTaskSchema,
   taskRollupSchema,
 } from '@876/projects/contracts'
-import { usageFigures, usageSummaryOf } from '@/features/usage/usage-figures-fixtures'
+import { usageFigures } from '@/features/usage/usage-figures-fixtures'
 
 const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -31,8 +31,7 @@ vi.mock('@/lib/client/delivery', () => ({
   },
 }))
 
-const { buildAgentTimelineData, buildUsageBreakdown, buildUsageSummaryQueryForRun } =
-  await import('./timeline-model.js')
+const { buildAgentTimelineData } = await import('./timeline-model.js')
 const { RunTimelineWorkspace } = await import('./run-timeline-workspace.js')
 const { RunFinalization } = await import('../run-finalization.js')
 
@@ -280,19 +279,13 @@ const openDecision = decisionSchema.parse({
   updatedAt: 1025,
 })
 
-const usageSummary = usageSummaryOf('model', [
-  {
-    key: 'claude-opus-4-6',
-    ...usageFigures({
-      inputTokens: 49_000,
-      cachedInputTokens: 22_100,
-      outputTokens: 9_200,
-      apiValue: '0.16',
-      cacheHitRate: 22_100 / 49_000,
-      cacheSavings: '0.04',
-    }),
-  },
-])
+const usage = Promise.resolve({
+  exec_early: usageFigures({
+    inputTokens: 1_200,
+    outputTokens: 400,
+    apiValue: '0.16',
+  }),
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -309,7 +302,6 @@ describe('timeline-model', () => {
       briefs: [briefEarly, briefLate],
       decisions: [openDecision],
       taskRollups: [rollupEarly],
-      usageSummary,
       now: 1030,
     })
 
@@ -376,98 +368,10 @@ describe('timeline-model', () => {
     expect(data.lanes[0]!.bars[0]!.hatched).toBe(true)
     expect(data.lanes[0]!.bars[0]!.estimated).toBe(true)
   })
-
-  it('clamps usageSummary query date windows to 365 days', () => {
-    const query = buildUsageSummaryQueryForRun(
-      {
-        id: 'run_old',
-        startedAt: Date.parse('2024-01-01T00:00:00Z') / 1000,
-        completedAt: null,
-        createdAt: Date.parse('2024-01-01T00:00:00Z') / 1000,
-      },
-      Date.parse('2026-12-01T00:00:00Z') / 1000
-    )
-    expect(query.since).toBe('2024-01-01')
-    expect(query.until).toBe('2024-12-31')
-    expect(query.runId).toBe('run_old')
-  })
-
-  it('builds honest empty usage when neither runtime nor usage summary has data', () => {
-    const usage = buildUsageBreakdown({
-      selectedLane: null,
-      runtimeTimeline: null,
-      taskRollups: [],
-      usageSummary: null,
-    })
-    expect(usage.hasUsage).toBe(false)
-    expect(usage.totalTokens).toBeNull()
-    expect(usage.apiValue).toBeNull()
-  })
-
-  it('prefers execution runtime modelCalls over run-level usage summary', () => {
-    const runtimeTimeline = executionTimelineSchema.parse({
-      executionId: 'exec_early',
-      runId: 'run_1',
-      turns: [],
-      entries: [
-        {
-          entry: 'item',
-          item: {
-            object: 'projects.execution-item',
-            id: 'item_1',
-            executionId: 'exec_early',
-            turnId: null,
-            kind: 'model_call',
-            title: 'Analyze logs',
-            status: 'completed',
-            startedAt: 1006,
-            endedAt: 1009,
-            durationMs: 3000,
-            safeAttributes: {},
-            contentRef: null,
-            provenance: 'native',
-            modelCall: {
-              object: 'projects.model-call',
-              itemId: 'item_1',
-              model: 'gpt-6.2-sol',
-              tokensIn: 2400,
-              tokensOut: 600,
-              tokensCached: 1000,
-              latencyMs: 420,
-              costUsd: 0.008,
-              statusCode: '200',
-            },
-          },
-        },
-      ],
-      nextCursor: null,
-      hasMore: false,
-    })
-
-    const data = buildAgentTimelineData({
-      run: baseRun,
-      executions: [orchestratorExec, childEarlyExec],
-      steps: [],
-      tasks: [],
-      briefs: [briefEarly],
-      runtimeTimelinesByExecution: { exec_early: runtimeTimeline },
-      usageSummary,
-      now: 1030,
-    })
-    const usage = buildUsageBreakdown({
-      selectedLane: data.lanes[1]!,
-      runtimeTimeline,
-      usageSummary,
-    })
-    expect(usage.scope).toBe('execution')
-    expect(usage.inputTokens).toBe(2400)
-    expect(usage.cachedInputTokens).toBe(1000)
-    expect(usage.outputTokens).toBe(600)
-    // The runtime's own estimate is not the API-price value.
-    expect(usage.apiValue).toBeNull()
-    expect(usage.latencyMs).toBe(420)
-  })
 })
+
+/** The usage card suspends until its own request is there. */
+const usageIsRead = () => act(async () => void (await usage))
 
 describe('RunTimelineWorkspace', () => {
   it('renders timeline, sr-only table, hover/focus card, lane selection, expandable steps, inline decision actions, and usage card without context window', async () => {
@@ -480,11 +384,12 @@ describe('RunTimelineWorkspace', () => {
         briefs={[briefEarly, briefLate]}
         decisions={[openDecision]}
         taskRollups={[rollupEarly]}
-        usageSummary={usageSummary}
+        usage={usage}
         now={1030}
         canDecide
       />
     )
+    await usageIsRead()
 
     // Screen-reader table equivalent is rendered
     const srTable = screen.getByRole('table', { name: 'Agent timeline' })
@@ -505,7 +410,7 @@ describe('RunTimelineWorkspace', () => {
     expect(hoverCard).toBeInTheDocument()
     expect(within(hoverCard).getByText('10s')).toBeInTheDocument()
     expect(within(hoverCard).getByText('1,600 tokens')).toBeInTheDocument()
-    expect(within(hoverCard).getByText('$0.01')).toBeInTheDocument()
+    expect(within(hoverCard).getByText('0.01 USD')).toBeInTheDocument()
 
     // Escape closes the hover/focus card
     fireEvent.keyDown(barButton, { key: 'Escape' })
@@ -519,14 +424,14 @@ describe('RunTimelineWorkspace', () => {
       screen.getByText('Check checkout service p95 latency.')
     ).toBeVisible()
 
-    // Usage card updates to execution-scoped rollup usage for the selected lane
-    expect(screen.getByText('Execution usage (task rollups)')).toBeInTheDocument()
-    expect(screen.getAllByText('1,200').length).toBeGreaterThanOrEqual(2)
+    // The usage card shows the figures of the selected session
+    expect(await screen.findByText('0.16 USD')).toBeInTheDocument()
+    const tokens = screen.getByRole('table', {
+      name: 'Tokens of the selected session',
+    })
     expect(
-      screen.getByRole('img', {
-        name: /Token breakdown: Input 1,200, Output 400/i,
-      })
-    ).toBeInTheDocument()
+      within(tokens).getAllByRole('row').map((row) => row.textContent)
+    ).toEqual(['CategoryTokensShare', 'Input120075%', 'Output40025%'])
 
     // Inline decision Accept button triggers deliveryClient.reviewDecision
     const acceptButton = screen.getByRole('button', { name: 'Accept' })
@@ -586,10 +491,11 @@ describe('RunTimelineWorkspace', () => {
         tasks={[taskEarly]}
         briefs={[briefEarly]}
         taskRollups={[rollupEarly]}
-        usageSummary={usageSummary}
+        usage={usage}
         now={1030}
       />
     )
+    await usageIsRead()
 
     // ArrowDown moves focus from orchestrator's first bar to child lane's first bar
     const orchBar = screen.getByRole('button', {
@@ -647,9 +553,11 @@ describe('RunTimelineWorkspace', () => {
     })
     fireEvent.click(loadTraceBtn)
     expect(mocks.runtimeTimeline).toHaveBeenCalledWith('exec_orch')
-    expect(await screen.findByText('Execution usage')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /Orchestrator: Inspect connection pool/i })
+      await screen.findByRole('button', {
+        name: /Orchestrator: Inspect connection pool/i,
+      })
     ).toBeInTheDocument()
+    expect(screen.getByText(/Avg model latency/)).toHaveTextContent('310ms')
   })
 })

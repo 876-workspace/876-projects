@@ -18,7 +18,7 @@
 | 7 | `feature/ai-usage-accounting-07-telemetry` | 3, 6 | | In review |
 | 8 | `feature/ai-usage-accounting-08-daily-totals` | 6 | | In review |
 | 9 | `feature/ai-usage-accounting-09-groupings` | 8 | | In review |
-| 10 | `feature/ai-usage-accounting-10-panels` | 9 | | After Phase 9 |
+| 10 | `feature/ai-usage-accounting-10-panels` | 9 | | In review |
 | 11 | `feature/ai-usage-accounting-11-history` | 10 | | After Phase 10 |
 | 12 | None | Release | | After the release |
 

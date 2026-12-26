@@ -33,11 +33,19 @@ export function formatAmount(
 ): string | null {
   const value = amount === null || amount === '' ? NaN : Number(amount)
   if (!Number.isFinite(value)) return null
-  const code = (currency ?? 'USD').toUpperCase()
-  const symbol = code === 'USD' ? '$' : `${code} `
-  if (value === 0) return `${symbol}0.00`
-  const size = Math.abs(value)
-  return `${value < 0 ? '-' : ''}${symbol}${size.toFixed(size < 0.01 ? 4 : 2)}`
+  const small = value !== 0 && Math.abs(value) < 0.01
+  return `${value.toFixed(small ? 4 : 2)} ${(currency ?? 'USD').toUpperCase()}`
+}
+
+/** A count that nobody reported is a dash, never 0. */
+export function formatCompactNumber(value: number | null): string {
+  if (value === null) return '—'
+  if (!Number.isFinite(value)) return '0'
+  const abs = Math.abs(value)
+  if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`
+  if (abs >= 10_000) return `${(value / 1_000).toFixed(1)}k`
+  if (abs >= 1_000) return value.toLocaleString('en-US')
+  return String(Math.round(value))
 }
 
 export function formatApiValue(amounts: UsageAmounts): string | null {

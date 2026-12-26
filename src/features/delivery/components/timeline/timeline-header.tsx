@@ -1,25 +1,11 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import {
-  ChevronRight,
-  Clock,
-  Hash,
-  Sparkles,
-  Users,
-} from '@/components/ui/icons'
+import { ChevronRight, Clock, Hash, Users } from '@/components/ui/icons'
 import { PageHeader, PageTitle } from '@/design-system/layout/page'
 import { PageChrome } from '@/design-system/adaptive/shell/page-chrome'
 import { Badge } from '@/design-system/primitives/badge'
 import { cn } from '@/lib/utils'
 import {
-  API_PRICE_LABEL,
-  formatApiValue,
-  NO_AMOUNTS,
-  paidAmount,
-  type UsageAmounts,
-} from '../../../usage/usage-amounts.js'
-import {
-  formatCompactNumber,
   formatTimelineDuration,
   formatTimestampUtc,
   statusBadgeTone,
@@ -46,20 +32,12 @@ export type TimelineHeaderProps = {
   startedAt: number | null
   durationSeconds?: number | null
   agentCount?: number | null
-  totalTokens?: number | null
-  amounts?: UsageAmounts
   className?: string
 }
 
 type TimelineFacts = Pick<
   TimelineHeaderProps,
-  | 'recordId'
-  | 'trigger'
-  | 'startedAt'
-  | 'durationSeconds'
-  | 'agentCount'
-  | 'totalTokens'
-  | 'amounts'
+  'recordId' | 'trigger' | 'startedAt' | 'durationSeconds' | 'agentCount'
 >
 
 /** A record's ID, trigger, start, agents and spend, one element for each. */
@@ -69,11 +47,7 @@ export function timelineFacts({
   startedAt,
   durationSeconds = null,
   agentCount = null,
-  totalTokens = null,
-  amounts = NO_AMOUNTS,
 }: TimelineFacts): ReactNode[] {
-  const value = formatApiValue(amounts)
-  const paid = paidAmount(amounts)
   return [
     <span key="id" className="inline-flex items-center gap-1 font-mono text-xs">
       <Hash aria-hidden="true" className="text-fg-faint size-3.5" />
@@ -105,22 +79,6 @@ export function timelineFacts({
         </span>
       </span>
     ) : null,
-    totalTokens !== null ? (
-      <span key="tokens" className="inline-flex items-center gap-1.5">
-        <Sparkles aria-hidden="true" className="text-fg-faint size-3.5" />
-        <span>{formatCompactNumber(totalTokens)} tokens</span>
-      </span>
-    ) : null,
-    value ? (
-      <span key="value">
-        {value} {API_PRICE_LABEL}
-      </span>
-    ) : null,
-    paid ? (
-      <span key="paid">
-        {paid.amount} {paid.label.toLowerCase()}
-      </span>
-    ) : null,
   ]
 }
 
@@ -140,8 +98,6 @@ export function TimelineHeader({
   startedAt,
   durationSeconds = null,
   agentCount = null,
-  totalTokens = null,
-  amounts = NO_AMOUNTS,
   className,
 }: TimelineHeaderProps) {
   const formattedStatus = status.replaceAll('-', ' ').replaceAll('_', ' ')
@@ -202,8 +158,6 @@ export function TimelineHeader({
             startedAt,
             durationSeconds,
             agentCount,
-            totalTokens,
-            amounts,
           })}
         </div>
       </PageHeader>

@@ -15,13 +15,12 @@ import { Badge } from '@/design-system/primitives/badge'
 import {
   API_PRICE_LABEL,
   formatAmount,
-  formatApiValue,
+  formatCompactNumber,
 } from '@/features/usage/usage-amounts'
 import { cn } from '@/lib/utils'
 import {
   BAR_KIND_META,
   TIMELINE_SR_COLUMNS,
-  formatCompactNumber,
   formatTimelineDuration,
   statusBadgeTone,
   type AgentTimelineData,
@@ -194,11 +193,6 @@ export function AgentTimeline({
       )
       parts.push(formatTimelineDuration(data.totalDurationSeconds))
     }
-    if (data.totalTokens !== null) {
-      parts.push(`${formatCompactNumber(data.totalTokens)} tokens`)
-    }
-    const value = formatApiValue(data.amounts)
-    if (value) parts.push(`${value} ${API_PRICE_LABEL}`)
     return parts
   }, [data])
 

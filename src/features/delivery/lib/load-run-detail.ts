@@ -1,6 +1,6 @@
 import 'server-only'
 import { cache } from 'react'
-import { nowUnixSeconds } from '@876/projects/shared/core/lib/timestamps'
+import type { Result } from '@876/projects/contracts'
 import { projects } from '@/lib/clients/projects'
 import {
   loadIssue,
@@ -10,24 +10,51 @@ import {
   loadRunTaskRollups,
   loadRunTasks,
 } from '@/lib/records/loaders'
+import { runLines, type WorkUsage } from '@/features/usage/work-usage-model'
+import type { UsageBySession } from '../components/timeline/timeline-usage-card.js'
 import type {
   DeliveryRunQuery,
   DeliveryRunResult,
   DeliveryRunSources,
 } from '@/types/delivery-run-detail'
 import { parseActivityParams } from '@/features/activity/activity-params'
-import { buildUsageSummaryQueryForRun } from '../components/timeline/timeline-model.js'
 
-/** A run's spend, shared by its header and its overview. */
-export const loadRunUsage = cache(async (orgId: string, runId: string) => {
-  const run = await loadRun(orgId, runId)
-  return run.error
-    ? run
-    : projects.delivery.usage.summary(
-        orgId,
-        buildUsageSummaryQueryForRun(run.data, nowUnixSeconds())
-      )
-})
+/** What a run used by session, shared by its header and its overview. */
+export const loadRunUsage = cache((orgId: string, runId: string) =>
+  projects.delivery.usage.summary(orgId, { runId, groupBy: 'execution' })
+)
+
+/** The figures of each session of a run, for the timeline. */
+export const loadRunUsageBySession = (
+  orgId: string,
+  runId: string
+): Promise<UsageBySession> =>
+  loadRunUsage(orgId, runId).then(
+    ({ data }) =>
+      data &&
+      Object.fromEntries(data.groups.map((group) => [group.key, group])),
+    () => null
+  )
+
+/** The usage panel of a run. It shares its request with the timeline. */
+export async function loadRunWorkUsage(
+  orgId: string,
+  runId: string
+): Promise<Result<WorkUsage>> {
+  const [usage, executions] = await Promise.all([
+    loadRunUsage(orgId, runId),
+    loadRunExecutions(orgId, runId),
+  ])
+  if (usage.error) return usage
+  return {
+    data: {
+      figures: usage.data.total,
+      // Without the list of sessions the lines only lose their nesting.
+      lines: runLines(usage.data, executions.data?.data ?? []),
+    },
+    error: null,
+  }
+}
 
 export function startDeliveryRun(
   orgId: string,
@@ -80,7 +107,6 @@ export function startDeliveryRun(
       startingAfter: history.cursor,
     }),
     taskRollups: loadRunTaskRollups(orgId, runId),
-    usageSummary: loadRunUsage(orgId, runId),
     transcripts: includeArchives
       ? delivery.agentArtifacts.listTranscriptsForRun(orgId, runId)
       : Promise.resolve({ data: [], error: null }),
@@ -123,7 +149,6 @@ export async function loadDeliveryRun(
     reports,
     activity,
     taskRollups,
-    usageSummary,
   ] = await Promise.all([
     source.run,
     source.plan,
@@ -140,7 +165,6 @@ export async function loadDeliveryRun(
     source.reports,
     source.activity,
     source.taskRollups,
-    source.usageSummary,
   ])
   if (run.error) return run
   return {
@@ -160,7 +184,6 @@ export async function loadDeliveryRun(
       reports,
       activity,
       taskRollups,
-      usageSummary,
     },
     error: null,
   }

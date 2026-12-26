@@ -311,7 +311,7 @@ describe('AiDeliveryHeadlineData and AiDeliveryBreakdownData', () => {
     expect(screen.getByText('Executions')).toBeInTheDocument()
     expect(screen.getByText('Models used')).toBeInTheDocument()
     expect(screen.getByText('API-price value')).toBeInTheDocument()
-    expect(screen.getByText('$2.50')).toBeInTheDocument()
+    expect(screen.getByText('2.50 USD')).toBeInTheDocument()
     expect(
       screen.getByText('1 request has no price and is not included.')
     ).toBeInTheDocument()

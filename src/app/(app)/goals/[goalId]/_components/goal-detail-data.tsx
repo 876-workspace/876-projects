@@ -10,7 +10,8 @@ import { toActivityEntries } from '@/features/activity/to-activity-entry'
 import { GoalDetailView } from '@/app/(app)/goals/[goalId]/_components/goal-detail'
 import { goalMetricQuery } from '@/app/(app)/goals/[goalId]/_components/goal-insights'
 import { PlansData } from '@/features/collaboration/components/plans-data'
-import { AiUsageSummary } from '@/features/delivery/components/ai-usage-summary'
+import { loadModelUsage } from '@/features/usage/load-work-usage'
+import { WorkUsageData } from '@/features/usage/work-usage-data'
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
 import { GoalComments } from '@/features/projects/components/goal-comments'
 import { GoalOwnershipForm } from '@/features/projects/components/goal-ownership-form'
@@ -33,12 +34,14 @@ export async function GoalDetailData({
   searchParams,
   currentUserId,
   canEdit,
+  canViewUsage,
 }: {
   orgId: string
   goalId: string
   searchParams: Record<string, string | string[] | undefined>
   currentUserId: string
   canEdit: boolean
+  canViewUsage: boolean
 }) {
   const goalWord = GOAL_LOWER
   const workspaceResult = await loadGoal(orgId, goalId)
@@ -188,9 +191,15 @@ export async function GoalDetailData({
         fieldValues={values.data?.data ?? []}
         ownerLabels={members.labels}
         aiUsage={
-          <Suspense fallback={null}>
-            <AiUsageSummary orgId={orgId} scope={{ goalId: goal.id }} />
-          </Suspense>
+          canViewUsage ? (
+            <Suspense fallback={null}>
+              <WorkUsageData
+                orgId={orgId}
+                projectId={goal.projectId}
+                usage={loadModelUsage(orgId, { goalId: goal.id })}
+              />
+            </Suspense>
+          ) : null
         }
       />
 
