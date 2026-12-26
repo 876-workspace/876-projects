@@ -7,6 +7,8 @@
  */
 const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   'agent-sessions/not-found': 404,
+  'live/not-found': 404,
+  'live/cursor-expired': 410,
   'projects/issue-update-conflict': 409,
   'projects/issue-intake-form-not-found': 404,
   'projects/issue-intake-request-conflict': 409,

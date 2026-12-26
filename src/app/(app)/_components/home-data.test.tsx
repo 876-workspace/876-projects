@@ -77,3 +77,14 @@ it('reads no agent sessions without delivery access', async () => {
 
   expect(mocks.sessions).not.toHaveBeenCalled()
 })
+
+it('starts the session list before the other reads have ended', () => {
+  const pending = new Promise<never>(() => {})
+  mocks.dashboard.mockReturnValue(pending)
+  mocks.myWork.mockReturnValue(pending)
+  mocks.metrics.mockReturnValue(pending)
+
+  void drawDefaultHome(true)
+
+  expect(mocks.sessions).toHaveBeenCalledTimes(1)
+})
