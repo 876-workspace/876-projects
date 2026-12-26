@@ -91,20 +91,38 @@ describe('handlers', () => {
 
     expect(listSpy).toHaveBeenCalledWith('org_test_123', {
       project: 'CONSOLE',
-      status: 'ready-for-qa',
+      view: 'system:all',
+      filter: {
+        logic: 'and',
+        conditions: [
+          { field: 'status', operator: 'has-any', value: ['ready-for-qa'] },
+        ],
+      },
     })
     expect(result.isError).toBeUndefined()
   })
 
-  it('passes the Goal database ID as the API issue-list filter', async () => {
+  it('passes the Goal database ID as a view condition', async () => {
     const issues = { ...mockIssue, goalId: 'goal_1' }
     const list = vi.spyOn(client.issues, 'list').mockResolvedValueOnce({
-      data: { object: 'list', data: [issues], has_more: false, total_count: 1, url: '/issues' },
+      data: {
+        object: 'list',
+        data: [issues],
+        has_more: false,
+        total_count: 1,
+        url: '/issues',
+      },
       error: null,
     })
     const result = await handleIssuesList(client, config, { goal: 'goal_1' })
     expect(result.isError).toBeUndefined()
-    expect(list).toHaveBeenCalledWith('org_test_123', expect.objectContaining({ goalId: 'goal_1' }))
+    expect(list).toHaveBeenCalledWith('org_test_123', {
+      view: 'system:all',
+      filter: {
+        logic: 'and',
+        conditions: [{ field: 'goal', operator: 'has-any', value: ['goal_1'] }],
+      },
+    })
   })
 
   it('issue.list converts ISO updatedSince to seconds and rejects unknown keys', async () => {
@@ -122,7 +140,17 @@ describe('handlers', () => {
 
     await handleIssuesList(client, config, { updatedSince: isoDate })
     expect(listSpy).toHaveBeenCalledWith('org_test_123', {
-      updatedSince: Math.floor(Date.parse(isoDate) / 1000),
+      view: 'system:all',
+      filter: {
+        logic: 'and',
+        conditions: [
+          {
+            field: 'updatedAt',
+            operator: 'after',
+            value: '2026-09-03T11:59:59.000Z',
+          },
+        ],
+      },
     })
 
     listSpy.mockClear()
@@ -805,7 +833,13 @@ describe('handlers', () => {
     await handleIssuesList(client, config, { workKind: ['security'] })
 
     expect(listSpy).toHaveBeenCalledWith('org_test_123', {
-      workKind: ['security'],
+      view: 'system:all',
+      filter: {
+        logic: 'and',
+        conditions: [
+          { field: 'workKind', operator: 'is-any-of', value: ['security'] },
+        ],
+      },
     })
   })
 
@@ -1684,20 +1718,44 @@ describe('handlers', () => {
   })
 
   it('archives and restores a Project with the expected revision, without deletion', async () => {
-    const update = vi.spyOn(client.projects, 'update')
-      .mockResolvedValueOnce({ data: { ...mockProject, archivedAt: 1234 }, error: null })
-      .mockResolvedValueOnce({ data: { ...mockProject, archivedAt: null }, error: null })
+    const update = vi
+      .spyOn(client.projects, 'update')
+      .mockResolvedValueOnce({
+        data: { ...mockProject, archivedAt: 1234 },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: { ...mockProject, archivedAt: null },
+        error: null,
+      })
     const remove = vi.spyOn(client.projects, 'delete')
 
-    const invalid = await handleProjectUpdate(client, config, { project: mockProject.id, archived: true })
+    const invalid = await handleProjectUpdate(client, config, {
+      project: mockProject.id,
+      archived: true,
+    })
     expect(invalid.isError).toBe(true)
     expect(update).not.toHaveBeenCalled()
-    const archived = await handleProjectUpdate(client, config, { project: mockProject.id, archived: true, expectedRevision: 3 })
+    const archived = await handleProjectUpdate(client, config, {
+      project: mockProject.id,
+      archived: true,
+      expectedRevision: 3,
+    })
     expect(textOf(archived)).toContain('Archived.')
-    expect(update).toHaveBeenNthCalledWith(1, 'org_test_123', mockProject.id, { archived: true, expectedRevision: 3 })
-    const restored = await handleProjectUpdate(client, config, { project: mockProject.id, archived: false, expectedRevision: 4 })
+    expect(update).toHaveBeenNthCalledWith(1, 'org_test_123', mockProject.id, {
+      archived: true,
+      expectedRevision: 3,
+    })
+    const restored = await handleProjectUpdate(client, config, {
+      project: mockProject.id,
+      archived: false,
+      expectedRevision: 4,
+    })
     expect(textOf(restored)).toContain('Restored.')
-    expect(update).toHaveBeenNthCalledWith(2, 'org_test_123', mockProject.id, { archived: false, expectedRevision: 4 })
+    expect(update).toHaveBeenNthCalledWith(2, 'org_test_123', mockProject.id, {
+      archived: false,
+      expectedRevision: 4,
+    })
     expect(remove).not.toHaveBeenCalled()
   })
 

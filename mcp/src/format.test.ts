@@ -130,7 +130,7 @@ describe('format', () => {
     }
     const output = formatIssueList(issueList)
     expect(output).toContain(
-      '1 issue (more available — raise limit or narrow the filter):'
+      '1 issue of 42 matches (more available — raise limit or narrow the filter):'
     )
     expect(output).toContain('CONSOLE-12')
   })

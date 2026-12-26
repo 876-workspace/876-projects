@@ -619,7 +619,7 @@ export function registerProjectTools(
     'issue.list',
     {
       description:
-        'List workspace issues with optional filters. Comments often carry the specification, so read an issue before implementing.',
+        'List Issues by view or filters. Use arrays for alternatives. Comments often carry the specification, so read an issue before implementing.',
       inputSchema: issuesListSchema,
       outputSchema: issuesListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1909,12 +1909,15 @@ export function registerProjectTools(
     'execution.record_external',
     {
       // TODO(guidance): name all four outside agents, not only these two.
-      description: 'Record a completed handoff from Codex cloud or Claude Duet on a Run and its Brief or Issue. Attach its GitHub PR URL and report for review. This does not launch an agent, verify the report or accept the Execution.',
+      description:
+        'Record a completed handoff from Codex cloud or Claude Duet on a Run and its Brief or Issue. Attach its GitHub PR URL and report for review. This does not launch an agent, verify the report or accept the Execution.',
       inputSchema: executionRecordExternalSchema,
       outputSchema: executionOutputSchema,
       annotations: { ...CREATE_ANNOTATIONS, idempotentHint: true },
     },
-    withToolErrorBoundary((args) => handleExecutionRecordExternal(client, config, args))
+    withToolErrorBoundary((args) =>
+      handleExecutionRecordExternal(client, config, args)
+    )
   )
 
   server.registerTool(

@@ -494,6 +494,7 @@ export async function list(
     organizationId,
     tenantId: tenant.id,
     query,
+    scope: { ...idScope, readableTeamIds },
     viewer,
   })
   if (view.error !== null) return { data: null, error: view.error }
