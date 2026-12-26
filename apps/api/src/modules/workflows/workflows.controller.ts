@@ -8,6 +8,7 @@ import {
   runFinalizeWorkflowBodySchema,
 } from './workflows.schemas.js'
 import * as service from './workflows.service.js'
+import { canReadIssueForRequest } from '../issues/issue-team-authorization.js'
 
 export async function getBlueprint(req: Request, res: Response) {
   const params = blueprintParamsSchema.parse(req.params)
@@ -32,6 +33,9 @@ export async function putBlueprint(req: Request, res: Response) {
 export async function runFinalize(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const { runId, ...input } = runFinalizeWorkflowBodySchema.parse(req.body)
-  const result = await finalizeRun(params.organizationId, runId, input)
+  const result = await finalizeRun(params.organizationId, runId, input, {
+    verifiedPersonId: null,
+    canReadIssue: (id) => canReadIssueForRequest(req, res, id),
+  })
   return sendProjectsResult(res, result)
 }

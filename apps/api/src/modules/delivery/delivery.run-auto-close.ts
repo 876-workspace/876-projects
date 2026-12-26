@@ -15,6 +15,7 @@ import {
   isTerminalRunStatus,
   TRANSITIONS_TO_VERIFYING,
 } from './delivery.lifecycle.js'
+import { cascadePhasesOfIssuesSafely } from './delivery.status-cascade.js'
 import * as repository from './delivery.run-auto-close.repository.js'
 import { resolveEnabledTenant, updateRun } from './delivery.service.js'
 
@@ -172,8 +173,9 @@ async function closeEach(
 }
 
 /**
- * After Issues closed: the open Runs of those Issues and the Runs whose steps
- * or Briefs name them. Never throws; the Issue change already committed.
+ * After Issues closed: the plan phases that name them, then the open Runs of
+ * those Issues and the Runs whose steps or Briefs name them. Never throws; the
+ * Issue change already committed.
  */
 export async function closeRunsForIssuesSafely(
   organizationId: string,
@@ -184,6 +186,8 @@ export async function closeRunsForIssuesSafely(
   try {
     const tenant = await resolveEnabledTenant(organizationId)
     if (tenant.error) return []
+    // Phases first: a Brief its Issues completed no longer holds a Run open.
+    await cascadePhasesOfIssuesSafely(tenant.data.id, issueIds)
     const runIds = await repository.listOpenRunIdsNamingIssues(tenant.data.id, [
       ...issueIds,
     ])

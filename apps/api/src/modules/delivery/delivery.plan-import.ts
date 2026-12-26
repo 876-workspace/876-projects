@@ -36,6 +36,7 @@ import type { PlanStatus } from '../plans/plan-status.js'
 import * as planPhasesService from '../plans/plan-phases.service.js'
 import * as deliveryService from './delivery.service.js'
 import { isTerminalRunStatus } from './delivery.lifecycle.js'
+import { cascadePhaseIssuesClosedSafely } from './delivery.status-cascade.js'
 import * as planService from './delivery.plan-service.js'
 import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
 import * as phaseService from './delivery.phase-service.js'
@@ -576,15 +577,20 @@ export async function mirrorPlanPhasesToRunSteps(
   }
 }
 
+type CanReadIssue = (issueId: string) => Promise<boolean>
+
 /**
- * The Issues of the plan's Project named in the phase table, by phase number.
- * A key that names no such Issue is a problem line, not a failure.
+ * The Issues named in the phase table, by phase number, from any Project of the
+ * organization the importer may read. Without a reader check only the plan's
+ * Project links. A key that names no such Issue is a problem line, not a
+ * failure, and the line does not say whether the Issue exists.
  */
 async function resolvePhaseIssues(
   organizationId: string,
   projectId: string,
   keysByPhase: Record<number, string[]>,
-  problems: { path: string; message: string }[]
+  problems: { path: string; message: string }[],
+  canReadIssue: CanReadIssue | undefined
 ): Promise<ServiceResult<Map<number, string[]>>> {
   const found = new Map<string, string | null>()
   const byPhase = new Map<number, string[]>()
@@ -598,18 +604,18 @@ async function resolvePhaseIssues(
           resolved.error.code !== 'projects/issue-not-found'
         )
           return { data: null, error: resolved.error }
-        const issue =
-          resolved.data?.projectId === projectId ? resolved.data : null
-        found.set(key, issue?.id ?? null)
-        if (!issue)
+        const issue = resolved.data
+        const readable =
+          issue !== null &&
+          (canReadIssue
+            ? await canReadIssue(issue.id)
+            : issue.projectId === projectId)
+        found.set(key, readable ? issue.id : null)
+        if (!readable)
           // TODO(guidance): a phase table names an Issue the plan cannot link.
           problems.push({
             path: 'plan.md',
-            message: `Issue ${key}: ${
-              resolved.error
-                ? resolved.error.message
-                : 'The Issue belongs to another Project.'
-            }`,
+            message: `Issue ${key}: ${getError('projects/issue-not-found').message}`,
           })
       }
       const id = found.get(key)
@@ -633,6 +639,8 @@ export async function importPlanningFolder(
      * imported Decision then stays proposed instead of accepted.
      */
     verifiedPersonId?: string | null
+    /** Whether the importer may read an Issue a phase names. */
+    canReadIssue?: CanReadIssue
   }
 ): Promise<ServiceResult<PlanImportResult>> {
   const tenant = await tenants.resolveTenant(organizationId)
@@ -1537,7 +1545,8 @@ export async function importPlanningFolder(
     organizationId,
     projectId,
     planFile.phaseIssueKeys ?? {},
-    problems
+    problems,
+    input.canReadIssue
   )
   if (phaseIssues.error !== null) return phaseIssues
 
@@ -1585,7 +1594,8 @@ export async function importPlanningFolder(
             projectId,
             planId,
             existingPhase.id,
-            missing
+            missing,
+            { readableIssueIds: new Set(missing) }
           )
         )
         if (linked.error) return { data: null, error: linked.error }
@@ -1614,11 +1624,17 @@ export async function importPlanningFolder(
           pb.path,
           'phase-create',
           () =>
-            planPhasesService.createPhase(organizationId, projectId, planId, {
-              number: pb.number,
-              title: phaseTitle,
-              ...(issueIds.length ? { issueIds } : {}),
-            })
+            planPhasesService.createPhase(
+              organizationId,
+              projectId,
+              planId,
+              {
+                number: pb.number,
+                title: phaseTitle,
+                ...(issueIds.length ? { issueIds } : {}),
+              },
+              { readableIssueIds: new Set(issueIds) }
+            )
         )
         if (createPhaseRes.error) {
           return { data: null, error: createPhaseRes.error }
@@ -2669,6 +2685,12 @@ export async function importPlanningFolder(
       })
       if (result?.error) return { data: null, error: result.error }
     }
+  }
+
+  // After every Brief and report exists, so a running worker is seen.
+  if (!input.dryRun) {
+    for (const phaseId of phasesByNumber.values())
+      await cascadePhaseIssuesClosedSafely(tenantId, phaseId)
   }
 
   return {

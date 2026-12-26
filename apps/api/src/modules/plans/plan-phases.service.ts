@@ -162,13 +162,20 @@ export async function resolvePhase(
   return { data: { ...plan.data, phase }, error: null }
 }
 
-/** Every linked Issue must exist in the Plan's Project (and tenant). */
+/**
+ * Every linked Issue must exist in the Plan's Project (and tenant), unless the
+ * caller already proved it may link it: `readableIssueIds` names Issues a plan
+ * import checked in any Project, or links the phase already holds.
+ */
 export async function validateIssueLinks(
   tenantId: string,
   projectId: string,
-  issueIds: string[]
+  issueIds: string[],
+  readableIssueIds: ReadonlySet<string> = new Set()
 ): Promise<ProjectsError | null> {
-  const unique = [...new Set(issueIds)]
+  const unique = [...new Set(issueIds)].filter(
+    (id) => !readableIssueIds.has(id)
+  )
   const found = await repository.issueIdsInProject(tenantId, projectId, unique)
   const missing = unique.filter((id) => !found.has(id))
   if (missing.length === 0) return null
@@ -225,7 +232,8 @@ export async function createPhase(
   organizationId: string,
   projectRef: string,
   planId: string,
-  input: PlanPhaseCreateInput
+  input: PlanPhaseCreateInput,
+  options: { readableIssueIds?: ReadonlySet<string> } = {}
 ): Promise<Result<SerializedPlanPhase>> {
   const plan = await resolvePlan(organizationId, projectRef, planId)
   if (plan.error) return plan
@@ -234,7 +242,12 @@ export async function createPhase(
     return { data: null, error: getError('plan/completed') }
   }
   const issueIds = [...new Set(input.issueIds ?? [])]
-  const linkError = await validateIssueLinks(tenantId, projectId, issueIds)
+  const linkError = await validateIssueLinks(
+    tenantId,
+    projectId,
+    issueIds,
+    options.readableIssueIds
+  )
   if (linkError) return { data: null, error: linkError }
   const invalidAuthor = await validateExecutionAuthor(
     organizationId,
@@ -365,7 +378,8 @@ export async function setPhaseIssues(
   const linkError = await validateIssueLinks(
     resolved.data.tenantId,
     resolved.data.projectId,
-    unique
+    unique,
+    new Set(resolved.data.phase.issues.map((link) => link.issueId))
   )
   if (linkError) return { data: null, error: linkError }
   const updated = await repository.replacePhaseIssues(
@@ -393,7 +407,8 @@ export async function addPhaseIssues(
   projectRef: string,
   planId: string,
   phaseId: string,
-  issueIds: string[]
+  issueIds: string[],
+  options: { readableIssueIds?: ReadonlySet<string> } = {}
 ): Promise<Result<SerializedPlanPhase>> {
   const resolved = await resolvePhase(
     organizationId,
@@ -409,7 +424,8 @@ export async function addPhaseIssues(
   const linkError = await validateIssueLinks(
     resolved.data.tenantId,
     resolved.data.projectId,
-    unique
+    unique,
+    options.readableIssueIds
   )
   if (linkError) return { data: null, error: linkError }
   const updated = await repository.addPhaseIssues(
