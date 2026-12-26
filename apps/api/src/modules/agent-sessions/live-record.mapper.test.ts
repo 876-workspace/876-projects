@@ -190,6 +190,7 @@ describe('live records', () => {
           reasonCode: 'ACCOUNT_AUTH_REQUIRED',
           reasonDetail: long,
           createdAt: NOW,
+          updatedAt: NOW,
           projectId: id('prj'),
           executionStatus: 'queued',
         },
