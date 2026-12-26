@@ -9,6 +9,7 @@ import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import {
   CANONICAL_PROJECTS_MCP,
   findOnPath,
+  wrapperLaunchProblem,
   PROJECTS_MCP_SERVER_NAME,
 } from './canonical.js'
 import type { HarnessId } from './harness.js'
@@ -97,6 +98,8 @@ export function entryLaunchProblem(
   } else if (command !== 'npx' && !findOnPath(command)) {
     return `${command} is not on PATH`
   }
+  const problem = wrapperLaunchProblem(command)
+  if (problem) return problem
   const script = args.find((arg) => /\.[cm]?js$/.test(arg))
   if (script && (!isAbsolute(script) || !existsSync(script)))
     return `${script} does not exist`
