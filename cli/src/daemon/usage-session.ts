@@ -3,10 +3,9 @@ import { stat } from 'node:fs/promises'
 
 import type { UsageObservationInput } from '@876/projects'
 
-/** One request of a session file, as sent to the usage ledger. */
+/** One request or turn that a tool recorded, as sent to the usage ledger. */
 export type UsageRecord = UsageObservationInput & {
-  source: 'transcript'
-  grain: 'request'
+  source: 'transcript' | 'harness-output'
 }
 
 export type UsageCount = number | null
@@ -30,6 +29,34 @@ export function largerCount(
   return Math.max(a, b)
 }
 
+/**
+ * A part that does not fit its count is unknown. The server refuses the whole
+ * batch of a record whose parts are larger than their sum.
+ */
+export function fitParts<
+  T extends Pick<
+    UsageRecord,
+    | 'inputTokens'
+    | 'cachedInputTokens'
+    | 'cacheWrite5mTokens'
+    | 'outputTokens'
+    | 'reasoningTokens'
+  >,
+>(counts: T): T {
+  const { inputTokens: input, outputTokens: output } = counts
+  const cache =
+    (counts.cachedInputTokens ?? 0) + (counts.cacheWrite5mTokens ?? 0)
+  return {
+    ...counts,
+    ...(input != null && cache > input
+      ? { cachedInputTokens: null, cacheWrite5mTokens: null }
+      : {}),
+    ...(output != null && (counts.reasoningTokens ?? 0) > output
+      ? { reasoningTokens: null }
+      : {}),
+  }
+}
+
 /** Unix seconds of a line's own time, or the fallback. */
 export function readObservedAt(raw: unknown, fallback: number): number {
   if (typeof raw === 'string') {
@@ -50,7 +77,7 @@ export function asRecord(value: unknown): Record<string, unknown> | null {
 export type UsageLineReader = (line: string) => boolean
 
 /** Turns the files of one session into its requests, however often each is seen. */
-export type SessionUsageReader = {
+export type SessionFileParser = {
   /** Only a line with one of these texts is worth parsing. */
   markers: string[]
   /** Called when a file is read from its start. */
@@ -69,7 +96,7 @@ type FilePosition = {
 }
 
 export type SessionReadState = {
-  reader: SessionUsageReader
+  parser: SessionFileParser
   files: Map<string, FilePosition>
 }
 
@@ -133,7 +160,7 @@ export async function readSessionFiles(input: {
     if (!position || size < position.offset) {
       position = {
         offset: 0,
-        read: state.reader.openFile({ agentId: file.agentId }),
+        read: state.parser.openFile({ agentId: file.agentId }),
         skipped: 0,
         skippedLogged: position?.skippedLogged ?? false,
       }
@@ -143,7 +170,7 @@ export async function readSessionFiles(input: {
     current.offset = await readLines({
       path: file.path,
       offset: current.offset,
-      markers: state.reader.markers,
+      markers: state.parser.markers,
       final: input.final,
       onLine: (line) => {
         if (!current.read(line)) current.skipped += 1

@@ -9,7 +9,11 @@ import { createCodexStreamParser } from './taps/codex-stream.js'
 import type { ObserverTokens } from './taps/observer-tokens.js'
 import { createObserverRetryState } from './taps/observer-retry.js'
 import { TapRunner, type TapSink } from './taps/runner.js'
-import type { StreamParser, StreamParserOptions } from './taps/types.js'
+import type {
+  OutputUsage,
+  StreamParser,
+  StreamParserOptions,
+} from './taps/types.js'
 import type { EndClass } from '@876/projects/runtime/tap'
 
 type StreamParserSpec = {
@@ -46,6 +50,8 @@ export type LaunchTapSinkHooks = {
   onActivity?: (atMs: number) => void
   /** The tool's own token total of the run so far. */
   onHarnessTotal?: (tokens: number) => void
+  /** Usage that the tool printed and keeps nowhere else. */
+  onUsage?: (usage: OutputUsage) => void
   onModelTurnSucceeded?: (observedAt: number) => Promise<void>
   onQuotaExhausted?: (info: { at: number; resetsAt?: number }) => Promise<void>
 }
@@ -156,6 +162,7 @@ export function createLaunchTap(input: LaunchTapContext): LaunchTap | null {
     ...(input.sink.onHarnessTotal
       ? { onHarnessTotal: input.sink.onHarnessTotal }
       : {}),
+    ...(input.sink.onUsage ? { onUsage: input.sink.onUsage } : {}),
     ...(input.sink.onQuotaExhausted
       ? { onQuotaExhausted: input.sink.onQuotaExhausted }
       : {}),

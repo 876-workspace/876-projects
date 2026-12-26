@@ -286,6 +286,18 @@
   },
   "response_ids_in_both": 0
  },
+ "grok": {
+  "inputTokens": 24817,
+  "outputTokens": 74,
+  "cachedReadTokens": 10112,
+  "cacheCreationTokens": 0,
+  "reasoningTokens": 73,
+  "totalTokens": 24891,
+  "modelCalls": 1,
+  "costUsdTicks": 118694000,
+  "turnCount": 1,
+  "turns": 1
+ },
  "claude-copied-session": {
   "note": "made from claude-subagents; project-a is the older, shorter copy",
   "project-a": {

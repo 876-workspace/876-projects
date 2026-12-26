@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto'
 
 import type { RecordUsageInput, RecordUsageResult } from '@876/projects'
 import { totalTokens } from '@876/projects'
-import { formatNativeRef, parseNativeRef } from '@876/projects/agent-lineage'
+import {
+  formatNativeRef,
+  harnessRefKey,
+  parseNativeRef,
+} from '@876/projects/agent-lineage'
 import type {
   MachineOpenSession,
   MachineSessionsQuery,
@@ -11,8 +15,8 @@ import type {
 import { resolveDaemonApi } from './api.js'
 import { resolveDelegationApi } from './delegations.js'
 import { readMachineCredential } from './machine-monitor.js'
-import { sessionTool } from './session-artifacts.js'
-import { readSessionUsage, USAGE_BATCH } from './usage-capture.js'
+import { USAGE_BATCH } from './usage-capture.js'
+import { readSessionUsage, sessionUsageReader } from './usage-sources.js'
 
 const PAGE = 200
 const DEFAULT_DAYS = 30
@@ -141,11 +145,10 @@ async function listSessions(
       const ref = execution.nativeRef
         ? parseNativeRef(execution.nativeRef)
         : null
-      if (!ref || !sessionTool(ref.harness)) continue
+      if (!ref || !sessionUsageReader(ref.harness)) continue
       if (
         options.harness &&
-        options.harness !== ref.harness &&
-        sessionTool(options.harness) !== sessionTool(ref.harness)
+        (harnessRefKey(options.harness) ?? options.harness) !== ref.harness
       )
         continue
       const key = formatNativeRef({
@@ -192,9 +195,11 @@ async function rescanSession(
     if (!projectId || !(await deps.trackingEnabled(projectId)))
       return { ...report, status: 'tracking-off' }
 
-  const usage = await readSessionUsage({
+  const reader = sessionUsageReader(group.harness)
+  if (!reader) throw new Error(`no usage reader for ${group.harness}`)
+  const usage = await readSessionUsage(reader, {
     homeDir: deps.homeDir,
-    harness: group.harness,
+    configDir: null,
     nativeSessionId: group.nativeSessionId,
     state: { session: null },
     final: true,
@@ -203,8 +208,9 @@ async function rescanSession(
       report.unreadableLines += count
     },
   })
+  if (usage.state === 'failed') throw new Error(usage.reason)
   const ended = executions.filter((execution) => execution.endedAt)
-  if (!usage?.found) {
+  if (usage.state === 'missing') {
     if (apply)
       for (const execution of ended)
         await deps.record(execution.id, {
@@ -240,8 +246,8 @@ async function rescanSession(
       observations: usage.records.slice(i, i + USAGE_BATCH),
       scan: { ...scan, done: last },
       ...(last ? { final: true } : {}),
-      ...(last && usage.toolTotal !== null
-        ? { harnessTotalTokens: usage.toolTotal }
+      ...(last && usage.harnessTotalTokens !== null
+        ? { harnessTotalTokens: usage.harnessTotalTokens }
         : {}),
     })
     for (const key of Object.keys(result) as (keyof typeof result)[])
@@ -300,11 +306,7 @@ export async function runUsageRescan(
       storedTokens: null,
       fileTokens: null,
       unreadableLines: 0,
-      // A file error names its path, which stays on this machine's disk.
-      error:
-        error instanceof Error && !('path' in error)
-          ? error.message
-          : 'the session file could not be read',
+      error: error instanceof Error ? error.message : 'unknown error',
     }))
     rows.push(row)
     if (!options.json) out.log(describe(row))

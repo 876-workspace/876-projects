@@ -3020,6 +3020,9 @@ export class Engine {
         onHarnessTotal: (tokens) => {
           this.usageCaptureState(entry.id).harnessTotalTokens = tokens
         },
+        onUsage: (usage) => {
+          this.usageCaptureState(entry.id).output.set(usage.id, usage)
+        },
         onQuotaExhausted: async ({ resetsAt }) => {
           if (
             !this.isCurrentRunning(entry) ||

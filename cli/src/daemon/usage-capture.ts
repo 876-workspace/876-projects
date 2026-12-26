@@ -3,19 +3,11 @@ import { createHash } from 'node:crypto'
 import type { AgentSession, RecordUsageInput } from '@876/projects'
 import { readFileTail } from './account-profile.js'
 import { identifySession } from './resume.js'
-import {
-  findSessionFiles,
-  launchConfigDir,
-  sessionTool,
-} from './session-artifacts.js'
-import { createClaudeUsageReader } from './usage-claude.js'
-import { createCodexUsageReader } from './usage-codex.js'
+import { launchConfigDir } from './session-artifacts.js'
 import { readCodexRollout } from './usage-readers.js'
-import {
-  readSessionFiles,
-  type SessionReadState,
-  type UsageRecord,
-} from './usage-session.js'
+import type { SessionReadState, UsageRecord } from './usage-session.js'
+import { readSessionUsage, sessionUsageReader } from './usage-sources.js'
+import type { OutputUsage } from './taps/types.js'
 import type { Outbox } from './outbox.js'
 import type { DaemonApi } from './api.js'
 
@@ -36,6 +28,10 @@ export type UsageCaptureEntry = {
 export type UsageCaptureState = {
   running: Promise<void> | null
   session: SessionReadState | null
+  /** What the tool wrote on its output, for a tool that keeps no file of it. */
+  output: Map<string, OutputUsage>
+  /** The last read failed, and its reason was logged. */
+  failed: boolean
   /** A hash of the counts last sent for each request. */
   sent: Map<string, string>
   /** The tool's own total, from the last result of a headless run. */
@@ -46,6 +42,8 @@ export function createUsageCaptureState(): UsageCaptureState {
   return {
     running: null,
     session: null,
+    output: new Map(),
+    failed: false,
     sent: new Map(),
     harnessTotalTokens: null,
   }
@@ -57,67 +55,6 @@ export type UsageCaptureDeps = {
   homeDir: string
   machineId: string
   log: (message: string) => void
-}
-
-export type SessionUsage = {
-  /** False when the session left no file on this machine. */
-  found: boolean
-  records: UsageRecord[]
-  /** The tool's own total, when the files hold one. */
-  toolTotal: number | null
-  /** The newest main file. */
-  mainFile: string | null
-}
-
-/** Reads the usage in the files of one session. Null for a tool without a reader. */
-export async function readSessionUsage(input: {
-  homeDir: string
-  harness: string
-  nativeSessionId: string
-  configDir?: string | null
-  /** The launch's model, for a file that names none. */
-  fallbackModel?: string
-  /** Whether a session that this one started has an execution of its own. */
-  hasOwnExecution?: (nativeSessionId: string) => boolean
-  /** Kept between reads of a running session. */
-  state: Pick<UsageCaptureState, 'session'>
-  final: boolean
-  onSkipped: (count: number) => void
-}): Promise<SessionUsage | null> {
-  const { harness, nativeSessionId, state } = input
-  const tool = sessionTool(harness)
-  if (!tool) return null
-  const files = await findSessionFiles(input)
-  const agents = files.agents.filter(
-    (file) => tool === 'claude' || !input.hasOwnExecution?.(file.agentId)
-  )
-  const mainFile = files.main[0] ?? null
-  if (!mainFile && agents.length === 0)
-    return { found: false, records: [], toolTotal: null, mainFile }
-
-  state.session ??= {
-    reader:
-      tool === 'claude'
-        ? createClaudeUsageReader({ sessionId: nativeSessionId })
-        : createCodexUsageReader({
-            sessionId: nativeSessionId,
-            fallbackModel: input.fallbackModel,
-          }),
-    files: new Map(),
-  }
-  await readSessionFiles({
-    state: state.session,
-    files: [...files.main.map((path) => ({ path, agentId: null })), ...agents],
-    final: input.final,
-    onSkipped: input.onSkipped,
-  })
-  const { reader } = state.session
-  return {
-    found: true,
-    records: reader.records(input.final),
-    toolTotal: reader.toolTotal(),
-    mainFile,
-  }
 }
 
 /** A short hash of everything a record says about its request. */
@@ -134,6 +71,27 @@ function batchKey(executionId: string, sent: readonly string[]): string {
     .update([...sent].sort().join('\n'))
     .digest('hex')
   return `usage:${executionId}:${sha1}`
+}
+
+/** Usage that a launched run printed, as records of its execution. */
+function outputRecords(
+  executionId: string,
+  nativeSessionId: string | null,
+  fallbackModel: string | undefined,
+  output: Iterable<OutputUsage>
+): UsageRecord[] {
+  return [...output].map(({ id, harness, rawModel, ...usage }) => {
+    const model = rawModel ?? fallbackModel
+    return {
+      ...usage,
+      requestKey: `${harness}:${executionId}:${id}`,
+      source: 'harness-output',
+      harnessKey: harness,
+      ...(nativeSessionId ? { nativeSessionId } : {}),
+      querySource: 'main',
+      ...(model ? { rawModel: model } : {}),
+    }
+  })
 }
 
 /**
@@ -157,47 +115,69 @@ export async function captureUsage(input: {
   const label = input.label ?? entry.nativeRef ?? executionId
   try {
     const identity = identifySession(entry)
-    if (!identity || !sessionTool(identity.harness)) return
+    const reader = identity ? sessionUsageReader(identity.harness) : null
+    if (!reader && state.output.size === 0) return
     const session =
       input.session ?? (await deps.api?.session(executionId)) ?? null
     if (!session?.projectId) return
     if (!(await usageTrackingEnabled(deps.api, session.projectId))) return
 
-    const usage = await readSessionUsage({
-      homeDir: deps.homeDir,
-      ...identity,
-      configDir: launchConfigDir(identity.harness, entry.launch?.installEnv),
-      state,
-      final,
-      fallbackModel: session.identity.model.value ?? undefined,
-      hasOwnExecution: input.hasOwnExecution,
-      onSkipped: (count) =>
+    const fallbackModel = session.identity.model.value ?? undefined
+    const records = outputRecords(
+      executionId,
+      identity?.nativeSessionId ?? null,
+      fallbackModel,
+      state.output.values()
+    )
+    let total = state.harnessTotalTokens
+    let limitsFile: string | null = null
+    if (reader && identity) {
+      const usage = await readSessionUsage(reader, {
+        homeDir: deps.homeDir,
+        nativeSessionId: identity.nativeSessionId,
+        configDir: launchConfigDir(identity.harness, entry.launch?.installEnv),
+        state,
+        final,
+        fallbackModel,
+        hasOwnExecution: input.hasOwnExecution,
+        onSkipped: (count) =>
+          deps.log(
+            `usage: skipped ${count} unreadable lines in a ${identity.harness} session file of ${executionId}`
+          ),
+      })
+      if (usage.state === 'failed') {
+        if (!state.failed)
+          deps.log(
+            `usage: ${identity.harness} session of ${executionId} not read: ${usage.reason}`
+          )
+        state.failed = true
+        return
+      }
+      state.failed = false
+      if (usage.state === 'missing') {
+        // While the session runs, its file can still appear.
+        if (!final) return
         deps.log(
-          `usage: skipped ${count} unreadable lines in a ${identity.harness} session file of ${executionId}`
-        ),
-    })
-    if (!usage) return
-    if (!usage.found) {
-      // While the session runs, its file can still appear.
-      if (!final) return
-      deps.log(
-        `usage: no ${identity.harness} session file found for ${executionId}`
-      )
-      await deps.outbox.enqueue(
-        `${batchKey(executionId, [])}:missing`,
-        executionId,
-        { kind: 'usage', body: { observations: [], fileMissing: true } }
-      )
-      return
+          `usage: no ${identity.harness} session file found for ${executionId}`
+        )
+        await deps.outbox.enqueue(
+          `${batchKey(executionId, [])}:missing`,
+          executionId,
+          { kind: 'usage', body: { observations: [], fileMissing: true } }
+        )
+        return
+      }
+      records.push(...usage.records)
+      total ??= usage.harnessTotalTokens
+      limitsFile = usage.limitsFile ?? null
     }
 
-    const fresh = usage.records.flatMap((record) => {
+    const fresh = records.flatMap((record) => {
       const hash = recordHash(record)
       return state.sent.get(record.requestKey) === hash
         ? []
         : [{ record, hash }]
     })
-    const total = state.harnessTotalTokens ?? usage.toolTotal
     for (let i = 0; i < fresh.length || (final && i === 0); i += USAGE_BATCH) {
       const batch = fresh.slice(i, i + USAGE_BATCH)
       const last = final && i + USAGE_BATCH >= fresh.length
@@ -218,11 +198,11 @@ export async function captureUsage(input: {
         state.sent.set(record.requestKey, hash)
     }
 
-    if (sessionTool(identity.harness) === 'codex' && usage.mainFile)
+    if (limitsFile)
       await sendCodexLimits({
         deps,
         executionId,
-        path: usage.mainFile,
+        path: limitsFile,
         accountRef:
           entry.launch?.accountRef ?? entry.launch?.usageAccount ?? 'codex',
       })

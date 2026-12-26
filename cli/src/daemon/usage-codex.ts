@@ -1,8 +1,9 @@
 import {
   asRecord,
+  fitParts,
   readCount,
   readObservedAt,
-  type SessionUsageReader,
+  type SessionFileParser,
   type UsageCount,
   type UsageRecord,
 } from './usage-session.js'
@@ -11,12 +12,12 @@ import {
 const REPLAY_GAP_MS = 1_000
 
 type CodexCounts = {
-  input: UsageCount
-  cached: UsageCount
-  cacheWrite: UsageCount
-  output: UsageCount
-  reasoning: UsageCount
-  total: number | null
+  inputTokens: UsageCount
+  cachedInputTokens: UsageCount
+  cacheWrite5mTokens: UsageCount
+  outputTokens: UsageCount
+  reasoningTokens: UsageCount
+  totalTokens: number
 }
 
 /** Null when a count is broken or there is none. */
@@ -39,16 +40,15 @@ function codexCounts(raw: unknown): CodexCounts | null {
     (input === null && output === null)
   )
     return null
-  // Parts that do not fit are unknown. The server refuses a batch with such a record.
-  const cacheFits = input !== null && (cached ?? 0) + (cacheWrite ?? 0) <= input
-  const reasoningFits = output !== null && (reasoning ?? 0) <= output
   return {
-    input,
-    cached: cacheFits ? cached : null,
-    cacheWrite: cacheFits ? cacheWrite : null,
-    output,
-    reasoning: reasoningFits ? reasoning : null,
-    total: total ?? (input ?? 0) + (output ?? 0),
+    ...fitParts({
+      inputTokens: input,
+      cachedInputTokens: cached,
+      cacheWrite5mTokens: cacheWrite,
+      outputTokens: output,
+      reasoningTokens: reasoning,
+    }),
+    totalTokens: total ?? (input ?? 0) + (output ?? 0),
   }
 }
 
@@ -70,10 +70,10 @@ type FileState = {
  * running total. The rules for copied history follow the documentation of
  * codeburn and ccusage.
  */
-export function createCodexUsageReader(ctx: {
+export function createCodexUsageParser(ctx: {
   sessionId: string
   fallbackModel?: string
-}): SessionUsageReader {
+}): SessionFileParser {
   /** A copy of a file, or one that is read again, is a further entry with the same keys. */
   const files: { agentId: string | null; state: FileState }[] = []
 
@@ -114,12 +114,12 @@ export function createCodexUsageReader(ctx: {
         ...(file.agentId ? { nativeAgentId: file.agentId } : {}),
         querySource: file.agentId ? 'subagent' : 'main',
         ...(rawModel ? { rawModel } : {}),
-        inputTokens: counts.input,
-        cachedInputTokens: counts.cached,
-        cacheWrite5mTokens: counts.cacheWrite,
+        inputTokens: counts.inputTokens,
+        cachedInputTokens: counts.cachedInputTokens,
+        cacheWrite5mTokens: counts.cacheWrite5mTokens,
         cacheWrite1hTokens: null,
-        outputTokens: counts.output,
-        reasoningTokens: counts.reasoning,
+        outputTokens: counts.outputTokens,
+        reasoningTokens: counts.reasoningTokens,
         observedAt: readObservedAt(input.at, Math.floor(Date.now() / 1000)),
       })
     }
@@ -208,9 +208,9 @@ export function createCodexUsageReader(ctx: {
         // The version that wrote the event was replaced, and wrote it again.
         if (
           event &&
-          event.inputTokens === counts.input &&
-          event.cachedInputTokens === counts.cached &&
-          event.outputTokens === counts.output
+          event.inputTokens === counts.inputTokens &&
+          event.cachedInputTokens === counts.cachedInputTokens &&
+          event.outputTokens === counts.outputTokens
         )
           state.records.delete(state.lastEvent!)
         state.lastEvent = null
@@ -231,19 +231,19 @@ export function createCodexUsageReader(ctx: {
           (total !== null || info.total_token_usage == null) &&
           (last !== null || info.last_token_usage == null)
         )
-      const totalTokens = total.total!
+      const { totalTokens } = total
       if (isCopied(parsed)) {
         running = totalTokens
         startTotal = totalTokens
         return true
       }
       if (running === null && meta?.forked)
-        startTotal = Math.max(0, totalTokens - last.total!)
+        startTotal = Math.max(0, totalTokens - last.totalTokens)
       const repeated = totalTokens === running
       running = totalTokens
       state.total = Math.max(0, totalTokens - startTotal)
       if (hasRecords || repeated) return true
-      const key = `codex:${root}:${totalTokens}:${total.input ?? 0}:${total.output ?? 0}`
+      const key = `codex:${root}:${totalTokens}:${total.inputTokens ?? 0}:${total.outputTokens ?? 0}`
       add(key, last, { model: null, at: parsed.timestamp })
       state.lastEvent = key
       return true

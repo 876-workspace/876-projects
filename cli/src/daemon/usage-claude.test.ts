@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   claudeModelUsageTotal,
-  createClaudeUsageReader,
+  createClaudeUsageParser,
 } from './usage-claude.js'
 import type { UsageRecord } from './usage-session.js'
 
@@ -18,7 +18,7 @@ const text = (...path: string[]) =>
   readFileSync(join(fixtures, ...path), 'utf8')
 
 function read(files: { text: string; agentId?: string }[]) {
-  const reader = createClaudeUsageReader({ sessionId: session })
+  const reader = createClaudeUsageParser({ sessionId: session })
   let skipped = 0
   for (const file of files) {
     const onLine = reader.openFile({ agentId: file.agentId ?? null })
