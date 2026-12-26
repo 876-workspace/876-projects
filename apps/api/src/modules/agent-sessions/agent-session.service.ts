@@ -448,7 +448,9 @@ async function replaceTasks(
         : await resolveIssue(row.tenantId, task.issueId)
       if (
         !issue ||
-        issue.projectId !== row.run.projectId ||
+        // The session's own Issue may be its phase's, from another Project.
+        (issue.projectId !== row.run.projectId &&
+          issue.id !== row.assignedIssueId) ||
         issue.deletedAt ||
         issue.archivedAt
       ) {

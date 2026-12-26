@@ -1224,6 +1224,7 @@ export async function importPlan(req: Request, res: Response) {
       ...body,
       verifiedPersonId: agentCaller(req, res) ? null : getSessionUserId(res),
       createdByUserId: await resolveRunCreatorUserId(req, res),
+      canReadIssue: (id) => canReadIssueForRequest(req, res, id),
     })
   )
 }
@@ -2063,7 +2064,10 @@ export async function finalizeRun(req: Request, res: Response) {
       params.organizationId,
       params.runId,
       body,
-      { verifiedPersonId: agentCaller(req, res) ? null : getSessionUserId(res) }
+      {
+        verifiedPersonId: agentCaller(req, res) ? null : getSessionUserId(res),
+        canReadIssue: (id) => canReadIssueForRequest(req, res, id),
+      }
     )
   )
 }

@@ -109,7 +109,10 @@ export async function finalizeRun(
   organizationId: string,
   runId: string,
   input: RunFinalizeInput = {},
-  caller: { verifiedPersonId: string | null } = { verifiedPersonId: null }
+  caller: {
+    verifiedPersonId: string | null
+    canReadIssue?: (issueId: string) => Promise<boolean>
+  } = { verifiedPersonId: null }
 ): Promise<ServiceResult<RunFinalizeResult>> {
   const resolved = await resolveEnabledTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
@@ -136,6 +139,7 @@ export async function finalizeRun(
         lastImportedAt: input.plan.lastImportedAt,
         expectRunId: run.id,
         verifiedPersonId: caller.verifiedPersonId,
+        canReadIssue: caller.canReadIssue,
         ...(run.planId ? { expectPlanId: run.planId } : {}),
       }
     )

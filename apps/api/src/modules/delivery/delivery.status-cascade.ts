@@ -22,6 +22,7 @@ import {
   canTransitionRun,
   isTerminalExecutionStatus,
   isTerminalRunStatus,
+  TERMINAL_EXECUTION_STATUS_LIST,
 } from './delivery.lifecycle.js'
 
 export { effectivePlanStatus, planCompletionHops }
@@ -256,6 +257,50 @@ export function deriveNextGoalStatus(
   return null
 }
 
+async function completeRunStep(
+  client: Prisma.TransactionClient,
+  tenantId: string,
+  step: {
+    id: string
+    status: string
+    finishedAt: bigint | null
+    run: { id: string; projectId: string; issueId: string }
+  },
+  briefId: string | null,
+  timestamp: bigint
+): Promise<void> {
+  await client.runStep.update({
+    where: { id: step.id },
+    data: {
+      status: 'completed',
+      ...(step.finishedAt === null ? { finishedAt: timestamp } : {}),
+      updatedAt: timestamp,
+    },
+  })
+  await client.deliveryEvent.create({
+    data: {
+      id: generateId('deliveryEvent'),
+      tenantId,
+      projectId: step.run.projectId,
+      issueId: step.run.issueId,
+      runId: step.run.id,
+      subjectType: 'step',
+      subjectId: step.id,
+      stepId: step.id,
+      briefId,
+      executionId: null,
+      reportId: null,
+      eventType: 'step.status-changed',
+      actorType: 'system',
+      actorUserId: null,
+      actorExecutionId: null,
+      metadata: { fromStatus: step.status, toStatus: 'completed' },
+      occurredAt: timestamp,
+      createdAt: timestamp,
+    },
+  })
+}
+
 export type BriefTerminalCascadeResult = {
   stepUpdated: boolean
   phaseUpdated: boolean
@@ -318,36 +363,7 @@ export async function cascadeBriefTerminal(
           select: { status: true },
         })
         if (shouldCompleteFromBriefs(stepBriefs)) {
-          await client.runStep.update({
-            where: { id: step.id },
-            data: {
-              status: 'completed',
-              ...(step.finishedAt === null ? { finishedAt: timestamp } : {}),
-              updatedAt: timestamp,
-            },
-          })
-          await client.deliveryEvent.create({
-            data: {
-              id: generateId('deliveryEvent'),
-              tenantId,
-              projectId: step.run.projectId,
-              issueId: step.run.issueId,
-              runId: step.run.id,
-              subjectType: 'step',
-              subjectId: step.id,
-              stepId: step.id,
-              briefId: brief.id,
-              executionId: null,
-              reportId: null,
-              eventType: 'step.status-changed',
-              actorType: 'system',
-              actorUserId: null,
-              actorExecutionId: null,
-              metadata: { fromStatus: step.status, toStatus: 'completed' },
-              occurredAt: timestamp,
-              createdAt: timestamp,
-            },
-          })
+          await completeRunStep(client, tenantId, step, brief.id, timestamp)
           stepUpdated = true
         }
       }
@@ -515,6 +531,113 @@ export async function cascadeExecutionReportFinal(
       briefStatus: nextStatus ?? brief.status,
       ...terminal,
     }
+  })
+}
+
+/**
+ * A phase whose Issues are all closed, at least one of them Done, is completed
+ * with its Run steps and Briefs. A running worker on the phase holds it: that
+ * worker's final report settles it. Nothing here reopens a phase.
+ */
+export async function cascadePhaseIssuesClosed(
+  tenantId: string,
+  phaseId: string
+): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const phase = await tx.planPhase.findFirst({
+      where: {
+        tenantId,
+        id: phaseId,
+        status: { notIn: ['done', 'canceled'] },
+      },
+      select: {
+        id: true,
+        issues: {
+          where: { issue: { deletedAt: null } },
+          select: {
+            issue: { select: { completedAt: true, canceledAt: true } },
+          },
+        },
+      },
+    })
+    if (!phase) return false
+    const issues = phase.issues.map((link) => link.issue)
+    if (
+      !issues.some((issue) => issue.completedAt !== null) ||
+      issues.some(
+        (issue) => issue.completedAt === null && issue.canceledAt === null
+      )
+    )
+      return false
+
+    // A step mirrored from the phase names it, alone or after its Run id.
+    const steps = await tx.runStep.findMany({
+      where: {
+        tenantId,
+        status: { notIn: ['completed', 'canceled'] },
+        run: { status: { notIn: ['canceled', 'failed'] } },
+        OR: [
+          { sourceRef: phase.id },
+          { sourceRef: { endsWith: `:${phase.id}` } },
+          { briefs: { some: { phaseId: phase.id } } },
+        ],
+      },
+      select: {
+        id: true,
+        status: true,
+        finishedAt: true,
+        run: { select: { id: true, projectId: true, issueId: true } },
+      },
+    })
+    const running = await tx.execution.count({
+      where: {
+        tenantId,
+        status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST, 'cancelled'] },
+        finishedAt: null,
+        OR: [
+          { brief: { phaseId: phase.id } },
+          { stepId: { in: steps.map((step) => step.id) } },
+        ],
+      },
+    })
+    if (running > 0) return false
+
+    const timestamp = now()
+    await tx.planPhase.update({
+      where: { id: phase.id },
+      data: { status: 'done', updatedAt: timestamp },
+    })
+    const briefs = await tx.brief.findMany({
+      where: {
+        tenantId,
+        phaseId: phase.id,
+        // A failed or canceled Brief keeps its own ending.
+        status: { notIn: [...TERMINAL_BRIEF_STATUSES] },
+      },
+      select: { id: true, closedAt: true },
+    })
+    for (const brief of briefs) {
+      await tx.brief.update({
+        where: { id: brief.id },
+        data: {
+          status: 'completed',
+          ...(brief.closedAt === null ? { closedAt: timestamp } : {}),
+          updatedAt: timestamp,
+        },
+      })
+    }
+    for (const step of steps) {
+      // A step shared with other work stays open until that work ends.
+      const open = await tx.brief.count({
+        where: {
+          tenantId,
+          stepId: step.id,
+          status: { notIn: [...TERMINAL_BRIEF_STATUSES] },
+        },
+      })
+      if (open === 0) await completeRunStep(tx, tenantId, step, null, timestamp)
+    }
+    return true
   })
 }
 
@@ -1819,6 +1942,8 @@ export async function cascadeRunCompleted(
     })
   }
 
+  if (issueTransitioned)
+    await cascadePhasesOfIssuesSafely(tenantId, [run.issueId])
   await settleHandoffs({ tenantId, issueIds: [run.issueId] })
 
   return { issueTransitioned, planCompleted, goalResult }
@@ -1857,6 +1982,45 @@ export async function cascadeExecutionReportFinalSafely(
       'cascade_execution_report_final_failed'
     )
     return null
+  }
+}
+
+export async function cascadePhaseIssuesClosedSafely(
+  tenantId: string,
+  phaseId: string
+): Promise<void> {
+  try {
+    await cascadePhaseIssuesClosed(tenantId, phaseId)
+  } catch (error) {
+    log.warn(
+      { tenantId, phaseId, err: error },
+      'cascade_phase_issues_closed_failed'
+    )
+  }
+}
+
+/** After Issues closed: every open phase that names one of them. */
+export async function cascadePhasesOfIssuesSafely(
+  tenantId: string,
+  issueIds: readonly string[]
+): Promise<void> {
+  try {
+    const phases = await prisma.planPhase.findMany({
+      where: {
+        tenantId,
+        status: { notIn: ['done', 'canceled'] },
+        issues: { some: { issueId: { in: [...issueIds] } } },
+      },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    })
+    for (const phase of phases)
+      await cascadePhaseIssuesClosedSafely(tenantId, phase.id)
+  } catch (error) {
+    log.warn(
+      { tenantId, issueIds, err: error },
+      'cascade_phases_of_issues_failed'
+    )
   }
 }
 
