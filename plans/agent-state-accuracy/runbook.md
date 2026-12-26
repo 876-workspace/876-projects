@@ -17,7 +17,7 @@
 | 6 | `feature/agent-state-accuracy-06-clean-exits` | 2, 4, 5 | Codex Sol, high | #682 | Merged |
 | 7 | `feature/agent-state-accuracy-07-reminders` | 4 | Codex Sol, high | #683 | Merged with Phase 8 |
 | 8 | `feature/agent-state-accuracy-08-reminder-calls`, and `fix/projects-provider-reminders` in 876 | 7 | Sonnet, claude4 | #683, 876 #2218 | Merged here, the provider in 876 is open |
-| 9 | `feature/agent-state-accuracy-09-service` | 3, 6 | Sonnet, claude3 | | In progress |
+| 9 | `feature/agent-state-accuracy-09-service` | 3, 6 | Sonnet, claude3 | #684 | Merged |
 
 ## Release
 
