@@ -60,6 +60,8 @@ export const listIssuesQuerySchema = z
     /** `system:<id>` or `saved:<id>`. */
     view: z.string().trim().min(1).optional(),
     sort: z.string().trim().min(1).optional(),
+    /** true: `filter` narrows a saved view instead of replacing its conditions. */
+    keep_view_filter: z.enum(['true', 'false']).optional(),
     github: z.enum(['linked', 'not-linked', 'open', 'closed']).optional(),
     project: z.string().trim().min(1).optional(),
     team: z.string().trim().min(1).optional(),
@@ -110,11 +112,13 @@ export const issueCountsQuerySchema = z.strictObject({
 export const createIssueBodySchema = z.strictObject({
   savedDraft: issueDraftPublishingSchema.optional(),
   templateId: z.string().trim().min(1).optional(),
-  selectionSource: z.strictObject({
-    issueRef: z.string().trim().min(1).max(100),
-    relationship: z.enum(['related', 'child']),
-    draftId: z.uuid(),
-  }).optional(),
+  selectionSource: z
+    .strictObject({
+      issueRef: z.string().trim().min(1).max(100),
+      relationship: z.enum(['related', 'child']),
+      draftId: z.uuid(),
+    })
+    .optional(),
   projectId: z.string().trim().min(1).nullable().optional(),
   teamId: z.string().trim().min(1).optional(),
   title: z.string().trim().min(1).max(300),

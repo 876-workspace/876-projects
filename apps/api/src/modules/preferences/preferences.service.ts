@@ -12,7 +12,7 @@ import {
   type ResolvedPreference,
 } from '@876/projects/preferences'
 import { preferenceDefinitionsWithExtensions } from '../../extensions/preference-definitions.js'
-import { resolveEnabledTenant } from '../delivery/index.js'
+import { retrieveByOrganization } from '../tenants/index.js'
 import { getError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
 import { bumpGuidanceVersion } from '../guidance/index.js'
@@ -50,7 +50,7 @@ async function resolveContext(
 ) {
   const teamIds: string[] = []
   if (context.projectId) {
-    const tenant = await resolveEnabledTenant(organizationId)
+    const tenant = await retrieveByOrganization(organizationId)
     if (tenant.error) return { error: tenant.error }
     const lead = await repository.leadTeamId(tenant.data.id, context.projectId)
     if (lead) teamIds.push(lead)
@@ -178,7 +178,7 @@ export async function set(
     return getError('projects/preference-scope-invalid')
   if (input.scopeType === 'organization' && input.scopeId !== organizationId)
     return getError('projects/preference-scope-invalid')
-  const tenant = await resolveEnabledTenant(organizationId)
+  const tenant = await retrieveByOrganization(organizationId)
   if (tenant.error) return tenant.error
   if (
     (input.scopeType === 'team' &&
@@ -308,7 +308,7 @@ export async function agentPreferences(
     const locks = await loadLocks(organizationId)
     const teamIds: string[] = []
     if (projectId) {
-      const tenant = await resolveEnabledTenant(organizationId)
+      const tenant = await retrieveByOrganization(organizationId)
       if (tenant.error) return []
       const lead = await repository.leadTeamId(tenant.data.id, projectId)
       if (lead) teamIds.push(lead)
@@ -338,7 +338,7 @@ export async function resolveForProject(
       .filter((d): d is PreferenceDefinition => d !== undefined)
     if (selected.length === 0) return []
     const locks = await loadLocks(organizationId)
-    const tenant = await resolveEnabledTenant(organizationId)
+    const tenant = await retrieveByOrganization(organizationId)
     if (tenant.error) return []
     const lead = projectId
       ? await repository.leadTeamId(tenant.data.id, projectId)

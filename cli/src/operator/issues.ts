@@ -1,5 +1,7 @@
 import {
   ISSUE_PRIORITIES,
+  issueListFilters,
+  issueListQuery,
   type CreateIssueInput,
   type ListIssuesQuery,
   type UpdateIssueInput,
@@ -14,6 +16,7 @@ import {
   requireOption,
   requirePositional,
   runOperator,
+  splitList,
   stringOption,
   unwrap,
   type OperatorContext,
@@ -21,7 +24,7 @@ import {
   type ParsedOptions,
 } from './shared.js'
 
-export const ISSUES_USAGE = [
+const usage = [
   '       eight76 issues list [--project <id|key>] [--team <id>] [--status <key>] [--priority <priority>] [--assignee <id>] [--q <text>] [--limit <n>] [--after <id>] [--include-archived] [--json]',
   '       eight76 issues show <ID|key> [--json]',
   '       eight76 issues create --title <title> [--project <id|key>] [--team <id>] [--summary <text>] [--description <text>] [--status <key>] [--priority <priority>] [--assignee <id>] [--type <key>] [--json]',
@@ -41,11 +44,58 @@ const FIELDS = {
   type: { type: 'string' },
 } as const
 
+const filterFlags = Object.entries(issueListFilters.shape).map(
+  ([key, schema]) => ({
+    key,
+    flag: key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase()),
+    description: schema.description,
+  })
+)
+
+function listFilters(parsed: ParsedOptions) {
+  const values: Record<string, unknown> = {}
+  for (const { key, flag } of filterFlags) {
+    const value = stringOption(parsed, flag)
+    if (value === undefined) continue
+    if (key === 'blocked' || key === 'claimed') {
+      if (value !== 'true' && value !== 'false')
+        throw new OperatorUsageError('--' + flag + ' must be true or false')
+      values[key] = value === 'true'
+    } else
+      values[key] =
+        value.includes(',') && key !== 'view' ? splitList([value]) : value
+  }
+  // "me" and saved views are read as the signed-in person.
+  const asViewer =
+    values.view !== undefined ||
+    Object.values(values).some((value) => [value].flat().includes('me'))
+  try {
+    return { query: issueListQuery(issueListFilters.parse(values)), asViewer }
+  } catch (error) {
+    throw new OperatorUsageError(
+      error instanceof Error ? error.message : String(error)
+    )
+  }
+}
+
+export const ISSUES_USAGE = [
+  ...usage,
+  'List filters accept comma-separated values. For durations use --completed-since=-P7D.',
+  ...filterFlags.map(
+    ({ flag, description }) => '       --' + flag + '  ' + description
+  ),
+]
+
 const OPTIONS: Record<string, OptionSpec> = {
   list: {
-    project: { type: 'string' }, team: { type: 'string' }, status: { type: 'string' },
-    priority: { type: 'string' }, assignee: { type: 'string' }, q: { type: 'string' },
-    limit: { type: 'string' }, after: { type: 'string' }, 'include-archived': { type: 'boolean' },
+    ...Object.fromEntries(
+      filterFlags.map(({ flag }) => [flag, { type: 'string' as const }])
+    ),
+    project: { type: 'string' },
+    q: { type: 'string' },
+    limit: { type: 'string' },
+    after: { type: 'string' },
+    'include-archived': { type: 'boolean' },
   },
   show: {},
   create: FIELDS,
@@ -57,8 +107,15 @@ const OPTIONS: Record<string, OptionSpec> = {
 
 function numberOption(name: string, raw: string, min: number, max: number) {
   const value = Number(raw)
-  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value < min || value > max)
-    throw new OperatorUsageError(`--${name} must be an integer between ${min} and ${max}`)
+  if (
+    !/^\d+$/.test(raw) ||
+    !Number.isSafeInteger(value) ||
+    value < min ||
+    value > max
+  )
+    throw new OperatorUsageError(
+      `--${name} must be an integer between ${min} and ${max}`
+    )
   return value
 }
 
@@ -82,7 +139,8 @@ function mutationFields(input: ParsedOptions): Partial<CreateIssueInput> {
   if (description !== undefined) body.description = nullableString(description)
   if (summary !== undefined) body.summary = nullableString(summary)
   if (status !== undefined) body.status = status
-  if (priority !== undefined) body.priority = enumValue('priority', priority, ISSUE_PRIORITIES)
+  if (priority !== undefined)
+    body.priority = enumValue('priority', priority, ISSUE_PRIORITIES)
   if (assignee !== undefined) body.assigneeUserId = nullableString(assignee)
   if (type !== undefined) body.typeKey = type
   return body
@@ -92,7 +150,10 @@ function line(issue: { identifier: string; title: string; status: string }) {
   return `${issue.identifier} ${issue.title} [${issue.status}]`
 }
 
-export async function commandIssues(args: string[], context: OperatorContext): Promise<number> {
+export async function commandIssues(
+  args: string[],
+  context: OperatorContext
+): Promise<number> {
   const [command, ...rest] = args
   if (!command || !Object.hasOwn(OPTIONS, command)) {
     context.out.log(ISSUES_USAGE.join('\n'))
@@ -108,34 +169,45 @@ export async function commandIssues(args: string[], context: OperatorContext): P
       throw new OperatorUsageError('Unexpected positional argument.')
     if (command === 'list') {
       const rawLimit = stringOption(parsed, 'limit')
-      const rawPriority = stringOption(parsed, 'priority')
-      const query: ListIssuesQuery = {
+      const filters = listFilters(parsed)
+      const query: ListIssuesQuery & { actorUserId?: string } = {
+        ...filters.query,
+        ...(filters.asViewer && api.userId ? { actorUserId: api.userId } : {}),
         project: stringOption(parsed, 'project'),
-        teamId: stringOption(parsed, 'team'),
-        status: stringOption(parsed, 'status'),
-        priority: rawPriority === undefined ? undefined : enumValue('priority', rawPriority, ISSUE_PRIORITIES),
-        assignee: stringOption(parsed, 'assignee'),
         q: stringOption(parsed, 'q'),
-        limit: rawLimit === undefined ? undefined : numberOption('limit', rawLimit, 1, 100),
+        limit:
+          rawLimit === undefined
+            ? undefined
+            : numberOption('limit', rawLimit, 1, 100),
         startingAfter: stringOption(parsed, 'after'),
-        ...(flagOption(parsed, 'include-archived') ? { includeArchived: true } : {}),
+        ...(flagOption(parsed, 'include-archived')
+          ? { includeArchived: true }
+          : {}),
       }
       const list = unwrap(out, await issues.list(org, query))
       if (!list) return 1
       const entries = list.data.map(line)
       if (!entries.length) entries.push('No issues found.')
+      if (list.total_count != null)
+        entries.unshift(list.total_count + ' matching Issues.')
       const last = list.data.at(-1)
-      if (list.has_more && last) entries.push(`More results: use --after ${last.id} with the same filters.`)
+      if (list.has_more && last)
+        entries.push(
+          `More results: use --after ${last.id} with the same filters.`
+        )
       emit(out, parsed, list, entries)
       return 0
     }
 
     if (command === 'create') {
-      const issue = unwrap(out, await issues.create(org, {
-        ...mutationFields(parsed),
-        title: requireOption(parsed, 'title').trim(),
-        ...(api.userId ? { creatorUserId: api.userId } : {}),
-      }))
+      const issue = unwrap(
+        out,
+        await issues.create(org, {
+          ...mutationFields(parsed),
+          title: requireOption(parsed, 'title').trim(),
+          ...(api.userId ? { creatorUserId: api.userId } : {}),
+        })
+      )
       if (!issue) return 1
       emit(out, parsed, issue, [line(issue)])
       return 0
@@ -144,35 +216,59 @@ export async function commandIssues(args: string[], context: OperatorContext): P
     const ref = requirePositional(parsed, 0, 'issue ID or key')
     if (command === 'update') {
       const fields = mutationFields(parsed)
-      if (!Object.keys(fields).length) throw new OperatorUsageError('Pass at least one Issue field to update.')
+      if (!Object.keys(fields).length)
+        throw new OperatorUsageError('Pass at least one Issue field to update.')
       const revisionOption = stringOption(parsed, 'expected-revision')
-      const issueNow = revisionOption === undefined ? unwrap(out, await issues.retrieve(org, ref)) : null
+      const issueNow =
+        revisionOption === undefined
+          ? unwrap(out, await issues.retrieve(org, ref))
+          : null
       if (revisionOption === undefined && !issueNow) return 1
       const expectedRevision = issueNow
         ? issueNow.revision
-        : numberOption('expected-revision', revisionOption!, 0, Number.MAX_SAFE_INTEGER)
+        : numberOption(
+            'expected-revision',
+            revisionOption!,
+            0,
+            Number.MAX_SAFE_INTEGER
+          )
       const update: UpdateIssueInput = {
-        ...fields, expectedRevision, ...(api.userId ? { actorUserId: api.userId } : {}),
+        ...fields,
+        expectedRevision,
+        ...(api.userId ? { actorUserId: api.userId } : {}),
       }
-      const issue = unwrap(out, await issues.update(org, issueNow?.id ?? ref, update))
+      const issue = unwrap(
+        out,
+        await issues.update(org, issueNow?.id ?? ref, update)
+      )
       if (!issue) return 1
       emit(out, parsed, issue, [line(issue)])
       return 0
     }
 
     if (command === 'archive' || command === 'restore') {
-      const issue = unwrap(out, await issues[command](org, ref,
-        api.userId ? { actor: { type: 'user', id: api.userId } } : {},
-      ))
+      const issue = unwrap(
+        out,
+        await issues[command](
+          org,
+          ref,
+          api.userId ? { actor: { type: 'user', id: api.userId } } : {}
+        )
+      )
       if (!issue) return 1
-      emit(out, parsed, issue, [`${command === 'archive' ? 'Archived' : 'Restored'} ${line(issue)}`])
+      emit(out, parsed, issue, [
+        `${command === 'archive' ? 'Archived' : 'Restored'} ${line(issue)}`,
+      ])
       return 0
     }
 
     const issue = unwrap(out, await issues.retrieve(org, ref))
     if (!issue) return 1
     if (command === 'show') {
-      emit(out, parsed, issue, [line(issue), ...(issue.description ? [issue.description] : [])])
+      emit(out, parsed, issue, [
+        line(issue),
+        ...(issue.description ? [issue.description] : []),
+      ])
       return 0
     }
 

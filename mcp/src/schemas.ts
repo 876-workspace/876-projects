@@ -1,3 +1,4 @@
+import { issueListFilters } from '@876/projects/contracts'
 import {
   comparisonModeSchema,
   granularitySchema,
@@ -202,21 +203,6 @@ export const requiredTimestampSchema = z
   })
 
 const trimmedString = z.string().trim().min(1)
-
-const stringOrArrayFilter = (description: string) =>
-  z
-    .union([trimmedString, z.array(trimmedString)])
-    .optional()
-    .describe(description)
-
-const enumOrArrayFilter = <T extends z.ZodTypeAny>(
-  schema: T,
-  description: string
-) =>
-  z
-    .union([schema, z.array(schema)])
-    .optional()
-    .describe(description)
 
 const boundedLimit = (max: number, defaultValue: number, item = 'items') =>
   z
@@ -492,30 +478,10 @@ export const issuesListSchema = z
     project: trimmedString
       .optional()
       .describe('Filter by project ID or key (e.g. CONSOLE).'),
-    goal: trimmedString.optional().describe('Filter by Goal database ID.'),
-    status: enumOrArrayFilter(
-      workflowStateKeySchema,
-      'Filter by configured workflow-state key or array. Call projects_read resource workflow_state action list first.'
-    ),
-    priority: enumOrArrayFilter(
-      issuePrioritySchema,
-      'Priority filter (single or array).'
-    ),
-    workKind: enumOrArrayFilter(
-      workKindSchema,
-      'Work kind filter (single or array).'
-    ),
-    assignee: trimmedString.optional().describe('Assignee user ID filter.'),
-    label: stringOrArrayFilter('Label name or ID filter (single or array).'),
-    parent: trimmedString
-      .optional()
-      .describe('Parent issue ID or identifier filter.'),
+    ...issueListFilters.shape,
     q: trimmedString
       .optional()
       .describe('Search title, identifier, or description.'),
-    updatedSince: timestampSchema.describe(
-      'Updated since (Unix seconds or ISO-8601).'
-    ),
     order: issueOrderSchema
       .optional()
       .describe('Sort order (default: updated).'),

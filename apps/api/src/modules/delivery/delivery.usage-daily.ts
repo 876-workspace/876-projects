@@ -173,28 +173,47 @@ export function changedDays(
   ])
 }
 
-/** Replaces the days that changed. The caller holds the lock of the execution. */
+/**
+ * Replaces the days that changed, of every execution in `rows`. The caller
+ * holds their locks.
+ */
 export async function replaceDailyRows(
   tx: Tx,
   input: {
     tenantId: string
-    executionId: string
-    rows: UsageDailyRow[]
+    rows: ReadonlyMap<string, UsageDailyRow[]>
     updatedAt: bigint
   }
 ): Promise<void> {
-  const { tenantId, executionId, rows, updatedAt } = input
+  const { tenantId, rows, updatedAt } = input
   const stored = await tx.usageDailyTotal.findMany({
-    where: { tenantId, executionId },
+    where: { tenantId, executionId: { in: [...rows.keys()] } },
   })
-  const days = changedDays(stored, rows)
-  if (days.size === 0) return
+  const storedOf = new Map<string, UsageDailyRow[]>()
+  for (const row of stored) {
+    const list = storedOf.get(row.executionId)
+    if (list) list.push(row)
+    else storedOf.set(row.executionId, [row])
+  }
+  const changed = [...rows].flatMap(([executionId, next]) => {
+    const days = changedDays(storedOf.get(executionId) ?? [], next)
+    return days.size === 0 ? [] : [{ executionId, days, next }]
+  })
+  if (changed.length === 0) return
   await tx.usageDailyTotal.deleteMany({
-    where: { tenantId, executionId, day: { in: [...days] } },
+    where: {
+      tenantId,
+      OR: changed.map(({ executionId, days }) => ({
+        executionId,
+        day: { in: [...days] },
+      })),
+    },
   })
   await tx.usageDailyTotal.createMany({
-    data: rows
-      .filter((row) => days.has(row.day))
-      .map((row) => ({ ...row, updatedAt })),
+    data: changed.flatMap(({ days, next }) =>
+      next
+        .filter((row) => days.has(row.day))
+        .map((row) => ({ ...row, updatedAt }))
+    ),
   })
 }

@@ -3,6 +3,7 @@ import { Router } from 'express'
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireModules } from '../../http/module-access.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
+import { requireProjectAccess } from '../software/project-access.js'
 import { resolveTeamContext } from '../teams/index.js'
 import * as issueTemplates from './issue-templates.controller.js'
 import * as schedules from './issue-template-schedule.controller.js'
@@ -75,18 +76,74 @@ export function createTemplatesRouter(): Router {
     permission: 'issues.create',
   })
   router.get('/issue-templates', view, resolveTeamContext, issueTemplates.list)
-  router.post('/issue-templates', edit, resolveTeamContext, issueTemplates.create)
-  router.get('/issue-templates/:templateId', view, resolveTeamContext, issueTemplates.retrieve)
-  router.patch('/issue-templates/:templateId', edit, resolveTeamContext, issueTemplates.update)
-  router.delete('/issue-templates/:templateId', edit, resolveTeamContext, issueTemplates.remove)
-  router.get('/issue-templates/:templateId/versions', view, resolveTeamContext, issueTemplates.listVersions)
-  router.post('/issue-templates/:templateId/issues', create, issueTemplates.createIssue)
-  const schedulePath = '/projects/:projectId/issue-templates/:templateId/schedules'
-  router.get(schedulePath, view, requireModules('issues'), schedules.list)
-  router.post(schedulePath, create, requireModules('projects'), schedules.create)
-  router.post(`${schedulePath}/:scheduleId/pause`, create, requireModules('projects'), schedules.pause)
-  router.get('/teams/:teamId/issue-template-defaults', view, resolveTeamContext, issueTemplates.getDefaults)
-  router.put('/teams/:teamId/issue-template-defaults', edit, resolveTeamContext, issueTemplates.putDefaults)
+  router.post(
+    '/issue-templates',
+    edit,
+    resolveTeamContext,
+    issueTemplates.create
+  )
+  router.get(
+    '/issue-templates/:templateId',
+    view,
+    resolveTeamContext,
+    issueTemplates.retrieve
+  )
+  router.patch(
+    '/issue-templates/:templateId',
+    edit,
+    resolveTeamContext,
+    issueTemplates.update
+  )
+  router.delete(
+    '/issue-templates/:templateId',
+    edit,
+    resolveTeamContext,
+    issueTemplates.remove
+  )
+  router.get(
+    '/issue-templates/:templateId/versions',
+    view,
+    resolveTeamContext,
+    issueTemplates.listVersions
+  )
+  router.post(
+    '/issue-templates/:templateId/issues',
+    create,
+    issueTemplates.createIssue
+  )
+  const schedulePath =
+    '/projects/:projectId/issue-templates/:templateId/schedules'
+  router.get(
+    schedulePath,
+    view,
+    requireModules('issues'),
+    requireProjectAccess('read'),
+    schedules.list
+  )
+  router.post(
+    schedulePath,
+    create,
+    requireModules('projects'),
+    schedules.create
+  )
+  router.post(
+    `${schedulePath}/:scheduleId/pause`,
+    create,
+    requireModules('projects'),
+    schedules.pause
+  )
+  router.get(
+    '/teams/:teamId/issue-template-defaults',
+    view,
+    resolveTeamContext,
+    issueTemplates.getDefaults
+  )
+  router.put(
+    '/teams/:teamId/issue-template-defaults',
+    edit,
+    resolveTeamContext,
+    issueTemplates.putDefaults
+  )
 
   return router
 }

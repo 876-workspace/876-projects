@@ -21,6 +21,21 @@ export async function readLock(file: string): Promise<LockRecord | null> {
   }
 }
 
+export async function ownsDaemonLock(file: string, owner: LockRecord) {
+  const current = await readLock(file)
+  return current?.pid === owner.pid && current.startTime === owner.startTime
+}
+
+/** A service manager may have already started a successor during shutdown. */
+export async function releaseDaemon(
+  paths: { lock: string; socket: string },
+  owner: LockRecord
+) {
+  if (!(await ownsDaemonLock(paths.lock, owner))) return
+  await rm(paths.socket, { force: true })
+  await rm(paths.lock, { force: true })
+}
+
 /** Claims a local process lock. False when a live process holds it. */
 export async function acquireLock(file: string): Promise<boolean> {
   const record: LockRecord = {

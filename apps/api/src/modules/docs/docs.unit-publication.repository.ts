@@ -238,16 +238,24 @@ export async function publishBatch(
         },
       })
       if (replay) {
-        if (replay.requestFingerprint !== fingerprint)
-          throw new PublicationEvidenceError(
-            'Batch ID reused with different semantic content.'
-          )
         const result = docsWriteUnitsResultSchema.safeParse(replay.result)
         if (!result.success)
           throw new PublicationEvidenceError(
             'This batch was already processed, but its stored result cannot be replayed. Inspect the documentation pages before using a new batch ID.'
           )
-        return { ...result.data, replayed: true }
+        // Old all-refused batches have no revisions to protect.
+        if (
+          result.data.published.length === 0 &&
+          result.data.errors.length > 0
+        ) {
+          await tx.docsPublicationBatch.delete({ where: { id: replay.id } })
+        } else {
+          if (replay.requestFingerprint !== fingerprint)
+            throw new PublicationEvidenceError(
+              'Batch ID reused with different semantic content.'
+            )
+          return { ...result.data, replayed: true }
+        }
       }
       input = await unitHooks.prepare(tx)
       const examined = input.source
@@ -327,6 +335,8 @@ export async function publishBatch(
           )
       }
       const result = await unitHooks.finalize(tx, drafts)
+      // Refusals must commit for escalation, but only a write reserves the ID.
+      if (drafts.length === 0) return result
       await tx.docsPublicationBatch.create({
         data: {
           id: generateId('docsPublicationBatch'),

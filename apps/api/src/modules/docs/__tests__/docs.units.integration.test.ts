@@ -420,6 +420,29 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         ).toBe(0)
       }
     )
+    // Regression: PROJ-1137, a rejected batch reserved its ID.
+    it('allows a corrected retry when every unit failed validation', async () => {
+      const batchId = 'retry-validation'
+      const failed = await writeUnits(organizationId, projectId, {
+        batchId,
+        units: [
+          {
+            ...unit,
+            sections: [
+              { heading: 'Request', markdown: '- [ ] Implement this later' },
+            ],
+          },
+        ],
+      })
+      expect(failed.data?.errors).toHaveLength(1)
+      expect(failed.data?.published).toHaveLength(0)
+      const retry = await writeUnits(organizationId, projectId, {
+        batchId,
+        units: [unit],
+      })
+      expect(retry.error).toBeNull()
+      expect(retry.data?.published).toHaveLength(1)
+    })
     it('preserves inferred section provenance and rejects changed payloads with a reused batch id', async () => {
       const body: DocsWriteUnitsInput = {
         batchId: 'inferred',

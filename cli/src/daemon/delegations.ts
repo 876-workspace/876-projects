@@ -1,6 +1,5 @@
 import { createRetryAfterFetch } from './retry-after.js'
 import { retryRejectedServiceToken } from '../integration/service-token-store.js'
-import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 
 import {
@@ -70,7 +69,6 @@ import { findBinary } from '../harnesses/shared.js'
 import {
   createLaunchProjectsClient,
   type LaunchProjectsClient,
-  prepareObserverRegistration,
 } from '../projects.js'
 import { resolveDaemonCredentials } from './api.js'
 import { machineConfig, readMachineId } from './machine.js'
@@ -80,7 +78,6 @@ import { buildChildEnv } from './child-env.js'
 import { nonInteractiveGitEnv } from './git-env.js'
 import type { ExitClassification } from './classify.js'
 import { startDelegationRefresh } from './credential-refresh.js'
-import { parseNativeRef } from '@876/projects/agent-lineage'
 import type { Engine, LaunchTapRuntime } from './engine.js'
 import { createLaunchTapRegistration } from './launch-tap.js'
 import type { ObserverTokens } from './taps/observer-tokens.js'
@@ -121,7 +118,11 @@ import {
   type UsageStepDeps,
 } from './usage-preflight.js'
 import { accessWarnings, resolveLaunchAccess } from './launch/access.js'
-import { claudeTelemetry } from './launch/claude-telemetry.js'
+import {
+  launchNativeRef,
+  launchSessionId,
+  launchTelemetry,
+} from './launch/native-session.js'
 import { issueLaunchToken } from './launch/token.js'
 import { delegationReader } from './independent.js'
 import { rightsLine } from './launch-confirmation.js'
@@ -942,10 +943,7 @@ export async function startDelegation(
   )
   const launchProfile: HarnessLaunchProfile =
     HARNESS_LAUNCH_PROFILES[route.harness]
-  const nativeSessionId =
-    launchProfile.tap.mode === 'stream' && launchProfile.tap.sessionIdFlag
-      ? randomUUID()
-      : undefined
+  const nativeSessionId = launchSessionId(route.harness)
   const command = buildDelegatedHarnessCommand(spec, prompt, {
     nativeSessionId,
     args: route.args,
@@ -1056,30 +1054,22 @@ export async function startDelegation(
         forgetObserver: () => tapRegistration.forgetObserver(),
       }
     : undefined
-  if (route.harness === 'claude' && launchTap && nativeSessionId) {
-    const prepared = prepareObserverRegistration({
-      executionId,
-      adapterInstanceId: executionId,
-      externalSessionId: nativeSessionId,
-      harnessKey: launchTap.harness,
-      harnessVersion: launchTap.harnessVersion,
-      ...(projectId ? { projectId } : {}),
-    })
-    const telemetry = await claudeTelemetry({
-      env: childEnv.env,
-      launch,
-      trackingEnabled: async () =>
-        projectId !== null && (await engine.usageTrackingEnabled(projectId)),
-      registerObserver: async () =>
-        prepared.error !== null
-          ? { refused: prepared.error }
-          : tapRegistration!.registerObserver(prepared.data),
-      log: (message) => options.log?.(`${executionId}: ${message}`),
-    })
-    if (telemetry) {
-      Object.assign(childEnv.env, telemetry.env)
-      activeEntry.telemetryCredentialId = telemetry.credentialId
-    }
+  const telemetry = await launchTelemetry({
+    executionId,
+    harness: route.harness,
+    harnessVersion: preflight.harnessVersion ?? null,
+    nativeSessionId,
+    projectId,
+    env: childEnv.env,
+    launch,
+    trackingEnabled: (id) => engine.usageTrackingEnabled(id),
+    registerObserver: async (registration) =>
+      (await tapRegistration?.registerObserver(registration)) ?? null,
+    log: (message) => options.log?.(`${executionId}: ${message}`),
+  })
+  if (telemetry) {
+    Object.assign(childEnv.env, telemetry.env)
+    activeEntry.telemetryCredentialId = telemetry.credentialId
   }
   const resolvedAccount = await resolveRouteAccount(
     hostEnvironment(options),
@@ -1089,18 +1079,13 @@ export async function startDelegation(
   const resolvedReportPath = options.reportPath
     ? resolve(cwd, options.reportPath)
     : null
-  const nativeHarness =
-    route.harness === 'claude' ? 'claude-code' : route.harness
-  const nativeRef = nativeSessionId
-    ? `${nativeHarness}:${nativeSessionId}`
-    : null
   const rexMetadata: RexLaunchMetadata = {
     cwd,
     reportPath: resolvedReportPath,
     harness: route.harness,
     accountRef: resolvedAccount.accountRef,
     usageAccount: resolvedAccount.label,
-    nativeRef: nativeRef && parseNativeRef(nativeRef) ? nativeRef : null,
+    nativeRef: launchNativeRef(route.harness, nativeSessionId),
     ...(launchTap ? { tap: launchTap } : {}),
     ...(tapRuntime ? { tapRuntime } : {}),
   }

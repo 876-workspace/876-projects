@@ -6,6 +6,26 @@ import {
 
 const OCCUPIED = new Set(['starting', 'connected', 'running', 'active'])
 
+/** A shared account can be signed out on only one of its machines. */
+export function signedOutInstall(
+  fleet: FleetStatus | null,
+  account: string,
+  machineId: string
+): FleetAccount | undefined {
+  const matches = fleet?.accounts.filter(
+    (item) =>
+      item.machines.includes(machineId) &&
+      (item.label === account ||
+        item.accountRef === account ||
+        item.duplicateLabels?.includes(account))
+  )
+  if (matches?.length !== 1) return
+  const install = matches[0]!
+  if (install.machines.length > 1 && install.collector?.machineId !== machineId)
+    return
+  if (install.readiness?.state === 'signed-out') return install
+}
+
 /** An advisory only: the daemon decides admission using its live process state. */
 export function busyAccountWarning(
   fleet: FleetStatus | null,

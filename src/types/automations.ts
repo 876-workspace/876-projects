@@ -1,4 +1,7 @@
-import { automationDateOffsetSchema, type AutomationDateOffset } from '@876/projects/contracts'
+import {
+  automationDateOffsetSchema,
+  type AutomationDateOffset,
+} from '@876/projects/contracts'
 import { z } from 'zod'
 import type { LayoutCondition } from '@876/projects/layout-rules'
 
@@ -57,13 +60,20 @@ export const automationActionInputSchema = z.discriminatedUnion('type', [
     remindAt: z.number().int().optional(),
     offsetMinutesBeforeDue: z.number().int().optional(),
   }),
-  z.strictObject({
-    type: z.literal('create-event'),
-    title: z.string().trim().min(1).max(300),
-    description: z.string().trim().max(5000).nullable().optional(),
-    startsAt: z.number().int(),
-    endsAt: z.number().int().nullable().optional(),
-  }),
+  z
+    .strictObject({
+      type: z.literal('create-event'),
+      title: z.string().trim().min(1).max(200),
+      description: z.string().trim().max(10000).nullable().optional(),
+      startsAt: z.number().int().nonnegative().optional(),
+      daysFromNow: z.number().int().nonnegative().max(100000).optional(),
+      endsAt: z.number().int().nonnegative().nullable().optional(),
+    })
+    .refine(
+      (action) =>
+        (action.startsAt === undefined) !== (action.daysFromNow === undefined),
+      { message: 'Specify exactly one of startsAt or daysFromNow' }
+    ),
   z.strictObject({
     type: z.literal('notify'),
     userId: z.string().trim().min(1),
@@ -112,7 +122,10 @@ export const updateAutomationRuleInputSchema = z
 
 export const testAutomationRuleInputSchema = z.strictObject({
   subjectId: z.string().trim().min(1),
-  changedProperties: z.array(z.string().trim().min(1).max(123)).max(100).optional(),
+  changedProperties: z
+    .array(z.string().trim().min(1).max(123))
+    .max(100)
+    .optional(),
   projectId: z.string().trim().min(1).optional(),
 })
 
@@ -134,7 +147,9 @@ export const putBlueprintInputSchema = z.strictObject({
   transitions: z.array(blueprintTransitionInputSchema).max(200),
 })
 
-export type AutomationTriggerInput = z.infer<typeof automationTriggerInputSchema>
+export type AutomationTriggerInput = z.infer<
+  typeof automationTriggerInputSchema
+>
 
 export type AutomationConditionOp =
   'equals' | 'not-equals' | 'in' | 'is-empty' | 'is-not-empty'

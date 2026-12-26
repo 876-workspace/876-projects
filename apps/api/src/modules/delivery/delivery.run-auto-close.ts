@@ -1,7 +1,7 @@
 /**
  * D01: a Run closes by itself once nothing is left to do on it. Its own Issue
  * and every Issue its steps and Briefs name are closed, no session of it is
- * running and no Brief is open.
+ * running. A merged PR can account for unfinished Briefs.
  */
 import type {
   CloseFinishedRunOutcome,
@@ -34,6 +34,7 @@ export type RunClosureFacts = {
   /** Keys of the Issues that steps and Briefs name and that are still open. */
   openNamedIssues: string[]
   runningSessionIds: string[]
+  mergedPrUrl?: string
   openBriefIds: string[]
   executionCount: number
 }
@@ -60,13 +61,18 @@ export function decideRunClosure(facts: RunClosureFacts): RunClosureDecision {
       reason: 'session-running',
       ids: facts.runningSessionIds,
     }
-  if (facts.openBriefIds.length)
+  if (facts.openBriefIds.length && !facts.mergedPrUrl)
     return { action: 'open', reason: 'brief-open', ids: facts.openBriefIds }
   if (ownIssue.canceled)
     return { action: 'canceled', summary: SUMMARIES.issueCanceled }
   if (!facts.executionCount)
     return { action: 'canceled', summary: SUMMARIES.neverRan }
-  return { action: 'completed', summary: SUMMARIES.completed }
+  return {
+    action: 'completed',
+    summary: facts.mergedPrUrl
+      ? `All Issues closed and no sessions running after merge of ${facts.mergedPrUrl}.`
+      : SUMMARIES.completed,
+  }
 }
 
 /**
@@ -95,7 +101,11 @@ export async function closeRunIfFinished(
     { ...state, run: { ...state.run, status: 'verifying' } },
     decision.action
     // Server completion records open tasks as unfinished work.
-  ).filter((blocker) => blocker.kind !== 'tasks')
+  ).filter(
+    (blocker) =>
+      blocker.kind !== 'tasks' &&
+      !(facts.mergedPrUrl && blocker.kind === 'briefs')
+  )
   if (blockers.length)
     return {
       ...base,
@@ -125,7 +135,11 @@ export async function closeRunIfFinished(
   const completed = await completeRun(
     tenant.organizationId,
     runId,
-    { result: decision.action, completionSummary: decision.summary },
+    {
+      result: decision.action,
+      completionSummary: decision.summary,
+      ...(facts.mergedPrUrl ? { openBriefsReason: decision.summary } : {}),
+    },
     null,
     false,
     undefined,

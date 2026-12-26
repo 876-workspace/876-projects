@@ -14,7 +14,10 @@ import {
   effectivePlanStatus,
   planCompletionHops,
 } from '../plans/plan-status.js'
-import { recordEntityEvent, SYSTEM_ACTOR } from '../projects/project-activity.js'
+import {
+  recordEntityEvent,
+  SYSTEM_ACTOR,
+} from '../projects/project-activity.js'
 import {
   canTransitionRun,
   isTerminalExecutionStatus,
@@ -145,9 +148,7 @@ export function extractDecisionDefault(decision: {
 export function formatDecisionDisplayId(
   number: number | null | undefined
 ): string | null {
-  return typeof number === 'number'
-    ? formatProjectDecisionNumber(number)
-    : null
+  return typeof number === 'number' ? formatProjectDecisionNumber(number) : null
 }
 
 /**
@@ -436,7 +437,8 @@ export async function cascadeExecutionReportFinal(
     const timestamp = now()
 
     if (reportResult === 'completed') {
-      const needsUpdate = brief.status !== 'completed' || brief.closedAt === null
+      const needsUpdate =
+        brief.status !== 'completed' || brief.closedAt === null
       if (needsUpdate) {
         await client.brief.update({
           where: { id: brief.id },
@@ -710,8 +712,9 @@ export async function findOpenDecisionBlockersForBrief(
   }
   return blockers.sort(
     (a, b) =>
-      (a.displayId ?? a.decisionId).localeCompare(b.displayId ?? b.decisionId) ||
-      a.decisionId.localeCompare(b.decisionId)
+      (a.displayId ?? a.decisionId).localeCompare(
+        b.displayId ?? b.decisionId
+      ) || a.decisionId.localeCompare(b.decisionId)
   )
 }
 
@@ -773,8 +776,9 @@ export async function findUnscopedOpenDecisions(
   }
   return unscoped.sort(
     (a, b) =>
-      (a.displayId ?? a.decisionId).localeCompare(b.displayId ?? b.decisionId) ||
-      a.decisionId.localeCompare(b.decisionId)
+      (a.displayId ?? a.decisionId).localeCompare(
+        b.displayId ?? b.decisionId
+      ) || a.decisionId.localeCompare(b.decisionId)
   )
 }
 
@@ -1304,7 +1308,10 @@ export async function cascadeImplementationStart(
           scope: (decision.planId ? 'plan' : 'run') as 'plan' | 'run',
           planId: decision.planId,
         }))
-      if (runWideOpenDecisions.length > 0 && orchestratorRecipients.length > 0) {
+      if (
+        runWideOpenDecisions.length > 0 &&
+        orchestratorRecipients.length > 0
+      ) {
         await emitRunOpenDecisionNotices(tx, {
           tenantId,
           runId: run.id,
@@ -1539,7 +1546,7 @@ export async function cascadeGoalStatus(
   return runInTransaction(tx, async (client) => {
     const goal = await client.goal.findFirst({
       where: { tenantId, id: goalId, deletedAt: null },
-      select: { id: true, projectId: true, status: true },
+      select: { id: true, projectId: true, status: true, completedAt: true },
     })
     if (!goal || goal.status === 'canceled') {
       return {
@@ -1560,7 +1567,26 @@ export async function cascadeGoalStatus(
     const nextStatus = deriveNextGoalStatus(goal.status, categories, {
       allowReopen: options.allowReopen,
     })
-    if (!nextStatus || nextStatus === goal.status) {
+    // Only the cascade writes its completion event at the exact completion time.
+    const systemCompletion =
+      nextStatus === 'open' && goal.completedAt !== null
+        ? await client.goalEvent.findFirst({
+            where: {
+              tenantId,
+              goalId,
+              type: 'status-changed',
+              toValue: 'completed',
+              actorUserId: null,
+              createdAt: goal.completedAt,
+            },
+            select: { id: true },
+          })
+        : null
+    if (
+      !nextStatus ||
+      nextStatus === goal.status ||
+      (nextStatus === 'open' && !systemCompletion)
+    ) {
       return {
         updated: false,
         previousStatus: goal.status,
@@ -1809,10 +1835,7 @@ export async function cascadeBriefTerminalSafely(
   try {
     return await cascadeBriefTerminal(tenantId, briefId)
   } catch (error) {
-    log.warn(
-      { tenantId, briefId, err: error },
-      'cascade_brief_terminal_failed'
-    )
+    log.warn({ tenantId, briefId, err: error }, 'cascade_brief_terminal_failed')
     return null
   }
 }
