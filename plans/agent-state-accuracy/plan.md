@@ -22,6 +22,7 @@ The live view, the fleet board, the command line and MCP read the same records, 
 | 3 | Current activity and observed processes | PROJ-1083, PROJ-1439 | none | briefs/03-current-activity-and-observed-processes.md |
 | 4 | Own milestones and shorter My Work reads | PROJ-1441, PROJ-1443 | none | briefs/04-own-milestones-and-my-work-reads.md |
 | 5 | Native to-do lists of every agent | PROJ-1444 | none | briefs/05-native-to-do-lists.md |
+| 6 | Clean exits at session end and in the daemon | PROJ-1416 | 2, 4, 5 | briefs/06-clean-exits-at-session-end-and-in-the-daemon.md |
 
 Phases 1 to 4 change different files and run at the same time. Phase 5 touches one file of Phase 3, `hook-run.ts`; the orchestrator merges Phase 3 first.
 

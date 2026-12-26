@@ -10,13 +10,14 @@
 | Phase | Branch | Needs | Worker | Pull request | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `feature/agent-state-accuracy-01-phases` | | Sonnet, claude5 | #677 | Merged |
-| 2 | `feature/agent-state-accuracy-02-outcomes` | | Sonnet, claude4 | | In progress |
+| 2 | `feature/agent-state-accuracy-02-outcomes` | | Sonnet, claude4 | #680 | Merged, two points in Phase 6 |
 | 3 | `feature/agent-state-accuracy-03-activity` | | Sonnet, claude5 | | In progress |
 | 4 | `feature/agent-state-accuracy-04-reads` | | Sonnet, claude4 | #678 | Merged |
 | 5 | `feature/agent-state-accuracy-05-to-do-lists` | | Codex Sol, high | #679 | Merged |
+| 6 | `feature/agent-state-accuracy-06-clean-exits` | 2, 4, 5 | Codex Sol, high | | In progress |
 
 ## Release
 
-1. Merge the five phases, run the typechecks of `apps/api`, `cli`, `sdk` and `mcp`, and the changed tests.
+1. Merge the six phases, run the typechecks of `apps/api`, `cli`, `sdk` and `mcp`, and the changed tests.
 2. Deploy the API first, then merge to `main`. The machines rebuild their tools from `main`, and the new tools need the field `todo_state` in the answers. Then restart both daemons and run `eight76 setup --yes --harness claude-code` on both machines.
 3. Check what Verification in the plan lists, then close the Issues.
