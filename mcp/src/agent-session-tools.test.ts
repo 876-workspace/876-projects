@@ -1248,6 +1248,7 @@ describe('bundled role defaults', () => {
       failed: 0,
       total: 1,
     },
+    todo_state: 'none' as const,
     todo_counts: { done: 0, total: 0 },
     current_todo: null,
     activity: null,
