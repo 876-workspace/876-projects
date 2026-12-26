@@ -167,7 +167,7 @@ export type RecordBinding = {
   harness: string | null
   model: string | null
   reasoningEffort: string | null
-  runtimeStatus: string | null
+  runtimeStatus: string
   heartbeatAt: bigint | null
   runtimeUpdatedAt: bigint | null
   machineId: string | null
