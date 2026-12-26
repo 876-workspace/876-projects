@@ -2,11 +2,11 @@
 
 ## Objective
 
-Usage code reads Plans through the plans module, the documentation test describes the refusal of one page, and the written rules agree with the pull request check.
+Usage code reads Plans through the plans module, the documentation tests describe the current rules, and the written rules agree with the pull request check.
 
 ## Scope
 
-Work in `/root/wt/ai-usage-accounting`, on the branch that is checked out there. Its earlier corrections are committed.
+Work in `/root/wt/ai-usage-fix` on powerhouse, on the branch that is checked out there. Its earlier corrections are committed, and its packages are installed.
 
 - `apps/api/src/modules/plans/plans.reads.ts`
 - `apps/api/src/modules/delivery/delivery.usage-filters.ts`
@@ -38,7 +38,16 @@ A test that mocks the changed reads may change too.
 
 An empty list must return nothing. It must never mean every project: this filter is what hides the name of a plan in a private project. Leave the `planPhase` queries alone, because the rule covers only Plan, PlanRevision and PlanAssociation.
 
-### Documentation test
+### Approval test
+
+"keeps readers and search on published content until approval, replacing pending revisions" still fails on a real database, at the check that every page of the batch `pending` has the status `awaiting-approval`. Phase 13 corrected its sample page, but could not run it.
+
+The test turns approval on with `vi.mocked(preferences.resolveForProject)` and the key `docs.approval`. Commit `a68178353`, "Resolve documentation settings from one policy", changed how the setting is read. Find what `writeUnits` reads now, starting at `docs.units.repository.ts`.
+
+- When the test no longer sets what the code reads, correct the setup of the test. Keep every assertion.
+- When a project with approval turned on really publishes without approval, stop on this test and say so in the report. That is a defect of the product.
+
+### Refusal test
 
 "rolls the entire batch back when one unit fails content validation" expects a rule that the product no longer has. `docs.units.repository.ts` refuses a page with errors and stores the valid pages of the same batch, on purpose. The code is right.
 
@@ -55,8 +64,9 @@ Change only these sentences.
 
 ## Constraints
 
-- Do not commit, push, or start or change a database.
-- This machine has little memory. Do not run `eight76 check`, a full typecheck or a full test suite. The orchestrator runs those on the other machine.
+- Do not commit or push.
+- Use only the database `docs_test` on `127.0.0.1:55438`. It is a throwaway. Port 5432 holds live data: never connect to it.
+- Other tests run on this machine. Do not run `eight76 check` or a full test suite.
 - No new test for the plan reads: the boundary test and the database tests of usage cover them.
 
 ## Out of scope
@@ -69,6 +79,8 @@ Run these in `apps/api`:
 
 - `pnpm exec vitest run src/modules/__tests__/module-boundaries.test.ts`
 - `pnpm exec vitest run src/modules/delivery/delivery.usage src/modules/plans`
+- `PROJECTS_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55438/docs_test pnpm exec vitest run --config vitest.docs-db.config.ts`, with no failure
+- `NODE_OPTIONS=--max-old-space-size=6144 pnpm typecheck`
 - `pnpm exec eslint` on the changed TypeScript files
 - `git diff --check`
 
