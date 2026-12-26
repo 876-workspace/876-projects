@@ -121,7 +121,7 @@ it('stores and retires a logo through the same file and resource-link provider',
   })
 
   const fileId = await uploadProjectLogo(owner, bytes, contentType, 'logo.svg')
-  expect(fileId).toBeTruthy()
+  if (typeof fileId !== 'string') throw new Error(fileId.message)
   expect(row?.data).toMatchObject({
     purpose: 'projects_project_logo',
     category: 'attachment',
@@ -135,12 +135,12 @@ it('stores and retires a logo through the same file and resource-link provider',
       relation: 'logo',
     })
   )
-  expect(await readProjectLogoBytes(owner, fileId!)).toEqual({
+  expect(await readProjectLogoBytes(owner, fileId)).toEqual({
     bytes,
     contentType,
   })
-  await retireProjectLogo(owner, fileId!)
-  expect(await readProjectLogoBytes(owner, fileId!)).toBeNull()
+  await retireProjectLogo(owner, fileId)
+  expect(await readProjectLogoBytes(owner, fileId)).toBeNull()
 })
 
 it('opens, writes, verifies, reads and soft-deletes a disk file', async () => {
