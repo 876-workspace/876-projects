@@ -120,10 +120,10 @@ export interface LiveOrchestrator extends LiveSession {
   issues: (string | LiveIssue)[]
   issue_keys: string[]
   /** Only when expanded. */
-  agents?: LiveList<LiveAgentRecord>
+  agents?: LiveList<LiveAgent>
 }
 /** A session under an orchestrator, at any depth. */
-export interface LiveAgentRecord extends LiveSession {
+export interface LiveAgent extends LiveSession {
   object: 'live.agent'
   /** The direct parent, also when the viewer cannot read it. */
   parent: string

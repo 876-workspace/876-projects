@@ -14,7 +14,7 @@ import type {
   ListLiveChangesQuery,
   ListLiveOrchestratorsQuery,
   ListLiveTodosQuery,
-  LiveAgentRecord,
+  LiveAgent,
   LiveBrief,
   LiveCursorList,
   LiveDeleted,
@@ -144,7 +144,7 @@ const sessionShape = {
   todos: listSchema(todoSchema).optional(),
 }
 
-const agentSchema: z.ZodType<LiveAgentRecord> = z.looseObject({
+const agentSchema: z.ZodType<LiveAgent> = z.looseObject({
   ...sessionShape,
   object: z.literal('live.agent'),
   parent: z.string(),
@@ -178,7 +178,7 @@ const deletedSchema: z.ZodType<LiveDeleted> = z.looseObject({
   deleted: z.literal(true),
 })
 
-type LiveChange = LiveOrchestrator | LiveAgentRecord | LiveDeleted
+type LiveChange = LiveOrchestrator | LiveAgent | LiveDeleted
 
 /** `deleted: true` decides first, then `object`. An unknown kind is kept as is. */
 const changeSchema = z
