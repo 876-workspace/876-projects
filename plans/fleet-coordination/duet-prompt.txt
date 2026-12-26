@@ -1,0 +1,57 @@
+Build Phases 1 to 11 of the plan "Shared machine coordination for agents" in the repository 876-workspace/876-projects. Everything you need is on the branch feature/fleet-coordination, in the folder plans/fleet-coordination.
+
+HOW TO WORK
+- Do all of this work yourself in this Claude Duet session. Never start, delegate to or hand off to Claude Code or any other agent.
+- Work from Git only. You have no access to 876 Projects or to the machines: ignore every instruction in AGENTS.md about sessions, projects_context, eight76, plan imports and fleet checks. The orchestrator updates the records. Do not use a browser to reach 876 Projects.
+- Work straight through all eleven phases. Do not stop to post progress or to ask whether to continue. Give one report at the end.
+- If something is unclear, read the code, choose the most reasonable option, and write it under Deviations in the phase's report. If a phase is really blocked, write down why, and go on with the next phase that does not depend on it.
+- Never merge a pull request, never push to main, and never deploy.
+
+READ FIRST
+1. AGENTS.md, for the code rules
+2. plans/fleet-coordination/plan.md
+3. every file in plans/fleet-coordination/decisions
+4. plans/fleet-coordination/research/01-memory-kills-and-existing-parts.md
+5. plans/fleet-coordination/runbook.md, for the branch names
+Read each Brief in full when you start its phase. A Brief wins over your own idea of the design. The code on the branch wins over a Brief when a fact in the Brief is wrong: correct for it and note it in the report. For a feature of a coding tool or of systemd, its official documentation wins over your memory; look it up.
+
+THE THREE RULES OF THIS PLAN
+1. Nothing in it may stop work. No command is refused, no command waits longer than the limit, and every failure of the coordination itself lets the command run.
+2. With the setting off, agents notice nothing: no wait, no text, no extra network call.
+3. Never move or end a process without proof of what it is. When in doubt, leave it alone and list it.
+
+ORDER
+Do the phases in this order: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11. Phase 12 is not yours.
+
+FOR EACH PHASE
+1. Create the branch named in runbook.md from origin/feature/fleet-coordination. If the phase before it is not merged yet, start from that phase's branch.
+2. Merge origin/feature/fleet-coordination and origin/main into it, now and again before the pull request. Other people change the hooks and the launch code at the same time. Keep their fixes, and never bring back a test that main deleted.
+3. Build everything in the Brief. No parts left for later, no stubs, no compatibility code, no version fields. Remove what the Brief replaces.
+4. Write only tests that catch a realistic mistake. Run the test files you changed and the existing tests of the files you changed, then the typecheck of each package you touched. Fix what fails. If a test already fails on main, say so with its name, and do not change what it expects to make it pass.
+5. Look at your own full diff once, as a reviewer who is trying to find what is wrong with it. Ask: what happens when the daemon is down, when the API is slow, when a process id is reused, when two commands start in the same moment, and when the setting changes while a command waits?
+6. Write the report named in the Brief, with these headings: Summary, Changes, Changed files, Verification, Deviations, Known limitations. List each check as a command with the result you saw. Write "Not run" and the reason for a check you could not run, such as a real systemd scope. Also list every existing test whose expectation you changed or removed, and why.
+7. Set the phase's row in runbook.md to "In review".
+8. Push, and open a pull request into feature/fleet-coordination.
+
+PULL REQUESTS
+- Title: a conventional commit in plain sentence case, without Issue keys, for example "feat(fleet): Limit the memory of each heavy command".
+- Body: "## Summary", then "## Verification" with a table of checks, then "## Notes" for limitations, migrations and screenshots.
+- End the Summary with these two lines. The check in the repository requires the first one:
+  Issues: PROJ-0000
+  Plan: plans/fleet-coordination, Phase N
+- The Issue of each phase:
+  Phase 1: PROJ-1418
+  Phase 2: PROJ-1419
+  Phase 3: PROJ-1424
+  Phase 4: PROJ-1420
+  Phase 5: PROJ-1421
+  Phase 6: PROJ-1422
+  Phase 7: PROJ-1423
+  Phase 8: PROJ-1425
+  Phase 9: PROJ-1426
+  Phase 10: PROJ-1427
+  Phase 11: PROJ-1428
+- No AI attribution in commits: no Co-Authored-By and no "Generated with" line. A check in the repository rejects them.
+
+AT THE END
+Give one report: a table with each phase, its pull request, the checks that ran and the checks that did not; what you changed from the Briefs and why; the order to merge; and what the orchestrator must test on a real machine.
