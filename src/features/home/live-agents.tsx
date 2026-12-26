@@ -1,6 +1,5 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import {
   createContext,
   useCallback,
@@ -43,7 +42,6 @@ function Poller({
   seed: AgentsSeed
   publish: (live: LiveAgents) => void
 }) {
-  const router = useRouter()
   const fetchSnapshot = useCallback(
     async ({
       signal,
@@ -56,7 +54,6 @@ function Poller({
         return { kind: 'auth', status: response.status }
       if (!response.ok) return { kind: 'error', status: response.status }
       const body = await response.json()
-      router.refresh()
       return {
         kind: 'ok',
         data: body.data.sessions,
@@ -64,7 +61,7 @@ function Poller({
         serverNow: Math.floor(Date.now() / 1000),
       }
     },
-    [router]
+    []
   )
   const { data, now, failed, authRequired } = useLiveSnapshot(
     seed.sessions,
@@ -83,7 +80,7 @@ function Poller({
 
 /**
  * One poll for every tile on the page. It starts when `LiveAgentsSeed` arrives,
- * so no tile waits for another, and each refresh redraws the server tiles.
+ * so no tile waits for another. A poll never redraws the server tiles.
  */
 export function LiveAgentsProvider({ children }: { children: ReactNode }) {
   const [seed, setSeed] = useState<AgentsSeed | null>(null)
