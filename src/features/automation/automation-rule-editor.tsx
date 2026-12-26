@@ -284,21 +284,28 @@ export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
           </Button>
         </div>
 
-        <p className="text-muted-foreground text-sm" id={`${scopeFieldsId}-help`}>
-          For record scope, use the “Record type” or “Layout” field with equals or is one of.
-          Enter the type or module key, or the layout ID (use built-in for the default built-in layout).
+        <p
+          className="text-muted-foreground text-sm"
+          id={`${scopeFieldsId}-help`}
+        >
+          For record scope, use the “Record type” or “Layout” field with equals
+          or is one of. Enter the type or module key, or the layout ID (use
+          built-in for the default built-in layout).
         </p>
         <datalist id={scopeFieldsId}>
           <option value="recordType">Record type</option>
           <option value="layoutId">Layout</option>
         </datalist>
-        {trigger === 'work-item.property-changed' || trigger === 'custom-record.property-changed' ? (
+        {trigger === 'work-item.property-changed' ||
+        trigger === 'custom-record.property-changed' ? (
           <p className="text-muted-foreground text-sm">
-            Match the field named changedProperty using equals or is one of. Use title or state, or a custom field such as cf:severity.
+            Match the field named changedProperty using equals or is one of. Use
+            title or state, or a custom field such as cf:severity.
           </p>
         ) : trigger === 'custom-record.button-pressed' ? (
           <p className="text-muted-foreground text-sm">
-            Set a condition with field module, operator equals, and the custom module key. Use Set field actions; they run in order on the record.
+            Set a condition with field module, operator equals, and the custom
+            module key. Use Set field actions; they run in order on the record.
           </p>
         ) : null}
 
@@ -441,6 +448,12 @@ export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
 
             <div className="flex flex-wrap items-end gap-2">
               {ACTION_PARAM_SPECS[action.type].map((spec) => {
+                if (
+                  spec.key === 'daysFromNow' &&
+                  typeof action.params.startsAt === 'number'
+                ) {
+                  return null
+                }
                 const raw = action.params[spec.key]
                 if (spec.kind === 'checkbox') {
                   const id = domId('action', String(index), spec.key)
@@ -460,17 +473,24 @@ export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
                   )
                 }
                 if (spec.kind === 'encoding') {
-                    const id = domId('action', String(index), spec.key)
-                    return <div key={spec.key}>
+                  const id = domId('action', String(index), spec.key)
+                  return (
+                    <div key={spec.key}>
                       <Label htmlFor={id}>{spec.label}</Label>
-                      <NativeSelect id={id} value={raw === 'json' ? 'json' : 'text'}
-                        onChange={(event) => updateActionParam(index, spec.key, event.target.value)}>
+                      <NativeSelect
+                        id={id}
+                        value={raw === 'json' ? 'json' : 'text'}
+                        onChange={(event) =>
+                          updateActionParam(index, spec.key, event.target.value)
+                        }
+                      >
                         <option value="text">Text</option>
                         <option value="json">JSON literal</option>
                       </NativeSelect>
                     </div>
-                  }
-                  if (spec.kind === 'number') {
+                  )
+                }
+                if (spec.kind === 'number') {
                   return (
                     <div key={spec.key}>
                       <Label htmlFor={domId('action', String(index), spec.key)}>

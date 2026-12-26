@@ -8,7 +8,12 @@ import {
   issueDraftsListSchema,
   type IssueDraftFields,
 } from '../types/issue-drafts.js'
-import { consolidatedEvidenceSchema, duplicateEvidencePreviewSchema, duplicateEvidenceResultSchema, type DuplicateEvidenceApply } from '../types/duplicate-evidence.js'
+import {
+  consolidatedEvidenceSchema,
+  duplicateEvidencePreviewSchema,
+  duplicateEvidenceResultSchema,
+  type DuplicateEvidenceApply,
+} from '../types/duplicate-evidence.js'
 import { encodeResourceViewQuery } from '../list-views.js'
 import { request } from '../request.js'
 import type { TeamRequestOptions } from './teams.js'
@@ -42,6 +47,8 @@ function toQueryString(params?: ListIssuesQuery): string {
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(encodeResourceViewQuery(params)))
     if (value !== undefined) search.set(key, value)
+  if (params.keepViewFilter !== undefined)
+    search.set('keep_view_filter', String(params.keepViewFilter))
   if (params.github) search.set('github', params.github)
   if (params.project) search.set('project', params.project)
   if (params.teamId) search.set('team_id', params.teamId)
@@ -160,10 +167,7 @@ export function createIssuesResource(runtime: Runtime) {
     neighbours(
       organizationId: string,
       issueId: string,
-      query: Omit<
-        ListIssuesQuery,
-        'limit' | 'startingAfter' | 'endingBefore'
-      > &
+      query: Omit<ListIssuesQuery, 'limit' | 'startingAfter' | 'endingBefore'> &
         ListViewRequestOptions = {}
     ) {
       const search = new URLSearchParams(toQueryString(query))
@@ -249,22 +253,45 @@ export function createIssuesResource(runtime: Runtime) {
         reorderIssueResultSchema
       )
     },
-    previewDuplicateEvidence(organizationId: string, issueRef: string, canonicalIssueRef: string) {
-      return request(runtime, {
-        method: 'POST', path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/duplicate-evidence/preview`,
-        body: { canonicalIssueRef },
-      }, duplicateEvidencePreviewSchema)
+    previewDuplicateEvidence(
+      organizationId: string,
+      issueRef: string,
+      canonicalIssueRef: string
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/duplicate-evidence/preview`,
+          body: { canonicalIssueRef },
+        },
+        duplicateEvidencePreviewSchema
+      )
     },
-    consolidateDuplicateEvidence(organizationId: string, issueRef: string, input: DuplicateEvidenceApply) {
-      return request(runtime, {
-        method: 'POST', path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/duplicate-evidence`,
-        body: input,
-      }, duplicateEvidenceResultSchema)
+    consolidateDuplicateEvidence(
+      organizationId: string,
+      issueRef: string,
+      input: DuplicateEvidenceApply
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/duplicate-evidence`,
+          body: input,
+        },
+        duplicateEvidenceResultSchema
+      )
     },
     consolidatedEvidence(organizationId: string, issueRef: string) {
-      return request(runtime, {
-        method: 'GET', path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/consolidated-evidence`,
-      }, consolidatedEvidenceSchema)
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/consolidated-evidence`,
+        },
+        consolidatedEvidenceSchema
+      )
     },
     markDuplicate(
       organizationId: string,

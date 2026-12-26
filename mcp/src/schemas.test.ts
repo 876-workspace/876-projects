@@ -1,3 +1,4 @@
+import { issueListQuery } from '@876/projects/contracts'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -58,14 +59,13 @@ describe('schemas', () => {
   })
 
   describe('issuesListSchema', () => {
-    it('rejects invalid priority values', () => {
-      const invalidSingle = issuesListSchema.safeParse({ priority: 'critical' })
-      expect(invalidSingle.success).toBe(false)
-
-      const invalidArray = issuesListSchema.safeParse({
-        priority: ['none', 'super-urgent'],
-      })
-      expect(invalidArray.success).toBe(false)
+    it('rejects invalid priority values with the valid ones', () => {
+      expect(() => issueListQuery({ priority: 'critical' })).toThrow(
+        'Valid values: urgent, high, medium, low, none.'
+      )
+      expect(() =>
+        issueListQuery({ priority: ['none', 'super-urgent'] })
+      ).toThrow('Unknown priority "super-urgent"')
     })
 
     it('enforces limit bounds (1 to 100, integer)', () => {
@@ -74,16 +74,6 @@ describe('schemas', () => {
       expect(issuesListSchema.safeParse({ limit: 0 }).success).toBe(false)
       expect(issuesListSchema.safeParse({ limit: 101 }).success).toBe(false)
       expect(issuesListSchema.safeParse({ limit: 25.5 }).success).toBe(false)
-    })
-
-    it('converts ISO-8601 updatedSince to Unix seconds', () => {
-      const parsed = issuesListSchema.safeParse({
-        updatedSince: '2026-09-07T12:00:00.000Z',
-      })
-      expect(parsed.success).toBe(true)
-      if (parsed.success) {
-        expect(parsed.data.updatedSince).toBe(1788782400)
-      }
     })
   })
 

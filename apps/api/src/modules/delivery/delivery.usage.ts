@@ -207,7 +207,7 @@ function executionUsageColumns({
 }
 
 /**
- * The only writer of ExecutionUsage and its daily totals: derives both from
+ * Rebuilds ExecutionUsage and its daily totals from
  * the records. The caller holds the lock of the execution.
  */
 export async function recomputeExecutionUsage(
@@ -241,6 +241,34 @@ export async function recomputeExecutionUsage(
     },
     tx
   )
+}
+
+/** Close reads whose only possible change is clearing the running reason. */
+export async function finishUnchangedUsage(
+  tenantId: string,
+  ids: string[],
+  tx: Prisma.TransactionClient
+) {
+  if (!ids.length) return []
+  const timestamp = toDbUnixSeconds(nowUnixSeconds())
+  return tx.executionUsage.updateManyAndReturn({
+    where: {
+      tenantId,
+      executionId: { in: ids },
+      harnessTotalTokens: null,
+      OR: [
+        { completeness: 'complete', incompleteReasons: { isEmpty: true } },
+        { incompleteReasons: { equals: ['running'] } },
+      ],
+    },
+    data: {
+      lastReadAt: timestamp,
+      updatedAt: timestamp,
+      completeness: 'complete',
+      incompleteReasons: [],
+    },
+    select: { executionId: true },
+  })
 }
 
 /** Whether a recompute would change what is stored for an execution. */

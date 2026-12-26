@@ -29,14 +29,14 @@ import {
   type DelegationStatus,
 } from '@876/projects'
 import { agentTypeForBriefKind } from '@876/projects/agent-types'
-import {
-  builtInAgentType,
-  requestedAgentType,
-} from './launch/agent-type.js'
+import { builtInAgentType, requestedAgentType } from './launch/agent-type.js'
 
 import type { HostEnvironment } from '../env.js'
 import { type HarnessId } from '../harness.js'
-import { harnessCatalogKey, launchHarnessId } from '@876/projects/ai-catalog/seed'
+import {
+  harnessCatalogKey,
+  launchHarnessId,
+} from '@876/projects/ai-catalog/seed'
 import { findBinary } from '../harnesses/shared.js'
 import { forwardCodexMcpEnv } from '../harnesses/command.js'
 import {
@@ -68,6 +68,7 @@ import { launchOffline } from './offline-launch.js'
 import {
   newOfflineExecutionId,
   probeDelegationOutage,
+  projectsLaunchDeadline,
   projectsRequestDeadline,
 } from './offline-executions.js'
 import { isValidModelToken, launchModel } from '../model-token.js'
@@ -1471,7 +1472,7 @@ export async function commandRun(
         ? await claimContext(env.homeDir, args.cwd)
         : {}),
     },
-    projectsRequestDeadline()
+    projectsLaunchDeadline()
   )
   if (created.error) {
     if (isProjectsApiUnavailable(created.error))

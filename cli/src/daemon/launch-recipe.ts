@@ -29,6 +29,16 @@ import {
 } from '../harnesses/worker-prompt-input.js'
 import type { DelegationApi } from './delegations.js'
 import { delegationReader } from './independent.js'
+import {
+  discardLaunchRecord,
+  writeLaunchRecord,
+} from './launch/launch-record.js'
+import {
+  launchNativeRef,
+  launchSessionId,
+  launchTelemetry,
+} from './launch/native-session.js'
+import { configFolderEnv } from './session-artifacts.js'
 import { buildLaunchPreamble } from './launch/worker-prompt.js'
 import { rightsLine } from './launch-confirmation.js'
 import { resolveLaunchWithSdk, type LaunchTarget } from './launch-target.js'
@@ -99,6 +109,22 @@ export async function resolveRecipeModel(
       'invalid-config'
     )
   return decision
+}
+
+/** As the daemon reads it: without a person it cannot be resolved, so off. */
+async function usageTrackingEnabled(
+  api: DelegationApi,
+  projectId: string
+): Promise<boolean> {
+  if (!api.userId) return false
+  const result = await api.projects.preferences.list(api.organizationId, {
+    projectId,
+    userId: api.userId,
+    keys: ['usage.tracking'],
+  })
+  return (
+    result.data?.find((item) => item.key === 'usage.tracking')?.value === 'on'
+  )
 }
 
 /** A built recipe, with when the worker credential in its env file expires (Unix seconds). */
@@ -530,6 +556,8 @@ export async function buildLaunchRecipe(input: {
     )
   const rights = rightsLine(issued.data.extraCapabilities)
   if (rights) warnings.push(rights)
+  const runtime =
+    route.runtime === 't3' ? 't3' : (input.runtime ?? ('rex' as const))
   let envFile: string | undefined
   let command: string[] | undefined
   try {
@@ -559,6 +587,47 @@ export async function buildLaunchRecipe(input: {
       continuationNote: execution.continuationNote,
       harness: route.harness,
     })
+    const nativeSessionId = launchSessionId(route.harness)
+    let telemetryCredentialId: string | undefined
+    // Only the Rex forwarder sees a recipe worker end and can revoke the
+    // credential, so a recipe for another runtime goes without telemetry.
+    if (runtime !== 'rex') {
+      if (route.harness === 'claude')
+        warnings.push(`request telemetry is off: a ${runtime} recipe`)
+    } else {
+      const telemetry = await launchTelemetry({
+        executionId,
+        harness: route.harness,
+        harnessVersion: preflight.harnessVersion ?? null,
+        nativeSessionId,
+        projectId: run.data.projectId ?? null,
+        env: child.env,
+        launch: api.launch,
+        trackingEnabled: (projectId) => usageTrackingEnabled(api, projectId),
+        registerObserver: async (registration) => {
+          const registered = await api.launch.registerObserver(registration)
+          return registered.data
+            ? { id: registered.data.id }
+            : { refused: registered.error ?? 'unknown error' }
+        },
+        log: (message) => warnings.push(message),
+      })
+      if (telemetry) {
+        Object.assign(child.env, telemetry.env)
+        telemetryCredentialId = telemetry.credentialId
+      }
+    }
+    // Before the block starts, so that the forwarder always finds it.
+    if (runtime === 'rex')
+      await writeLaunchRecord(host.homeDir, executionId, {
+        cwd,
+        harness: route.harness,
+        accountRef: account.accountRef ?? null,
+        usageAccount: account.label ?? null,
+        nativeRef: launchNativeRef(route.harness, nativeSessionId),
+        installEnv: configFolderEnv(child.env),
+        ...(telemetryCredentialId ? { telemetryCredentialId } : {}),
+      })
     command = scopedWorkerCommand(
       await workerPromptInput(
         forwardCodexMcpEnv(
@@ -575,7 +644,7 @@ export async function buildLaunchRecipe(input: {
               cwd,
             },
             prompt,
-            { claudeConfigDir: route.env?.CLAUDE_CONFIG_DIR }
+            { nativeSessionId, claudeConfigDir: route.env?.CLAUDE_CONFIG_DIR }
           ),
           Object.keys(child.env).filter((key) => key.startsWith('PROJECTS_'))
         ),
@@ -602,7 +671,7 @@ export async function buildLaunchRecipe(input: {
     const draft = launchRecipeInputSchema.parse({
       executionId,
       machine: machine.label,
-      runtime: route.runtime === 't3' ? 't3' : (input.runtime ?? 'rex'),
+      runtime,
       cwd,
       command,
       envFile: recipeEnvFile,
@@ -650,6 +719,11 @@ export async function buildLaunchRecipe(input: {
   } catch (error) {
     if (envFile) await rm(envFile, { force: true }).catch(() => undefined)
     await discardWorkerPrompt(command)
+    await discardLaunchRecord({
+      homeDir: host.homeDir,
+      executionId,
+      revoke: (id) => api.launch.revokeObserverCredential(id),
+    })
     await api.launch
       .revokeDelegationToken(issued.data.id)
       .catch(() => undefined)

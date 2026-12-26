@@ -1,6 +1,8 @@
 /** Projects HTTP deadlines, shared by SDK and native adapters. */
 export const DEFAULT_PROJECTS_API_TIMEOUT_MS = 15_000
 export const PROJECTS_API_TOTAL_TIMEOUT_MS = 45_000
+/** A launch queues behind others on the same Run, for up to the server's 40 s. */
+export const PROJECTS_API_DELEGATION_TIMEOUT_MS = 60_000
 /** Run finalize imports the plan folder and records commits and docs checks. */
 export const PROJECTS_API_RUN_FINALIZE_TIMEOUT_MS = 300_000
 

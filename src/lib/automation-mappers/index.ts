@@ -73,16 +73,29 @@ function numberParam(
   return 0
 }
 
-function setFieldValue(params: UiAutomationAction['params']): Extract<AutomationActionInput, { type: 'set-field' }>['value'] {
+function setFieldValue(
+  params: UiAutomationAction['params']
+): Extract<AutomationActionInput, { type: 'set-field' }>['value'] {
   if (params.valueEncoding !== 'json') return params.value ?? null
   let value: unknown
-  try { value = JSON.parse(String(params.value ?? 'null')) } catch {
-    throw new Error('Set field JSON must be a number, boolean, null, string, or list of strings.')
+  try {
+    value = JSON.parse(String(params.value ?? 'null'))
+  } catch {
+    throw new Error(
+      'Set field JSON must be a number, boolean, null, string, or list of strings.'
+    )
   }
-  if (value === null || typeof value === 'string' || typeof value === 'boolean' ||
-      (typeof value === 'number' && Number.isFinite(value)) ||
-      (Array.isArray(value) && value.every((entry) => typeof entry === 'string'))) return value
-  throw new Error('Set field JSON must be a number, boolean, null, string, or list of strings.')
+  if (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'boolean' ||
+    (typeof value === 'number' && Number.isFinite(value)) ||
+    (Array.isArray(value) && value.every((entry) => typeof entry === 'string'))
+  )
+    return value
+  throw new Error(
+    'Set field JSON must be a number, boolean, null, string, or list of strings.'
+  )
 }
 
 export function uiActionToService(
@@ -121,15 +134,21 @@ export function uiActionToService(
         offsetMinutesBeforeDue: Math.max(0, Math.round(days * 1440)),
       }
     }
-    case 'create-event': {
-      const days = numberParam(params, 'daysFromNow')
-      const title = textParam(params, 'title')
+    case 'create-event':
       return {
         type: 'create-event',
-        title,
-        startsAt: Math.floor(Date.now() / 1000) + Math.max(0, days) * 86400,
+        title: textParam(params, 'title'),
+        ...(typeof params.description === 'string' ||
+        params.description === null
+          ? { description: params.description }
+          : {}),
+        ...(typeof params.endsAt === 'number' || params.endsAt === null
+          ? { endsAt: params.endsAt }
+          : {}),
+        ...(typeof params.startsAt === 'number'
+          ? { startsAt: params.startsAt }
+          : { daysFromNow: numberParam(params, 'daysFromNow') }),
       }
-    }
     case 'notify':
       return {
         type: 'notify',
@@ -182,19 +201,10 @@ export function serviceActionToUi(
               : Math.max(0, Math.round(action.offsetMinutesBeforeDue / 1440)),
         },
       }
-    case 'create-event':
-      return {
-        type: 'create-event',
-        params: {
-          title: action.title,
-          daysFromNow: Math.max(
-            0,
-            Math.round(
-              (action.startsAt - Math.floor(Date.now() / 1000)) / 86400
-            )
-          ),
-        },
-      }
+    case 'create-event': {
+      const { type, ...params } = action
+      return { type, params }
+    }
     case 'notify':
       return {
         type: 'notify',
@@ -256,7 +266,9 @@ export function uiRuleToServiceInput(
     name: rule.name,
     enabled: rule.enabled,
     trigger: toAutomationTrigger(rule.trigger),
-    ...(rule.dateOffset && rule.trigger === 'date-offset' ? { dateOffset: rule.dateOffset } : {}),
+    ...(rule.dateOffset && rule.trigger === 'date-offset'
+      ? { dateOffset: rule.dateOffset }
+      : {}),
     conditions: rule.conditions.map((condition) => ({
       fieldKey: condition.fieldKey,
       op: toConditionOp(condition.op),
@@ -292,7 +304,9 @@ export function serviceBlueprintToUi(blueprint: ServiceBlueprint): UiBlueprint {
       name: transition.name,
       requiredPermission: transition.requiredPermission,
       requiredFieldKeys: transition.requiredFieldKeys,
-      ...(transition.fieldCriteria ? { fieldCriteria: transition.fieldCriteria } : {}),
+      ...(transition.fieldCriteria
+        ? { fieldCriteria: transition.fieldCriteria }
+        : {}),
       requiresComment: transition.requiresComment,
     })),
     updatedAt: blueprint.updatedAt ?? 0,
@@ -309,7 +323,9 @@ export function uiTransitionsToServiceInput(
       name: transition.name,
       requiredPermission: transition.requiredPermission,
       requiredFieldKeys: transition.requiredFieldKeys,
-      ...(transition.fieldCriteria ? { fieldCriteria: transition.fieldCriteria } : {}),
+      ...(transition.fieldCriteria
+        ? { fieldCriteria: transition.fieldCriteria }
+        : {}),
       requiresComment: transition.requiresComment,
     })),
   }

@@ -79,6 +79,45 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       }
     }
 
+    it('finishes earlier batches of a resumed session on the last upload and on replay', async () => {
+      const nativeRef = 'claude-code:long'
+      const first = await org.addExecution('long_first', {
+        nativeRef,
+        startedAt: BigInt(org.at),
+        finishedAt: BigInt(org.at + 50),
+      })
+      const last = await org.addExecution('long_last', {
+        nativeRef,
+        startedAt: BigInt(org.at + 100),
+        finishedAt: BigInt(org.at + 150),
+      })
+      const request = reading(`claude:${org.id('long')}`, {
+        nativeSessionId: 'long',
+        observedAt: org.at + 10,
+      })
+      for (const inserted of [1, 0]) {
+        const scan = { id: randomUUID(), nativeSessionId: 'long' }
+        expect(
+          await send(last, {
+            observations: [request],
+            scan: { ...scan, done: false },
+          })
+        ).toMatchObject({ inserted })
+        expect(
+          await send(last, {
+            observations: [],
+            scan: { ...scan, done: true },
+            final: true,
+          })
+        ).toMatchObject({ removed: 0 })
+        expect(await totals(first)).toMatchObject({
+          requestCount: 1,
+          completeness: 'complete',
+          incompleteReasons: [],
+        })
+      }
+    })
+
     it('keeps one record per request through every source and re-read', async () => {
       const execution = await org.addExecution('states', {
         nativeRef: 'claude-code:states',

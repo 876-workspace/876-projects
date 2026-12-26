@@ -44,9 +44,19 @@ async function lockedIssue(
   return issue
 }
 
-type CompletionRunRow = Pick<RunRow,
-  'id' | 'projectId' | 'issueId' | 'status' | 'strategy' | 'trackingPolicySnapshot'
-  | 'planId' | 'planRevisionId' | 'docsStatus' | 'documentationEvidence' | 'workingBranch'
+type CompletionRunRow = Pick<
+  RunRow,
+  | 'id'
+  | 'projectId'
+  | 'issueId'
+  | 'status'
+  | 'strategy'
+  | 'trackingPolicySnapshot'
+  | 'planId'
+  | 'planRevisionId'
+  | 'docsStatus'
+  | 'documentationEvidence'
+  | 'workingBranch'
   | 'reconciledAt'
 >
 
@@ -103,7 +113,10 @@ async function loadRunCompletionState(
       tx.projectDevelopmentPolicy.findFirst({
         where: { tenantId, projectId: run.projectId },
       }),
-      tx.brief.findMany({ where: { tenantId, runId }, select: { id: true, status: true } }),
+      tx.brief.findMany({
+        where: { tenantId, runId },
+        select: { id: true, status: true },
+      }),
     ])
   // Open Docs requirements for the Run's changes; feeds the Tier 1 gate.
   const docsDebt = await docsDebtForRun(tenantId, run.projectId, runId)
@@ -120,16 +133,20 @@ async function loadRunCompletionState(
     briefs,
     reports: [],
     taskAttempts: canonicalTaskAttempts(
-      taskAttempts.filter((task) =>
-        isSemanticTaskClass(task.task.taskClass)
-      )
+      taskAttempts.filter((task) => isSemanticTaskClass(task.task.taskClass))
     ),
   }
 }
 
 /** Read the same decisions as finalization, without locking or updating the Run. */
-export async function readRunCompletionState(tenantId: string, projectId: string, runId: string) {
-  const run = await prisma.run.findFirst({ where: { tenantId, projectId, id: runId } })
+export async function readRunCompletionState(
+  tenantId: string,
+  projectId: string,
+  runId: string
+) {
+  const run = await prisma.run.findFirst({
+    where: { tenantId, projectId, id: runId },
+  })
   return run ? loadRunCompletionState(prisma, tenantId, run) : null
 }
 
@@ -165,6 +182,7 @@ export function withRunCompletionWrite<T>(
     complete(
       timestamp: bigint,
       patch?: Partial<CompleteRunInput> & {
+        preserveRoot?: boolean
         requestedFinalizerId?: string | null
         closedByExecutionId?: string | null
         humanUserId?: string | null
@@ -302,6 +320,7 @@ export function withRunCompletionWrite<T>(
         complete: async (
           timestamp,
           patch?: Partial<CompleteRunInput> & {
+            preserveRoot?: boolean
             requestedFinalizerId?: string | null
             closedByExecutionId?: string | null
             humanUserId?: string | null
@@ -477,7 +496,7 @@ export function withRunCompletionWrite<T>(
           let rootEvent:
             | (typeof EXECUTION_STATUS_EVENTS)[keyof typeof EXECUTION_STATUS_EVENTS]
             | undefined
-          if (root) {
+          if (root && !patch?.preserveRoot) {
             const status = isTerminalExecutionStatus(root.status)
               ? root.status
               : ['failed', 'canceled', 'interrupted'].includes(

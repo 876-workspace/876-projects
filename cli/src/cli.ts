@@ -129,6 +129,7 @@ import { resolveLaunchModel } from './model-catalog.js'
 import {
   newOfflineExecutionId,
   probeDelegationOutage,
+  projectsLaunchDeadline,
   projectsRequestDeadline,
   syncOfflineExecutions,
 } from './daemon/offline-executions.js'
@@ -2323,7 +2324,7 @@ async function commandDelegateInner(
       ...(join ? { join: true } : {}),
       ...claim,
     },
-    projectsRequestDeadline()
+    projectsLaunchDeadline()
   )
 
   if (createdRes.error) {

@@ -1,4 +1,9 @@
 export {
+  issueListFilters,
+  issueListQuery,
+  issueFilterError,
+} from './issue-list-filters.js'
+export {
   issueTemplateDefinitionSchema,
   issueTemplateDefaultsSchema,
   ISSUE_TEMPLATE_FIELD_LABELS,

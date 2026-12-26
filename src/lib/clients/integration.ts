@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { getProjectsApiContext } from '@/lib/auth/api-context'
 import { fetchAsVerifiedProjectsActor } from './projects.js'
 import { getServiceCredential } from './credential.js'
 
@@ -40,6 +41,16 @@ function getIntegrationClient(): ProjectsIntegrationClient {
   integrationClient = createProjectsIntegrationClient({
     baseUrl: baseUrl(),
     credential: getServiceCredential(),
+    token: process.env.PROJECTS_INTEGRATION_TOKEN?.trim() || undefined,
+    async fetch(input, init) {
+      const headers = new Headers(init?.headers)
+      if (headers.get('authorization')?.startsWith('Bearer ')) {
+        const context = await getProjectsApiContext()
+        if (!context) return new Response(null, { status: 403 })
+        headers.set('x-projects-organization-id', context.orgId)
+      }
+      return fetch(input, { ...init, headers })
+    },
   })
   return integrationClient
 }

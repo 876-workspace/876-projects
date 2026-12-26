@@ -24,6 +24,7 @@ import {
 } from './delivery.usage-money.js'
 import { checkBudgets } from './delivery.usage-budget.js'
 import {
+  finishUnchangedUsage,
   readExecutionRollup,
   recomputeExecutionUsage,
   type UsageReadUpdate,
@@ -476,19 +477,24 @@ async function readingRows(input: {
     uploading.harnessKey,
     observations.flatMap((o) => (o.rawModel ? [o.rawModel] : []))
   )
+  const owners = observations.map((o) => {
+    const owner = ownerExecutionFor(
+      input.candidates,
+      toDbUnixSeconds(o.observedAt),
+      uploading.id
+    )
+    return owner && input.writable.has(owner.id) ? owner : uploading
+  })
   const [accounts, launches] = await Promise.all([
     accountsByRef(
       tenantId,
       observations.flatMap((o) => o.accountRef ?? [])
     ),
-    launchFunding(tenantId, [
-      ...new Set([uploading.id, ...input.candidates.map(({ id }) => id)]),
-    ]),
+    launchFunding(tenantId, [...new Set(owners.map(({ id }) => id))]),
   ])
-  return observations.map((o) => {
+  return observations.map((o, index) => {
     const observedAt = toDbUnixSeconds(o.observedAt)
-    const byTime = ownerExecutionFor(input.candidates, observedAt, uploading.id)
-    const owner = byTime && input.writable.has(byTime.id) ? byTime : uploading
+    const owner = owners[index]!
     const launch = launches.get(owner.id)
     const read = o.accountRef ? (accounts.get(o.accountRef) ?? null) : null
     // The reader knows the account of the launch that it reads for. An earlier
@@ -570,7 +576,7 @@ async function storeRows(
   input: {
     tenantId: string
     uploading: OwnerExecution
-    owners: OwnerExecution[]
+    ownerIds: string[]
     rows: UsageRecordRow[]
     /** Executions that already hold one of the requests. */
     storedExecutionIds: string[]
@@ -606,7 +612,7 @@ async function storeRows(
   }
 
   const where = { tenantId, requestKey: { in: [...readings.keys()] } }
-  const ownerIds = input.owners.map((owner) => owner.id)
+  const ownerIds = input.ownerIds
   const locked = new Set([
     input.uploading.id,
     ...ownerIds,
@@ -791,7 +797,10 @@ export async function recordUsage(
         const stored = await storeRows(tx, {
           tenantId,
           uploading,
-          owners,
+          ownerIds:
+            finished || batch.scan?.done
+              ? owners.map((owner) => owner.id)
+              : rows.map((row) => row.executionId),
           rows,
           storedExecutionIds: holders.map((holder) => holder.executionId),
           scan: batch.scan,
@@ -826,6 +835,16 @@ export async function recordUsage(
               ? { harnessTotalTokens: batch.harnessTotalTokens }
               : {}),
           })
+        // For unchanged totals with only the running flag to clear, finishing
+        // the read changes neither pricing nor daily rows. A harness total
+        // still needs comparison against the newly scanned session.
+        if (finished && updates.size > 1) {
+          const ids = [...updates.keys()].filter(
+            (id) => id !== uploading.id && !stored.changedExecutionIds.has(id)
+          )
+          const closed = await finishUnchangedUsage(tenantId, ids, tx)
+          for (const row of closed) updates.delete(row.executionId)
+        }
         for (const id of [...updates.keys()].sort())
           await recomputeExecutionUsage(tenantId, id, updates.get(id), tx)
         return stored

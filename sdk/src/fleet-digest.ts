@@ -95,6 +95,23 @@ const RUNNING_STATES = new Set([
   'recovering',
 ])
 
+/**
+ * A board machine's running workers and waiting requests. Rex and delegated
+ * workers have no queue request, so the daemon's worker count (the one free
+ * slots follow from) leads. Requests holding a slot are its lower bound, so a
+ * started request is counted once.
+ */
+export function machineWorkerCounts(
+  requests: readonly Pick<ExecutionBoardRequest, 'state'>[],
+  reportedWorkers: number | undefined
+): { running: number; waiting: number } {
+  const holding = requests.filter((r) => RUNNING_STATES.has(r.state)).length
+  return {
+    running: Math.max(holding, reportedWorkers ?? 0),
+    waiting: requests.length - holding,
+  }
+}
+
 function globToPrefix(glob: string): string {
   const cut = glob.search(/[*?[{]/)
   return (cut === -1 ? glob : glob.slice(0, cut)).replace(/\/+$/, '')
@@ -124,10 +141,15 @@ function machineEntries(
     (board?.machines ?? []).map((machine) => [machine.machineId, machine])
   )
   return fleet.machines.map((machine) => {
-    const requests = byMachine.get(machine.id)?.requests ?? []
-    const running = requests.filter((r) => RUNNING_STATES.has(r.state)).length
-    const waiting = requests.length - running
+    const onBoard = byMachine.get(machine.id)
     const snapshot = machine.snapshot
+    // An offline machine's last sample says nothing about what runs now.
+    const { running, waiting } = machineWorkerCounts(
+      onBoard?.requests ?? [],
+      machine.online
+        ? (onBoard?.workerHeadroom ?? snapshot?.workerHeadroom)?.workers
+        : undefined
+    )
     const freeGb = snapshot ? snapshot.availableMemoryBytes / 1024 ** 3 : null
     const totalGb = snapshot ? snapshot.totalMemoryBytes / 1024 ** 3 : null
     const state = !machine.online
@@ -150,7 +172,11 @@ function machineEntries(
 }
 
 function accountEntries(fleet: FleetStatus, now: number): FleetDigestEntry[] {
-  const quota = quotaCheckIn(fleet.accounts ?? [], now, fleet.suspendedRoutes ?? [])
+  const quota = quotaCheckIn(
+    fleet.accounts ?? [],
+    now,
+    fleet.suspendedRoutes ?? []
+  )
   const accounts = fleet.accounts ?? []
   return quota.accounts.map((reading) => {
     const account = accounts.find(
