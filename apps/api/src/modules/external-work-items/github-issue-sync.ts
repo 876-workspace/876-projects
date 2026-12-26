@@ -429,7 +429,7 @@ export async function syncIssueInbound(
 
     // Status mapping: closure never completes an Issue unless status mapping is explicitly enabled
     let nextStatus = internalIssue.status
-    let nextWorkflowStateId = internalIssue.workflowStateId
+    let mappedState: { id: string; key: string; category: string } | undefined
     let statusConflict = false
 
     if (syncConfig.statusMappingEnabled) {
@@ -447,7 +447,7 @@ export async function syncIssueInbound(
           statusConflict = decision.conflict
           if (decision.value === state.key) {
             nextStatus = state.key
-            nextWorkflowStateId = state.id
+            mappedState = state
           }
         }
       }
@@ -678,7 +678,7 @@ export async function syncIssueInbound(
     if (fieldsChanged) {
       await issuesApi.updateIssueForIntegration(
         link.tenantId,
-        internalIssue.id,
+        internalIssue,
         {
           title: titleToApply,
           description: descriptionToApply,
@@ -687,12 +687,13 @@ export async function syncIssueInbound(
             ? { descriptionProvenance: UNTRUSTED_EXTERNAL_ACTOR_TYPE }
             : {}),
           status: nextStatus,
-          workflowStateId: nextWorkflowStateId,
+          workflowStateId: mappedState?.id ?? internalIssue.workflowStateId,
           assigneeUserId: nextAssigneeUserId,
           priority: nextPriority,
           parentIssueId: nextParentIssueId,
           updatedAt: nowDb,
-        }
+        },
+        mappedState
       )
     }
 
