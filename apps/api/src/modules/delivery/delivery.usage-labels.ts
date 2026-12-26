@@ -2,6 +2,7 @@
 import { PRIVATE_ACCOUNT_GROUP, type UsageSummaryGroupBy } from '@876/projects'
 import { cleanWorkName } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
+import { listPlanTitles } from '../plans/index.js'
 import type { UsageMoneyViewer } from './delivery.fleet-access.js'
 import { canNameAccount } from './delivery.usage-filters.js'
 
@@ -38,12 +39,7 @@ export async function usageLabels(
         })
       )
     case 'plan':
-      return named(
-        await prisma.plan.findMany({
-          where: { ...where, ...project },
-          select: { id: true, title: true },
-        })
-      )
+      return named(await listPlanTitles(tenantId, keys, projectIds))
     case 'run':
       return named(
         await prisma.run.findMany({

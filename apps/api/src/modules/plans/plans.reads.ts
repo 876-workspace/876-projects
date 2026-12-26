@@ -589,9 +589,17 @@ export async function documentStanding(
 }
 
 /** Id and title for Plans by id, for callers that label linked work. */
-export function listPlanTitles(tenantId: string, ids: string[]) {
+export function listPlanTitles(
+  tenantId: string,
+  ids: string[],
+  projectIds?: readonly string[]
+) {
   return prisma.plan.findMany({
-    where: { tenantId, id: { in: ids } },
+    where: {
+      tenantId,
+      id: { in: ids },
+      ...(projectIds ? { projectId: { in: [...projectIds] } } : {}),
+    },
     select: { id: true, title: true },
   })
 }
