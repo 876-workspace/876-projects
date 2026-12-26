@@ -12,10 +12,39 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { projects } from '@/lib/clients/projects'
+import { loadWorkUsage } from '@/features/usage/load-work-usage'
+import { WorkUsageData } from '@/features/usage/work-usage-data'
+import { attemptLines } from '@/features/usage/work-usage-model'
 import { Callout } from '@/design-system/data/callout'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Brief' }
+
+/**
+ * The session that wrote the Brief. It has no amount, because that session did
+ * other work too.
+ */
+async function BriefAuthor({
+  orgId,
+  executionId,
+}: {
+  orgId: string
+  executionId: string
+}) {
+  const { data } = await projects.agentSessions.retrieve(orgId, executionId)
+  return (
+    <span>
+      Written in{' '}
+      <Link
+        href={`/runs/executions/${encodeURIComponent(executionId)}`}
+        className="text-fg underline underline-offset-4"
+      >
+        {data?.title || 'an agent session'}
+      </Link>
+    </span>
+  )
+}
 
 async function BriefDetailData({
   orgId,
@@ -84,6 +113,29 @@ async function BriefDetailData({
         reports={reports}
         checks={checks}
         sectionErrors={sectionErrors}
+        author={
+          brief.authorExecutionId ? (
+            <Suspense fallback={null}>
+              <BriefAuthor
+                orgId={orgId}
+                executionId={brief.authorExecutionId}
+              />
+            </Suspense>
+          ) : null
+        }
+        usage={
+          <Suspense fallback={<Skeleton className="h-40" />}>
+            <WorkUsageData
+              orgId={orgId}
+              projectId={run?.projectId ?? null}
+              usage={loadWorkUsage(
+                orgId,
+                { briefId, groupBy: 'execution' },
+                (summary) => attemptLines(summary, executions)
+              )}
+            />
+          </Suspense>
+        }
       />
     </>
   )

@@ -56,6 +56,7 @@ export default async function GoalDetailPage({ params, searchParams }: Props) {
             searchParams={search}
             currentUserId={access.subject.userId}
             canEdit={canAccess(access, 'projects.edit')}
+            canViewUsage={canAccess(access, 'delivery.view')}
           />
         </Suspense>
       </RecoverableSection>

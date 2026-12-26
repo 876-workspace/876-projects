@@ -83,7 +83,7 @@ describe('AiDeliveryCostDashboardData', () => {
       name: 'AI token usage and value',
     })
     expect(within(kpiStrip).getByText('13.6K')).toBeInTheDocument()
-    expect(within(kpiStrip).getByText('$3.00')).toBeInTheDocument()
+    expect(within(kpiStrip).getByText('3.00 USD')).toBeInTheDocument()
     expect(
       kpiStrip.querySelectorAll('[data-slot="delta-pill"]').length
     ).toBeGreaterThan(0)

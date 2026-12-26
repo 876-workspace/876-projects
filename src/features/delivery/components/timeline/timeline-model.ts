@@ -1,6 +1,5 @@
 import {
   addAmounts,
-  emptyTokenCounts,
   totalTokens,
   type Brief,
   type Decision,
@@ -12,14 +11,13 @@ import {
   type RunStep,
   type RunTask,
   type TaskRollupContract,
-  type TokenCounts,
   type UsageSummary,
-  type UsageSummaryQuery,
   type Verification,
 } from '@876/projects/contracts'
 import { chartTone, type ToneName } from '@/design-system/primitives/tone'
 import {
   formatAmount,
+  formatCompactNumber,
   NO_AMOUNTS,
   type UsageAmounts,
 } from '../../../usage/usage-amounts.js'
@@ -114,31 +112,6 @@ export type TimelineStepRow = {
   decision?: Decision
 }
 
-export type UsageModelGroup = TokenCounts &
-  UsageAmounts & {
-    key: string
-    cacheHitRate: number | null
-  }
-
-export type UsageBreakdown = TokenCounts & UsageAmounts & {
-  scope: 'execution' | 'run'
-  scopeLabel: string
-  modelKey?: string | null
-  rawModelIdentifier?: string | null
-  modelName: string
-  modelIconKey: string | undefined
-  harnessName: string | null
-  harnessIconKey?: string | null
-  reasoningEffort: string | null
-  routeName: string | null
-  statusLabel: string | null
-  totalTokens: number | null
-  cacheHitRate: number | null
-  hasUsage: boolean
-  latencyMs: number | null
-  modelGroups: UsageModelGroup[]
-}
-
 export type TimelineTick = {
   offsetSeconds: number
   percent: number
@@ -158,8 +131,6 @@ export type AgentTimelineData = {
   unassignedRows: TimelineStepRow[]
   openDecisions: Decision[]
   allDecisions: Decision[]
-  totalTokens: number | null
-  amounts: UsageAmounts
   legendKinds: TimelineBarKind[]
   srTableRows: string[][]
 }
@@ -177,7 +148,6 @@ export type BuildAgentTimelineInput = {
   runtimeTimelinesByExecution?: Readonly<
     Record<string, ExecutionTimelineContract>
   >
-  usageSummary?: UsageSummary | null
   now: number
 }
 
@@ -286,17 +256,6 @@ export function formatTimelineDuration(seconds: number | null): string {
   return m > 0 ? `${h}h ${m}m` : `${h}h`
 }
 
-/** A count that nobody reported is a dash, never 0. */
-export function formatCompactNumber(value: number | null): string {
-  if (value === null) return '—'
-  if (!Number.isFinite(value)) return '0'
-  const abs = Math.abs(value)
-  if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`
-  if (abs >= 10_000) return `${(value / 1_000).toFixed(1)}k`
-  if (abs >= 1_000) return value.toLocaleString('en-US')
-  return String(Math.round(value))
-}
-
 export function formatTimestampUtc(unixSeconds: number | null): string {
   if (unixSeconds === null || !Number.isFinite(unixSeconds))
     return 'Not recorded'
@@ -310,25 +269,6 @@ export function formatTimestampUtc(unixSeconds: number | null): string {
     hour12: false,
     timeZone: 'UTC',
   })} UTC`
-}
-
-/** Build a valid `usage.summary` query clamped within the 366-day API limit. */
-export function buildUsageSummaryQueryForRun(
-  run: Pick<Run, 'id' | 'startedAt' | 'completedAt' | 'createdAt'>,
-  now: number
-): UsageSummaryQuery {
-  const startUnix = run.startedAt ?? run.createdAt
-  const endUnix = Math.max(startUnix, run.completedAt ?? now)
-  const maxRangeSeconds = 365 * 86_400
-  const clampedEnd = Math.min(endUnix, startUnix + maxRangeSeconds)
-  const since = new Date(startUnix * 1000).toISOString().slice(0, 10)
-  const until = new Date(clampedEnd * 1000).toISOString().slice(0, 10)
-  return {
-    runId: run.id,
-    since,
-    until: until >= since ? until : since,
-    groupBy: 'model',
-  }
 }
 
 function capitalizeRole(role: string | null | undefined): string {
@@ -578,7 +518,6 @@ export function buildAgentTimelineData(
     checks = [],
     taskRollups = [],
     runtimeTimelinesByExecution = {},
-    usageSummary = null,
     now,
   } = input
 
@@ -1503,14 +1442,6 @@ export function buildAgentTimelineData(
     ? Math.min(100, Math.max(0, ((now - domainStart) / totalDurationSeconds) * 100))
     : null
 
-  // Compute Run-level token and cost totals from usageSummary first, falling back to lanes/rollups.
-  const summaryTotals = summarizeUsageTotals(usageSummary, [])
-  let totalTokens = summaryTotals.totalTokens
-  const { amounts } = summaryTotals
-
-  if (totalTokens === null && lanes.some((lane) => lane.totalTokens !== null))
-    totalTokens = lanes.reduce((sum, lane) => sum + (lane.totalTokens ?? 0), 0)
-
   // Active legend kinds (ordered cleanly).
   const presentKinds = new Set<TimelineBarKind>()
   let hasHatched = false
@@ -1583,173 +1514,12 @@ export function buildAgentTimelineData(
     unassignedRows,
     openDecisions,
     allDecisions: [...decisions],
-    totalTokens,
-    amounts,
     legendKinds,
     srTableRows,
   }
 }
 
-/**
- * Resolve the Usage card breakdown for the currently selected lane (or Run).
- * Uses execution-scoped runtime/rollup usage when available; otherwise displays
- * Run-level `usage.summary` clearly scoped as "Run usage". Never invents numbers.
- */
-export function buildUsageBreakdown({
-  selectedLane,
-  runtimeTimeline,
-  taskRollups = [],
-  usageSummary = null,
-}: {
-  selectedLane: TimelineLane | null
-  runtimeTimeline?: ExecutionTimelineContract | null
-  taskRollups?: readonly TaskRollupContract[]
-  usageSummary?: UsageSummary | null
-}): UsageBreakdown {
-  const modelKey =
-    selectedLane?.execution.canonicalModelKey ??
-    selectedLane?.execution.modelKey ??
-    null
-  const rawModelIdentifier = selectedLane?.execution.rawModelIdentifier ?? null
-  const modelName = selectedLane?.modelName ?? 'Run models'
-  const modelIconKey = selectedLane?.modelIconKey
-  const harnessName = selectedLane?.harnessName ?? null
-  const harnessIconKey = selectedLane?.harnessIconKey ?? null
-  const reasoningEffort = selectedLane?.reasoningEffort ?? null
-  const routeName = selectedLane?.routeName ?? null
-  const statusLabel = selectedLane?.status ?? null
-
-  // 1. Execution-level runtime model calls (most accurate per-execution breakdown).
-  const items = timelineItemsForExecution(runtimeTimeline ?? undefined)
-  const runtimeUsage = sumRuntimeUsage(items)
-  if (selectedLane && runtimeUsage.hasUsage) {
-    const executionTokens = runtimeUsage.tokensIn + runtimeUsage.tokensOut
-    return {
-      scope: 'execution',
-      scopeLabel: 'Execution usage',
-      modelKey,
-      rawModelIdentifier,
-      modelName,
-      modelIconKey,
-      harnessName,
-      harnessIconKey,
-      reasoningEffort,
-      routeName,
-      statusLabel,
-      inputTokens: runtimeUsage.tokensIn,
-      cachedInputTokens: runtimeUsage.tokensCached,
-      cacheWrite5mTokens: null,
-      cacheWrite1hTokens: null,
-      outputTokens: runtimeUsage.tokensOut,
-      reasoningTokens: null,
-      totalTokens: executionTokens,
-      ...NO_AMOUNTS,
-      cacheHitRate:
-        runtimeUsage.tokensIn > 0
-          ? runtimeUsage.tokensCached / runtimeUsage.tokensIn
-          : null,
-      hasUsage: executionTokens > 0,
-      latencyMs: runtimeUsage.latencyMs,
-      modelGroups: [],
-    }
-  }
-
-  // 2. Execution-level task rollups (when runtime timeline was not fetched for this lane).
-  if (selectedLane) {
-    const laneRollups = taskRollups.filter(
-      (rollup) => rollup.executionId === selectedLane.id
-    )
-    const rollupUsage = sumRollupUsage(laneRollups)
-    if (rollupUsage.hasUsage) {
-      const rollupTokens = rollupUsage.tokensIn + rollupUsage.tokensOut
-      return {
-        scope: 'execution',
-        scopeLabel: 'Execution usage (task rollups)',
-        modelKey,
-        rawModelIdentifier,
-        modelName,
-        modelIconKey,
-        harnessName,
-        harnessIconKey,
-        reasoningEffort,
-        routeName,
-        statusLabel,
-        inputTokens: rollupUsage.tokensIn,
-        cachedInputTokens: null,
-        cacheWrite5mTokens: null,
-        cacheWrite1hTokens: null,
-        outputTokens: rollupUsage.tokensOut,
-        reasoningTokens: null,
-        totalTokens: rollupTokens,
-        ...NO_AMOUNTS,
-        apiValue: rollupUsage.apiValue,
-        currency: rollupUsage.currency,
-        cacheHitRate: null,
-        hasUsage: rollupTokens > 0,
-        latencyMs: null,
-        modelGroups: [],
-      }
-    }
-  }
-
-  // 3. Run-level usage summary from `projects.delivery.usage.summary`.
-  if (usageSummary && usageSummary.groups.length > 0) {
-    const { total } = usageSummary
-    const runTokens = totalTokens(total)
-    const modelGroups: UsageModelGroup[] = usageSummary.groups
-
-    return {
-      scope: 'run',
-      scopeLabel: 'Run usage',
-      modelKey:
-        modelKey ??
-        (modelGroups.length === 1 && modelGroups[0]!.key !== 'unknown'
-          ? modelGroups[0]!.key
-          : null),
-      rawModelIdentifier,
-      modelName:
-        selectedLane?.modelName ??
-        (modelGroups.length === 1 ? modelGroups[0]!.key : 'All models'),
-      modelIconKey,
-      harnessName,
-      harnessIconKey,
-      reasoningEffort,
-      routeName,
-      statusLabel,
-      inputTokens: total.inputTokens,
-      cachedInputTokens: total.cachedInputTokens,
-      cacheWrite5mTokens: total.cacheWrite5mTokens,
-      cacheWrite1hTokens: total.cacheWrite1hTokens,
-      outputTokens: total.outputTokens,
-      reasoningTokens: total.reasoningTokens,
-      totalTokens: runTokens,
-      ...amountsOf(total),
-      cacheHitRate: total.cacheHitRate,
-      hasUsage: Boolean(runTokens),
-      latencyMs: null,
-      modelGroups,
-    }
-  }
-
-  // 4. Honest empty usage state (zero invented numbers).
-  return {
-    scope: selectedLane ? 'execution' : 'run',
-    scopeLabel: selectedLane ? 'Execution usage' : 'Run usage',
-    modelKey,
-    rawModelIdentifier,
-    modelName,
-    modelIconKey,
-    harnessName,
-    harnessIconKey,
-    reasoningEffort,
-    routeName,
-    statusLabel,
-    ...emptyTokenCounts(),
-    totalTokens: null,
-    ...NO_AMOUNTS,
-    cacheHitRate: null,
-    hasUsage: false,
-    latencyMs: null,
-    modelGroups: [],
-  }
-}
+/** The average time that the model calls of a session took. */
+export const averageLatencyMs = (
+  timeline: ExecutionTimelineContract | undefined
+): number | null => sumRuntimeUsage(timelineItemsForExecution(timeline)).latencyMs

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import Link from 'next/link'
 import type {
   Brief,
@@ -31,6 +32,10 @@ export type BriefDetailViewProps = {
   reports: ExecutionReportSummary[]
   checks?: Verification[]
   sectionErrors?: BriefDetailSectionErrors
+  /** Names the session that wrote the Brief. */
+  author?: ReactNode
+  /** The usage panel. */
+  usage?: ReactNode
 }
 
 function briefStatusTone(status: string): StatusTone {
@@ -60,6 +65,8 @@ export function BriefDetailView({
   reports,
   checks = [],
   sectionErrors,
+  author,
+  usage,
 }: BriefDetailViewProps) {
   const revisionById = new Map(revisions.map((rev) => [rev.id, rev]))
   const attemptsByRevisionId: Record<string, number[]> = {}
@@ -104,6 +111,7 @@ export function BriefDetailView({
                 {runLabel({ number: run.number, title: run.title })}
               </Link>
             ) : null}
+            {author}
             <span>Updated {formatDate(brief.updatedAt)}</span>
           </div>
 
@@ -150,6 +158,8 @@ export function BriefDetailView({
           </div>
         </Card>
       </section>
+
+      {usage}
 
       <section
         id="revisions"

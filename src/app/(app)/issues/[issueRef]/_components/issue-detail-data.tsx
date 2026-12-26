@@ -1,6 +1,7 @@
 import { ExternalTrackingData } from '@/features/projects/components/external-tracking-data'
 import { LinkedDocumentsData } from '@/features/delivery/components/linked-documents-data'
-import { AiUsageSummary } from '@/features/delivery/components/ai-usage-summary'
+import { loadModelUsage } from '@/features/usage/load-work-usage'
+import { WorkUsageData } from '@/features/usage/work-usage-data'
 import { notFound, redirect } from 'next/navigation'
 import { Suspense } from 'react'
 
@@ -435,10 +436,11 @@ export async function IssueDetailData({
           </Suspense>
           {canViewDelivery ? (
             <Suspense fallback={null}>
-              <AiUsageSummary
+              <WorkUsageData
                 orgId={orgId}
-                scope={{ issueId: issue.id }}
-                variant="panel"
+                projectId={issue.projectId}
+                usage={loadModelUsage(orgId, { issueId: issue.id })}
+                variant="section"
               />
             </Suspense>
           ) : null}
