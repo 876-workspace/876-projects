@@ -1393,7 +1393,10 @@ export async function executionBoard(
   const seenObservedKeysByMachine = new Map<string, Set<string>>()
   for (const machine of canonicalFirstMachines) {
     const canonicalId = canonicalIdOf(machine.id)
-    if (!online.has(canonicalId)) continue
+    // A superseded row of the same machine keeps the list of its last
+    // heartbeat for ever: only a row that still reports has processes.
+    if (!online.has(canonicalId) || !isBoardMachineOnline(machine, now))
+      continue
     const parsed = observedProcessIds(machine.observedProcesses)
     const bucket = observedByMachine.get(canonicalId) ?? {
       executionIds: new Set<string>(),

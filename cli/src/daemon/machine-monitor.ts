@@ -347,8 +347,14 @@ export class MachineMonitor {
         JSON.stringify(
           this.inventories && { ...this.inventories, refreshedAt: 0 }
         )
-    // Observation never blocks the heartbeat: a failed scan sends nothing new.
+    // Observation never blocks the heartbeat. One failed scan sends nothing
+    // new; a second in a row sends null, so the old list is not kept.
     const scan = await this.observer?.scan().catch(() => null)
+    const processes = scan?.changed
+      ? scan.processes
+      : this.observer?.unknownDue
+        ? null
+        : undefined
     // A failed scan reports nothing new: the next heartbeat tries again.
     const checkouts = this.checkoutsProvider
       ? await this.checkoutsProvider(scan?.processes ?? []).catch(() => null)
@@ -368,7 +374,7 @@ export class MachineMonitor {
       heavyStats !== null && heavyStatsKey !== this.sentHeavyStats?.key
     const result = await api.machineHeartbeat(this.id, this.credential!, {
       sampledAt: sample.sampledAt,
-      ...(scan?.changed ? { processes: scan.processes } : {}),
+      ...(processes !== undefined ? { processes } : {}),
       ...(candidates && candidatesKey !== this.sentCandidates
         ? { stopCandidates: candidates }
         : {}),
@@ -386,7 +392,7 @@ export class MachineMonitor {
     this.lastHeartbeatError = null
     if (t3Changed) this.publishedT3Signature = t3Signature
     if (toolsChanged) this.publishedToolsSignature = toolsSignature
-    if (scan?.changed) this.observer?.sentSet(scan.processes)
+    if (processes !== undefined) this.observer?.sentSet(processes)
     if (candidatesKey) this.sentCandidates = candidatesKey
     if (checkoutsKey) this.sentCheckouts = checkoutsKey
     if (result.claimsVersion) this.onClaimsVersion?.(result.claimsVersion)
@@ -411,8 +417,12 @@ export class MachineMonitor {
     this.lastTick = Date.now()
   }
 
+  /** What `daemon status` shows; a failing scan is a failure to publish the process list. */
   get heartbeatStatus() {
-    return { lastAcknowledgedAt: this.lastHeartbeatAcknowledgedAt, error: this.lastHeartbeatError }
+    return {
+      lastAcknowledgedAt: this.lastHeartbeatAcknowledgedAt,
+      error: this.lastHeartbeatError ?? this.observer?.scanFailure ?? null,
+    }
   }
 
   /** Main checkouts of registered repositories found on this machine. */

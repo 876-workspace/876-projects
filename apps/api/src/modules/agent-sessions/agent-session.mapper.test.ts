@@ -826,6 +826,42 @@ describe('mapSession runtimeSummary', () => {
     ).toBe('crash')
   })
 
+  it('clears a stored end class on a later sign of life, and shows an ended session no tool or files', () => {
+    const inputs = {
+      projection: null,
+      items: [
+        {
+          id: 'edit',
+          kind: 'edit',
+          title: 'Edit',
+          status: 'running',
+          startedAt: 400n,
+          endedAt: null,
+          safeAttributesJson: { filePaths: ['layout.tsx'] },
+        },
+      ],
+      events: [
+        {
+          kind: 'session.ended',
+          occurredAt: 500n,
+          source: 'process',
+          safeAttributesJson: { endClass: 'killed' },
+        },
+      ],
+    }
+    const summary = (over: Record<string, unknown>) =>
+      mapSession(row(over), 'e', 10_000, null, [], null, inputs).runtimeSummary
+
+    expect(summary({ lastServerActivityAt: 5_000n })?.endClass).toBeNull()
+    expect(summary({ lastServerActivityAt: 510n })?.endClass).toBe('killed')
+    expect(
+      summary({ finishedAt: 600n, sessionOutcome: 'cancelled' })
+    ).toMatchObject({
+      currentTool: null,
+      filesTouched: { count: 1, recent: [] },
+    })
+  })
+
   it('keeps observed/MCP-active sessions live when server/MCP activity is fresher than binding heartbeat', () => {
     const serverActive = mapSession(
       row({
@@ -1176,7 +1212,13 @@ describe('liveActivity', () => {
     at: '2026-12-20T15:00:00.000Z',
     title: null,
   }
-  const quiet = { currentTool: null, workSignalAt: null }
+  const now = Date.parse('2026-12-20T15:11:00.000Z')
+  const quiet = { currentTool: null, workSignalAt: null, now }
+
+  it('reads activity with no sign within the idle limit as unknown', () => {
+    const later = { ...quiet, now: Date.parse('2026-12-20T18:00:00.000Z') }
+    expect(liveActivity(waiting, 'stalled', later)).toBeNull()
+  })
 
   it('shows no live activity once the session ended', () => {
     expect(liveActivity(waiting, 'ended', quiet)).toBeNull()
@@ -1197,6 +1239,7 @@ describe('liveActivity', () => {
           category: null,
           startedAt: '2026-12-20T15:05:00.000Z',
         },
+        now,
         workSignalAt: '2026-12-20T15:05:00.000Z',
       })
     ).toEqual({
@@ -1213,6 +1256,7 @@ describe('liveActivity', () => {
           category: 'build',
           startedAt: '2026-12-20T15:05:00.000Z',
         },
+        now,
         workSignalAt: null,
       })?.kind
     ).toBe('running')
@@ -1222,12 +1266,14 @@ describe('liveActivity', () => {
     expect(
       liveActivity(waiting, 'active', {
         currentTool: null,
+        now,
         workSignalAt: '2026-12-20T15:10:00.000Z',
       })
     ).toBeNull()
     expect(
       liveActivity(waiting, 'idle', {
         currentTool: null,
+        now,
         workSignalAt: '2026-12-20T15:00:20.000Z',
       })
     ).toEqual(waiting)

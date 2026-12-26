@@ -59,6 +59,13 @@ describe('combined session updates', () => {
     expect(await flushDue()).toBe(0)
   })
 
+  it('sends another kind of activity at once, such as the first tool after waiting', async () => {
+    await queue(activity('Waiting', 'waiting'))
+    clock += 2_000
+    expect(await queue(activity('Reading a.ts'))).toBe('sent')
+    expect(sent).toHaveLength(2)
+  })
+
   it('posts at most 35 activity lines in a busy hour and never lets the session read as idle', async () => {
     const at: number[] = []
     const record = async () => void at.push(clock)

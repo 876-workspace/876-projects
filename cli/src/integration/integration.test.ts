@@ -1681,6 +1681,42 @@ describe('automatic harness lifecycle', () => {
     }
   })
 
+  it('sends a change of activity kind at once and a repeat of one kind once', async () => {
+    const h = home()
+    const { api, calls } = mockApi()
+    const deps = {
+      homeDir: h,
+      env: { PROJECTS_EXECUTION_ID: 'ses_k', PROJECTS_LAUNCHED_BY: 'eight76' },
+      api,
+    }
+    const hook = (event: string, payload: object = {}) =>
+      runHook(
+        'claude-code',
+        event,
+        JSON.stringify({ session_id: 'k', ...payload }),
+        deps
+      )
+    const read = () =>
+      hook('PostToolUse', {
+        tool_name: 'Read',
+        tool_input: { file_path: '/repo/a.ts' },
+      })
+    await hook('SessionStart')
+    await hook('UserPromptSubmit', { prompt: 'go' })
+    calls.length = 0
+    await hook('Stop', { effort: 'high' })
+    await read()
+    await read()
+    expect(
+      calls
+        .filter(([kind]) => kind === 'update')
+        .flatMap(
+          (call) =>
+            (call[2] as { activity?: { kind: string } }).activity?.kind ?? []
+        )
+    ).toEqual(['waiting', 'reading'])
+  })
+
   describe('claude-code first prompt', () => {
     const prompt = (id: string, extra: object = {}) =>
       JSON.stringify({ session_id: id, prompt: 'hi', ...extra })
@@ -2490,12 +2526,12 @@ describe('sub-agent visibility', () => {
       JSON.stringify({
         session_id: 'p',
         agent_id: 'a1',
-        tool_name: 'Read',
-        tool_input: {},
+        tool_name: 'Edit',
+        tool_input: { file_path: '/x/b.ts' },
       }),
       deps
     )
-    expect(calls).toHaveLength(count) // throttled
+    expect(calls).toHaveLength(count) // a repeat of one kind is throttled
   })
 
   it('registers the launch capture synchronously and activity hooks asynchronously', () => {
@@ -2592,6 +2628,13 @@ describe('sub-agent visibility', () => {
           source: 'observed',
         }),
         identityNativeRef: 'claude-code:p',
+        activity: expect.objectContaining({ kind: 'waiting' }),
+        ...(calls.some(
+          (call) =>
+            (call[2] as { identityNativePid?: number })?.identityNativePid
+        )
+          ? { identityNativePid: expect.any(Number) }
+          : {}),
       },
     ])
 

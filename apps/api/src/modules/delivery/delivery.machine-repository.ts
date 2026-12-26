@@ -377,9 +377,11 @@ export async function recordMachineHeartbeat(
                   : (nextT3LinkedEnvironments as Prisma.InputJsonValue),
             }
           : {}),
-        ...(reports('processes')
-          ? { observedProcesses: body.processes as Prisma.InputJsonValue }
-          : {}),
+        ...(body.processes === null
+          ? { observedProcesses: Prisma.DbNull }
+          : reports('processes')
+            ? { observedProcesses: body.processes as Prisma.InputJsonValue }
+            : {}),
         ...(reports('stopCandidates')
           ? { stopCandidates: body.stopCandidates as Prisma.InputJsonValue }
           : {}),

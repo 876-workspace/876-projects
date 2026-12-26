@@ -288,10 +288,11 @@ function signals(source: RecordSource) {
           title: null,
         }
       : null,
-    shown,
+    presence.state,
     {
       currentTool: resolveCurrentTool(session.tool ? [session.tool] : []),
       workSignalAt: iso(signal),
+      now: source.now,
     }
   )
   return {

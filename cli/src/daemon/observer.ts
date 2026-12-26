@@ -232,7 +232,8 @@ export async function readProcfs(root = '/proc'): Promise<ProcessTable> {
   const uptime = Number(
     (await readFile(join(root, 'uptime'), 'utf8').catch(() => '')).split(' ')[0]
   )
-  for (const entry of await readdir(root).catch(() => [] as string[])) {
+  // An unreadable table is a failed scan, never a machine without processes.
+  for (const entry of await readdir(root)) {
     if (!/^\d+$/.test(entry)) continue
     const pid = Number(entry)
     try {
@@ -565,10 +566,15 @@ export function observedSignature(processes: readonly ObservedProcess[]) {
   )
 }
 
+/** What `sent` holds after the API was told the list is unknown. */
+const UNKNOWN_LIST = 'unknown'
+
 /** Scans on every heartbeat and says whether the set changed since the last send. */
 export class ProcessObserver {
   private previous = new Map<string, { cpuSeconds: number; at: number }>()
   private sent: string | null = null
+  private failures = 0
+  private failure = ''
 
   constructor(
     private readonly options: {
@@ -586,6 +592,30 @@ export class ProcessObserver {
   ) {}
 
   async scan(): Promise<{ processes: ObservedProcess[]; changed: boolean }> {
+    try {
+      const scan = await this.scanOnce()
+      this.failures = 0
+      return scan
+    } catch (error) {
+      this.failures += 1
+      this.failure = error instanceof Error ? error.message : String(error)
+      throw error
+    }
+  }
+
+  /** Set once two scans in a row failed: the machine's list is then unknown. */
+  get scanFailure(): string | null {
+    return this.failures >= 2
+      ? `Process scan failed ${this.failures} times in a row: ${this.failure}`
+      : null
+  }
+
+  /** True while the API still holds a list that is no longer known. */
+  get unknownDue(): boolean {
+    return this.failures >= 2 && this.sent !== UNKNOWN_LIST
+  }
+
+  private async scanOnce() {
     const platform = this.options.platform ?? process.platform
     const now = this.options.now?.() ?? Date.now()
     const table = await (
@@ -611,9 +641,9 @@ export class ProcessObserver {
     await this.options.onStop?.()
   }
 
-  /** Called once the API accepted the set. */
-  sentSet(processes: readonly ObservedProcess[]) {
-    this.sent = observedSignature(processes)
+  /** Called once the API accepted the set, or null for "unknown". */
+  sentSet(processes: readonly ObservedProcess[] | null) {
+    this.sent = processes ? observedSignature(processes) : UNKNOWN_LIST
   }
 }
 
