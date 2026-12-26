@@ -1056,7 +1056,13 @@ export async function startDelegation(
         forgetObserver: () => tapRegistration.forgetObserver(),
       }
     : undefined
-  if (route.harness === 'claude' && launchTap && nativeSessionId) {
+  if (
+    route.harness === 'claude' &&
+    (!launchTap || !nativeSessionId || !projectId)
+  ) {
+    const reason = !projectId ? 'no project' : 'no stream session id'
+    options.log?.(`${executionId}: request telemetry is off: ${reason}`)
+  } else if (route.harness === 'claude' && launchTap && nativeSessionId) {
     const prepared = prepareObserverRegistration({
       executionId,
       adapterInstanceId: executionId,

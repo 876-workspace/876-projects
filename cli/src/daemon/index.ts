@@ -1,6 +1,6 @@
 import { installingPackages } from './launch/packages.js'
 import { createRetryAfterFetch } from './retry-after.js'
-import { appendFile, mkdir, rename, rm, stat } from 'node:fs/promises'
+import { appendFile, mkdir, rename, stat } from 'node:fs/promises'
 import { availableParallelism, hostname } from 'node:os'
 import { dirname, join } from 'node:path'
 
@@ -90,7 +90,7 @@ import {
   stopT3Thread,
 } from './runtimes/t3.js'
 import { Journal } from './journal.js'
-import { acquireLock } from './lock.js'
+import { acquireLock, ownsDaemonLock, readLock, releaseDaemon } from './lock.js'
 import { Outbox } from './outbox.js'
 import { envFileDir, sweepEnvFiles } from '../runtimes/env-files.js'
 import { createDaemonNoticesCache } from './notices.js'
@@ -222,6 +222,9 @@ export async function runDaemon(
   const paths = daemonPaths(options.homeDir, options.env)
   await mkdir(paths.runs, { recursive: true, mode: 0o700 })
   if (!(await acquireLock(paths.lock))) return null
+  const owner = await readLock(paths.lock)
+  if (owner?.pid !== process.pid) return null
+  const ownsLock = () => ownsDaemonLock(paths.lock, owner)
   const log = createLogger(paths.log)
   const startedAt = Date.now()
   const id = await machineId(options.homeDir)
@@ -882,6 +885,7 @@ export async function runDaemon(
   const commandChannel = startCommandChannel({
     api,
     machineId: id,
+    ownsLock,
     prepare: () => machine.tick(),
     // Workers starting, ending or changing phase send the poll back to 5 s.
     activitySignature: () =>
@@ -1027,8 +1031,7 @@ export async function runDaemon(
           timer.unref?.()
         })
       } finally {
-        await rm(paths.socket, { force: true }).catch(() => undefined)
-        await rm(paths.lock, { force: true }).catch(() => undefined)
+        await releaseDaemon(paths, owner).catch(() => undefined)
         finish()
       }
     })())
@@ -1353,7 +1356,9 @@ export async function runDaemon(
       maybeRestart({
         runningCommit: options.commit ?? 'unknown',
         installedCommit: async () =>
-          (await readInstalledTools(toolsRepo)).installed?.commit ?? null,
+          (await ownsLock())
+            ? ((await readInstalledTools(toolsRepo)).installed?.commit ?? null)
+            : null,
         isIdle: () =>
           startingDelegations === 0 &&
           !running.hasActiveStarts() &&
