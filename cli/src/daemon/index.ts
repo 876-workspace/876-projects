@@ -115,7 +115,10 @@ import {
   localToolsSource,
 } from '../local-tools-paths.js'
 import { matchCommandArgv, tryLoadSignatures } from '../guard/signatures.js'
-import { resolveOfflineExecutionId, syncOfflineExecutions } from './offline-executions.js'
+import {
+  resolveOfflineExecutionId,
+  syncOfflineExecutions,
+} from './offline-executions.js'
 
 const LOG_ROTATE_BYTES = 5 * 1024 * 1024
 const LOG_KEPT = 2
@@ -235,7 +238,11 @@ export async function runDaemon(
     const fetcher = createRetryAfterFetch()
     stored = credentials
       ? createDaemonApi(
-          createDaemonHttpApi({ ...credentials, client: cliClientIdentity(), fetch: fetcher }),
+          createDaemonHttpApi({
+            ...credentials,
+            client: cliClientIdentity(),
+            fetch: fetcher,
+          }),
           credentials.userId,
           {
             launch: createLaunchProjectsClient(
@@ -569,15 +576,26 @@ export async function runDaemon(
       // Offline recipes retain their local label after Projects registers an
       // execution. Resolve at delivery time so the original events survive.
       if (op.key.startsWith('rex:') && op.executionId.startsWith('offline-')) {
-        const executionId = await resolveOfflineExecutionId(options.homeDir, op.executionId, options.env ?? {})
-        if (!executionId) return { ok: false, retry: true, message: 'Offline Rex execution has not synced.' }
+        const executionId = await resolveOfflineExecutionId(
+          options.homeDir,
+          op.executionId,
+          options.env ?? {}
+        )
+        if (!executionId)
+          return {
+            ok: false,
+            retry: true,
+            message: 'Offline Rex execution has not synced.',
+          }
         op = { ...op, executionId }
       }
-      return (await api())?.deliver(op) ?? {
-        ok: false,
-        retry: true,
-        message: 'No Projects credentials.',
-      }
+      return (
+        (await api())?.deliver(op) ?? {
+          ok: false,
+          retry: true,
+          message: 'No Projects credentials.',
+        }
+      )
     },
     {
       now: Date.now,
@@ -591,8 +609,7 @@ export async function runDaemon(
       },
       onDelivered: (op, result) => {
         // A worker's report or end makes a notice for its parent: ask again.
-        if (op.kind === 'report' || op.kind === 'end-session')
-          clearNotices()
+        if (op.kind === 'report' || op.kind === 'end-session') clearNotices()
         void running.onDelivered(op, { ok: true, ...result })
       },
       onObserverGone: (executionId, observerId) =>
@@ -629,21 +646,29 @@ export async function runDaemon(
     homeDir: options.homeDir,
     launchTap: createLaunchTap,
     observerTokens,
+    revokeObserverCredential: async (credentialId) => {
+      const resolved = await delegationApi()
+      const revoked =
+        await resolved?.launch.revokeObserverCredential(credentialId)
+      if (revoked?.error) throw new Error(revoked.error)
+    },
     delegations: activeDelegationsOf(() => running),
     stateFile: join(paths.dir, 'rex-forwarder.json'),
-    registrations: async () => (await scanPidRegistry(options.homeDir)).flatMap((entry) =>
-      entry.rexBlock && entry.executionId
-        ? [
-            [
-              entry.rexBlock,
-              entry.executionId,
-              {
-                nativeRef: entry.nativeRef,
-                ...(entry.configDir ? { configDir: entry.configDir } : {}),
-              },
-            ] as const,
-          ]
-        : []),
+    registrations: async () =>
+      (await scanPidRegistry(options.homeDir)).flatMap((entry) =>
+        entry.rexBlock && entry.executionId
+          ? [
+              [
+                entry.rexBlock,
+                entry.executionId,
+                {
+                  nativeRef: entry.nativeRef,
+                  ...(entry.configDir ? { configDir: entry.configDir } : {}),
+                },
+              ] as const,
+            ]
+          : []
+      ),
     log: (message) => void log(message),
     onTerminal: async (executionId, terminal) => {
       const api = await delegationApi()
@@ -685,8 +710,7 @@ export async function runDaemon(
       pid: number | null,
       deadlineAt?: number,
       metadata?: import('../runtimes/rex-forwarder.js').RexLaunchMetadata
-    ) =>
-      rex.recordLaunch(blockRef, executionId, pid, deadlineAt, metadata),
+    ) => rex.recordLaunch(blockRef, executionId, pid, deadlineAt, metadata),
     workerMemoryMaxMb,
     log: (message: string) => void log(message),
   })
@@ -1299,7 +1323,9 @@ export async function runDaemon(
       log(error instanceof Error ? error.message : 'Machine enrollment failed.')
     )
   await running.start()
-  void rex.start().catch((error) => log('Rex forwarder stopped: ' + String(error)))
+  void rex
+    .start()
+    .catch((error) => log('Rex forwarder stopped: ' + String(error)))
   void commandChannel
     .dropEndedCommands()
     .catch((error) =>
@@ -1334,8 +1360,9 @@ export async function runDaemon(
   tickOffline()
   heavy.start()
   cleanup.start()
-  stopSessionUpdates = startSessionUpdateFlush(options.homeDir, (message) =>
-    void log(message)
+  stopSessionUpdates = startSessionUpdateFlush(
+    options.homeDir,
+    (message) => void log(message)
   )
   const toolsRepo = localToolsRepo(options.homeDir, options.env)
   const launcher = eight76Launcher(options.homeDir, options.env)

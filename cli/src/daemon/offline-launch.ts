@@ -37,6 +37,7 @@ import {
   type LaunchTarget,
 } from './launch-target.js'
 import { buildChildEnv, OFFLINE_EXECUTION_ENV } from './child-env.js'
+import { launchSessionId } from './launch/native-session.js'
 import { nonInteractiveGitEnv } from './git-env.js'
 import {
   offlineParentHint,
@@ -361,6 +362,7 @@ export async function launchOffline(
           },
           prompt,
           {
+            nativeSessionId: launchSessionId(route.harness),
             args: route.args,
             claudeConfigDir: route.env?.CLAUDE_CONFIG_DIR,
           }
