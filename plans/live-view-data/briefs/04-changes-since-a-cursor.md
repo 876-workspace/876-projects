@@ -12,7 +12,7 @@ Read `../guidance/02-worker-setup.md` first: where to work, what you may run and
 - `apps/api/src/http/errors.ts`: one error
 - The tests of Phase 3
 
-Phase 3 must be in your branch. Read `../decisions/D05-changes-come-from-stored-times.md` first.
+Phase 3 is in your branch: read `../reports/03-live-record-requests.md` first. The order of the lists comes from `sdk/src/live-order.ts`. Read `../decisions/D05-changes-come-from-stored-times.md` first.
 
 ## Current behaviour
 
