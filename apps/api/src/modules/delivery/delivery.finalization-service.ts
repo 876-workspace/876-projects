@@ -51,7 +51,9 @@ export async function completeRun(
   // or execution actor: recorded as actorType system, never as a user.
   systemActor = false,
   /** A session off this Run that closed it; recorded as who did. */
-  closedByExecutionId: string | null = null
+  closedByExecutionId: string | null = null,
+  // PR finalize handles Issue transitions from the explicit delivery list.
+  pullRequest?: { preserveRoot: boolean }
 ): Promise<ServiceResult<SerializedRun>> {
   if (body.result === 'interrupted' && !humanUserId && !systemInterruption)
     return {
@@ -425,6 +427,7 @@ export async function completeRun(
         finalization.supersededByRunId = successor.id
       }
       if (
+        !pullRequest &&
         body.result === 'completed' &&
         (completionState.policy?.closePolicy ?? 'on-run-complete') ===
           'on-run-complete'
@@ -458,6 +461,7 @@ export async function completeRun(
           ? `${body.completionSummary}\n\nCompleted with unfinished Briefs (${openBriefs.ids.join(', ')}): ${body.openBriefsReason}`
           : (body.completionSummary ?? undefined),
         finalizingExecutionId: finalizerId,
+        preserveRoot: pullRequest?.preserveRoot,
         requestedFinalizerId: body.finalizingExecutionId ?? null,
         closedByExecutionId,
         humanUserId,

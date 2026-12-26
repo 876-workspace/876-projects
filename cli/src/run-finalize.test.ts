@@ -286,9 +286,9 @@ describe('parseRunFinalizeArgs and CLI routing', () => {
       dryRun: false,
     })
     expect(parseRunFinalizeArgs(['--run'])).toHaveProperty('error')
-    expect(parseRunFinalizeArgs(['--run', 'imprun_1', '--bogus'])).toHaveProperty(
-      'error'
-    )
+    expect(
+      parseRunFinalizeArgs(['--run', 'imprun_1', '--bogus'])
+    ).toHaveProperty('error')
     expect(parseRunFinalizeArgs(['--help'])).toEqual({ help: true })
     expect(
       parseRunFinalizeArgs([
@@ -299,6 +299,7 @@ describe('parseRunFinalizeArgs and CLI routing', () => {
         '--plan',
         'plans/my-slug',
         '--remove-plan-folder',
+        '--end-session',
         '--dry-run',
       ])
     ).toEqual({
@@ -306,6 +307,7 @@ describe('parseRunFinalizeArgs and CLI routing', () => {
       prUrl: 'https://github.com/876/repo/pull/42',
       planFolder: 'plans/my-slug',
       removePlanFolder: true,
+      endSession: true,
       dryRun: true,
     })
   })
@@ -331,9 +333,11 @@ describe('safety guards: temp paths and plan folders', () => {
       ])
     ).toBe(true)
     expect(
-      isOwnedRunTempPath('/tmp/eight76-prepare-at-imprun_1-xYz789', 'imprun_1', [
-        'agex_child1',
-      ])
+      isOwnedRunTempPath(
+        '/tmp/eight76-prepare-at-imprun_1-xYz789',
+        'imprun_1',
+        ['agex_child1']
+      )
     ).toBe(true)
     expect(
       isOwnedRunTempPath('/tmp/eight76-pack-agex_child1-123456', 'imprun_1', [
@@ -341,9 +345,11 @@ describe('safety guards: temp paths and plan folders', () => {
       ])
     ).toBe(true)
     expect(
-      isOwnedRunTempPath('/tmp/eight76-changesets-imprun_1-qWeRtY', 'imprun_1', [
-        'agex_child1',
-      ])
+      isOwnedRunTempPath(
+        '/tmp/eight76-changesets-imprun_1-qWeRtY',
+        'imprun_1',
+        ['agex_child1']
+      )
     ).toBe(true)
     // Prefix collision: imprun_10 must NEVER match imprun_1!
     expect(
@@ -366,20 +372,32 @@ describe('safety guards: temp paths and plan folders', () => {
     expect(
       isOwnedRunTempPath('/tmp/eight76-unknown-imprun_1-aBc123', 'imprun_1', [])
     ).toBe(false)
+    expect(isOwnedRunTempPath('/tmp/notes-imprun_1.txt', 'imprun_1', [])).toBe(
+      false
+    )
     expect(
-      isOwnedRunTempPath('/tmp/notes-imprun_1.txt', 'imprun_1', [])
+      isOwnedRunTempPath(
+        '/tmp/eight76-deploy-imprun_1-abc/nested.log',
+        'imprun_1',
+        []
+      )
     ).toBe(false)
     expect(
-      isOwnedRunTempPath('/tmp/eight76-deploy-imprun_1-abc/nested.log', 'imprun_1', [])
-    ).toBe(false)
-    expect(
-      isOwnedRunTempPath('/tmp/eight76-deploy-imprun_other-abc123', 'imprun_1', [])
+      isOwnedRunTempPath(
+        '/tmp/eight76-deploy-imprun_other-abc123',
+        'imprun_1',
+        []
+      )
     ).toBe(false)
     expect(
       isOwnedRunTempPath('/tmp/imprun_1/../../etc/passwd', 'imprun_1', [])
     ).toBe(false)
     expect(
-      isOwnedRunTempPath('/var/tmp/eight76-deploy-imprun_1-abc123', 'imprun_1', [])
+      isOwnedRunTempPath(
+        '/var/tmp/eight76-deploy-imprun_1-abc123',
+        'imprun_1',
+        []
+      )
     ).toBe(false)
   })
 
@@ -585,7 +603,14 @@ describe('real git worktrees safety', () => {
       deadlineAt: null,
       startupUnconfirmed: false,
       sharedTree: false,
-      exit: { at: 2, code: 0, known: true, signal: null, cause: 'exit', detail: null },
+      exit: {
+        at: 2,
+        code: 0,
+        known: true,
+        signal: null,
+        cause: 'exit',
+        detail: null,
+      },
       recoveryReportId: null,
       reportReadyAt: null,
       runtimeStatus: 'exited',
@@ -628,7 +653,15 @@ describe('real git worktrees safety', () => {
     const discovered = await listRunWorktreesFromHost(
       homeDir,
       'imprun_1',
-      ['agex_main', 'agex_1', 'agex_2', 'agex_3', 'agex_5', 'agex_6a', 'agex_7'],
+      [
+        'agex_main',
+        'agex_1',
+        'agex_2',
+        'agex_3',
+        'agex_5',
+        'agex_6a',
+        'agex_7',
+      ],
       { readProc: async () => new Map() }
     )
 
@@ -773,7 +806,10 @@ describe('runFinalizeCommand end-to-end with fake API', () => {
       '# Demo\n\nRun: imprun_1\n'
     )
     const runDeployDir = mkdtempSync(
-      path.join(fakeTmp, runScopedTempPrefix('deploy', { PROJECTS_RUN_ID: 'imprun_1' }))
+      path.join(
+        fakeTmp,
+        runScopedTempPrefix('deploy', { PROJECTS_RUN_ID: 'imprun_1' })
+      )
     )
     const childPackDir = mkdtempSync(
       path.join(
@@ -782,7 +818,10 @@ describe('runFinalizeCommand end-to-end with fake API', () => {
       )
     )
     const collidingDir = mkdtempSync(
-      path.join(fakeTmp, runScopedTempPrefix('deploy', { PROJECTS_RUN_ID: 'imprun_10' }))
+      path.join(
+        fakeTmp,
+        runScopedTempPrefix('deploy', { PROJECTS_RUN_ID: 'imprun_10' })
+      )
     )
     const otherRunDir = mkdtempSync(
       path.join(
@@ -809,7 +848,10 @@ describe('runFinalizeCommand end-to-end with fake API', () => {
         selfExecutionId: 'agex_root',
         print: (line) => lines.push(line),
         collectBranchCommits: () => [],
-        cancelAndWaitChild: async (_runId, childId): Promise<RunFinalizeChildCancelResult> => {
+        cancelAndWaitChild: async (
+          _runId,
+          childId
+        ): Promise<RunFinalizeChildCancelResult> => {
           cancelled.push(childId)
           return { status: 'stopped' }
         },
@@ -922,7 +964,10 @@ describe('runFinalizeCommand end-to-end with fake API', () => {
       '# Demo\n\nRun: imprun_1\n'
     )
     const dryRunTempDir = mkdtempSync(
-      path.join(fakeTmp, runScopedTempPrefix('deploy', { PROJECTS_RUN_ID: 'imprun_1' }))
+      path.join(
+        fakeTmp,
+        runScopedTempPrefix('deploy', { PROJECTS_RUN_ID: 'imprun_1' })
+      )
     )
 
     const { api, finalizeCalls, receiptUpserts } = createFakeApi({
@@ -1166,7 +1211,12 @@ describe('deletion safety regressions (F01, F02, F04, F05, F06, F09, F13)', () =
     const { api, receiptUpserts } = createFakeApi({
       prState: 'open',
       openChildExecutionIds: ['agex_parent', 'agex_self', 'agex_sibling'],
-      allExecutionIds: ['agex_root', 'agex_parent', 'agex_self', 'agex_sibling'],
+      allExecutionIds: [
+        'agex_root',
+        'agex_parent',
+        'agex_self',
+        'agex_sibling',
+      ],
       executions: {
         agex_self: {
           id: 'agex_self',
@@ -1255,7 +1305,10 @@ describe('deletion safety regressions (F01, F02, F04, F05, F06, F09, F13)', () =
     symlinkSync(outsideDir, symlinkPath)
     // Owned launcher dir -> removed
     const ownedDir = mkdtempSync(
-      path.join(fakeTmp, runScopedTempPrefix('deploy', { PROJECTS_RUN_ID: 'imprun_1' }))
+      path.join(
+        fakeTmp,
+        runScopedTempPrefix('deploy', { PROJECTS_RUN_ID: 'imprun_1' })
+      )
     )
     // Non-launcher file containing runId -> survives!
     const nonLauncher = path.join(fakeTmp, 'notes-imprun_1.txt')
@@ -1574,7 +1627,12 @@ describe('fix pass 2 regressions (F02, F05, F07, N01, N02, N03, N05)', () => {
     const { api: apiSelfReject, receiptUpserts: upserts1 } = createFakeApi({
       prState: 'merged',
       openChildExecutionIds: ['agex_parent', 'agex_self', 'agex_sibling'],
-      allExecutionIds: ['agex_root', 'agex_parent', 'agex_self', 'agex_sibling'],
+      allExecutionIds: [
+        'agex_root',
+        'agex_parent',
+        'agex_self',
+        'agex_sibling',
+      ],
     })
     apiSelfReject.getExecution = async (_org, id) => {
       if (id === 'agex_self') throw new Error('API timeout')
@@ -1688,7 +1746,11 @@ describe('fix pass 2 regressions (F02, F05, F07, N01, N02, N03, N05)', () => {
       detail: 'could not resolve own ancestry',
     })
     expect(upserts2[0]!.remaining).toEqual(
-      expect.arrayContaining(['execution:agex_grandparent', tempDir, 'plans/demo'])
+      expect.arrayContaining([
+        'execution:agex_grandparent',
+        tempDir,
+        'plans/demo',
+      ])
     )
   })
 
@@ -1710,11 +1772,13 @@ describe('fix pass 2 regressions (F02, F05, F07, N01, N02, N03, N05)', () => {
     )
 
     // 1. cancelAndWaitChild returns 'not-owned'
-    const { api: apiNotOwned, receiptUpserts: upsertsNotOwned } = createFakeApi({
-      prState: 'merged',
-      openChildExecutionIds: ['agex_child1'],
-      allExecutionIds: ['agex_root', 'agex_child1'],
-    })
+    const { api: apiNotOwned, receiptUpserts: upsertsNotOwned } = createFakeApi(
+      {
+        prState: 'merged',
+        openChildExecutionIds: ['agex_child1'],
+        allExecutionIds: ['agex_root', 'agex_child1'],
+      }
+    )
     const removeWt1 = vi.fn()
     await runFinalizeCommand(['--run', 'imprun_1'], {
       api: apiNotOwned,
@@ -1771,12 +1835,14 @@ describe('fix pass 2 regressions (F02, F05, F07, N01, N02, N03, N05)', () => {
     )
 
     // 2. Externally launched child in nonOwnedOpenChildExecutionIds (with no managed open children)
-    const { api: apiExternal, receiptUpserts: upsertsExternal } = createFakeApi({
-      prState: 'merged',
-      openChildExecutionIds: [],
-      nonOwnedOpenChildExecutionIds: ['agex_ext'],
-      allExecutionIds: ['agex_root', 'agex_ext'],
-    })
+    const { api: apiExternal, receiptUpserts: upsertsExternal } = createFakeApi(
+      {
+        prState: 'merged',
+        openChildExecutionIds: [],
+        nonOwnedOpenChildExecutionIds: ['agex_ext'],
+        allExecutionIds: ['agex_root', 'agex_ext'],
+      }
+    )
     const removeWt2 = vi.fn()
     await runFinalizeCommand(['--run', 'imprun_1'], {
       api: apiExternal,
@@ -1937,7 +2003,14 @@ describe('fix pass 2 regressions (F02, F05, F07, N01, N02, N03, N05)', () => {
       deadlineAt: null,
       startupUnconfirmed: false,
       sharedTree: false,
-      exit: { at: 2, code: 0, known: true, signal: null, cause: 'exit', detail: null },
+      exit: {
+        at: 2,
+        code: 0,
+        known: true,
+        signal: null,
+        cause: 'exit',
+        detail: null,
+      },
       recoveryReportId: null,
       reportReadyAt: null,
       runtimeStatus: 'exited',
@@ -2030,11 +2103,9 @@ describe('fix pass 2 regressions (F02, F05, F07, N01, N02, N03, N05)', () => {
     )
 
     // Verify real isolateChangesetsForPackages launcher creates a matching run-named temp dir
-    const isolation = isolateChangesetsForPackages(
-      repo,
-      new Set(['@876/a']),
-      { PROJECTS_RUN_ID: 'imprun_1' }
-    )
+    const isolation = isolateChangesetsForPackages(repo, new Set(['@876/a']), {
+      PROJECTS_RUN_ID: 'imprun_1',
+    })
     try {
       expect(path.basename(isolation.tempDir)).toMatch(
         /^eight76-changesets-imprun_1-.+/
@@ -2188,7 +2259,11 @@ describe('fix pass 3 regression (V01)', () => {
 
     const daemonDir = path.join(homeDir, '.876', 'daemon')
     mkdirSync(daemonDir, { recursive: true })
-    const makeManagedEntry = (id: string, executionId: string, cwd: string) => ({
+    const makeManagedEntry = (
+      id: string,
+      executionId: string,
+      cwd: string
+    ) => ({
       id,
       managed: true,
       phase: 'finalized',
@@ -2306,9 +2381,9 @@ describe('fix pass 3 regression (V01)', () => {
     expect(existsSync(wtManagedClaude)).toBe(true)
     expect(existsSync(wtManagedT3)).toBe(true)
     expect(existsSync(wtDaemonOwned)).toBe(true)
-    expect(
-      upserts1[0]!.steps.find((s) => s.name === 'worktrees')?.status
-    ).toBe('skipped')
+    expect(upserts1[0]!.steps.find((s) => s.name === 'worktrees')?.status).toBe(
+      'skipped'
+    )
     expect(upserts1[0]!.remaining?.sort()).toEqual(
       [wtDaemonOwned, wtManagedClaude, wtManagedOther, wtManagedT3].sort()
     )
@@ -2466,8 +2541,12 @@ describe('non-completed Run blocker', () => {
     expect(existsSync(path.join(repo, 'plans', 'demo'))).toBe(true)
     expect(upsertCleanupReceipt).not.toHaveBeenCalled()
     expect(lines.find((l) => l.startsWith('receipt:'))).toContain('failed')
-    expect(lines.find((l) => l.startsWith('receipt:'))).toContain('not completed')
-    expect(lines.find((l) => l.startsWith('plan-folder:'))).toContain('Kept plans/demo')
+    expect(lines.find((l) => l.startsWith('receipt:'))).toContain(
+      'not completed'
+    )
+    expect(lines.find((l) => l.startsWith('plan-folder:'))).toContain(
+      'Kept plans/demo'
+    )
   })
 })
 
@@ -2505,7 +2584,10 @@ describe('PR lookup and squash-merge commit collection', () => {
 
     // Simulate squash-merge commit directly on main after feature branch deletion
     mkdirSync(path.join(repo, 'src'), { recursive: true })
-    writeFileSync(path.join(repo, 'src', 'fleet.ts'), 'export const ok = true\n')
+    writeFileSync(
+      path.join(repo, 'src', 'fleet.ts'),
+      'export const ok = true\n'
+    )
     git(repo, 'add', '.')
     git(repo, 'commit', '-m', 'fix: fleet usage visibility (#1093)')
     const squashSha = git(repo, 'rev-parse', 'HEAD')
@@ -2525,12 +2607,9 @@ describe('PR lookup and squash-merge commit collection', () => {
     })
 
     // Different PR repository: must NOT collect commits from this local repo
-    const wrongRepo = await collectBranchCommitsFromGit(
-      repo,
-      null,
-      undefined,
-      { prUrl: 'https://github.com/876-workspace/876-projects/pull/1093' }
-    )
+    const wrongRepo = await collectBranchCommitsFromGit(repo, null, undefined, {
+      prUrl: 'https://github.com/876-workspace/876-projects/pull/1093',
+    })
     expect(wrongRepo).toEqual([])
   })
 
