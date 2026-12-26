@@ -8,6 +8,32 @@ import {
   usageReading as reading,
 } from './__tests__/usage.fixture.js'
 import { recordClientUsage, recordUsage } from './delivery.usage-records.js'
+import { selectObservations } from './delivery.usage-selection.js'
+
+it('counts old requests until a transcript covers the same session and execution', () => {
+  const old = {
+    executionId: 'first',
+    requestKey: 'legacy:history-scan:codex:session-a:1',
+    nativeSessionId: null,
+    source: 'transcript',
+  }
+  const current = {
+    executionId: 'first',
+    requestKey: 'codex:response',
+    nativeSessionId: 'session-a',
+    source: 'transcript',
+  }
+  expect(selectObservations([old])).toEqual([old])
+  expect(selectObservations([old, current])).toEqual([current])
+  for (const other of [
+    { ...current, nativeSessionId: 'session' },
+    { ...current, executionId: 'second' },
+    { ...current, source: 'telemetry' },
+    { ...current, requestKey: 'legacy:history-scan:codex:session-a:2' },
+  ]) {
+    expect(selectObservations([old, other])).toEqual([old, other])
+  }
+})
 
 describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
   'usage records in Postgres',
@@ -181,6 +207,12 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         observations: [reading(key('new'), inSession)],
         scan: { ...scan, done: false },
       })
+      expect(await totals(execution)).toMatchObject({
+        requestCount: 5,
+        inputTokens: 5_000,
+        incompleteReasons: [],
+      })
+      expect(await records(execution)).toHaveLength(7)
       expect(
         await send(execution, {
           observations: [reading(key('kept'), inSession)],
