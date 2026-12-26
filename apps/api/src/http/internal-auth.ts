@@ -118,7 +118,8 @@ export async function requireInternalKey(
                 ? 'guidance.propose'
               : route.startsWith('/delivery/') && req.method === 'GET'
                 ? route.startsWith('/delivery/executions/') ||
-                  route.startsWith('/delivery/agent-sessions/')
+                  route.startsWith('/delivery/agent-sessions/') ||
+                  route.startsWith('/delivery/live/')
                   ? 'execution.self.read'
                   : 'run.read'
                 : route.startsWith('/delivery/executions/') &&

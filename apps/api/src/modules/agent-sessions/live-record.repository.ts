@@ -1,0 +1,472 @@
+/** The statements of the live records. Each reads a whole page at once. */
+import type { LiveAgentCounts, LiveState } from '@876/projects/contracts'
+import { Prisma } from '../../db/generated/prisma/client.js'
+import { bigints, readSections } from '../../db/json-sections.js'
+import {
+  TERMINAL_EXECUTION_STATUS_LIST,
+  TERMINAL_RUN_STATUSES,
+} from '../delivery/delivery.lifecycle.js'
+import { HANDOFF_RUNTIME_PROVIDER } from '../delivery/handoff-runtime.js'
+import { WAITING_STATES } from '../execution-requests/execution-request.policy.js'
+import {
+  TOOL_ITEM_KINDS,
+  type RuntimeItemInput,
+} from './agent-session.mapper.js'
+import {
+  isSessionExecution,
+  lookup,
+  runRootsAndStrays,
+  withinHops,
+} from './agent-session.tree-repository.js'
+
+/** The states of a queue request whose session has not necessarily begun. */
+const OPEN_LAUNCH_STATES = [...WAITING_STATES, 'reserved', 'starting']
+
+/** A launch that waits for a machine or is starting (D04). */
+export type QueuedLaunch = {
+  /** The id its Execution has or will have. */
+  id: string
+  parentId: string
+  runId: string
+  issueId: string
+  briefId: string
+  briefTitle: string | null
+  machineId: string | null
+  reasonCode: string | null
+  reasonDetail: string | null
+  createdAt: number
+  projectId: string
+  /** Null when there is no Execution yet. */
+  executionStatus: string | null
+}
+
+/** The open queue requests of a tenant, oldest first. */
+export async function queuedLaunches(
+  tx: Prisma.TransactionClient,
+  tenantId: string
+): Promise<QueuedLaunch[]> {
+  const { launches } = await readSections<{ launches: QueuedLaunch }>(tx, {
+    launches: Prisma.sql`
+      SELECT d.task_id AS id, d.parent_execution_id AS "parentId",
+        d.run_id AS "runId", d.issue_id AS "issueId", d.brief_id AS "briefId",
+        b.title AS "briefTitle", d.machine_id AS "machineId",
+        d.reason_code AS "reasonCode", d.reason_detail AS "reasonDetail",
+        d.created_at AS "createdAt", r.project_id AS "projectId",
+        e.status AS "executionStatus"
+      FROM projects_run_dispatch_items d
+      JOIN projects_runs r ON r.tenant_id = d.tenant_id AND r.id = d.run_id
+      LEFT JOIN projects_briefs b
+        ON b.tenant_id = d.tenant_id AND b.id = d.brief_id
+      LEFT JOIN projects_executions e
+        ON e.tenant_id = d.tenant_id AND e.id = d.task_id
+      WHERE d.tenant_id = ${tenantId}
+        AND d.state = ANY(${OPEN_LAUNCH_STATES}::text[])
+      ORDER BY d.created_at, d.id`,
+  })
+  return launches
+}
+
+/**
+ * The agents under each root, however long ago they ended. The walk follows
+ * `lineageOutlines`, and the states are those of `liveState`.
+ */
+export async function agentCounts(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  rootIds: readonly string[],
+  readableProjectIds?: ReadonlySet<string>
+): Promise<Map<string, LiveAgentCounts>> {
+  const counts = new Map<string, LiveAgentCounts>(
+    rootIds.map((id) => [
+      id,
+      { queued: 0, running: 0, finished: 0, failed: 0, total: 0 },
+    ])
+  )
+  if (!rootIds.length) return counts
+  const ids = [...rootIds]
+  const readable = readableProjectIds
+    ? Prisma.sql`AND r.project_id = ANY(${[...readableProjectIds]}::text[])`
+    : Prisma.empty
+  const rows = await tx.$queryRaw<
+    { rootId: string; state: LiveState; count: number }[]
+  >(Prisma.sql`
+    WITH RECURSIVE roots AS (
+      SELECT unnest(${ids}::text[]) AS id
+    ), ${runRootsAndStrays(
+      tenantId,
+      Prisma.sql`SELECT own.run_id FROM projects_executions own
+        WHERE own.tenant_id = ${tenantId} AND own.id = ANY(${ids}::text[])`
+    )}, walk AS (
+      SELECT id AS root_id, id, 0 AS hop FROM roots
+      UNION
+      SELECT run_root.id, strays.id, 0 FROM strays
+      JOIN run_root ON run_root.run_id = strays.run_id
+      WHERE run_root.id IN (SELECT id FROM roots)
+      UNION
+      SELECT walk.root_id, e.id, walk.hop + 1 FROM walk
+      ${lookup(tenantId, Prisma.sql`found.parent_execution_id = walk.id`)}
+      WHERE ${withinHops(Prisma.sql`walk.hop`)}
+    ), members AS MATERIALIZED (
+      -- Once each, also when stored parents form a circle.
+      SELECT DISTINCT root_id, id FROM walk
+    ), launches AS MATERIALIZED (
+      SELECT d.task_id, d.parent_execution_id, d.run_id
+      FROM projects_run_dispatch_items d
+      WHERE d.tenant_id = ${tenantId}
+        AND d.state = ANY(${OPEN_LAUNCH_STATES}::text[])
+    ), counted AS (
+      SELECT m.root_id, m.id,
+        CASE
+          WHEN e.session_outcome = 'failed' THEN 'failed'
+          WHEN e.session_outcome IS NOT NULL THEN 'finished'
+          WHEN e.status IN ('completed', 'canceled', 'cancelled') THEN 'finished'
+          WHEN e.status = ANY(${[...TERMINAL_EXECUTION_STATUS_LIST]}::text[])
+            OR e.finished_at IS NOT NULL THEN 'failed'
+          WHEN r.status = 'failed' THEN 'failed'
+          WHEN r.status = ANY(${[...TERMINAL_RUN_STATUSES]}::text[]) THEN 'finished'
+          WHEN e.status = 'queued' OR b.runtime_status = 'pending' THEN 'queued'
+          ELSE 'running'
+        END AS state
+      FROM members m
+      ${lookup(tenantId, Prisma.sql`found.id = m.id`)}
+      JOIN projects_runs r ON r.tenant_id = e.tenant_id AND r.id = e.run_id
+      LEFT JOIN projects_execution_runtime_bindings b
+        ON b.tenant_id = e.tenant_id AND b.execution_id = e.id
+      WHERE m.id <> m.root_id
+        AND b.provider IS DISTINCT FROM ${HANDOFF_RUNTIME_PROVIDER}
+        AND ${isSessionExecution} ${readable}
+      UNION
+      SELECT m.root_id, d.task_id, 'queued'
+      FROM members m
+      JOIN launches d ON d.parent_execution_id = m.id
+      JOIN projects_runs r ON r.tenant_id = ${tenantId} AND r.id = d.run_id
+      WHERE NOT EXISTS (SELECT 1 FROM projects_executions begun
+        WHERE begun.tenant_id = ${tenantId} AND begun.id = d.task_id) ${readable}
+    )
+    SELECT root_id AS "rootId", state, count(*)::int AS count
+    FROM counted GROUP BY root_id, state`)
+  for (const { rootId, state, count } of rows) {
+    const total = counts.get(rootId)!
+    total[state] = count
+    total.total += count
+  }
+  return counts
+}
+
+export type RecordBinding = {
+  authority: string
+  harness: string | null
+  model: string | null
+  reasoningEffort: string | null
+  runtimeStatus: string | null
+  heartbeatAt: bigint | null
+  runtimeUpdatedAt: bigint | null
+  machineId: string | null
+}
+
+export type RecordTask = {
+  id: string
+  title: string
+  status: string
+  issueId: string
+}
+
+/** One Execution with what its record shows. */
+export type RecordSession = {
+  id: string
+  runId: string
+  parentExecutionId: string | null
+  briefId: string | null
+  assignedIssueId: string | null
+  status: string
+  role: string
+  nativeRef: string | null
+  sessionTitle: string | null
+  sessionStage: string | null
+  sessionOutcome: string | null
+  sessionActivityText: string | null
+  sessionActivityKind: string | null
+  sessionActivitySource: string | null
+  sessionActivityAt: bigint | null
+  identitySources: Prisma.JsonValue
+  harnessKey: string | null
+  modelKey: string | null
+  rawModelIdentifier: string | null
+  reasoningEffort: string | null
+  rawReasoningEffort: string | null
+  createdAt: bigint
+  startedAt: bigint | null
+  finishedAt: bigint | null
+  lastServerActivityAt: bigint | null
+  lastMcpActivityAt: bigint | null
+  lastRuntimeEventAt: bigint | null
+  runTitle: string
+  runStatus: string
+  runIssueId: string
+  briefTitle: string | null
+  taskTitle: string | null
+  parentTitle: string | null
+  parentRunTitle: string | null
+  binding: RecordBinding | null
+  /** Its todos, ordered by position. */
+  tasks: RecordTask[]
+  /** The newest report that is not a recovery one. */
+  reportId: string | null
+  /** The newest tool that is still open. */
+  tool: RuntimeItemInput | null
+}
+
+export type RecordIssue = {
+  id: string
+  identifier: string
+  title: string
+  status: string
+  goalId: string | null
+  creatorActorId: string | null
+  projectId: string | null
+}
+
+type SessionRecord = Omit<RecordSession, 'binding' | 'tasks' | 'tool'> & {
+  binding: RecordBinding | null
+}
+type ToolRecord = Omit<RuntimeItemInput, 'startedAt' | 'endedAt'> & {
+  executionId: string
+  startedAt: number
+}
+
+/**
+ * The Executions of one page and the Issues they and their queue requests
+ * name, in one statement.
+ */
+export async function recordRows(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  ids: readonly string[]
+): Promise<{
+  sessions: Map<string, RecordSession>
+  issues: Map<string, RecordIssue>
+}> {
+  if (!ids.length) return { sessions: new Map(), issues: new Map() }
+  const found = await readSections<{
+    sessions: SessionRecord
+    tasks: RecordTask & { executionId: string }
+    issues: RecordIssue
+    reports: { executionId: string; id: string }
+    tools: ToolRecord
+  }>(
+    tx,
+    {
+      sessions: Prisma.sql`
+        SELECT e.id, e.run_id AS "runId",
+          e.parent_execution_id AS "parentExecutionId", e.brief_id AS "briefId",
+          e.assigned_issue_id AS "assignedIssueId", e.status, e.role,
+          e.native_ref AS "nativeRef", e.session_title AS "sessionTitle",
+          e.session_stage AS "sessionStage",
+          e.session_outcome AS "sessionOutcome",
+          e.session_activity_text AS "sessionActivityText",
+          e.session_activity_kind AS "sessionActivityKind",
+          e.session_activity_source AS "sessionActivitySource",
+          e.session_activity_at AS "sessionActivityAt",
+          e.identity_sources AS "identitySources",
+          e.harness_key AS "harnessKey", e.model_key AS "modelKey",
+          e.raw_model_identifier AS "rawModelIdentifier",
+          e.reasoning_effort AS "reasoningEffort",
+          e.raw_reasoning_effort AS "rawReasoningEffort",
+          e.created_at AS "createdAt", e.started_at AS "startedAt",
+          e.finished_at AS "finishedAt",
+          e.last_server_activity_at AS "lastServerActivityAt",
+          p.last_mcp_activity_at AS "lastMcpActivityAt",
+          p.last_runtime_event_at AS "lastRuntimeEventAt",
+          r.title AS "runTitle", r.status AS "runStatus",
+          r.issue_id AS "runIssueId", brief.title AS "briefTitle",
+          task.title AS "taskTitle", parent.session_title AS "parentTitle",
+          parent_run.title AS "parentRunTitle",
+          CASE WHEN b.execution_id IS NOT NULL THEN json_build_object(
+            'authority', b.authority, 'harness', b.harness, 'model', b.model,
+            'reasoningEffort', b.reasoning_effort,
+            'runtimeStatus', b.runtime_status, 'heartbeatAt', b.heartbeat_at,
+            'runtimeUpdatedAt', b.runtime_updated_at,
+            'machineId', b.machine_id) END AS binding
+        FROM shown e
+        JOIN projects_runs r ON r.tenant_id = e.tenant_id AND r.id = e.run_id
+        LEFT JOIN projects_execution_runtime_bindings b
+          ON b.tenant_id = e.tenant_id AND b.execution_id = e.id
+        LEFT JOIN projects_execution_runtime_projections p
+          ON p.tenant_id = e.tenant_id AND p.execution_id = e.id
+        LEFT JOIN projects_briefs brief
+          ON brief.tenant_id = e.tenant_id AND brief.id = e.brief_id
+        LEFT JOIN projects_run_tasks task
+          ON task.tenant_id = e.tenant_id AND task.id = e.task_id
+        LEFT JOIN projects_executions parent
+          ON parent.tenant_id = e.tenant_id AND parent.id = e.parent_execution_id
+        LEFT JOIN projects_runs parent_run
+          ON parent_run.tenant_id = e.tenant_id AND parent_run.id = parent.run_id`,
+      tasks: Prisma.sql`SELECT * FROM todos ORDER BY position, id`,
+      issues: Prisma.sql`
+        SELECT i.id, i.identifier, i.title, i.status, i.goal_id AS "goalId",
+          i.creator_actor_id AS "creatorActorId", i.project_id AS "projectId"
+        FROM projects_issues i
+        WHERE i.tenant_id = ${tenantId} AND i.id IN (
+          SELECT assigned_issue_id FROM shown WHERE assigned_issue_id IS NOT NULL
+          UNION SELECT r.issue_id FROM projects_runs r
+            WHERE r.tenant_id = ${tenantId} AND r.id IN (SELECT run_id FROM shown)
+          UNION SELECT "issueId" FROM todos
+          UNION SELECT d.issue_id FROM projects_run_dispatch_items d
+            WHERE d.tenant_id = ${tenantId} AND d.task_id = ANY(${[...ids]}::text[]))`,
+      reports: Prisma.sql`
+        SELECT DISTINCT ON (execution_id) execution_id AS "executionId", id
+        FROM projects_execution_reports
+        WHERE tenant_id = ${tenantId} AND execution_id IN (SELECT id FROM shown)
+          AND kind <> 'recovery'
+        ORDER BY execution_id, submitted_at DESC, sequence DESC, id DESC`,
+      tools: Prisma.sql`
+        SELECT DISTINCT ON (execution_id) id, execution_id AS "executionId",
+          kind, title, status, started_at AS "startedAt",
+          json_build_object('toolName', safe_attributes_json->'toolName',
+            'tool_name', safe_attributes_json->'tool_name') AS "safeAttributesJson"
+        FROM projects_execution_items
+        WHERE tenant_id = ${tenantId} AND execution_id IN (SELECT id FROM shown)
+          AND ended_at IS NULL AND status NOT IN ('completed', 'failed')
+          AND kind = ANY(${[...TOOL_ITEM_KINDS]}::text[])
+        ORDER BY execution_id, started_at DESC, id DESC`,
+    },
+    Prisma.sql`WITH shown AS MATERIALIZED (
+        SELECT e.* FROM projects_executions e
+        WHERE e.tenant_id = ${tenantId} AND e.id = ANY(${[...ids]}::text[])
+      ), todos AS MATERIALIZED (
+        SELECT id, assigned_execution_id AS "executionId", title, status,
+          issue_id AS "issueId", position
+        FROM projects_run_tasks
+        WHERE tenant_id = ${tenantId}
+          AND assigned_execution_id IN (SELECT id FROM shown)
+      )`
+  )
+  const tasks = new Map<string, RecordTask[]>()
+  for (const task of found.tasks) {
+    const own = tasks.get(task.executionId)
+    if (own) own.push(task)
+    else tasks.set(task.executionId, [task])
+  }
+  const reports = new Map(found.reports.map((row) => [row.executionId, row.id]))
+  const tools = new Map(found.tools.map((row) => [row.executionId, row]))
+  return {
+    issues: new Map(found.issues.map((issue) => [issue.id, issue])),
+    sessions: new Map(
+      found.sessions.map(({ binding, ...session }) => {
+        const tool = tools.get(session.id)
+        return [
+          session.id,
+          {
+            ...bigints(session, [
+              'createdAt',
+              'startedAt',
+              'finishedAt',
+              'lastServerActivityAt',
+              'lastMcpActivityAt',
+              'lastRuntimeEventAt',
+              'sessionActivityAt',
+            ]),
+            binding:
+              binding && bigints(binding, ['heartbeatAt', 'runtimeUpdatedAt']),
+            tasks: tasks.get(session.id) ?? [],
+            reportId: reports.get(session.id) ?? null,
+            tool: tool
+              ? { ...bigints(tool, ['startedAt']), endedAt: null }
+              : null,
+          } as RecordSession,
+        ]
+      })
+    ),
+  }
+}
+
+/** The machine each of the Executions runs on, for the `machine` filter. */
+export async function machineIds(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  ids: readonly string[]
+): Promise<Map<string, string>> {
+  const rows = await tx.$queryRaw<{ id: string; machineId: string }[]>(
+    Prisma.sql`SELECT execution_id AS id, machine_id AS "machineId"
+      FROM projects_execution_runtime_bindings
+      WHERE tenant_id = ${tenantId} AND execution_id = ANY(${[...ids]}::text[])
+        AND machine_id IS NOT NULL`
+  )
+  return new Map(rows.map((row) => [row.id, row.machineId]))
+}
+
+export type TodoRow = {
+  id: string
+  agentId: string
+  title: string
+  status: string
+  position: number
+  startedAt: number | null
+  completedAt: number | null
+  updatedAt: number
+}
+
+export type ProjectRow = { id: string; key: string; name: string }
+export type GoalRow = ProjectRow & { projectId: string }
+export type BriefRow = { id: string; key: string; title: string }
+export type ReportRow = {
+  id: string
+  status: string
+  result: string | null
+  title: string
+  summary: string
+  submittedAt: number
+}
+
+/** The related records of a page: each kind is read once, all in one statement. */
+export async function relatedRows(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  wanted: {
+    projectIds: readonly string[]
+    goalIds: readonly string[]
+    briefIds: readonly string[]
+    reportIds: readonly string[]
+    /** The sessions whose todos are asked for. */
+    todoAgentIds: readonly string[]
+    /** The most todos of each session; all of them when unset. */
+    todosEach?: number
+  }
+) {
+  const each = wanted.todosEach
+    ? Prisma.sql`WHERE ranked.nth <= ${wanted.todosEach}`
+    : Prisma.empty
+  return readSections<{
+    projects: ProjectRow
+    goals: GoalRow
+    briefs: BriefRow
+    reports: ReportRow
+    todos: TodoRow
+  }>(tx, {
+    projects: Prisma.sql`SELECT id, key, name FROM projects_projects
+      WHERE tenant_id = ${tenantId} AND id = ANY(${[...wanted.projectIds]}::text[])`,
+    goals: Prisma.sql`SELECT id, key, name, project_id AS "projectId"
+      FROM projects_goals
+      WHERE tenant_id = ${tenantId} AND id = ANY(${[...wanted.goalIds]}::text[])
+        AND deleted_at IS NULL`,
+    briefs: Prisma.sql`SELECT id, key, title FROM projects_briefs
+      WHERE tenant_id = ${tenantId} AND id = ANY(${[...wanted.briefIds]}::text[])`,
+    reports: Prisma.sql`SELECT id, status, result, title, summary,
+        submitted_at AS "submittedAt"
+      FROM projects_execution_reports
+      WHERE tenant_id = ${tenantId} AND id = ANY(${[...wanted.reportIds]}::text[])`,
+    todos: Prisma.sql`SELECT id, "agentId", title, status, position,
+        "startedAt", "completedAt", "updatedAt"
+      FROM (
+        SELECT id, assigned_execution_id AS "agentId", title, status, position,
+          started_at AS "startedAt", completed_at AS "completedAt",
+          updated_at AS "updatedAt",
+          row_number() OVER (PARTITION BY assigned_execution_id
+            ORDER BY position, id) AS nth
+        FROM projects_run_tasks
+        WHERE tenant_id = ${tenantId}
+          AND assigned_execution_id = ANY(${[...wanted.todoAgentIds]}::text[])
+      ) ranked ${each}
+      ORDER BY "agentId", position, id`,
+  })
+}

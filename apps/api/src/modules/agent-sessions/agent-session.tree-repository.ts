@@ -32,7 +32,7 @@ const WORK_EVENT_KINDS =
 const LINEAGE_HOPS = 10
 
 /** Bounded on both sides, since Postgres expects few rows of such a range. */
-const withinHops = (hop: Prisma.Sql) =>
+export const withinHops = (hop: Prisma.Sql) =>
   Prisma.sql`${hop} BETWEEN 0 AND ${LINEAGE_HOPS - 1}`
 
 /**
@@ -88,7 +88,7 @@ const outlineColumns = Prisma.sql`
  * query before it. A plain join lets Postgres read the tenant's whole history,
  * because it overrates how many rows a recursive step returns.
  */
-const lookup = (tenantId: string, on: Prisma.Sql) => Prisma.sql`
+export const lookup = (tenantId: string, on: Prisma.Sql) => Prisma.sql`
   CROSS JOIN LATERAL (SELECT * FROM projects_executions found
     WHERE found.tenant_id = ${tenantId} AND ${on} OFFSET 0) e`
 const outlineJoins = Prisma.sql`
@@ -99,7 +99,7 @@ const outlineJoins = Prisma.sql`
     ON p.tenant_id = e.tenant_id AND p.execution_id = e.id`
 
 /** The same rows as `sessionExecution` in agent-session.repository.ts. */
-const isSessionExecution = Prisma.sql`(
+export const isSessionExecution = Prisma.sql`(
   e.parent_execution_id IS NOT NULL
   OR EXISTS (SELECT 1 FROM projects_executions child
     WHERE child.tenant_id = e.tenant_id AND child.parent_execution_id = e.id)
@@ -248,6 +248,26 @@ export type BriefAttemptRow = {
 }
 
 /**
+ * The CTEs `run_root` and `strays` of the Runs that `runs` selects: the session
+ * each Run falls back to as a root, and the workers that hang under it.
+ */
+export const runRootsAndStrays = (tenantId: string, runs: Prisma.Sql) =>
+  Prisma.sql`run_root AS (
+        SELECT DISTINCT ON (e.run_id) e.id, e.run_id FROM projects_executions e
+        WHERE e.tenant_id = ${tenantId} AND e.run_id IN (${runs})
+          AND e.parent_execution_id IS NULL AND e.delegation_depth = 0
+          AND ${isSessionExecution}
+        ORDER BY e.run_id, (e.finished_at IS NULL AND e.session_outcome IS NULL) DESC,
+          coalesce(e.started_at, e.created_at), e.id
+      ), strays AS (
+        -- A worker whose parent is unknown hangs under its Run's root.
+        SELECT e.id, e.run_id FROM projects_executions e
+        WHERE e.tenant_id = ${tenantId} AND e.run_id IN (${runs})
+          AND e.parent_execution_id IS NULL AND e.delegation_depth <> 0
+          AND ${isSessionExecution}
+      )`
+
+/**
  * Outlines around one session: its ancestors, its siblings, everything under
  * it and the session its Run falls back to as a root. `attempts` holds the
  * Executions that share a Brief with the session or one under it.
@@ -293,20 +313,7 @@ export async function lineageOutlines(
         SELECT e.id, e.run_id, e.parent_execution_id, up.hop + 1 FROM up
         ${lookup(tenantId, Prisma.sql`found.id = up.parent_execution_id`)}
         WHERE ${withinHops(Prisma.sql`up.hop`)}
-      ), run_root AS (
-        SELECT DISTINCT ON (e.run_id) e.id FROM projects_executions e
-        WHERE e.tenant_id = ${tenantId} AND e.run_id IN (SELECT run_id FROM up)
-          AND e.parent_execution_id IS NULL AND e.delegation_depth = 0
-          AND ${isSessionExecution}
-        ORDER BY e.run_id, (e.finished_at IS NULL AND e.session_outcome IS NULL) DESC,
-          coalesce(e.started_at, e.created_at), e.id
-      ), strays AS (
-        -- A worker whose parent is unknown hangs under its Run's root.
-        SELECT e.id, e.run_id FROM projects_executions e
-        WHERE e.tenant_id = ${tenantId} AND e.run_id IN (SELECT run_id FROM up)
-          AND e.parent_execution_id IS NULL AND e.delegation_depth <> 0
-          AND ${isSessionExecution}
-      ), down AS (
+      ), ${runRootsAndStrays(tenantId, Prisma.sql`SELECT run_id FROM up`)}, down AS (
         SELECT id, 0 AS hop FROM self
         UNION
         SELECT strays.id, 0 FROM strays JOIN self ON self.run_id = strays.run_id

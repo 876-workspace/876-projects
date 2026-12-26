@@ -248,7 +248,7 @@ function resolveObserverHealth(
   return parsed.success ? parsed.data : null
 }
 
-function resolveCurrentTool(
+export function resolveCurrentTool(
   sortedItems: readonly RuntimeItemInput[]
 ): AgentSessionRuntime['currentTool'] {
   const open = sortedItems.find(
@@ -730,7 +730,7 @@ function sessionRuntime(
   }
 }
 
-const taskStatus = (status: string): AgentSessionTaskStatus =>
+export const taskStatus = (status: string): AgentSessionTaskStatus =>
   status === 'completed'
     ? 'done'
     : status === 'canceled' || status === 'skipped'
