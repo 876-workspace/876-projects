@@ -67,6 +67,9 @@ vi.mock('../delivery/index.js', async (importOriginal) => {
       }),
   }
 })
+vi.mock('../execution-requests/execution-request.service.js', () => ({
+  cancelLaunchesOfEndedSessions: async () => [],
+}))
 vi.mock('../plans/index.js', () => ({
   recordEndCheckpointSafely: mocks.checkpoint,
 }))

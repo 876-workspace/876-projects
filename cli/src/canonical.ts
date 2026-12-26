@@ -3,6 +3,7 @@ import {
   constants,
   existsSync,
   readFileSync,
+  realpathSync,
   statSync,
 } from 'node:fs'
 import { delimiter, dirname, join, resolve } from 'node:path'
@@ -68,8 +69,36 @@ function ownCheckoutRoot(): string | null {
   }
 }
 
-// The installed agent-tools wrapper records its checkout at install time.
-// Inspect the script as data. Never execute a harness configuration to probe it.
+/** The line an installed agent-tools wrapper records its checkout on. */
+export const WRAPPER_CHECKOUT_LINE = /^recorded=['"](\/[^'"\n]+)['"]$/m
+
+/** The path with its symlinks followed, as far as it exists. */
+export function resolvedPath(path: string): string {
+  try {
+    return realpathSync(path)
+  } catch {
+    return resolve(path)
+  }
+}
+
+/**
+ * The checkout an installed agent-tools wrapper records at install time, or
+ * null for a launcher that records none. Inspects the script as data: never
+ * execute a harness configuration to probe it.
+ */
+export function wrapperCheckout(path: string): string | null {
+  try {
+    const stat = statSync(path)
+    if (!stat.isFile() || stat.size > 65536) return null
+    const script = readFileSync(path, 'utf8')
+    if (!script.includes('$repo/')) return null
+    return WRAPPER_CHECKOUT_LINE.exec(script)?.[1] ?? null
+  } catch {
+    // An opaque launcher has no recorded checkout we can verify.
+    return null
+  }
+}
+
 export function wrapperLaunchProblem(
   command: string,
   env: NodeJS.ProcessEnv = process.env
@@ -77,22 +106,14 @@ export function wrapperLaunchProblem(
   const path =
     command === PROJECTS_MCP_BINARY ? findOnPath(command, env.PATH) : command
   if (!path || !path.endsWith('/' + PROJECTS_MCP_BINARY)) return null
-  try {
-    const stat = statSync(path)
-    if (!stat.isFile() || stat.size > 65536) return null
-    const script = readFileSync(path, 'utf8')
-    const recorded = /^recorded=['"](\/[^'"\n]+)['"]$/m.exec(script)?.[1]
-    if (!recorded || !script.includes('$repo/mcp')) return null
-    const root = resolve(env.PROJECTS_REPO_DIR || recorded)
-    const target = join(root, 'mcp', 'dist', 'index.js')
-    if (!existsSync(target))
-      return `${path} starts a missing build at ${target}`
-    const current = ownCheckoutRoot()
-    if (current && root !== current)
-      return `${path} starts ${target} but eight76 runs from ${current}`
-  } catch {
-    // An opaque launcher has no recorded checkout we can verify.
-  }
+  const recorded = wrapperCheckout(path)
+  if (!recorded) return null
+  const root = resolve(env.PROJECTS_REPO_DIR || recorded)
+  const target = join(root, 'mcp', 'dist', 'index.js')
+  if (!existsSync(target)) return `${path} starts a missing build at ${target}`
+  const current = ownCheckoutRoot()
+  if (current && resolvedPath(root) !== resolvedPath(current))
+    return `${path} starts ${target} but eight76 runs from ${current}`
   return null
 }
 

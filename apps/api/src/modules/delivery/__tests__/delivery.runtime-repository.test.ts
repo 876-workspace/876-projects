@@ -36,6 +36,9 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock('../../../db/index.js', () => ({ prisma: mocks.prisma }))
+vi.mock('../../execution-requests/execution-request.service.js', () => ({
+  cancelLaunchesOfEndedSessions: async () => [],
+}))
 
 import {
   bindExecutionRuntime,
@@ -187,6 +190,7 @@ describe('updateProcessRuntime', () => {
           where: { id: 'agex_1' },
           data: {
             status: next,
+            ...(exitCode === 0 ? { sessionOutcome: 'handed_off' } : {}),
             exitCode,
             finishedAt: 175n,
             terminationReason: null,
