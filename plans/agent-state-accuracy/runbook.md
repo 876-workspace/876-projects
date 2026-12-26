@@ -9,7 +9,7 @@
 
 | Phase | Branch | Needs | Worker | Pull request | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `feature/agent-state-accuracy-01-phases` | | Sonnet, claude5 | | In progress |
+| 1 | `feature/agent-state-accuracy-01-phases` | | Sonnet, claude5 | #677 | Merged |
 | 2 | `feature/agent-state-accuracy-02-outcomes` | | Sonnet, claude4 | | In progress |
 | 3 | `feature/agent-state-accuracy-03-activity` | | Sonnet, claude5 | | In progress |
 | 4 | `feature/agent-state-accuracy-04-reads` | | Sonnet, claude4 | | In progress |
