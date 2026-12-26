@@ -228,7 +228,11 @@ export async function produceChildExitedNotice(params: {
     harnessKey?: string | null
     modelKey?: string | null
     canonicalModelKey?: string | null
-    runtimeBinding?: { harness?: string | null; model?: string | null } | null
+    runtimeBinding?: {
+      harness?: string | null
+      model?: string | null
+      exitCode?: number | null
+    } | null
     brief?: { key: string } | null
     assignedIssue?: NoticeIssue | null
     run?: { issue?: NoticeIssue | null } | null
@@ -244,6 +248,7 @@ export async function produceChildExitedNotice(params: {
     id: string
     status: string
     result?: string | null
+    kind?: string
   } | null
   timestamp?: bigint
 }): Promise<repository.ExecutionNoticeRow | null> {
@@ -291,7 +296,12 @@ export async function produceChildExitedNotice(params: {
     text = `was killed (${reason}). Recovery report ${params.report?.id ?? 'pending'}. Inspect the working tree before re-delegating.`
   } else {
     // exited
-    if (params.report && params.report.status === 'final') {
+    if (
+      params.execution.runtimeBinding?.exitCode === 0 &&
+      (!params.report || params.report.kind === 'recovery')
+    ) {
+      text = 'exited with code 0 without a report. Review the working tree.'
+    } else if (params.report && params.report.status === 'final') {
       const result = params.report.result || 'completed'
       text = `finished: ${result}. Report ${params.report.id}. Review it and the diff before accepting.`
     } else {

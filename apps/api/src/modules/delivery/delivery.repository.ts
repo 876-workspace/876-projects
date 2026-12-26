@@ -39,6 +39,7 @@ import {
   RUNNING_LEASE_SECONDS,
   TERMINAL_STATES,
 } from '../execution-requests/execution-request.policy.js'
+import { cancelLaunchesOfEndedSessions } from '../execution-requests/execution-request.service.js'
 import {
   isTerminalExecutionStatus,
   isTerminalRunStatus,
@@ -3173,6 +3174,8 @@ export async function updateProcessRuntime(params: {
               ...(corrected
                 ? {
                     status: nextExecutionStatus,
+                    // A clean exit does not say the work is done.
+                    ...(exitCode === 0 ? { sessionOutcome: 'handed_off' } : {}),
                     finishedAt: exitedAt,
                     terminationReason: null,
                   }
@@ -3785,6 +3788,11 @@ export function retrieveAccessRequest(tenantId: string, id: string) {
   return prisma.delegationAccessRequest.findFirst({ where: { tenantId, id } })
 }
 
+/**
+ * Closes what ended Executions were still waiting for: their pending access
+ * requests, and the launches they asked for that have not started. Every path
+ * that ends an Execution by id calls this; `reconcile` catches the rest.
+ */
 export async function expirePendingAccessRequests(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -3803,6 +3811,7 @@ export async function expirePendingAccessRequests(
       decidedAt: timestamp,
     },
   })
+  await cancelLaunchesOfEndedSessions(tx, tenantId, timestamp, executionIds)
   return result.count
 }
 
@@ -4823,6 +4832,15 @@ export async function takeOverExecutions(
   timestamp: bigint
 ): Promise<void> {
   const { tenantId } = run
+  // A launch with no Execution yet has no lineage to move; it names its owner.
+  await tx.runDispatchItem.updateMany({
+    where: {
+      tenantId,
+      parentExecutionId: { in: [...predecessorIds] },
+      state: { notIn: [...TERMINAL_STATES] },
+    },
+    data: { parentExecutionId: successorId, updatedAt: timestamp },
+  })
   for (const predecessorId of predecessorIds) {
     await tx.execution.update({
       where: { id: predecessorId, tenantId },

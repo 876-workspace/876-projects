@@ -48,6 +48,7 @@ import { resolveDelegationApi } from '../daemon/delegations.js'
 import { readFleetStatus } from '../daemon/fleet-read.js'
 import { probeMcpLoading } from './mcp-loading.js'
 import { findMcpRepoRoot, mcpDotEnvMismatches } from './mcp-connection.js'
+import { strayMcpWrappers } from './mcp-wrapper.js'
 import {
   detectTargets,
   claudeTodosEnabled,
@@ -241,6 +242,14 @@ export async function runDoctor(
             }`,
     })
   }
+  for (const stray of strayMcpWrappers(env))
+    // TODO(guidance): say that the wrapper starts another checkout than the
+    // installed eight76, and that `eight76 mcp sync` repairs it.
+    checks.push({
+      name: 'mcp wrapper',
+      ok: false,
+      detail: `${stray.path} -> ${stray.starts}; eight76 -> ${stray.installed}`,
+    })
   const refresh = await readRefreshRecord(
     daemonPaths(env.homeDir, process.env).dir
   )

@@ -41,6 +41,9 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock('../../../db/index.js', () => ({ prisma: mocks.prisma }))
+vi.mock('../../execution-requests/execution-request.service.js', () => ({
+  cancelLaunchesOfEndedSessions: async () => [],
+}))
 
 import {
   decideAccessRequest,

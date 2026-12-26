@@ -11,6 +11,9 @@ vi.mock('../../db/index.js', () => ({
     executionRuntimeBinding: { updateMany: bindingUpdateMany },
   },
 }))
+vi.mock('../execution-requests/execution-request.service.js', () => ({
+  cancelLaunchesOfEndedSessions: async () => [],
+}))
 import {
   touch,
   listOpenOnMachine,
@@ -608,6 +611,7 @@ describe('session sweeps and bounded listing', () => {
       {
         AND: [observed, { runtimeBinding: { is: { runtimeStatus: 'lost' } } }],
       },
+      observed,
       observed,
     ])
   })
