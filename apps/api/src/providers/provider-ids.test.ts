@@ -467,40 +467,47 @@ describe('provider and local seed record IDs', () => {
     )
 
     const client = workLocal.workClient()
-    const cal1 = await client.calendars.create('org_1', {
-      name: 'One',
+    const cal1 = await client.calendars.ensurePrimary('org_1', {
+      userId: 'user_1',
       timeZone: 'UTC',
-      createdBy: 'user_1',
     })
-    const cal2 = await client.calendars.create('org_1', {
-      name: 'Two',
+    const cal2 = await client.calendars.ensurePrimary('org_1', {
+      userId: 'user_2',
       timeZone: 'UTC',
-      createdBy: 'user_1',
     })
     expectUuidV7(cal1.data!.id, 'cal')
     expectUuidV7(cal2.data!.id, 'cal')
     expect(cal1.data!.id < cal2.data!.id).toBe(true)
 
-    const evt = await client.events.create('org_1', {
-      calendarId: cal1.data!.id,
-      title: 'Sync',
-      allDay: true,
-      startDate: '2026-11-25',
-      endDate: '2026-11-25',
-      createdBy: 'user_1',
-    })
+    const record = { context: workLocal.projectsProjectWorkContext('prj_1') }
+    const acting = { ...record, actingUserId: 'user_1' }
+    const evt = await client.events.create(
+      'org_1',
+      {
+        calendarId: cal1.data!.id,
+        title: 'Sync',
+        allDay: true,
+        startDate: '2026-11-25',
+        endDate: '2026-11-25',
+        createdBy: 'user_1',
+      },
+      record
+    )
     expectUuidV7(evt.data!.id, 'wevt')
 
-    const rule = await client.events.recurrence.set('org_1', evt.data!.id, {
-      frequency: 'WEEKLY',
-      timeZone: 'UTC',
-    })
+    const rule = await client.events.recurrence.set(
+      'org_1',
+      evt.data!.id,
+      { frequency: 'WEEKLY', timeZone: 'UTC' },
+      acting
+    )
     expectUuidV7(rule.data!.id, 'rrl')
 
     const participant = await client.eventParticipants.create(
       'org_1',
       evt.data!.id,
-      { kind: 'USER', participantId: 'user_1' }
+      { kind: 'USER', participantId: 'user_1' },
+      acting
     )
     expectUuidV7(participant.data!.id, 'evp')
 

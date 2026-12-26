@@ -653,20 +653,32 @@ describe('automation actions', () => {
     )
   })
 
-  it('creates events in the subject project', async () => {
+  it('asks for an event with no person, so the run records the refusal', async () => {
+    calendar.createEvent.mockResolvedValue({
+      data: null,
+      error: { code: 'projects/forbidden' },
+    })
+
     const counts = await runAction({
       type: 'create-event',
       title: 'Release review',
       startsAt: 2000,
     })
 
-    expect(counts.succeeded).toBe(1)
+    expect(counts.failed).toBe(1)
     expect(calendar.createEvent).toHaveBeenCalledWith(
       'org_1',
       expect.objectContaining({
         projectId: 'prj_1',
         issueId: 'iss_1',
         title: 'Release review',
+      }),
+      null
+    )
+    expect(repository.recordRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'failed',
+        errorCode: 'projects/forbidden',
       })
     )
   })

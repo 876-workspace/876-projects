@@ -834,7 +834,6 @@ describe('Review 11 route & service access regressions (Wave 2)', () => {
         title: 'Standup',
         startsAt: 1700000000,
         endsAt: 1700003600,
-        createdBy: MEMBER_PERSON.userId,
       })
     expect(eventRes.status).toBe(503)
 

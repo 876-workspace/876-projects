@@ -75,7 +75,6 @@ export const createEventBodySchema = z.strictObject({
   allDay: z.boolean().optional(),
   location: z.string().trim().max(500).nullable().optional(),
   meetingUrl: z.string().trim().max(2000).nullable().optional(),
-  createdBy: z.string().trim().min(1).nullable().optional(),
   recurrence: recurrenceInputSchema.nullable().optional(),
 })
 

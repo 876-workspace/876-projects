@@ -1,4 +1,5 @@
 import express from 'express'
+import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { errorHandler } from '../../../http/error-handler.js'
@@ -44,7 +45,8 @@ const {
   workParticipants,
   workCalendars,
   workClient,
-  resolveProjectsCalendarId,
+  ensurePrimaryCalendarId,
+  signedIn,
 } = vi.hoisted(() => ({
   layoutsRepo: {
     listLayouts: vi.fn(),
@@ -226,7 +228,6 @@ const {
     MY_WORK_SECTION_LIMIT: 50,
     retrieveIssueDueDate: vi.fn(),
     retrieveGoalTargetDate: vi.fn(),
-    retrieveEventStart: vi.fn(),
   },
   workReminders: {
     list: vi.fn(),
@@ -249,9 +250,10 @@ const {
     recurrenceClear: vi.fn(),
   },
   workParticipants: { create: vi.fn(), update: vi.fn(), delete: vi.fn() },
-  workCalendars: { list: vi.fn(), create: vi.fn() },
+  workCalendars: { ensurePrimary: vi.fn() },
   workClient: vi.fn(),
-  resolveProjectsCalendarId: vi.fn(),
+  ensurePrimaryCalendarId: vi.fn(),
+  signedIn: { verifySessionToken: vi.fn(), resolveSessionAccess: vi.fn() },
 }))
 
 vi.mock('../../tenants/tenants.repository.js', () => tenantsRepo)
@@ -285,6 +287,7 @@ vi.mock(
   () => projectCustomFieldsRepo
 )
 const { createCalendarRouter } = await import('../calendar.routes.js')
+const calendarController = await import('../calendar.controller.js')
 
 const tenant = {
   id: 'prjten_cal_1',
@@ -462,7 +465,13 @@ function workRuleRow(overrides: Record<string, unknown> = {}) {
   }
 }
 
-async function requestJson(method: string, path: string, body?: unknown) {
+/** Changes to events are made by a signed-in person, as the web app sends them. */
+async function requestJson(
+  method: string,
+  path: string,
+  body?: unknown,
+  { person = method !== 'GET' && path.includes('/events') } = {}
+) {
   const app = express()
   app.use(express.json())
   app.use('/v1/organizations/:organizationId', createCalendarRouter())
@@ -480,6 +489,7 @@ async function requestJson(method: string, path: string, body?: unknown) {
       headers: {
         'content-type': 'application/json',
         'x-876-service-token': 'scoped-test-token',
+        ...(person ? { 'x-actor-session-token': 'signed-in' } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
@@ -511,7 +521,8 @@ function workflowState(id: string, name: string, category: string) {
 
 beforeEach(() => {
   setProvidersForTest({
-    work: { ...providers.work, workClient, resolveProjectsCalendarId },
+    work: { ...providers.work, workClient, ensurePrimaryCalendarId },
+    identity: { ...providers.identity, ...signedIn },
   })
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
@@ -520,6 +531,22 @@ beforeEach(() => {
     []
   )
   vi.clearAllMocks()
+  signedIn.verifySessionToken.mockResolvedValue({
+    userId: 'usr_signed_in',
+    organizationId: 'org_cal_1',
+  })
+  signedIn.resolveSessionAccess.mockResolvedValue({
+    status: 'ok',
+    access: {
+      userId: 'usr_signed_in',
+      organizationId: 'org_cal_1',
+      modules: ['projects', 'calendar'],
+      permissions: ['projects.view', 'projects.edit'],
+      membershipId: 'mem_signed_in',
+      organizationRole: 'owner',
+      memberType: 'member',
+    },
+  })
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
   projectsRepo.retrieve.mockResolvedValue(project)
   projectsRepo.retrieveByKey.mockResolvedValue(null)
@@ -589,12 +616,7 @@ beforeEach(() => {
       },
     },
   })
-  workCalendars.list.mockResolvedValue(workListEnvelope([]))
-  resolveProjectsCalendarId.mockResolvedValue('cal_projects_1')
-  workCalendars.create.mockResolvedValue({
-    data: { id: 'cal_projects_1' },
-    error: null,
-  })
+  ensurePrimaryCalendarId.mockResolvedValue('cal_primary_1')
   workEvents.list.mockResolvedValue(workListEnvelope([]))
   workEvents.retrieve.mockResolvedValue({ data: workEvent(), error: null })
   workEvents.create.mockImplementation(
@@ -724,15 +746,230 @@ describe('calendar events', () => {
   })
 
   it('scopes the event list to the requested project', async () => {
+    calendarRepo.listEventLinks.mockResolvedValue([eventLink()])
     const response = await requestJson(
       'GET',
       '/v1/organizations/org_cal_1/events?projectId=prj_cal_1'
     )
     expect(response.status).toBe(200)
-    expect(workEvents.list).toHaveBeenCalledWith('org_cal_1', {
-      context: { service: 'projects', resource: 'project', id: 'prj_cal_1' },
-      limit: 100,
+    expect(workEvents.list).toHaveBeenCalledWith(
+      'org_cal_1',
+      { limit: 100 },
+      {
+        context: { service: 'projects', resource: 'project', id: 'prj_cal_1' },
+      }
+    )
+  })
+
+  it('reads two projects by record and never asks for one the person may not see', async () => {
+    calendarRepo.listEventLinks.mockResolvedValue([
+      eventLink({ eventId: 'prjev_1', projectId: 'prj_cal_1' }),
+      eventLink({ eventId: 'prjev_2', projectId: 'prj_cal_2' }),
+      eventLink({ eventId: 'prjev_3', projectId: 'prj_hidden' }),
+    ])
+    workEvents.list.mockImplementation(
+      async (
+        _org: string,
+        _filter: unknown,
+        caller: { context: { id: string } }
+      ) =>
+        workListEnvelope(
+          [
+            workEvent({ id: 'prjev_1' }),
+            workEvent({
+              id: 'prjev_2',
+              context: {
+                service: 'projects',
+                resource: 'project',
+                id: 'prj_cal_2',
+              },
+            }),
+            workEvent({
+              id: 'prjev_3',
+              context: {
+                service: 'projects',
+                resource: 'project',
+                id: 'prj_hidden',
+              },
+            }),
+          ].filter((event) => event.context.id === caller.context.id)
+        )
+    )
+    const app = express()
+    app.get(
+      '/v1/organizations/:organizationId/events',
+      (_req, res, next) => {
+        res.locals.projectAccessScope = {
+          unrestricted: false,
+          readableIds: new Set(['prj_cal_1', 'prj_cal_2']),
+          writableIds: new Set(),
+          hiddenIds: ['prj_hidden'],
+        }
+        next()
+      },
+      calendarController.listEvents
+    )
+    const response = await request(app).get(
+      '/v1/organizations/org_cal_1/events'
+    )
+
+    expect(response.status).toBe(200)
+    expect(
+      response.body.data.data.map((event: { id: string }) => event.id)
+    ).toEqual(['prjev_1', 'prjev_2'])
+    expect(
+      workEvents.list.mock.calls.map((call) => call[2].context.id)
+    ).toEqual(['prj_cal_1', 'prj_cal_2'])
+  })
+
+  it('reads at most five projects from Work at once', async () => {
+    calendarRepo.listEventLinks.mockResolvedValue(
+      Array.from({ length: 12 }, (_, index) =>
+        eventLink({ eventId: `prjev_${index}`, projectId: `prj_${index}` })
+      )
+    )
+    let reading = 0
+    let most = 0
+    workEvents.list.mockImplementation(async () => {
+      reading += 1
+      most = Math.max(most, reading)
+      await new Promise((resolve) => setTimeout(resolve, 2))
+      reading -= 1
+      return workListEnvelope([])
     })
+
+    const response = await requestJson(
+      'GET',
+      '/v1/organizations/org_cal_1/events'
+    )
+
+    expect(response.status).toBe(200)
+    expect(workEvents.list).toHaveBeenCalledTimes(12)
+    expect(most).toBe(5)
+  })
+
+  it.each([
+    ['POST', '/events', { projectId: 'prj_cal_1', title: 'x', startsAt: 1 }],
+    ['PATCH', '/events/prjev_1', { title: 'Renamed' }],
+    ['PATCH', '/events/prjev_1', { kind: 'meeting' }],
+    ['DELETE', '/events/prjev_1', undefined],
+    ['POST', '/events/prjev_1/attendees', { userId: 'usr_2' }],
+    ['PATCH', '/events/prjev_1/attendees/usr_2', { response: 'accepted' }],
+    ['DELETE', '/events/prjev_1/attendees/usr_2', undefined],
+  ])(
+    'refuses %s %s with no signed-in person and stores nothing',
+    async (method, path, body) => {
+      calendarRepo.retrieveEventLink.mockResolvedValue(eventLink())
+      const response = await requestJson(
+        method,
+        `/v1/organizations/org_cal_1${path}`,
+        body,
+        { person: false }
+      )
+
+      expect(response.status).toBe(403)
+      expect(response.body.error.code).toBe('projects/forbidden')
+      expect(workClient).not.toHaveBeenCalled()
+      expect(ensurePrimaryCalendarId).not.toHaveBeenCalled()
+      expect(calendarRepo.createEventLink).not.toHaveBeenCalled()
+      expect(calendarRepo.updateEventLink).not.toHaveBeenCalled()
+      expect(calendarRepo.deleteEventLink).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each([
+    ['GET', undefined],
+    ['PATCH', { title: 'Renamed' }],
+    ['DELETE', undefined],
+  ])(
+    'does not find an event of another project on %s',
+    async (method, body) => {
+      calendarRepo.retrieveEventLink.mockResolvedValue(eventLink())
+      workEvents.retrieve.mockResolvedValue({
+        data: workEvent({
+          context: {
+            service: 'projects',
+            resource: 'project',
+            id: 'prj_other',
+          },
+        }),
+        error: null,
+      })
+      const response = await requestJson(
+        method,
+        '/v1/organizations/org_cal_1/events/prjev_1',
+        body
+      )
+
+      expect(response.status).toBe(404)
+      expect(response.body.error.code).toBe('projects/event-not-found')
+      expect(workEvents.update).not.toHaveBeenCalled()
+      expect(workEvents.delete).not.toHaveBeenCalled()
+    }
+  )
+
+  it("creates on the signed-in person's primary calendar and names them on every change", async () => {
+    const record = {
+      context: { service: 'projects', resource: 'project', id: project.id },
+    }
+    const acting = { ...record, actingUserId: 'usr_signed_in' }
+    workEvents.recurrenceSet.mockResolvedValue({
+      data: workRuleRow(),
+      error: null,
+    })
+
+    const created = await requestJson(
+      'POST',
+      '/v1/organizations/org_cal_1/events',
+      {
+        projectId: project.id,
+        title: 'Weekly review',
+        startsAt: 1788000000,
+        recurrence: { freq: 'weekly' },
+      }
+    )
+    expect(created.status).toBe(201)
+    expect(ensurePrimaryCalendarId).toHaveBeenCalledWith(
+      'org_cal_1',
+      'usr_signed_in'
+    )
+    expect(workEvents.create).toHaveBeenCalledWith(
+      'org_cal_1',
+      expect.objectContaining({ createdBy: 'usr_signed_in' }),
+      record
+    )
+    expect(workEvents.recurrenceSet.mock.calls[0]![3]).toEqual(acting)
+
+    calendarRepo.retrieveEventLink.mockResolvedValue(eventLink())
+    const updated = await requestJson(
+      'PATCH',
+      '/v1/organizations/org_cal_1/events/prjev_1',
+      { title: 'Renamed', recurrence: null }
+    )
+    expect(updated.status).toBe(200)
+    expect(workEvents.update).toHaveBeenCalledWith(
+      'org_cal_1',
+      'prjev_1',
+      { title: 'Renamed' },
+      acting
+    )
+    expect(workEvents.recurrenceClear).toHaveBeenCalledWith(
+      'org_cal_1',
+      'prjev_1',
+      acting
+    )
+
+    const removed = await requestJson(
+      'DELETE',
+      '/v1/organizations/org_cal_1/events/prjev_1'
+    )
+    expect(removed.status).toBe(200)
+    expect(workEvents.delete).toHaveBeenCalledWith(
+      'org_cal_1',
+      'prjev_1',
+      'usr_signed_in',
+      record
+    )
   })
 
   it('creates an event inside a known project', async () => {
@@ -1016,6 +1253,14 @@ describe('Work event mapping regressions', () => {
           kind: 'USER',
           participantId: 'usr_2',
           status,
+        },
+        {
+          context: {
+            service: 'projects',
+            resource: 'project',
+            id: project.id,
+          },
+          actingUserId: 'usr_signed_in',
         }
       )
     })
@@ -1076,11 +1321,13 @@ describe('Work event mapping regressions', () => {
       expect(workEvents.create).toHaveBeenCalledWith(
         'org_cal_1',
         expect.objectContaining({
-          calendarId: 'cal_projects_1',
-          context: { service: 'projects', resource: 'project', id: project.id },
+          calendarId: 'cal_primary_1',
           allDay,
           meetingUrl,
-        })
+        }),
+        {
+          context: { service: 'projects', resource: 'project', id: project.id },
+        }
       )
     })
   }

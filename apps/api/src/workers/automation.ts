@@ -331,17 +331,23 @@ async function executeCreateEvent(
 ): Promise<ActionResult> {
   if (!subject.projectId)
     return { ok: false, errorCode: 'automation/project-missing' }
-  const created = await calendar.createEvent(ctx.organizationId, {
-    projectId: subject.projectId,
-    ...(subject.subjectType === 'work-item'
-      ? { issueId: subject.subjectId }
-      : {}),
-    ...(subject.subjectType === 'goal' ? { goalId: subject.subjectId } : {}),
-    title: action.title,
-    description: action.description ?? null,
-    startsAt: action.startsAt,
-    endsAt: action.endsAt ?? null,
-  })
+  // A rule records no author, so there is no person to create the event as.
+  // The calendar refuses it and the run records why.
+  const created = await calendar.createEvent(
+    ctx.organizationId,
+    {
+      projectId: subject.projectId,
+      ...(subject.subjectType === 'work-item'
+        ? { issueId: subject.subjectId }
+        : {}),
+      ...(subject.subjectType === 'goal' ? { goalId: subject.subjectId } : {}),
+      title: action.title,
+      description: action.description ?? null,
+      startsAt: action.startsAt,
+      endsAt: action.endsAt ?? null,
+    },
+    null
+  )
   return created.error
     ? { ok: false, errorCode: created.error.code }
     : { ok: true }

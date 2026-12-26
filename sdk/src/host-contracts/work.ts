@@ -14,17 +14,7 @@ export type WorkRecurrenceDraft = z.output<
 >[2]
 export type WorkReminder = z.output<typeof remindersRetrieveDataSchema>
 
-export const workCalendarListFilterProjectionSchema = z.object({
-  userId: z.union([z.undefined(), z.string()]).optional(),
-  visibility: z
-    .union([z.undefined(), z.literal('PRIVATE'), z.literal('ORGANIZATION')])
-    .optional(),
-  limit: z.union([z.undefined(), z.number()]).optional(),
-  startingAfter: z.union([z.undefined(), z.string()]).optional(),
-  endingBefore: z.union([z.undefined(), z.string()]).optional(),
-})
-
-export const calendarsListDataDataItemProjectionSchema = z.object({
+export const calendarProjectionSchema = z.object({
   object: z.literal('calendar'),
   id: z.string(),
   uid: z.string(),
@@ -40,48 +30,39 @@ export const calendarsListDataDataItemProjectionSchema = z.object({
   updatedAt: z.number(),
 })
 
-export const calendarsListDataProjectionSchema = z.object({
-  object: z.literal('list'),
-  data: z.array(calendarsListDataDataItemProjectionSchema),
-  has_more: z.boolean(),
-  total_count: z.union([z.null(), z.number()]),
-  url: z.string(),
-})
-
-export const calendarsListArgsSchema = z.tuple([
-  z.string(),
-  z.preprocess(
-    (value) => (value === null ? undefined : value),
-    workCalendarListFilterProjectionSchema.optional()
-  ),
-])
-
-export const calendarsListDataSchema = calendarsListDataProjectionSchema
-
-export const calendarsCreateInputProjectionSchema = z.object({
-  name: z.string(),
+export const calendarsEnsurePrimaryInputProjectionSchema = z.object({
+  userId: z.string(),
   timeZone: z.string(),
-  createdBy: z.string(),
-  ownerUserId: z.union([z.undefined(), z.null(), z.string()]).optional(),
-  description: z.union([z.undefined(), z.null(), z.string()]).optional(),
-  visibility: z
-    .union([z.undefined(), z.literal('PRIVATE'), z.literal('ORGANIZATION')])
-    .optional(),
 })
 
-export const calendarsCreateArgsSchema = z.tuple([
+export const calendarsEnsurePrimaryArgsSchema = z.tuple([
   z.string(),
-  calendarsCreateInputProjectionSchema,
+  calendarsEnsurePrimaryInputProjectionSchema,
 ])
 
-export const calendarsCreateDataSchema =
-  calendarsListDataDataItemProjectionSchema
+export const calendarsEnsurePrimaryDataSchema = calendarProjectionSchema
 
 export const eventsListFilterContext1ProjectionSchema = z.object({
   service: z.string(),
   resource: z.string(),
   id: z.string(),
 })
+
+/**
+ * Who an event call is for. Work refuses a call that names neither a person nor
+ * a record, so every event and participant method takes one of these.
+ */
+export const workRecordCallerSchema = z.object({
+  /** The record the event belongs to. */
+  context: eventsListFilterContext1ProjectionSchema,
+})
+export type WorkRecordCaller = z.output<typeof workRecordCallerSchema>
+
+/** A change also names the person making it. */
+export const workActingCallerSchema = workRecordCallerSchema.extend({
+  actingUserId: z.string(),
+})
+export type WorkActingCaller = z.output<typeof workActingCallerSchema>
 
 export const workEventResourceListFilterProjectionSchema = z.object({
   calendarId: z.union([z.undefined(), z.string()]).optional(),
@@ -98,9 +79,6 @@ export const workEventResourceListFilterProjectionSchema = z.object({
   limit: z.union([z.undefined(), z.number()]).optional(),
   startingAfter: z.union([z.undefined(), z.string()]).optional(),
   endingBefore: z.union([z.undefined(), z.string()]).optional(),
-  context: z
-    .union([z.undefined(), eventsListFilterContext1ProjectionSchema])
-    .optional(),
 })
 
 export const eventsListDataDataItemParticipantsItemProjectionSchema = z.object({
@@ -171,15 +149,17 @@ export const eventsListDataProjectionSchema = z.object({
 
 export const eventsListArgsSchema = z.tuple([
   z.string(),
-  z.preprocess(
-    (value) => (value === null ? undefined : value),
-    workEventResourceListFilterProjectionSchema.optional()
-  ),
+  workEventResourceListFilterProjectionSchema,
+  workRecordCallerSchema,
 ])
 
 export const eventsListDataSchema = eventsListDataProjectionSchema
 
-export const eventsRetrieveArgsSchema = z.tuple([z.string(), z.string()])
+export const eventsRetrieveArgsSchema = z.tuple([
+  z.string(),
+  z.string(),
+  workRecordCallerSchema,
+])
 
 export const eventsRetrieveDataSchema = eventsListDataDataItemProjectionSchema
 
@@ -191,9 +171,6 @@ export const eventsCreateInput0ProjectionSchema = z.object({
   startAt: z.number(),
   endAt: z.number(),
   timeZone: z.string(),
-  context: z
-    .union([z.undefined(), z.null(), eventsListFilterContext1ProjectionSchema])
-    .optional(),
   description: z.union([z.undefined(), z.null(), z.string()]).optional(),
   location: z.union([z.undefined(), z.null(), z.string()]).optional(),
   meetingUrl: z.union([z.undefined(), z.null(), z.string()]).optional(),
@@ -219,9 +196,6 @@ export const eventsCreateInput1ProjectionSchema = z.object({
   allDay: z.literal(true),
   startDate: z.string(),
   endDate: z.string(),
-  context: z
-    .union([z.undefined(), z.null(), eventsListFilterContext1ProjectionSchema])
-    .optional(),
   description: z.union([z.undefined(), z.null(), z.string()]).optional(),
   location: z.union([z.undefined(), z.null(), z.string()]).optional(),
   meetingUrl: z.union([z.undefined(), z.null(), z.string()]).optional(),
@@ -246,14 +220,12 @@ export const eventsCreateArgsSchema = z.tuple([
     eventsCreateInput0ProjectionSchema,
     eventsCreateInput1ProjectionSchema,
   ]),
+  workRecordCallerSchema,
 ])
 
 export const eventsCreateDataSchema = eventsListDataDataItemProjectionSchema
 
 export const eventsUpdateInputProjectionSchema = z.object({
-  context: z
-    .union([z.undefined(), z.null(), eventsListFilterContext1ProjectionSchema])
-    .optional(),
   calendarId: z.union([z.undefined(), z.string()]).optional(),
   title: z.union([z.undefined(), z.string()]).optional(),
   description: z.union([z.undefined(), z.null(), z.string()]).optional(),
@@ -286,6 +258,7 @@ export const eventsUpdateArgsSchema = z.tuple([
   z.string(),
   z.string(),
   eventsUpdateInputProjectionSchema,
+  workActingCallerSchema,
 ])
 
 export const eventsUpdateDataSchema = eventsListDataDataItemProjectionSchema
@@ -300,6 +273,7 @@ export const eventsDeleteArgsSchema = z.tuple([
   z.string(),
   z.string(),
   z.string(),
+  workRecordCallerSchema,
 ])
 
 export const eventsDeleteDataSchema = eventsDeleteDataProjectionSchema
@@ -350,6 +324,7 @@ export const eventsRecurrenceRetrieveData1ProjectionSchema = z.object({
 export const eventsRecurrenceRetrieveArgsSchema = z.tuple([
   z.string(),
   z.string(),
+  workRecordCallerSchema,
 ])
 
 export const eventsRecurrenceRetrieveDataSchema = z.union([
@@ -405,12 +380,17 @@ export const eventsRecurrenceSetArgsSchema = z.tuple([
   z.string(),
   z.string(),
   eventsRecurrenceSetInputProjectionSchema,
+  workActingCallerSchema,
 ])
 
 export const eventsRecurrenceSetDataSchema =
   eventsRecurrenceRetrieveData1ProjectionSchema
 
-export const eventsRecurrenceClearArgsSchema = z.tuple([z.string(), z.string()])
+export const eventsRecurrenceClearArgsSchema = z.tuple([
+  z.string(),
+  z.string(),
+  workActingCallerSchema,
+])
 
 export const eventsRecurrenceClearDataSchema =
   eventsListDataDataItemProjectionSchema
@@ -446,6 +426,7 @@ export const eventParticipantsCreateArgsSchema = z.tuple([
   z.string(),
   z.string(),
   eventParticipantsCreateInputProjectionSchema,
+  workActingCallerSchema,
 ])
 
 export const eventParticipantsCreateDataSchema =
@@ -480,6 +461,7 @@ export const eventParticipantsUpdateArgsSchema = z.tuple([
   z.string(),
   z.string(),
   eventParticipantsUpdateInputProjectionSchema,
+  workActingCallerSchema,
 ])
 
 export const eventParticipantsUpdateDataSchema =
@@ -495,6 +477,7 @@ export const eventParticipantsDeleteArgsSchema = z.tuple([
   z.string(),
   z.string(),
   z.string(),
+  workActingCallerSchema,
 ])
 
 export const eventParticipantsDeleteDataSchema =
@@ -679,12 +662,9 @@ export const remindersRecurrenceClearDataSchema =
 
 export type WorkOperations = {
   calendars: {
-    list: (
-      ...args: z.output<typeof calendarsListArgsSchema>
-    ) => Promise<Result<z.output<typeof calendarsListDataSchema>>>
-    create: (
-      ...args: z.output<typeof calendarsCreateArgsSchema>
-    ) => Promise<Result<z.output<typeof calendarsCreateDataSchema>>>
+    ensurePrimary: (
+      ...args: z.output<typeof calendarsEnsurePrimaryArgsSchema>
+    ) => Promise<Result<z.output<typeof calendarsEnsurePrimaryDataSchema>>>
   }
   events: {
     list: (
