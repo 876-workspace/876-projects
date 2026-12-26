@@ -11,6 +11,7 @@ Work in `/root/wt/ai-usage-fix` on powerhouse, on the branch that is checked out
 - `apps/api/src/modules/plans/plans.reads.ts`
 - `apps/api/src/modules/delivery/delivery.usage-filters.ts`
 - `apps/api/src/modules/delivery/delivery.usage-labels.ts`
+- `apps/api/src/modules/delivery/delivery.usage-records.integration.test.ts`
 - `apps/api/src/modules/docs/__tests__/docs.units.integration.test.ts`
 - `AGENTS.md`
 - `.agents/skills/git-workflow/references/procedure.md`
@@ -37,6 +38,12 @@ A test that mocks the changed reads may change too.
 2. In `delivery.usage-labels.ts`, replace the query under `case 'plan'` with `listPlanTitles`. Give that function an optional third parameter `projectIds?: readonly string[]`, with the same condition as `listPlanIdsByRef`. Its other callers stay as they are.
 
 An empty list must return nothing. It must never mean every project: this filter is what hides the name of a plan in a private project. Leave the `planPhase` queries alone, because the rule covers only Plan, PlanRevision and PlanAssociation.
+
+### Re-read test
+
+"replaces what a finished re-read did not find, except background and other sessions" in `delivery.usage-records.integration.test.ts` fails on a real database. It expects `older-reader` at the end, but the old record `old_other` belongs to the session `before-clear`, and the new record `earlier` covers that session. By the rule of Phase 13 the old record no longer counts, so the code is right.
+
+Give `old_other` a session that no new record names, so that the test still proves that an old record of a session nobody read again counts and gives the reason `older-reader`. The totals in the middle of the test then include it: 6 requests and 5,005 input tokens, with the reason `older-reader`. Do not change product code.
 
 ### Approval test
 
@@ -65,7 +72,7 @@ Change only these sentences.
 ## Constraints
 
 - Do not commit or push.
-- Use only the database `docs_test` on `127.0.0.1:55438`. It is a throwaway. Port 5432 holds live data: never connect to it.
+- Use only the databases `docs_test` and `delivery_test` on `127.0.0.1:55438`. They are throwaways. Port 5432 holds live data: never connect to it.
 - Other tests run on this machine. Do not run `eight76 check` or a full test suite.
 - No new test for the plan reads: the boundary test and the database tests of usage cover them.
 
@@ -80,6 +87,7 @@ Run these in `apps/api`:
 - `pnpm exec vitest run src/modules/__tests__/module-boundaries.test.ts`
 - `pnpm exec vitest run src/modules/delivery/delivery.usage src/modules/plans`
 - `PROJECTS_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55438/docs_test pnpm exec vitest run --config vitest.docs-db.config.ts`, with no failure
+- `PROJECTS_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55438/delivery_test pnpm exec vitest run --config vitest.delivery-db.config.ts usage`, with no failure
 - `NODE_OPTIONS=--max-old-space-size=6144 pnpm typecheck`
 - `pnpm exec eslint` on the changed TypeScript files
 - `git diff --check`
