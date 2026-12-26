@@ -161,19 +161,30 @@ export function closerProjection(input: Prisma.Sql) {
       LIMIT 1
     ) ev ON TRUE
     LEFT JOIN LATERAL (
-      SELECT x.id
-      FROM projects_executions x
-      WHERE x.tenant_id = i.tenant_id AND (
-        (ev.actor_type <> 'user' AND x.id = ev.actor_id)
-        OR (ev.actor_type = 'system' AND ev.actor_id = 'run-finalize'
+      -- Three lookups, each by its own index. As one condition joined by OR,
+      -- every close rechecks all executions without an issue.
+      SELECT c.id
+      FROM (
+        SELECT 0 AS step, x.id, x.finished_at
+        FROM projects_executions x
+        WHERE ev.actor_type <> 'user'
+          AND x.tenant_id = i.tenant_id AND x.id = ev.actor_id
+        UNION ALL
+        SELECT 1, x.id, x.finished_at
+        FROM projects_executions x
+        WHERE ev.actor_type = 'system' AND ev.actor_id = 'run-finalize'
+          AND x.tenant_id = i.tenant_id AND x.assigned_issue_id = i.id
           AND x.status = 'completed' AND x.finished_at <= i.completed_at
-          AND (x.assigned_issue_id = i.id OR (x.assigned_issue_id IS NULL AND EXISTS (
-            SELECT 1 FROM projects_runs r
-            WHERE r.tenant_id = x.tenant_id AND r.id = x.run_id AND r.issue_id = i.id
-          )))
-        )
-      )
-      ORDER BY (x.id = ev.actor_id) DESC, x.finished_at DESC NULLS LAST, x.id DESC
+        UNION ALL
+        SELECT 1, x.id, x.finished_at
+        FROM projects_runs r
+        JOIN projects_executions x ON x.tenant_id = r.tenant_id AND x.run_id = r.id
+        WHERE ev.actor_type = 'system' AND ev.actor_id = 'run-finalize'
+          AND r.tenant_id = i.tenant_id AND r.issue_id = i.id
+          AND x.assigned_issue_id IS NULL
+          AND x.status = 'completed' AND x.finished_at <= i.completed_at
+      ) c
+      ORDER BY c.step, c.finished_at DESC NULLS LAST, c.id DESC
       LIMIT 1
     ) matched ON TRUE
     LEFT JOIN LATERAL (
