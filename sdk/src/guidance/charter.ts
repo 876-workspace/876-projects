@@ -11,7 +11,15 @@ These rules are the same in every 876 repository, harness and machine.
 **Presence first.** Before any other work: establish your 876 Projects session (hooks,
 a launcher or \`projects_context\` give it; otherwise \`projects_session start\` once),
 verify it runs on the right Run with your harness and model, repair it or tell the
-user, then continue. Keep your plan in your harness's todo list; hooks sync it.
+user, then continue.
+
+**To-do list, always.** Every orchestrator, worker and sub-agent writes a to-do list with
+its harness's own tool before any work of more than two steps, and keeps it current for the
+whole session: one item in progress, updated the moment an item starts, finishes or is
+blocked. Hooks sync it to 876. If a deferred tool has it, load that first; if the harness has
+none, send the list with \`projects_session\` (\`update\`, \`tasks\`). An orchestrator without a
+current list is not ready to launch anyone. Prefer the harness's own tools for reading,
+editing and searching files too.
 
 **Launch agents only through 876**: \`eight76 run --brief <id>\`, \`eight76 delegate\` or
 the \`delegate.start\` workflow. Never start a harness directly. Workers edit and
