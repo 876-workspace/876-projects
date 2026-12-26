@@ -14,6 +14,7 @@ import { LEGACY_KEY_PREFIX } from './delivery.usage-completeness.js'
 import {
   checkBudgets,
   computeExecutionUsage,
+  executionServiceTier,
   recomputeExecutionUsage,
   type UsageReadUpdate,
 } from './delivery.usage.js'
@@ -288,6 +289,8 @@ type OwnerExecution = SessionExecution & {
   harnessKey: string | null
   modelKey: string | null
   rawModelIdentifier: string | null
+  /** The launch asked for the fast tier. */
+  speed: 'fast' | null
 }
 
 const OWNER_SELECT = {
@@ -299,15 +302,21 @@ const OWNER_SELECT = {
   harnessKey: true,
   modelKey: true,
   rawModelIdentifier: true,
+  runtimeConfiguration: true,
   nativeRef: true,
   run: { select: { projectId: true } },
 } satisfies Prisma.ExecutionSelect
 
 function toOwner({
   run,
+  runtimeConfiguration,
   ...execution
 }: Prisma.ExecutionGetPayload<{ select: typeof OWNER_SELECT }>) {
-  return { ...execution, projectId: run.projectId }
+  return {
+    ...execution,
+    projectId: run.projectId,
+    speed: executionServiceTier(runtimeConfiguration),
+  }
 }
 
 /**
@@ -427,7 +436,8 @@ async function readingRows(input: {
       outputTokens: o.outputTokens,
       reasoningTokens: o.reasoningTokens,
       webSearchRequests: o.webSearchRequests,
-      speed: o.speed ?? null,
+      // A tool that does not write its tier runs on the one the launch chose.
+      speed: o.speed ?? owner.speed,
       harnessEstimate: decimalOrNull(o.harnessEstimate),
       billedCost: decimalOrNull(o.billedCost),
       billedCurrency: o.billedCurrency ?? null,

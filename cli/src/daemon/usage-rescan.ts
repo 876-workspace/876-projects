@@ -20,7 +20,6 @@ const DAY_SECONDS = 86_400
 
 export type UsageRescanDeps = {
   homeDir: string
-  machineId: string
   /** One page of this machine's sessions; rejects when the server cannot answer. */
   sessions(query: MachineSessionsQuery): Promise<MachineOpenSession[]>
   trackingEnabled(projectId: string): Promise<boolean>
@@ -79,7 +78,6 @@ export async function connectUsageRescan(
   const { projects, organizationId } = api
   return {
     homeDir,
-    machineId: credential.machineId,
     async sessions(query) {
       const result = await projects.delivery.machines.openSessions(
         organizationId,
@@ -177,6 +175,7 @@ function sum(values: Iterable<number | null | undefined>): number | null {
 async function rescanSession(
   deps: UsageRescanDeps,
   group: SessionGroup,
+  hasOwnExecution: (nativeSessionId: string) => boolean,
   apply: boolean
 ): Promise<SessionRescan> {
   const { executions } = group
@@ -199,7 +198,7 @@ async function rescanSession(
     nativeSessionId: group.nativeSessionId,
     state: { session: null },
     final: true,
-    codex: { machineId: deps.machineId, accountRef: 'codex' },
+    hasOwnExecution,
     onSkipped: (count) => {
       report.unreadableLines += count
     },
@@ -241,6 +240,9 @@ async function rescanSession(
       observations: usage.records.slice(i, i + USAGE_BATCH),
       scan: { ...scan, done: last },
       ...(last ? { final: true } : {}),
+      ...(last && usage.toolTotal !== null
+        ? { harnessTotalTokens: usage.toolTotal }
+        : {}),
     })
     for (const key of Object.keys(result) as (keyof typeof result)[])
       result[key] += stored[key]
@@ -283,23 +285,27 @@ export async function runUsageRescan(
   options: UsageRescanOptions
 ): Promise<number> {
   const groups = await listSessions(deps, options)
+  const own = new Set(groups.map((group) => group.nativeSessionId))
   const rows: SessionRescan[] = []
   for (const group of groups) {
-    const row = await rescanSession(deps, group, options.apply).catch(
-      (error: unknown): SessionRescan => ({
-        harness: group.harness,
-        executionIds: group.executions.map((execution) => execution.id),
-        status: 'failed',
-        storedTokens: null,
-        fileTokens: null,
-        unreadableLines: 0,
-        // A file error names its path, which stays on this machine's disk.
-        error:
-          error instanceof Error && !('path' in error)
-            ? error.message
-            : 'the session file could not be read',
-      })
-    )
+    const row = await rescanSession(
+      deps,
+      group,
+      (id) => own.has(id),
+      options.apply
+    ).catch((error: unknown): SessionRescan => ({
+      harness: group.harness,
+      executionIds: group.executions.map((execution) => execution.id),
+      status: 'failed',
+      storedTokens: null,
+      fileTokens: null,
+      unreadableLines: 0,
+      // A file error names its path, which stays on this machine's disk.
+      error:
+        error instanceof Error && !('path' in error)
+          ? error.message
+          : 'the session file could not be read',
+    }))
     rows.push(row)
     if (!options.json) out.log(describe(row))
   }

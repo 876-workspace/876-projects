@@ -85,6 +85,35 @@ describe('session files', () => {
     expect(found.agents).toEqual([{ path: agent, agentId: 'x7' }])
   })
 
+  it('finds a Codex session by the end of its name, and the sub-agents it started', async () => {
+    const meta = (id: string, parent?: string) =>
+      `${JSON.stringify({ type: 'session_meta', payload: { id, parent_thread_id: parent } })}\n`
+    const rollout = (day: string, id: string, parent?: string) =>
+      put(
+        `.codex/sessions/2026/12/${day}/rollout-2026-12-${day}T10-00-00-${id}.jsonl`,
+        meta(id, parent)
+      )
+    const main = await rollout('05', 'aa')
+    const archived = await put(
+      '.codex/archived_sessions/rollout-2026-12-05T10-00-00-aa.jsonl',
+      meta('aa')
+    )
+    await rollout('05', 'aa-other')
+    const child = await rollout('06', 'bb', 'aa')
+    const grandchild = await rollout('06', 'cc', 'bb')
+    await rollout('06', 'dd', 'zz')
+    const found = await findSessionFiles({
+      homeDir: home,
+      harness: 'codex',
+      nativeSessionId: 'aa',
+    })
+    expect([...found.main].sort()).toEqual([main, archived].sort())
+    expect(found.agents).toEqual([
+      { path: child, agentId: 'bb' },
+      { path: grandchild, agentId: 'cc' },
+    ])
+  })
+
   it('does not follow a session id into another folder', async () => {
     await put('.claude/projects/secret.jsonl')
     await put('.claude/projects/a/x.jsonl')
@@ -234,7 +263,6 @@ describe('usage rescan', () => {
     const failing = new Set<string>()
     const deps: UsageRescanDeps = {
       homeDir: home,
-      machineId: 'm1',
       sessions: async () => rows,
       trackingEnabled: async (id) => id !== 'prj_off',
       record: async (id, body) => {
@@ -286,6 +314,49 @@ describe('usage rescan', () => {
           final: true,
         },
       },
+    ])
+  })
+
+  it('reads a Codex session with its sub-agent, but not one that has its own execution', async () => {
+    const rollout = (id: string, total: number, parent?: string) =>
+      put(
+        `.codex/sessions/2026/12/05/rollout-2026-12-05T10-00-00-${id}.jsonl`,
+        [
+          { type: 'session_meta', payload: { id, parent_thread_id: parent } },
+          {
+            type: 'token_usage_record',
+            timestamp: '2026-12-05T10:00:09Z',
+            payload: {
+              response_id: `resp_${id}`,
+              usage: { input_tokens: total, output_tokens: 1 },
+            },
+          },
+        ]
+          .map((entry) => `${JSON.stringify(entry)}\n`)
+          .join('')
+      )
+    await rollout('aa', 10)
+    await rollout('bb', 20, 'aa')
+    await rollout('cc', 40, 'aa')
+    const s = setup([
+      session('agex_1', 'codex:aa'),
+      session('agex_2', 'codex:cc'),
+    ])
+    await s.run(true)
+    expect(
+      s.sent.map(({ id, body }) => [
+        id,
+        body.observations.map((row) => [row.requestKey, row.nativeAgentId]),
+      ])
+    ).toEqual([
+      [
+        'agex_1',
+        [
+          ['codex:resp_aa', undefined],
+          ['codex:resp_bb', 'bb'],
+        ],
+      ],
+      ['agex_2', [['codex:resp_cc', undefined]]],
     ])
   })
 

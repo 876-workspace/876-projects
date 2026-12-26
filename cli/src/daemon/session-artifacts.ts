@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { createReadStream } from 'node:fs'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
@@ -101,6 +102,115 @@ async function toolFolders(
   return [...found]
 }
 
+type Rollout = {
+  path: string
+  /** The local day in the name or folder, as `2026-11-09`. */
+  day: string | null
+}
+
+/**
+ * Every session file in a Codex folder. A compressed `.jsonl.zst` file is not
+ * among them: the oldest Node version that this tool supports cannot read it.
+ */
+async function codexRollouts(folder: string): Promise<Rollout[]> {
+  const found: Rollout[] = []
+  const take = (dir: string, name: string, folderDay: string | null) => {
+    if (!name.startsWith('rollout-') || !name.endsWith('.jsonl')) return
+    const day = /^rollout-(\d{4}-\d{2}-\d{2})T/.exec(name)?.[1] ?? folderDay
+    found.push({ path: join(dir, name), day })
+  }
+  const root = join(folder, 'sessions')
+  for (const year of await entriesOf(root))
+    for (const month of await entriesOf(join(root, year.name)))
+      for (const day of await entriesOf(join(root, year.name, month.name))) {
+        const dir = join(root, year.name, month.name, day.name)
+        for (const file of await entriesOf(dir))
+          take(dir, file.name, `${year.name}-${month.name}-${day.name}`)
+      }
+  const archive = join(folder, 'archived_sessions')
+  for (const file of await entriesOf(archive)) take(archive, file.name, null)
+  return found
+}
+
+type CodexMeta = { id: string; parentId: string | null }
+
+/** The first line never changes, so each file is opened once. */
+const codexMetas = new Map<string, CodexMeta | null>()
+/** Codex writes its own instructions into the first line. */
+const FIRST_LINE_BYTES = 1024 * 1024
+
+async function codexMeta(path: string): Promise<CodexMeta | null> {
+  const known = codexMetas.get(path)
+  if (known !== undefined) return known
+  let line = ''
+  for await (const chunk of createReadStream(path, {
+    encoding: 'utf8',
+    end: FIRST_LINE_BYTES,
+  })) {
+    line += chunk
+    if (line.includes('\n')) break
+  }
+  // A line without its end is still being written.
+  const end = line.indexOf('\n')
+  if (end < 0) return null
+  let meta: CodexMeta | null = null
+  try {
+    const { type, payload } = JSON.parse(line.slice(0, end))
+    if (type === 'session_meta' && typeof payload?.id === 'string')
+      meta = {
+        id: payload.id,
+        parentId:
+          typeof payload.parent_thread_id === 'string'
+            ? payload.parent_thread_id
+            : null,
+      }
+  } catch {
+    // Not a session file.
+  }
+  codexMetas.set(path, meta)
+  return meta
+}
+
+/** The day after, because the names hold local time and the clock may pass midnight. */
+const nextDay = (time: number) =>
+  new Date(time + 86_400_000).toISOString().slice(0, 10)
+
+/** The files of the sessions that a session started, and of those they started. */
+async function codexSubagents(
+  rollouts: Rollout[],
+  parentId: string,
+  mainFiles: string[]
+): Promise<SessionFiles['agents']> {
+  if (mainFiles.length === 0) return []
+  const mains = rollouts.filter(({ path }) => mainFiles.includes(path))
+  const from = mains.map(({ day }) => day ?? '').sort()[0]!
+  const written = await Promise.all(
+    mainFiles.map(async (path) => (await stat(path)).mtimeMs)
+  )
+  const until = nextDay(Math.max(...written))
+  const children = new Map<string, { path: string; agentId: string }[]>()
+  for (const { path, day } of rollouts) {
+    if (mainFiles.includes(path) || (day && (day < from || day > until)))
+      continue
+    const meta = await codexMeta(path).catch(() => null)
+    if (!meta?.parentId || meta.id === meta.parentId) continue
+    const siblings = children.get(meta.parentId) ?? []
+    siblings.push({ path, agentId: meta.id })
+    children.set(meta.parentId, siblings)
+  }
+  const found: SessionFiles['agents'] = []
+  const open = [parentId]
+  const seen = new Set(open)
+  for (let id = open.pop(); id !== undefined; id = open.pop())
+    for (const child of children.get(id) ?? []) {
+      found.push(child)
+      if (seen.has(child.agentId)) continue
+      seen.add(child.agentId)
+      open.push(child.agentId)
+    }
+  return found
+}
+
 /** Finds every file that a session left on this machine. */
 export async function findSessionFiles(input: {
   homeDir: string
@@ -143,23 +253,14 @@ export async function findSessionFiles(input: {
               agentId: basename(file.name, '.jsonl').replace(/^agent-/, ''),
             })
       }
-  else
-    for (const folder of folders) {
-      const root = join(folder, 'sessions')
-      for (const year of await entriesOf(root))
-        for (const month of await entriesOf(join(root, year.name)))
-          for (const day of await entriesOf(join(root, year.name, month.name)))
-            for (const file of await entriesOf(
-              join(root, year.name, month.name, day.name)
-            ))
-              if (
-                file.name.endsWith('.jsonl') &&
-                file.name.includes(nativeSessionId)
-              )
-                await addMain(
-                  join(root, year.name, month.name, day.name, file.name)
-                )
-    }
+  else {
+    const rollouts = (await Promise.all(folders.map(codexRollouts))).flat()
+    for (const { path } of rollouts)
+      if (path.endsWith(`-${nativeSessionId}.jsonl`)) await addMain(path)
+    agents.push(
+      ...(await codexSubagents(rollouts, nativeSessionId, [...main.keys()]))
+    )
+  }
   return {
     main: [...main].sort(([, a], [, b]) => b - a).map(([path]) => path),
     agents,

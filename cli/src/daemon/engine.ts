@@ -124,6 +124,7 @@ import {
   type UsageCaptureState,
 } from './usage-capture.js'
 import { configFolderEnv } from './session-artifacts.js'
+import { identifySession } from './resume.js'
 import { recordLaunchedHarnessModel } from './preflight.js'
 import {
   dropPartialFirstLine,
@@ -4936,6 +4937,13 @@ export class Engine {
       executionId: entry.executionId,
       state,
       final: read.final,
+      hasOwnExecution: (nativeSessionId) =>
+        Object.values(this.state.entries).some(
+          (other) =>
+            other.id !== entry.id &&
+            other.executionId !== null &&
+            identifySession(other)?.nativeSessionId === nativeSessionId
+        ),
       ...(read.session ? { session: read.session } : {}),
       label: entry.id,
     })

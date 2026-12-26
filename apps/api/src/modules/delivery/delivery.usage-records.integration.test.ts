@@ -395,6 +395,24 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
     })
 
+    it('takes the speed from the launch when the tool does not write it', async () => {
+      const execution = await org.addExecution('fast', {
+        runtimeConfiguration: {
+          options: [{ semanticKey: 'service-tier', effectiveValue: 'fast' }],
+        },
+      })
+      await send(execution, {
+        observations: [
+          reading(`codex:${org.id('silent')}`),
+          reading(`codex:${org.id('stated')}`, { speed: 'standard' }),
+        ],
+      })
+      expect((await records(execution)).map((row) => row.speed)).toEqual([
+        'fast',
+        'standard',
+      ])
+    })
+
     it('lists the native sessions of a machine in pages', async () => {
       const machineId = org.id('machine')
       await prisma.machine.create({

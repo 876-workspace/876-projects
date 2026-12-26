@@ -12,7 +12,7 @@
 | 1 | `feature/ai-usage-accounting-01-token-totals` | | | In review |
 | 2 | `feature/ai-usage-accounting-02-usage-records` | 1 | | In review |
 | 3 | `feature/ai-usage-accounting-03-claude-sessions` | 2 | | In review |
-| 4 | `feature/ai-usage-accounting-04-codex-sessions` | 3 | | After Phase 3 |
+| 4 | `feature/ai-usage-accounting-04-codex-sessions` | 3 | | In review |
 | 5 | `feature/ai-usage-accounting-05-other-tools` | 4 | | After Phase 4 |
 | 6 | `feature/ai-usage-accounting-06-prices-and-cost` | 1, 2 | | After Phase 5 |
 | 7 | `feature/ai-usage-accounting-07-telemetry` | 3, 6 | | After Phase 6 |

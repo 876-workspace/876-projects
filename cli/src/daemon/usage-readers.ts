@@ -14,7 +14,6 @@ import {
 import { parseQuotaReset } from './quota.js'
 import type { LimitConfidence } from '@876/projects/usage-ledger'
 import type { LedgerRow } from './usage-ledger.js'
-import type { UsageRecord } from './usage-session.js'
 import {
   readT3UsageWindows,
   type T3UsageWindowSource,
@@ -35,14 +34,6 @@ function parseTimestamp(raw: unknown): number {
   return Math.floor(Date.now() / 1000)
 }
 
-/** A token count: absent is zero; a present value must be a non-negative integer. */
-function tokenCount(raw: unknown): number | null {
-  if (raw === undefined || raw === null) return 0
-  return typeof raw === 'number' && Number.isInteger(raw) && raw >= 0
-    ? raw
-    : null
-}
-
 type RateLimitsPayload = {
   limit_id?: string
   primary?: {
@@ -58,11 +49,10 @@ type RateLimitsPayload = {
   plan_type?: string
 }
 
+/** The last account limits and the plan in the lines of a Codex session file. */
 export function readCodexRollout(
   text: string,
   ctx: {
-    sessionId: string
-    fallbackModel?: string
     machineId: string
     /** Canonical account ref; limits belong to an account. */
     accountRef: string
@@ -71,15 +61,11 @@ export function readCodexRollout(
     confidence?: LimitConfidence
   }
 ): {
-  observations: UsageRecord[]
   limits: LimitInput[]
   planType: string | null
 } {
-  const observations: UsageRecord[] = []
   const limits: LimitInput[] = []
   const harnessKey = ctx.harnessKey ?? 'codex'
-  let detectedModel: string | undefined = undefined
-  let n = 0
   let lastRateLimits: RateLimitsPayload | null = null
   let lastRateLimitsObservedAt: number = Math.floor(Date.now() / 1000)
 
@@ -100,62 +86,10 @@ export function readCodexRollout(
         ? (parsed.payload as Record<string, unknown>)
         : null
 
-    if (!detectedModel) {
-      if (typeof payload?.model === 'string' && payload.model) {
-        detectedModel = payload.model
-      } else if (typeof parsed.model === 'string' && parsed.model) {
-        detectedModel = parsed.model
-      }
-    }
-
     const rawRateLimits = payload?.rate_limits ?? parsed.rate_limits
     if (rawRateLimits && typeof rawRateLimits === 'object') {
       lastRateLimits = rawRateLimits as RateLimitsPayload
       lastRateLimitsObservedAt = parseTimestamp(parsed.timestamp)
-    }
-
-    if (payload && payload.type === 'token_count') {
-      const info =
-        payload.info && typeof payload.info === 'object'
-          ? (payload.info as Record<string, unknown>)
-          : null
-      const lastUsage = (info?.last_token_usage ?? payload.last_token_usage) as
-        Record<string, unknown> | null | undefined
-      if (!lastUsage || typeof lastUsage !== 'object') {
-        continue
-      }
-      n++
-      const observedAt = parseTimestamp(parsed.timestamp)
-      const rawModel = detectedModel ?? ctx.fallbackModel
-      const input = tokenCount(lastUsage.input_tokens)
-      const cached = tokenCount(lastUsage.cached_input_tokens)
-      const cacheWrite = tokenCount(lastUsage.cache_write_input_tokens)
-      const output = tokenCount(lastUsage.output_tokens)
-      const reasoning = tokenCount(lastUsage.reasoning_output_tokens)
-      // One malformed reading is skipped; it must not poison the chunk it travels in.
-      if (
-        input === null ||
-        cached === null ||
-        cacheWrite === null ||
-        output === null ||
-        reasoning === null
-      )
-        continue
-
-      observations.push({
-        requestKey: `codex:${ctx.sessionId}:${n}`,
-        source: 'transcript',
-        grain: 'request',
-        harnessKey,
-        nativeSessionId: ctx.sessionId,
-        ...(rawModel !== undefined ? { rawModel } : {}),
-        inputTokens: input,
-        cachedInputTokens: cached,
-        cacheWrite5mTokens: cacheWrite,
-        outputTokens: output,
-        reasoningTokens: reasoning,
-        observedAt,
-      })
     }
   }
 
@@ -215,7 +149,6 @@ export function readCodexRollout(
   }
 
   return {
-    observations,
     limits,
     planType: normalizeCodexPlan(lastRateLimits?.plan_type),
   }
