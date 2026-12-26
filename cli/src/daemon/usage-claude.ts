@@ -3,7 +3,7 @@ import {
   largerCount,
   readCount,
   readObservedAt,
-  type SessionUsageReader,
+  type SessionFileParser,
   type UsageCount,
   type UsageRecord,
 } from './usage-session.js'
@@ -164,10 +164,10 @@ function mergeRecords(a: ClaudeRecord, b: ClaudeRecord): ClaudeRecord {
  * per content block, and can stand in several copies of a file or in the main
  * and a sub-agent file; it is one record.
  */
-export function createClaudeUsageReader(ctx: {
+export function createClaudeUsageParser(ctx: {
   sessionId: string
   harnessKey?: string
-}): SessionUsageReader {
+}): SessionFileParser {
   const requests = new Map<string, ClaudeRecord>()
   const context = {
     sessionId: ctx.sessionId,

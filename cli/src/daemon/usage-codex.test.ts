@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { createCodexUsageReader } from './usage-codex.js'
+import { createCodexUsageParser } from './usage-codex.js'
 
 const fixtures = join(import.meta.dirname, '__fixtures__', 'usage-sessions')
 const expected = JSON.parse(
@@ -25,7 +25,7 @@ function files(folder: string) {
 }
 
 function open(sessionId: string) {
-  const reader = createCodexUsageReader({ sessionId, fallbackModel: 'launch' })
+  const reader = createCodexUsageParser({ sessionId, fallbackModel: 'launch' })
   const add = (file: File) => {
     const onLine = reader.openFile({ agentId: file.agentId ?? null })
     return file.lines.map((line) => onLine(line)).every(Boolean)

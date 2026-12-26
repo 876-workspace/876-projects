@@ -9,7 +9,7 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-import type { RecordUsageInput } from '@876/projects'
+import { recordUsageInputSchema, type RecordUsageInput } from '@876/projects'
 import type { MachineOpenSession } from '@876/projects/contracts'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
@@ -128,7 +128,7 @@ describe('session files', () => {
 })
 
 describe('usage capture', () => {
-  async function setup() {
+  async function setup(nativeRef = 'claude-code:s1') {
     const queued: { key: string; body: RecordUsageInput }[] = []
     const logs: string[] = []
     const state = createUsageCaptureState()
@@ -149,7 +149,7 @@ describe('usage capture', () => {
           machineId: 'm1',
           log: (message) => logs.push(message),
         },
-        entry: { nativeRef: 'claude-code:s1', launch: null },
+        entry: { nativeRef, launch: null },
         executionId: 'agex_1',
         state,
         final,
@@ -231,6 +231,55 @@ describe('usage capture', () => {
     await s.capture(false)
     await s.capture(true)
     expect(s.queued.at(-1)!.body).toEqual({ observations: [], final: true })
+  })
+
+  it('sends what a tool printed under its execution, and nothing for a tool without usage', async () => {
+    const agy = await setup('agy:conv')
+    await agy.capture(true)
+    expect(agy.queued).toEqual([])
+    agy.state.output.set('3', {
+      harness: 'agy',
+      id: '3',
+      grain: 'turn',
+      rawModel: 'gemini-3.8-pro',
+      inputTokens: 7,
+      outputTokens: 2,
+      observedAt: 1_798_000_000,
+    })
+    agy.state.harnessTotalTokens = 9
+    await agy.capture(true)
+    expect(agy.queued.map(({ body }) => body)).toEqual([
+      {
+        observations: [
+          expect.objectContaining({
+            requestKey: 'agy:agex_1:3',
+            source: 'harness-output',
+            nativeSessionId: 'conv',
+          }),
+        ],
+        final: true,
+        harnessTotalTokens: 9,
+      },
+    ])
+    // The parts of a record that only the machine needs stay there.
+    expect(recordUsageInputSchema.safeParse(agy.queued[0]!.body).success).toBe(
+      true
+    )
+
+    const unknown = await setup('cursor:s1')
+    await unknown.capture(true)
+    expect([unknown.queued, unknown.logs]).toEqual([[], []])
+  })
+
+  it('logs once why a session cannot be read', async () => {
+    const s = await setup('grok:s1')
+    await put('.grok/sessions/repo/s1/usage.json', '{')
+    await s.capture(false)
+    await s.capture(true)
+    expect(s.queued).toEqual([])
+    expect(s.logs).toEqual([
+      'usage: grok session of agex_1 not read: SyntaxError',
+    ])
   })
 
   it('reads nothing when tracking is off', async () => {

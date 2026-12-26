@@ -41,7 +41,18 @@ export function sessionTool(harness: string): 'claude' | 'codex' | null {
   return null
 }
 
-const CONFIG_FOLDER_KEYS = ['HOME', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR'] as const
+const CONFIG_FOLDER_KEYS = [
+  'HOME',
+  'CODEX_HOME',
+  'CLAUDE_CONFIG_DIR',
+  'GROK_HOME',
+  'OPENCODE_DATA_DIR',
+  'XDG_DATA_HOME',
+] as const
+
+/** A session id becomes part of a path, so it may not name another folder. */
+export const isPlainSessionId = (id: string) =>
+  /^[\w.-]+$/.test(id) && !/^\.+$/.test(id)
 
 /** Only the folders of an environment, which can hold credentials. */
 export function configFolderEnv(
@@ -55,18 +66,31 @@ export function configFolderEnv(
   return picked
 }
 
+/** Where OpenCode keeps its database, from an environment. */
+export function opencodeDataDir(
+  env: Readonly<Record<string, string | undefined>>
+): string | null {
+  if (env.OPENCODE_DATA_DIR) return env.OPENCODE_DATA_DIR
+  if (env.XDG_DATA_HOME) return join(env.XDG_DATA_HOME, 'opencode')
+  return env.HOME ? join(env.HOME, '.local', 'share', 'opencode') : null
+}
+
 /** The tool folder that a launch used, from its non-secret environment. */
 export function launchConfigDir(
   harness: string,
   env: Record<string, string> | null | undefined
 ): string | null {
+  if (!env) return null
+  const inHome = (name: string) => (env.HOME ? join(env.HOME, name) : null)
+  if (harness === 'opencode') return opencodeDataDir(env)
+  if (harness === 'grok') return env.GROK_HOME || inHome('.grok')
   const tool = sessionTool(harness)
-  if (!tool || !env) return null
-  const dir = tool === 'claude' ? env.CLAUDE_CONFIG_DIR : env.CODEX_HOME
-  return dir || (env.HOME ? join(env.HOME, `.${tool}`) : null)
+  if (tool === 'claude') return env.CLAUDE_CONFIG_DIR || inHome('.claude')
+  if (tool === 'codex') return env.CODEX_HOME || inHome('.codex')
+  return null
 }
 
-const entriesOf = (dir: string) =>
+export const entriesOf = (dir: string) =>
   readdir(dir, { withFileTypes: true }).catch(() => [])
 
 /**
@@ -74,22 +98,23 @@ const entriesOf = (dir: string) =>
  * configured accounts, and the default ones. A folder that is not configured
  * is not ours to read.
  */
-async function toolFolders(
+export async function toolFolders(
   homeDir: string,
-  tool: 'claude' | 'codex',
+  tool: 'claude' | 'codex' | 'grok',
   configDir: string | null | undefined
 ): Promise<string[]> {
   const config = await readAccountsConfig(homeDir).catch(() => null)
   const configured = Object.values(config?.instances ?? {}).flatMap(
     (instance) =>
-      sessionTool(instance.harness) === tool && instance.configDir
+      (sessionTool(instance.harness) ?? instance.harness) === tool &&
+      instance.configDir
         ? [expandConfigLocation(instance.configDir, homeDir)]
         : []
   )
   const defaults =
     tool === 'claude'
       ? [join(homeDir, '.claude'), join(homeDir, '.config', 'claude')]
-      : [join(homeDir, '.codex')]
+      : [join(homeDir, `.${tool}`)]
   const found = new Set<string>()
   for (const dir of [
     ...(configDir ? [configDir] : []),
@@ -223,13 +248,7 @@ export async function findSessionFiles(input: {
   const main = new Map<string, number>()
   const agents: SessionFiles['agents'] = []
   const tool = sessionTool(input.harness)
-  // The id becomes part of a path, so it may not name another folder.
-  if (
-    !tool ||
-    !/^[\w.-]+$/.test(nativeSessionId) ||
-    /^\.+$/.test(nativeSessionId)
-  )
-    return { main: [], agents }
+  if (!tool || !isPlainSessionId(nativeSessionId)) return { main: [], agents }
   const addMain = async (path: string) => {
     const info = await stat(path).catch(() => null)
     if (info?.isFile()) main.set(path, info.mtimeMs)

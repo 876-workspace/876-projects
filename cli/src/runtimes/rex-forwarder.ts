@@ -614,6 +614,9 @@ export class RexForwarder {
         onHarnessTotal: (tokens) => {
           this.usageCaptureState(entry.executionId).harnessTotalTokens = tokens
         },
+        onUsage: (usage) => {
+          this.usageCaptureState(entry.executionId).output.set(usage.id, usage)
+        },
         onModelTurnSucceeded: async (observedAt) => {
           await this.options.onModelTurnSucceeded?.(entry, observedAt)
         },
