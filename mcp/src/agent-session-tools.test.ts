@@ -1122,41 +1122,125 @@ describe('bundled role defaults', () => {
     }
   })
 
-  it('answers session.live with the running rows as compact text', async () => {
+  const liveRecord = (id: string) => ({
+    object: 'live.orchestrator' as const,
+    id,
+    title: 'Orchestrate',
+    state: 'running' as const,
+    health: 'active' as const,
+    outcome: null,
+    stage: 'implementing' as const,
+    project: 'prj_1',
+    goal: null,
+    issues: ['iss_1'],
+    issue_keys: ['PROJ-1'],
+    run: 'imprun_1',
+    user: 'usr_me',
+    harness: 'claude-code',
+    model: 'claude-opus-5-5',
+    effort: 'high',
+    account: 'claude4',
+    agent_counts: {
+      queued: 0,
+      running: 1,
+      finished: 0,
+      failed: 0,
+      total: 1,
+    },
+    todo_counts: { done: 0, total: 0 },
+    current_todo: null,
+    activity: null,
+    started_at: 1,
+    last_active_at: 1,
+    ended_at: null,
+  })
+  const liveList = (ids: string[], has_more = false) => ({
+    object: 'list' as const,
+    url: '/v1/organizations/org/delivery/live/orchestrators',
+    has_more,
+    cursor: 'lc_1',
+    data: ids.map(liveRecord),
+  })
+
+  it('answers session.live with one line for each record and the list object', async () => {
     const s = await setup()
-    const agent = {
-      executionId: 'agex_orch',
-      role: 'orchestrator' as const,
-      issueKey: 'PROJ-1',
-      title: 'Orchestrate',
-      harness: 'claude-code',
-      model: 'claude-opus-5-5',
-      effort: 'high',
-      state: 'active' as const,
-      startedAt: '2026-12-20T15:00:00.000Z',
-      lastHeartbeatAt: null,
-      userId: 'usr_me',
-      userName: null,
-      machineId: 'mach_hz',
-      workers: [],
-    }
-    const live = vi.spyOn(s.operator.agentSessions, 'live').mockResolvedValue({
-      data: { object: 'list', data: [agent] },
-      error: null,
-    })
+    const data = liveList(['agex_orch'])
+    const list = vi
+      .spyOn(s.operator.live.orchestrators, 'list')
+      .mockResolvedValue({ data, error: null })
     try {
       const res = await callOperation(s.registry, 'session.live', {
-        team: true,
+        scope: 'team',
         machine: 'mach_hz',
       })
-      expect(live).toHaveBeenCalledWith(config.organizationId, {
+      expect(list).toHaveBeenCalledWith(config.organizationId, {
         scope: 'team',
         machine: 'mach_hz',
       })
       expect((res.content[0] as { text: string }).text).toBe(
-        'orchestrator agex_orch active PROJ-1 [claude-code, claude-opus-5-5, high, on mach_hz]'
+        'agex_orch running PROJ-1 Orchestrate [claude-code, claude-opus-5-5, high, claude4] agents 1 running\ncursor lc_1'
       )
-      expect(res.structuredContent).toEqual({ agents: [agent] })
+      expect(res.structuredContent).toEqual(data)
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('refuses session.live inputs that do not fit together, naming both', async () => {
+    const s = await setup()
+    const list = vi.spyOn(s.operator.live.orchestrators, 'list')
+    const agents = vi.spyOn(s.operator.live.orchestrators, 'agents')
+    const todos = vi.spyOn(s.operator.live.agents, 'todos')
+    const changes = vi.spyOn(s.operator.live, 'changes')
+    try {
+      for (const [input, names] of [
+        [
+          { orchestrator: 'agex_1', agent: 'agex_2' },
+          ['orchestrator', 'agent'],
+        ],
+        [{ scope: 'team', orchestrator: 'agex_1' }, ['scope', 'orchestrator']],
+        [
+          { since: 'lc_1', starting_after: 'agex_1' },
+          ['since', 'starting_after'],
+        ],
+        [{ state: ['running'] }, ['state', 'orchestrator']],
+      ] as const) {
+        const res = await callOperation(s.registry, 'session.live', input)
+        expect(res.isError).toBe(true)
+        for (const name of names) expect(textOf(res)).toContain(`\`${name}\``)
+      }
+      for (const read of [list, agents, todos, changes])
+        expect(read).not.toHaveBeenCalled()
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('pages session.live through projects_read with cursor', async () => {
+    const s = await setup()
+    const list = vi
+      .spyOn(s.operator.live.orchestrators, 'list')
+      .mockResolvedValueOnce({
+        data: liveList(['agex_1'], true),
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: liveList(['agex_2']), error: null })
+    const read = (extra: Record<string, unknown> = {}) =>
+      s.client.callTool({
+        name: 'projects_read',
+        arguments: { resource: 'session', action: 'live', limit: 1, ...extra },
+      })
+    try {
+      const first = await read()
+      expect(textOf(first)).toContain('More: continue after agex_1.')
+      const cursor = (first.structuredContent as { nextCursor: string })
+        .nextCursor
+      const second = await read({ cursor })
+      expect(list).toHaveBeenLastCalledWith(config.organizationId, {
+        limit: 1,
+        starting_after: 'agex_1',
+      })
+      expect(textOf(second)).toContain('agex_2 running PROJ-1 Orchestrate')
     } finally {
       await s.close()
     }

@@ -205,7 +205,8 @@ Related commands:
 - `eight76 handoff`: Give Briefs to a cloud agent that cannot run `eight76`, and follow its work.
 - `eight76 wait`: Block asynchronously on the next terminal child event.
 - `eight76 children`: List child executions and their runtime status.
-- `eight76 live [--team] [--machine <id>] [--json]`: List running orchestrators with their running workers. `--team` shows every running agent in the Projects you can read.
+- `eight76 live [--team] [--project <id>] [--machine <id>] [--harness <name>]`: List running and queued orchestrators with the counts of their agents and todos. `--team` shows everyone's in the Projects you can read.
+- `eight76 live <id> [--state <state>]... [--todos]`: The agents of an orchestrator, or the todos of an agent. `--todos` reads the todos of either. Every form of `eight76 live` takes `--limit <n>`, `--after <id>`, `--expand <path>` and `--json`, which prints the list object of the API.
 - `eight76 executions show|report <id> [--json]`: One execution, or its last report with checks and changed files.
 - `eight76 cancel`: Cancel a managed execution.
 - `eight76 daemon`: Manage the background daemon service.

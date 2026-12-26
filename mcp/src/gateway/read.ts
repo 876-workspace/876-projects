@@ -116,6 +116,7 @@ const OWN_TEXT_OPERATIONS = new Set([
   'metric.get',
   'metric.list',
   'docs_page.search',
+  'session.live',
   // Its line per Run says where the Run stands; the generic line does not.
   'run.list',
 ])
@@ -568,7 +569,10 @@ async function runRead(
       projected,
       readFirstLine(args.resource, action, { count: 0 })
     )
-  const cursor = paging.cursor ? nextCursorOf(raw.structuredContent) : undefined
+  // Changes cannot be continued: past the limit the list is read again.
+  const unpaged = op.id === 'session.live' && input.since !== undefined
+  const cursor =
+    paging.cursor && !unpaged ? nextCursorOf(raw.structuredContent) : undefined
   let result: CallToolResult = projected
   if (cursor) {
     const summaryView = (args.view ?? 'summary') === 'summary'
