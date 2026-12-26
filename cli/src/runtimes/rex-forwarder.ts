@@ -15,6 +15,7 @@ import {
   createUsageCaptureState,
   type UsageCaptureState,
 } from '../daemon/usage-capture.js'
+import { USAGE_READ_MS } from '../daemon/heartbeat.js'
 import { configFolderEnv } from '../daemon/session-artifacts.js'
 import type { LaunchTapParams } from '@876/projects/agent-daemon'
 import { parseNativeRef } from '@876/projects/agent-lineage'
@@ -77,6 +78,8 @@ const trackedSchema = z.object({
   nativeRef: z.string().nullable().optional(),
   /** The launch's own tool folders, never its credentials. */
   installEnv: z.record(z.string(), z.string()).optional(),
+  /** The tool folder that a hook reported for a session started by hand. */
+  configDir: z.string().optional(),
   tap: z
     .object({
       harness: z.string(),
@@ -95,6 +98,8 @@ const stateSchema = z.object({
   deadlines: z.record(z.string(), z.number()).default({}),
 })
 type Tracked = z.infer<typeof trackedSchema>
+/** The tool's own session behind a block that a hook registered. */
+export type RexSession = { nativeRef?: string; configDir?: string }
 export type RexAdmissionMetadata = {
   key: string
   runId: string
@@ -168,7 +173,9 @@ type Options = {
   observerTokens?: ObserverTokens
   delegations?: ReadonlyMap<string, { metadataRecorded: boolean }>
   stateFile?: string
-  registrations?: () => Promise<ReadonlyArray<readonly [string, string]>>
+  registrations?: () => Promise<
+    ReadonlyArray<readonly [string, string, RexSession?]>
+  >
   closeExited?: boolean
   onTerminal?: (executionId: string, terminal: RexTerminal) => Promise<void>
   /** Stops what a recipe worker left running, after the grace period. */
@@ -198,6 +205,12 @@ export class RexForwarder {
   // Retain the first deadline even when Rex removes a previous attempt's block.
   private deadlines = new Map<string, number>()
   private registrations = new Map<string, string>()
+  /** By block, for the execution that the block is registered for. */
+  private readonly sessions = new Map<string, RexSession>()
+  /** Executions whose last read is done although their block still runs. */
+  private readonly usageDone = new Set<string>()
+  private readonly lastReads = new Map<string, Promise<void>>()
+  private readonly nextUsageRead = new Map<string, number>()
   private admissions = new Map<string, RuntimeAdmission>()
   private launches = new Map<string, RexLaunchMetadata>()
   private instance?: string
@@ -281,16 +294,57 @@ export class RexForwarder {
     await rename(tmp, file)
   }
 
-  register(rawBlockRef: string, executionId: string) {
+  register(rawBlockRef: string, executionId: string, session?: RexSession) {
     return this.queue(async () => {
       await this.load()
       const blockRef = rexBlockRef(rawBlockRef)
       if (!executionLabel.test(executionId) || !blockRef) return
-      this.registrations.set(blockRef, baseExecutionId(executionId))
+      this.setRegistration(blockRef, executionId, session)
       await this.save()
+      await this.followRegistration(blockRef)
       if (this.facts?.healthy)
         await this.adopt(await this.options.client.inspect(blockRef))
     })
+  }
+
+  private setRegistration(
+    blockRef: string,
+    executionId: string,
+    session: RexSession | undefined
+  ) {
+    const id = baseExecutionId(executionId)
+    if (this.registrations.get(blockRef) !== id) this.sessions.delete(blockRef)
+    this.registrations.set(blockRef, id)
+    if (session) this.sessions.set(blockRef, session)
+  }
+
+  /**
+   * Keeps the session of a block started by hand. When its execution has ended
+   * and the same terminal runs another one, the old one gets its last read and
+   * the block follows the new one.
+   */
+  private async followRegistration(ref: string) {
+    const entry = this.tracked.get(ref)
+    const executionId = this.registrations.get(ref)
+    if (!entry || entry.terminal || !executionId) return
+    if (entry.executionId === executionId) {
+      if (!entry.nativeRef) Object.assign(entry, this.sessions.get(ref))
+      return
+    }
+    if (executionLabel.test(entry.label)) return
+    if (!(await this.hasEnded(entry.executionId))) return
+    if (await this.hasEnded(executionId)) return
+    await this.captureUsage(entry)
+    await this.recordStarted(ref, executionId, entry.label, entry.pid)
+  }
+
+  private async hasEnded(executionId: string): Promise<boolean> {
+    const session = await this.resolveApi()
+      ?.session(executionId)
+      .catch(() => null)
+    return Boolean(
+      session && (session.endedAt != null || session.state === 'ended')
+    )
   }
 
   cancel(executionId: string, reason?: string): Promise<boolean> {
@@ -463,6 +517,9 @@ export class RexForwarder {
         : {}),
       ...(metadata?.nativeRef ? { nativeRef: metadata.nativeRef } : {}),
       ...(metadata?.tap ? { tap: metadata.tap } : {}),
+      ...(this.registrations.get(ref) === baseExecutionId(executionId)
+        ? this.sessions.get(ref)
+        : {}),
     }
     if (metadata?.tapRuntime) {
       this.launchTaps.set(ref, metadata.tapRuntime)
@@ -617,6 +674,11 @@ export class RexForwarder {
         onUsage: (usage) => {
           this.usageCaptureState(entry.executionId).output.set(usage.id, usage)
         },
+        onNativeRef: async (nativeRef) => {
+          if (entry.nativeRef) return
+          entry.nativeRef = nativeRef
+          await this.save()
+        },
         onModelTurnSucceeded: async (observedAt) => {
           await this.options.onModelTurnSucceeded?.(entry, observedAt)
         },
@@ -757,12 +819,61 @@ export class RexForwarder {
     return state
   }
 
-  private async captureUsage(entry: Tracked) {
+  /** Reads on some heartbeats, so that a running session already has usage. */
+  private scheduleUsageCapture(entry: Tracked) {
+    const now = this.options.now?.() ?? Date.now()
+    if (now < (this.nextUsageRead.get(entry.executionId) ?? 0)) return
+    const state = this.usageCaptureState(entry.executionId)
+    if (state.running) return
+    this.nextUsageRead.set(entry.executionId, now + USAGE_READ_MS)
+    state.running = this.readUsage(entry, state).finally(() => {
+      state.running = null
+    })
+  }
+
+  /** One read. A session started by hand can end before its terminal does. */
+  private async readUsage(entry: Tracked, state: UsageCaptureState) {
+    if (!executionLabel.test(entry.label)) {
+      const ended = await this.hasEnded(entry.executionId)
+      if (!ended) this.usageDone.delete(entry.executionId)
+      else if (this.usageDone.has(entry.executionId)) return
+      else {
+        this.usageDone.add(entry.executionId)
+        return this.runUsageCapture(entry, state, true)
+      }
+    }
+    return this.runUsageCapture(entry, state, false)
+  }
+
+  /** The last read of an execution, once for repeated ends. */
+  private captureUsage(entry: Tracked): Promise<void> {
+    let read = this.lastReads.get(entry.executionId)
+    if (!read) {
+      read = this.finishUsage(entry).finally(() => {
+        this.lastReads.delete(entry.executionId)
+      })
+      this.lastReads.set(entry.executionId, read)
+    }
+    return read
+  }
+
+  private async finishUsage(entry: Tracked) {
+    const state = this.usageCaptureState(entry.executionId)
+    await state.running
+    await this.runUsageCapture(entry, state, true)
+    this.usageCaptures.delete(entry.executionId)
+    this.usageDone.delete(entry.executionId)
+    this.nextUsageRead.delete(entry.executionId)
+  }
+
+  private async runUsageCapture(
+    entry: Tracked,
+    state: UsageCaptureState,
+    final: boolean
+  ) {
     const api = this.resolveApi()
     if (!api) return
-    const state = this.usageCaptureState(entry.executionId)
-    if (state.running) return state.running
-    state.running = captureUsage({
+    await captureUsage({
       deps: {
         api,
         outbox: this.options.outbox,
@@ -775,15 +886,17 @@ export class RexForwarder {
         launch: entry.harness
           ? {
               command: [],
+              harness: entry.harness,
               accountRef: entry.accountRef,
               usageAccount: entry.usageAccount,
               installEnv: entry.installEnv,
             }
           : null,
+        ...(entry.configDir ? { configDir: entry.configDir } : {}),
       },
       executionId: entry.executionId,
       state,
-      final: true,
+      final,
       hasOwnExecution: (nativeSessionId) =>
         [...this.tracked.values()].some(
           (other) =>
@@ -793,11 +906,7 @@ export class RexForwarder {
               nativeSessionId
         ),
       label: entry.executionId,
-    }).finally(() => {
-      state.running = null
     })
-    await state.running
-    this.usageCaptures.delete(entry.executionId)
   }
 
   private async terminal(
@@ -957,6 +1066,7 @@ export class RexForwarder {
       await this.save()
     } else if (pid && heartbeat) {
       await this.send(ref, entry, 'heartbeat', { heartbeat: true }, true)
+      this.scheduleUsageCapture(entry)
     }
   }
 
@@ -972,10 +1082,12 @@ export class RexForwarder {
   /** A successful complete list is evidence of missing blocks. Failed queries are not. */
   async reconcile(heartbeat = true, instance?: string) {
     await this.load()
-    for (const [ref, id] of (await this.options.registrations?.()) ?? []) {
+    for (const [ref, id, session] of (await this.options.registrations?.()) ??
+      []) {
       const blockRef = rexBlockRef(ref)
-      if (blockRef && executionLabel.test(id))
-        this.registrations.set(blockRef, baseExecutionId(id))
+      if (!blockRef || !executionLabel.test(id)) continue
+      this.setRegistration(blockRef, id, session)
+      if (heartbeat) await this.followRegistration(blockRef)
     }
     const blocks = await this.options.client.list()
     const present = new Set(blocks.map((block) => block.block_id))
@@ -998,6 +1110,7 @@ export class RexForwarder {
         await this.terminal(ref, entry, undefined, detail)
         this.tracked.delete(ref)
         this.registrations.delete(ref)
+        this.sessions.delete(ref)
       }
     }
     if (serverRestarted) await this.lostAll()

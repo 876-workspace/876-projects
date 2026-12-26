@@ -1,3 +1,4 @@
+import { claudeEventName, claudeUsageEvent } from './claude-usage-event.js'
 import { firstStringAttribute, type OtlpScopeRecords } from './otlp-records.js'
 import {
   cappedString,
@@ -185,15 +186,31 @@ export function mapClaudeScope(
     }
   }
 
-  // No Claude log shapes are verified: logs decode and count, but map
-  // nothing until fixtures prove their vocabulary.
+  // Every other log record is counted and not mapped.
+  let unmapped = 0
   for (const log of scope.logs) {
-    result.unrecognizedClasses.push(log.eventName ?? 'log-record')
+    const name = claudeEventName(log)
+    if (name !== 'api_request') {
+      unmapped += 1
+      result.unrecognizedClasses.push(name ?? 'log-record')
+      continue
+    }
+    result.recognizedClasses.push('claude_code.api_request')
+    const event = claudeUsageEvent(log)
+    if ('usage' in event) {
+      result.usage.push(event.usage)
+      continue
+    }
+    result.malformed += 1
+    result.warnings.push({
+      code: 'skipped-claude-request',
+      detail: event.skipped,
+    })
   }
-  if (scope.logs.length > 0)
+  if (unmapped > 0)
     result.warnings.push({
       code: 'unmapped-claude-logs',
-      detail: `${scope.logs.length} log record(s) counted, none mapped`,
+      detail: `${unmapped} log record(s) counted, none mapped`,
     })
 
   return result

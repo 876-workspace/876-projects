@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildChildEnv, CHILD_SCOPED_VARS } from './child-env.js'
+import {
+  buildChildEnv,
+  CHILD_SCOPED_VARS,
+  resumeEnv,
+  USAGE_TELEMETRY_ENV,
+} from './child-env.js'
 
 describe('buildChildEnv', () => {
   it('removes every inherited execution identity and grant in degraded mode', () => {
@@ -73,6 +78,18 @@ describe('buildChildEnv', () => {
     expect(env.OTEL_EXPORTER_OTLP_HEADERS).toBeUndefined()
     expect(env.PROJECTS_OBSERVER_CREDENTIAL).toBe('pjrt_fresh')
     expect(env.PROJECTS_OBSERVER_ID).toBeUndefined()
+  })
+
+  it('drops the telemetry of the launch around it, and keeps the setup of the person', () => {
+    const inherited = {
+      PATH: '/bin',
+      CLAUDE_CODE_ENABLE_TELEMETRY: '1',
+      OTEL_LOGS_EXPORTER: 'otlp',
+    }
+    const ofLaunch = { ...inherited, [USAGE_TELEMETRY_ENV]: '1' }
+    expect(buildChildEnv(ofLaunch, {}).env).toEqual({ PATH: '/bin' })
+    expect(resumeEnv(ofLaunch, null)).toEqual({ PATH: '/bin' })
+    expect(buildChildEnv(inherited, {}).env).toEqual(inherited)
   })
 
   it('allows --env to override managed telemetry vars for diagnostics', () => {

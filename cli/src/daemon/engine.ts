@@ -1163,6 +1163,7 @@ export class Engine {
     briefId: string | null
     nativeRef: string | null
     cwd: string
+    configDir?: string
     detail: string
   }) {
     if (this.stopped || this.state.entries[input.id]) return
@@ -1177,6 +1178,7 @@ export class Engine {
       briefId: input.briefId,
       nativeRef: input.nativeRef,
       cwd: input.cwd,
+      ...(input.configDir ? { configDir: input.configDir } : {}),
       registeredAt: this.now(),
       spawnedAt: null,
       baseline: null,
@@ -1366,6 +1368,8 @@ export class Engine {
       const patch: Partial<Entry> = {}
       if (params.nativeRef && !dedupTarget.nativeRef)
         patch.nativeRef = params.nativeRef
+      if (params.configDir && !dedupTarget.configDir)
+        patch.configDir = params.configDir
       if (isT3 && !dedupTarget.t3Thread) patch.t3Thread = true
       if (resolvedThreadRef && !dedupTarget.threadRef)
         patch.threadRef = resolvedThreadRef
@@ -1469,10 +1473,15 @@ export class Engine {
       }
       if (params.nativeRef && (!known.nativeRef || replacingEndedRoot))
         patch.nativeRef = params.nativeRef
+      if (params.configDir && params.configDir !== known.configDir)
+        patch.configDir = params.configDir
       if (isT3 && !known.t3Thread) patch.t3Thread = true
       if (resolvedThreadRef && !known.threadRef)
         patch.threadRef = resolvedThreadRef
-      if (replacingEndedRoot) this.bound.delete(id)
+      if (replacingEndedRoot) {
+        this.bound.delete(id)
+        this.finishReplacedUsage({ ...known })
+      }
       if (Object.keys(patch).length > 0)
         await this.record({ type: 'watch.registered', id, patch })
       const latest = this.state.entries[id] ?? known
@@ -1499,6 +1508,7 @@ export class Engine {
       ...(isT3 ? { t3Thread: true } : {}),
       ...(resolvedThreadRef ? { threadRef: resolvedThreadRef } : {}),
       cwd: params.cwd,
+      ...(params.configDir ? { configDir: params.configDir } : {}),
       registeredAt: this.now(),
       spawnedAt: null,
       baseline,
@@ -3023,6 +3033,15 @@ export class Engine {
         onUsage: (usage) => {
           this.usageCaptureState(entry.id).output.set(usage.id, usage)
         },
+        onNativeRef: async (nativeRef) => {
+          const current = this.state.entries[entry.id]
+          if (current && !current.nativeRef)
+            await this.record({
+              type: 'watch.registered',
+              id: entry.id,
+              patch: { nativeRef },
+            })
+        },
         onQuotaExhausted: async ({ resetsAt }) => {
           if (
             !this.isCurrentRunning(entry) ||
@@ -3193,6 +3212,7 @@ export class Engine {
                 briefId: session?.briefId ?? null,
                 nativeRef: registered.nativeRef ?? null,
                 cwd: registered.cwd,
+                configDir: registered.configDir,
                 detail: 'process ended while the daemon was not running',
               })
               continue
@@ -3208,6 +3228,9 @@ export class Engine {
             startTime: registered.startTime,
             nativeRef: registered.nativeRef,
             cwd: registered.cwd,
+            ...(registered.configDir
+              ? { configDir: registered.configDir }
+              : {}),
             ...(executionId ? { executionId } : {}),
           },
           { fromScan: true }
@@ -4895,7 +4918,7 @@ export class Engine {
     })
   }
 
-  private async isUsageTrackingEnabled(projectId: string): Promise<boolean> {
+  async usageTrackingEnabled(projectId: string): Promise<boolean> {
     const api = this.options.api()
     if (!api?.usageTrackingEnabled) return false
     try {
@@ -4914,6 +4937,15 @@ export class Engine {
     })
   }
 
+  /** The last read for an ended execution whose process went on with another one. */
+  private finishReplacedUsage(ended: Entry): void {
+    const state = this.usageCaptures.get(ended.id) ?? createUsageCaptureState()
+    this.usageCaptures.delete(ended.id)
+    void Promise.resolve(state.running).then(() =>
+      this.captureUsage(ended, { final: true }, state)
+    )
+  }
+
   private usageCaptureState(entryId: string) {
     let state = this.usageCaptures.get(entryId)
     if (!state) {
@@ -4925,9 +4957,9 @@ export class Engine {
 
   private async captureUsage(
     entry: Entry,
-    read: { final: boolean; session?: AgentSession | null }
+    read: { final: boolean; session?: AgentSession | null },
+    state = this.usageCaptureState(entry.id)
   ): Promise<void> {
-    const state = this.usageCaptureState(entry.id)
     await captureUsageFor({
       deps: {
         api: this.options.api(),

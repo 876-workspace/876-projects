@@ -1,12 +1,18 @@
 import { createHash } from 'node:crypto'
 
 import type { AgentSession, RecordUsageInput } from '@876/projects'
+import { readState, sessionsDir } from '@876/projects/agent-session-state'
 import { readFileTail } from './account-profile.js'
 import { identifySession } from './resume.js'
-import { launchConfigDir } from './session-artifacts.js'
+import { entriesOf, sessionConfigDir } from './session-artifacts.js'
 import { readCodexRollout } from './usage-readers.js'
 import type { SessionReadState, UsageRecord } from './usage-session.js'
-import { readSessionUsage, sessionUsageReader } from './usage-sources.js'
+import {
+  readSessionUsage,
+  sessionUsageReader,
+  type SessionRead,
+} from './usage-sources.js'
+import { scanPidRegistry } from './watcher.js'
 import type { OutputUsage } from './taps/types.js'
 import type { Outbox } from './outbox.js'
 import type { DaemonApi } from './api.js'
@@ -18,11 +24,14 @@ export type UsageCaptureEntry = {
   nativeRef: string | null
   launch: {
     command: string[]
+    harness?: string | null
     accountRef?: string | null
     usageAccount?: string | null
     /** The launch's own non-secret folders, such as `CLAUDE_CONFIG_DIR`. */
     installEnv?: Record<string, string>
   } | null
+  /** The tool folder that a hook reported for a session without a launch. */
+  configDir?: string
 }
 
 export type UsageCaptureState = {
@@ -94,6 +103,29 @@ function outputRecords(
   })
 }
 
+/** The session that a hook or the output reader registered for an execution. */
+async function registeredSession(
+  homeDir: string,
+  executionId: string,
+  harness: string
+): Promise<{ harness: string; nativeSessionId: string } | null> {
+  const process = (await scanPidRegistry(homeDir)).find(
+    (entry) => entry.executionId === executionId
+  )
+  if (process)
+    return {
+      harness: process.harness,
+      nativeSessionId: process.nativeSessionId,
+    }
+  for (const { name } of await entriesOf(sessionsDir(homeDir))) {
+    if (!name.endsWith('.json')) continue
+    const nativeSessionId = decodeURIComponent(name.slice(0, -'.json'.length))
+    const state = await readState(homeDir, nativeSessionId).catch(() => null)
+    if (state?.sessionId === executionId) return { harness, nativeSessionId }
+  }
+  return null
+}
+
 /**
  * Sends the requests of a session that are new or changed since the last
  * read. The last read of an ended session also says that it was the last one.
@@ -114,9 +146,15 @@ export async function captureUsage(input: {
   if (!executionId) return
   const label = input.label ?? entry.nativeRef ?? executionId
   try {
-    const identity = identifySession(entry)
-    const reader = identity ? sessionUsageReader(identity.harness) : null
+    let identity = identifySession(entry)
+    const harness = identity?.harness ?? entry.launch?.harness ?? ''
+    const reader = sessionUsageReader(harness)
     if (!reader && state.output.size === 0) return
+    if (reader && !identity) {
+      // While the session runs, the tool can still name it.
+      if (!final) return
+      identity = await registeredSession(deps.homeDir, executionId, harness)
+    }
     const session =
       input.session ?? (await deps.api?.session(executionId)) ?? null
     if (!session?.projectId) return
@@ -131,24 +169,26 @@ export async function captureUsage(input: {
     )
     let total = state.harnessTotalTokens
     let limitsFile: string | null = null
-    if (reader && identity) {
-      const usage = await readSessionUsage(reader, {
-        homeDir: deps.homeDir,
-        nativeSessionId: identity.nativeSessionId,
-        configDir: launchConfigDir(identity.harness, entry.launch?.installEnv),
-        state,
-        final,
-        fallbackModel,
-        hasOwnExecution: input.hasOwnExecution,
-        onSkipped: (count) =>
-          deps.log(
-            `usage: skipped ${count} unreadable lines in a ${identity.harness} session file of ${executionId}`
-          ),
-      })
+    if (reader) {
+      const usage: SessionRead = identity
+        ? await readSessionUsage(reader, {
+            homeDir: deps.homeDir,
+            nativeSessionId: identity.nativeSessionId,
+            configDir: sessionConfigDir(harness, entry),
+            state,
+            final,
+            fallbackModel,
+            hasOwnExecution: input.hasOwnExecution,
+            onSkipped: (count) =>
+              deps.log(
+                `usage: skipped ${count} unreadable lines in a ${harness} session file of ${executionId}`
+              ),
+          })
+        : { state: 'missing' }
       if (usage.state === 'failed') {
         if (!state.failed)
           deps.log(
-            `usage: ${identity.harness} session of ${executionId} not read: ${usage.reason}`
+            `usage: ${harness} session of ${executionId} not read: ${usage.reason}`
           )
         state.failed = true
         return
@@ -158,7 +198,9 @@ export async function captureUsage(input: {
         // While the session runs, its file can still appear.
         if (!final) return
         deps.log(
-          `usage: no ${identity.harness} session file found for ${executionId}`
+          identity
+            ? `usage: no ${harness} session file found for ${executionId}`
+            : `usage: the ${harness} session of ${executionId} is not known`
         )
         await deps.outbox.enqueue(
           `${batchKey(executionId, [])}:missing`,

@@ -999,6 +999,73 @@ describe('Rex forwarder', () => {
     expect(await s.queued()).toHaveLength(2)
   })
 
+  it('reads each session that a person runs in one terminal, also before the terminal closes', async () => {
+    const s = await setup('my shell')
+    const configDir = join(s.dir, 'work-claude')
+    const folder = join(configDir, 'projects', 'repo')
+    await mkdir(folder, { recursive: true })
+    const names = ['one', 'two']
+    for (const name of names)
+      await writeFile(
+        join(folder, `${name}.jsonl`),
+        `${JSON.stringify({
+          requestId: name,
+          timestamp: '2026-12-02T13:46:14Z',
+          message: {
+            id: `msg_${name}`,
+            model: 'claude-opus-5-5',
+            usage: { input_tokens: 10, output_tokens: 5 },
+          },
+        })}\n`
+      )
+    const ended = new Set<string>()
+    const forwarder = new RexForwarder({
+      ...s.options,
+      homeDir: s.dir,
+      api: {
+        reports: vi.fn(async () => null),
+        session: vi.fn(
+          async (id: string) =>
+            ({
+              id,
+              projectId: 'proj_1',
+              identity: { model: { value: null } },
+              endedAt: ended.has(id) ? '2026-12-02T14:00:00Z' : null,
+            }) as unknown as AgentSessionStatus
+        ),
+        usageTrackingEnabled: vi.fn(async () => true),
+      },
+    })
+    const start = (name: string) =>
+      forwarder.register(ref, `agex_${name}`, {
+        nativeRef: `claude-code:${name}`,
+        configDir,
+      })
+    await start('one')
+    await forwarder.reconcile()
+    ended.add('agex_one')
+    await start('two')
+    await forwarder.reconcile()
+    await forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+
+    const reads = (await s.queued())
+      .filter((op) => op.kind === 'usage')
+      .map((op) => ({
+        executionId: op.executionId,
+        ...(op.body as {
+          observations: { requestKey: string }[]
+          final?: boolean
+        }),
+      }))
+    for (const name of names) {
+      const own = reads.filter((read) => read.executionId === `agex_${name}`)
+      expect(
+        own.flatMap((read) => read.observations.map((row) => row.requestKey))
+      ).toEqual([`claude:${name}`])
+      expect(own.at(-1)!.final).toBe(true)
+    }
+  })
+
   it('captures usage once even when terminal events are repeated', async () => {
     const s = await setup()
     const cwd = join(s.dir, 'work')

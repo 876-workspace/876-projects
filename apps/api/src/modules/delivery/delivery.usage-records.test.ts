@@ -102,4 +102,14 @@ describe('mergeUsageRecord', () => {
       row({ outputTokens: 450, inputTokens: 0, reasoningTokens: 40 })
     )
   })
+
+  it.each([false, true])(
+    'takes the split of cache writes from the source that knows it (in a scan: %s)',
+    (inScan) => {
+      const split = row({ cacheWrite5mTokens: 0, cacheWrite1hTokens: 100 })
+      const total = row({ cacheWrite5mTokens: 100, cacheWrite1hTokens: null })
+      expect(mergeUsageRecord(split, total, inScan)).toEqual(split)
+      expect(mergeUsageRecord(total, split, inScan)).toEqual(split)
+    }
+  )
 })

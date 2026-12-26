@@ -72,7 +72,7 @@ export async function createUsageOrganization() {
         issueId: project.issueId,
         number: runs,
         title: `Run ${runs}`,
-        status: 'active',
+        status: 'implementing',
         targets: [],
         ...stamps,
         ...data,

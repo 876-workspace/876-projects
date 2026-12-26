@@ -2,6 +2,7 @@ import {
   appendFile,
   mkdir,
   mkdtemp,
+  readFile,
   rm,
   symlink,
   writeFile,
@@ -128,7 +129,10 @@ describe('session files', () => {
 })
 
 describe('usage capture', () => {
-  async function setup(nativeRef = 'claude-code:s1') {
+  async function setup(
+    nativeRef: string | null = 'claude-code:s1',
+    harness?: string
+  ) {
     const queued: { key: string; body: RecordUsageInput }[] = []
     const logs: string[] = []
     const state = createUsageCaptureState()
@@ -149,7 +153,10 @@ describe('usage capture', () => {
           machineId: 'm1',
           log: (message) => logs.push(message),
         },
-        entry: { nativeRef, launch: { command: [], accountRef: 'work' } },
+        entry: {
+          nativeRef,
+          launch: { command: [], accountRef: 'work', harness },
+        },
         executionId: 'agex_1',
         state,
         final,
@@ -235,6 +242,33 @@ describe('usage capture', () => {
     await s.capture(false)
     await s.capture(true)
     expect(s.queued.at(-1)!.body).toEqual({ observations: [], final: true })
+  })
+
+  it('finds the session that a hook registered for a launch without a reference', async () => {
+    const s = await setup(null, 'codex')
+    await s.capture(false)
+    expect(s.queued).toEqual([])
+    await put(
+      '.876/sessions/thread_1.json',
+      JSON.stringify({ harness: 'codex', sessionId: 'agex_1' })
+    )
+    const fixture = await readFile(
+      join(__dirname, '__fixtures__', 'usage', 'codex-rollout.jsonl'),
+      'utf8'
+    )
+    await put('.codex/sessions/2026/12/02/rollout-thread_1.jsonl', fixture)
+    await s.capture(true)
+    const read = s.queued.find(({ body }) => body.final)!
+    expect(read.body.observations.length).toBeGreaterThan(0)
+  })
+
+  it('says that the session of a readable tool is not known', async () => {
+    const s = await setup(null, 'codex')
+    await s.capture(true)
+    expect(s.queued.map(({ body }) => body)).toEqual([
+      { observations: [], fileMissing: true },
+    ])
+    expect(s.logs).toEqual(['usage: the codex session of agex_1 is not known'])
   })
 
   it('sends what a tool printed under its execution, and nothing for a tool without usage', async () => {

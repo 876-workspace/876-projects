@@ -103,15 +103,48 @@ function larger(a: number | null, b: number | null): number | null {
 }
 
 /**
+ * The two cache write counts belong together. A reading that did not know the
+ * split has the total as five-minute writes and no one-hour count, so one that
+ * knows it replaces both: taking the larger of each would count them twice.
+ */
+function mergeCacheWrites(
+  stored: UsageRecordRow,
+  reading: UsageRecordRow,
+  merge: (stored: number | null, reading: number | null) => number | null
+): Pick<UsageRecordRow, 'cacheWrite5mTokens' | 'cacheWrite1hTokens'> {
+  const knows = (row: UsageRecordRow) => row.cacheWrite1hTokens !== null
+  const { cacheWrite5mTokens, cacheWrite1hTokens } =
+    knows(stored) && !knows(reading) ? stored : reading
+  if (knows(stored) !== knows(reading))
+    return { cacheWrite5mTokens, cacheWrite1hTokens }
+  return {
+    cacheWrite5mTokens: merge(
+      stored.cacheWrite5mTokens,
+      reading.cacheWrite5mTokens
+    ),
+    cacheWrite1hTokens: merge(
+      stored.cacheWrite1hTokens,
+      reading.cacheWrite1hTokens
+    ),
+  }
+}
+
+/**
  * Two readings of one request. A partial count is always lower than the final
  * one, so the larger value is the later one; a re-read of the whole session
- * replaces the counts it knows. `UPSERT_COUNT` below is the same rule in SQL.
+ * replaces the counts it knows. Telemetry only fills in who made a request:
+ * the session file knows it better. `updateAssignments` is the rule in SQL.
  */
 export function mergeUsageRecord(
   stored: UsageRecordRow,
   reading: UsageRecordRow,
   inScan: boolean
 ): UsageRecordRow {
+  const isTelemetry = reading.source === 'telemetry'
+  const origin = <K extends 'nativeAgentId' | 'querySource'>(field: K) =>
+    isTelemetry
+      ? (stored[field] ?? reading[field])
+      : (reading[field] ?? stored[field])
   const merged: UsageRecordRow = {
     ...stored,
     executionId: reading.executionId,
@@ -122,8 +155,8 @@ export function mergeUsageRecord(
     source: stored.source === 'transcript' ? stored.source : reading.source,
     grain: reading.grain,
     nativeSessionId: reading.nativeSessionId ?? stored.nativeSessionId,
-    nativeAgentId: reading.nativeAgentId ?? stored.nativeAgentId,
-    querySource: reading.querySource ?? stored.querySource,
+    nativeAgentId: origin('nativeAgentId'),
+    querySource: origin('querySource'),
     funding: reading.funding === 'unknown' ? stored.funding : reading.funding,
     speed: reading.speed ?? stored.speed,
     harnessEstimate: reading.harnessEstimate ?? stored.harnessEstimate,
@@ -134,15 +167,16 @@ export function mergeUsageRecord(
         ? reading.observedAt
         : stored.observedAt,
   }
-  if (reading.rawModel !== null) {
+  if (reading.rawModel !== null && !(isTelemetry && stored.rawModel !== null)) {
     merged.rawModel = reading.rawModel
     merged.modelKey = reading.modelKey
   }
+  const merge = inScan
+    ? (before: number | null, now: number | null) => now ?? before
+    : larger
   for (const field of COUNT_FIELDS)
-    merged[field] = inScan
-      ? (reading[field] ?? stored[field])
-      : larger(stored[field], reading[field])
-  return merged
+    merged[field] = merge(stored[field], reading[field])
+  return { ...merged, ...mergeCacheWrites(stored, reading, merge) }
 }
 
 function isSameRecord(a: UsageRecordRow, b: UsageRecordRow): boolean {
@@ -206,13 +240,15 @@ const NULLABLE_LATEST: ReadonlySet<string> = new Set([
   'accountId',
   'harnessKey',
   'nativeSessionId',
-  'nativeAgentId',
-  'querySource',
   'speed',
   'harnessEstimate',
   'billedCost',
   'billedCurrency',
   'scanId',
+])
+const CACHE_WRITES: ReadonlySet<string> = new Set([
+  'cacheWrite5mTokens',
+  'cacheWrite1hTokens',
 ])
 const COLUMN_LIST = Prisma.raw(COLUMNS.map(([name]) => name).join(', '))
 const RECORD_TYPE = Prisma.raw(
@@ -226,10 +262,19 @@ function updateAssignments(inScan: boolean): Prisma.Sql {
       .map(([name, , field]) => {
         const next = `excluded.${name}`
         const stored = `t.${name}`
-        if (COUNT_FIELD_SET.has(field))
-          return inScan
-            ? `${name} = COALESCE(${next}, ${stored})`
-            : `${name} = GREATEST(${stored}, ${next})`
+        const count = inScan
+          ? `COALESCE(${next}, ${stored})`
+          : `GREATEST(${stored}, ${next})`
+        if (CACHE_WRITES.has(field))
+          return `${name} = CASE
+            WHEN t.cache_write_1h_tokens IS NOT NULL AND excluded.cache_write_1h_tokens IS NULL THEN ${stored}
+            WHEN t.cache_write_1h_tokens IS NULL AND excluded.cache_write_1h_tokens IS NOT NULL THEN ${next}
+            ELSE ${count} END`
+        if (COUNT_FIELD_SET.has(field)) return `${name} = ${count}`
+        if (field === 'modelKey' || field === 'rawModel')
+          return `${name} = CASE WHEN excluded.source = 'telemetry' AND t.raw_model IS NOT NULL THEN ${stored} ELSE ${next} END`
+        if (field === 'nativeAgentId' || field === 'querySource')
+          return `${name} = CASE WHEN excluded.source = 'telemetry' THEN COALESCE(${stored}, ${next}) ELSE COALESCE(${next}, ${stored}) END`
         if (field === 'observedAt') return `${name} = LEAST(${stored}, ${next})`
         if (field === 'source')
           return `${name} = CASE WHEN ${stored} = 'transcript' THEN ${stored} ELSE ${next} END`

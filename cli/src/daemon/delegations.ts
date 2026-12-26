@@ -70,6 +70,7 @@ import { findBinary } from '../harnesses/shared.js'
 import {
   createLaunchProjectsClient,
   type LaunchProjectsClient,
+  prepareObserverRegistration,
 } from '../projects.js'
 import { resolveDaemonCredentials } from './api.js'
 import { machineConfig, readMachineId } from './machine.js'
@@ -120,6 +121,7 @@ import {
   type UsageStepDeps,
 } from './usage-preflight.js'
 import { accessWarnings, resolveLaunchAccess } from './launch/access.js'
+import { claudeTelemetry } from './launch/claude-telemetry.js'
 import { issueLaunchToken } from './launch/token.js'
 import { delegationReader } from './independent.js'
 import { rightsLine } from './launch-confirmation.js'
@@ -979,6 +981,7 @@ export async function startDelegation(
     tokenId: token.id,
     observerId: null,
     observerCredentialId: null,
+    telemetryCredentialId: null,
     stopRefresh,
     usage,
     options,
@@ -1053,6 +1056,31 @@ export async function startDelegation(
         forgetObserver: () => tapRegistration.forgetObserver(),
       }
     : undefined
+  if (route.harness === 'claude' && launchTap && nativeSessionId) {
+    const prepared = prepareObserverRegistration({
+      executionId,
+      adapterInstanceId: executionId,
+      externalSessionId: nativeSessionId,
+      harnessKey: launchTap.harness,
+      harnessVersion: launchTap.harnessVersion,
+      ...(projectId ? { projectId } : {}),
+    })
+    const telemetry = await claudeTelemetry({
+      env: childEnv.env,
+      launch,
+      trackingEnabled: async () =>
+        projectId !== null && (await engine.usageTrackingEnabled(projectId)),
+      registerObserver: async () =>
+        prepared.error !== null
+          ? { refused: prepared.error }
+          : tapRegistration!.registerObserver(prepared.data),
+      log: (message) => options.log?.(`${executionId}: ${message}`),
+    })
+    if (telemetry) {
+      Object.assign(childEnv.env, telemetry.env)
+      activeEntry.telemetryCredentialId = telemetry.credentialId
+    }
+  }
   const resolvedAccount = await resolveRouteAccount(
     hostEnvironment(options),
     route,
