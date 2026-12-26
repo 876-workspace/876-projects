@@ -115,6 +115,11 @@ Rules:
 - Never leak a Prisma model directly as the API resource merely because its
   TypeScript field names happen to be camelCase.
 
+One exception: the paths under `/delivery/live` use snake_case for fields and
+query parameters (`has_more`, `starting_after`, `agent_counts`), because the
+owner chose that format on 2026-12-25. The SDK, command line, MCP and web use
+the same names without conversion. No other new path does.
+
 ### Existing v1 snake_case wire contracts
 
 Many existing endpoints predate the canonical naming contract and already expose

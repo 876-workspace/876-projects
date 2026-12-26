@@ -30,6 +30,12 @@ export type ClientTransport = {
   fetch: typeof fetch
 }
 
+/** Query parameters; `undefined` values are dropped, a list repeats as `key[]`. */
+export type ClientQuery = Record<
+  string,
+  string | number | boolean | readonly string[] | undefined
+>
+
 /** A single request sent through {@link sendClientRequest}. */
 export type ClientRequestInit = {
   method: ClientHttpMethod
@@ -37,8 +43,8 @@ export type ClientRequestInit = {
   path: string
   /** JSON-serialized request body (omitted when `undefined`). */
   body?: unknown
-  /** Query parameters; `undefined` values are dropped. */
-  query?: Record<string, string | number | boolean | undefined> | undefined
+  /** Query parameters. */
+  query?: ClientQuery | undefined
   /** Extra headers merged over the JSON defaults (e.g. credential headers). */
   headers?: Record<string, string> | undefined
   /** Optional AbortSignal to cancel the request. */
@@ -365,12 +371,13 @@ export function toCursorQuery(params: CursorPageParams = {}): {
 }
 
 /** Serializes defined params into a `?key=value` query string (or `''`). */
-export function buildClientQuery(
-  params: Record<string, string | number | boolean | undefined>
-): string {
+export function buildClientQuery(params: ClientQuery): string {
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined) search.set(key, String(value))
+    if (value === undefined) continue
+    if (typeof value === 'object')
+      for (const item of value) search.append(`${key}[]`, item)
+    else search.set(key, String(value))
   }
 
   const query = search.toString()
@@ -384,7 +391,7 @@ export function buildClientQuery(
 export function resolveClientUrl(
   baseUrl: string,
   path: string,
-  query?: Record<string, string | number | boolean | undefined>
+  query?: ClientQuery
 ): string {
   const queryString = query ? buildClientQuery(query) : ''
   const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`

@@ -1,5 +1,8 @@
 import { isActiveAgentSession } from './types/agent-sessions.js'
 import type { AgentSession } from './types/agent-sessions.js'
+import type { LiveScope } from './types/live-records.js'
+
+export type { LiveScope }
 
 /** Who reads the live view: `null` is a service credential acting for no person. */
 export interface LiveViewer {
@@ -7,8 +10,6 @@ export interface LiveViewer {
   /** Organization admins see every row's machine, account and runtime. */
   admin?: boolean
 }
-
-export type LiveScope = 'mine' | 'team'
 
 /** One running agent in the live view; workers nest under their orchestrator. */
 export interface LiveAgent {
