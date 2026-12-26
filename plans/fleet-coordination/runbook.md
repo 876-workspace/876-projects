@@ -54,14 +54,9 @@ Announce them to the other orchestrators first.
 
 ## Orchestrator sessions on hz-main
 
-The remote-control sessions run as systemd services with `OOMPolicy=stop`: one ended command stops the session. The setting cannot be changed while the service runs. When a session is started again, start it with:
+The remote-control sessions run as systemd services. With `OOMPolicy=stop`, one ended command stopped the whole session. Since 2026-12-26 each of them has a drop-in, `/etc/systemd/system/<unit>.service.d/oom.conf`, with `OOMPolicy=continue`. It applied without a restart, and it stays after one.
 
-```bash
-systemd-run --unit=claude4-rc -p OOMPolicy=continue -p OOMScoreAdjust=-300 --working-directory=/root/projects/876 \
-  /root/.local/bin/claude remote-control --name hz-main-orchestrator-4 --permission-mode auto --spawn same-dir
-```
-
-This protects the session without the rest of this plan, and can be done before it.
+A new session service needs the same file, and `systemctl daemon-reload`. This does not limit memory: Phases 2 to 4 do.
 
 ## Trial
 
