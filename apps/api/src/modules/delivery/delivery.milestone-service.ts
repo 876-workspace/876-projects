@@ -15,7 +15,11 @@ type Evidence = {
   links: Awaited<ReturnType<typeof listRunDevelopmentEvidence>>
 }
 
-/** One first-earned entry per kind, with stable ordering and source attribution. */
+/**
+ * One first-earned entry per kind, with stable ordering and source attribution.
+ * Keyed by Run id for what the Run earned, and by Execution id for what one
+ * Execution did itself: its launch, reports, pull requests and deploys.
+ */
 export function deriveRunMilestones(
   organizationId: string,
   runIds: string[],
@@ -28,17 +32,24 @@ export function deriveRunMilestones(
   const base = `/v1/organizations/${encodeURIComponent(organizationId)}/delivery`
   const add = (
     runId: string,
+    executionId: string | null,
     kind: RunMilestone['kind'],
     at: bigint | number,
     type: RunMilestone['source']['type'],
     id: string,
     url: string
   ) => {
-    result.get(runId)?.push({ kind, at: Number(at), source: { type, id, url } })
+    const milestone = { kind, at: Number(at), source: { type, id, url } }
+    result.get(runId)?.push(milestone)
+    if (executionId === null) return
+    const own = result.get(executionId)
+    if (own) own.push(milestone)
+    else result.set(executionId, [milestone])
   }
   for (const task of evidence.tasks)
     add(
       task.runId,
+      null,
       'plan-posted',
       task.createdAt,
       'run-task',
@@ -49,6 +60,7 @@ export function deriveRunMilestones(
     if (execution.parentExecutionId && execution.startedAt !== null)
       add(
         execution.runId,
+        execution.id,
         'worker-launched',
         execution.startedAt,
         'execution',
@@ -60,6 +72,7 @@ export function deriveRunMilestones(
     const url = `${base}/reports/${encodeURIComponent(report.id)}`
     add(
       report.execution.runId,
+      report.executionId,
       'report-filed',
       report.submittedAt,
       'execution-report',
@@ -74,6 +87,7 @@ export function deriveRunMilestones(
       if (report.result === 'completed' || report.result === 'failed')
         add(
           report.execution.runId,
+          report.executionId,
           report.result === 'completed'
             ? 'verification-passed'
             : 'verification-failed',
@@ -92,6 +106,7 @@ export function deriveRunMilestones(
     if (link.kind === 'pull-request') {
       add(
         runId,
+        link.executionId,
         'pr-opened',
         link.createdAt,
         'development-link',
@@ -101,6 +116,7 @@ export function deriveRunMilestones(
       if (link.state === 'merged')
         add(
           runId,
+          link.executionId,
           'pr-merged',
           link.updatedAt,
           'development-link',
@@ -111,6 +127,7 @@ export function deriveRunMilestones(
     if (link.kind === 'deploy' && link.state === 'succeeded')
       add(
         runId,
+        link.executionId,
         'deployed',
         link.updatedAt,
         'development-link',
@@ -118,10 +135,10 @@ export function deriveRunMilestones(
         link.url
       )
   }
-  for (const [runId, milestones] of result) {
+  for (const [key, milestones] of result) {
     const seen = new Set<RunMilestone['kind']>()
     result.set(
-      runId,
+      key,
       milestones
         .sort(
           (a, b) =>

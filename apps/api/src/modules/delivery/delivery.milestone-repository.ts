@@ -21,6 +21,7 @@ export function listRunReportEvidence(
     where: { tenantId, execution: { tenantId, runId: { in: runIds } } },
     select: {
       id: true,
+      executionId: true,
       status: true,
       result: true,
       kind: true,

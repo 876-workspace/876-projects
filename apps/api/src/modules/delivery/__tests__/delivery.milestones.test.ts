@@ -34,6 +34,7 @@ const report = (
   result: 'completed',
   submittedAt: 30n,
   finalizedAt: 40n,
+  executionId: 'worker',
   execution: { runId: 'run' },
   ...extra,
 })
@@ -193,6 +194,44 @@ describe('earned Run milestones', () => {
         ],
       }).map((item) => item.kind)
     ).toEqual(['pr-opened'])
+  })
+  it("takes a worker's first of each kind from its own evidence only", () => {
+    const found = deriveRunMilestones('org', ['run'], {
+      tasks: [{ runId: 'run', taskId: 'task', createdAt: 1n }],
+      executions: ['first', 'second'].map((id, index) => ({
+        id,
+        runId: 'run',
+        parentExecutionId: 'root',
+        startedAt: BigInt(10 + index),
+      })),
+      reports: [
+        report({ id: 'report-first', executionId: 'first', submittedAt: 30n }),
+        report({
+          id: 'report-second',
+          executionId: 'second',
+          submittedAt: 31n,
+        }),
+      ],
+      links: [
+        link({ id: 'pr-first', executionId: 'first', createdAt: 50n }),
+        link({ id: 'pr-second', executionId: 'second', createdAt: 51n }),
+      ],
+    })
+    const sources = (key: string) =>
+      found.get(key)!.map((item) => [item.kind, item.source.id])
+    expect(sources('second')).toEqual([
+      ['worker-launched', 'second'],
+      ['report-filed', 'report-second'],
+      ['verification-passed', 'report-second'],
+      ['pr-opened', 'pr-second'],
+    ])
+    expect(sources('run')).toEqual([
+      ['plan-posted', 'task'],
+      ['worker-launched', 'first'],
+      ['report-filed', 'report-first'],
+      ['verification-passed', 'report-first'],
+      ['pr-opened', 'pr-first'],
+    ])
   })
   it('breaks equal-time ties by source id, independently of query order', () => {
     const reports = [report({ id: 'b' }), report({ id: 'a' })]
