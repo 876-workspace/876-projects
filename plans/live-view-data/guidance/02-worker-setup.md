@@ -6,7 +6,9 @@
 | 2 | `/root/wt/lv-02` on hz-main | PROJ-1378 |
 | 3 | `/root/wt/lv-03` on hz-main | PROJ-1378 |
 | 8 | `/root/wt/lv-08` on hz-main | PROJ-1381 |
-| 4 to 6 | The folder the launch opens | The one in the Brief's phase |
+| 5 | `/root/wt/lv-05` on hz-main | PROJ-1380 |
+| 6 | `/root/wt/lv-06` on hz-main | PROJ-1414 |
+| 4 | The folder the launch opens | PROJ-1379 |
 
 - Work only in your worktree, with absolute paths. Never edit `/root/projects/876-projects` or another phase's worktree.
 - Workers started with `eight76` start their session as the launch prompt says. A sub-agent does not start or update a session: its calls would change the orchestrator's (PROJ-158).

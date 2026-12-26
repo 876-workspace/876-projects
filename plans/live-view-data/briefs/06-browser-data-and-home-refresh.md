@@ -6,6 +6,15 @@ The web app can read the live records and keep them current with changes, ready 
 
 Read `../guidance/02-worker-setup.md` first: where to work, what you may run and what other workers hold.
 
+## Built beside the other phases
+
+This phase starts on 2026-12-26 with only the contract (Phase 2) in the branch. Others build the API (Phase 3) and the command line (Phase 5) at the same time.
+
+- Write everything against the SDK client `projects.live` and the types of `sdk/src/types/live-records.ts`, with a fake client in the tests. The type of an agent is `LiveAgentRecord`: read `LiveAgent` below as that name.
+- The comparison that gives the order goes in a new file, `sdk/src/live-order.ts`, exported from `sdk/src/contracts.ts` and `index.ts`. The orchestrator makes the API use it afterwards.
+- Change nothing in `apps/api`, `cli`, `mcp` or `src/features/home`.
+- Do not run the typecheck of the web app: the orchestrator runs it on powerhouse. Run the SDK typecheck with `NODE_OPTIONS=--max-old-space-size=3584`.
+
 ## Scope
 
 | File | Change |
@@ -15,7 +24,7 @@ Read `../guidance/02-worker-setup.md` first: where to work, what you may run and
 | `src/features/agents/live/apply-live-changes.ts`, `use-live-records.ts` | New: the client data |
 | The tests beside these files | |
 
-Phase 4 must be in your branch. Read `../research/02-what-home-and-the-live-view-load.md` first. For any change to Next.js behaviour, read the matching guide in `node_modules/next/dist/docs/`.
+Read `../research/02-what-home-and-the-live-view-load.md` first. For any change to Next.js behaviour, read the matching guide in `node_modules/next/dist/docs/`.
 
 ## Current behaviour
 

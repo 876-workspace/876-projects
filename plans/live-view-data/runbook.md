@@ -13,8 +13,8 @@
 | 2 | `feature/live-view-data-02-record-contract` | | Sonnet | #661 | Merged |
 | 3 | `feature/live-view-data-03-record-requests` | 2 | Sonnet | | In progress |
 | 4 | `feature/live-view-data-04-changes` | 3 | Codex or Sonnet | | After Phase 3 |
-| 5 | `feature/live-view-data-05-command-line-and-mcp` | 3, 4 | Codex or Sonnet | | After Phase 4 |
-| 6 | `feature/live-view-data-06-browser-and-home` | 4, 5 | Codex or Sonnet | | After Phase 5 |
+| 5 | `feature/live-view-data-05-command-line-and-mcp` | 3, 4 | Sonnet | | In progress |
+| 6 | `feature/live-view-data-06-browser-and-home` | 4, 5 | Sonnet | | In progress |
 | 8 | `feature/live-view-data-08-home-refresh` | | Sonnet | | In progress |
 | 7 | None | All, released | The orchestrator | | After the release |
 
@@ -24,8 +24,9 @@ Every pull request goes into `feature/live-view-data`. Phases 5 and 6 can be wri
 
 1. Main contains the launch and shorter-call branches since 2026-12-25. Merge main into `feature/live-view-data` whenever it moves.
 2. Run the database tests of Phases 3 and 4 on powerhouse if a report says "Not run".
-3. Read the diff of Phases 3 and 4 for access first: every count, filter, expanded record and `deleted` entry.
-4. After each merge, set the phase's Issue to Done, import the plan again, and update the table above.
+3. After Phase 4, remove the old route, `sdk/src/live-view.ts` and `agentSessions.live`, rename `LiveAgentRecord` to `LiveAgent`, and make the API use `sdk/src/live-order.ts`.
+4. Read the diff of Phases 3 and 4 for access first: every count, filter, expanded record and `deleted` entry.
+5. After each merge, set the phase's Issue to Done, import the plan again, and update the table above.
 
 ## Release, by the orchestrator
 
