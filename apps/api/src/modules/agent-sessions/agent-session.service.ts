@@ -859,7 +859,11 @@ export function treeWithReports(
             ...request
           }) => request
         )
-      session.milestones = milestones.get(session.runId) ?? []
+      // The root shows what the whole Run earned, a worker only its own.
+      session.milestones =
+        milestones.get(
+          session.parentId === null ? session.runId : session.id
+        ) ?? []
       const runAttempts = attempts.get(session.runId) ?? []
       session.attempts = executionAttempts(session, runAttempts)
       // The Run's attempts across Executions (which relaunch replaced which)

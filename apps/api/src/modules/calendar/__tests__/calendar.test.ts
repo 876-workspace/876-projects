@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { errorHandler } from '../../../http/error-handler.js'
 import { providers, setProvidersForTest } from '../../../providers/index.js'
 import * as moduleStates from '../../module-state/module-state.repository.js'
+import { withRequestMemo } from '../../../platform/request-memo.js'
 
 const moduleOverrides = vi.mocked(moduleStates.list)
 
@@ -464,6 +465,8 @@ async function requestJson(
 ) {
   const app = express()
   app.use(express.json())
+  // As the service does, so one request shares its reads.
+  app.use((_req, _res, next) => withRequestMemo(next))
   app.use('/v1/organizations/:organizationId', createCalendarRouter())
   app.use(errorHandler)
   const server = app.listen(0)
@@ -2692,6 +2695,106 @@ describe('my work', () => {
       id: 'prjev_future',
       startsAt: start + DAY,
       endsAt: start + DAY + 3600,
+    })
+  })
+
+  it('makes no Work call for each event or reminder', async () => {
+    const now = Math.floor(Date.now() / 1000)
+    // Twenty events: the first five are the person's, three of those repeat.
+    const events = Array.from({ length: 20 }, (_, index) => {
+      const startAt = index < 5 ? now + 10 * DAY + index : now - DAY + index
+      return workEvent({
+        id: `prjev_${index}`,
+        startAt,
+        endAt: startAt + 3600,
+        createdBy: index < 5 ? 'usr_1' : 'usr_other',
+        recurrenceRuleId: index < 3 ? `rule_${index}` : null,
+      })
+    })
+    const links = events.map((event) => eventLink({ eventId: event.id }))
+    seedSections()
+    calendarRepo.listEventLinks.mockResolvedValue(links)
+    calendarRepo.retrieveEventLink.mockImplementation(
+      async (_tenant: string, eventId: string) =>
+        links.find((link) => link.eventId === eventId) ?? null
+    )
+    workEvents.list.mockResolvedValue(workListEnvelope(events))
+    workEvents.retrieve.mockImplementation(
+      async (_org: string, eventId: string) => ({
+        data: events.find((event) => event.id === eventId),
+        error: null,
+      })
+    )
+    workEvents.recurrenceRetrieve.mockResolvedValue({
+      data: workRuleRow(),
+      error: null,
+    })
+    workReminders.list.mockResolvedValue(
+      workListEnvelope([
+        ...[5, 6, 7, 8].map((index) =>
+          reminderRow({
+            id: `prjrem_event_${index}`,
+            context: {
+              service: 'projects',
+              resource: 'event',
+              id: `prjev_${index}`,
+            },
+            remindAt: null,
+            offsetMinutesBeforeDue: 30,
+          })
+        ),
+        reminderRow({
+          id: 'prjrem_repeats',
+          remindAt: now - 3600,
+          recurrenceRuleId: 'rule_due',
+        }),
+        ...[1, 2].map((index) =>
+          reminderRow({
+            id: `prjrem_next_month_${index}`,
+            remindAt: now + 30 * DAY,
+            recurrenceRuleId: `rule_later_${index}`,
+          })
+        ),
+      ])
+    )
+
+    const response = await requestJson(
+      'GET',
+      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+    )
+
+    expect(response.body.data.sectionErrors).toEqual({})
+    expect(
+      response.body.data.upcomingEvents.map((event: { id: string }) => event.id)
+    ).toEqual(['prjev_0', 'prjev_1', 'prjev_2', 'prjev_3', 'prjev_4'])
+    expect(
+      response.body.data.dueReminders.map(
+        (reminder: { id: string; dueAt: number }) => [
+          reminder.id,
+          reminder.dueAt,
+        ]
+      )
+    ).toEqual([
+      ...[5, 6, 7, 8].map((index) => [
+        `prjrem_event_${index}`,
+        now - DAY + index - 30 * 60,
+      ]),
+      ['prjrem_repeats', now - 3600],
+    ])
+    // One list for the project and one for the reminders, then a rule for each
+    // repeating event and reminder that is shown.
+    expect({
+      eventLists: workEvents.list.mock.calls.length,
+      eventReads: workEvents.retrieve.mock.calls.length,
+      eventRules: workEvents.recurrenceRetrieve.mock.calls.length,
+      reminderLists: workReminders.list.mock.calls.length,
+      reminderRules: workReminders.recurrenceRetrieve.mock.calls.length,
+    }).toEqual({
+      eventLists: 1,
+      eventReads: 0,
+      eventRules: 3,
+      reminderLists: 1,
+      reminderRules: 1,
     })
   })
 })

@@ -396,8 +396,15 @@ async function inGroups<Item, Result>(
   return results
 }
 
+/** One read of a project's events for everything in the request that needs it. */
+function listWorkEventsOfProject(organizationId: string, projectId: string) {
+  return memoizeRequest(`work-events:${organizationId}:${projectId}`, () =>
+    readWorkEventsOfProject(organizationId, projectId)
+  )
+}
+
 /** Every event tied to one project's record, across Work's pages. */
-async function listWorkEventsOfProject(
+async function readWorkEventsOfProject(
   organizationId: string,
   projectId: string
 ): Promise<ServiceResult<WorkEventResource[]>> {
@@ -1008,10 +1015,47 @@ export async function removeReminder(
   }
 }
 
+type ReadLinkedEvent = (
+  organizationId: string,
+  link: ProjectEventLinkRow
+) => Promise<ServiceResult<WorkEventResource>>
+
+async function retrieveLinkedEvent(
+  organizationId: string,
+  link: ProjectEventLinkRow
+): Promise<ServiceResult<WorkEventResource>> {
+  const result = await workClient().events.retrieve(
+    organizationId,
+    link.eventId,
+    eventRecord(link.projectId)
+  )
+  if (result.error)
+    return { data: null, error: workErrorToProjects(result.error) }
+  return { data: result.data, error: null }
+}
+
+/**
+ * Takes the event from its project's list, which My Work reads anyway, so a
+ * reminder costs no call of its own. A link the list does not hold is asked
+ * for by itself, which gives Work's own answer about it.
+ */
+async function findListedEvent(
+  organizationId: string,
+  link: ProjectEventLinkRow
+): Promise<ServiceResult<WorkEventResource>> {
+  const listed = await listWorkEventsOfProject(organizationId, link.projectId)
+  if (listed.error) return listed
+  const event = listed.data.find((entry) => entry.id === link.eventId)
+  return event
+    ? { data: event, error: null }
+    : retrieveLinkedEvent(organizationId, link)
+}
+
 async function resolveWorkReminderTargetDueAt(
   organizationId: string,
   tenantId: string,
-  reminder: WorkReminder
+  reminder: WorkReminder,
+  readEvent: ReadLinkedEvent
 ): Promise<{ dueAt: number | null; error: ProjectsError | null }> {
   const target = workReminderTarget(reminder)
   if (target.issueId) {
@@ -1031,13 +1075,8 @@ async function resolveWorkReminderTargetDueAt(
   if (target.eventId) {
     const link = await repository.retrieveEventLink(tenantId, target.eventId)
     if (!link) return { dueAt: null, error: null }
-    const result = await workClient().events.retrieve(
-      organizationId,
-      link.eventId,
-      eventRecord(link.projectId)
-    )
-    if (result.error)
-      return { dueAt: null, error: workErrorToProjects(result.error) }
+    const result = await readEvent(organizationId, link)
+    if (result.error) return { dueAt: null, error: result.error }
     if (!belongsToProjectEvent(result.data, link))
       return { dueAt: null, error: null }
     const event = result.data
@@ -1056,7 +1095,8 @@ async function resolveWorkReminderTargetDueAt(
 async function effectiveWorkReminderBase(
   organizationId: string,
   tenantId: string,
-  reminder: WorkReminder
+  reminder: WorkReminder,
+  readEvent: ReadLinkedEvent
 ): Promise<{ base: number | null; error: ProjectsError | null }> {
   if (reminder.remindAt !== null)
     return { base: reminder.remindAt, error: null }
@@ -1065,7 +1105,8 @@ async function effectiveWorkReminderBase(
   const target = await resolveWorkReminderTargetDueAt(
     organizationId,
     tenantId,
-    reminder
+    reminder,
+    readEvent
   )
   if (target.error) return { base: null, error: target.error }
   if (target.dueAt === null) return { base: null, error: null }
@@ -1084,10 +1125,18 @@ type ScheduledReminders =
   | { tenantId: string; reminders: ScheduledReminder[]; error: null }
   | { tenantId: null; reminders: null; error: ProjectsError }
 
-/** Every scheduled reminder with the time it counts from and its rule. */
+/**
+ * Every scheduled reminder with the time it counts from and its rule. One that
+ * counts from after `through` cannot be due by then, so it is left out before
+ * its rule is read.
+ */
 async function listScheduledReminders(
   organizationId: string,
-  createdBy?: string
+  createdBy?: string,
+  {
+    through = Number.POSITIVE_INFINITY,
+    readEvent = retrieveLinkedEvent,
+  }: { through?: number; readEvent?: ReadLinkedEvent } = {}
 ): Promise<ScheduledReminders> {
   const failed = (error: ProjectsError) =>
     ({ tenantId: null, reminders: null, error }) as const
@@ -1107,10 +1156,11 @@ async function listScheduledReminders(
     const { base, error } = await effectiveWorkReminderBase(
       organizationId,
       tenantId,
-      reminder
+      reminder,
+      readEvent
     )
     if (error) return { error }
-    if (base === null) return { error: null, scheduled: null }
+    if (base === null || base > through) return { error: null, scheduled: null }
     if (!reminder.recurrenceRuleId)
       return { error: null, scheduled: { reminder, base, rule: null } }
     const rule = await retrieveWorkRule(organizationId, reminder.id)
@@ -1453,7 +1503,13 @@ export async function getMyWork(
           (event) => concernsUser(event, userId)
         )
       : null,
-    calendarEnabled ? listScheduledReminders(organizationId, userId) : null,
+    calendarEnabled
+      ? listScheduledReminders(organizationId, userId, {
+          // The agenda looks furthest ahead.
+          through: endOfTomorrow,
+          readEvent: findListedEvent,
+        })
+      : null,
   ])
 
   if (issuesEnabled && !sections) {

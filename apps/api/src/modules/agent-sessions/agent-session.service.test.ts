@@ -726,28 +726,33 @@ describe('agent sessions', () => {
       'completed'
     )
   })
-  it('exposes the shared Run milestones on root and child sessions', async () => {
+  it("shows the Run's milestones on the root and each worker's own on the worker", async () => {
     rows.push(
       row('root'),
-      row('child', { parentExecutionId: 'root', delegationDepth: 1 })
+      row('first', { parentExecutionId: 'root', delegationDepth: 1 }),
+      row('second', { parentExecutionId: 'root', delegationDepth: 1 })
     )
-    const milestones = [
+    const filed = (id: string) => [
       {
         kind: 'report-filed',
         at: 30,
-        source: {
-          type: 'execution-report',
-          id: 'report',
-          url: '/reports/report',
-        },
+        source: { type: 'execution-report', id, url: `/reports/${id}` },
       },
     ]
-    mocks.milestones.mockResolvedValueOnce(new Map([['run', milestones]]))
-    const result = await service.list('org', { state: 'all' })
-    expect(result.data?.sessions[0]?.milestones).toEqual(milestones)
-    expect(result.data?.sessions[0]?.children?.[0]?.milestones).toEqual(
-      milestones
+    mocks.milestones.mockResolvedValueOnce(
+      new Map([
+        ['run', filed('of-run')],
+        ['first', filed('of-first')],
+      ])
     )
+    const result = await service.list('org', { state: 'all' })
+    const root = result.data!.sessions[0]!
+    expect(root.milestones).toEqual(filed('of-run'))
+    expect(
+      Object.fromEntries(
+        root.children!.map((child) => [child.id, child.milestones])
+      )
+    ).toEqual({ first: filed('of-first'), second: [] })
   })
   it("lists only the session's own attempt from the Run's attempts", async () => {
     rows.push(row('root'))
