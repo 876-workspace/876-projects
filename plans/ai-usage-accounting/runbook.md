@@ -21,7 +21,8 @@
 | 10 | `feature/ai-usage-accounting-10-panels` | 9 | #656 | In review |
 | 11 | `feature/ai-usage-accounting-11-history` | 10 | #657 | In review |
 | 12 | None | Release | | After the release |
-| 13 | `review/ai-usage-accounting` | 1 to 11 | | In progress |
+| 13 | `review/ai-usage-accounting` | 1 to 11 | | Committed |
+| 14 | `review/ai-usage-accounting` | 13 | | In progress |
 
 Every pull request goes into `feature/ai-usage-accounting`. Each branch starts from the one before it when that one is not merged yet.
 

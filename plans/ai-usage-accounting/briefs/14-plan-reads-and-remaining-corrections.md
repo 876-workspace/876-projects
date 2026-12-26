@@ -1,0 +1,77 @@
+# Plan reads in usage and remaining corrections
+
+## Objective
+
+Usage code reads Plans through the plans module, the documentation test describes the refusal of one page, and the written rules agree with the pull request check.
+
+## Scope
+
+Work in `/root/wt/ai-usage-accounting`, on the branch that is checked out there. Its earlier corrections are committed.
+
+- `apps/api/src/modules/plans/plans.reads.ts`
+- `apps/api/src/modules/delivery/delivery.usage-filters.ts`
+- `apps/api/src/modules/delivery/delivery.usage-labels.ts`
+- `apps/api/src/modules/docs/__tests__/docs.units.integration.test.ts`
+- `AGENTS.md`
+- `.agents/skills/git-workflow/references/procedure.md`
+- `plans/ai-usage-accounting/reports/14-plan-reads-and-remaining-corrections.md`
+
+A test that mocks the changed reads may change too.
+
+## Requirements
+
+### Plan reads
+
+`src/modules/__tests__/module-boundaries.test.ts`, "queries Plans tables only from the plans module", fails because the two usage files call `prisma.plan.findMany`. Do not change that test.
+
+1. In `delivery.usage-filters.ts`, replace the query under `if (query.planId)` with `listPlanIdsByRef` from `../plans/index.js`. It returns ids, matches an id or a key, and takes the readable projects.
+
+| `query.projectId` | `projectIds` of the reader | Projects to pass |
+| --- | --- | --- |
+| Set (already checked with `readable`) | Any | Only that project |
+| Not set | A list, also an empty one | That list |
+| Not set | `undefined` | `undefined`, every project |
+
+   `preferId` and `only` keep working on `{ id }` rows. Zero matches stay `projects/plan-not-found`. Two matches stay `projects/usage-filter-ambiguous`. An exact id wins over a key.
+
+2. In `delivery.usage-labels.ts`, replace the query under `case 'plan'` with `listPlanTitles`. Give that function an optional third parameter `projectIds?: readonly string[]`, with the same condition as `listPlanIdsByRef`. Its other callers stay as they are.
+
+An empty list must return nothing. It must never mean every project: this filter is what hides the name of a plan in a private project. Leave the `planPhase` queries alone, because the rule covers only Plan, PlanRevision and PlanAssociation.
+
+### Documentation test
+
+"rolls the entire batch back when one unit fails content validation" expects a rule that the product no longer has. `docs.units.repository.ts` refuses a page with errors and stores the valid pages of the same batch, on purpose. The code is right.
+
+Change the test and its name so that it proves the current rule: of one valid and one invalid page, `result.error` is null, `result.data.errors` names the invalid `unitKey` with `httpStatus` 422, `result.data.published` holds only the valid page, and no page with the invalid `unitKey` is stored. The valid page must meet the page rules, so move the `endpoint` sample of the approval test to where both tests can use it. Do not change product code.
+
+### Written rules
+
+`scripts/check-pr-policy.mjs` now requires a line `Issues:` in the body with keys, or `Issues: none` with a reason. It refuses a key in the title.
+
+- `AGENTS.md`, "Protected Git operations": keep keys out of PR titles and branch names, and end the Summary with the `Issues:` line.
+- `procedure.md`, "PR Best Practices" and "PR Description Template": the same. Keep the rule that a GitHub number is never derived from a key.
+
+Change only these sentences.
+
+## Constraints
+
+- Do not commit, push, or start or change a database.
+- This machine has little memory. Do not run `eight76 check`, a full typecheck or a full test suite. The orchestrator runs those on the other machine.
+- No new test for the plan reads: the boundary test and the database tests of usage cover them.
+
+## Out of scope
+
+Everything else in the usage work, and the lint errors in `cli/src/daemon/index.ts`, which main has too.
+
+## Verification
+
+Run these in `apps/api`:
+
+- `pnpm exec vitest run src/modules/__tests__/module-boundaries.test.ts`
+- `pnpm exec vitest run src/modules/delivery/delivery.usage src/modules/plans`
+- `pnpm exec eslint` on the changed TypeScript files
+- `git diff --check`
+
+## Deliverables
+
+The changes, uncommitted, and the report with the sections Summary, Cause, Fix, Changed files, Verification and Known limitations.
