@@ -286,6 +286,29 @@ export type TransactionRepo = {
   teamIsActiveOnProject: (projectId: string, teamId: string) => Promise<boolean>
 }
 
+const MAX_ISSUE_SEARCH_TERMS = 8
+
+/** A quoted span is one phrase; everything else splits at whitespace. */
+function issueSearchTerms(query: string): string[] {
+  const terms: string[] = []
+  for (const match of query.matchAll(/"([^"]*)"|([^\s"]+)/g)) {
+    const term = (match[1] ?? match[2] ?? '').trim()
+    if (term) terms.push(term)
+    if (terms.length === MAX_ISSUE_SEARCH_TERMS) break
+  }
+  return terms
+}
+
+function issueSearchTermWhere(term: string) {
+  return {
+    OR: [
+      { title: { contains: term, mode: 'insensitive' } },
+      { identifier: { contains: term, mode: 'insensitive' } },
+      { description: { contains: term, mode: 'insensitive' } },
+    ],
+  }
+}
+
 export function buildWhereClause(
   tenantId: string,
   options: {
@@ -383,13 +406,8 @@ export function buildWhereClause(
   const andConditions: Array<Record<string, unknown>> = []
 
   if (options.q) {
-    andConditions.push({
-      OR: [
-        { title: { contains: options.q, mode: 'insensitive' } },
-        { identifier: { contains: options.q, mode: 'insensitive' } },
-        { description: { contains: options.q, mode: 'insensitive' } },
-      ],
-    })
+    for (const term of issueSearchTerms(options.q))
+      andConditions.push(issueSearchTermWhere(term))
   }
 
   if (options.label && options.label.length > 0) {
