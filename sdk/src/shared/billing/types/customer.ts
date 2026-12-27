@@ -387,6 +387,15 @@ export interface DeletedCustomerContact {
  */
 export type CustomerStatus = 'ACTIVE' | 'ARCHIVED'
 
+/** What one customer owes and has left in one currency. */
+export interface CustomerBalance {
+  currency: string
+  /** Unpaid invoice balance as an integer string in minor units. */
+  outstandingReceivable: string
+  /** Unapplied payments and open credit notes, in minor units. */
+  unusedCredits: string
+}
+
 /**
  * A full customer resource returned by the retrieve and list endpoints.
  */
@@ -498,14 +507,10 @@ export interface Customer {
   language: string | null
 
   /**
-   * Outstanding receivable balance as a decimal string.
+   * What the customer owes and has left in each currency, the base currency
+   * first. Amounts are never added across currencies.
    */
-  outstandingReceivable: string
-
-  /**
-   * Unused credit balance as a decimal string.
-   */
-  unusedCredits: string
+  balances: CustomerBalance[]
 
   /**
    * Time at which this customer was last synced with the 876 core identity platform. Measured in seconds since the Unix epoch. `null` if not synced.

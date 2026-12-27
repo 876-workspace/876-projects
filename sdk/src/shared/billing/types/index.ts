@@ -96,6 +96,7 @@ export type {
   CustomerContactList,
   DeletedCustomerContact,
   CustomerStatus,
+  CustomerBalance,
   Customer,
   CustomerList,
   CustomerListParams,

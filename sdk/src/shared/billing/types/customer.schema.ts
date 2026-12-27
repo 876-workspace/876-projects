@@ -130,8 +130,13 @@ export const CustomerSchema = z.object({
   metadata: z.unknown().nullable(),
   defaultCurrency: z.string().nullable(),
   language: z.string().nullable(),
-  outstandingReceivable: z.string(),
-  unusedCredits: z.string(),
+  balances: z.array(
+    z.object({
+      currency: z.string(),
+      outstandingReceivable: z.string(),
+      unusedCredits: z.string(),
+    })
+  ),
   coreSyncedAt: z.number().int().nullable(),
   status: z.enum(['ACTIVE', 'ARCHIVED']),
   createdAt: z.number().int(),
