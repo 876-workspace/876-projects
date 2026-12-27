@@ -6,6 +6,7 @@ import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import { createCommentsRouter } from '../comments/comments.routes.js'
 import { createCustomFieldValuesRouter } from '../work-structure/work-structure.routes.js'
 import * as duplicateEvidence from './duplicate-evidence.controller.js'
+import { answerIssueCheck, markIssueCheck } from './issue-check.js'
 import * as issueLinksController from './issue-links.controller.js'
 import * as controller from './issues.controller.js'
 import {
@@ -63,6 +64,17 @@ export function createIssuesRouter(
     }),
     teamAuthorization,
     createHandler
+  )
+  router.post(
+    '/check',
+    requireInternalKeyOrSession({
+      module: 'issues',
+      permission: 'issues.create',
+    }),
+    teamAuthorization,
+    markIssueCheck,
+    createHandler,
+    answerIssueCheck
   )
   router.patch(
     '/bulk',

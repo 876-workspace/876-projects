@@ -19,6 +19,7 @@ Twenty separate defects of the API, the MCP server, the SDK and `eight76`. Each 
 | 6 | Key as a field of an Issue | PROJ-1488 | none | briefs/06-key-as-a-field-of-an-issue.md |
 | 7 | Issue types in the help for creating an Issue | PROJ-1476 | none | briefs/07-issue-types-in-the-help.md |
 | 8 | Dry run of a new Issue | PROJ-1475 | none | briefs/08-dry-run-of-a-new-issue.md |
+| 8a | API check of a new Issue | PROJ-1475 | none | briefs/08a-api-check-of-a-new-issue.md |
 | 9 | Workers named in the refusal to end a session | PROJ-1470 | none | briefs/09-workers-named-in-the-refusal-to-end.md |
 | 10 | New session after an ended one | PROJ-1479 | none | briefs/10-new-session-after-an-ended-one.md |
 | 11 | Account state with a fresh reading | PROJ-1480 | none | briefs/11-account-state-with-a-fresh-reading.md |

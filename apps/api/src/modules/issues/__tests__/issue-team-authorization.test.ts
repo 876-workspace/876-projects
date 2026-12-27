@@ -108,6 +108,9 @@ function appFor(operatorRead = false) {
   router.post('/', issueTeamAuthorization(), (_req, res) =>
     res.status(201).json({ created: true, selection: res.locals.issueSelectionAuthorization })
   )
+  router.post('/check', issueTeamAuthorization(), (_req, res) =>
+    res.json({ valid: true })
+  )
   router.post(
     '/:issueRef/dependencies',
     issueTeamAuthorization(),
@@ -240,6 +243,18 @@ describe('Issue unified project + Team authorization middleware', () => {
       'team-lead'
     )
   })
+
+  // Express also routes `/CHECK/` to `/check`.
+  it.each(['/check', '/CHECK/'])(
+    'holds a check at %s to the Team access of a create',
+    async (path) => {
+      mocks.canCreate.mockResolvedValue(false)
+      const response = await request(appFor())
+        .post(`/v1/organizations/org1/issues${path}`)
+        .send({ title: 'x', teamId: 'team_hidden' })
+      expect(response.status).toBe(404)
+    }
+  )
 
   it('maps Team operation errors instead of failing with a 500', async () => {
     const { TeamOperationError } = await import('../../teams/index.js')

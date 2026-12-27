@@ -1813,6 +1813,12 @@ export const markDuplicateResultSchema = z.object({
 })
 export type MarkDuplicateResult = z.infer<typeof markDuplicateResultSchema>
 
+export const issueCheckSchema = z.object({
+  object: z.literal('issue.check'),
+  valid: z.literal(true),
+})
+export type IssueCheck = z.infer<typeof issueCheckSchema>
+
 export const reorderIssueResultSchema = z.object({
   issue: issueSchema,
   renumbered: z.boolean(),

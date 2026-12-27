@@ -91,6 +91,7 @@ export async function requireInternalKey(
             // Reads, presence traffic and failed writes advance no work clock.
             if (
               !['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method) ||
+              route === '/issues/check' ||
               route.startsWith('/guidance/') ||
               route.startsWith('/delivery/')
             )

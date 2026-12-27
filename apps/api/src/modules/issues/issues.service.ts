@@ -6,6 +6,7 @@ import {
 } from '../../platform/activity-names.js'
 import { createHash } from 'node:crypto'
 import type { ListViewer } from '../list-views/index.js'
+import { IssueCheckPassed } from './issue-check.js'
 import { namedIssueOrder } from './issue-view-fields.js'
 import { resolveIssueView } from './issue-view-query.js'
 import { worsensDependencyDates } from './issue-dependency-dates.js'
@@ -113,6 +114,8 @@ export type IssueMutationContext = {
   draftPublisherUserId?: string
   draftPublisherTeamId?: string | null
   draftPublisherCanRead?: boolean
+  /** Run every check of `create` and stop before its first write. */
+  checkOnly?: boolean
   createSource?: 'api' | 'mcp' | 'integration' | 'import'
   membershipId?: string
   resolveMembershipId?: () => Promise<string>
@@ -308,13 +311,15 @@ async function resolveProject(
 
 async function resolveLabels(
   tenantId: string,
-  labelInputs: string[]
+  labelInputs: string[],
+  find: (input: string) => Promise<{ id: string } | undefined> = (input) =>
+    labels.resolveLabel(tenantId, input)
 ): Promise<string[]> {
   const resolvedIds: string[] = []
   const seen = new Set<string>()
 
   for (const input of labelInputs) {
-    const label = await labels.resolveLabel(tenantId, input)
+    const label = await find(input)
     if (label && !seen.has(label.id)) {
       seen.add(label.id)
       resolvedIds.push(label.id)
@@ -322,6 +327,20 @@ async function resolveLabels(
   }
 
   return resolvedIds
+}
+
+/**
+ * The stored labels only, for a check: `resolveLabel` creates a missing one.
+ * A label that does not exist yet has no group, so it can refuse nothing.
+ */
+async function findStoredLabel(organizationId: string) {
+  const stored = await labels.list(organizationId, true)
+  if (stored.error) return { find: null, error: stored.error }
+  const find = async (input: string) =>
+    (input.startsWith('lbl_')
+      ? stored.data.find((label) => label.id === input)
+      : undefined) ?? stored.data.find((label) => label.name === input)
+  return { find, error: null }
 }
 
 /** Applies the label-group single-select rule; the last child of a group wins. */
@@ -733,12 +752,17 @@ export async function create(
           action: 'create',
         })
   if (authorization) return { data: null, error: authorization }
+  // An earlier publish answers a repeated create with its Issue.
+  const replay = (issueId: string) => {
+    if (context?.checkOnly) throw new IssueCheckPassed()
+    return retrieve(organizationId, issueId)
+  }
   if (attemptIssueId && source) {
     const replayed = await repository.retrieve(tenant.id, attemptIssueId)
     if (replayed)
       return replayed.projectId === source.projectId &&
         replayed.teamId === source.teamId
-        ? retrieve(organizationId, replayed.id)
+        ? replay(replayed.id)
         : { data: null, error: getError('projects/issue-not-found') }
   }
   if (!body.title.trim())
@@ -797,7 +821,7 @@ export async function create(
         (context?.draftPublisherTeamId ?? body.teamId ?? null)
     )
       return { data: null, error: getError('projects/issue-draft-conflict') }
-    return retrieve(organizationId, publishedIssueId)
+    return replay(publishedIssueId)
   }
   if (savedDraft) {
     if (!draftOwner)
@@ -811,8 +835,17 @@ export async function create(
   }
 
   let resolvedLabelIds: string[] = []
-  if (body.labelIds && body.labelIds.length > 0)
-    resolvedLabelIds = await resolveLabels(tenant.id, body.labelIds)
+  if (body.labelIds && body.labelIds.length > 0) {
+    const stored = context?.checkOnly
+      ? await findStoredLabel(organizationId)
+      : null
+    if (stored?.error) return { data: null, error: stored.error }
+    resolvedLabelIds = await resolveLabels(
+      tenant.id,
+      body.labelIds,
+      stored?.find
+    )
+  }
   if (resolvedLabelIds.length > 0) {
     const collapsed = await collapseLabelGroups(tenant.id, resolvedLabelIds)
     if (collapsed.error !== null) return { data: null, error: collapsed.error }
@@ -932,6 +965,8 @@ export async function create(
   })
   if (createLayoutCheck.error)
     return { data: null, error: createLayoutCheck.error }
+  // Every write of a create comes after this line.
+  if (context?.checkOnly) throw new IssueCheckPassed()
 
   const priority = body.priority ?? 'none'
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
