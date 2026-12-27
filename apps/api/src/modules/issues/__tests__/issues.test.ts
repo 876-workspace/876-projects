@@ -770,7 +770,12 @@ describe('issues module', () => {
     expect(result.error).toMatchObject({
       code: 'projects/bulk-issue-update-invalid',
       details: {
-        failures: [{ issueId: 'iss_1', code: 'projects/goal-not-found' }],
+        failures: [
+          {
+            issueId: 'iss_1',
+            code: 'projects/goal-in-another-project',
+          },
+        ],
       },
     })
     expect(txMock.updateIssue).not.toHaveBeenCalled()
@@ -3018,6 +3023,72 @@ describe('issues module', () => {
       httpStatus: 400,
     })
     expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
+  // Regression: PROJ-1477, another-project Goal was reported as not found.
+  it('create returns projects/goal-in-another-project when the Goal belongs to another project', async () => {
+    workStructureRepo.retrieveGoal.mockResolvedValue({
+      id: 'goal_other',
+      tenantId: tenant.id,
+      projectId: 'prj_other_9',
+    })
+
+    const result = await service.create('org_test_1', {
+      projectId: mockProjectRow.id,
+      title: 'Wrong project goal issue',
+      goalId: 'goal_other',
+    })
+
+    expect(result.data).toBeNull()
+    expect(result.error).toEqual({
+      code: 'projects/goal-in-another-project',
+      message:
+        "This Goal belongs to another project. Choose a Goal of the Issue's own project, or leave it out.",
+      httpStatus: 422,
+    })
+    expect(txMock.createIssue).not.toHaveBeenCalled()
+  })
+
+  it('create keeps projects/goal-not-found for an unknown Goal', async () => {
+    const result = await service.create('org_test_1', {
+      projectId: mockProjectRow.id,
+      title: 'Unknown goal issue',
+      goalId: 'goal_missing',
+    })
+
+    expect(result.data).toBeNull()
+    expect(result.error).toEqual({
+      code: 'projects/goal-not-found',
+      message: 'The goal could not be found.',
+      httpStatus: 404,
+    })
+    expect(txMock.createIssue).not.toHaveBeenCalled()
+  })
+
+  it('update returns projects/goal-in-another-project without changing the Issue', async () => {
+    const existing = { ...mockIssueRow, goalId: null }
+    repository.retrieve.mockResolvedValue(existing)
+    workStructureRepo.retrieveGoal.mockResolvedValue({
+      id: 'goal_other',
+      tenantId: tenant.id,
+      projectId: 'prj_other_9',
+    })
+
+    const result = await service.update('org_test_1', existing.id, {
+      goalId: 'goal_other',
+    })
+
+    expect(result.data).toBeNull()
+    expect(result.error).toEqual({
+      code: 'projects/goal-in-another-project',
+      message:
+        "This Goal belongs to another project. Choose a Goal of the Issue's own project, or leave it out.",
+      httpStatus: 422,
+    })
+    expect(repository.retrieve).toHaveBeenCalledWith(tenant.id, existing.id)
+    expect(repository.transaction).not.toHaveBeenCalled()
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+    expect(txMock.createEvent).not.toHaveBeenCalled()
   })
 
   it('update sets releaseId and writes release-changed event', async () => {
