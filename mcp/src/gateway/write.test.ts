@@ -660,6 +660,7 @@ describe('projects_write issue.create dry run', () => {
         object: 'list',
         data: [mockWorkItemType],
         has_more: false,
+        total_count: 1,
         url: '/work-item-types',
       },
       error: null,
