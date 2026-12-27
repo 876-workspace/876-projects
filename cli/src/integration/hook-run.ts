@@ -650,7 +650,7 @@ async function todoReminderText(
         if (latest.parentNativeId) return ''
         const { next, text } = todoReminder(
           latest.todoList,
-          { ...use, list: sentTodoList(event, latest) },
+          { ...use, list: sentTodoList(event, latest), held: latest.tasks },
           now
         )
         if (next !== latest.todoList)

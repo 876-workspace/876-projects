@@ -500,6 +500,8 @@ export const workReminderSchema = z.object({
   channel: z.string().trim().min(1).max(120),
   timeZone: z.string().nullable(),
   recurrenceRuleId: z.string().nullable(),
+  /** Present on a list that asked for rules. */
+  recurrenceRule: workRecurrenceRuleSchema.nullable().optional(),
   userId: z.string(),
   status: workReminderStatusSchema,
   sentAt: unixSchema.nullable(),

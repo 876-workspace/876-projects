@@ -2,6 +2,7 @@ import type {
   MyWork,
   MyWorkAgentIssue,
   MyWorkIssue,
+  MyWorkSchedule,
 } from '@876/projects/contracts'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
@@ -13,7 +14,7 @@ import {
   MyWorkHeadline,
   MyWorkReminders,
 } from './my-work-sections.js'
-import type { MyWorkResult } from '@/types/issues'
+import type { MyWorkResult, MyWorkScheduleResult } from '@/types/issues'
 
 const SEPTEMBER_20_2026 = Date.UTC(2026, 8, 20) / 1000
 
@@ -24,13 +25,10 @@ const allEmpty: MyWork['sectionStates'] = {
   assignedGoals: 'empty',
   created: 'empty',
   agentWork: 'empty',
-  upcomingEvents: 'empty',
-  dueReminders: 'empty',
   needsYou: 'empty',
   inProgress: 'empty',
   delegated: 'empty',
   due: 'empty',
-  agenda: 'empty',
   completedToday: 'empty',
 }
 
@@ -41,17 +39,14 @@ function myWork(overrides: Partial<MyWork> = {}): MyWork {
     assigned: noItems,
     created: noItems,
     agentWork: noItems,
-    upcomingEvents: [],
-    dueReminders: [],
     scope: 'user',
     needsYou: { count: 0 },
     inProgress: noItems,
     delegated: noItems,
     due: noItems,
-    agenda: noItems,
     completedToday: noItems,
     sectionStates: allEmpty,
-    modules: { issues: true, calendar: true },
+    modules: { issues: true },
     sectionErrors: {},
     ...overrides,
   }
@@ -59,6 +54,29 @@ function myWork(overrides: Partial<MyWork> = {}): MyWork {
 
 function loaded(data: MyWork): Promise<MyWorkResult> {
   return Promise.resolve({ data, error: null })
+}
+
+function schedule(
+  overrides: Partial<MyWorkSchedule> = {}
+): Promise<MyWorkScheduleResult> {
+  return Promise.resolve({
+    data: {
+      object: 'my-work-schedule',
+      userId: 'usr_1',
+      upcomingEvents: [],
+      dueReminders: [],
+      agenda: noItems,
+      sectionStates: {
+        upcomingEvents: 'empty',
+        dueReminders: 'empty',
+        agenda: 'empty',
+      },
+      modules: { calendar: true },
+      sectionErrors: {},
+      ...overrides,
+    },
+    error: null,
+  })
 }
 
 function issue(overrides: Partial<MyWorkIssue> = {}): MyWorkIssue {
@@ -190,7 +208,7 @@ describe('MyWorkAssigned', () => {
   it('says Issues are turned off instead of showing an empty list', async () => {
     render(
       await MyWorkAssigned({
-        myWork: loaded(myWork({ modules: { issues: false, calendar: true } })),
+        myWork: loaded(myWork({ modules: { issues: false } })),
       })
     )
 
@@ -227,15 +245,15 @@ describe('MyWorkEvents', () => {
   it('shows an event failure without claiming there are no events', async () => {
     render(
       await MyWorkEvents({
-        myWork: loaded(
-          myWork({
+        schedule: schedule(
+          {
             sectionErrors: {
               upcomingEvents: {
                 code: 'projects/internal-error',
                 message: 'Unavailable.',
               },
             },
-          })
+          }
         ),
       })
     )
@@ -248,7 +266,7 @@ describe('MyWorkEvents', () => {
   it('says Calendar is turned off instead of showing no events', async () => {
     render(
       await MyWorkEvents({
-        myWork: loaded(myWork({ modules: { issues: true, calendar: false } })),
+        schedule: schedule({ modules: { calendar: false } }),
       })
     )
 
@@ -263,15 +281,15 @@ describe('MyWorkReminders', () => {
   it('shows a reminder failure without claiming nothing is due', async () => {
     render(
       await MyWorkReminders({
-        myWork: loaded(
-          myWork({
+        schedule: schedule(
+          {
             sectionErrors: {
               dueReminders: {
                 code: 'projects/internal-error',
                 message: 'Unavailable.',
               },
             },
-          })
+          }
         ),
       })
     )
@@ -284,7 +302,7 @@ describe('MyWorkReminders', () => {
   it('says Calendar is turned off instead of showing no reminders', async () => {
     render(
       await MyWorkReminders({
-        myWork: loaded(myWork({ modules: { issues: true, calendar: false } })),
+        schedule: schedule({ modules: { calendar: false } }),
       })
     )
 
@@ -297,8 +315,8 @@ describe('MyWorkReminders', () => {
   it('says when a due reminder is due, without promising delivery', async () => {
     render(
       await MyWorkReminders({
-        myWork: loaded(
-          myWork({
+        schedule: schedule(
+          {
             dueReminders: [
               {
                 object: 'projects.reminder',
@@ -318,7 +336,7 @@ describe('MyWorkReminders', () => {
                 dueAt: SEPTEMBER_20_2026,
               },
             ],
-          })
+          }
         ),
       })
     )

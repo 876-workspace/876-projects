@@ -504,6 +504,10 @@ const reminderReaderSchema = z.union([
 
 export const workReminderListFilterProjectionSchema = z.object({
   actingUserId: z.string().optional(),
+  /** Only reminders that count from this time or earlier. */
+  remindThrough: z.number().optional(),
+  /** Each repeating reminder comes with its rule. */
+  includeRecurrence: z.boolean().optional(),
   callerService: z.literal('projects').optional(),
   callerResources: z.array(z.string()).optional(),
   context: z
@@ -535,6 +539,9 @@ export const remindersListDataDataItemProjectionSchema = z.object({
   channel: z.string(),
   timeZone: z.union([z.null(), z.string()]),
   recurrenceRuleId: z.union([z.null(), z.string()]),
+  recurrenceRule: z
+    .union([z.null(), eventsRecurrenceRetrieveData1ProjectionSchema])
+    .optional(),
   userId: z.string(),
   status: z.union([
     z.literal('SENT'),

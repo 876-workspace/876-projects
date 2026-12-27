@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 
 import {
   loadMyWork,
+  loadMyWorkSchedule,
   MyWorkEvents,
   MyWorkHeadline,
   MyWorkSection,
@@ -32,6 +33,7 @@ export default async function MyWorkPage() {
   })
   const { orgId, userId } = await requireProjectsContext()
   const myWork = loadMyWork(orgId, userId)
+  const schedule = loadMyWorkSchedule(orgId, userId)
   const metrics = loadHeadlineMetrics(orgId, {
     scope: { type: 'user', id: userId },
     metrics: [{ key: 'issues-in-progress' }, { key: 'issues-overdue' }],
@@ -82,12 +84,12 @@ export default async function MyWorkPage() {
         <div className="flex min-w-0 flex-col gap-6">
           <MyWorkSection title="Upcoming events">
             <Suspense fallback={<MyWorkSectionSkeleton />}>
-              <MyWorkEvents myWork={myWork} />
+              <MyWorkEvents schedule={schedule} />
             </Suspense>
           </MyWorkSection>
           <MyWorkSection title="Reminders">
             <Suspense fallback={<MyWorkSectionSkeleton />}>
-              <MyWorkReminders myWork={myWork} />
+              <MyWorkReminders schedule={schedule} />
             </Suspense>
           </MyWorkSection>
         </div>

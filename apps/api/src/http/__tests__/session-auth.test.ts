@@ -33,6 +33,7 @@ const { issuesService, commentsService, calendarService, automationService } =
     commentsService: { create: vi.fn() },
     calendarService: {
       getMyWork: vi.fn(),
+      getMyWorkSchedule: vi.fn(),
       startEventListReads: vi.fn(async () => {}),
     },
     automationService: { listNotifications: vi.fn() },
@@ -515,6 +516,14 @@ describe('session tier', () => {
     )
     expect(forbidden.status).toBe(403)
     expect(calendarService.getMyWork).not.toHaveBeenCalled()
+    const schedule = await requestJson(
+      'GET',
+      `/v1/organizations/${ORG}/my-work/schedule?userId=usr_other`,
+      undefined,
+      sessionHeaders()
+    )
+    expect(schedule.status).toBe(403)
+    expect(calendarService.getMyWorkSchedule).not.toHaveBeenCalled()
 
     const allowed = await requestJson(
       'GET',
@@ -554,6 +563,14 @@ describe('session tier', () => {
 
   it('denies composed surfaces when none of the listed permissions is held', async () => {
     allowSession(['labels.view'], ['projects'])
+    const schedule = await requestJson(
+      'GET',
+      `/v1/organizations/${ORG}/my-work/schedule?userId=${USER}`,
+      undefined,
+      sessionHeaders()
+    )
+    expect(schedule.status).toBe(403)
+    expect(calendarService.getMyWorkSchedule).not.toHaveBeenCalled()
     const response = await requestJson(
       'GET',
       `/v1/organizations/${ORG}/my-work?userId=${USER}`,

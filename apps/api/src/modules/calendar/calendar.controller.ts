@@ -331,45 +331,66 @@ export function startMyWorkReads(
   const { userId } = req.query
   if (typeof organizationId === 'string' && typeof userId === 'string') {
     personalTimeZone(organizationId, userId).catch(() => {})
-    service.startEventListReads(organizationId).catch(() => {})
+    // Only the schedule lists events.
+    if (req.path.endsWith('/schedule'))
+      service.startEventListReads(organizationId).catch(() => {})
   }
   // A session-tier request already carries its modules.
   if (getSessionPrincipal(res)) return next()
   startRequestReads(req, res, next)
 }
 
-export async function getMyWork(req: Request, res: Response) {
-  const params = organizationParamsSchema.parse(req.params)
-  const query = myWorkQuerySchema.parse(req.query)
+/**
+ * The person a My Work read is for and what the caller may read of it, or null
+ * once the refusal has been sent.
+ */
+async function myWorkReader(req: Request, res: Response) {
+  const { organizationId } = organizationParamsSchema.parse(req.params)
+  const { userId, subject } = myWorkQuerySchema.parse(req.query)
   const sessionUserId = getSessionUserId(res)
-  if (sessionUserId && query.userId !== sessionUserId)
-    return sendProjectsError(res, 'projects/forbidden')
   // Seam for Team Work: a `subject` other than the caller is refused for now.
   if (
-    query.subject !== undefined &&
-    query.subject !== (sessionUserId ?? query.userId)
-  )
-    return sendProjectsError(res, 'projects/forbidden')
-  const scope = getRequestProjectAccessScope(res)
-  const restricted = scope && !scope.unrestricted ? scope : null
-  const actor = await resolveProjectActor(req, res)
-  const principal = effectiveTeamPrincipal(actor)
+    (sessionUserId && userId !== sessionUserId) ||
+    (subject !== undefined && subject !== (sessionUserId ?? userId))
+  ) {
+    sendProjectsError(res, 'projects/forbidden')
+    return null
+  }
   // The session tier already resolved effective modules; internal callers
   // resolve them once per request through the memoized module reader.
-  const [modules, teamScope, timeZone] = await Promise.all([
+  const [modules, timeZone] = await Promise.all([
     getSessionPrincipal(res)?.modules ?? requestModules(req),
-    // The access check already read the Team rules when the scope needed them.
-    principal ? (scope?.teamAccess ?? loadTeamAccess(principal)) : null,
-    personalTimeZone(params.organizationId, query.userId),
+    personalTimeZone(organizationId, userId),
   ])
-  if (!modules) return sendProjectsError(res, 'projects/identity-unavailable')
-  const ownRequest = (actor.userId ?? actor.attestedUserId) === query.userId
+  if (!modules) {
+    sendProjectsError(res, 'projects/identity-unavailable')
+    return null
+  }
+  const scope = getRequestProjectAccessScope(res)
+  const restricted = scope && !scope.unrestricted ? scope : null
+  return { organizationId, userId, restricted, modules, timeZone }
+}
+
+export async function getMyWork(req: Request, res: Response) {
+  const actor = await resolveProjectActor(req, res)
+  const principal = effectiveTeamPrincipal(actor)
+  const [reader, teamScope] = await Promise.all([
+    myWorkReader(req, res),
+    // The access check already read the Team rules when the scope needed them.
+    principal
+      ? (getRequestProjectAccessScope(res)?.teamAccess ??
+        loadTeamAccess(principal))
+      : null,
+  ])
+  if (!reader) return
+  const { restricted, userId } = reader
+  const ownRequest = (actor.userId ?? actor.attestedUserId) === userId
   // Issue sections filter by readable project and Team inside their queries, so
   // counts and the 50-row limit only cover what the caller may see.
   const result = await service.getMyWork(
-    params.organizationId,
-    query.userId,
-    modules,
+    reader.organizationId,
+    userId,
+    reader.modules,
     undefined,
     {
       readableProjectIds: restricted ? [...restricted.readableIds] : null,
@@ -385,7 +406,25 @@ export async function getMyWork(req: Request, res: Response) {
         ? canReadSharedScope(actorFromRequest(req, res))
         : true,
     },
-    { timeZone }
+    { timeZone: reader.timeZone }
+  )
+  return sendProjectsResult(res, result)
+}
+
+/** What My Work reads from Work, asked for apart so it delays nothing else. */
+export async function getMyWorkSchedule(req: Request, res: Response) {
+  const reader = await myWorkReader(req, res)
+  if (!reader) return
+  const { restricted } = reader
+  const result = await service.getMyWorkSchedule(
+    reader.organizationId,
+    reader.userId,
+    reader.modules,
+    undefined,
+    {
+      readableProjectIds: restricted ? [...restricted.readableIds] : null,
+      timeZone: reader.timeZone,
+    }
   )
   if (result.error === null && restricted) {
     result.data = {

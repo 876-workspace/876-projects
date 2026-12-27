@@ -3152,17 +3152,27 @@ export const MY_WORK_SECTION_KEYS = [
   'assignedGoals',
   'created',
   'agentWork',
-  'upcomingEvents',
-  'dueReminders',
   'needsYou',
   'inProgress',
   'delegated',
   'due',
-  'agenda',
   'completedToday',
 ] as const
 export const myWorkSectionKeySchema = z.enum(MY_WORK_SECTION_KEYS)
 export type MyWorkSectionKey = z.infer<typeof myWorkSectionKeySchema>
+
+/** The sections of My Work that come from the Work service. */
+export const MY_WORK_SCHEDULE_SECTION_KEYS = [
+  'upcomingEvents',
+  'dueReminders',
+  'agenda',
+] as const
+export const myWorkScheduleSectionKeySchema = z.enum(
+  MY_WORK_SCHEDULE_SECTION_KEYS
+)
+export type MyWorkScheduleSectionKey = z.infer<
+  typeof myWorkScheduleSectionKeySchema
+>
 
 export const MY_WORK_AGENT_STATES = [
   'running',
@@ -3252,20 +3262,16 @@ export const myWorkSchema = z.object({
     .optional(),
   created: myWorkIssueListSchema,
   agentWork: myWorkAgentIssueListSchema,
-  upcomingEvents: z.array(projectEventSchema),
-  dueReminders: z.array(dueReminderSchema),
   /** Count only. The Inbox view fills the items. */
   needsYou: z.object({ count: z.number().int().nonnegative() }),
   inProgress: myWorkIssueListSchema,
   delegated: myWorkSectionSchema(myWorkDelegatedIssueSchema),
   due: myWorkSectionSchema(myWorkDueIssueSchema),
-  agenda: myWorkSectionSchema(myWorkAgendaItemSchema),
   completedToday: myWorkSectionSchema(myWorkCompletedIssueSchema),
-  /** One state for every section, including the bare lists above. */
+  /** One state for every section. */
   sectionStates: z.record(myWorkSectionKeySchema, myWorkSectionStateSchema),
   modules: z.object({
     issues: z.boolean(),
-    calendar: z.boolean(),
     goals: z.boolean().optional(),
   }),
   sectionErrors: z.object({
@@ -3274,17 +3280,37 @@ export const myWorkSchema = z.object({
     assignedGoals: myWorkSectionErrorSchema.optional(),
     created: myWorkSectionErrorSchema.optional(),
     agentWork: myWorkSectionErrorSchema.optional(),
-    upcomingEvents: myWorkSectionErrorSchema.optional(),
-    dueReminders: myWorkSectionErrorSchema.optional(),
     needsYou: myWorkSectionErrorSchema.optional(),
     inProgress: myWorkSectionErrorSchema.optional(),
     delegated: myWorkSectionErrorSchema.optional(),
     due: myWorkSectionErrorSchema.optional(),
-    agenda: myWorkSectionErrorSchema.optional(),
     completedToday: myWorkSectionErrorSchema.optional(),
   }),
 })
 export type MyWork = z.infer<typeof myWorkSchema>
+
+/**
+ * The part of My Work that Work holds. It is read apart from the rest, so a
+ * slow Work delays only these sections.
+ */
+export const myWorkScheduleSchema = z.object({
+  object: z.literal('my-work-schedule'),
+  userId: z.string(),
+  upcomingEvents: z.array(projectEventSchema),
+  dueReminders: z.array(dueReminderSchema),
+  agenda: myWorkSectionSchema(myWorkAgendaItemSchema),
+  sectionStates: z.record(
+    myWorkScheduleSectionKeySchema,
+    myWorkSectionStateSchema
+  ),
+  modules: z.object({ calendar: z.boolean() }),
+  sectionErrors: z.object({
+    upcomingEvents: myWorkSectionErrorSchema.optional(),
+    dueReminders: myWorkSectionErrorSchema.optional(),
+    agenda: myWorkSectionErrorSchema.optional(),
+  }),
+})
+export type MyWorkSchedule = z.infer<typeof myWorkScheduleSchema>
 
 export const eventListSchema = createListSchema(projectEventSchema)
 export type EventList = z.infer<typeof eventListSchema>

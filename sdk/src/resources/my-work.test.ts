@@ -5,7 +5,7 @@ vi.mock('../request.js', () => ({ request: vi.fn() }))
 
 import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
-import { myWorkSchema } from '../types.js'
+import { myWorkScheduleSchema, myWorkSchema } from '../types.js'
 import { createMyWorkResource } from './my-work.js'
 
 import { testCredential } from '../test-credential.js'
@@ -34,6 +34,17 @@ describe('my-work resource', () => {
     )
   })
 
+  it('retrieves the schedule apart from the rest', async () => {
+    await resource.retrieveSchedule('org 1', 'usr_1')
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        path: '/v1/organizations/org%201/my-work/schedule?userId=usr_1',
+      }),
+      myWorkScheduleSchema
+    )
+  })
+
   it('encodes user ids in the my-work path', async () => {
     await resource.retrieve('org 1', 'usr 2')
     expect(requestMock).toHaveBeenCalledWith(
@@ -53,13 +64,10 @@ describe('my-work resource', () => {
     assigned: emptySection,
     created: emptySection,
     agentWork: emptySection,
-    upcomingEvents: [],
-    dueReminders: [],
     needsYou: { count: 0 },
     inProgress: emptySection,
     delegated: emptySection,
     due: emptySection,
-    agenda: emptySection,
     completedToday: emptySection,
     sectionStates: {
       assigned: 'empty',
@@ -67,16 +75,13 @@ describe('my-work resource', () => {
       assignedGoals: 'not_configured',
       created: 'empty',
       agentWork: 'empty',
-      upcomingEvents: 'empty',
-      dueReminders: 'empty',
       needsYou: 'empty',
       inProgress: 'empty',
       delegated: 'empty',
       due: 'empty',
-      agenda: 'empty',
       completedToday: 'empty',
     },
-    modules: { issues: true, calendar: true },
+    modules: { issues: true },
     sectionErrors: {},
   }
   const issue = {
@@ -114,23 +119,6 @@ describe('my-work resource', () => {
       },
       due: {
         items: [{ ...issue, dueBucket: 'overdue' }],
-        totalCount: 1,
-        hasMore: false,
-      },
-      agenda: {
-        items: [
-          {
-            object: 'projects.my-work-agenda-item',
-            kind: 'reminder',
-            id: 'prjrem_1',
-            title: null,
-            startsAt: 1788000000,
-            endsAt: null,
-            allDay: false,
-            projectId: null,
-            issueId: 'iss_1',
-          },
-        ],
         totalCount: 1,
         hasMore: false,
       },
@@ -222,7 +210,7 @@ describe('my-work resource', () => {
       sectionErrors: {
         assigned: { code: 'projects/internal-error', message: 'Down.' },
         agentWork: { code: 'projects/internal-error', message: 'Down.' },
-        dueReminders: {
+        completedToday: {
           code: 'projects/internal-error',
           message: 'Unavailable.',
         },

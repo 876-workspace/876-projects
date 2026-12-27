@@ -23,9 +23,11 @@ async function read<T>(org: string, kind: LocalWorkKind, id: string, schema: z.Z
 async function list<T extends { id: string }>(org: string, kind: LocalWorkKind, schema: z.ZodType<T>, filter: {
   limit?: number; startingAfter?: string; endingBefore?: string; context?: { service: string; resource: string; id: string };
   userId?: string; calendarId?: string; status?: string; visibility?: string; from?: number; to?: number;
+  remindThrough?: number;
 } = {}) {
   const records = (await repository.list(org, kind)).map((row) => schema.parse(row.data)).filter((value) => {
     const row = value as T & { userId?: string; ownerUserId?: string; calendarId?: string; status?: string;
+      remindAt?: number | null;
       startAt?: number | null; endAt?: number | null; startDate?: string | null; endDate?: string | null;
       visibility?: string; context?: { service: string; resource: string; id: string } | null }
     const startAt = row.startAt ?? (row.startDate ? Date.parse(row.startDate) / 1000 : null)
@@ -35,6 +37,7 @@ async function list<T extends { id: string }>(org: string, kind: LocalWorkKind, 
       (!filter.visibility || row.visibility === filter.visibility) &&
       (!filter.from || endAt == null || endAt >= filter.from) &&
       (!filter.to || startAt == null || startAt <= filter.to) &&
+      (filter.remindThrough === undefined || (row.remindAt != null && row.remindAt <= filter.remindThrough)) &&
       (!filter.context || (row.context?.service === filter.context.service && row.context.resource === filter.context.resource && row.context.id === filter.context.id))
   })
   const start = filter.startingAfter ? records.findIndex((row) => row.id === filter.startingAfter) + 1 : 0
@@ -172,7 +175,16 @@ const client: Client = {
     },
   },
   reminders: {
-    list: (org, filter) => list(org, 'reminder', workReminderSchema, filter),
+    async list(org, filter) {
+      const result = await list(org, 'reminder', workReminderSchema, filter)
+      if (!filter?.includeRecurrence) return result
+      const data = await Promise.all(result.data.data.map(async (reminder) => {
+        if (!reminder.recurrenceRuleId) return { ...reminder, recurrenceRule: null }
+        const rule = await read(org, 'recurrence_rule', reminder.recurrenceRuleId, workRecurrenceRuleSchema)
+        return { ...reminder, recurrenceRule: rule.data }
+      }))
+      return ok({ ...result.data, data })
+    },
     retrieve: readReminder,
     create: (org, input) => save(org, 'reminder', workReminderSchema.parse({ object: 'reminder', id: generateId('localWorkReminder'), organizationId: org,
       context: null, note: null, channel: 'in-app', timeZone: null,

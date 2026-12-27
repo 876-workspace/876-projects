@@ -85,13 +85,10 @@ export function emptySectionStates(): MyWork['sectionStates'] {
     'assignedGoals',
     'created',
     'agentWork',
-    'upcomingEvents',
-    'dueReminders',
     'needsYou',
     'inProgress',
     'delegated',
     'due',
-    'agenda',
     'completedToday',
   ] satisfies MyWorkSectionKey[])
     states[key] = 'empty'

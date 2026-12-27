@@ -4,7 +4,7 @@ import type {
   WorkRecurrenceRule,
   WorkReminder,
 } from '../../providers/work/types.js'
-import type { MyWork } from '@876/projects/contracts'
+import type { MyWork, MyWorkSchedule } from '@876/projects/contracts'
 
 import {
   fromDbUnixSeconds,
@@ -231,17 +231,25 @@ export type SerializedMyWork = {
   assignedGoals: NonNullable<MyWork['assignedGoals']>
   created: SerializedMyWorkSection<SerializedMyWorkIssue>
   agentWork: SerializedMyWorkSection<SerializedMyWorkAgentIssue>
-  upcomingEvents: SerializedEvent[]
-  dueReminders: SerializedDueReminder[]
   needsYou: MyWork['needsYou']
   inProgress: SerializedMyWorkSection<SerializedMyWorkIssue>
   delegated: MyWork['delegated']
   due: MyWork['due']
-  agenda: MyWork['agenda']
   completedToday: MyWork['completedToday']
   sectionStates: MyWork['sectionStates']
-  modules: { issues: boolean; calendar: boolean; goals: boolean }
+  modules: { issues: boolean; goals: boolean }
   sectionErrors: MyWork['sectionErrors']
+}
+
+export type SerializedMyWorkSchedule = {
+  object: 'my-work-schedule'
+  userId: string
+  upcomingEvents: SerializedEvent[]
+  dueReminders: SerializedDueReminder[]
+  agenda: MyWorkSchedule['agenda']
+  sectionStates: MyWorkSchedule['sectionStates']
+  modules: { calendar: boolean }
+  sectionErrors: MyWorkSchedule['sectionErrors']
 }
 
 export type SerializedEventTombstone = {

@@ -22,7 +22,7 @@ import { HeadlineTile, countTileProps } from './headline-tile'
 import { NextIssuesTile, type NextIssuesState } from './next-issues-tile'
 import { InsightGrid } from '@/design-system/insights'
 
-import type { MyWorkResult } from '@/types/issues'
+import type { MyWorkResult, MyWorkScheduleResult } from '@/types/issues'
 import { Skeleton } from '@/design-system/data/skeleton'
 import { Callout } from '@/design-system/data/callout'
 import { Badge } from '@/design-system/primitives/badge'
@@ -33,6 +33,17 @@ export function loadMyWork(
   userId: string
 ): Promise<MyWorkResult> {
   return projects.myWork.retrieve(orgId, userId)
+}
+
+/**
+ * Events and reminders come from another service, so their sections wait on a
+ * request of their own and hold their skeleton until it answers.
+ */
+export function loadMyWorkSchedule(
+  orgId: string,
+  userId: string
+): Promise<MyWorkScheduleResult> {
+  return projects.myWork.retrieveSchedule(orgId, userId)
 }
 
 export function MyWorkSectionSkeleton() {
@@ -266,11 +277,11 @@ export async function MyWorkGoals({ myWork }: { myWork: Promise<MyWorkResult> })
 }
 
 export async function MyWorkEvents({
-  myWork,
+  schedule,
 }: {
-  myWork: Promise<MyWorkResult>
+  schedule: Promise<MyWorkScheduleResult>
 }) {
-  const result = await myWork
+  const result = await schedule
   if (result.error) return <SectionError error={result.error} />
 
   if (!result.data.modules.calendar) return <ModuleOff module="Calendar" />
@@ -304,11 +315,11 @@ export async function MyWorkEvents({
 }
 
 export async function MyWorkReminders({
-  myWork,
+  schedule,
 }: {
-  myWork: Promise<MyWorkResult>
+  schedule: Promise<MyWorkScheduleResult>
 }) {
-  const result = await myWork
+  const result = await schedule
   if (result.error) return <SectionError error={result.error} />
 
   if (!result.data.modules.calendar) return <ModuleOff module="Calendar" />

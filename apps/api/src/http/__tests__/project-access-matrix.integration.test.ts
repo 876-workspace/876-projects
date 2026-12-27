@@ -2057,6 +2057,15 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         },
       },
       {
+        routeTemplate: '/v1/organizations/:organizationId/my-work/schedule',
+        path: (userId) =>
+          `/v1/organizations/${ORG_ID}/my-work/schedule?userId=${userId}`,
+        checkLeak: (text, hidden) => {
+          expect(text).not.toContain(hidden.id)
+          expect(text).not.toContain(hidden.issueIdentifier)
+        },
+      },
+      {
         routeTemplate: '/v1/organizations/:organizationId/delivery/reports',
         path: () => `/v1/organizations/${ORG_ID}/delivery/reports`,
         checkLeak: (text, hidden) => {

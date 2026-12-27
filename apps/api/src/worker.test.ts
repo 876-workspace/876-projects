@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   initialize: vi.fn(),
   captureMessage: vi.fn(),
   drainReminderOffsets: vi.fn(async () => ({ processed: 0, retrying: 0 })),
+  keepCredentialFresh: vi.fn(async () => undefined),
 }))
 
 vi.mock('./configuration/startup.js', () => ({}))
@@ -16,6 +17,7 @@ vi.mock('./configuration/startup.js', () => ({}))
 vi.mock('./providers/index.js', () => ({
   initializeProviders: vi.fn(),
   setProvidersForTest: vi.fn(),
+  providers: { work: { keepCredentialFresh: mocks.keepCredentialFresh } },
 }))
 vi.mock('./modules/calendar/calendar.service.js', () => ({
   drainReminderOffsets: mocks.drainReminderOffsets,
@@ -125,6 +127,7 @@ describe('API worker instrumentation', () => {
       expect(pending).toHaveLength(2)
       expect(mocks.reconcileOpenTenants).toHaveBeenCalledOnce()
       expect(mocks.drainReminderOffsets).toHaveBeenCalledWith(25)
+      expect(mocks.keepCredentialFresh).toHaveBeenCalledOnce()
       expect(mocks.runAiCatalogSync).not.toHaveBeenCalled()
       expect(mocks.closeExpiredHandoffs).not.toHaveBeenCalled()
     })

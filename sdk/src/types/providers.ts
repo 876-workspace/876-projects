@@ -239,6 +239,11 @@ export interface ProjectInvoiceDraftEntries {
 }
 
 export interface WorkProvider<TError extends ProviderError = ProviderError> {
+  /**
+   * Renews whatever the provider authenticates to Work with before it ends. The
+   * host calls it on a timer; an installation with nothing to renew omits it.
+   */
+  keepCredentialFresh?(): Promise<void>
   workClient(): WorkOperations
   /** The calendar a person's new events go on: their primary one. */
   ensurePrimaryCalendarId(

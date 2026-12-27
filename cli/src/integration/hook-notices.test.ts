@@ -186,6 +186,46 @@ describe('PostToolUse todo reminder', () => {
     expect(stored?.remindedAt).toBeUndefined()
   })
 
+  it('names the item of the newest list after two updates at once', async () => {
+    const task = (id: string, title: string, status: string) => ({
+      id,
+      title,
+      status: status as 'pending' | 'in_progress',
+    })
+    const homeDir = await session({
+      todoList: { ...old(), at: Date.now() },
+      tasks: [
+        task('1', 'Write tests', 'in_progress'),
+        task('2', 'Report', 'pending'),
+      ],
+    })
+    // Each update runs the reminder hook beside the one that stores the list.
+    await Promise.all(
+      [
+        { taskId: '1', status: 'pending' },
+        { taskId: '2', status: 'in_progress' },
+      ].flatMap((tool_input) => {
+        const payload = { tool_name: 'TaskUpdate', tool_input }
+        return [
+          use(homeDir, { payload }),
+          runHook('claude-code', 'PostToolUse', toolPayload(payload), {
+            homeDir,
+            env: launched,
+            api: null,
+          }),
+        ]
+      })
+    )
+    const later = Date.now() + 16 * 60_000
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(later)
+    cleanups.push(() => clock.mockRestore())
+
+    const { additionalContext } = context(await use(homeDir))
+
+    expect(additionalContext).toContain('shows "Report"')
+    expect(additionalContext).not.toContain('Write tests')
+  })
+
   it('reminds an interactive root once after thirty uses', async () => {
     const homeDir = await session({
       todoList: { at: Date.now() - 20 * 60_000, uses: 2, sent: false },

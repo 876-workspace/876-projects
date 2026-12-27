@@ -110,6 +110,15 @@ export function createCalendarRouter(): Router {
     attachOrganizationProjectScope({ loadTeams: true }),
     controller.getMyWork
   )
+  router.get(
+    '/my-work/schedule',
+    requireInternalKeyOrSession({
+      anyPermission: ['projects.view', 'issues.view', 'delivery.view'],
+    }),
+    controller.startMyWorkReads,
+    attachOrganizationProjectScope(),
+    controller.getMyWorkSchedule
+  )
 
   return router
 }

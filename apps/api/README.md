@@ -18,17 +18,21 @@ Time enablement are configured on this API, not its hosts.
 
 ## My Work
 
-My Work returns open assigned Issues, personal upcoming events and due reminders.
-Personal events include invitations (except declined) and events the user created;
-recurring events display their next or ongoing occurrence. Canceled events are
-excluded. Due reminders use the same reader as `/reminders/due`.
+My Work is two reads. `GET /my-work` returns what Projects holds itself, such as
+open assigned Issues and Goals, and waits for no other service.
+`GET /my-work/schedule` returns personal upcoming events, due reminders and the
+agenda, which come from Work. Personal events include invitations (except
+declined) and events the user created; recurring events display their next or
+ongoing occurrence. Canceled events are excluded. Due reminders use the same
+reader as `/reminders/due`.
 
 Event and reminder failures are returned in `sectionErrors.upcomingEvents` or
-`sectionErrors.dueReminders` with public code/message fields. Consumers must show
-those failures in the corresponding section rather than interpreting its empty
-array as no records. Independent sections remain available. Work HTTP requests
-have a ten-second timeout. Local development needs `WORK_API_URL` and the Projects
-service credential authorized for Work. This read does not dispatch notifications.
+`sectionErrors.dueReminders` of the schedule with public code/message fields.
+Consumers must show those failures in the corresponding section rather than
+interpreting its empty array as no records, and must not show "no records" before
+the schedule has answered. Work HTTP requests have a ten-second timeout. Local
+development needs `WORK_API_URL` and the Projects service credential authorized
+for Work. These reads do not dispatch notifications.
 
 ## Project identity and Live projection
 

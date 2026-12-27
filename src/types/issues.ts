@@ -2,6 +2,7 @@ import type {
   IssueDependencyType,
   IssueRelationType,
   MyWork,
+  MyWorkSchedule,
   Result,
 } from '@876/projects/contracts'
 
@@ -46,3 +47,4 @@ export type DependencyLink = {
 }
 
 export type MyWorkResult = Result<MyWork>
+export type MyWorkScheduleResult = Result<MyWorkSchedule>

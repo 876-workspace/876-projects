@@ -523,6 +523,6 @@ describe.skipIf(!databaseUrl)('Home and My Work reads against Postgres', () => {
 
     expect(await counts()).toEqual(before)
     // Home as a service and as a member, then My Work the same way.
-    expect(before).toEqual([5, 11, 7, 13])
+    expect(before).toEqual([5, 11, 5, 11])
   })
 })

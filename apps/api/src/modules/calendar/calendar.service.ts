@@ -78,6 +78,7 @@ import {
   type SerializedMyWork,
   type SerializedMyWorkAgentIssue,
   type SerializedMyWorkIssue,
+  type SerializedMyWorkSchedule,
   type SerializedMyWorkSection,
   type SerializedReminder,
 } from './calendar.serializers.js'
@@ -228,7 +229,12 @@ type WorkReminderPage =
 
 async function listProjectReminders(
   organizationId: string,
-  filter: { userId?: string; status?: WorkReminder['status'] } = {}
+  filter: {
+    userId?: string
+    status?: WorkReminder['status']
+    remindThrough?: number
+    includeRecurrence?: boolean
+  } = {}
 ): Promise<WorkReminderPage> {
   const output: WorkReminder[] = []
   let startingAfter: string | undefined
@@ -241,6 +247,10 @@ async function listProjectReminders(
             callerResources: ['issue', 'goal', 'event'],
           }),
       ...(filter.status ? { status: filter.status } : {}),
+      ...(filter.remindThrough === undefined
+        ? {}
+        : { remindThrough: filter.remindThrough }),
+      ...(filter.includeRecurrence ? { includeRecurrence: true } : {}),
       limit: 100,
       ...(startingAfter ? { startingAfter } : {}),
     })
@@ -1312,13 +1322,13 @@ type ScheduledReminders =
 
 /**
  * Every scheduled reminder with the time it counts from and its rule. One that
- * counts from after `through` cannot be due by then, so it is left out before
- * its rule is read.
+ * counts from after `through` cannot be due by then, so Work is not asked for
+ * it. The rules come with the list.
  */
 async function listScheduledReminders(
   organizationId: string,
   createdBy?: string,
-  { through = Number.POSITIVE_INFINITY }: { through?: number } = {}
+  { through }: { through?: number } = {}
 ): Promise<ScheduledReminders> {
   const failed = (error: ProjectsError) =>
     ({ tenantId: null, reminders: null, error }) as const
@@ -1327,6 +1337,8 @@ async function listScheduledReminders(
   const tenantId = resolved.tenant.id
   const page = await listProjectReminders(organizationId, {
     status: 'SCHEDULED',
+    includeRecurrence: true,
+    ...(through === undefined ? {} : { remindThrough: through }),
     ...(createdBy ? { userId: createdBy } : {}),
   })
   if (page.error) return failed(page.error)
@@ -1338,20 +1350,19 @@ async function listScheduledReminders(
     tenantId,
     scoped.map((item) => item.id)
   )
-  const read = await inGroups(scoped, async (item) => {
+  const reminders: ScheduledReminder[] = []
+  for (const item of scoped) {
     const reminder = { ...item, offsetMinutesBeforeDue: minutes.get(item.id) }
     const base = reminder.remindAt
-    if (base === null || base > through) return { error: null, scheduled: null }
-    if (!reminder.recurrenceRuleId)
-      return { error: null, scheduled: { reminder, base, rule: null } }
-    const rule = await retrieveWorkRule(organizationId, reminder)
-    if (rule.error) return { error: rule.error }
-    return { error: null, scheduled: { reminder, base, rule: rule.rule } }
-  })
-  const reminders: ScheduledReminder[] = []
-  for (const result of read) {
-    if (result.error) return failed(result.error)
-    if (result.scheduled) reminders.push(result.scheduled)
+    if (base === null) continue
+    // A repeating reminder without its rule would be shown as due only once.
+    if (reminder.recurrenceRuleId && !reminder.recurrenceRule)
+      return failed(getError('projects/internal-error'))
+    reminders.push({
+      reminder,
+      base,
+      rule: reminder.recurrenceRule ?? null,
+    })
   }
   return { tenantId, reminders, error: null }
 }
@@ -1640,12 +1651,10 @@ export async function getMyWork(
   const tenantId = resolved.tenant.id
   const moment = now ?? nowUnixSeconds()
   const issuesEnabled = modules.includes('issues')
-  const calendarEnabled = modules.includes('calendar')
   const goalsEnabled = modules.includes('goals')
   const sectionErrors: SerializedMyWork['sectionErrors'] = {}
   const timeZone = safeTimeZone(options.timeZone)
   const startOfToday = startOfLocalDay(moment, timeZone)
-  const endOfTomorrow = startOfLocalDay(moment, timeZone, 2)
 
   let inProgress = emptyMyWorkSection<SerializedMyWorkIssue>()
   let delegated =
@@ -1663,7 +1672,9 @@ export async function getMyWork(
   let agentWork = emptyMyWorkSection<SerializedMyWorkAgentIssue>()
 
   // Everything below needs only the caller's access, so it is read together.
-  const [sections, goals, events, reminders] = await Promise.all([
+  // Nothing here waits for another service: what Work holds is read by
+  // getMyWorkSchedule, which a slow or silent Work delays on its own.
+  const [sections, goals] = await Promise.all([
     issuesEnabled
       ? readMyWorkIssues({
           tenantId,
@@ -1675,20 +1686,6 @@ export async function getMyWork(
       : null,
     goalsEnabled
       ? repository.listMyWorkGoals(tenantId, userId, access).catch(() => null)
-      : null,
-    calendarEnabled
-      ? listEvents(
-          organizationId,
-          {},
-          access.readableProjectIds ? new Set(access.readableProjectIds) : null,
-          (event) => concernsUser(event, userId)
-        )
-      : null,
-    calendarEnabled
-      ? listScheduledReminders(organizationId, userId, {
-          // The agenda looks furthest ahead.
-          through: endOfTomorrow,
-        })
       : null,
   ])
 
@@ -1818,54 +1815,6 @@ export async function getMyWork(
     }
   }
 
-  const upcomingEvents: SerializedMyWork['upcomingEvents'] = []
-  if (events) {
-    if (events.error) {
-      sectionErrors.upcomingEvents = toClientError(events.error)
-    } else
-      for (const event of events.data) {
-        const rule = eventRecurrenceRule(event)
-        if (rule) {
-          const occurrence = nextOccurrence(rule, moment)
-          if (occurrence)
-            upcomingEvents.push({
-              ...event,
-              startsAt: occurrence.start,
-              endsAt: occurrence.end,
-            })
-        } else if ((event.endsAt ?? event.startsAt) >= moment) {
-          upcomingEvents.push(event)
-        }
-      }
-    upcomingEvents.sort((a, b) => a.startsAt - b.startsAt)
-  }
-
-  let dueReminders: SerializedDueReminder[] = []
-  let agendaReminders: SerializedDueReminder[] = []
-  if (reminders) {
-    if (reminders.error) {
-      sectionErrors.dueReminders = toClientError(reminders.error)
-      sectionErrors.agenda = toClientError(reminders.error)
-    } else {
-      dueReminders = dueBy(reminders.reminders, reminders.tenantId, moment)
-      agendaReminders = dueBy(
-        reminders.reminders,
-        reminders.tenantId,
-        endOfTomorrow
-      )
-    }
-  }
-  if (calendarEnabled && sectionErrors.upcomingEvents && !sectionErrors.agenda)
-    sectionErrors.agenda = sectionErrors.upcomingEvents
-  const agendaItems = sectionErrors.agenda
-    ? []
-    : buildAgenda(upcomingEvents, agendaReminders, startOfToday, endOfTomorrow)
-  const agenda = {
-    items: agendaItems.slice(0, repository.MY_WORK_SECTION_LIMIT),
-    totalCount: agendaItems.length,
-    hasMore: agendaItems.length > repository.MY_WORK_SECTION_LIMIT,
-  }
-
   // Count only: the Inbox view lists the Decisions and approvals that wait on me.
   const needsYouCount = delegated.items.filter(
     (item) =>
@@ -1925,17 +1874,6 @@ export async function getMyWork(
     goalsEnabled,
     assignedGoals?.items.length ?? 0
   )
-  sectionStates.upcomingEvents = stateOf(
-    'upcomingEvents',
-    calendarEnabled,
-    upcomingEvents.length
-  )
-  sectionStates.dueReminders = stateOf(
-    'dueReminders',
-    calendarEnabled,
-    dueReminders.length
-  )
-  sectionStates.agenda = stateOf('agenda', calendarEnabled, agenda.items.length)
 
   return {
     data: {
@@ -1947,20 +1885,134 @@ export async function getMyWork(
       assignedGoals,
       created,
       agentWork,
-      upcomingEvents,
-      dueReminders,
       needsYou: { count: needsYouCount },
       inProgress,
       delegated,
       due,
-      agenda,
       completedToday,
       sectionStates,
       modules: {
         issues: issuesEnabled,
-        calendar: calendarEnabled,
         goals: goalsEnabled,
       },
+      sectionErrors,
+    },
+    error: null,
+  }
+}
+
+/**
+ * The part of My Work that Work holds: the person's events and reminders, and
+ * the agenda built from them. A caller asks for it beside getMyWork, so that a
+ * slow Work delays only these sections.
+ */
+export async function getMyWorkSchedule(
+  organizationId: string,
+  userId: string,
+  modules: readonly string[],
+  now?: number,
+  options: {
+    readableProjectIds?: readonly string[] | null
+    timeZone?: string
+  } = {}
+): Promise<ServiceResult<SerializedMyWorkSchedule>> {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error || !resolved.tenant)
+    return { data: null, error: resolved.error }
+  const moment = now ?? nowUnixSeconds()
+  const calendarEnabled = modules.includes('calendar')
+  const readable = options.readableProjectIds ?? null
+  const timeZone = safeTimeZone(options.timeZone)
+  const startOfToday = startOfLocalDay(moment, timeZone)
+  const endOfTomorrow = startOfLocalDay(moment, timeZone, 2)
+  const sectionErrors: SerializedMyWorkSchedule['sectionErrors'] = {}
+
+  const [events, reminders] = calendarEnabled
+    ? await Promise.all([
+        listEvents(
+          organizationId,
+          {},
+          readable ? new Set(readable) : null,
+          (event) => concernsUser(event, userId)
+        ),
+        listScheduledReminders(organizationId, userId, {
+          // The agenda looks furthest ahead.
+          through: endOfTomorrow,
+        }),
+      ])
+    : [null, null]
+
+  const upcomingEvents: SerializedMyWorkSchedule['upcomingEvents'] = []
+  if (events) {
+    if (events.error) {
+      sectionErrors.upcomingEvents = toClientError(events.error)
+    } else
+      for (const event of events.data) {
+        const rule = eventRecurrenceRule(event)
+        if (rule) {
+          const occurrence = nextOccurrence(rule, moment)
+          if (occurrence)
+            upcomingEvents.push({
+              ...event,
+              startsAt: occurrence.start,
+              endsAt: occurrence.end,
+            })
+        } else if ((event.endsAt ?? event.startsAt) >= moment) {
+          upcomingEvents.push(event)
+        }
+      }
+    upcomingEvents.sort((a, b) => a.startsAt - b.startsAt)
+  }
+
+  let dueReminders: SerializedDueReminder[] = []
+  let agendaReminders: SerializedDueReminder[] = []
+  if (reminders) {
+    if (reminders.error) {
+      sectionErrors.dueReminders = toClientError(reminders.error)
+      sectionErrors.agenda = toClientError(reminders.error)
+    } else {
+      dueReminders = dueBy(reminders.reminders, reminders.tenantId, moment)
+      agendaReminders = dueBy(
+        reminders.reminders,
+        reminders.tenantId,
+        endOfTomorrow
+      )
+    }
+  }
+  if (calendarEnabled && sectionErrors.upcomingEvents && !sectionErrors.agenda)
+    sectionErrors.agenda = sectionErrors.upcomingEvents
+  const agendaItems = sectionErrors.agenda
+    ? []
+    : buildAgenda(upcomingEvents, agendaReminders, startOfToday, endOfTomorrow)
+  const agenda = {
+    items: agendaItems.slice(0, repository.MY_WORK_SECTION_LIMIT),
+    totalCount: agendaItems.length,
+    hasMore: agendaItems.length > repository.MY_WORK_SECTION_LIMIT,
+  }
+
+  const stateOf = (
+    key: keyof SerializedMyWorkSchedule['sectionErrors'],
+    count: number
+  ) =>
+    sectionStateFor({
+      configured: calendarEnabled,
+      failed: sectionErrors[key] !== undefined,
+      count,
+    })
+
+  return {
+    data: {
+      object: 'my-work-schedule',
+      userId,
+      upcomingEvents,
+      dueReminders,
+      agenda,
+      sectionStates: {
+        upcomingEvents: stateOf('upcomingEvents', upcomingEvents.length),
+        dueReminders: stateOf('dueReminders', dueReminders.length),
+        agenda: stateOf('agenda', agenda.items.length),
+      },
+      modules: { calendar: calendarEnabled },
       sectionErrors,
     },
     error: null,

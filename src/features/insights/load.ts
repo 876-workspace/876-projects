@@ -11,7 +11,7 @@ import { issuesHref } from '@/features/projects/issues/issue-links'
 import { loadNextIssues } from '@/features/projects/load-next-issues'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
-import type { MyWorkResult } from '@/types/issues'
+import type { MyWorkResult, MyWorkScheduleResult } from '@/types/issues'
 import { insightDefinition } from './catalog'
 import {
   planMetricBatches,
@@ -116,7 +116,7 @@ function assignedData(result: MyWorkResult): TileData {
   }
 }
 
-function eventsData(result: MyWorkResult): TileData {
+function eventsData(result: MyWorkScheduleResult): TileData {
   if (result.error) return failed(result.error.message)
   const { data } = result
   if (!data.modules.calendar)
@@ -134,6 +134,20 @@ function eventsData(result: MyWorkResult): TileData {
         : formatDateTime(event.startsAt),
     })),
   }
+}
+
+/** A read that rejects is a failed result, as a refused one is. */
+function orFailed<T>(read: PromiseLike<T>): Promise<T> {
+  return Promise.resolve(read).catch(
+    () =>
+      ({
+        data: null,
+        error: {
+          code: 'projects/failed',
+          message: 'My Work could not be loaded',
+        },
+      }) as T
+  )
 }
 
 /**
@@ -154,6 +168,8 @@ export async function loadTileData(
   )
 
   let myWork: Promise<MyWorkResult> | null = null
+  // Events come from another service, so only an events tile waits for it.
+  let schedule: Promise<MyWorkScheduleResult> | null = null
   const suggestions = new Map<string, ReturnType<typeof loadNextIssues>>()
   const lists = tiles.flatMap((tile) => {
     const source = insightDefinition(tile.insightKey)?.source
@@ -173,17 +189,12 @@ export async function loadTileData(
         ),
       ]
     }
-    myWork ??= Promise.resolve(
-      projects.myWork.retrieve(orgId, userId)
-    ).catch(() => ({
-      data: null,
-      error: {
-        code: 'projects/failed',
-        message: 'My Work could not be loaded',
-      },
-    })) as Promise<MyWorkResult>
-    const read = source === 'assigned-work' ? assignedData : eventsData
-    return [myWork.then((result) => [key, read(result)] as const)]
+    if (source === 'assigned-work') {
+      myWork ??= orFailed(projects.myWork.retrieve(orgId, userId))
+      return [myWork.then((result) => [key, assignedData(result)] as const)]
+    }
+    schedule ??= orFailed(projects.myWork.retrieveSchedule(orgId, userId))
+    return [schedule.then((result) => [key, eventsData(result)] as const)]
   })
 
   const [loaded, listEntries] = await Promise.all([

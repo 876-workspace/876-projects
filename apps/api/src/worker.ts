@@ -82,8 +82,12 @@ async function reconcileAgentSessions(env: Env) {
 async function moveReminders(env: Env) {
   routeThroughHyperdrive(env)
   await import('./configuration/startup.js')
-  const { initializeProviders } = await import('./providers/index.js')
+  const { initializeProviders, providers } =
+    await import('./providers/index.js')
   await initializeProviders()
+  // Once a minute is also when Work's token is renewed, so that no person waits
+  // for it after a quiet period.
+  await providers.work.keepCredentialFresh?.()
   const { drainReminderOffsets } =
     await import('./modules/calendar/calendar.service.js')
   await drainReminderOffsets(25)

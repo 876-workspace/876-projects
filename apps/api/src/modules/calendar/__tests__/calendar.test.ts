@@ -1722,6 +1722,7 @@ describe('due reminders', () => {
       callerService: 'projects',
       callerResources: ['issue', 'goal', 'event'],
       status: 'SCHEDULED',
+      includeRecurrence: true,
       limit: 100,
     })
     expect(
@@ -1851,13 +1852,10 @@ describe('due reminders', () => {
           id: 'prjrem_daily',
           remindAt: 1788000000,
           recurrenceRuleId: 'rule_1',
+          recurrenceRule: workRuleRow(),
         }),
       ])
     )
-    workReminders.recurrenceRetrieve.mockResolvedValue({
-      data: workRuleRow(),
-      error: null,
-    })
     const response = await requestJson(
       'GET',
       `/v1/organizations/org_cal_1/reminders/due?at=${1788000000 + 2 * DAY + 12}`
@@ -2204,18 +2202,62 @@ describe('my work', () => {
     ).toEqual(['CAL-1'])
     expect(response.body.data.modules).toEqual({
       issues: true,
-      calendar: true,
       goals: true,
     })
     expect(response.body.data.sectionErrors).toEqual({})
+
+    const schedule = await requestJson(
+      'GET',
+      '/v1/organizations/org_cal_1/my-work/schedule?userId=usr_1'
+    )
+    expect(schedule.body.data.object).toBe('my-work-schedule')
+    expect(schedule.body.data.sectionErrors).toEqual({})
     expect(
-      response.body.data.upcomingEvents.map((event: { id: string }) => event.id)
+      schedule.body.data.upcomingEvents.map((event: { id: string }) => event.id)
     ).toEqual(['prjev_future'])
     expect(
-      response.body.data.dueReminders.map(
+      schedule.body.data.dueReminders.map(
         (reminder: { id: string }) => reminder.id
       )
     ).toEqual(['prjrem_mine'])
+  })
+
+  it('answers without asking Work, so a slow or silent Work cannot delay it', async () => {
+    seedMyWork()
+    const silent = () => new Promise<never>(() => {})
+    workEvents.list.mockImplementation(silent)
+    workReminders.list.mockImplementation(silent)
+
+    const response = await requestJson(
+      'GET',
+      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+    )
+
+    expect(response.status).toBe(200)
+    expect(response.body.data.assigned.items).toHaveLength(1)
+    expect(response.body.data).not.toHaveProperty('dueReminders')
+    expect(workEvents.list).not.toHaveBeenCalled()
+    expect(workReminders.list).not.toHaveBeenCalled()
+  })
+
+  it('asks Work only for reminders up to the end of tomorrow, with their rules', async () => {
+    seedMyWork()
+    await requestJson(
+      'GET',
+      '/v1/organizations/org_cal_1/my-work/schedule?userId=usr_1'
+    )
+
+    expect(workReminders.list).toHaveBeenCalledTimes(1)
+    expect(workReminders.list).toHaveBeenCalledWith(
+      'org_cal_1',
+      expect.objectContaining({
+        userId: 'usr_1',
+        status: 'SCHEDULED',
+        includeRecurrence: true,
+        remindThrough:
+          (Math.floor(Date.now() / 1000 / DAY) + 2) * DAY,
+      })
+    )
   })
 
   it('reads the Issue sections once, for the user and their access', async () => {
@@ -2377,9 +2419,7 @@ describe('my work', () => {
     ])
     expect(response.body.data.sectionStates.assigned).toBe('unavailable')
     expect(response.body.data.assigned.items).toEqual([])
-    expect(
-      response.body.data.upcomingEvents.map((event: { id: string }) => event.id)
-    ).toEqual(['prjev_future'])
+    expect(response.body.data.sectionStates.assignedGoals).toBe('empty')
   })
 
   it('reports the issues module as off without querying Issues', async () => {
@@ -2392,7 +2432,6 @@ describe('my work', () => {
 
     expect(response.body.data.modules).toEqual({
       issues: false,
-      calendar: true,
       goals: true,
     })
     expect(myWorkRepo.readMyWorkIssues).not.toHaveBeenCalled()
@@ -2403,7 +2442,7 @@ describe('my work', () => {
     seedMyWork()
     const response = await requestJson(
       'GET',
-      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+      '/v1/organizations/org_cal_1/my-work/schedule?userId=usr_1'
     )
     const reminderIds = response.body.data.dueReminders.map(
       (reminder: { id: string }) => reminder.id
@@ -2445,6 +2484,8 @@ describe('my work', () => {
   }
 
   const myWorkUrl = '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+  const scheduleUrl =
+    '/v1/organizations/org_cal_1/my-work/schedule?userId=usr_1'
 
   it('refuses a subject other than the caller and accepts the caller', async () => {
     seedMyWork()
@@ -2590,9 +2631,10 @@ describe('my work', () => {
   it('builds the agenda from today and tomorrow, and states every section', async () => {
     seedMyWork()
     const response = await requestJson('GET', myWorkUrl)
+    const schedule = await requestJson('GET', scheduleUrl)
 
     // The seeded events and reminders sit years from now, so the agenda is empty.
-    expect(response.body.data.agenda).toEqual({
+    expect(schedule.body.data.agenda).toEqual({
       items: [],
       totalCount: 0,
       hasMore: false,
@@ -2603,14 +2645,16 @@ describe('my work', () => {
       assignedGoals: 'empty',
       created: 'empty',
       agentWork: 'empty',
-      upcomingEvents: 'ok',
-      dueReminders: 'ok',
       needsYou: 'empty',
       inProgress: 'empty',
       delegated: 'empty',
       due: 'empty',
-      agenda: 'empty',
       completedToday: 'empty',
+    })
+    expect(schedule.body.data.sectionStates).toEqual({
+      upcomingEvents: 'ok',
+      dueReminders: 'ok',
+      agenda: 'empty',
     })
   })
 
@@ -2626,13 +2670,12 @@ describe('my work', () => {
   it('marks calendar sections not_configured when calendar is off', async () => {
     seedMyWork()
     disableModules('calendar')
-    const response = await requestJson('GET', myWorkUrl)
+    const response = await requestJson('GET', scheduleUrl)
 
     expect(response.body.data.sectionStates).toMatchObject({
       agenda: 'not_configured',
       upcomingEvents: 'not_configured',
       dueReminders: 'not_configured',
-      assigned: 'ok',
     })
   })
 
@@ -2657,7 +2700,7 @@ describe('my work', () => {
       data: null,
       error: { code: 'work/unavailable' },
     })
-    const response = await requestJson('GET', myWorkUrl)
+    const response = await requestJson('GET', scheduleUrl)
 
     expect(response.body.data.sectionStates).toMatchObject({
       upcomingEvents: 'unavailable',
@@ -2673,7 +2716,7 @@ describe('my work', () => {
     expect(response.status).toBe(400)
   })
 
-  it('preserves assignments and reminders when events fail', async () => {
+  it('preserves reminders when events fail', async () => {
     seedMyWork()
     workEvents.list.mockResolvedValue({
       data: null,
@@ -2681,13 +2724,10 @@ describe('my work', () => {
     })
     const response = await requestJson(
       'GET',
-      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+      '/v1/organizations/org_cal_1/my-work/schedule?userId=usr_1'
     )
 
     expect(response.status).toBe(200)
-    expect(
-      response.body.data.assigned.items.map((issue: { id: string }) => issue.id)
-    ).toEqual(['iss_cal_a'])
     expect(
       response.body.data.dueReminders.map(
         (reminder: { id: string }) => reminder.id
@@ -2707,6 +2747,7 @@ describe('my work', () => {
   it('loads assignments without contacting Work when calendar is disabled', async () => {
     seedMyWork()
     disableModules('calendar')
+    disableModules('calendar')
     const response = await requestJson(
       'GET',
       '/v1/organizations/org_cal_1/my-work?userId=usr_1'
@@ -2716,17 +2757,21 @@ describe('my work', () => {
     expect(myWorkRepo.readMyWorkIssues).toHaveBeenCalledTimes(1)
     expect(response.body.data.modules).toEqual({
       issues: true,
-      calendar: false,
       goals: true,
     })
     expect(response.body.data.assigned.items).toHaveLength(1)
-    expect(response.body.data.upcomingEvents).toEqual([])
-    expect(response.body.data.dueReminders).toEqual([])
+    const schedule = await requestJson(
+      'GET',
+      '/v1/organizations/org_cal_1/my-work/schedule?userId=usr_1'
+    )
+    expect(schedule.body.data.modules).toEqual({ calendar: false })
+    expect(schedule.body.data.upcomingEvents).toEqual([])
+    expect(schedule.body.data.dueReminders).toEqual([])
     expect(workEvents.list).not.toHaveBeenCalled()
     expect(workReminders.list).not.toHaveBeenCalled()
   })
 
-  it('preserves assignments and events when reminders fail', async () => {
+  it('says reminders could not be read, and keeps the events', async () => {
     seedMyWork()
     workReminders.list.mockResolvedValue({
       data: null,
@@ -2734,11 +2779,10 @@ describe('my work', () => {
     })
     const response = await requestJson(
       'GET',
-      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+      '/v1/organizations/org_cal_1/my-work/schedule?userId=usr_1'
     )
 
     expect(response.status).toBe(200)
-    expect(response.body.data.assigned.items).toHaveLength(1)
     expect(
       response.body.data.upcomingEvents.map((event: { id: string }) => event.id)
     ).toEqual(['prjev_future'])
@@ -2769,7 +2813,7 @@ describe('my work', () => {
     )
     const response = await requestJson(
       'GET',
-      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+      '/v1/organizations/org_cal_1/my-work/schedule?userId=usr_1'
     )
 
     expect(
@@ -2804,7 +2848,7 @@ describe('my work', () => {
     )
     const response = await requestJson(
       'GET',
-      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+      '/v1/organizations/org_cal_1/my-work/schedule?userId=usr_1'
     )
 
     expect(response.body.data.upcomingEvents).toEqual([])
@@ -2829,7 +2873,7 @@ describe('my work', () => {
     })
     const response = await requestJson(
       'GET',
-      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+      '/v1/organizations/org_cal_1/my-work/schedule?userId=usr_1'
     )
 
     expect(response.body.data.upcomingEvents).toHaveLength(1)
@@ -2888,12 +2932,14 @@ describe('my work', () => {
           id: 'prjrem_repeats',
           remindAt: now - 3600,
           recurrenceRuleId: 'rule_due',
+          recurrenceRule: workRuleRow(),
         }),
         ...[1, 2].map((index) =>
           reminderRow({
             id: `prjrem_next_month_${index}`,
             remindAt: now + 30 * DAY,
             recurrenceRuleId: `rule_later_${index}`,
+            recurrenceRule: workRuleRow(),
           })
         ),
       ])
@@ -2901,7 +2947,7 @@ describe('my work', () => {
 
     const response = await requestJson(
       'GET',
-      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+      '/v1/organizations/org_cal_1/my-work/schedule?userId=usr_1'
     )
 
     expect(response.body.data.sectionErrors).toEqual({})
@@ -2922,8 +2968,8 @@ describe('my work', () => {
       ]),
       ['prjrem_repeats', now - 3600],
     ])
-    // One list for the project and one for the reminders, then a rule for each
-    // repeating event and reminder that is shown.
+    // One list for the project and one for the reminders, which carries their
+    // rules, then a rule for each repeating event that is shown.
     expect({
       eventLists: workEvents.list.mock.calls.length,
       eventReads: workEvents.retrieve.mock.calls.length,
@@ -2935,7 +2981,7 @@ describe('my work', () => {
       eventReads: 0,
       eventRules: 3,
       reminderLists: 1,
-      reminderRules: 1,
+      reminderRules: 0,
     })
   })
 })
