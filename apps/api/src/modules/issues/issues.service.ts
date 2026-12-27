@@ -1452,6 +1452,26 @@ export async function update(
               },
             })
           : null
+      // Claim lock before Issue row, the order a worker launch takes them.
+      if (requestedStatus !== undefined && context?.sessionId) {
+        const target = await tx.transactionClient.issue.findFirst({
+          where: {
+            tenantId: tenant.id,
+            ...(issueRef.startsWith('iss_')
+              ? { id: issueRef }
+              : { identifier: issueRef.toUpperCase() }),
+          },
+          select: { id: true },
+        })
+        if (target) {
+          const claims = await import('../issue-claims/index.js')
+          await claims.lockIssueClaim(
+            tx.transactionClient,
+            tenant.id,
+            target.id
+          )
+        }
+      }
       const existing = await tx.retrieveIssueForUpdate(tenant.id, issueRef)
       if (!existing || existing.deletedAt !== null)
         throw new UpdateAbort({
