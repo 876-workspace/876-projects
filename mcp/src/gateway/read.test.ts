@@ -1000,6 +1000,67 @@ describe('unknown names in fields', () => {
   })
 })
 
+describe('fields of an Issue', () => {
+  const issues = {
+    issues: [
+      {
+        id: 'iss_1',
+        identifier: 'PROJ-1',
+        title: 'First',
+        type: { key: 'bug' },
+        state: { key: 'todo' },
+        goal: { key: 'usage' },
+      },
+      {
+        id: 'iss_2',
+        identifier: 'PROJ-2',
+        title: 'Second',
+        type: { key: 'feature' },
+        state: { key: 'done' },
+        goal: { key: 'growth' },
+      },
+    ],
+  }
+
+  it('reads key as the identifier of each Issue', async () => {
+    // Regression: PROJ-1488, key selected nested keys instead of the Issue identifier.
+    const result = await readAs(issues, {
+      resource: 'issue',
+      action: 'list',
+      fields: ['key'],
+    })
+    expect(result.structuredContent).toEqual({
+      issues: [{ identifier: 'PROJ-1' }, { identifier: 'PROJ-2' }],
+    })
+  })
+
+  it('keeps a dotted state key unchanged', async () => {
+    const result = await readAs(issues, {
+      resource: 'issue',
+      action: 'list',
+      fields: ['state.key'],
+    })
+    expect(result.structuredContent).toEqual({
+      issues: [{ state: { key: 'todo' } }, { state: { key: 'done' } }],
+    })
+  })
+
+  it('keeps key as the key of a Goal', async () => {
+    const result = await readAs(
+      {
+        goals: [
+          { id: 'goal_1', key: 'usage', name: 'Usage' },
+          { id: 'goal_2', key: 'growth', name: 'Growth' },
+        ],
+      },
+      { resource: 'goal', action: 'list', fields: ['key'] }
+    )
+    expect(result.structuredContent).toEqual({
+      goals: [{ key: 'usage' }, { key: 'growth' }],
+    })
+  })
+})
+
 describe('list rows', () => {
   const full = {
     ...record(1),

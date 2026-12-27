@@ -79,22 +79,55 @@ describe('projects_describe', () => {
     })
   })
 
-  it('shows the title rule, the headings of each type and an example before an Issue or Brief write', async () => {
+  it('shows the title rule, valid Issue headings and an example before a write', async () => {
     const g = await connectedGateway()
     close = g.close
-    const issue = await describeCall(g, { resource: 'issue', action: 'create' })
-    const text = textOf(issue)
-    expect(text).toContain('Title: A plain outcome in sentence case')
-    expect(text).toContain(
-      '- bug: sections Summary, Steps to reproduce, Expected behaviour, Actual behaviour, Impact, Environment. Example:'
-    )
-    expect(issue.structuredContent).toMatchObject({
-      writing: { headings: { 'issue:bug': { needs: [] } } },
-    })
+    const note = 'Other kinds of work use the type task with a workKind.'
+    for (const action of ['create', 'update']) {
+      const issue = await describeCall(g, { resource: 'issue', action })
+      const text = textOf(issue)
+      expect(text).toContain('Title: A plain outcome in sentence case')
+      expect(text).toContain(
+        '- bug: sections Summary, Steps to reproduce, Expected behaviour, Actual behaviour, Impact, Environment. Example:'
+      )
+      expect(text).toContain(note)
+      expect(text).not.toContain('- enhancement:')
+      const writing = (
+        issue.structuredContent as {
+          writing: {
+            headings: Record<string, unknown>
+            note?: string
+          }
+        }
+      ).writing
+      expect(Object.keys(writing.headings).sort()).toEqual([
+        'issue',
+        'issue:bug',
+        'issue:feature',
+      ])
+      expect(writing.note).toBe(note)
+      expect(writing.headings['issue:bug']).toMatchObject({ needs: [] })
+    }
     const brief = textOf(
       await describeCall(g, { resource: 'brief', action: 'create' })
     )
     expect(brief).toContain('- any type: needs Target design, Tests to write;')
+    const goal = await describeCall(g, { resource: 'goal', action: 'create' })
+    const goalText = textOf(goal)
+    expect(goalText).toContain(
+      '- any type: sections Summary, Success measures, Out of scope. Example:'
+    )
+    expect(goalText).not.toContain(note)
+    const goalWriting = (
+      goal.structuredContent as {
+        writing: {
+          headings: Record<string, unknown>
+          note?: string
+        }
+      }
+    ).writing
+    expect(Object.keys(goalWriting.headings)).toEqual(['goal'])
+    expect(goalWriting).not.toHaveProperty('note')
     const read = textOf(
       await describeCall(g, { resource: 'issue', action: 'get' })
     )
