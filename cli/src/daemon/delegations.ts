@@ -1113,7 +1113,7 @@ export async function startDelegation(
         options.workerMemoryMaxMb ??
         (await machineConfig(options.homeDir)).workerMemoryMaxMb
       const workerCommand = await workerPromptInput(
-        forwardInjectedEnv(command, injection),
+        forwardInjectedEnv(command, injection, childEnv.env),
         route.harness,
         options.homeDir
       )
@@ -1268,7 +1268,7 @@ export async function startDelegation(
   let workerCommand: string[] | undefined
   try {
     workerCommand = await workerPromptInput(
-      forwardInjectedEnv(command, injection),
+      forwardInjectedEnv(command, injection, childEnv.env),
       route.harness,
       options.homeDir
     )

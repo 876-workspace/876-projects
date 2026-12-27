@@ -38,7 +38,10 @@ import {
   launchHarnessId,
 } from '@876/projects/ai-catalog/seed'
 import { findBinary } from '../harnesses/shared.js'
-import { forwardCodexMcpEnv } from '../harnesses/command.js'
+import {
+  codexMcpServerMissing,
+  forwardCodexMcpEnv,
+} from '../harnesses/command.js'
 import {
   CHILD_SCOPED_VARS,
   MANAGED_TELEMETRY_VARS,
@@ -300,6 +303,7 @@ export type InteractiveCommandInput = {
   prompt?: string
   sessionId?: string
   forwardEnvNames?: readonly string[]
+  codexServerMissing?: boolean
 }
 
 function isKnownHarness(harness: string | undefined): harness is HarnessId {
@@ -398,7 +402,11 @@ export function buildInteractiveHarnessCommand(
     ...options,
   ]
   const forwarded = input.forwardEnvNames?.length
-    ? forwardCodexMcpEnv(baseCommand, input.forwardEnvNames)
+    ? forwardCodexMcpEnv(
+        baseCommand,
+        input.forwardEnvNames,
+        input.codexServerMissing ?? false
+      )
     : baseCommand
   const trimmedPrompt = input.prompt?.trim()
   if (!trimmedPrompt) return forwarded
@@ -888,6 +896,7 @@ async function runAttached(
     prompt: initialPrompt,
     sessionId: sessionUuid,
     forwardEnvNames: Object.keys(injection),
+    codexServerMissing: codexMcpServerMissing(childEnv.env),
   })
   const setEnv: Record<string, string> = {
     ...(childEnv.env.PATH ? { PATH: childEnv.env.PATH } : {}),
@@ -1304,6 +1313,7 @@ export async function commandRun(
                 extraArgs: route.args,
                 prompt,
                 forwardEnvNames: Object.keys(injection),
+                codexServerMissing: codexMcpServerMissing(env),
               })
               // Resolve the first executable without changing the Codex forwarding flags.
               interactive[0] = command[0]!

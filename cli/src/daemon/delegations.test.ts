@@ -11,6 +11,7 @@ import {
 } from '@876/projects'
 import { createDaemonClient, daemonPaths } from '@876/projects/agent-daemon'
 
+import { CANONICAL_PROJECTS_MCP } from '../canonical.js'
 import type { DaemonApi } from './api.js'
 import {
   clearLiveCaptureCache,
@@ -791,11 +792,15 @@ if (process.env.TEST_QUOTA === '1') {
     const launched = JSON.parse(
       await readFile(join(work, 'launch.json'), 'utf8')
     ) as { args: string[]; env: Record<string, string> }
-    expect(launched.args.slice(0, 2)).toEqual([
+    expect(launched.args.slice(0, 6)).toEqual([
+      '-c',
+      `mcp_servers.876-projects.command=${JSON.stringify(CANONICAL_PROJECTS_MCP.command)}`,
+      '-c',
+      `mcp_servers.876-projects.args=${JSON.stringify(CANONICAL_PROJECTS_MCP.args)}`,
       '-c',
       expect.stringMatching(/^mcp_servers\.876-projects\.env_vars=\[/),
     ])
-    const forwarded = JSON.parse(launched.args[1]!.split('=')[1]!) as string[]
+    const forwarded = JSON.parse(launched.args[5]!.split('=')[1]!) as string[]
     expect(forwarded).toEqual(
       expect.arrayContaining([
         'PROJECTS_DELEGATION_TOKEN',
@@ -807,7 +812,7 @@ if (process.env.TEST_QUOTA === '1') {
     )
     for (const name of forwarded) expect(launched.env[name]).toBeDefined()
     expect(launched.env.PROJECTS_DELEGATION_TOKEN).toBe('secret-token')
-    expect(launched.args[2]).toBe('exec')
+    expect(launched.args[6]).toBe('exec')
     expect(launched.args).toContain('--json')
   }, 20_000)
 
