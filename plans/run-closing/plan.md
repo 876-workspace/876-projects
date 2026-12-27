@@ -21,6 +21,7 @@ Two faults at the end of a delivery. A Run stays open for weeks after its Issue 
 | Phase | Name | Issue | Needs | Brief |
 | --- | --- | --- | --- | --- |
 | 1 | Runs and Issues closed by the state of their work | PROJ-1485 | none | briefs/01-runs-and-issues-closed-by-the-state-of-their-work.md |
+| 1a | Last work on an Issue in any Run | PROJ-1456 | 1 | briefs/01a-last-work-on-an-issue-in-any-run.md |
 
 ## Verification
 
