@@ -95,6 +95,7 @@ import {
 } from './processes.js'
 import { guardedPath } from './guard-bin.js'
 import {
+  isHarnessServiceHost,
   findWorkerAgyHubs,
   harnessOf,
   isAgyHubProcess,
@@ -3165,9 +3166,45 @@ export class Engine {
       )
       return true
     }
+    if (await this.isSharedService(entry)) {
+      await this.endOnSharedService(entry, executionId, reason)
+      return true
+    }
     this.intents.set(entry.id, { cause: 'cancelled', detail: reason ?? null })
     await this.beginStop(entry)
     return true
+  }
+
+  /** Whether an observed session runs in a service that also hosts others. */
+  private async isSharedService(entry: Entry) {
+    if (entry.managed || !entry.pid) return false
+    const process = (await this.readProcessTable()).get(entry.pid)
+    return process !== undefined && isHarnessServiceHost(process)
+  }
+
+  /**
+   * Ends a session but not the service it ran in. The entry stays, so the next
+   * scan gives the process to the session that uses the service now.
+   */
+  private async endOnSharedService(
+    entry: Entry,
+    executionId: string,
+    reason?: string
+  ) {
+    const { outbox } = this.options
+    const detail = reason ?? 'Ended by request. Its service keeps running.'
+    await outbox.enqueue(`end:${executionId}`, executionId, {
+      kind: 'end-session',
+      body: {
+        outcome: 'cancelled',
+        summary: detail,
+        endReason: 'canceled',
+        endDetail: detail,
+        changedPaths: [],
+      },
+    })
+    await outbox.flush()
+    this.options.log(`ended ${executionId} on shared service ${entry.id}`)
   }
 
   // --- watching -----------------------------------------------------------

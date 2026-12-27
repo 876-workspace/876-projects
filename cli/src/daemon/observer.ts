@@ -116,7 +116,7 @@ export function isMcpServerProcess(
 }
 
 /** True when a harness process is a long-lived service host that spawns separate agent sessions. */
-function isHarnessServiceHost(
+export function isHarnessServiceHost(
   proc: Pick<RawProcess, 'name' | 'args'>
 ): boolean {
   const harness = harnessOf(proc.name, proc.args)
