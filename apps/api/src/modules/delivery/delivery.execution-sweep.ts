@@ -172,6 +172,49 @@ const openRun = {
   run: { status: { notIn: [...TERMINAL_RUN_STATUSES] } },
 } satisfies Prisma.ExecutionWhereInput
 
+// Recheck activity under the execution locks before retiring silent sessions.
+export async function endSilentRunSessions(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  runId: string,
+  timestamp: bigint,
+  cutoff: bigint
+) {
+  const candidates = await batch(tx, tenantId, {
+    tenantId,
+    runId,
+    ...open,
+    ...openRun,
+    AND: [
+      exceptHandoffSessions,
+      silentSince(cutoff),
+      { runtimeBinding: { isNot: liveRuntimeBinding(cutoff) } },
+      {
+        OR: [
+          { lastSessionUpdateAt: null },
+          { lastSessionUpdateAt: { lte: cutoff } },
+        ],
+      },
+      {
+        OR: [
+          { sessionActivityAt: null },
+          { sessionActivityAt: { lte: cutoff } },
+        ],
+      },
+    ],
+  })
+  if (!candidates) return []
+  const observed = await liveObservedExecutionIds(tx, tenantId, cutoff)
+  return endAll(
+    tx,
+    tenantId,
+    { ...candidates, NOT: { id: { in: [...observed] } } },
+    timestamp,
+    'No session activity for 24 hours on a Run with closed Issues.',
+    formatEndReason('lost', 'No session activity for 24 hours.')
+  )
+}
+
 /** No server activity since `cutoff`. */
 const silentSince = (cutoff: bigint) =>
   ({

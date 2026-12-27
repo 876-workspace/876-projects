@@ -1,10 +1,64 @@
 import type { RunStatus } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
 import { OPEN_COMPLETION_BRIEF_STATUSES } from './delivery.completion.js'
+import { endSilentRunSessions } from './delivery.execution-sweep.js'
+import { withRunTransaction } from './delivery.repository.js'
 import { TERMINAL_RUN_STATUSES } from './delivery.lifecycle.js'
 
 const openRun = { status: { notIn: [...TERMINAL_RUN_STATUSES] } }
 const RUNNING = ['queued', 'running']
+const closedIssue = {
+  OR: [{ completedAt: { not: null } }, { canceledAt: { not: null } }],
+}
+const candidate = { ...openRun, issue: closedIssue }
+
+export function listTenantsWithFinishedIssues(after?: string) {
+  return prisma.tenant.findMany({
+    where: {
+      runs: { some: candidate },
+      ...(after ? { id: { gt: after } } : {}),
+    },
+    select: { id: true, organizationId: true },
+    orderBy: { id: 'asc' },
+    take: 100,
+  })
+}
+
+/** Rotate even blocked Runs to the back so they cannot starve the next page. */
+export async function takeOldestRuns(tenantId: string, timestamp: bigint) {
+  return prisma.$transaction(async (tx) => {
+    const rows = await tx.run.findMany({
+      where: { tenantId, ...candidate },
+      select: { id: true },
+      orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
+      take: 25,
+    })
+    const ids = rows.map((row) => row.id)
+    if (ids.length)
+      await tx.run.updateMany({
+        where: {
+          tenantId,
+          ...candidate,
+          id: { in: ids },
+          updatedAt: { lt: timestamp },
+        },
+        data: { updatedAt: timestamp },
+      })
+    return ids
+  })
+}
+
+export function retireSilentSessions(
+  tenantId: string,
+  runId: string,
+  timestamp: bigint,
+  cutoff: bigint
+) {
+  return withRunTransaction(tenantId, runId, (tx) =>
+    endSilentRunSessions(tx, tenantId, runId, timestamp, cutoff)
+  )
+}
+
 const PHASE_STEP_KEY = /^phase-(\d+)$/
 
 /**
@@ -16,6 +70,7 @@ export async function readRunClosureFacts(tenantId: string, runId: string) {
     where: { tenantId, id: runId },
     select: {
       status: true,
+      createdAt: true,
       projectId: true,
       planId: true,
       issue: {
@@ -35,6 +90,12 @@ export async function readRunClosureFacts(tenantId: string, runId: string) {
           briefId: true,
           stepId: true,
           assignedIssueId: true,
+          createdAt: true,
+          startedAt: true,
+          lastServerActivityAt: true,
+          lastSessionUpdateAt: true,
+          sessionActivityAt: true,
+          runtimeBinding: { select: { heartbeatAt: true } },
         },
       },
     },
@@ -123,6 +184,19 @@ export async function readRunClosureFacts(tenantId: string, runId: string) {
     openBriefIds,
     mergedPrUrl: mergedPr?.url,
     executionCount: run.executions.length,
+    lastActivityAt: run.executions.reduce(
+      (latest, execution) =>
+        Math.max(
+          latest,
+          Number(execution.createdAt),
+          Number(execution.startedAt),
+          Number(execution.lastServerActivityAt),
+          Number(execution.lastSessionUpdateAt),
+          Number(execution.sessionActivityAt),
+          Number(execution.runtimeBinding?.heartbeatAt ?? 0)
+        ),
+      Number(run.createdAt)
+    ),
   }
 }
 
@@ -184,9 +258,7 @@ export function listIdleRunsOfSessions(
         some: { id: { in: executionIds } },
         none: { status: { in: RUNNING } },
       },
-      issue: {
-        OR: [{ completedAt: { not: null } }, { canceledAt: { not: null } }],
-      },
+      issue: closedIssue,
     },
     select: { id: true, tenant: { select: { organizationId: true } } },
   })

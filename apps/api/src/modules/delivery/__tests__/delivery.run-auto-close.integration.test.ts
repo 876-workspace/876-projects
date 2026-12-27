@@ -14,9 +14,11 @@ import { getWorkStructurePreset } from '../../work-structure/presets.js'
 import * as issues from '../../issues/index.js'
 import {
   closeFinishedRuns,
+  sweepFinishedRuns,
   closeRunsForIssuesSafely,
   closeRunsOfEndedSessionsSafely,
 } from '../delivery.run-auto-close.js'
+import { closeDeliveredIssues } from '../delivery.run-closeout.js'
 import { admitRunCompletion } from '../delivery.run-closer.js'
 import { completeRun } from '../delivery.service.js'
 
@@ -206,6 +208,118 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
       return new Map(result.data!.runs.map((row) => [row.runId, row]))
     }
+
+    it.each([
+      { here: 'canceled', later: 'completed', closes: true },
+      { here: 'completed', later: 'canceled', closes: false },
+    ])(
+      'finalizes on the last work of any Run: $here here, $later later',
+      async ({ here, later, closes }) => {
+        const own = await issue('in-progress')
+        const finalized = await run(own)
+        const other = await run(own)
+        for (const [runId, status, finishedAt] of [
+          [finalized, here, at - 60n],
+          [other, later, at],
+        ] as const)
+          await prisma.execution.create({
+            data: {
+              id: `agex_worker_${runId}`,
+              tenantId,
+              runId,
+              role: 'implementer',
+              status,
+              parentExecutionId: `agex_${runId}`,
+              assignedIssueId: own,
+              finishedAt,
+              createdAt: at,
+              updatedAt: at,
+            },
+          })
+
+        const [step] = await closeDeliveredIssues({
+          organizationId,
+          tenantId,
+          runId: finalized,
+          prBody: 'Issues: RUN-1',
+          mergeSource: 'client-gh',
+          dryRun: false,
+        })
+
+        const { completedAt } = await prisma.issue.findFirstOrThrow({
+          where: { id: own },
+          select: { completedAt: true },
+        })
+        expect(completedAt !== null).toBe(closes)
+        expect(step?.detail).toContain(
+          closes
+            ? 'Moved to Done: RUN-1'
+            : 'RUN-1 stays open: its last work was cancelled.'
+        )
+      }
+    )
+
+    it('retries 25 Runs at a time even when the oldest stay blocked', async () => {
+      const own = await issue('done')
+      const blocked = []
+      for (let i = 0; i < 25; i++) blocked.push(await run(own, 'running'))
+      const later = []
+      for (let i = 0; i < 5; i++) later.push(await run(own))
+      await prisma.run.updateMany({
+        where: { tenantId, id: { in: blocked } },
+        data: { updatedAt: at - 1n },
+      })
+      await sweepFinishedRuns()
+      for (const id of later) expect((await stored(id)).result).toBeNull()
+      await sweepFinishedRuns()
+      for (const id of later)
+        expect((await stored(id)).result).toBe('completed')
+    })
+
+    it('records unfinished Briefs only after a day of silence and respects named Issues', async () => {
+      const own = await issue('done')
+      const old = await run(own, 'running')
+      const recent = await run(own, 'running')
+      const waiting = await run(own, 'running')
+      await stepNaming(waiting, await issue('in-progress'))
+      for (const id of [old, recent, waiting]) {
+        const last = at - (id === recent ? 23n : 25n) * 3600n
+        await prisma.run.update({ where: { id }, data: { createdAt: last } })
+        await prisma.execution.update({
+          where: { id: `agex_${id}` },
+          data: { createdAt: last, lastServerActivityAt: last },
+        })
+        await prisma.brief.create({
+          data: {
+            id: `brief_${id}`,
+            tenantId,
+            runId: id,
+            key: 'next',
+            title: 'Next',
+            bodyMarkdown: 'Next',
+            status: 'ready',
+            scopePaths: [],
+            forbiddenPaths: [],
+            createdAt: last,
+            updatedAt: last,
+          },
+        })
+      }
+      await sweepFinishedRuns()
+      const closed = await prisma.run.findUniqueOrThrow({ where: { id: old } })
+      expect(closed.result).toBe('completed')
+      expect(closed.completionSummary).toContain(`brief_${old}`)
+      for (const id of [recent, waiting]) {
+        expect((await stored(id)).result).toBeNull()
+        expect(
+          (
+            await prisma.execution.findUniqueOrThrow({
+              where: { id: `agex_${id}` },
+            })
+          ).status
+        ).toBe('running')
+      }
+    })
 
     it('closes each finished Run by D01 and says what holds the others', async () => {
       const done = await issue('done')

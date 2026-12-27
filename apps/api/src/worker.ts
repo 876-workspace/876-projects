@@ -67,6 +67,13 @@ async function closeExpiredHandoffs(env: Env) {
   await expiry.closeExpiredHandoffs()
 }
 
+async function closeFinishedRuns(env: Env) {
+  routeThroughHyperdrive(env)
+  const { sweepFinishedRuns } =
+    await import('./modules/delivery/delivery.run-auto-close.js')
+  await sweepFinishedRuns()
+}
+
 /** The one-minute end of orphaned and stale agent sessions. */
 async function reconcileAgentSessions(env: Env) {
   routeThroughHyperdrive(env)
@@ -96,6 +103,7 @@ const worker = {
       case HOURLY_CRON:
         context.waitUntil(syncAiCatalog(env))
         context.waitUntil(closeExpiredHandoffs(env))
+        context.waitUntil(closeFinishedRuns(env))
         return
       case MINUTE_CRON:
         context.waitUntil(reconcileAgentSessions(env))

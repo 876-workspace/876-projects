@@ -1,4 +1,7 @@
-import type { CleanupReceiptStep } from '@876/projects'
+import {
+  FAILED_EXECUTION_STATUSES,
+  type CleanupReceiptStep,
+} from '@876/projects'
 import { advanceForDeliverySafely, resolveIssue } from '../issues/index.js'
 import { closeRunsForIssuesSafely } from './delivery.run-auto-close.js'
 import * as repository from './delivery.run-closeout.repository.js'
@@ -65,18 +68,47 @@ export type CloseDeliveredIssuesParams = {
 async function resolveDeliveredIssues(params: CloseDeliveredIssuesParams) {
   const targets = new Map<string, CloseTarget>()
   const unresolved: string[] = []
+  const reasons: string[] = []
   for (const key of classifyIssueKeys(params.prBody)) {
     const issue = await resolveIssue(params.tenantId, key)
     if (!issue || issue.deletedAt !== null) {
       unresolved.push(key)
       continue
     }
+    if (issue.completedAt != null || issue.canceledAt != null) {
+      if (params.dryRun)
+        reasons.push(
+          `${key} already closed (${issue.canceledAt != null ? 'cancelled' : 'Done'}).`
+        )
+    } else {
+      const worker = await repository.lastWorkerResult(
+        params.tenantId,
+        issue.id
+      )
+      if (worker?.status === 'queued' || worker?.status === 'running') {
+        reasons.push(`${key} stays open: work on it is still running.`)
+        continue
+      }
+      if (worker && worker.status !== 'completed') {
+        const outcome = FAILED_EXECUTION_STATUSES.some(
+          (status) => status === worker.status
+        )
+          ? 'failed'
+          : 'was cancelled'
+        reasons.push(`${key} stays open: its last work ${outcome}.`)
+        continue
+      }
+      if (params.dryRun)
+        reasons.push(
+          `${key} would close: ${worker ? 'its last work completed' : 'the merged pull request lists it and it has no worker execution'}.`
+        )
+    }
     targets.set(issue.id, {
       label: issue.identifier,
       goalId: issue.goalId ?? null,
     })
   }
-  return { targets, unresolved }
+  return { targets, unresolved, reasons }
 }
 
 function listed(labels: readonly string[]): string {
@@ -91,7 +123,7 @@ function listed(labels: readonly string[]): string {
 export async function closeDeliveredIssues(
   params: CloseDeliveredIssuesParams
 ): Promise<CleanupReceiptStep[]> {
-  const { targets, unresolved } = await resolveDeliveredIssues(params)
+  const { targets, unresolved, reasons } = await resolveDeliveredIssues(params)
   const entries = [...targets]
   const merged = `Merge confirmed by ${params.mergeSource}.`
 
@@ -100,7 +132,7 @@ export async function closeDeliveredIssues(
       {
         name: 'issues',
         status: 'skipped',
-        detail: `${merged} Dry run: would close ${listed(entries.map(([, t]) => t.label))}; unresolved: ${listed(unresolved)}.`,
+        detail: `${merged} Dry run: ${[...reasons, ...unresolved.map((key) => `${key} not found.`)].join(' ') || 'No Issues listed.'}`,
       },
       {
         name: 'goals',
@@ -171,7 +203,8 @@ export async function closeDeliveredIssues(
     {
       name: 'issues',
       status: failed.length > 0 ? 'failed' : 'done',
-      detail: `${merged} Moved to Done: ${listed(moved)}; already closed: ${listed(alreadyClosed)}; unresolved: ${listed(unresolved)}${failed.length > 0 ? `; could not close: ${failed.join(', ')} (close by hand)` : ''}.`,
+      detail:
+        `${merged} Moved to Done: ${listed(moved)}; already closed: ${listed(alreadyClosed)}; unresolved: ${listed(unresolved)}${failed.length > 0 ? `; could not close: ${failed.join(', ')} (close by hand)` : ''}. ${reasons.join(' ')}`.trim(),
     },
     {
       name: 'goals',
