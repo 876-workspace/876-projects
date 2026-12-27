@@ -30,7 +30,7 @@ import {
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
-import { unfinishedChildren } from '@876/projects/contracts'
+import { unfinishedChildren, type ClientError } from '@876/projects/contracts'
 import {
   describeExecution,
   formatLiveAgents,
@@ -42,7 +42,12 @@ import {
 } from '@876/projects'
 import { AGENT_END_REASONS } from '@876/projects/agent-end-reason'
 import type { Config } from './config.js'
-import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
+import {
+  toolError,
+  toolSuccess,
+  withToolErrorBoundary,
+  type ToolResult,
+} from './format.js'
 import { fleetSummary } from './fleet.js'
 import { lenientSchema } from './lenient.js'
 import { requireWriteCapability } from './authorization.js'
@@ -756,6 +761,61 @@ export function sessionListLine(
   ].filter(Boolean)
   const parent = session.parentId ? ` parent ${session.parentId}` : ''
   return `${'  '.repeat(depth)}${role} ${session.id} ${session.stage} ${session.state} ${session.title} [${runs.join(', ')}]${parent}`
+}
+
+const unfinishedChildrenDetailsSchema = z.object({
+  children: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        issueId: z.string(),
+        outcome: z.string().nullable(),
+        report: z.object({ title: z.string() }).nullable(),
+      })
+    )
+    .min(1),
+})
+
+const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim()
+
+/**
+ * The refusal to end an orchestrator, naming each unfinished worker, how it
+ * ended and the call to send again. Another error or another details shape
+ * answers as before.
+ */
+function unfinishedChildrenRefusal(error: ClientError): ToolResult | null {
+  if (error.code !== 'agent-sessions/unfinished-children') return null
+  const parsed = unfinishedChildrenDetailsSchema.safeParse(error.details)
+  if (!parsed.success) return null
+  const children = parsed.data.children
+  const suggestedAcknowledgements = children.map((child) => ({
+    childId: child.id,
+    reason: 'reviewed',
+  }))
+  const lines = children.slice(0, 20).map((child) => {
+    const outcome = oneLine(child.outcome ?? '') || 'still open'
+    const report = oneLine(child.report?.title ?? '') || 'no report'
+    return `${child.id} ${outcome} ${report}`
+  })
+  if (children.length > lines.length)
+    lines.push(`and ${children.length - lines.length} more`)
+  const refusal = toolError({
+    ...error,
+    message: [
+      error.message,
+      ...lines,
+      'Send the end again with acknowledgements',
+      JSON.stringify({ acknowledgements: suggestedAcknowledgements }),
+    ].join('\n'),
+  })
+  const structured = refusal.structuredContent
+  return {
+    ...refusal,
+    structuredContent: {
+      ...(structured && typeof structured === 'object' ? structured : {}),
+      suggestedAcknowledgements,
+    },
+  }
 }
 
 export function registerAgentSessionTools(
@@ -1515,7 +1575,8 @@ export function registerAgentSessionTools(
                     : {}),
                 })
               )
-        if (r.error) return toolError(r.error)
+        if (r.error)
+          return unfinishedChildrenRefusal(r.error) ?? toolError(r.error)
         if (name === 'session.update') {
           noteSessionActivity(id)
         }
