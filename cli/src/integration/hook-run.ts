@@ -651,7 +651,8 @@ async function todoReminderText(
         const { next, text } = todoReminder(
           latest.todoList,
           { ...use, list: sentTodoList(event, latest) },
-          now
+          now,
+          latest.tasks
         )
         if (next !== latest.todoList)
           await writeState(deps.homeDir, event.nativeId, {
