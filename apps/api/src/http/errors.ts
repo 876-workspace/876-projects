@@ -18,7 +18,7 @@ export const PROJECTS_ERRORS = {
   },
   ISSUE_CLAIMED: {
     message:
-      'This Issue is already claimed by {holder}. Pick other work, or join the claim if this is the same delivery, a review or a fix pass.',
+      'This Issue is already in progress, held by {holder}. Pick other work, or pass join: true when it is the same delivery, a review or a fix.',
     httpStatus: 409 as HttpStatusCode,
   },
   SCOPE_CONFLICT: {

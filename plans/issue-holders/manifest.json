@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1798405166,
+  "importedAt": 1798409981,
   "project": "PROJ",
   "planId": "wpg_01a2b94d01a075e1986e88c405c3f4c6",
   "runId": "imprun_01a2b94d04d174f2b2fcbbb82964660d",
@@ -10,10 +10,10 @@
     "plan.md": {
       "kind": "plan",
       "id": "wpg_01a2b94d01a075e1986e88c405c3f4c6",
-      "action": "created",
+      "action": "updated",
       "base": {
         "title": "In progress as the only sign that an Issue is taken",
-        "body": "Base: `main`\nPlan Issue: PROJ-1508. PROJ-252 is partly covered.\n\n## Summary\n\nSetting an Issue In progress makes the session its holder. A second session is refused with the name of the holder. The hold ends with the session, or when the Issue leaves In progress. People no longer see the word claim.\n\n## Current evidence\n\n| Area | Today | Where |\n| --- | --- | --- |\n| Hold | `IssueClaim`: session, person, machine, branch, earlier state | `apps/api/prisma/schema/issue-claim.prisma` |\n| Who makes one | A session that starts with an Issue, and a launch. Not a status change | `claimIssue` in `apps/api/src/modules/issue-claims/issue-claim.service.ts` |\n| Refusals | All off on the live API since 2026-12-21 | `ISSUE_CLAIMS_ENFORCEMENT`, `issue-claim.enforcement.ts` |\n| End | The session ends, or 15 minutes without a sign of life. A Done Issue can stay held for days | `releaseLapsed` |\n\n## Decisions\n\n- The record stays. Only its name for people, its triggers and its refusals change. It is the one place with locks, so exactly one of two sessions wins.\n- A refusal because of overlapping paths stays behind the switch. The owner turned it off, and this plan is about Issues.\n- A person who sets In progress makes no hold, because a hold belongs to a session. The assignee shows who the person is.\n\n## Phases\n\n| Phase | Name | Issue | Needs | Brief |\n| --- | --- | --- | --- | --- |\n| 1 | Holder set by the In progress status | PROJ-1508 | none | briefs/01-holder-set-by-the-in-progress-status.md |\n| 2 | Holder in place of claim in shown text | PROJ-1508 | 1 | briefs/02-holder-in-place-of-claim-in-shown-text.md |\n\n## Verification\n\nOn a real PostgreSQL: two sessions set one Issue In progress at the same moment, and one wins. The release waits for the owner.\n"
+        "body": "Base: `main`\nPlan Issue: PROJ-1508. PROJ-252 is partly covered.\n\n## Summary\n\nSetting an Issue In progress makes the session its holder. A second session is refused with the name of the holder. The hold ends with the session, or when the Issue leaves In progress. People no longer see the word claim.\n\n## Current evidence\n\n| Area | Today | Where |\n| --- | --- | --- |\n| Hold | `IssueClaim`: session, person, machine, branch, earlier state | `apps/api/prisma/schema/issue-claim.prisma` |\n| Who makes one | A session that starts with an Issue, and a launch. Not a status change | `claimIssue` in `apps/api/src/modules/issue-claims/issue-claim.service.ts` |\n| Refusals | All off on the live API since 2026-12-21 | `ISSUE_CLAIMS_ENFORCEMENT`, `issue-claim.enforcement.ts` |\n| End | The session ends, or 15 minutes without a sign of life. A Done Issue can stay held for days | `releaseLapsed` |\n\n## Decisions\n\n- The record stays. Only its name for people, its triggers and its refusals change. It is the one place with locks, so exactly one of two sessions wins.\n- A refusal because of overlapping paths stays behind the switch. The owner turned it off, and this plan is about Issues.\n- A person who sets In progress makes no hold, because a hold belongs to a session. The assignee shows who the person is.\n\n## Phases\n\n| Phase | Name | Issue | Needs | Brief |\n| --- | --- | --- | --- | --- |\n| 1 | Holder set by the In progress status | PROJ-1508 | none | briefs/01-holder-set-by-the-in-progress-status.md |\n| 1a | Lock order of a held Issue | PROJ-1508 | 1 | briefs/01a-lock-order-of-a-held-issue.md |\n| 1b | Lock order of a bulk status change | PROJ-1508 | 1a | briefs/01b-lock-order-of-a-bulk-status-change.md |\n| 2 | Holder in place of claim in shown text | PROJ-1508 | 1 | briefs/02-holder-in-place-of-claim-in-shown-text.md |\n\n## Verification\n\nOn a real PostgreSQL: two sessions set one Issue In progress at the same moment, and one wins. The release waits for the owner.\n"
       }
     },
     "plan.md#issue": {
@@ -24,7 +24,7 @@
     "briefs/01-holder-set-by-the-in-progress-status.md": {
       "kind": "brief",
       "id": "impbrf_01a2b94d0d13703b8337c867374adb48",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Holder set by the In progress status",
         "objective": "A session that sets an Issue In progress holds it. Another session is refused, unless it joins.",
@@ -46,7 +46,7 @@
     "briefs/02-holder-in-place-of-claim-in-shown-text.md": {
       "kind": "brief",
       "id": "impbrf_01a2b94d11ac707a9be13430b4bab1bf",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Holder in place of claim in shown text",
         "objective": "People and agents read who holds an Issue. The word claim is gone from what they see about Issues.",
@@ -63,6 +63,45 @@
           "sdk/src/path-claims.ts",
           "mcp/src/claim-tools.ts",
           "mcp/src/__fixtures__/tool-surface.json"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/01a-lock-order-of-a-held-issue.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b989441a77fab87584291c76fc07",
+      "action": "unchanged",
+      "base": {
+        "title": "Lock order of a held Issue",
+        "objective": "Setting an Issue In progress and launching a worker on it at the same moment never deadlocks. Exactly one of two sessions gets the Issue.",
+        "body": "## Objective\n\nSetting an Issue In progress and launching a worker on it at the same moment never deadlocks. Exactly one of two sessions gets the Issue.\n\n## Scope\n\n- `apps/api/src/modules/issues/issues.service.ts` (`update`)\n- `apps/api/src/modules/issue-claims/issue-claim.service.ts` and its `index.ts`\n- one new test, `apps/api/src/modules/issue-claims/issue-claim.race.integration.test.ts`, listed in `apps/api/vitest.delivery-db.config.ts`\n\n## Current code\n\n- Brief 01 is committed on this branch (`ef437f9e2`) and reviewed. Keep its behaviour.\n- `claimIssue` takes the advisory lock `issue-claim:<tenant>:<issue>` first (`lockClaimKeys`), then `moveForClaim` updates the Issue row. Worker launches use this order.\n- `update()` takes the Issue row first (`retrieveIssueForUpdate`), then calls `claimIssue`, which waits for the advisory lock. The two orders can deadlock, and PostgreSQL then fails one request with an error that is not `ISSUE_CLAIMED`.\n\n## Requirements\n\n1. In `update()`, when the request has a session and a status, take the same advisory lock before the Issue row. Find the Issue id with a read that does not lock.\n2. Use one exported helper for the key, shared with `lockClaimKeys`. Do not write the key text twice.\n3. Taking the lock again inside `claimIssue` stays, because PostgreSQL allows it in the same transaction.\n4. An update without a session or without a status takes no advisory lock.\n5. An unknown Issue still returns `projects/issue-not-found`.\n\n## Tests to write\n\nOn a real PostgreSQL, following `delivery.worker-auth.integration.test.ts` for the fixtures. Use two Runs with one live session each, and repeat every race 15 times with a fresh Issue:\n\n1. Two sessions call `update` with the started status together: one succeeds, the other gets `ISSUE_CLAIMED`, and one open claim exists.\n2. One session calls `update` while the other calls `claimIssue` in its own transaction: one wins, the other is refused with `ISSUE_CLAIMED`, and no other error appears.\n\nRun them against the code before the fix too, and report whether test 2 failed there.\n\n## Verification\n\n- Database: `PROJECTS_TEST_DATABASE_URL=postgresql://delivery:delivery@127.0.0.1:55438/delivery_test` with `PROJECTS_DELIVERY_DB_TESTS=1`. It is a throwaway server for these tests, already migrated.\n- `pnpm exec vitest run -c vitest.delivery-db.config.ts src/modules/issue-claims/issue-claim.race.integration.test.ts` in `apps/api`\n- `pnpm exec vitest run src/modules/issue-claims src/modules/issues --maxWorkers=2` in `apps/api`\n- Do not run a typecheck: the machine is shared, and the orchestrator runs it. Do not commit.\n",
+        "size": null,
+        "parent": "01-holder-set-by-the-in-progress-status",
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/modules/issues/issues.service.ts",
+          "apps/api/src/modules/issue-claims/issue-claim.service.ts",
+          "index.ts",
+          "apps/api/src/modules/issue-claims/issue-claim.race.integration.test.ts",
+          "apps/api/vitest.delivery-db.config.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/01b-lock-order-of-a-bulk-status-change.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b99687527665941e4d05a44f0356",
+      "action": "created",
+      "base": {
+        "title": "Lock order of a bulk status change",
+        "objective": "A session that sets several Issues In progress at once never deadlocks against a worker launch on one of them.",
+        "body": "## Objective\n\nA session that sets several Issues In progress at once never deadlocks against a worker launch on one of them.\n\n## Scope\n\n- `apps/api/src/modules/issues/issues.service.ts` (`bulkUpdate`, and `update` only when a shared helper helps)\n- `apps/api/src/modules/issue-claims/issue-claim.race.integration.test.ts`\n\n## Current code\n\n- Briefs 01 and 01a are committed on this branch and reviewed. Keep their behaviour.\n- `bulkUpdate` (line 3053) locks every Issue row in sorted order with `retrieveIssueForUpdate`, then calls `update()` with the same transaction. `update()` takes the claim lock after that, so the order is again row first, claim second.\n- `lockIssueClaim(tx, tenantId, issueId)` in `issue-claim.service.ts` takes the claim lock.\n\n## Requirements\n\n1. When the call has a session and at least one Issue gets a `set-status` operation, take the claim locks of those Issues before the first row lock. `body.operationsByIssue?.[id] ?? body.operations` decides the operations of an Issue.\n2. Take them in the sorted order of the Issue ids, so two bulk calls cannot deadlock against each other.\n3. An unknown Issue still returns `projects/issue-not-found`, and access checks stay as they are.\n4. A bulk call without a session or without a status takes no claim lock.\n\n## Tests to write\n\nIn the race test, 15 rounds each, with fresh Issues:\n\n1. One session sets two Issues In progress with `bulkUpdate` while the other launches on the second one with `claimIssue`. No error other than the refusal `ISSUE_CLAIMED` appears, and each Issue has at most one open claim.\n\nRun it against the code before the fix too, and report the result.\n\n## Verification\n\n- `pnpm exec vitest run -c vitest.delivery-db.config.ts src/modules/issue-claims/issue-claim.race.integration.test.ts` in `apps/api`, with `PROJECTS_DELIVERY_DB_TESTS=1` and `PROJECTS_TEST_DATABASE_URL=postgresql://delivery:delivery@127.0.0.1:55438/delivery_test`\n- `pnpm exec vitest run src/modules/issue-claims src/modules/issues --maxWorkers=2` in `apps/api`\n- Do not run a typecheck: the orchestrator runs it. Do not commit.\n",
+        "size": null,
+        "parent": "01-holder-set-by-the-in-progress-status",
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/modules/issues/issues.service.ts",
+          "apps/api/src/modules/issue-claims/issue-claim.race.integration.test.ts"
         ],
         "forbiddenPaths": []
       }

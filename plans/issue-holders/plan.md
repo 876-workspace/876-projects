@@ -27,6 +27,8 @@ Setting an Issue In progress makes the session its holder. A second session is r
 | Phase | Name | Issue | Needs | Brief |
 | --- | --- | --- | --- | --- |
 | 1 | Holder set by the In progress status | PROJ-1508 | none | briefs/01-holder-set-by-the-in-progress-status.md |
+| 1a | Lock order of a held Issue | PROJ-1508 | 1 | briefs/01a-lock-order-of-a-held-issue.md |
+| 1b | Lock order of a bulk status change | PROJ-1508 | 1a | briefs/01b-lock-order-of-a-bulk-status-change.md |
 | 2 | Holder in place of claim in shown text | PROJ-1508 | 1 | briefs/02-holder-in-place-of-claim-in-shown-text.md |
 
 ## Verification

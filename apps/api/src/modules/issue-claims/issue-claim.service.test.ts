@@ -37,6 +37,7 @@ function createStore() {
   const claims: Claim[] = []
   const executions = new Map<string, Exec>()
   const issueStatus = new Map<string, string>()
+  const issueCategories = new Map<string, string>()
   let tail: Promise<unknown> = Promise.resolve()
   const live = (claim: Claim) => {
     const execution = executions.get(claim.executionId)!
@@ -50,6 +51,11 @@ function createStore() {
   const withExecution = (claim: Claim) => ({
     ...claim,
     execution: executions.get(claim.executionId),
+    issue: {
+      workflowState: {
+        category: issueCategories.get(claim.issueId) ?? 'unstarted',
+      },
+    },
   })
   const matches = (claim: Claim, where: Record<string, any>) => {
     if (where.tenantId && claim.tenantId !== where.tenantId) return false
@@ -115,6 +121,7 @@ function createStore() {
     claims,
     executions,
     issueStatus,
+    issueCategories,
     tx: tx as any,
     addExecution(id: string, patch: Partial<Exec> = {}) {
       executions.set(id, {
@@ -128,6 +135,9 @@ function createStore() {
         runtimeBinding: null,
         ...patch,
       })
+    },
+    setIssueCategory(issueId: string, category: string) {
+      issueCategories.set(issueId, category)
     },
     /** Each call is its own transaction, run one after another. */
     serialized<T>(work: () => Promise<T>): Promise<T> {
@@ -188,23 +198,19 @@ describe('claimIssue', () => {
     expect(store.claims).toHaveLength(1)
   })
 
-  it('records a second Run claim without refusing when enforcement is off', async () => {
+  it('still refuses a second Run when enforcement is off', async () => {
     process.env.ISSUE_CLAIMS_ENFORCEMENT = 'off'
     const store = createStore()
     store.addExecution('ex_a')
     store.addExecution('ex_b')
     await claimIssue(store.tx, base())
-    const second = await claimIssue(
+    const refusal = await claimIssue(
       store.tx,
       base({ runId: 'run_b', executionId: 'ex_b' })
-    )
-    expect(second.created).toBe(true)
-    expect(store.claims).toHaveLength(2)
-    expect(store.claims[1]).toMatchObject({
-      executionId: 'ex_b',
-      joined: true,
-      previousStatus: null,
-    })
+    ).catch((error) => error)
+    expect(refusal).toBeInstanceOf(ClaimRefusedError)
+    expect(refusal.code).toBe('ISSUE_CLAIMED')
+    expect(store.claims).toHaveLength(1)
     expect(issues.moveForClaim).toHaveBeenCalledTimes(1)
   })
 
@@ -289,7 +295,9 @@ describe('claimIssue', () => {
     expect(refusal.options.params.holder).toBe(
       'codex on hz-main (session ex_a, 14 min)'
     )
-    expect(claimRefusal(refusal)).not.toBeNull()
+    expect(claimRefusal(refusal)?.message).toBe(
+      'This Issue is already in progress, held by codex on hz-main (session ex_a, 14 min). Pick other work, or pass join: true when it is the same delivery, a review or a fix.'
+    )
     expect(claimRefusal(new Error('x'))).toBeNull()
     expect(store.claims).toHaveLength(1)
   })
@@ -315,6 +323,54 @@ describe('claimIssue', () => {
     await claimIssue(store.tx, base())
     await claimIssue(store.tx, base({ executionId: 'ex_b' }))
     expect(store.claims).toHaveLength(2)
+  })
+
+  it('never refuses a child that claims an Issue held by its parent on another Run', async () => {
+    const store = createStore()
+    store.addExecution('ex_parent')
+    store.addExecution('ex_child', { parentExecutionId: 'ex_parent' })
+    await claimIssue(
+      store.tx,
+      base({ runId: 'run_parent', executionId: 'ex_parent' })
+    )
+    const claimed = await claimIssue(
+      store.tx,
+      base({
+        runId: 'run_child',
+        executionId: 'ex_child',
+        parentExecutionId: 'ex_parent',
+      })
+    )
+    expect(claimed.created).toBe(true)
+    expect(store.claims).toHaveLength(2)
+    expect(store.claims[1]).toMatchObject({
+      executionId: 'ex_child',
+      joined: true,
+    })
+  })
+
+  it('never refuses a parent that claims an Issue held by its child on another Run', async () => {
+    const store = createStore()
+    store.addExecution('ex_parent')
+    store.addExecution('ex_child', { parentExecutionId: 'ex_parent' })
+    await claimIssue(
+      store.tx,
+      base({
+        runId: 'run_child',
+        executionId: 'ex_child',
+        parentExecutionId: 'ex_parent',
+      })
+    )
+    const claimed = await claimIssue(
+      store.tx,
+      base({ runId: 'run_parent', executionId: 'ex_parent' })
+    )
+    expect(claimed.created).toBe(true)
+    expect(store.claims).toHaveLength(2)
+    expect(store.claims[1]).toMatchObject({
+      executionId: 'ex_parent',
+      joined: true,
+    })
   })
 
   it('ignores claims of ended sessions', async () => {
@@ -504,6 +560,36 @@ describe('release', () => {
       releaseReason: 'ended',
     })
     expect(issues.restoreAfterLapsedClaim).not.toHaveBeenCalled()
+  })
+
+  it('releases a live heartbeat claim when its Issue is completed, without restoring status', async () => {
+    const store = createStore()
+    const now = 1000n + CLAIM_LAPSE_SECONDS + 1n
+    store.addExecution('ex_a', { lastServerActivityAt: now })
+    await claimIssue(store.tx, base())
+    store.setIssueCategory('i_1', 'completed')
+    const result = await releaseLapsed(store.tx, 't_1', now)
+    expect(result).toEqual({ released: 1, restored: 0 })
+    expect(store.claims[0]).toMatchObject({
+      releasedAt: now,
+      releaseReason: 'issue-moved',
+    })
+    expect(issues.restoreAfterLapsedClaim).not.toHaveBeenCalled()
+    expect(store.tx.issueClaim.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: expect.arrayContaining([
+            {
+              issue: {
+                workflowState: {
+                  category: { in: ['completed', 'canceled'] },
+                },
+              },
+            },
+          ]),
+        }),
+      })
+    )
   })
 
   it('releases a silent claim of a gone process as lapsed and restores the previous state', async () => {

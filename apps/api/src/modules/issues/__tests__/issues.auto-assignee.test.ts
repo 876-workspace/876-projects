@@ -22,12 +22,23 @@ const {
   const tx = {
     transactionClient: {
       issue: { findFirst: vi.fn() },
+      execution: { findFirst: vi.fn() },
       workflowState: {
         findFirst: vi.fn(),
         findMany: vi.fn(),
         create: vi.fn(),
       },
       projectDevelopmentPolicy: { findFirst: vi.fn() },
+      issueClaim: {
+        findFirst: vi.fn(),
+        findMany: vi.fn(),
+        count: vi.fn(),
+        create: vi.fn(),
+        update: vi.fn(),
+        updateMany: vi.fn(),
+      },
+      $executeRaw: vi.fn(),
+      $executeRawUnsafe: vi.fn(),
     },
     retrieveIssueForUpdate: vi.fn(),
     allocateWorkspaceIssueNumber: vi.fn(),
@@ -290,6 +301,17 @@ beforeEach(() => {
   txMock.transactionClient.workflowState.findFirst.mockResolvedValue({
     id: STATES['in-progress'].id,
   })
+  txMock.transactionClient.execution.findFirst.mockResolvedValue(null)
+  txMock.transactionClient.issueClaim.findFirst.mockResolvedValue(null)
+  txMock.transactionClient.issueClaim.findMany.mockResolvedValue([])
+  txMock.transactionClient.issueClaim.count.mockResolvedValue(0)
+  txMock.transactionClient.issueClaim.create.mockResolvedValue({
+    id: 'issueClaim_test_1',
+  })
+  txMock.transactionClient.issueClaim.update.mockResolvedValue({})
+  txMock.transactionClient.issueClaim.updateMany.mockResolvedValue({ count: 0 })
+  txMock.transactionClient.$executeRaw.mockResolvedValue(1)
+  txMock.transactionClient.$executeRawUnsafe.mockResolvedValue(0)
 })
 
 describe('automatic assignee behaviour table (D01, D02)', () => {

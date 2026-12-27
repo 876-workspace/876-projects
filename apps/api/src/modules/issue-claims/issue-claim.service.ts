@@ -1,4 +1,8 @@
-import { getError, type ErrorOptions, type ProjectsErrorCode } from '../../http/errors.js'
+import {
+  getError,
+  type ErrorOptions,
+  type ProjectsErrorCode,
+} from '../../http/errors.js'
 import { claimRefusalsEnabled } from './issue-claim.enforcement.js'
 import { normalizeRepository } from '@876/projects/repository-identity'
 import { generateId } from '../../platform/ids.js'
@@ -101,18 +105,40 @@ export function describeHolder(claim: HeldClaim, timestamp: bigint) {
   }
 }
 
+function issueClaimKey(tenantId: string, issueId: string): string {
+  return `issue-claim:${tenantId}:${issueId}`
+}
+
+async function lockKey(
+  tx: Prisma.TransactionClient,
+  key: string
+): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`
+}
+
+/**
+ * Takes one Issue's claim lock until the transaction ends. A caller that also
+ * locks the Issue row takes this first, as claimIssue does, or the two deadlock.
+ */
+export async function lockIssueClaim(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  issueId: string
+): Promise<void> {
+  await lockKey(tx, issueClaimKey(tenantId, issueId))
+}
+
 /** Serializes claims on one Issue and on one repository branch, in a fixed order. */
 async function lockClaimKeys(
   tx: Prisma.TransactionClient,
   request: ClaimRequest
 ): Promise<void> {
-  const keys = [`issue-claim:${request.tenantId}:${request.issueId}`]
+  const keys = [issueClaimKey(request.tenantId, request.issueId)]
   if (request.repository && request.scopePaths?.length)
     keys.push(
       `issue-claim-scope:${request.tenantId}:${request.repository}:${request.branch ?? ''}`
     )
-  for (const key of keys.sort())
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`
+  for (const key of keys.sort()) await lockKey(tx, key)
 }
 
 async function isAncestor(
@@ -132,6 +158,36 @@ async function isAncestor(
     next = parent?.parentExecutionId ?? null
   }
   return candidateId === executionId
+}
+
+async function sameExecutionFamily(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  first: {
+    executionId: string
+    parentExecutionId: string | null | undefined
+  },
+  second: {
+    executionId: string
+    parentExecutionId: string | null | undefined
+  }
+): Promise<boolean> {
+  return (
+    (await isAncestor(
+      tx,
+      tenantId,
+      first.executionId,
+      second.executionId,
+      second.parentExecutionId
+    )) ||
+    (await isAncestor(
+      tx,
+      tenantId,
+      second.executionId,
+      first.executionId,
+      first.parentExecutionId
+    ))
+  )
 }
 
 /**
@@ -163,7 +219,10 @@ export async function claimIssue(
   if (own) {
     await tx.issueClaim.update({
       where: { id: own.id },
-      data: { lastHeartbeatAt: request.timestamp, updatedAt: request.timestamp },
+      data: {
+        lastHeartbeatAt: request.timestamp,
+        updatedAt: request.timestamp,
+      },
     })
     return { claimId: own.id, created: false }
   }
@@ -177,9 +236,20 @@ export async function claimIssue(
     include: holderInclude,
     orderBy: { startedAt: 'asc' },
   })
-  const foreign = heldOnIssue.find((claim) => claim.runId !== request.runId)
-  const enforce = claimRefusalsEnabled()
-  if (enforce && foreign && !request.join) {
+  let foreign: HeldClaim | undefined
+  for (const claim of heldOnIssue) {
+    if (claim.runId === request.runId) continue
+    if (
+      await sameExecutionFamily(tx, request.tenantId, claim, {
+        executionId: request.executionId,
+        parentExecutionId: request.parentExecutionId,
+      })
+    )
+      continue
+    foreign = claim
+    break
+  }
+  if (foreign && !request.join) {
     const holder = describeHolder(foreign, request.timestamp)
     throw new ClaimRefusedError('ISSUE_CLAIMED', {
       param: 'issueKey',
@@ -188,7 +258,7 @@ export async function claimIssue(
     })
   }
 
-  if (enforce && scopePaths.length && request.repository) {
+  if (scopePaths.length && request.repository && claimRefusalsEnabled()) {
     const sameBranch = await tx.issueClaim.findMany({
       where: {
         tenantId: request.tenantId,
@@ -201,15 +271,12 @@ export async function claimIssue(
     })
     for (const other of sameBranch) {
       if (!scopesOverlap(scopePaths, other.scopePaths)) continue
-      // A worker never conflicts with its own orchestrator or itself.
+      // A session never conflicts with its own ancestors, descendants or itself.
       if (
-        await isAncestor(
-          tx,
-          request.tenantId,
-          other.executionId,
-          request.executionId,
-          request.parentExecutionId
-        )
+        await sameExecutionFamily(tx, request.tenantId, other, {
+          executionId: request.executionId,
+          parentExecutionId: request.parentExecutionId,
+        })
       )
         continue
       const holder = describeHolder(other, request.timestamp)
@@ -282,7 +349,11 @@ export async function releaseForExecutions(
       releasedAt: null,
       ...(keepIssueId ? { issueId: { not: keepIssueId } } : {}),
     },
-    data: { releasedAt: timestamp, releaseReason: reason, updatedAt: timestamp },
+    data: {
+      releasedAt: timestamp,
+      releaseReason: reason,
+      updatedAt: timestamp,
+    },
   })
   return result.count
 }
@@ -355,6 +426,13 @@ export async function releaseLapsed(
             ],
           },
         },
+        {
+          issue: {
+            workflowState: {
+              category: { in: ['completed', 'canceled'] },
+            },
+          },
+        },
       ],
     },
     include: {
@@ -369,13 +447,24 @@ export async function releaseLapsed(
           },
         },
       },
+      issue: {
+        select: {
+          workflowState: { select: { category: true } },
+        },
+      },
     },
     take: 200,
   })
   if (open.length === 0) return { released: 0, restored: 0 }
+  const moved: typeof open = []
   const ended: string[] = []
   const lapsed: typeof open = []
   for (const claim of open) {
+    const issueCategory = claim.issue.workflowState.category
+    if (issueCategory === 'completed' || issueCategory === 'canceled') {
+      moved.push(claim)
+      continue
+    }
     const execution = claim.execution
     const finished =
       execution.finishedAt !== null ||
@@ -385,7 +474,10 @@ export async function releaseLapsed(
       claim.lastHeartbeatAt,
       execution.lastServerActivityAt,
       execution.runtimeBinding?.heartbeatAt,
-    ].reduce<bigint>((latest, value) => (value && value > latest ? value : latest), 0n)
+    ].reduce<bigint>(
+      (latest, value) => (value && value > latest ? value : latest),
+      0n
+    )
     const processGone =
       execution.runtimeBinding !== null &&
       DEAD_RUNTIME_STATUSES.includes(execution.runtimeBinding.runtimeStatus)
@@ -395,16 +487,41 @@ export async function releaseLapsed(
     else if (beat <= cutoff && (processGone || silentSession(execution)))
       lapsed.push(claim)
   }
+  if (moved.length)
+    await tx.issueClaim.updateMany({
+      where: {
+        tenantId,
+        id: { in: moved.map((claim) => claim.id) },
+        releasedAt: null,
+      },
+      data: {
+        releasedAt: timestamp,
+        releaseReason: 'issue-moved',
+        updatedAt: timestamp,
+      },
+    })
   if (ended.length)
     await tx.issueClaim.updateMany({
       where: { tenantId, id: { in: ended }, releasedAt: null },
-      data: { releasedAt: timestamp, releaseReason: 'ended', updatedAt: timestamp },
+      data: {
+        releasedAt: timestamp,
+        releaseReason: 'ended',
+        updatedAt: timestamp,
+      },
     })
   let restored = 0
   if (lapsed.length) {
     await tx.issueClaim.updateMany({
-      where: { tenantId, id: { in: lapsed.map((claim) => claim.id) }, releasedAt: null },
-      data: { releasedAt: timestamp, releaseReason: 'lapsed', updatedAt: timestamp },
+      where: {
+        tenantId,
+        id: { in: lapsed.map((claim) => claim.id) },
+        releasedAt: null,
+      },
+      data: {
+        releasedAt: timestamp,
+        releaseReason: 'lapsed',
+        updatedAt: timestamp,
+      },
     })
     const organization = await tx.tenant.findUnique({
       where: { id: tenantId },
@@ -445,5 +562,5 @@ export async function releaseLapsed(
       }
     }
   }
-  return { released: ended.length + lapsed.length, restored }
+  return { released: moved.length + ended.length + lapsed.length, restored }
 }
