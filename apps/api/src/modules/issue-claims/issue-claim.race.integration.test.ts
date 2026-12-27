@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { createIssueFixture } from '../../test/issue-fixture.js'
 import { prisma, disconnectDb } from '../../db/index.js'
-import { update } from '../issues/index.js'
+import { bulkUpdate, update } from '../issues/index.js'
 import { claimIssue, claimRefusal } from './index.js'
 
 vi.mock('../../platform/team-identity.js', async (importOriginal) => ({
@@ -101,18 +101,37 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
     }
 
+    function mutationBy(session: typeof first) {
+      return {
+        actor: { type: 'agent' as const, id: session.executionId },
+        createSource: 'mcp' as const,
+        sessionId: session.executionId,
+      }
+    }
+
     async function setInProgress(issueId: string, session: typeof first) {
       const result = await update(
         organizationId,
         issueId,
         { status: 'in-progress' },
-        {
-          actor: { type: 'agent', id: session.executionId },
-          createSource: 'mcp',
-          sessionId: session.executionId,
-        }
+        mutationBy(session)
       )
       return result.error?.code ?? 'won'
+    }
+
+    /** A bulk refusal carries each Issue's own refusal in its details. */
+    async function setAllInProgress(issueIds: string[], session: typeof first) {
+      const { error } = await bulkUpdate(
+        organizationId,
+        {
+          issueIds,
+          operations: [{ type: 'set-status', value: 'in-progress' }],
+        },
+        mutationBy(session)
+      )
+      if (!error) return 'won'
+      const failures = error.details?.failures as { code: string }[] | undefined
+      return failures?.map(({ code }) => code).join() ?? error.code
     }
 
     /** A worker launch claims inside its own transaction. */
@@ -178,6 +197,32 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
 
       expect(outcomes).toEqual(ONE_WINNER)
       expect(holds).toEqual(oneHold)
+    }, 60_000)
+
+    it('gives a bulk status change or a launch the Issue without deadlocking', async () => {
+      const outcomes: string[][] = []
+      for (let round = 0; round < RACES; round += 1) {
+        const issueIds = [(await freshIssue()).id, (await freshIssue()).id]
+        const settled = await Promise.allSettled([
+          setAllInProgress(issueIds, first),
+          launchOn(issueIds[1]!, second),
+        ])
+        outcomes.push(
+          settled
+            .map((entry) =>
+              entry.status === 'fulfilled' ? entry.value : String(entry.reason)
+            )
+            .sort()
+        )
+        for (const issueId of issueIds)
+          expect(
+            await prisma.issueClaim.count({
+              where: { tenantId, issueId, releasedAt: null },
+            })
+          ).toBeLessThanOrEqual(1)
+      }
+
+      expect(outcomes).toEqual(ONE_WINNER)
     }, 60_000)
   }
 )

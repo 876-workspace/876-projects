@@ -3062,9 +3062,36 @@ export async function bulkUpdate(
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
 
+  const statusSet = body.issueIds.filter((issueId) =>
+    (body.operationsByIssue?.[issueId] ?? body.operations).some(
+      (operation) => operation.type === 'set-status'
+    )
+  )
   const affectedGoalIds = new Set<string>()
   try {
     await repository.transaction(async (tx) => {
+      // Every claim lock before the first row lock, the order a worker launch
+      // takes them, and in id order so two bulk calls cannot cross.
+      if (context?.sessionId && statusSet.length) {
+        const targets = await tx.transactionClient.issue.findMany({
+          where: {
+            tenantId: resolved.tenant.id,
+            OR: statusSet.map((ref) =>
+              ref.startsWith('iss_')
+                ? { id: ref }
+                : { identifier: ref.toUpperCase() }
+            ),
+          },
+          select: { id: true },
+        })
+        const claims = await import('../issue-claims/index.js')
+        for (const id of targets.map((target) => target.id).sort())
+          await claims.lockIssueClaim(
+            tx.transactionClient,
+            resolved.tenant.id,
+            id
+          )
+      }
       const locked = new Map<string, IssueRow>()
       for (const issueId of [...body.issueIds].sort()) {
         const issue = await tx.retrieveIssueForUpdate(
@@ -3224,11 +3251,6 @@ export async function bulkUpdate(
   }
 
   await cascadeGoalsSafely(resolved.tenant.id, organizationId, affectedGoalIds)
-  const statusSet = body.issueIds.filter((issueId) =>
-    (body.operationsByIssue?.[issueId] ?? body.operations).some(
-      (operation) => operation.type === 'set-status'
-    )
-  )
   if (statusSet.length) await settleHandoffs(resolved.tenant.id, statusSet)
 
   const data: SerializedIssue[] = []
