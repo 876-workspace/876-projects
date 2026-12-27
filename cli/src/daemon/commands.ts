@@ -18,6 +18,7 @@ import {
   formatWaitTimeout,
   formatStartupNotice,
   workerStartupNotice,
+  SYSTEMD_UNIT,
   type WorkerStartupNotice,
   type DaemonClient,
   type DaemonEvent,
@@ -55,7 +56,13 @@ import {
 import { readLock, releaseDaemon, type LockRecord } from './lock.js'
 import { heavyConcurrencyLimit, defaultWorkerMemoryMaxMb } from './queue.js'
 import { guardScriptBeside } from './guard-bin.js'
-import { installService, uninstallService } from './service.js'
+import {
+  execRunner,
+  installService,
+  runningServiceManager,
+  uninstallService,
+  type ServiceRunner,
+} from './service.js'
 import { isProcessAlive } from './watcher.js'
 import { waitExitCode, workerEndReason } from './exit-reasons.js'
 import {
@@ -257,6 +264,18 @@ async function stopDaemon(
 
 const VERSION_CHECK_TIMEOUT_MS = 10_000
 const RESTART_RETRY_MS = 2000
+const RESTART_PING_TIMEOUT_MS = 15_000
+
+function serviceErrorText(error: unknown): string {
+  if (error instanceof Error) {
+    const stderr = 'stderr' in error ? error.stderr : undefined
+    if (typeof stderr === 'string' && stderr.trim()) return stderr.trim()
+    const stdout = 'stdout' in error ? error.stdout : undefined
+    if (typeof stdout === 'string' && stdout.trim()) return stdout.trim()
+    if (error.message.trim()) return error.message.trim()
+  }
+  return String(error).trim()
+}
 
 /** Null when the installed build answers `--version`, else why it does not run. */
 export async function checkInstalledBuild(
@@ -283,11 +302,20 @@ export type RestartDeps = {
   sleep: (ms: number) => Promise<void>
   /** Writes to the daemon log, which outlives the terminal this runs in. */
   log: (message: string) => Promise<void> | void
+  /** Runs systemctl for an installed daemon service. */
+  runner?: ServiceRunner
+  /** Host platform; defaults to the running process. */
+  platform?: NodeJS.Platform
+  /** Clock used while waiting for the restarted service to answer. */
+  now?: () => number
+  /** Interval between pings while waiting for the restarted service. */
+  pingIntervalMs?: number
 }
 
 /**
- * Stops the daemon and starts the installed build. A build that does not run
- * leaves the running daemon alone.
+ * Restarts the installed systemd service when one runs. Otherwise stops the
+ * daemon and starts the installed build. A build that does not run leaves the
+ * running daemon alone.
  */
 export async function restartDaemon(
   out: DaemonOutput,
@@ -299,6 +327,43 @@ export async function restartDaemon(
     out.log(line)
     await deps.log(line)
     return 1
+  }
+  const runner = deps.runner
+  if (runner) {
+    const manager = await runningServiceManager(
+      runner,
+      deps.platform ?? process.platform
+    )
+    if (manager !== null) {
+      const args =
+        manager === 'user'
+          ? ['--user', 'restart', SYSTEMD_UNIT]
+          : ['restart', SYSTEMD_UNIT]
+      try {
+        await runner('systemctl', args)
+      } catch (error) {
+        const line = `daemon restart: ${serviceErrorText(error) || 'systemctl refused the restart'}`
+        out.log(line)
+        await deps.log(line)
+        return 1
+      }
+      const ping = await waitForDaemonPing(
+        async () => ((await deps.answers()) ? { pid: 0 } : null),
+        {
+          timeoutMs: RESTART_PING_TIMEOUT_MS,
+          intervalMs: deps.pingIntervalMs ?? DAEMON_START_PING_INTERVAL_MS,
+          sleepFn: deps.sleep,
+          now: deps.now,
+        }
+      )
+      if (!ping) {
+        const line = `daemon restart: the installed service did not answer within ${RESTART_PING_TIMEOUT_MS / 1000} s`
+        out.log(line)
+        await deps.log(line)
+        return 1
+      }
+      return 0
+    }
   }
   const stopped = await deps.stop()
   if (stopped !== 0) return stopped
@@ -379,6 +444,10 @@ export async function commandDaemon(
               () => false
             ),
         sleep: deps.sleep ?? sleep,
+        now: deps.now,
+        pingIntervalMs: deps.pingIntervalMs,
+        runner: execRunner,
+        platform: env.platform,
         log: createLogger(paths.log),
       })
     }

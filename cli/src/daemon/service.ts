@@ -32,6 +32,22 @@ export const execRunner: ServiceRunner = async (file, args) => {
   await run(file, args, { timeout: 15_000, env })
 }
 
+/** The systemd manager that owns an active daemon unit, if any. */
+export async function runningServiceManager(
+  runner: ServiceRunner = execRunner,
+  platform: NodeJS.Platform = process.platform
+): Promise<'user' | 'system' | null> {
+  if (platform !== 'linux') return null
+  const active = (args: string[]) =>
+    runner('systemctl', args).then(
+      () => true,
+      () => false
+    )
+  if (await active(['--user', 'is-active', SYSTEMD_UNIT])) return 'user'
+  if (await active(['is-active', SYSTEMD_UNIT])) return 'system'
+  return null
+}
+
 export const LAUNCHD_LABEL = 'com.876.eight76-daemon'
 
 export const launchdPlistPath = (homeDir: string) =>

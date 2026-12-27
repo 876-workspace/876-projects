@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HostEnvironment } from '../env.js'
 import {
   DAEMON_LOCK_HELD_EXIT_CODE,
+  SYSTEMD_UNIT,
   type DaemonClient,
 } from '@876/projects/agent-daemon'
 import * as daemonApi from './api.js'
@@ -25,6 +26,7 @@ import { runDaemon, type RunningDaemon } from './index.js'
 import { localToolsRefreshFile } from './local-tools-refresh.js'
 import { acquireLock, releaseDaemon } from './lock.js'
 import { withWholeSession } from './api-fake.js'
+import type { ServiceRunner } from './service.js'
 
 let home: string
 let daemon: RunningDaemon | null
@@ -1033,6 +1035,9 @@ describe('commandDaemon start ping retry (PROJ-706)', () => {
 })
 
 describe('restartDaemon', () => {
+  const inactiveService: ServiceRunner = async () => {
+    throw new Error('inactive')
+  }
   const setup = (overrides: Partial<RestartDeps> = {}) => {
     const calls: string[] = []
     const deps: RestartDeps = {
@@ -1042,21 +1047,105 @@ describe('restartDaemon', () => {
       answers: async () => false,
       sleep: async (ms) => void calls.push(`sleep ${ms}`),
       log: vi.fn(),
+      runner: inactiveService,
+      platform: 'linux',
       ...overrides,
     }
     return { deps, calls }
   }
 
-  it('stops the daemon, then starts it', async () => {
-    const { deps, calls } = setup()
+  it('stops the daemon, then starts it when no service is active', async () => {
+    const runner = vi.fn<ServiceRunner>(async () => {
+      throw new Error('inactive')
+    })
+    const { deps, calls } = setup({ runner })
     expect(await restartDaemon(out, deps)).toBe(0)
+    expect(calls).toEqual(['stop', 'start'])
+    expect(runner.mock.calls).toEqual([
+      ['systemctl', ['--user', 'is-active', SYSTEMD_UNIT]],
+      ['systemctl', ['is-active', SYSTEMD_UNIT]],
+    ])
+  })
+
+  it('restarts an active user unit without stopping or starting the daemon', async () => {
+    const runner = vi.fn<ServiceRunner>(async () => undefined)
+    const answers = vi.fn(async () => true)
+    const { deps, calls } = setup({ runner, answers })
+    expect(await restartDaemon(out, deps)).toBe(0)
+    expect(runner.mock.calls).toEqual([
+      ['systemctl', ['--user', 'is-active', SYSTEMD_UNIT]],
+      ['systemctl', ['--user', 'restart', SYSTEMD_UNIT]],
+    ])
+    expect(answers).toHaveBeenCalled()
+    expect(calls).toEqual([])
+  })
+
+  it('restarts an active system unit without --user', async () => {
+    const runner = vi.fn<ServiceRunner>(async (_file, args) => {
+      if (args.includes('--user')) throw new Error('inactive')
+    })
+    const { deps, calls } = setup({ runner, answers: async () => true })
+    expect(await restartDaemon(out, deps)).toBe(0)
+    expect(runner.mock.calls).toEqual([
+      ['systemctl', ['--user', 'is-active', SYSTEMD_UNIT]],
+      ['systemctl', ['is-active', SYSTEMD_UNIT]],
+      ['systemctl', ['restart', SYSTEMD_UNIT]],
+    ])
+    expect(calls).toEqual([])
+  })
+
+  it('logs a refused service restart and returns 1 without starting another daemon', async () => {
+    const runner = vi.fn<ServiceRunner>(async (_file, args) => {
+      if (args.includes('restart'))
+        throw Object.assign(new Error('Command failed'), {
+          stderr: 'Failed to restart eight76-daemon.service: Access denied\n',
+        })
+    })
+    const { deps, calls } = setup({ runner, answers: async () => true })
+    expect(await restartDaemon(out, deps)).toBe(1)
+    expect(calls).toEqual([])
+    expect(lines.join('\n')).toContain('Access denied')
+    expect(deps.log).toHaveBeenCalledWith(
+      expect.stringContaining('Access denied')
+    )
+  })
+
+  it('does not use systemctl on macOS', async () => {
+    const runner = vi.fn<ServiceRunner>(async () => undefined)
+    const { deps, calls } = setup({ runner, platform: 'darwin' })
+    expect(await restartDaemon(out, deps)).toBe(0)
+    expect(runner).not.toHaveBeenCalled()
     expect(calls).toEqual(['stop', 'start'])
   })
 
+  it('waits at most 15 seconds for the restarted service to answer', async () => {
+    const runner = vi.fn<ServiceRunner>(async () => undefined)
+    let clock = 0
+    const sleeps: number[] = []
+    const { deps, calls } = setup({
+      runner,
+      answers: async () => false,
+      now: () => clock,
+      sleep: async (ms) => {
+        sleeps.push(ms)
+        clock += ms
+      },
+    })
+    expect(await restartDaemon(out, deps)).toBe(1)
+    expect(clock).toBe(15_000)
+    expect(sleeps).toHaveLength(60)
+    expect(calls).toEqual([])
+  })
+
   it('leaves the running daemon alone when the installed build does not run', async () => {
-    const { deps, calls } = setup({ checkBuild: async () => 'SyntaxError' })
+    const runner = vi.fn<ServiceRunner>(async () => undefined)
+    const { deps, calls } = setup({
+      checkBuild: async () => 'SyntaxError',
+      runner,
+    })
     expect(await restartDaemon(out, deps)).toBe(1)
     expect(calls).toEqual([])
+    expect(runner).not.toHaveBeenCalled()
     expect(lines.join('\n')).toContain('SyntaxError')
     expect(deps.log).toHaveBeenCalledWith(
       expect.stringContaining('SyntaxError')
