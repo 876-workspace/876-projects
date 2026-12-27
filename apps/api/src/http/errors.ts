@@ -18,7 +18,7 @@ export const PROJECTS_ERRORS = {
   },
   ISSUE_CLAIMED: {
     message:
-      'This Issue is already claimed by {holder}. Pick other work, or join the claim if this is the same delivery, a review or a fix pass.',
+      'This Issue is already in progress, held by {holder}. Pick other work, or pass join: true when it is the same delivery, a review or a fix.',
     httpStatus: 409 as HttpStatusCode,
   },
   SCOPE_CONFLICT: {
@@ -1289,6 +1289,11 @@ export const PROJECTS_ERRORS = {
   'projects/goal-not-found': {
     message: 'The goal could not be found.',
     httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/goal-in-another-project': {
+    message:
+      "This Goal belongs to another project. Choose a Goal of the Issue's own project, or leave it out.",
+    httpStatus: 422 as HttpStatusCode,
   },
   'projects/goal-key-taken': {
     message: 'Another goal in this project already uses that key.',

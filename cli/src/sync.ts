@@ -139,7 +139,7 @@ function tomlServerName(id: HarnessId): string {
   return HARNESS_LAUNCH_PROFILES[id].mcp?.serverName ?? PROJECTS_MCP_SERVER_NAME
 }
 
-function tomlSection(
+export function tomlSection(
   text: string,
   id: HarnessId
 ): { start: number; end: number } | null {

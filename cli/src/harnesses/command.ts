@@ -7,9 +7,13 @@ import {
   type HarnessLaunchProfile,
   type LaunchHarnessId,
 } from '@876/projects/ai-catalog/seed'
-import { PROJECTS_MCP_SERVER_NAME } from '../canonical.js'
+import {
+  CANONICAL_PROJECTS_MCP,
+  PROJECTS_MCP_SERVER_NAME,
+} from '../canonical.js'
 import type { HarnessId } from '../harness.js'
 import { isValidModelToken } from '../model-token.js'
+import { tomlSection } from '../sync.js'
 
 export type DelegationSpec = {
   taskId: string
@@ -232,7 +236,8 @@ export function buildDelegatedHarnessCommand(
  * Codex starts stdio MCP servers with a fixed environment allowlist, so the
  * worker's delegation token and checkout never reach the Projects MCP unless
  * named in `env_vars`. Without them the MCP falls back to the host operator
- * credential, losing delegated scoping, comment authorship and docs paths.
+ * credential, losing delegated scoping, comment authorship and docs paths. A
+ * Codex home without the server also needs its command and args as overrides.
  */
 function commandBinaryName(command: readonly string[]): string {
   const file = command[0] ?? ''
@@ -244,17 +249,42 @@ function commandBinaryName(command: readonly string[]): string {
     : basename(file)
 }
 
+/** Whether the worker's Codex home lacks a config.toml entry for 876 Projects. */
+export function codexMcpServerMissing(
+  env: Readonly<Record<string, string | undefined>>
+): boolean {
+  const home = env.HOME?.trim() || env.USERPROFILE?.trim() || homedir()
+  const codexHome = env.CODEX_HOME?.trim() || join(home, '.codex')
+  try {
+    const config = readFileSync(join(codexHome, 'config.toml'), 'utf8')
+    return tomlSection(config, 'codex') === null
+  } catch {
+    return true
+  }
+}
+
 export function forwardCodexMcpEnv(
   command: readonly string[],
-  names: readonly string[]
+  names: readonly string[],
+  serverMissing: boolean
 ): string[] {
   if (commandBinaryName(command) !== 'codex' || names.length === 0)
     return [...command]
   const list = names.map((name) => JSON.stringify(name)).join(',')
+  const prefix = `mcp_servers.${PROJECTS_MCP_SERVER_NAME}`
+  const serverOptions = serverMissing
+    ? [
+        '-c',
+        `${prefix}.command=${JSON.stringify(CANONICAL_PROJECTS_MCP.command)}`,
+        '-c',
+        `${prefix}.args=${JSON.stringify(CANONICAL_PROJECTS_MCP.args)}`,
+      ]
+    : []
   return [
     command[0]!,
+    ...serverOptions,
     '-c',
-    `mcp_servers.${PROJECTS_MCP_SERVER_NAME}.env_vars=[${list}]`,
+    `${prefix}.env_vars=[${list}]`,
     ...command.slice(1),
   ]
 }

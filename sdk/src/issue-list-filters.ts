@@ -27,16 +27,16 @@ export const issueListFilters = z.object({
   parent: many('Parent Issue identifier, ID or none.'),
   state: many('Open, backlog, unstarted, started, completed or canceled.'),
   createdSince: instant.describe(
-    'Created since Unix seconds, ISO date or duration such as -P7D.'
+    'Created since Unix seconds, ISO date or duration such as -P7D or -PT2H.'
   ),
   updatedSince: instant.describe(
-    'Updated since Unix seconds, ISO date or duration such as -P7D.'
+    'Updated since Unix seconds, ISO date or duration such as -P7D or -PT2H.'
   ),
   completedSince: instant.describe(
-    'Completed since Unix seconds, ISO date or duration such as -P7D.'
+    'Completed since Unix seconds, ISO date or duration such as -P7D or -PT2H.'
   ),
   dueBefore: instant.describe(
-    'Due before Unix seconds, ISO date or duration such as -P7D.'
+    'Due before Unix seconds, ISO date or duration such as -P7D or -PT2H.'
   ),
   blocked: z.boolean().optional().describe('Has an unresolved blocker.'),
   claimed: z.boolean().optional().describe('Has a live agent claim.'),
@@ -79,10 +79,17 @@ export function issueFilterError(
 }
 
 function dateValue(value: string | number, now: number) {
-  const duration = /^-P(\d+)([DW])$/.exec(String(value))
+  const raw = String(value)
+  const duration = /^-P(\d+)([DW])$/.exec(raw)
   if (duration)
     return now - Number(duration[1]) * (duration[2] === 'W' ? 604800 : 86400)
-  if (/^\d+$/.test(String(value))) return Number(value)
+  const timeDuration = /^-PT(\d+)([HM])$/.exec(raw)
+  if (timeDuration)
+    return (
+      now -
+      Number(timeDuration[1]) * (timeDuration[2] === 'H' ? 3600 : 60)
+    )
+  if (/^\d+$/.test(raw)) return Number(raw)
   if (
     typeof value === 'string' &&
     /^\d{4}-\d\d-\d\d(?:T.*)?$/.test(value) &&
@@ -90,7 +97,7 @@ function dateValue(value: string | number, now: number) {
   )
     return Math.floor(Date.parse(value) / 1000)
   throw new Error(
-    'Expected Unix seconds, an ISO date or a duration such as -P7D.'
+    'Expected Unix seconds, an ISO date or a duration such as -P7D or -PT2H.'
   )
 }
 

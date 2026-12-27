@@ -285,6 +285,165 @@ describe('agent sessions', () => {
       await s.close()
     }
   })
+  it('names unfinished workers and suggests acknowledgements when session.end is refused', async () => {
+    const s = await setup()
+    s.end.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'agent-sessions/unfinished-children',
+        message: 'Unfinished child executions require acknowledgement.',
+        param: 'acknowledgements',
+        details: {
+          children: [
+            {
+              id: 'agex_worker_one',
+              issueId: 'iss_1',
+              outcome: 'failed',
+              report: { title: 'Login fix results' },
+            },
+            {
+              id: 'agex_worker_two',
+              issueId: 'iss_2',
+              outcome: null,
+              report: null,
+            },
+          ],
+        },
+      },
+    } as never)
+    try {
+      const result = await callOperation(s.registry, 'session.end', {
+        session: 'root',
+        outcome: 'completed',
+        summary: 'Done',
+      })
+      expect(result.isError).toBe(true)
+      const text = textOf(result)
+      expect(text).toContain(
+        'Error [agent-sessions/unfinished-children]: Unfinished child executions require acknowledgement.'
+      )
+      expect(text).toContain('agex_worker_one failed Login fix results')
+      expect(text).toContain('agex_worker_two still open no report')
+      expect(text).toContain('Send the end again with acknowledgements')
+      expect(text).toContain(
+        '{"acknowledgements":[{"childId":"agex_worker_one","reason":"reviewed"},{"childId":"agex_worker_two","reason":"reviewed"}]}'
+      )
+      expect(result.structuredContent).toMatchObject({
+        error: { code: 'agent-sessions/unfinished-children' },
+        suggestedAcknowledgements: [
+          { childId: 'agex_worker_one', reason: 'reviewed' },
+          { childId: 'agex_worker_two', reason: 'reviewed' },
+        ],
+      })
+    } finally {
+      await s.close()
+    }
+  })
+  it('lists at most 20 unfinished workers and suggests acknowledgements for all of them', async () => {
+    const s = await setup()
+    const children = Array.from({ length: 25 }, (_, index) => ({
+      id: `agex_worker_${String(index + 1).padStart(2, '0')}`,
+      issueId: `iss_${index + 1}`,
+      outcome: 'completed',
+      report: { title: `Worker ${index + 1} report` },
+    }))
+    s.end.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'agent-sessions/unfinished-children',
+        message: 'Unfinished child executions require acknowledgement.',
+        param: 'acknowledgements',
+        details: { children },
+      },
+    } as never)
+    try {
+      const result = await callOperation(s.registry, 'session.end', {
+        session: 'root',
+        outcome: 'completed',
+        summary: 'Done',
+      })
+      expect(result.isError).toBe(true)
+      const text = textOf(result)
+      const [workerSection] = text.split(
+        'Send the end again with acknowledgements'
+      )
+      const workerLines = workerSection!
+        .split('\n')
+        .filter((line) => line.startsWith('agex_worker_'))
+      expect(workerLines).toHaveLength(20)
+      expect(workerLines[19]).toBe(
+        'agex_worker_20 completed Worker 20 report'
+      )
+      expect(workerSection).not.toContain('agex_worker_21')
+      expect(workerSection!.trimEnd().endsWith('and 5 more')).toBe(true)
+      expect(result.structuredContent).toMatchObject({
+        suggestedAcknowledgements: children.map((child) => ({
+          childId: child.id,
+          reason: 'reviewed',
+        })),
+      })
+    } finally {
+      await s.close()
+    }
+  })
+  it('answers another session.end refusal as before', async () => {
+    const s = await setup()
+    const error = {
+      code: 'agent-sessions/runtime-owned',
+      message: 'A runtime still owns this execution. Cancel it through its daemon.',
+      param: 'sessionId',
+      details: { runtime: 'daemon' },
+    }
+    s.end.mockResolvedValueOnce({ data: null, error } as never)
+    try {
+      const result = await callOperation(s.registry, 'session.end', {
+        session: 'root',
+        outcome: 'completed',
+        summary: 'Done',
+      })
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain(
+        'Error [agent-sessions/runtime-owned]: A runtime still owns this execution. Cancel it through its daemon.\nField: sessionId'
+      )
+      expect(textOf(result)).not.toContain(
+        'Send the end again with acknowledgements'
+      )
+      expect(result.structuredContent).toEqual({ error })
+    } finally {
+      await s.close()
+    }
+  })
+  it('answers as before when unfinished children details have another shape', async () => {
+    const s = await setup()
+    s.end.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'agent-sessions/unfinished-children',
+        message: 'Unfinished child executions require acknowledgement.',
+        param: 'acknowledgements',
+        details: { children: 'not a list' },
+      },
+    } as never)
+    try {
+      const result = await callOperation(s.registry, 'session.end', {
+        session: 'root',
+        outcome: 'completed',
+        summary: 'Done',
+      })
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain(
+        'Error [agent-sessions/unfinished-children]: Unfinished child executions require acknowledgement.'
+      )
+      expect(textOf(result)).not.toContain(
+        'Send the end again with acknowledgements'
+      )
+      expect(result.structuredContent).not.toHaveProperty(
+        'suggestedAcknowledgements'
+      )
+    } finally {
+      await s.close()
+    }
+  })
   it('forwards task issue and worker execution links', async () => {
     const s = await setup()
     const update = vi.spyOn(s.operator.agentSessions, 'update')

@@ -1,13 +1,15 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
+import { CANONICAL_PROJECTS_MCP } from '../canonical.js'
 import type { HarnessId } from '../harness.js'
 import { detectDelegateLaunch } from '../integration/hook-run.js'
 import {
   buildHarnessCommand,
   buildDelegatedHarnessCommand,
+  codexMcpServerMissing,
   extractHarnessIdentity,
   forwardCodexMcpEnv,
   headlessAccessFor,
@@ -267,21 +269,93 @@ describe('catalog headless commands', () => {
 })
 
 describe('forwardCodexMcpEnv', () => {
-  it('names the worker variables in the Codex MCP server env_vars', () => {
+  const tempDirs: string[] = []
+
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0))
+      rmSync(dir, { recursive: true, force: true })
+  })
+
+  function tempDir(): string {
+    const dir = mkdtempSync(join(tmpdir(), 'codex-mcp-env-'))
+    tempDirs.push(dir)
+    return dir
+  }
+
+  const command = ['codex', 'exec', '--model', 'gpt-5', 'work']
+  const names = [
+    'PROJECTS_DELEGATION_TOKEN',
+    'PROJECTS_EXECUTION_ID',
+    'INIT_CWD',
+  ]
+  const envVars =
+    'mcp_servers.876-projects.env_vars=["PROJECTS_DELEGATION_TOKEN","PROJECTS_EXECUTION_ID","INIT_CWD"]'
+
+  it('names the worker variables when the Codex home defines the server', () => {
+    const codexHome = tempDir()
+    writeFileSync(
+      join(codexHome, 'config.toml'),
+      '[mcp_servers."876-projects"]\ncommand = "npx"\nargs = []\n'
+    )
+
     expect(
       forwardCodexMcpEnv(
-        ['codex', 'exec', '--model', 'gpt-5', 'work'],
-        ['PROJECTS_DELEGATION_TOKEN', 'PROJECTS_EXECUTION_ID', 'INIT_CWD']
+        command,
+        names,
+        codexMcpServerMissing({ CODEX_HOME: codexHome })
       )
+    ).toEqual(['codex', '-c', envVars, 'exec', '--model', 'gpt-5', 'work'])
+  })
+
+  it('defines the server before env_vars when config.toml omits it', () => {
+    const home = tempDir()
+    mkdirSync(join(home, '.codex'), { recursive: true })
+    writeFileSync(join(home, '.codex', 'config.toml'), 'model = "gpt-5"\n')
+
+    expect(
+      forwardCodexMcpEnv(command, names, codexMcpServerMissing({ HOME: home }))
     ).toEqual([
       'codex',
       '-c',
-      'mcp_servers.876-projects.env_vars=["PROJECTS_DELEGATION_TOKEN","PROJECTS_EXECUTION_ID","INIT_CWD"]',
+      `mcp_servers.876-projects.command=${JSON.stringify(CANONICAL_PROJECTS_MCP.command)}`,
+      '-c',
+      `mcp_servers.876-projects.args=${JSON.stringify(CANONICAL_PROJECTS_MCP.args)}`,
+      '-c',
+      envVars,
       'exec',
       '--model',
       'gpt-5',
       'work',
     ])
+  })
+
+  it('defines the server when config.toml does not exist', () => {
+    expect(
+      forwardCodexMcpEnv(
+        command,
+        names,
+        codexMcpServerMissing({ HOME: tempDir() })
+      )
+    ).toEqual([
+      'codex',
+      '-c',
+      `mcp_servers.876-projects.command=${JSON.stringify(CANONICAL_PROJECTS_MCP.command)}`,
+      '-c',
+      `mcp_servers.876-projects.args=${JSON.stringify(CANONICAL_PROJECTS_MCP.args)}`,
+      '-c',
+      envVars,
+      'exec',
+      '--model',
+      'gpt-5',
+      'work',
+    ])
+  })
+
+  it('treats an unreadable config.toml as missing', () => {
+    const codexHome = tempDir()
+    mkdirSync(join(codexHome, 'config.toml'))
+
+    expect(codexMcpServerMissing({ CODEX_HOME: codexHome })).toBe(true)
   })
 })
 

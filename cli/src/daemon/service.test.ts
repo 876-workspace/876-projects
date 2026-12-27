@@ -9,6 +9,7 @@ import {
   daemonOutsideUnit,
   installService,
   launchdPlistPath,
+  runningServiceManager,
   uninstallService,
   updateService,
   type ServiceRunner,
@@ -144,5 +145,49 @@ describe('daemon service', () => {
     expect(calls[0]).toBe(
       'systemctl --user disable --now eight76-daemon.service'
     )
+  })
+})
+
+describe('runningServiceManager', () => {
+  it('reports an active user unit first', async () => {
+    const result = await runningServiceManager(async (file, args) => {
+      calls.push([file, ...args].join(' '))
+    }, 'linux')
+    expect(result).toBe('user')
+    expect(calls).toEqual(['systemctl --user is-active eight76-daemon.service'])
+  })
+
+  it('falls back to an active system unit when the user unit is inactive', async () => {
+    const result = await runningServiceManager(async (file, args) => {
+      calls.push([file, ...args].join(' '))
+      if (args.includes('--user')) throw new Error('inactive')
+    }, 'linux')
+    expect(result).toBe('system')
+    expect(calls).toEqual([
+      'systemctl --user is-active eight76-daemon.service',
+      'systemctl is-active eight76-daemon.service',
+    ])
+  })
+
+  it('returns null when systemctl is missing or no unit is active', async () => {
+    const result = await runningServiceManager(async (file, args) => {
+      calls.push([file, ...args].join(' '))
+      throw Object.assign(new Error('spawn systemctl ENOENT'), {
+        code: 'ENOENT',
+      })
+    }, 'linux')
+    expect(result).toBeNull()
+    expect(calls).toEqual([
+      'systemctl --user is-active eight76-daemon.service',
+      'systemctl is-active eight76-daemon.service',
+    ])
+  })
+
+  it('does not ask systemctl outside Linux', async () => {
+    const result = await runningServiceManager(async (file, args) => {
+      calls.push([file, ...args].join(' '))
+    }, 'darwin')
+    expect(result).toBeNull()
+    expect(calls).toEqual([])
   })
 })

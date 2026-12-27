@@ -1100,7 +1100,10 @@ async function authorizeGrantedWorkerRequest(
       typeof input.params.issueRef === 'string' &&
       scope.canWriteIssue(input.params.issueRef)
     )
-  if (orchestrator && route === 'POST /issues' && !crossProject)
+  // A check answers for a create, so it takes the permission of one.
+  const createsIssue =
+    route === 'POST /issues' || route === 'POST /issues/check'
+  if (orchestrator && createsIssue && !crossProject)
     return (
       allowed('issue.create') &&
       input.body.actorUserId == null &&
@@ -1115,7 +1118,7 @@ async function authorizeGrantedWorkerRequest(
         (typeof input.body.parentIssueId === 'string' &&
           (await scope.canWriteIssue(input.body.parentIssueId))))
     )
-  if (beyondRole && route === 'POST /issues')
+  if (beyondRole && createsIssue)
     return (
       allowed('issue.create') &&
       input.body.actorUserId == null &&

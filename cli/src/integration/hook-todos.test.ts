@@ -6,6 +6,10 @@ const now = 10_000_000
 const ago = (minutes: number) => now - minutes * 60_000
 const noList = { list: null }
 const item = (title: string, status: string) => ({ title, status })
+const task = (
+  title: string,
+  status: 'pending' | 'in_progress' | 'done' | 'skipped'
+) => ({ id: title, title, status })
 const empty =
   '876: this session has no todo list yet. Call projects_session with action update and tasks, one item per step, with one in_progress.'
 const stale = (minutes: number, current: string) =>
@@ -87,6 +91,58 @@ describe('todoReminder', () => {
     expect(todoReminder(previous, noList, now)).toEqual({
       next: { ...previous, remindedAt: now },
       text: stale(16, 'Write tests'),
+    })
+  })
+
+  it.each([
+    [
+      'the first in-progress task',
+      [task('A', 'pending'), task('New', 'in_progress')],
+      'New',
+    ],
+    [
+      'the first pending task',
+      [task('A', 'done'), task('New', 'pending')],
+      'New',
+    ],
+  ])('names %s from the latest tasks', (_name, tasks, current) => {
+    const previous = {
+      uses: 10,
+      at: now - 16 * 60_000 - 59_000,
+      sent: true,
+      current: 'Old',
+    }
+    expect(todoReminder(previous, noList, now, tasks)).toEqual({
+      next: { ...previous, remindedAt: now },
+      text: stale(16, current),
+    })
+  })
+
+  it('sends no reminder when every task is done', () => {
+    const previous = {
+      uses: 10,
+      at: now - 16 * 60_000 - 59_000,
+      sent: true,
+      current: 'Old',
+    }
+    expect(
+      todoReminder(previous, noList, now, [
+        task('A', 'done'),
+        task('B', 'done'),
+      ])
+    ).toEqual({ next: previous, text: null })
+  })
+
+  it('uses the stored title when tasks are empty', () => {
+    const previous = {
+      uses: 10,
+      at: now - 16 * 60_000 - 59_000,
+      sent: true,
+      current: 'Old',
+    }
+    expect(todoReminder(previous, noList, now, [])).toEqual({
+      next: { ...previous, remindedAt: now },
+      text: stale(16, 'Old'),
     })
   })
 

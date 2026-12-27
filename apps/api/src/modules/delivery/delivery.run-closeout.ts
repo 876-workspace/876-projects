@@ -8,6 +8,10 @@ import * as repository from './delivery.run-closeout.repository.js'
 import { cascadeGoalStatusForIssueSafely } from './delivery.status-cascade.js'
 
 const FENCE_PATTERN = /^\s*(?:[-*+]\s+)?(`{3,}(?=[^`]*$)|~{3,})(.*)$/
+const ISSUE_KEY_PATTERN = /^([A-Z][A-Z0-9]{1,15})-(\d+)\b/
+const ISSUE_RANGE_PATTERN =
+  /^([A-Z][A-Z0-9]{1,15})-(\d+)\s+(?:to|through|-|–)\s+([A-Z][A-Z0-9]{1,15})-(\d+)\b/
+const MAX_ISSUE_RANGE_KEYS = 200n
 
 /** Drops fenced code and block quotes, including lazy quote continuations. */
 function stripBlocks(text: string): string {
@@ -46,8 +50,23 @@ export function classifyIssueKeys(body: string | null | undefined) {
   if (/^none\b/i.test(list)) return []
   const keys = []
   for (const entry of list.split(',')) {
-    const key = entry.trim().match(/^[A-Z][A-Z0-9]{1,15}-\d+\b/)?.[0]
+    const part = entry.trim()
+    const key = part.match(ISSUE_KEY_PATTERN)?.[0]
     if (!key) break
+    const range = part.match(ISSUE_RANGE_PATTERN)
+    if (range) {
+      const [, prefix, fromNumber, endPrefix, toNumber] = range
+      if (prefix === endPrefix) {
+        const start = BigInt(fromNumber)
+        const end = BigInt(toNumber)
+        const count = end - start + 1n
+        if (count > 1n && count <= MAX_ISSUE_RANGE_KEYS) {
+          for (let number = start; number <= end; number += 1n)
+            keys.push(`${prefix}-${number}`)
+          continue
+        }
+      }
+    }
     keys.push(key)
   }
   return [...new Set(keys)]

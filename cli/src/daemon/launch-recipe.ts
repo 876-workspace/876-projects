@@ -20,6 +20,7 @@ import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
 import { resolveCheckedLaunchModel } from '../model-catalog.js'
 import {
   buildDelegatedHarnessCommand,
+  codexMcpServerMissing,
   forwardCodexMcpEnv,
   headlessAccessFor,
 } from '../harnesses/command.js'
@@ -702,7 +703,8 @@ export async function buildLaunchRecipe(input: {
             prompt,
             { nativeSessionId, claudeConfigDir: route.env?.CLAUDE_CONFIG_DIR }
           ),
-          Object.keys(child.env).filter((key) => key.startsWith('PROJECTS_'))
+          Object.keys(child.env).filter((key) => key.startsWith('PROJECTS_')),
+          codexMcpServerMissing(child.env)
         ),
         route.harness,
         host.homeDir

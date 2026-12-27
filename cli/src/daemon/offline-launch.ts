@@ -14,6 +14,7 @@ import {
 import type { HostEnvironment } from '../env.js'
 import {
   buildDelegatedHarnessCommand,
+  codexMcpServerMissing,
   forwardCodexMcpEnv,
   headlessAccessFor,
   headlessAccessWarning,
@@ -370,7 +371,11 @@ export async function launchOffline(
     if (!options.attach) {
       command[0] = binary
       command = await workerPromptInput(
-        forwardCodexMcpEnv(command, Object.keys(injection)),
+        forwardCodexMcpEnv(
+          command,
+          Object.keys(injection),
+          codexMcpServerMissing(child.env)
+        ),
         route.harness,
         env.homeDir
       )

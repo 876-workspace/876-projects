@@ -2,7 +2,10 @@ import { resolve } from 'node:path'
 
 import { daemonPaths } from '@876/projects/agent-daemon'
 
-import { forwardCodexMcpEnv } from '../../harnesses/command.js'
+import {
+  codexMcpServerMissing,
+  forwardCodexMcpEnv,
+} from '../../harnesses/command.js'
 import { buildChildEnv } from '../child-env.js'
 import { nonInteractiveGitEnv } from '../git-env.js'
 import type { InstallRoute } from '../launch-target.js'
@@ -67,7 +70,12 @@ export function buildWorkerEnv(params: WorkerEnvParams): {
 /** Lets a Codex MCP server read the injected variables. */
 export function forwardInjectedEnv(
   command: readonly string[],
-  injection: Record<string, string>
+  injection: Record<string, string>,
+  env: Readonly<Record<string, string | undefined>>
 ): string[] {
-  return forwardCodexMcpEnv(command, Object.keys(injection))
+  return forwardCodexMcpEnv(
+    command,
+    Object.keys(injection),
+    codexMcpServerMissing(env)
+  )
 }

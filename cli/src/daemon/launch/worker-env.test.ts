@@ -42,8 +42,11 @@ describe('worker env', () => {
 
   it('forwards the injected names to a Codex MCP server only', () => {
     const injection = { A: '1', B: '2' }
-    expect(forwardInjectedEnv(['codex', 'exec'], injection)).toContain('-c')
-    expect(forwardInjectedEnv(['claude', '-p'], injection)).toEqual([
+    const env = { HOME: '/missing-codex-home' }
+    expect(forwardInjectedEnv(['codex', 'exec'], injection, env)).toContain(
+      '-c'
+    )
+    expect(forwardInjectedEnv(['claude', '-p'], injection, env)).toEqual([
       'claude',
       '-p',
     ])

@@ -583,7 +583,12 @@ export function projectResult(
     ? result.structuredContent
     : undefined
   const view = projection.view ?? 'summary'
-  const fields = projection.fields?.length ? projection.fields : undefined
+  const resource = projection.record ?? projection.rows
+  const fields = projection.fields?.length
+    ? projection.fields.map((field) =>
+        field === 'key' && resource === 'issue' ? 'identifier' : field
+      )
+    : undefined
   if (!fields && view === 'detail')
     return projection.record ? capChildren(result, projection.record) : result
 

@@ -873,8 +873,8 @@ async function serverGates(
       })
     return open === 0 && !spec.join
   })
-  // PROJ-1123: with enforcement off, claims never hold a request.
-  if (!eligible.length || !claimRefusalsEnabled()) return result
+  if (!eligible.length) return result
+  const scopeRefusalsEnabled = claimRefusalsEnabled()
   const executions = await tx.execution.findMany({
     where: { tenantId, id: { in: eligible.map(({ row }) => row.taskId) } },
     select: {
@@ -938,7 +938,7 @@ async function serverGates(
       })
       continue
     }
-    if (spec.repository && spec.scopePaths.length) {
+    if (scopeRefusalsEnabled && spec.repository && spec.scopePaths.length) {
       const hit = claims.find(
         (claim) =>
           claim.repository === spec.repository &&

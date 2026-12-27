@@ -462,3 +462,59 @@ it('keeps the whole plan when a native session resumes after exit', async () => 
     { id: '2', title: 'Write', status: 'in_progress' },
   ])
 })
+
+it('names the current task after two updates run together', async () => {
+  const homeDir = tempHome()
+  const api = makeApi()
+  await writeState(homeDir, 'two-updates', {
+    harness: 'claude-code',
+    sessionId: 'agex_parent',
+    todoList: {
+      uses: 10,
+      at: Date.now() - 16 * 60_000,
+      sent: true,
+      current: 'Old',
+    },
+    tasks: [
+      { id: '1', title: 'Old', status: 'in_progress' },
+      { id: '2', title: 'New', status: 'pending' },
+    ],
+  })
+  const deps = {
+    homeDir,
+    env: { PROJECTS_DAEMON: 'off' },
+    api,
+  }
+  const update = (taskId: string, status: 'pending' | 'in_progress') =>
+    runHook(
+      'claude-code',
+      'PostToolUse',
+      JSON.stringify({
+        session_id: 'two-updates',
+        tool_name: 'TaskUpdate',
+        tool_input: { taskId, status },
+        tool_response: { success: true },
+      }),
+      deps
+    )
+
+  await Promise.all([update('1', 'pending'), update('2', 'in_progress')])
+  expect((await readState(homeDir, 'two-updates'))?.tasks).toEqual([
+    { id: '1', title: 'Old', status: 'pending' },
+    { id: '2', title: 'New', status: 'in_progress' },
+  ])
+
+  const output = await runHook(
+    'claude-code',
+    'PostToolUseNotices',
+    JSON.stringify({
+      session_id: 'two-updates',
+      tool_name: 'Bash',
+      tool_input: { command: 'ls' },
+    }),
+    deps
+  )
+  expect(parseHookContext(output).additionalContext).toContain(
+    'shows "New" as current'
+  )
+})

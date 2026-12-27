@@ -6,6 +6,7 @@ import type { AgentSession, Brief } from '@876/projects'
 import { describeApiError } from '../api-error.js'
 import {
   buildDelegatedHarnessCommand,
+  codexMcpServerMissing,
   forwardCodexMcpEnv,
 } from '../harnesses/command.js'
 import { workerPromptInput } from '../harnesses/worker-prompt-input.js'
@@ -194,7 +195,12 @@ async function buildLaunch(input: {
     ...(session.issueId ? { PROJECTS_ISSUE_ID: session.issueId } : {}),
     INIT_CWD: cwd,
   }
-  const forwardedCommand = forwardCodexMcpEnv(command, Object.keys(injection))
+  const env = buildLaunchEnv(baseEnv, injection, harness)
+  const forwardedCommand = forwardCodexMcpEnv(
+    command,
+    Object.keys(injection),
+    codexMcpServerMissing(env)
+  )
   const launchHarness = launchHarnessId(harness)
   return {
     executionId: session.id,
@@ -204,7 +210,7 @@ async function buildLaunch(input: {
       briefId && launchHarness
         ? await workerPromptInput(forwardedCommand, launchHarness, homeDir)
         : forwardedCommand,
-    env: buildLaunchEnv(baseEnv, injection, harness),
+    env,
     homeDir,
   }
 }

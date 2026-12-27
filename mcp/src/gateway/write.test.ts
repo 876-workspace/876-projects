@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { mockComment, mockIssue } from '../handlers.test-fixtures.js'
+import {
+  mockComment,
+  mockIssue,
+  mockWorkItemType,
+} from '../handlers.test-fixtures.js'
 import { createIdempotencyStore } from './idempotency.js'
 import { handleWrite } from './write.js'
 import { connectedGateway, depsOf, extra, textOf } from './test-support.js'
@@ -596,5 +600,86 @@ describe('projects_write', () => {
       predecessorIssueId: 'PROJ-177',
       successorIssueId: 'PROJ-178',
     })
+  })
+})
+
+describe('projects_write issue.create dry run', () => {
+  const dryRun = (
+    g: Awaited<ReturnType<typeof gateway>>,
+    input: Record<string, unknown> = {}
+  ) =>
+    write(g, {
+      resource: 'issue',
+      action: 'create',
+      dryRun: true,
+      items: [{ input: { title: 'Keep filters', ...input } }],
+    })
+
+  const answering = async (
+    answer: Awaited<
+      ReturnType<
+        Awaited<ReturnType<typeof gateway>>['operator']['issues']['check']
+      >
+    >
+  ) => {
+    const g = await gateway()
+    return {
+      g,
+      check: vi.spyOn(g.operator.issues, 'check').mockResolvedValue(answer),
+      create: vi.spyOn(g.operator.issues, 'create'),
+    }
+  }
+
+  it('asks the API to check a valid Issue and never creates it', async () => {
+    const { g, check, create } = await answering({
+      data: { object: 'issue.check', valid: true },
+      error: null,
+    })
+    const result = await dryRun(g)
+    expect(result.isError).not.toBe(true)
+    expect(textOf(result).split('\n')[0]).toBe(
+      'issue.create: 1 of 1 succeeded (dry run)'
+    )
+    expect(check).toHaveBeenCalledWith(
+      'org_test_123',
+      expect.objectContaining({ title: 'Keep filters' })
+    )
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('refuses an unknown type with the list of types', async () => {
+    const { g, create } = await answering({
+      data: null,
+      error: {
+        code: 'projects/work-item-type-not-found',
+        message: 'Work item type not found.',
+      },
+    })
+    vi.spyOn(g.operator.workItemTypes, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [mockWorkItemType],
+        has_more: false,
+        total_count: 1,
+        url: '/work-item-types',
+      },
+      error: null,
+    })
+    const result = await dryRun(g, { typeKey: 'enhancement' })
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain('enhancement')
+    expect(textOf(result)).toContain('task')
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('answers ok with a note when the API cannot be reached', async () => {
+    const { g, create } = await answering({
+      data: null,
+      error: { code: 'network/offline', message: 'No internet connection.' },
+    })
+    const result = await dryRun(g)
+    expect(result.isError).not.toBe(true)
+    expect(textOf(result)).toContain('type and Goal were not checked')
+    expect(create).not.toHaveBeenCalled()
   })
 })
