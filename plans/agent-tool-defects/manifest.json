@@ -1,0 +1,361 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798405259,
+  "project": "PROJ",
+  "planId": "wpg_01a2b94d1fa072bbb6829a6a1eadb9d0",
+  "runId": "imprun_01a2b94d2300740bb4b2a6daa33e4298",
+  "issueId": "iss_01a2b94aec9570e4896b461c9ca4cb6b",
+  "issue": "PROJ-1509",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2b94d1fa072bbb6829a6a1eadb9d0",
+      "action": "created",
+      "base": {
+        "title": "Twenty small defects of the agent tools",
+        "body": "Base: `main`\nPlan Issue: PROJ-1509\n\n## Summary\n\nTwenty separate defects of the API, the MCP server, the SDK and `eight76`. Each has its own Issue, Brief and commit. Three workers run side by side, each in its own part of the code.\n\n## Phases\n\n| Phase | Name | Issue | Needs | Brief |\n| --- | --- | --- | --- | --- |\n| 1 | Key ranges in the Issues line of a pull request | PROJ-1498 | none | briefs/01-key-ranges-in-the-issues-line.md |\n| 2 | Issue search with several words | PROJ-1489 | none | briefs/02-issue-search-with-several-words.md |\n| 3 | Goal of another project in the answer | PROJ-1477 | none | briefs/03-goal-of-another-project.md |\n| 4 | Reason in the refusal of a plan | PROJ-1458 | none | briefs/04-reason-in-a-refused-plan.md |\n| 5 | Durations in hours in Issue filters | PROJ-1478 | none | briefs/05-durations-in-hours.md |\n| 6 | Key as a field of an Issue | PROJ-1488 | none | briefs/06-key-as-a-field-of-an-issue.md |\n| 7 | Issue types in the help for creating an Issue | PROJ-1476 | none | briefs/07-issue-types-in-the-help.md |\n| 8 | Dry run of a new Issue | PROJ-1475 | none | briefs/08-dry-run-of-a-new-issue.md |\n| 9 | Workers named in the refusal to end a session | PROJ-1470 | none | briefs/09-workers-named-in-the-refusal-to-end.md |\n| 10 | New session after an ended one | PROJ-1479 | none | briefs/10-new-session-after-an-ended-one.md |\n| 11 | Account state with a fresh reading | PROJ-1480 | none | briefs/11-account-state-with-a-fresh-reading.md |\n| 12 | Name of a new orchestrator | PROJ-1468 | none | briefs/12-name-of-a-new-orchestrator.md |\n| 13 | Limits and refs in tool calls | PROJ-1464 | none | briefs/13-limits-and-refs-in-tool-calls.md |\n| 14 | Current entry in the to-do reminder | PROJ-1449 | none | briefs/14-current-entry-in-the-to-do-reminder.md |\n| 15 | Codex home without the 876 server | PROJ-1501 | none | briefs/15-codex-home-without-the-876-server.md |\n| 16 | Daemon restart with an installed service | PROJ-1430 | none | briefs/16-daemon-restart-with-an-installed-service.md |\n| 17 | Memory of the SDK typecheck | PROJ-1412 | none | briefs/17-memory-of-the-sdk-typecheck.md |\n| 18 | Inactivity test of eight76 wait | PROJ-1188 | none | briefs/18-inactivity-test-on-a-fast-machine.md |\n| 19 | Session tests under load | PROJ-1216 | none | briefs/19-session-tests-under-load.md |\n\nPhase 14 repairs PROJ-1449 and PROJ-1494, which have one cause.\n\n## Order\n\n| Lane | Phases | Part of the code |\n| --- | --- | --- |\n| API | 1 to 4, after PROJ-1508 | `apps/api` |\n| Tools | 5 to 13 | `mcp`, `sdk` |\n| Command line | 14 to 19 | `cli`, tests |\n\n## Verification\n\nThe orchestrator reads every diff, runs the changed tests again and the typechecks once for each lane. The release waits for the owner.\n"
+      }
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2b94aec9570e4896b461c9ca4cb6b",
+      "action": "unchanged"
+    },
+    "briefs/01-key-ranges-in-the-issues-line.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b94d4cf17173929b5fa1065bc3d2",
+      "action": "created",
+      "base": {
+        "title": "Key ranges in the Issues line of a pull request",
+        "objective": "Finalize closes every Issue of a range such as \"INV-834 to INV-877\".",
+        "body": "## Objective\n\nFinalize closes every Issue of a range such as \"INV-834 to INV-877\".\n\n## Scope\n\n- `apps/api/src/modules/delivery/delivery.run-closeout.ts`\n- the test file beside each of them\n\n## Current code\n\n- `classifyIssueKeys(body)` splits the line that starts with \"Issues:\" at commas and takes the first key of each part. It stops at the first part without a key.\n- \"INV-737, INV-834 to INV-877\" gives INV-737 and INV-834.\n\n## Requirements\n\n1. A part of the form `KEY-a to KEY-b` gives every key from a to b, both included. Accept \"to\", \"-\", \"–\" and \"through\" between two full keys, with spaces around them.\n2. Both keys must have the same prefix, b must be greater than a, and a range holds at most 200 keys. Otherwise return only the first key of that part, as today.\n3. Text after a complete range is ignored, as text after a key is today.\n4. Order and removal of duplicates stay as they are.\n\n## Tests to write\n\n- \"Issues: INV-737, INV-834 to INV-836\" gives four keys.\n- \"INV-5 to INV-3\" and \"INV-1 to CRM-3\" give only the first key.\n- A range of 201 keys gives only the first key.\n\n## Verification\n\n`pnpm --filter @876/projects-api exec vitest run src/modules/delivery/delivery.run-closeout --maxWorkers=2`. Read `guidance/worker-rules.md` of this plan first.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/modules/delivery/delivery.run-closeout.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-issue-search-with-several-words.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b94d51e074b986480a59bc54845f",
+      "action": "created",
+      "base": {
+        "title": "Issue search with several words",
+        "objective": "A search for several words finds the Issues that hold all of them, in any order.",
+        "body": "## Objective\n\nA search for several words finds the Issues that hold all of them, in any order.\n\n## Scope\n\n- the file that builds the condition for the Issue list parameter `search`. Find it with `grep -rn \"search\" apps/api/src --include=*.ts` from the list route of `apps/api/src/modules/issues/issues.routes.ts`. Change that one file\n- the test file beside each of them\n\n## Current code\n\n- `GET` of the Issue list with `search=complete Run` finds only the Issue that holds this exact phrase. `search=complete` finds many.\n- The search looks in the title, the identifier and the description.\n\n## Requirements\n\n1. Split the text at spaces. An Issue matches when each word is in the title, the identifier or the description. The words may be in different fields.\n2. Upper and lower case do not matter, as today. Use at most 8 words and ignore the rest.\n3. A text in double quotes is one phrase, without the quotes.\n4. One word gives the same result as today. Paging and the other filters stay as they are.\n5. Build the condition with Prisma, without raw SQL. If the present one is raw SQL, keep that form and pass every word as a parameter.\n\n## Tests to write\n\n- Two words in different fields find the Issue.\n- A word that is nowhere finds nothing.\n- A quoted phrase in another order finds nothing.\n\n## Verification\n\n`pnpm --filter @876/projects-api exec vitest run src/modules/issues --maxWorkers=2`. Read `guidance/worker-rules.md` of this plan first.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/modules/issues/issues.routes.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03-goal-of-another-project.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b94d56ce76c4b41e087bed1ed980",
+      "action": "created",
+      "base": {
+        "title": "Goal of another project in the answer",
+        "objective": "Adding an Issue to a Goal of another project says so, and not that the Goal does not exist.",
+        "body": "## Objective\n\nAdding an Issue to a Goal of another project says so, and not that the Goal does not exist.\n\n## Scope\n\n- `apps/api/src/modules/issues/issues.service.ts`\n- `apps/api/src/http/errors.ts`\n- the test file beside each of them\n\n## Current code\n\n- Near lines 863 and 1663: `if (body.goalId && (!goal || goal.projectId !== targetProject?.id)) return getError(\"projects/goal-not-found\")`. The two cases share one answer.\n- `goal` comes from `workStructure.resolveGoalById(tenant.id, id)`, so it belongs to the same tenant.\n\n## Requirements\n\n1. Add the error `projects/goal-in-another-project`, status 422, text: \"This Goal belongs to another project. Choose a Goal of the Issue's own project, or leave it out.\" Put it beside `projects/goal-not-found`.\n2. Return it in both places when the Goal exists and its project is another one. A Goal that does not exist stays `projects/goal-not-found`.\n3. Do not change the check inside the transaction (`lockLiveGoal`) or other modules.\n4. If a list of all error codes or an API description has a test, add the code there.\n\n## Tests to write\n\n- Create with a Goal of another project: the new code.\n- Update with one: the new code, and the Issue is unchanged.\n- Create with an unknown Goal: `projects/goal-not-found`.\n\n## Verification\n\n`pnpm --filter @876/projects-api exec vitest run src/modules/issues src/http --maxWorkers=2`. Read `guidance/worker-rules.md` of this plan first.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/modules/issues/issues.service.ts",
+          "apps/api/src/http/errors.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/04-reason-in-a-refused-plan.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b94d5ba374b3827ba5091a55bc74",
+      "action": "created",
+      "base": {
+        "title": "Reason in the refusal of a plan",
+        "objective": "A refused plan names the file, the rule and the text of the first problems.",
+        "body": "## Objective\n\nA refused plan names the file, the rule and the text of the first problems.\n\n## Scope\n\n- `apps/api/src/modules/delivery/delivery.plan-import.ts`: only near line 950\n- the test file beside each of them\n\n## Current code\n\n- When `checkPlanningFolderWriting` finds an error, the answer is `projects/plan-import-invalid` with the reason \"Record text does not follow the engineering handbook.\" The findings are only in `details.violations`.\n- `eight76 run finalize` prints the message alone, so nobody can repair the plan from it. `eight76 plans import` prints the details.\n- Each finding has `path`, `message` and `severity`.\n\n## Requirements\n\n1. Make the reason from the findings with severity \"error\": \"Record text does not follow the engineering handbook: <path>: <message>; <path>: <message>\". Name at most three, then \"and N more\".\n2. Keep `details.violations` as it is.\n3. Shorten each message to 200 characters. Change no other refusal.\n\n## Tests to write\n\n- One error: the message holds its path and text.\n- Five errors: three are named and it ends with \"and 2 more\".\n- A warning alone does not refuse, as today.\n\n## Verification\n\n`pnpm --filter @876/projects-api exec vitest run src/modules/delivery/delivery.plan-import --maxWorkers=2`. Read `guidance/worker-rules.md` of this plan first.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/modules/delivery/delivery.plan-import.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/05-durations-in-hours.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b94d887676baa2784bdaa8737555",
+      "action": "created",
+      "base": {
+        "title": "Durations in hours in Issue filters",
+        "objective": "`createdSince: -PT2H` gives the Issues of the last two hours.",
+        "body": "## Objective\n\n`createdSince: -PT2H` gives the Issues of the last two hours.\n\n## Scope\n\n- `sdk/src/issue-list-filters.ts`\n- the test file beside each of them\n\n## Current code\n\n- `dateValue` accepts `/^-P(\\d+)([DW])$/`, Unix seconds and an ISO date. Everything else is refused with \"Expected Unix seconds, an ISO date or a duration such as -P7D.\"\n\n## Requirements\n\n1. Accept also `-PT<n>H` and `-PT<n>M`, for hours and minutes. Nothing longer, such as `-P1DT2H`.\n2. The refusal says \"... or a duration such as -P7D or -PT2H.\"\n3. Add -PT2H to the four descriptions that name -P7D.\n\n## Tests to write\n\n- -PT2H is now minus 7,200 seconds and -PT30M minus 1,800, with a fixed `now`.\n- -P1DT2H and -PT are refused.\n\n## Verification\n\n`pnpm --filter @876/projects exec vitest run src/issue-list-filters --maxWorkers=2`. Then `pnpm --filter @876/projects-mcp exec vitest run src/gateway/describe src/gateway/read --maxWorkers=2`, because the descriptions are shown there. When a fixture of the tool list differs only by these texts, correct it. Read `guidance/worker-rules.md` of this plan first.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "sdk/src/issue-list-filters.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/06-key-as-a-field-of-an-issue.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b94d8cb374d9bb2d0c64b297bcb3",
+      "action": "created",
+      "base": {
+        "title": "Key as a field of an Issue",
+        "objective": "Asking an Issue list for `fields: [\"key\"]` gives the key of each Issue.",
+        "body": "## Objective\n\nAsking an Issue list for `fields: [\"key\"]` gives the key of each Issue.\n\n## Scope\n\n- `mcp/src/gateway/projection.ts`\n- `mcp/src/gateway/read.ts`, only to pass the resource on if needed\n- the test file beside each of them\n\n## Current code\n\n- An Issue has `identifier`, not `key`. Its `type`, `state` and `goal` have a `key`.\n- `selectFields` looks for a name in nested records when a record has none, so `fields: [\"key\"]` returns the keys of type and state for each row and no Issue key. `unknownFields` finds the same nested names, so nothing is reported.\n\n## Requirements\n\n1. For the resource `issue`, read `key` in `fields` as `identifier`, before anything is selected. The answer uses the name `identifier`.\n2. A dotted name such as `state.key` stays as it is, and so does `key` for every other resource.\n3. Do not change how nested names are found for other names.\n\n## Tests to write\n\n- `fields: [\"key\"]` on a list of two Issues gives two identifiers and no `type`, `state` or `goal`.\n- `fields: [\"state.key\"]` is unchanged.\n- `fields: [\"key\"]` on Goals still gives the key of the Goal.\n\n## Verification\n\n`pnpm --filter @876/projects-mcp exec vitest run src/gateway/projection src/gateway/read --maxWorkers=2`. Read `guidance/worker-rules.md` of this plan first.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "mcp/src/gateway/projection.ts",
+          "mcp/src/gateway/read.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/07-issue-types-in-the-help.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b94d90e0704ea2379aa28efb74a6",
+      "action": "created",
+      "base": {
+        "title": "Issue types in the help for creating an Issue",
+        "objective": "`projects_describe` for `issue.create` shows headings only for types that exist.",
+        "body": "## Objective\n\n`projects_describe` for `issue.create` shows headings only for types that exist.\n\n## Scope\n\n- `mcp/src/gateway/describe.ts`\n- the test file beside each of them\n\n## Current code\n\n- Near line 275 the answer lists every row of `RECORD_HEADINGS` that starts with `issue`. The table in `sdk/src/work-lints.ts` also has `issue:enhancement`, `issue:refactor`, `issue:research`, `issue:documentation` and `issue:testing`.\n- The types that exist by default are feature, task, subtask and bug. An organization can add its own, so `enhancement` may exist somewhere.\n- The table is used by the checks too. Do not change it.\n\n## Requirements\n\n1. For `issue.create` and `issue.update` show the rows `issue`, `issue:bug` and `issue:feature`.\n2. Add one sentence to the answer: \"Other kinds of work use the type task with a workKind.\" Put it beside the headings, in a field named `note`.\n3. Other resources are unchanged.\n\n## Tests to write\n\n- The answer for `issue.create` has no `issue:enhancement` and has the note.\n- The answer for `goal.create` is unchanged.\n\n## Verification\n\n`pnpm --filter @876/projects-mcp exec vitest run src/gateway/describe --maxWorkers=2`. Read `guidance/worker-rules.md` of this plan first.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "mcp/src/gateway/describe.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/08-dry-run-of-a-new-issue.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b94d953e721cb806ca4019c9e825",
+      "action": "created",
+      "base": {
+        "title": "Dry run of a new Issue",
+        "objective": "A dry run of `issue.create` refuses an unknown type and a Goal of another project, as the real call does.",
+        "body": "## Objective\n\nA dry run of `issue.create` refuses an unknown type and a Goal of another project, as the real call does.\n\n## Scope\n\n- `mcp/src/gateway/write.ts`\n- one new file `mcp/src/gateway/dry-run-checks.ts`\n- the test file beside each of them\n\n## Current code\n\n- With `dryRun: true` and no native flag, `write.ts` near line 379 only calls `deps.registry.validate(op.id, input)`, which checks the shape.\n- The real call resolves `type` and `goal` in the handler of `issue.create`. Find it with `grep -rn \"work-item-type\\|resolveType\" mcp/src/handlers.ts mcp/src/gateway/resolve.ts`. It answers: type \"enhancement\" does not exist. Types: feature, task, subtask, bug.\n\n## Requirements\n\n1. In a dry run of `issue.create`, after `validate` succeeds, look up the type, and the Goal in the project of the Issue, with the same functions the real call uses. Do not write a second copy of their rules or texts.\n2. When one is refused, the item is refused with the same code and text as in the real call.\n3. Only reads. A dry run never writes.\n4. When the lookup itself fails (network), answer ok with the note \"type and goal were not checked\".\n5. Other operations are unchanged.\n\n## Tests to write\n\n- Unknown type: `ok: false` with the text of the real call.\n- Goal of another project: `ok: false`.\n- A valid Issue: `ok: true`, and no create call was made.\n\n## Verification\n\n`pnpm --filter @876/projects-mcp exec vitest run src/gateway/write --maxWorkers=2`. Read `guidance/worker-rules.md` of this plan first.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "mcp/src/gateway/write.ts",
+          "mcp/src/gateway/dry-run-checks.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/09-workers-named-in-the-refusal-to-end.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b94dccce722dac51fbd14f87c577",
+      "action": "created",
+      "base": {
+        "title": "Workers named in the refusal to end a session",
+        "objective": "The refusal to end an orchestrator names each worker, how it ended and the call to send again.",
+        "body": "## Objective\n\nThe refusal to end an orchestrator names each worker, how it ended and the call to send again.\n\n## Scope\n\n- `mcp/src/agent-session-tools.ts`: only the end of a session, near line 1520\n- the test file beside each of them\n\n## Current code\n\n- The API refuses with `agent-sessions/unfinished-children` and `details.children`: `{ id, issueId, outcome, report }` for each worker.\n- `if (r.error) return toolError(r.error)` shows only \"Unfinished child executions require acknowledgement.\"\n- An end accepts `acknowledgements: [{ childId, reason }]`.\n\n## Requirements\n\n1. When the end is refused with this code, answer an error with the same code. Its text has one line for each worker: `<id> <outcome or \"still open\"> <report title, or \"no report\">`, at most 20 lines, then \"and N more\".\n2. After the lines: \"Send the end again with acknowledgements\", and a JSON example that holds every `childId` with the reason \"reviewed\".\n3. Put the same acknowledgements in the structured answer, as `suggestedAcknowledgements`.\n4. Read `details` with a type guard or a zod schema. When it has another shape, answer as today.\n\n## Tests to write\n\n- Two workers: both ids are in the text, and the suggestion has both.\n- 25 workers: 20 lines and \"and 5 more\", and the suggestion has all 25.\n- Another error is unchanged.\n\n## Verification\n\n`pnpm --filter @876/projects-mcp exec vitest run src/agent-session-tools --maxWorkers=2`. Read `guidance/worker-rules.md` of this plan first.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "mcp/src/agent-session-tools.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/10-new-session-after-an-ended-one.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b94dd17375e58bbcd31f21971a22",
+      "action": "created",
+      "base": {
+        "title": "New session after an ended one",
+        "objective": "After its session ended, a conversation can start a new root session.",
+        "body": "## Objective\n\nAfter its session ended, a conversation can start a new root session.\n\n## Scope\n\n- `mcp/src/agent-session-tools.ts`: only the start of a session, lines 860 to 1040\n- the test file beside each of them\n\n## Current code\n\n- A start without `parent` is refused with \"parent: use your bound session to create a child\" when a session is bound.\n- Near line 920: `if (!a.parent && envBound && !namesWork)` refuses at once, also when the session named by the environment has ended.\n- Near line 1012: when `currentBound.data.state` is \"ended\" and `envBound` is set, it refuses too.\n- `envBound` is the session a launcher gave to a worker. A worker must not turn itself into a root session.\n\n## Requirements\n\n1. When the bound session has ended and it was a root session (`parentId` is empty), a start without `parent` makes a new root session. It does not matter if the start names an Issue.\n2. When the ended session has a parent, keep the refusal. Its text becomes: \"Your session has ended. Report to the session that launched you.\"\n3. When the bound session is still open, nothing changes.\n4. When the session cannot be read, keep the refusal of today.\n5. Write the order of the checks so that `retrieve` is called at most once for one session.\n\n## Tests to write\n\n- Ended root session of the environment, start without Issue: a new session.\n- Ended worker session: refused with the new text.\n- Open session: refused as today.\n\n## Verification\n\n`pnpm --filter @876/projects-mcp exec vitest run src/agent-session-tools --maxWorkers=2`. Read `guidance/worker-rules.md` of this plan first.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "mcp/src/agent-session-tools.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/11-account-state-with-a-fresh-reading.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b94dd653724a9350b0cd6bfe872c",
+      "action": "created",
+      "base": {
+        "title": "Account state with a fresh reading",
+        "objective": "The Fleet summary never calls an account signed out while a newer reading of its usage exists.",
+        "body": "## Objective\n\nThe Fleet summary never calls an account signed out while a newer reading of its usage exists.\n\n## Scope\n\n- `sdk/src/fleet-digest.ts`: only `accountEntries`\n- the test file beside each of them\n\n## Current code\n\n- `signedOut` is true when `fleet.suspendedRoutes` has a suspended route with reason \"auth\" for the account.\n- The reading beside it can be newer than that route: on 2026-12-27 two accounts showed \"signed out\" with a reading of two minutes before.\n- Read the type of `suspendedRoutes` for the time it was suspended, and the type of the reading for `observedAt`.\n\n## Requirements\n\n1. An account is signed out only when no reading that is not stale was observed after the route was suspended.\n2. When the route has no time, a reading that is not stale and younger than 15 minutes wins.\n3. A reading that itself was refused does not count as fresh. Check for its refusal field.\n4. The value that decides the revision follows the same rule.\n\n## Tests to write\n\n- Suspended at 100, reading at 200, not stale: \"89% left\".\n- Suspended at 200, reading at 100: \"signed out\".\n- Suspended at 100, refused reading at 200: \"signed out\".\n\n## Verification\n\n`pnpm --filter @876/projects exec vitest run src/fleet-digest --maxWorkers=2`. Read `guidance/worker-rules.md` of this plan first.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "sdk/src/fleet-digest.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/12-name-of-a-new-orchestrator.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b94ddb3177c78b99445f8ba28251",
+      "action": "created",
+      "base": {
+        "title": "Name of a new orchestrator",
+        "objective": "An orchestrator without an Issue has one steady name, and not the to-do it works on.",
+        "body": "## Objective\n\nAn orchestrator without an Issue has one steady name, and not the to-do it works on.\n\n## Scope\n\n- `sdk/src/agent-work-name.ts`: only the list for `input.isRoot`\n- the test file beside each of them\n\n## Current code\n\n- For a root session `workNameCandidates` falls back to `currentTask`, `pendingTask` and `doneTask`, after the session, Run, Issue and assigned Issue. To-do lists sync all the time, so the name changes with each to-do.\n- The list always ends with `UNTITLED_WORK`, \"Untitled work\".\n\n## Requirements\n\n1. Remove the three to-do candidates from the list for root sessions.\n2. A root session without any title is named \"New orchestrator\" when its role is \"orchestrator\". Otherwise it stays \"Untitled work\".\n3. Workers keep their list as it is.\n4. Correct the comment above the function.\n\n## Tests to write\n\n- Root, role orchestrator, only a current to-do: \"New orchestrator\".\n- Root with an Issue title: the title.\n- Worker with only a current to-do: the to-do, as today.\n\n## Verification\n\n`pnpm --filter @876/projects exec vitest run src/agent-work-name --maxWorkers=2`. Then search for tests that expect a to-do as the name of a root session: `grep -rln \"resolveWorkName\\|workNameCandidates\" src sdk/src apps/api/src`. Run those files, and correct an expectation only when this change explains it. Read `guidance/worker-rules.md` of this plan first.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "sdk/src/agent-work-name.ts",
+          "input.isRoot"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/13-limits-and-refs-in-tool-calls.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b94e0b90742bab72279f5cd452ca",
+      "action": "created",
+      "base": {
+        "title": "Limits and refs in tool calls",
+        "objective": "A limit above the maximum and a misplaced `ref` no longer cost a second call.",
+        "body": "## Objective\n\nA limit above the maximum and a misplaced `ref` no longer cost a second call.\n\n## Scope\n\n- `mcp/src/gateway/read.ts`\n- `mcp/src/gateway/write.ts`\n- the test file beside each of them\n\n## Current code\n\n- `limit: z.number().int().min(1).max(50)` in `read.ts` line 69 refuses 80.\n- In `projects_write` an item is `{ ref, input }`. Some operations read the target from `input`, others from `ref`: `issue_comment.create` with `{ ref: \"PROJ-1\", input: { body } }` is refused, and `{ input: { ref: \"PROJ-1\", body } }` works.\n\n## Requirements\n\n1. Accept any whole number from 1 for `limit` in the schema. Use at most 50, and add the line \"limit 80 is above the maximum; 50 used.\" to the text of the answer.\n2. In `projects_write`, when an item has `ref`, the operation has a field named `ref` in its input schema and `input.ref` is missing, copy the `ref` into `input`. When both are given and differ, refuse with \"ref and input.ref name different records.\"\n3. The shape of the tools that a client sees changes only in the description of `limit`: \"Default 10, at most 50.\" Correct the fixture of the tool list when its test asks for it.\n4. Nothing else of the Issue is part of this Brief.\n\n## Tests to write\n\n- `limit: 80` answers with 50 rows at most and the line.\n- A comment with `ref` beside `input` reaches the operation with that ref.\n- Two different refs are refused.\n\n## Verification\n\n`pnpm --filter @876/projects-mcp exec vitest run src/gateway/read src/gateway/write --maxWorkers=2`. Read `guidance/worker-rules.md` of this plan first.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "mcp/src/gateway/read.ts",
+          "mcp/src/gateway/write.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/14-current-entry-in-the-to-do-reminder.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b94e1067761c8cbfd21c40f8358f",
+      "action": "created",
+      "base": {
+        "title": "Current entry in the to-do reminder",
+        "objective": "The to-do reminder names the entry that is current now, or none.",
+        "body": "## Objective\n\nThe to-do reminder names the entry that is current now, or none.\n\n## Scope\n\n- `cli/src/integration/hook-run.ts`: only `todoReminderText`\n- `cli/src/integration/hook-todos.ts`\n- the test file beside each of them\n\n## Current code\n\n- This also repairs PROJ-1494.\n- `todoReminder` stores the title of the current entry as `todoList.current` when a hook sees a new list, and names it 15 minutes later. When two hooks run together, or an entry is renamed later, that title is old.\n- `SessionState` also has `tasks`, the newest list the hooks know. `sentTodoList` reads it for TaskCreate and TaskUpdate.\n- `todoReminderText` reads the newest state under the lock of the session, as `latest`.\n\n## Requirements\n\n1. Before the reminder text is made, take the current entry from `latest.tasks` when that list is not empty: the first one in progress, else the first pending one. Use it in place of the stored title.\n2. When `latest.tasks` is not empty and every entry is done, send no reminder.\n3. When `latest.tasks` is missing or empty, use the stored title as today.\n4. Give the list to `todoReminder` as a new optional argument, so that it stays a pure function.\n\n## Tests to write\n\n- The stored title is \"Old\" and the tasks have \"New\" in progress: the text names \"New\".\n- All tasks are done: no text.\n- No tasks: the stored title, as today.\n- Two updates at once, through `todoReminderText` or its caller: the reminder names the entry of the later list.\n\n## Verification\n\n`pnpm --dir cli exec vitest run src/integration/hook-todos src/integration/hook-run --maxWorkers=2`. Read `guidance/worker-rules.md` of this plan first.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "cli/src/integration/hook-run.ts",
+          "cli/src/integration/hook-todos.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/15-codex-home-without-the-876-server.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b94e151d700b9aa502239047b1e5",
+      "action": "created",
+      "base": {
+        "title": "Codex home without the 876 server",
+        "objective": "A worker starts with a Codex home that does not define the 876 server.",
+        "body": "## Objective\n\nA worker starts with a Codex home that does not define the 876 server.\n\n## Scope\n\n- `cli/src/harnesses/command.ts`: only `forwardCodexMcpEnv` and its callers\n- the test file beside each of them\n\n## Current code\n\n- `forwardCodexMcpEnv(command, names)` adds `-c mcp_servers.876-projects.env_vars=[...]`. When `config.toml` of the Codex home has no such server, Codex refuses to start: \"invalid transport in mcp_servers.876-projects\".\n- `CANONICAL_PROJECTS_MCP` in `cli/src/sync.ts` holds the `command` and the `args` of the server. `tomlSection` in the same file finds the section in a file.\n- The Codex home is `CODEX_HOME` of the worker's environment, or `~/.codex`.\n\n## Requirements\n\n1. When the server is missing in `config.toml` of the Codex home, or the file does not exist, add two more options before `env_vars`: `-c mcp_servers.876-projects.command=\"...\"` and `-c mcp_servers.876-projects.args=[...]`, from `CANONICAL_PROJECTS_MCP`.\n2. When the section is there, change nothing.\n3. Reading the file is done by the caller, and `forwardCodexMcpEnv` gets a boolean, so that it stays a pure function. Export the function that finds the section from `sync.ts` and use it. Do not write a second one.\n4. A file that cannot be read counts as missing. Never write to the file.\n\n## Tests to write\n\n- Section present: the command is as today.\n- Section missing: `command`, `args` and `env_vars` are there, in this order.\n- No file: the same as missing.\n\n## Verification\n\n`pnpm --dir cli exec vitest run src/harnesses/command src/sync --maxWorkers=2`. Read `guidance/worker-rules.md` of this plan first.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "cli/src/harnesses/command.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/16-daemon-restart-with-an-installed-service.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b94e1a2375afaf174e1a010808ef",
+      "action": "created",
+      "base": {
+        "title": "Daemon restart with an installed service",
+        "objective": "`eight76 daemon restart` restarts the installed service and leaves one daemon.",
+        "body": "## Objective\n\n`eight76 daemon restart` restarts the installed service and leaves one daemon.\n\n## Scope\n\n- `cli/src/daemon/commands.ts`: only the case `restart` and `restartDaemon`\n- `cli/src/daemon/service.ts`\n- the test file beside each of them\n\n## Current code\n\n- `restartDaemon` stops the daemon and starts a new one with `startDaemon`. When systemd runs the daemon with `Restart=always`, systemd starts one too, so two run.\n- `service.ts` calls `systemctl --user` with `SYSTEMD_UNIT` and has a `runner` that tests replace.\n- On the fleet machines the unit `eight76-daemon.service` is a system unit, not a user unit.\n\n## Requirements\n\n1. Add `runningServiceManager(runner)` to `service.ts`. It asks `systemctl --user is-active <unit>`, then `systemctl is-active <unit>`, and answers \"user\", \"system\" or null. A missing `systemctl` or a failure counts as null. It asks only on Linux.\n2. With \"user\" or \"system\", `restart` runs `systemctl [--user] restart <unit>`, waits until the daemon answers a ping, for at most 15 seconds, and does not call `stop` or `start`.\n3. With null, everything stays as today, also on macOS.\n4. `checkBuild` still runs first.\n5. When systemctl refuses the restart, log its text and return 1. Do not start a second daemon.\n\n## Tests to write\n\n- User unit active: one `restart` with `--user`, and no stop or start.\n- System unit active: one `restart` without `--user`.\n- No unit: stop and start, as today.\n- The restart is refused: 1, and no start.\n\n## Verification\n\n`pnpm --dir cli exec vitest run src/daemon/commands src/daemon/service --maxWorkers=2`. Read `guidance/worker-rules.md` of this plan first.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "cli/src/daemon/commands.ts",
+          "cli/src/daemon/service.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/17-memory-of-the-sdk-typecheck.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b94e4b147335857b5aab35ca7bd0",
+      "action": "created",
+      "base": {
+        "title": "Memory of the SDK typecheck",
+        "objective": "The typecheck of the SDK does not run out of memory on a machine with 8 GB.",
+        "body": "## Objective\n\nThe typecheck of the SDK does not run out of memory on a machine with 8 GB.\n\n## Scope\n\n- `sdk/package.json`: only the script `typecheck`\n- the test file beside each of them\n\n## Current code\n\n- `\"typecheck\": \"tsc --noEmit\"`. Node's default limit on a machine with 8 GB is about 2 GB, and `tsc` of the SDK needs more: \"JavaScript heap out of memory\".\n- Scripts must work in every shell, also on Windows, so `NODE_OPTIONS=... tsc` is not possible.\n\n## Requirements\n\n1. Run the same compiler with a limit of 4,096 MB: `node --max-old-space-size=4096 node_modules/typescript/bin/tsc --noEmit`. Check that this path exists in `sdk/`.\n2. Change no other script and no `tsconfig`.\n\n## Tests to write\n\n- None. Run the script.\n\n## Verification\n\n`pnpm --filter @876/projects typecheck`. Give its result and its time. Read `guidance/worker-rules.md` of this plan first.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "sdk/package.json"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/18-inactivity-test-on-a-fast-machine.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b94e4fb974a38be2cb7af211e810",
+      "action": "created",
+      "base": {
+        "title": "Inactivity test of eight76 wait",
+        "objective": "The inactivity test of `eight76 wait` passes on every machine.",
+        "body": "## Objective\n\nThe inactivity test of `eight76 wait` passes on every machine.\n\n## Scope\n\n- `cli/src/daemon/commands.test.ts`: only the test \"does not trigger inactivity-timeout while a worker is actively producing output and honors --inactivity-timeout 0 and env var\"\n- the test file beside each of them\n\n## Current code\n\n- The test fails on powerhouse at the first `expect(activeCode).toBe(1)`: the answer is 2. On other machines it passes.\n- 2 means that the wait ended by its own time limit or by inactivity. The worker writes 30 ticks in 3 seconds, `--timeout` is 8000 and `--inactivity-timeout` is 1500.\n- Run it first: `pnpm --dir cli exec vitest run src/daemon/commands.test.ts -t \"does not trigger inactivity-timeout\" --maxWorkers=1`, and print `lines[0]` to see the reason.\n\n## Requirements\n\n1. Find out from the printed answer why the wait ends with 2. Write the cause in the report.\n2. When the cause is only the time in the test, give it limits that hold on a slow machine too, or a clock the test controls.\n3. When the cause is a defect of `commandWait` or of the daemon, do not change that code. Describe it in the report with file and line, and leave the test as it is.\n4. The test must still fail when an active worker is called inactive.\n\n## Tests to write\n\n- None beside the changed one. Run it ten times in a row and give the result.\n\n## Verification\n\n`pnpm --dir cli exec vitest run src/daemon/commands.test.ts --maxWorkers=2`. Read `guidance/worker-rules.md` of this plan first.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "cli/src/daemon/commands.test.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/19-session-tests-under-load.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b94e54167461bc34cb6cc0b7772b",
+      "action": "created",
+      "base": {
+        "title": "Session tests under load",
+        "objective": "Two tests pass also when the whole suite runs.",
+        "body": "## Objective\n\nTwo tests pass also when the whole suite runs.\n\n## Scope\n\n- `cli/src/session-updates.test.ts`\n- `mcp/src/agent-session-tools.test.ts`: only the test \"resolves projectKey from .876/project.json on session.start and rejects invalid manifests\"\n- the test file beside each of them\n\n## Current code\n\n- Both fail only when the whole suite runs, and pass alone.\n- Both use the state files of a session and `withSessionStateLock`. Read its waiting time and its limit in the SDK (`agent-session-state`).\n- `session-updates.test.ts` counts calls in a loop of 3,600 steps with file access in each.\n\n## Requirements\n\n1. Make load with `pnpm --dir cli exec vitest run src/session-updates.test.ts src/daemon --maxWorkers=2`, and see which `expect` fails or if it is the time limit of the test.\n2. When it is the time limit, give that one test a longer limit, or fewer steps that prove the same. Do not raise the limit for all tests.\n3. When a test shares a folder or a variable of the environment with others, give it its own and restore it afterwards.\n4. Do not change code outside the two test files.\n5. When you cannot make it fail, say so and change nothing.\n\n## Tests to write\n\n- None beside the changed ones. Run each five times under the load above.\n\n## Verification\n\n`pnpm --dir cli exec vitest run src/session-updates.test.ts --maxWorkers=2`. And `pnpm --filter @876/projects-mcp exec vitest run src/agent-session-tools.test.ts --maxWorkers=2`. Read `guidance/worker-rules.md` of this plan first.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "cli/src/session-updates.test.ts",
+          "mcp/src/agent-session-tools.test.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "guidance/worker-rules.md": {
+      "kind": "guidance",
+      "id": "pdoc_01a2b94e5c8572508e4ae7e845897430",
+      "action": "unchanged"
+    }
+  }
+}
