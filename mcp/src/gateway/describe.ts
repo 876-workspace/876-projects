@@ -265,6 +265,10 @@ export async function handleDescribe(
 /** Records whose description follows the heading table before a write. */
 const WRITTEN_RECORDS = new Set(['issue', 'goal', 'plan', 'brief', 'decision'])
 
+const ISSUE_HEADING_KINDS = new Set(['issue', 'issue:bug', 'issue:feature'])
+const ISSUE_HEADING_NOTE =
+  'Other kinds of work use the type task with a workKind.'
+
 /** The title rule, the headings of each type and an example, for a create or update. */
 function writingRules(op: Operation) {
   if (
@@ -272,9 +276,13 @@ function writingRules(op: Operation) {
     (op.action !== 'create' && op.action !== 'update')
   )
     return undefined
-  const rows = Object.entries(RECORD_HEADINGS).filter(
-    ([kind]) => kind === op.resource || kind.startsWith(`${op.resource}:`)
+  const isIssue = op.resource === 'issue'
+  const rows = Object.entries(RECORD_HEADINGS).filter(([kind]) =>
+    isIssue
+      ? ISSUE_HEADING_KINDS.has(kind)
+      : kind === op.resource || kind.startsWith(`${op.resource}:`)
   )
+  const note = isIssue ? ISSUE_HEADING_NOTE : undefined
   const lines = rows.map(([kind, rule]) => {
     const type = kind.includes(':') ? kind.split(':')[1] : 'any type'
     const needs = rule.needs.length
@@ -287,6 +295,7 @@ function writingRules(op: Operation) {
       `Title: ${TITLE_RULE}`,
       `Headings of ${op.resource}:`,
       ...lines,
+      ...(note ? [note] : []),
     ].join('\n'),
     data: {
       title: TITLE_RULE,
@@ -300,6 +309,7 @@ function writingRules(op: Operation) {
           },
         ])
       ),
+      ...(note ? { note } : {}),
     },
   }
 }
