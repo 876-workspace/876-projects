@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { issueFilterError, issueListQuery } from './issue-list-filters.js'
+import {
+  issueFilterError,
+  issueListFilters,
+  issueListQuery,
+} from './issue-list-filters.js'
 
 const now = Date.UTC(2026, 0, 8) / 1000
 const conditions = (input: Parameters<typeof issueListQuery>[0]) =>
@@ -73,6 +77,44 @@ describe('issueListQuery', () => {
       },
       { field: 'blocked', operator: 'is', value: false },
     ])
+  })
+
+  it('reads hours and minutes as durations', () => {
+    expect(
+      conditions({
+        createdSince: '-PT2H',
+        updatedSince: '-PT30M',
+      })
+    ).toEqual([
+      {
+        field: 'createdAt',
+        operator: 'after',
+        value: '2026-01-07T21:59:59.000Z',
+      },
+      {
+        field: 'updatedAt',
+        operator: 'after',
+        value: '2026-01-07T23:29:59.000Z',
+      },
+    ])
+  })
+
+  it.each(['-P1DT2H', '-PT'])('refuses unsupported duration %s', (duration) => {
+    expect(() => issueListQuery({ createdSince: duration })).toThrow(
+      'Expected Unix seconds, an ISO date or a duration such as -P7D or -PT2H.'
+    )
+  })
+
+  it('documents the hours example on every date filter', () => {
+    for (const key of [
+      'createdSince',
+      'updatedSince',
+      'completedSince',
+      'dueBefore',
+    ] as const)
+      expect(issueListFilters.shape[key].description).toContain(
+        '-P7D or -PT2H'
+      )
   })
 
   it('selects every Issue for conditions alone, and narrows a named view', () => {
