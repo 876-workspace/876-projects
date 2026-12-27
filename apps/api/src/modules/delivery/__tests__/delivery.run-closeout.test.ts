@@ -37,6 +37,47 @@ describe('classifyIssueKeys', () => {
       expect(classifyIssueKeys(body)).toEqual([])
     }
   )
+
+  it.each(['to', '-', '–', 'through'])(
+    'expands a range joined by %s',
+    (separator) => {
+      expect(
+        classifyIssueKeys(`Issues: INV-834 ${separator} INV-836`)
+      ).toEqual(['INV-834', 'INV-835', 'INV-836'])
+    }
+  )
+
+  it('expands ranges in declaration order and removes duplicates', () => {
+    expect(classifyIssueKeys('Issues: INV-737, INV-834 to INV-836')).toEqual([
+      'INV-737',
+      'INV-834',
+      'INV-835',
+      'INV-836',
+    ])
+    expect(
+      classifyIssueKeys('Issues: INV-737, INV-834 to INV-836, INV-835')
+    ).toEqual(['INV-737', 'INV-834', 'INV-835', 'INV-836'])
+  })
+
+  it('ignores text after a complete range', () => {
+    expect(
+      classifyIssueKeys('Issues: INV-834 to INV-836 (delivered)')
+    ).toEqual(['INV-834', 'INV-835', 'INV-836'])
+  })
+
+  it.each([
+    ['INV-5 to INV-3', 'INV-5'],
+    ['INV-1 to CRM-3', 'INV-1'],
+  ])('keeps only the first key of an invalid range %s', (range, first) => {
+    expect(classifyIssueKeys(`Issues: ${range}`)).toEqual([first])
+  })
+
+  it('caps a range at 200 keys', () => {
+    expect(classifyIssueKeys('Issues: INV-1 to INV-200')).toEqual(
+      Array.from({ length: 200 }, (_, index) => `INV-${index + 1}`)
+    )
+    expect(classifyIssueKeys('Issues: INV-1 to INV-201')).toEqual(['INV-1'])
+  })
 })
 
 describe('closeDeliveredIssues', () => {
