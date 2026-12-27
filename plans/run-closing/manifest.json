@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1798407515,
+  "importedAt": 1798408887,
   "project": "PROJ",
   "planId": "wpg_01a2b960e8d174d98b46930aec03bf2a",
   "runId": "imprun_01a2b960eb4c7339bf95662cd9e58b3e",
@@ -13,7 +13,7 @@
       "action": "updated",
       "base": {
         "title": "Closing of Issues and Runs",
-        "body": "Base: `main`\nIntegration branch: `fix/run-closing`\nPlan Issue: PROJ-1485. It also covers PROJ-1456.\n\n## Summary\n\nTwo faults at the end of a delivery. A Run stays open for weeks after its Issue is done. And an Issue whose work was cancelled can be closed with a Run.\n\n## Current evidence\n\n| Area | Today | Where |\n| --- | --- | --- |\n| Open Runs | On 2026-12-27, 150 of 186 open Runs belonged to an Issue that was done | PROJ-1485 |\n| Decision to close | `decideRunClosure` decides well, but is asked only when an Issue closes, a Run finalizes or a session ends | `apps/api/src/modules/delivery/delivery.run-auto-close.ts` |\n| Issues closed by finalize | Those the pull request lists. Commit `a69e2cbbc` made it so. The state of their work is not looked at | `apps/api/src/modules/delivery/delivery.run-closeout.ts` |\n\n## Phases\n\n| Phase | Name | Issue | Needs | Brief |\n| --- | --- | --- | --- | --- |\n| 1 | Runs and Issues closed by the state of their work | PROJ-1485 | none | briefs/01-runs-and-issues-closed-by-the-state-of-their-work.md |\n| 1a | Last work on an Issue in any Run | PROJ-1456 | 1 | briefs/01a-last-work-on-an-issue-in-any-run.md |\n\n## Verification\n\nThe orchestrator runs the sweep on a copy of the live database as a dry run and reads what it would close. The release waits for the owner.\n"
+        "body": "Base: `main`\nIntegration branch: `fix/run-closing`\nPlan Issue: PROJ-1485. It also covers PROJ-1456.\n\n## Summary\n\nTwo faults at the end of a delivery. A Run stays open for weeks after its Issue is done. And an Issue whose work was cancelled can be closed with a Run.\n\n## Current evidence\n\n| Area | Today | Where |\n| --- | --- | --- |\n| Open Runs | On 2026-12-27, 150 of 186 open Runs belonged to an Issue that was done | PROJ-1485 |\n| Decision to close | `decideRunClosure` decides well, but is asked only when an Issue closes, a Run finalizes or a session ends | `apps/api/src/modules/delivery/delivery.run-auto-close.ts` |\n| Issues closed by finalize | Those the pull request lists. Commit `a69e2cbbc` made it so. The state of their work is not looked at | `apps/api/src/modules/delivery/delivery.run-closeout.ts` |\n\n## Phases\n\n| Phase | Name | Issue | Needs | Brief |\n| --- | --- | --- | --- | --- |\n| 1 | Runs and Issues closed by the state of their work | PROJ-1485 | none | briefs/01-runs-and-issues-closed-by-the-state-of-their-work.md |\n| 1a | Last work on an Issue in any Run | PROJ-1456 | 1 | briefs/01a-last-work-on-an-issue-in-any-run.md |\n| 1b | Hourly jobs in the Worker tests | PROJ-1485 | 1 | briefs/01b-hourly-jobs-in-the-worker-tests.md |\n\n## Verification\n\nThe orchestrator runs the sweep on a copy of the live database as a dry run and reads what it would close. The release waits for the owner.\n"
       }
     },
     "plan.md#issue": {
@@ -44,7 +44,7 @@
     "briefs/01a-last-work-on-an-issue-in-any-run.md": {
       "kind": "brief",
       "id": "impbrf_01a2b970e87174529069058f76181648",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Last work on an Issue in any Run",
         "objective": "Finalize looks at the last work on an Issue, whichever Run it was in.",
@@ -57,6 +57,23 @@
           "apps/api/src/modules/delivery/delivery.run-closeout.ts",
           "apps/api/src/modules/delivery/__tests__/delivery.run-closeout.test.ts",
           "delivery.run-auto-close.integration.test.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/01b-hourly-jobs-in-the-worker-tests.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b985d5c37101bded7643b5baeabe",
+      "action": "created",
+      "base": {
+        "title": "Hourly jobs in the Worker tests",
+        "objective": "The Worker tests know the third hourly job, which closes finished Runs.",
+        "body": "## Objective\n\nThe Worker tests know the third hourly job, which closes finished Runs.\n\n## Scope\n\n- `apps/api/src/worker.test.ts`\n\n## Current code\n\n- The changes of Briefs 01 and 01a are in this checkout, reviewed and not committed. Keep them.\n- The hourly trigger now starts three jobs: the catalog sync, the expired handoffs and `closeFinishedRuns`.\n- Two tests expect two outcomes and get three: \"closes expired handoffs, also when the catalog sync fails\" (line 165) and \"syncs the catalog when closing handoffs fails\" (line 180).\n\n## Requirements\n\n1. Both tests expect the third outcome, `fulfilled`.\n2. Add one test: when the sweep of Runs fails, the other two jobs still finish.\n3. Change no other file.\n\n## Tests to write\n\nThe one of requirement 2.\n\n## Verification\n\n`pnpm --filter @876/projects-api exec vitest run src/worker.test.ts --maxWorkers=1`. Do not commit.\n",
+        "size": null,
+        "parent": "01-runs-and-issues-closed-by-the-state-of-their-work",
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/worker.test.ts"
         ],
         "forbiddenPaths": []
       }
