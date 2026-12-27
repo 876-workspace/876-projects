@@ -1112,6 +1112,71 @@ describe('reboot recovery', () => {
     }
   })
 
+  it('ends an old session without stopping the service that others use', async () => {
+    const service = spawn('sleep', ['30'], { detached: true, stdio: 'ignore' })
+    service.unref()
+    const pid = service.pid!
+    const startTime = (await processStartTime(pid))!
+    const daemonApi = api()
+    const readSession = daemonApi.session.bind(daemonApi)
+    const hasEnded = () => delivered.some((op) => op.kind === 'end-session')
+    daemonApi.session = async (id: string) => {
+      const session = await readSession(id)
+      return id === 'exe_old' && hasEnded()
+        ? ({
+            ...session!,
+            endedAt: '2026-12-27T00:00:00.000Z',
+            state: 'ended',
+          } as AgentSessionStatus)
+        : session
+    }
+    const { engine, outbox } = await createEngine({
+      api: () => daemonApi,
+      processTable: async () =>
+        new Map([
+          [
+            pid,
+            {
+              pid,
+              ppid: 1,
+              name: 'claude',
+              args: ['claude', 'remote-control'],
+              rssBytes: 0,
+              cpuSeconds: 0,
+              startTime,
+            },
+          ],
+        ]) as never,
+    })
+    const register = (executionId: string) =>
+      engine.register({
+        pid,
+        startTime,
+        nativeRef: `claude-code:${executionId}`,
+        cwd,
+        executionId,
+      })
+    try {
+      await engine.start()
+      await register('exe_old')
+      await register('exe_new')
+      expect(engine.processes()[0]?.executionId).toBe('exe_old')
+
+      expect(await engine.cancel('exe_old')).toBe(true)
+      await outbox.flush()
+      expect(delivered.at(-1)).toMatchObject({
+        kind: 'end-session',
+        body: { outcome: 'cancelled' },
+      })
+      expect(await processStartTime(pid)).toBe(startTime)
+
+      await register('exe_new')
+      expect(engine.processes()[0]?.executionId).toBe('exe_new')
+    } finally {
+      process.kill(pid, 'SIGKILL')
+    }
+  })
+
   it('does not send API updates when a sweep finds no changes', async () => {
     const daemonApi = api()
     const session = vi.spyOn(daemonApi, 'session')
