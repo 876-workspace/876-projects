@@ -1123,7 +1123,7 @@ describe('reboot recovery', () => {
     daemonApi.session = async (id: string) => {
       const session = await readSession(id)
       return id === 'exe_old' && hasEnded()
-        ? { ...session!, endedAt: 1, state: 'ended' }
+        ? ({ ...session!, endedAt: 1, state: 'ended' } as AgentSessionStatus)
         : session
     }
     const { engine, outbox } = await createEngine({
