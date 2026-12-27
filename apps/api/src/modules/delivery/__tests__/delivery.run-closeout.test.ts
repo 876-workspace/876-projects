@@ -5,12 +5,14 @@ vi.mock('../../issues/index.js', () => ({
   resolveIssue: vi.fn(),
 }))
 vi.mock('../delivery.run-closeout.repository.js', () => ({
+  lastWorkerResult: vi.fn(async () => null),
   listGoalLabels: vi.fn(async () => []),
 }))
 vi.mock('../delivery.status-cascade.js', () => ({
   cascadeGoalStatusForIssueSafely: vi.fn(),
 }))
 
+import { lastWorkerResult } from '../delivery.run-closeout.repository.js'
 import { advanceForDeliverySafely, resolveIssue } from '../../issues/index.js'
 import {
   classifyIssueKeys,
@@ -40,7 +42,63 @@ describe('classifyIssueKeys', () => {
 })
 
 describe('closeDeliveredIssues', () => {
+  it('keeps cancelled and failed work open and explains the preview without writes', async () => {
+    vi.mocked(resolveIssue).mockImplementation(async (_, key) =>
+      key === 'PROJ-5'
+        ? null
+        : ({
+            id: key,
+            identifier: key,
+            deletedAt: null,
+            completedAt: key === 'PROJ-4' ? 1n : null,
+            canceledAt: null,
+          } as NonNullable<Awaited<ReturnType<typeof resolveIssue>>>)
+    )
+    vi.mocked(lastWorkerResult).mockImplementation(async (_, id) => {
+      if (id === 'PROJ-1') return { status: 'canceled' }
+      if (id === 'PROJ-2') return { status: 'failed' }
+      if (id === 'PROJ-6') return { status: 'running' }
+      return { status: 'completed' }
+    })
+    const params = {
+      organizationId: 'org_1',
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      prBody: 'Issues: PROJ-1, PROJ-2, PROJ-3, PROJ-4, PROJ-5, PROJ-6',
+      mergeSource: 'client-gh',
+    }
+    const [preview] = await closeDeliveredIssues({ ...params, dryRun: true })
+    expect(preview?.detail).toContain(
+      'PROJ-1 stays open: its last work was cancelled.'
+    )
+    expect(preview?.detail).toContain(
+      'PROJ-2 stays open: its last work failed.'
+    )
+    expect(preview?.detail).toContain(
+      'PROJ-3 would close: its last work completed.'
+    )
+    expect(preview?.detail).toContain('PROJ-4 already closed')
+    expect(preview?.detail).toContain('PROJ-5 not found')
+    expect(preview?.detail).toContain(
+      'PROJ-6 stays open: work on it is still running.'
+    )
+    expect(advanceForDeliverySafely).not.toHaveBeenCalled()
+
+    vi.mocked(advanceForDeliverySafely).mockResolvedValue([])
+    const [step] = await closeDeliveredIssues({ ...params, dryRun: false })
+    expect(step?.detail).toContain(
+      'PROJ-1 stays open: its last work was cancelled.'
+    )
+    expect(advanceForDeliverySafely).toHaveBeenCalledWith(
+      'org_1',
+      ['PROJ-3', 'PROJ-4'],
+      'done',
+      expect.anything()
+    )
+  })
+
   it('closes only the delivered phase of a partial merge, and leaves the Run Issue open', async () => {
+    vi.mocked(lastWorkerResult).mockResolvedValue(null)
     vi.mocked(resolveIssue).mockImplementation((async (
       _tenantId: string,
       ref: string

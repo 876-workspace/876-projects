@@ -88,6 +88,7 @@ vi.mock('../../issues/index.js', () => ({
 
 vi.mock('../delivery.run-closeout.repository.js', () => ({
   listGoalLabels: mocks.listGoalLabels,
+  lastWorkerResult: vi.fn(async () => null),
   endOpenRunSessions: mocks.endOpenRunSessions,
 }))
 
@@ -1616,7 +1617,7 @@ describe('delivery.run-finalize', () => {
       })
 
       expect(step(result, 'issues')?.detail).toContain(
-        'Dry run: would close PROJ-1, INV-37'
+        'PROJ-1 would close: the merged pull request lists it and it has no worker execution. INV-37 would close:'
       )
       expect(mocks.advanceForDeliverySafely).not.toHaveBeenCalled()
       expect(mocks.cascadeGoalStatusForIssueSafely).not.toHaveBeenCalled()
