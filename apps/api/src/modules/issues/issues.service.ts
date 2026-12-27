@@ -860,8 +860,13 @@ export async function create(
   const goal = body.goalId
     ? await workStructure.resolveGoalById(tenant.id, body.goalId)
     : null
-  if (body.goalId && (!goal || goal.projectId !== targetProject?.id))
+  if (body.goalId && !goal)
     return { data: null, error: getError('projects/goal-not-found') }
+  if (goal && goal.projectId !== targetProject?.id)
+    return {
+      data: null,
+      error: getError('projects/goal-in-another-project'),
+    }
 
   const taskList = body.taskListId
     ? await workStructure.resolveTaskListById(tenant.id, body.taskListId)
@@ -1914,12 +1919,13 @@ async function updateWithoutOutbound(
     body.goalId === undefined || body.goalId === null
       ? null
       : await workStructure.resolveGoalById(tenant.id, body.goalId)
-  if (
-    body.goalId !== undefined &&
-    body.goalId !== null &&
-    (!targetGoal || targetGoal.projectId !== targetProjectId)
-  )
+  if (body.goalId !== undefined && body.goalId !== null && !targetGoal)
     return { data: null, error: getError('projects/goal-not-found') }
+  if (targetGoal && targetGoal.projectId !== targetProjectId)
+    return {
+      data: null,
+      error: getError('projects/goal-in-another-project'),
+    }
 
   const targetTaskList =
     body.taskListId === undefined || body.taskListId === null

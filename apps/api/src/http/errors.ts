@@ -1290,6 +1290,11 @@ export const PROJECTS_ERRORS = {
     message: 'The goal could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/goal-in-another-project': {
+    message:
+      "This Goal belongs to another project. Choose a Goal of the Issue's own project, or leave it out.",
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/goal-key-taken': {
     message: 'Another goal in this project already uses that key.',
     httpStatus: 409 as HttpStatusCode,
