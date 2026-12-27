@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798406468,
+  "project": "PROJ",
+  "planId": "wpg_01a2b960e8d174d98b46930aec03bf2a",
+  "runId": "imprun_01a2b960eb4c7339bf95662cd9e58b3e",
+  "issueId": "iss_01a2b85c514271a0b76920949484d540",
+  "issue": "PROJ-1485",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2b960e8d174d98b46930aec03bf2a",
+      "action": "created",
+      "base": {
+        "title": "Closing of Issues and Runs",
+        "body": "Base: `main`\nIntegration branch: `fix/run-closing`\nPlan Issue: PROJ-1485. It also covers PROJ-1456.\n\n## Summary\n\nTwo faults at the end of a delivery. A Run stays open for weeks after its Issue is done. And an Issue whose work was cancelled can be closed with a Run.\n\n## Current evidence\n\n| Area | Today | Where |\n| --- | --- | --- |\n| Open Runs | On 2026-12-27, 150 of 186 open Runs belonged to an Issue that was done | PROJ-1485 |\n| Decision to close | `decideRunClosure` decides well, but is asked only when an Issue closes, a Run finalizes or a session ends | `apps/api/src/modules/delivery/delivery.run-auto-close.ts` |\n| Issues closed by finalize | Those the pull request lists. Commit `a69e2cbbc` made it so. The state of their work is not looked at | `apps/api/src/modules/delivery/delivery.run-closeout.ts` |\n\n## Phases\n\n| Phase | Name | Issue | Needs | Brief |\n| --- | --- | --- | --- | --- |\n| 1 | Runs and Issues closed by the state of their work | PROJ-1485 | none | briefs/01-runs-and-issues-closed-by-the-state-of-their-work.md |\n\n## Verification\n\nThe orchestrator runs the sweep on a copy of the live database as a dry run and reads what it would close. The release waits for the owner.\n"
+      }
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2b85c514271a0b76920949484d540",
+      "action": "unchanged"
+    },
+    "briefs/01-runs-and-issues-closed-by-the-state-of-their-work.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2b960f02474acb826bf11cd3421f0",
+      "action": "created",
+      "base": {
+        "title": "Runs and Issues closed by the state of their work",
+        "objective": "A finished Run closes by itself, and an Issue whose work was cancelled or failed is never closed with a Run.",
+        "body": "Issues: PROJ-1485 and PROJ-1456. Branch: `fix/run-closing`. Report: `reports/01-runs-and-issues-closed-by-the-state-of-their-work.md`\n\n## Objective\n\nA finished Run closes by itself, and an Issue whose work was cancelled or failed is never closed with a Run.\n\n## Scope\n\n- `apps/api/src/modules/delivery`: `delivery.run-auto-close.ts`, `delivery.run-auto-close.repository.ts`, `delivery.run-closeout.ts` and the place that runs scheduled work\n- their tests\n\n## Current code\n\n- `closeRunIfFinished(tenant, runId, { dryRun })` decides and closes. `closeFinishedRuns(organizationId, { dryRun, limit, cursor })` does it page by page for `eight76 runs close-finished`.\n- Nothing asks again after the moment an Issue closed. A Run then stays open when a session looked alive, a Brief had no merged pull request, or a named Issue was open.\n- `releaseLapsed` in `agent-session.service.ts` near line 3126 shows where the cleanup cycle of a tenant runs. Find how its timer is started, and how the other scheduled work of the API is.\n- `closeDeliveredIssues` closes every Issue that the line \"Issues:\" of the merged pull request lists. The dry run names them without a reason.\n- Another worker changes `classifyIssueKeys` in `delivery.run-closeout.ts` at the same time, on another branch. Leave that function as it is.\n\n## Requirements\n\n**Runs (PROJ-1485)**\n\n1. The cleanup cycle asks `closeRunIfFinished` again for open Runs whose own Issue is done or canceled. At most once an hour for each tenant and at most 25 Runs each time, those not looked at for the longest first. Store no new column: if the order needs one, use the oldest `updatedAt`, and say in the report how a Run that stays open does not block the others.\n2. When nothing but open Briefs or silent sessions holds such a Run, and no session of it gave a sign of life for 24 hours, it closes. Its open Briefs are recorded as not finished, with the reason that `completeRun` already accepts (`openBriefsReason`). A session that gave a sign of life in the last 24 hours always keeps the Run open.\n3. A Run with an open named Issue stays open.\n4. One Run that fails does not stop the others, and is logged as today.\n\n**Issues (PROJ-1456)**\n\n5. Finalize does not close an Issue when the last worker execution on it ended as cancelled or failed and no later one completed. An Issue without any worker execution is closed as today, because a person or the orchestrator may have done the work.\n6. Such an Issue stays open. The step names it with the reason: \"PROJ-12 stays open: its last work was cancelled.\"\n7. The dry run says for each Issue what happens and why: closes, already closed, stays open, or not found.\n\n**Both**\n\n8. No new route, no migration, no new setting. Never end a live session here.\n\n## Tests to write\n\n| Case | Expected |\n| --- | --- |\n| Issue done, one open Brief, last sign of life 25 hours ago | The Run closes, and the Brief is recorded as not finished |\n| The same, 23 hours ago | Stays open |\n| A named Issue is open | Stays open |\n| 30 such Runs | 25 in the first cycle, the other 5 in the next |\n| The listed Issue has a cancelled last execution | Stays open with the reason, and the others close |\n| A cancelled execution and a later completed one | Closes |\n| The dry run | A reason for each Issue, and nothing is written |\n\n## Verification\n\n`pnpm --filter @876/projects-api exec vitest run src/modules/delivery --maxWorkers=2` and the typecheck of the API with `NODE_OPTIONS=--max-old-space-size=6144`. Do not commit.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "apps/api/src/modules/delivery",
+          "delivery.run-auto-close.ts",
+          "delivery.run-auto-close.repository.ts",
+          "delivery.run-closeout.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    }
+  }
+}
