@@ -360,7 +360,7 @@ describe('execution-request.service (PROJ-246)', () => {
     })
 
     it.each([
-      ['off', 'off', { state: 'reserved', reasonCode: null }],
+      ['off', 'off', { state: 'blocked', reasonCode: 'ISSUE_CLAIMED' }],
       ['on', 'on', { state: 'blocked', reasonCode: 'ISSUE_CLAIMED' }],
       ['unset', undefined, { state: 'blocked', reasonCode: 'ISSUE_CLAIMED' }],
     ])(

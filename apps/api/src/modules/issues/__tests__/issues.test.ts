@@ -34,6 +34,19 @@ const {
     transaction: 'projects-test-transaction',
     workflowState: { findFirst: vi.fn() },
     project: { findFirst: vi.fn() },
+    execution: { findFirst: vi.fn() },
+    issue: { findFirst: vi.fn() },
+    projectDevelopmentPolicy: { findFirst: vi.fn() },
+    issueClaim: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      count: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    $executeRaw: vi.fn(),
+    $executeRawUnsafe: vi.fn(),
   }
   const tx = {
     transactionClient,
@@ -566,6 +579,21 @@ beforeEach(() => {
   txMock.syncProjectIssueNumber.mockResolvedValue(undefined)
   txMock.transactionClient.workflowState.findFirst.mockResolvedValue(todoState)
   txMock.transactionClient.project.findFirst.mockResolvedValue(mockProjectRow)
+  txMock.transactionClient.execution.findFirst.mockResolvedValue(null)
+  txMock.transactionClient.issue.findFirst.mockResolvedValue(null)
+  txMock.transactionClient.projectDevelopmentPolicy.findFirst.mockResolvedValue(
+    null
+  )
+  txMock.transactionClient.issueClaim.findFirst.mockResolvedValue(null)
+  txMock.transactionClient.issueClaim.findMany.mockResolvedValue([])
+  txMock.transactionClient.issueClaim.count.mockResolvedValue(0)
+  txMock.transactionClient.issueClaim.create.mockResolvedValue({
+    id: 'issueClaim_test_1',
+  })
+  txMock.transactionClient.issueClaim.update.mockResolvedValue({})
+  txMock.transactionClient.issueClaim.updateMany.mockResolvedValue({ count: 0 })
+  txMock.transactionClient.$executeRaw.mockResolvedValue(1)
+  txMock.transactionClient.$executeRawUnsafe.mockResolvedValue(0)
 })
 
 describe('issues module', () => {
@@ -3901,5 +3929,334 @@ describe('status changes respect dependency order', () => {
     expect(
       Object.keys(result.data?.dependencyWarning?.predecessorsByType ?? {})
     ).toEqual(['finish-to-finish'])
+  })
+})
+
+describe('In progress sets the holder', () => {
+  const inProgressState = {
+    ...todoState,
+    id: 'wfs_in_progress_1',
+    key: 'in-progress',
+    name: 'In progress',
+    category: 'started',
+    isDefault: false,
+    position: 1,
+  }
+  const inReviewState = {
+    ...inProgressState,
+    id: 'wfs_in_review_1',
+    key: 'in-review',
+    name: 'In review',
+    position: 2,
+  }
+
+  function statefulIssue(overrides: Partial<typeof mockIssueRow> = {}) {
+    let row = { ...mockIssueRow, ...overrides }
+    repository.retrieve.mockImplementation(async () => row)
+    txMock.retrieveIssueForUpdate.mockImplementation(async () => row)
+    txMock.updateIssue.mockImplementation(
+      async (_id: string, params: Partial<typeof mockIssueRow>) => {
+        row = {
+          ...row,
+          ...params,
+          revision: (row.revision ?? 0) + 1,
+        }
+        return row
+      }
+    )
+    txMock.transactionClient.issue.findFirst.mockImplementation(async () => ({
+      ...row,
+      tenantId: tenant.id,
+      creatorActorId: null,
+      assigneeUserId: null,
+      project: { key: mockProjectRow.key },
+    }))
+    return () => row
+  }
+
+  function liveExecution(overrides: Record<string, unknown> = {}) {
+    return {
+      tenantId: tenant.id,
+      runId: 'run_a',
+      parentExecutionId: null,
+      harnessKey: 'codex',
+      status: 'running',
+      finishedAt: null,
+      sessionOutcome: null,
+      runtimeBinding: { machineId: 'hz-main' },
+      ...overrides,
+    }
+  }
+
+  function heldClaim(overrides: Record<string, unknown> = {}) {
+    return {
+      id: 'issueClaim_holder_1',
+      tenantId: tenant.id,
+      projectId: mockProjectRow.id,
+      issueId: mockIssueRow.id,
+      runId: 'run_holder',
+      executionId: 'agex_holder',
+      parentExecutionId: null,
+      harnessKey: 'codex',
+      machineId: 'hz-main',
+      accountLabel: null,
+      repository: null,
+      branch: null,
+      scopePaths: [],
+      startedAt: 1000n,
+      lastHeartbeatAt: 1000n,
+      releasedAt: null,
+      releaseReason: null,
+      execution: {
+        id: 'agex_holder',
+        harnessKey: 'codex',
+        sessionTitle: null,
+        lastServerActivityAt: null,
+      },
+      ...overrides,
+    }
+  }
+
+  beforeEach(() => {
+    workStructureRepo.listWorkflowStates.mockResolvedValue([
+      todoState,
+      inProgressState,
+      inReviewState,
+    ])
+    txMock.transactionClient.workflowState.findFirst.mockResolvedValue(
+      inProgressState
+    )
+  })
+
+  it('records one hold for the session and saves the rest of the update', async () => {
+    const current = statefulIssue()
+    txMock.transactionClient.execution.findFirst.mockResolvedValue(
+      liveExecution({ runId: 'run_worker' })
+    )
+
+    const result = await service.update(
+      tenant.organizationId,
+      mockIssueRow.id,
+      { status: 'in-progress', title: 'Taken by the session' },
+      {
+        actor: { type: 'agent', id: 'agex_worker' },
+        createSource: 'mcp',
+        sessionId: 'agex_worker',
+      }
+    )
+
+    expect(result.error).toBeNull()
+    expect(txMock.transactionClient.issueClaim.create).toHaveBeenCalledTimes(1)
+    expect(txMock.transactionClient.issueClaim.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          executionId: 'agex_worker',
+          runId: 'run_worker',
+          harnessKey: 'codex',
+          machineId: 'hz-main',
+        }),
+      })
+    )
+    expect(current()).toMatchObject({
+      status: 'in-progress',
+      title: 'Taken by the session',
+    })
+  })
+
+  it('refuses another Run before writing the status or title', async () => {
+    const current = statefulIssue()
+    txMock.transactionClient.execution.findFirst.mockResolvedValue(
+      liveExecution({ runId: 'run_other' })
+    )
+    txMock.transactionClient.issueClaim.findMany.mockResolvedValue([
+      heldClaim(),
+    ])
+
+    const result = await service.update(
+      tenant.organizationId,
+      mockIssueRow.id,
+      { status: 'in-progress', title: 'Should not save' },
+      {
+        actor: { type: 'agent', id: 'agex_other' },
+        createSource: 'mcp',
+        sessionId: 'agex_other',
+      }
+    )
+
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({
+      code: 'ISSUE_CLAIMED',
+      message: expect.stringContaining(
+        'This Issue is already in progress, held by codex on hz-main (session agex_holder'
+      ),
+    })
+    expect(result.error?.message).toContain(
+      'Pick other work, or pass join: true when it is the same delivery, a review or a fix.'
+    )
+    expect(txMock.transactionClient.issueClaim.create).not.toHaveBeenCalled()
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+    expect(current()).toMatchObject({
+      status: 'todo',
+      title: mockIssueRow.title,
+    })
+  })
+
+  it("accepts the holder's parent setting the same Issue In progress", async () => {
+    const current = statefulIssue()
+    const parent = liveExecution({
+      runId: 'run_parent',
+      parentExecutionId: null,
+    })
+    const child = liveExecution({
+      runId: 'run_child',
+      parentExecutionId: 'agex_parent',
+    })
+    txMock.transactionClient.execution.findFirst.mockImplementation(
+      async ({ where }: { where: { id: string } }) =>
+        where.id === 'agex_parent' ? parent : child
+    )
+    txMock.transactionClient.issueClaim.findMany.mockResolvedValue([
+      heldClaim({
+        runId: 'run_child',
+        executionId: 'agex_child',
+        parentExecutionId: 'agex_parent',
+      }),
+    ])
+
+    const result = await service.update(
+      tenant.organizationId,
+      mockIssueRow.id,
+      { status: 'in-progress', title: 'Parent takes the Issue' },
+      {
+        actor: { type: 'agent', id: 'agex_parent' },
+        createSource: 'mcp',
+        sessionId: 'agex_parent',
+      }
+    )
+
+    expect(result.error).toBeNull()
+    expect(txMock.transactionClient.issueClaim.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          executionId: 'agex_parent',
+          joined: true,
+        }),
+      })
+    )
+    expect(current()).toMatchObject({
+      status: 'in-progress',
+      title: 'Parent takes the Issue',
+    })
+  })
+
+  it('writes no hold when a person sets the Issue In progress', async () => {
+    const current = statefulIssue()
+
+    const result = await service.update(
+      tenant.organizationId,
+      mockIssueRow.id,
+      { status: 'in-progress' },
+      { actor: { type: 'user', id: 'usr_person' } }
+    )
+
+    expect(result.error).toBeNull()
+    expect(txMock.transactionClient.issueClaim.create).not.toHaveBeenCalled()
+    expect(
+      txMock.transactionClient.issueClaim.updateMany
+    ).not.toHaveBeenCalled()
+    expect(current().status).toBe('in-progress')
+  })
+
+  it.each([
+    ['a person', {}],
+    [
+      'a session',
+      {
+        actor: { type: 'agent' as const, id: 'agex_worker' },
+        createSource: 'mcp' as const,
+        sessionId: 'agex_worker',
+      },
+    ],
+  ])(
+    'releases every open hold when %s moves the Issue to Done',
+    async (_who, context) => {
+      statefulIssue({
+        status: 'in-progress',
+        workflowStateId: inProgressState.id,
+      })
+
+      const result = await service.update(
+        tenant.organizationId,
+        mockIssueRow.id,
+        { status: 'done' },
+        context
+      )
+
+      expect(result.error).toBeNull()
+      expect(
+        txMock.transactionClient.issueClaim.updateMany
+      ).toHaveBeenCalledWith({
+        where: {
+          tenantId: tenant.id,
+          issueId: mockIssueRow.id,
+          releasedAt: null,
+        },
+        data: expect.objectContaining({ releaseReason: 'issue-moved' }),
+      })
+    }
+  )
+
+  it('releases every open hold when a Team transfer moves the Issue out of a started state', async () => {
+    const started = {
+      ...todoState,
+      id: 'wfs_src_started',
+      key: 'doing',
+      category: 'started',
+      isDefault: false,
+    }
+    const targetTodo = {
+      ...todoState,
+      id: 'wfs_dst_todo',
+      key: 'todo',
+      category: 'unstarted',
+      isDefault: true,
+    }
+    workStructureRepo.listWorkflowStates.mockImplementation(
+      async (_tenantId: string, teamId?: string) =>
+        teamId === 'team_source'
+          ? [started]
+          : teamId === 'team_destination'
+            ? [targetTodo]
+            : [todoState]
+    )
+    txMock.transactionClient.workflowState.findFirst.mockResolvedValue(
+      targetTodo
+    )
+    repository.retrieve.mockResolvedValue({
+      ...mockIssueRow,
+      status: 'doing',
+      workflowStateId: started.id,
+      teamId: 'team_source',
+    })
+
+    const result = await service.update(
+      tenant.organizationId,
+      mockIssueRow.id,
+      { teamId: 'team_destination' },
+      { actor: { type: 'user', id: 'usr_person' } }
+    )
+
+    expect(result.error).toBeNull()
+    expect(result.data?.status).toBe('todo')
+    expect(txMock.transactionClient.issueClaim.updateMany).toHaveBeenCalledWith(
+      {
+        where: {
+          tenantId: tenant.id,
+          issueId: mockIssueRow.id,
+          releasedAt: null,
+        },
+        data: expect.objectContaining({ releaseReason: 'issue-moved' }),
+      }
+    )
   })
 })

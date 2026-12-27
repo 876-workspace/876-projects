@@ -134,6 +134,36 @@ async function isAncestor(
   return candidateId === executionId
 }
 
+async function sameExecutionFamily(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  first: {
+    executionId: string
+    parentExecutionId: string | null | undefined
+  },
+  second: {
+    executionId: string
+    parentExecutionId: string | null | undefined
+  }
+): Promise<boolean> {
+  return (
+    (await isAncestor(
+      tx,
+      tenantId,
+      first.executionId,
+      second.executionId,
+      second.parentExecutionId
+    )) ||
+    (await isAncestor(
+      tx,
+      tenantId,
+      second.executionId,
+      first.executionId,
+      first.parentExecutionId
+    ))
+  )
+}
+
 /**
  * Claims an Issue for a session inside the caller's transaction: the conflict
  * checks, the status move and the claim row are one unit, serialized per
@@ -177,9 +207,20 @@ export async function claimIssue(
     include: holderInclude,
     orderBy: { startedAt: 'asc' },
   })
-  const foreign = heldOnIssue.find((claim) => claim.runId !== request.runId)
-  const enforce = claimRefusalsEnabled()
-  if (enforce && foreign && !request.join) {
+  let foreign: HeldClaim | undefined
+  for (const claim of heldOnIssue) {
+    if (claim.runId === request.runId) continue
+    if (
+      await sameExecutionFamily(tx, request.tenantId, claim, {
+        executionId: request.executionId,
+        parentExecutionId: request.parentExecutionId,
+      })
+    )
+      continue
+    foreign = claim
+    break
+  }
+  if (foreign && !request.join) {
     const holder = describeHolder(foreign, request.timestamp)
     throw new ClaimRefusedError('ISSUE_CLAIMED', {
       param: 'issueKey',
@@ -188,7 +229,7 @@ export async function claimIssue(
     })
   }
 
-  if (enforce && scopePaths.length && request.repository) {
+  if (scopePaths.length && request.repository && claimRefusalsEnabled()) {
     const sameBranch = await tx.issueClaim.findMany({
       where: {
         tenantId: request.tenantId,
@@ -201,15 +242,12 @@ export async function claimIssue(
     })
     for (const other of sameBranch) {
       if (!scopesOverlap(scopePaths, other.scopePaths)) continue
-      // A worker never conflicts with its own orchestrator or itself.
+      // A session never conflicts with its own ancestors, descendants or itself.
       if (
-        await isAncestor(
-          tx,
-          request.tenantId,
-          other.executionId,
-          request.executionId,
-          request.parentExecutionId
-        )
+        await sameExecutionFamily(tx, request.tenantId, other, {
+          executionId: request.executionId,
+          parentExecutionId: request.parentExecutionId,
+        })
       )
         continue
       const holder = describeHolder(other, request.timestamp)
@@ -355,6 +393,13 @@ export async function releaseLapsed(
             ],
           },
         },
+        {
+          issue: {
+            workflowState: {
+              category: { in: ['completed', 'canceled'] },
+            },
+          },
+        },
       ],
     },
     include: {
@@ -369,13 +414,24 @@ export async function releaseLapsed(
           },
         },
       },
+      issue: {
+        select: {
+          workflowState: { select: { category: true } },
+        },
+      },
     },
     take: 200,
   })
   if (open.length === 0) return { released: 0, restored: 0 }
+  const moved: typeof open = []
   const ended: string[] = []
   const lapsed: typeof open = []
   for (const claim of open) {
+    const issueCategory = claim.issue.workflowState.category
+    if (issueCategory === 'completed' || issueCategory === 'canceled') {
+      moved.push(claim)
+      continue
+    }
     const execution = claim.execution
     const finished =
       execution.finishedAt !== null ||
@@ -395,6 +451,19 @@ export async function releaseLapsed(
     else if (beat <= cutoff && (processGone || silentSession(execution)))
       lapsed.push(claim)
   }
+  if (moved.length)
+    await tx.issueClaim.updateMany({
+      where: {
+        tenantId,
+        id: { in: moved.map((claim) => claim.id) },
+        releasedAt: null,
+      },
+      data: {
+        releasedAt: timestamp,
+        releaseReason: 'issue-moved',
+        updatedAt: timestamp,
+      },
+    })
   if (ended.length)
     await tx.issueClaim.updateMany({
       where: { tenantId, id: { in: ended }, releasedAt: null },
@@ -445,5 +514,5 @@ export async function releaseLapsed(
       }
     }
   }
-  return { released: ended.length + lapsed.length, restored }
+  return { released: moved.length + ended.length + lapsed.length, restored }
 }

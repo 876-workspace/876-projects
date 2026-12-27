@@ -1,7 +1,8 @@
 /**
  * Temporary switch for Issue claim refusals (PROJ-1123). Claims are always
- * recorded, heartbeated, listed and released; only the refusals stop while
- * `ISSUE_CLAIMS_ENFORCEMENT` is `off`. Unset or any other value enforces.
+ * recorded, heartbeated, listed and released; only `SCOPE_CONFLICT` stops
+ * while `ISSUE_CLAIMS_ENFORCEMENT` is `off`. `ISSUE_CLAIMED` always applies.
+ * Unset or any other value enforces.
  */
 export function claimEnforcement(
   value: string | undefined = process.env.ISSUE_CLAIMS_ENFORCEMENT

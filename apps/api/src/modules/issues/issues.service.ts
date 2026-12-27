@@ -1380,14 +1380,270 @@ export async function update(
   transaction?: repository.TransactionRepo,
   retry = 0
 ): Promise<ServiceResult<SerializedIssue>> {
-  const result = await updateWithoutOutbound(
-    organizationId,
-    issueRef,
-    body,
-    context,
-    transaction,
-    retry
-  )
+  const parsedBody = updateIssueBodySchema.safeParse(body)
+  if (!parsedBody.success)
+    return updateWithoutOutbound(
+      organizationId,
+      issueRef,
+      body,
+      context,
+      transaction,
+      retry
+    )
+  const requestedStatus = parsedBody.data.status
+  if (requestedStatus === undefined && parsedBody.data.teamId === undefined)
+    return updateWithoutOutbound(
+      organizationId,
+      issueRef,
+      body,
+      context,
+      transaction,
+      retry
+    )
+
+  class UpdateAbort extends Error {
+    constructor(readonly result: ServiceResult<SerializedIssue>) {
+      super('issue-update-aborted')
+    }
+  }
+
+  const transact = async <T>(
+    work: (tx: repository.TransactionRepo) => Promise<T>
+  ): Promise<T> => {
+    if (!transaction) return repository.transaction(work)
+    await transaction.transactionClient.$executeRawUnsafe(
+      'SAVEPOINT issue_update_hold'
+    )
+    try {
+      const value = await work(transaction)
+      await transaction.transactionClient.$executeRawUnsafe(
+        'RELEASE SAVEPOINT issue_update_hold'
+      )
+      return value
+    } catch (error) {
+      await transaction.transactionClient.$executeRawUnsafe(
+        'ROLLBACK TO SAVEPOINT issue_update_hold'
+      )
+      throw error
+    }
+  }
+
+  let result: ServiceResult<SerializedIssue>
+  let previous: IssueRow
+  let finalCategory: string | undefined
+  try {
+    const committed = await transact(async (tx) => {
+      const tenantResolution = await resolveTenant(organizationId)
+      if (tenantResolution.error !== null)
+        throw new UpdateAbort({ data: null, error: tenantResolution.error })
+      const tenant = tenantResolution.tenant
+      const execution =
+        requestedStatus !== undefined && context?.sessionId
+          ? await tx.transactionClient.execution.findFirst({
+              where: { tenantId: tenant.id, id: context.sessionId },
+              select: {
+                runId: true,
+                parentExecutionId: true,
+                harnessKey: true,
+                status: true,
+                finishedAt: true,
+                sessionOutcome: true,
+                runtimeBinding: { select: { machineId: true } },
+              },
+            })
+          : null
+      const existing = await tx.retrieveIssueForUpdate(tenant.id, issueRef)
+      if (!existing || existing.deletedAt !== null)
+        throw new UpdateAbort({
+          data: null,
+          error: getError('projects/issue-not-found'),
+        })
+
+      if (!transaction) {
+        if (
+          body.expectedRevision !== undefined &&
+          existing.revision !== body.expectedRevision
+        )
+          throw new UpdateAbort({
+            data: null,
+            error: getError('projects/issue-revision-conflict', {
+              param: 'expectedRevision',
+              description: `Expected revision ${body.expectedRevision} but the current revision is ${existing.revision ?? 0}.`,
+              details: {
+                expectedRevision: body.expectedRevision,
+                currentRevision: existing.revision ?? 0,
+              },
+            }),
+          })
+        if (
+          context?.confirmAutomaticClose &&
+          !(await context.confirmAutomaticClose(tx.transactionClient))
+        )
+          throw new UpdateAbort({
+            data: null,
+            error: getError('projects/issue-auto-close-ineligible'),
+          })
+        const precondition = await context?.beforeLockedMutation?.(
+          tx.transactionClient,
+          existing
+        )
+        if (precondition)
+          throw new UpdateAbort({ data: null, error: precondition })
+      }
+
+      const timestamp = toDbUnixSeconds(nowUnixSeconds())
+      const executionLive =
+        execution !== null &&
+        execution.finishedAt === null &&
+        execution.sessionOutcome === null &&
+        ['queued', 'running'].includes(execution.status)
+      if (
+        requestedStatus !== undefined &&
+        context?.sessionId &&
+        executionLive &&
+        execution &&
+        existing.projectId !== null &&
+        existing.creatorActorId !== UNPLANNED_ACTOR_ID
+      ) {
+        const targetTeamId =
+          parsedBody.data.teamId ?? existing.teamId ?? undefined
+        const states = targetTeamId
+          ? await workStructure.listWorkflowStates(organizationId, targetTeamId)
+          : await workStructure.listWorkflowStates(organizationId)
+        let candidates = states.error
+          ? []
+          : states.data.filter(
+              (state) => state.category === 'started' && !state.archivedAt
+            )
+        if (!states.error && targetTeamId && candidates.length === 0) {
+          const orgStates =
+            await workStructure.listWorkflowStates(organizationId)
+          if (!orgStates.error)
+            candidates = orgStates.data.filter(
+              (state) => state.category === 'started' && !state.archivedAt
+            )
+        }
+        const policy = existing.projectId
+          ? await tx.transactionClient.projectDevelopmentPolicy.findFirst({
+              where: { projectId: existing.projectId },
+            })
+          : null
+        const preferredId = policy?.startedStateId
+        const target =
+          candidates.find((state) => preferredId && state.id === preferredId) ??
+          [...candidates].sort(
+            (a, b) => a.position - b.position || a.id.localeCompare(b.id)
+          )[0]
+        if (target?.key === requestedStatus) {
+          const claims = await import('../issue-claims/index.js')
+          try {
+            await claims.claimIssue(tx.transactionClient, {
+              organizationId,
+              tenantId: existing.tenantId,
+              projectId: existing.projectId,
+              issueId: existing.id,
+              runId: execution.runId,
+              executionId: context.sessionId,
+              parentExecutionId: execution.parentExecutionId,
+              harnessKey: execution.harnessKey,
+              machineId: execution.runtimeBinding?.machineId ?? null,
+              timestamp,
+            })
+          } catch (error) {
+            const refusal = claims.claimRefusal(error)
+            if (refusal) throw new UpdateAbort({ data: null, error: refusal })
+            throw error
+          }
+        }
+      }
+
+      let updated: ServiceResult<SerializedIssue>
+      try {
+        updated = await updateWithoutOutbound(
+          organizationId,
+          issueRef,
+          body,
+          context,
+          tx,
+          retry
+        )
+      } catch (error) {
+        if (error instanceof IssueMutationError)
+          throw new UpdateAbort({ data: null, error: error.projectsError })
+        throw error
+      }
+      if (updated.error !== null) throw new UpdateAbort(updated)
+
+      let nextCategory: string | undefined
+      const stateChanged =
+        existing.status !== updated.data.status ||
+        (existing.teamId ?? null) !== (updated.data.teamId ?? null)
+      if (stateChanged) {
+        const previousState = await workStructure.resolveWorkflowStateByKey(
+          tenant.id,
+          existing.status,
+          existing.teamId
+        )
+        const nextState = await workStructure.resolveWorkflowStateByKey(
+          tenant.id,
+          updated.data.status,
+          updated.data.teamId ?? null
+        )
+        nextCategory = nextState?.category
+        if (
+          previousState?.category === 'started' &&
+          nextState &&
+          nextState.category !== 'started'
+        )
+          await tx.transactionClient.issueClaim.updateMany({
+            where: {
+              tenantId: tenant.id,
+              issueId: existing.id,
+              releasedAt: null,
+            },
+            data: {
+              releasedAt: timestamp,
+              releaseReason: 'issue-moved',
+              updatedAt: timestamp,
+            },
+          })
+      }
+      return { result: updated, previous: existing, nextCategory }
+    })
+    result = committed.result
+    previous = committed.previous
+    finalCategory = committed.nextCategory
+  } catch (error) {
+    if (error instanceof UpdateAbort) return error.result
+    if (error instanceof IssueMutationError)
+      return { data: null, error: error.projectsError }
+    throw error
+  }
+
+  if (!transaction) {
+    const nextGoalId =
+      body.goalId !== undefined ? body.goalId : (previous.goalId ?? null)
+    const previousGoalId = previous.goalId ?? null
+    const statusChanged = previous.status !== result.data.status
+    const goalChanged = previousGoalId !== nextGoalId
+    if (statusChanged || goalChanged) {
+      const affectedGoals: Array<string | null | undefined> = []
+      if (goalChanged) affectedGoals.push(previousGoalId, nextGoalId)
+      else if (statusChanged) affectedGoals.push(nextGoalId)
+      await cascadeGoalsSafely(previous.tenantId, organizationId, affectedGoals)
+    }
+    if (statusChanged && isClosedCategory(finalCategory)) {
+      await settleHandoffs(previous.tenantId, [result.data.id])
+      result = {
+        data: {
+          ...result.data,
+          ...(await runningSessionsSafely(previous.tenantId, result.data.id)),
+          ...(await closeRunsSafely(organizationId, [result.data.id])),
+        },
+        error: null,
+      }
+    }
+  }
   // GitHub outbound sync is owned by the development-provider worker, which
   // consumes the work-item.updated outbox event written in the same transaction.
   return result
