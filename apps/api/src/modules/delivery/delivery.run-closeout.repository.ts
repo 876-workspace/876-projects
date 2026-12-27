@@ -2,6 +2,28 @@ import { prisma } from '../../db/index.js'
 import { endRunExecutions } from './delivery.execution-sweep.js'
 import { withRunTransaction } from './delivery.repository.js'
 
+/** A worker still on the Issue, else the last one to end, in any Run. */
+export async function lastWorkerResult(
+  tenantId: string,
+  assignedIssueId: string
+) {
+  const worker = {
+    tenantId,
+    assignedIssueId,
+    parentExecutionId: { not: null },
+  }
+  const unfinished = await prisma.execution.findFirst({
+    where: { ...worker, status: { in: ['queued', 'running'] } },
+    select: { status: true },
+  })
+  if (unfinished) return unfinished
+  return prisma.execution.findFirst({
+    where: { ...worker, finishedAt: { not: null } },
+    orderBy: [{ finishedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+    select: { status: true },
+  })
+}
+
 export async function listGoalLabels(
   tenantId: string,
   goalIds: readonly string[]

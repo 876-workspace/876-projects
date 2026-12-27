@@ -7,6 +7,7 @@ import type {
   CloseFinishedRunOutcome,
   ClosedRun,
 } from '@876/projects/contracts'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { getLogger } from '../../platform/logger.js'
 import { resolveResultCompletionBlockers } from './delivery.completion.js'
 import { readRunCompletionState } from './delivery.finalization-repository.js'
@@ -17,7 +18,11 @@ import {
 } from './delivery.lifecycle.js'
 import { cascadePhasesOfIssuesSafely } from './delivery.status-cascade.js'
 import * as repository from './delivery.run-auto-close.repository.js'
-import { resolveEnabledTenant, updateRun } from './delivery.service.js'
+import {
+  requireDeliveryEnabled,
+  resolveEnabledTenant,
+  updateRun,
+} from './delivery.service.js'
 
 const log = getLogger('delivery-auto-close')
 
@@ -35,6 +40,7 @@ export type RunClosureFacts = {
   /** Keys of the Issues that steps and Briefs name and that are still open. */
   openNamedIssues: string[]
   runningSessionIds: string[]
+  lastActivityAt: number
   mergedPrUrl?: string
   openBriefIds: string[]
   executionCount: number
@@ -48,7 +54,12 @@ export type RunClosureDecision =
       ids: string[]
     }
 
-export function decideRunClosure(facts: RunClosureFacts): RunClosureDecision {
+const DAY_SECONDS = 24 * 60 * 60
+
+export function decideRunClosure(
+  facts: RunClosureFacts,
+  now = nowUnixSeconds()
+): RunClosureDecision {
   const { ownIssue } = facts
   const openIssues = [
     ...(ownIssue.done || ownIssue.canceled ? [] : [ownIssue.key]),
@@ -56,14 +67,21 @@ export function decideRunClosure(facts: RunClosureFacts): RunClosureDecision {
   ]
   if (openIssues.length)
     return { action: 'open', reason: 'issue-open', ids: openIssues }
-  if (facts.runningSessionIds.length)
+  const silent = facts.lastActivityAt <= now - DAY_SECONDS
+  if (facts.runningSessionIds.length && !silent)
     return {
       action: 'open',
       reason: 'session-running',
       ids: facts.runningSessionIds,
     }
-  if (facts.openBriefIds.length && !facts.mergedPrUrl)
+  if (facts.openBriefIds.length && !facts.mergedPrUrl && !silent)
     return { action: 'open', reason: 'brief-open', ids: facts.openBriefIds }
+  if (silent && (facts.runningSessionIds.length || facts.openBriefIds.length))
+    return {
+      action:
+        ownIssue.canceled || !facts.executionCount ? 'canceled' : 'completed',
+      summary: 'All Issues closed and no session activity for 24 hours.',
+    }
   if (ownIssue.canceled)
     return { action: 'canceled', summary: SUMMARIES.issueCanceled }
   if (!facts.executionCount)
@@ -92,7 +110,8 @@ export async function closeRunIfFinished(
     issueId: facts.ownIssue.id,
     issueKey: facts.ownIssue.key,
   }
-  const decision = decideRunClosure(facts)
+  const now = nowUnixSeconds()
+  let decision = decideRunClosure(facts, now)
   if (decision.action === 'open') return { ...base, ...decision }
 
   // Ask what `completeRun` would refuse before the Run is moved at all.
@@ -105,7 +124,8 @@ export async function closeRunIfFinished(
   ).filter(
     (blocker) =>
       blocker.kind !== 'tasks' &&
-      !(facts.mergedPrUrl && blocker.kind === 'briefs')
+      blocker.kind !== 'briefs' &&
+      !(facts.runningSessionIds.length && blocker.kind === 'executions')
   )
   if (blockers.length)
     return {
@@ -115,6 +135,27 @@ export async function closeRunIfFinished(
       ids: blockers.map((blocker) => blocker.kind),
     }
   if (options.dryRun) return { ...base, action: decision.action, ids: [] }
+
+  if (facts.runningSessionIds.length) {
+    await repository.retireSilentSessions(
+      tenant.id,
+      runId,
+      toDbUnixSeconds(now),
+      toDbUnixSeconds(now - DAY_SECONDS)
+    )
+    // Re-read every gate after locking. A heartbeat or a new worker may have won.
+    const current = await repository.readRunClosureFacts(tenant.id, runId)
+    if (!current || isTerminalRunStatus(current.status)) return null
+    if (current.runningSessionIds.length)
+      return {
+        ...base,
+        action: 'open',
+        reason: 'session-running',
+        ids: current.runningSessionIds,
+      }
+    decision = decideRunClosure(current, now)
+    if (decision.action === 'open') return { ...base, ...decision }
+  }
 
   const refused = (code: string): CloseFinishedRunOutcome => ({
     ...base,
@@ -139,7 +180,9 @@ export async function closeRunIfFinished(
     {
       result: decision.action,
       completionSummary: decision.summary,
-      ...(facts.mergedPrUrl ? { openBriefsReason: decision.summary } : {}),
+      ...(facts.openBriefIds.length
+        ? { openBriefsReason: decision.summary }
+        : {}),
     },
     null,
     false,
@@ -221,6 +264,31 @@ export async function closeRunsOfEndedSessionsSafely(
       )
   } catch (error) {
     log.warn({ executionIds, err: error }, 'delivery.run_auto_close_failed')
+  }
+}
+
+// The hourly Worker trigger visits tenants even after their last session ended.
+export async function sweepFinishedRuns() {
+  let after: string | undefined
+  for (;;) {
+    const tenants = await repository.listTenantsWithFinishedIssues(after)
+    if (!tenants.length) return
+    for (const tenant of tenants) {
+      try {
+        if (await requireDeliveryEnabled(tenant.id)) continue
+        const ids = await repository.takeOldestRuns(
+          tenant.id,
+          toDbUnixSeconds(nowUnixSeconds())
+        )
+        await closeEach(tenant, ids)
+      } catch (error) {
+        log.warn(
+          { tenantId: tenant.id, err: error },
+          'delivery.run_auto_close_failed'
+        )
+      }
+    }
+    after = tenants.at(-1)?.id
   }
 }
 
