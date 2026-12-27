@@ -2,7 +2,15 @@ import { chmodSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  onTestFinished,
+} from 'vitest'
 
 import {
   DELEGATION_REJECT_REASONS,
@@ -777,6 +785,9 @@ if (process.env.TEST_QUOTA === '1') {
   }, 20_000)
 
   it('forwards the worker credentials to the Codex MCP server', async () => {
+    // A Codex home without the server, whatever the machine's own home holds.
+    vi.stubEnv('CODEX_HOME', join(work, 'codex-home'))
+    onTestFinished(() => void vi.unstubAllEnvs())
     const fake = fakeApi([
       { ...initial, rawModelIdentifier: 'gpt-5.1', requestedAccount: 'slow' },
     ])

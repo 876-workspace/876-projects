@@ -23,7 +23,7 @@ const {
   txMock,
 } = vi.hoisted(() => {
   const tx = {
-    transactionClient: {},
+    transactionClient: { issueClaim: { updateMany: vi.fn() } },
     retrieveIssueForUpdate: vi.fn(),
     updateIssue: vi.fn(),
     createEvent: vi.fn(),
