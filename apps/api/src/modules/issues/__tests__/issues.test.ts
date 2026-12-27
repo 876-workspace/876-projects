@@ -2,6 +2,12 @@ import express from 'express'
 import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+const templatesRepo = vi.hoisted(() => ({
+  retrieveIssueTemplate: vi.fn(),
+  listTemplateVersions: vi.fn(),
+}))
+vi.mock('../../templates/templates.repository.js', () => templatesRepo)
+
 const issueDrafts = vi.hoisted(() => ({
   findDraft: vi.fn(),
   consumeDraft: vi.fn(),
@@ -77,6 +83,7 @@ const {
       retrieveByKey: vi.fn(),
     },
     labelsRepo: {
+      list: vi.fn(),
       retrieve: vi.fn(),
       retrieveByName: vi.fn(),
       create: vi.fn(),
@@ -271,6 +278,9 @@ vi.mock(
 )
 const service = await import('../issues.service.js')
 const { createIssuesRouter } = await import('../issues.routes.js')
+const { createIssueWithTemplate } = await import(
+  '../../templates/issue-templates.controller.js'
+)
 const { errorHandler } = await import('../../../http/error-handler.js')
 
 const tenant = {
@@ -566,6 +576,85 @@ beforeEach(() => {
   txMock.syncProjectIssueNumber.mockResolvedValue(undefined)
   txMock.transactionClient.workflowState.findFirst.mockResolvedValue(todoState)
   txMock.transactionClient.project.findFirst.mockResolvedValue(mockProjectRow)
+})
+
+describe('POST /issues/check', () => {
+  // The create handler production mounts, templates included.
+  async function post(path: '' | '/check', body: Record<string, unknown>) {
+    const app = express()
+    app.use(express.json())
+    app.use(
+      '/v1/organizations/:organizationId/issues',
+      createIssuesRouter(undefined, createIssueWithTemplate)
+    )
+    app.use(errorHandler)
+    return request(app)
+      .post(`/v1/organizations/org_test_1/issues${path}`)
+      .set('x-876-service-token', 'scoped-test-token')
+      .send({ projectId: mockProjectRow.id, title: 'Keep filters', ...body })
+  }
+
+  it.each([
+    {
+      name: 'an unknown type',
+      body: { typeKey: 'enhancement' },
+      code: 'projects/work-item-type-not-found',
+    },
+    {
+      name: 'a Goal of another project',
+      body: { goalId: 'ms_other' },
+      code: 'projects/goal-in-another-project',
+    },
+  ])('refuses $name as create does', async ({ body, code }) => {
+    workStructureRepo.retrieveWorkItemTypeByKey.mockResolvedValue(null)
+    workStructureRepo.retrieveGoal.mockResolvedValue({
+      id: 'ms_other',
+      projectId: 'prj_other',
+    })
+
+    const check = await post('/check', body)
+    const create = await post('', body)
+
+    expect(check.body.error.code).toBe(code)
+    expect(check.body).toEqual(create.body)
+    expect(check.status).toBe(create.status)
+    expect(repository.transaction).not.toHaveBeenCalled()
+  })
+
+  it('applies the template that create would apply', async () => {
+    templatesRepo.retrieveIssueTemplate.mockResolvedValue({
+      id: 'tpl_1',
+      teamId: null,
+      currentVersion: 1,
+    })
+    templatesRepo.listTemplateVersions.mockResolvedValue([
+      {
+        version: 1,
+        definition: {
+          schemaVersion: 1,
+          defaults: { typeKey: 'enhancement' },
+        },
+      },
+    ])
+    workStructureRepo.retrieveWorkItemTypeByKey.mockResolvedValue(null)
+
+    const response = await post('/check', { templateId: 'tpl_1' })
+
+    expect(response.body.error.code).toBe('projects/work-item-type-not-found')
+    expect(repository.transaction).not.toHaveBeenCalled()
+  })
+
+  it('accepts a valid body and writes nothing, not even a new label', async () => {
+    labelsRepo.list.mockResolvedValue([])
+
+    const response = await post('/check', { labelIds: ['brand-new'] })
+
+    expect(response.status).toBe(200)
+    expect(response.body.data).toEqual({ object: 'issue.check', valid: true })
+    expect(labelsRepo.create).not.toHaveBeenCalled()
+    expect(repository.transaction).not.toHaveBeenCalled()
+    expect(txMock.createIssue).not.toHaveBeenCalled()
+  })
 })
 
 describe('issues module', () => {

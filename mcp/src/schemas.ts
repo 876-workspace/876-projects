@@ -676,6 +676,7 @@ export const issueCreateSchema = z
       ),
     dueDate: timestampSchema.describe('Due date (Unix seconds or ISO-8601).'),
     labels: z.array(trimmedString).optional().describe('Label names or IDs.'),
+    dryRun: z.boolean().optional().describe('Check without creating.'),
   })
   .strict()
 
@@ -2137,7 +2138,8 @@ const workLintOutputSchema = z.object({
 
 export const issueCreateOutputSchema = z.object({
   guidance: deliveredGuidanceSchema.optional(),
-  issue: issueSchema,
+  /** Absent after a dry run, which stores nothing. */
+  issue: issueSchema.optional(),
   lints: z.array(workLintOutputSchema),
 })
 

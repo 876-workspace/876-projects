@@ -193,16 +193,20 @@ export function issueTeamAuthorization(): RequestHandler {
       }
       const issueRef = routeParam(req.params.issueRef)
       if (!issueRef) {
-        if (
+        // A check answers for a create, so it passes the same access checks.
+        // The route is matched, not the path: `/CHECK/` reaches it too.
+        const creating =
           req.method === 'POST' &&
-          req.path === '/' &&
+          (req.path === '/' || req.route?.path === '/check')
+        if (
+          creating &&
           identity.flags.has('projects_issue_team_required') &&
           !isEffectiveAdmin(identity.actor) &&
           !req.body?.teamId
         )
           return sendProjectsError(res, 'projects/team-required')
 
-        if (req.method === 'POST' && req.path === '/') {
+        if (creating) {
           ;(res.locals as Record<string, unknown>).issueTeamIdentity = identity
           const selectionRef = req.body?.selectionSource?.issueRef
           if (typeof selectionRef === 'string') {

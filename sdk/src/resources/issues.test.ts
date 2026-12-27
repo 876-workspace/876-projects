@@ -130,6 +130,18 @@ describe('resources — issues', () => {
     fetch.mockReset()
   })
 
+  it('checks a new Issue on its own route', async () => {
+    const data = { object: 'issue.check', valid: true }
+    fetch.mockResolvedValueOnce(jsonResponse(data))
+
+    const result = await client.issues.check('org_1', { title: 'New' })
+
+    expect(result).toEqual({ data, error: null })
+    expect(fetch.mock.calls[0]![0]).toBe(
+      'http://projects.test/v1/organizations/org_1/issues/check'
+    )
+  })
+
   it('keeps draft updates and discard revision on the private scoped resource', async () => {
     const id = '46151786-cee7-4fdb-971f-aff0ee1c7fd9'
     const fields = {

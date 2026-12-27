@@ -23,6 +23,7 @@ import type { Runtime } from '../runtime.js'
 import {
   bulkIssueListSchema,
   deletedSchema,
+  issueCheckSchema,
   issueEventListSchema,
   issueListSchema,
   issueSchema,
@@ -217,6 +218,26 @@ export function createIssuesResource(runtime: Runtime) {
             : undefined,
         },
         issueSchema
+      )
+    },
+    /** Ask whether `create` would accept the input. Nothing is written. */
+    check(
+      organizationId: string,
+      input: CreateIssueInput,
+      options: TeamRequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/check`,
+          body: input,
+          signal: options.signal,
+          headers: options.actorMembershipId
+            ? { 'x-actor-membership-id': options.actorMembershipId }
+            : undefined,
+        },
+        issueCheckSchema
       )
     },
     createSubIssues(

@@ -163,6 +163,26 @@ describe('granted capabilities and project scope for headless workers', () => {
     ).toBe(true)
   })
 
+  it.each([
+    ['proj_other', true],
+    ['proj_secret', false],
+  ])('authorizes an Issue check in %s as a create', async (projectId, can) => {
+    verify.mockResolvedValue({
+      data: { ...grant, capabilities: granted },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest(
+        request({
+          method: 'POST',
+          route: '/issues/check',
+          params: {},
+          body: { projectId, title: 'n' },
+        })
+      )
+    ).toBe(can)
+  })
+
   it('lets a granted worker create issues and read goals in another reachable project', async () => {
     verify.mockResolvedValue({
       data: { ...grant, capabilities: granted },

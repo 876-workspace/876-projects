@@ -1260,6 +1260,22 @@ async function issueWriteError(
   })
 }
 
+/** The API gave no verdict: it was not reached, or could not answer. */
+const NO_VERDICT_CODES = new Set([
+  'network/offline',
+  'network/timeout',
+  'projects/api-unavailable',
+  'projects/database-busy',
+  'projects/identity-unavailable',
+  'projects/invalid-response',
+  // An API deployed before `POST /issues/check`.
+  'projects/not-found',
+])
+
+/** A dry run stores nothing, so its answer has no Issue. */
+const dryRunAnswer = (text: string) => toolSuccess(text, { lints: [] })
+const uncheckedIssue = () => dryRunAnswer('type and Goal were not checked')
+
 export async function handleIssueCreate(
   client: ProjectsOperatorClient,
   config: Config,
@@ -1334,18 +1350,23 @@ export async function handleIssueCreate(
       config.organizationId,
       input.parentIssueId
     )
-    if (parent.error) return toolError(parent.error)
+    if (parent.error)
+      return parsed.data.dryRun && NO_VERDICT_CODES.has(parent.error.code)
+        ? uncheckedIssue()
+        : toolError(parent.error)
     input.parentIssueId = parent.data.id
   }
+  const refused = (error: Parameters<typeof issueWriteError>[4]) =>
+    issueWriteError(client, config, 'create', input.typeKey, error)
+  if (parsed.data.dryRun) {
+    const check = await client.issues.check(config.organizationId, input)
+    if (check.error === null) return dryRunAnswer('The Issue can be created.')
+    return NO_VERDICT_CODES.has(check.error.code)
+      ? uncheckedIssue()
+      : refused(check.error)
+  }
   const result = await client.issues.create(config.organizationId, input)
-  if (result.error !== null)
-    return issueWriteError(
-      client,
-      config,
-      'create',
-      input.typeKey,
-      result.error
-    )
+  if (result.error !== null) return refused(result.error)
 
   const lints = lintIssue({
     title: result.data.title,

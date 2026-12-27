@@ -220,8 +220,10 @@ export function mutationContext(
     ...(tokenOwnerUserId !== undefined ? { tokenOwnerUserId } : {}),
   }
   const agentCaller = isAgentRequest(req, res)
+  const checkOnly = res.locals.issueCheckOnly === true
   if (!raw)
     return {
+      ...(checkOnly ? { checkOnly } : {}),
       actor,
       agentCaller,
       organizationId,
@@ -235,6 +237,7 @@ export function mutationContext(
     .map((entry) => entry.trim())
     .filter(Boolean)
   return {
+    ...(checkOnly ? { checkOnly } : {}),
     actor,
     agentCaller,
     organizationId,
