@@ -1094,7 +1094,7 @@ Use the left-hand heading. Replace the synonyms on the right.
     scopeType: 'organization',
     workIntents: [],
     changeSummary:
-      'Align templates with detailed Plans, code-level implementation Briefs (PROJ-279) and non-repetitive Reports',
+      'Require an Issue summary, and a Goal for a long description',
     body: `# Templates for 876 Projects records
 
 **Read when:** creating a record, planning-folder file or pull request description: Issue, Goal, milestone, Plan, phase, Brief, Report, Run, Decision, Behaviour change, handoff, update, research item, audit or UI specification.
@@ -1106,6 +1106,11 @@ Headings are available sections, not boilerplate. Include a section only when it
 ## Issues
 
 A simple Issue is a sentence or two with no headings. Add sections only as needed.
+
+Two things are required when you create an Issue:
+
+- A \`summary\` in plain language.
+- A \`goal\`, when the description is over 300 characters. An Issue with no Goal keeps its description at 300 characters or fewer.
 
 | Type          | Available sections                                                                        |
 | ------------- | ----------------------------------------------------------------------------------------- |
@@ -1226,7 +1231,8 @@ Overview, User flow, Layout, States, Interactions, Responsive, Accessibility, Re
     enforcement: 'optional',
     scopeType: 'organization',
     workIntents: [],
-    changeSummary: 'Add Issue eligibility',
+    changeSummary:
+      'Require an Issue summary, and a Goal for a long description',
     body: `# Managing work in 876 Projects
 
 **Read when:** deciding whether work needs an Issue or Plan, setting priority, creating or closing Issues, or commenting on a record.
@@ -1285,6 +1291,7 @@ Agents never mark something urgent just because they found it. Set a priority on
 ## Backlog hygiene
 
 - Search before creating. Update or link an existing Issue instead of adding a duplicate.
+- Give every new Issue a \`summary\`. Link it to its Goal (\`goal\`) when the description is over 300 characters.
 - Link duplicates, blocking and related Issues.
 - Cancel with a reason.
 - Not every observation becomes an Issue. Record what someone needs to act on.

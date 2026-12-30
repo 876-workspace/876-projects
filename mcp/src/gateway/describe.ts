@@ -5,7 +5,11 @@ import type {
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
-import { RECORD_HEADINGS, TITLE_RULE } from '@876/projects/work-lints'
+import {
+  ISSUE_CREATE_RULE,
+  RECORD_HEADINGS,
+  TITLE_RULE,
+} from '@876/projects/work-lints'
 
 import { compactInputSchema, type Operation } from '../operations/index.js'
 import {
@@ -290,15 +294,18 @@ function writingRules(op: Operation) {
       : ''
     return `- ${type}: ${needs}sections ${rule.sections.join(', ')}. Example: ${JSON.stringify(rule.example)}`
   })
+  const required = op.id === 'issue.create' ? ISSUE_CREATE_RULE : undefined
   return {
     text: [
       `Title: ${TITLE_RULE}`,
+      ...(required ? [`Required: ${required}`] : []),
       `Headings of ${op.resource}:`,
       ...lines,
       ...(note ? [note] : []),
     ].join('\n'),
     data: {
       title: TITLE_RULE,
+      ...(required ? { required } : {}),
       headings: Object.fromEntries(
         rows.map(([kind, rule]) => [
           kind,
