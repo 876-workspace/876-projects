@@ -607,6 +607,10 @@ export const RECORD_HEADINGS: Readonly<
 export const TITLE_RULE =
   'A plain outcome in sentence case, without Issue keys, labels, bracketed tags or run settings.'
 
+/** What a new Issue needs besides its headings. */
+export const ISSUE_CREATE_RULE =
+  'Give a new Issue a summary. When its description is over 300 characters, also link its Goal (goal).'
+
 /** The headings of a kind of record, by Issue type when one is given. */
 export function headingsFor(kind: string, type?: string | null) {
   return (

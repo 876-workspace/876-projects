@@ -92,6 +92,9 @@ describe('projects_describe', () => {
       )
       expect(text).toContain(note)
       expect(text).not.toContain('- enhancement:')
+      expect(text.includes('Required: Give a new Issue a summary.')).toBe(
+        action === 'create'
+      )
       const writing = (
         issue.structuredContent as {
           writing: {
