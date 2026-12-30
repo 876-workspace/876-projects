@@ -125,7 +125,7 @@ export function validateProviderConfiguration(
   }
   if (
     Object.entries(selected).some(
-      ([key, value]) => value === '876' && (key !== 'time' || env.TIME_API_URL)
+      ([key, value]) => value === '876' && (key !== 'time' || env.WORK_API_URL)
     )
   ) {
     requireUrl('API_URL')
@@ -165,8 +165,9 @@ export function validateProviderConfiguration(
   }
   if (selected.billing === '876') requireUrl('BILLING_API_URL')
   if (selected.work === '876') requireUrl('WORK_API_URL')
-  // A missing hosted Time origin intentionally leaves that optional integration disabled.
-  if (selected.time === '876' && env.TIME_API_URL) requireUrl('TIME_API_URL')
+  // Time is a part of Work. A missing Work origin intentionally leaves that
+  // optional integration disabled.
+  if (selected.time === '876' && env.WORK_API_URL) requireUrl('WORK_API_URL')
   if (problems.size) throw new ProviderConfigurationError([...problems])
   return selected
 }
