@@ -76,8 +76,9 @@ Set these variables in `mcp/.env` or in the MCP client definition:
 
 Startup fails with exit code 1 if any required variable is missing. The target organization must already have a provisioned tenant (`POST /v1/tenants/ensure`).
 
-Time configuration lives on Projects API (`TIME_API_URL`). MCP discovers it through
-the Projects SDK and never connects to Time or Core directly.
+Time configuration lives on Projects API (`WORK_API_URL`, since time is a part of
+Work). MCP discovers it through the Projects SDK and never connects to Work or Core
+directly.
 
 See the agent guide and the `876://rules/orchestrator` and `876://rules/worker` resources.
 

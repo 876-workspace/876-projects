@@ -11,7 +11,7 @@ and controllers adapt transport; services own policy; repositories alone own
 database queries and transactions. Shared wire contracts live in
 `@876/projects/contracts`.
 
-Outbound Core, Storage, Billing, Work, and Time access belongs to the provider
+Outbound Core, Storage, Billing, and Work access, time included, belongs to the provider
 registry. Web and MCP call the fixed Projects SDK operations documented in
 Phase 4b; provider origins and
 Time enablement are configured on this API, not its hosts.

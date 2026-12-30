@@ -74,6 +74,17 @@ describe('provider startup configuration', () => {
       validateProviderConfiguration({ ...local, ENTITLEMENTS_PROVIDER: '876' })
     ).toThrow(/API_URL[\s\S]*API_876_SECRET_KEY/)
   })
+  it('turns hosted time on by the address of Work, and then needs Core', () => {
+    const hostedTime = { ...local, TIME_PROVIDER: '876' }
+
+    expect(() => validateProviderConfiguration(hostedTime)).not.toThrow()
+    expect(() =>
+      validateProviderConfiguration({
+        ...hostedTime,
+        WORK_API_URL: 'https://work.example',
+      })
+    ).toThrow(/API_URL[\s\S]*API_876_SECRET_KEY/)
+  })
   it('rejects invalid or credential-bearing origins', () => {
     expect(() =>
       validateProviderConfiguration({
