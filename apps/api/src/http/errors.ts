@@ -728,11 +728,6 @@ export const PROJECTS_ERRORS = {
     message: '{summary}',
     httpStatus: 403 as HttpStatusCode,
   },
-  'projects/delegation-limit-reached': {
-    message:
-      'This delegation would exceed the project limit: {limit}. Wait for a worker to finish or ask for a higher limit.',
-    httpStatus: 409 as HttpStatusCode,
-  },
   'projects/run-dependency-not-found': {
     message: 'The implementation dependency could not be found.',
     httpStatus: 404 as HttpStatusCode,

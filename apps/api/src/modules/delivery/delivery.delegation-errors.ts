@@ -1,11 +1,3 @@
-/** Thrown inside the delegation transaction when the parent already has its maximum open workers. */
-export class OpenChildLimitReachedError extends Error {
-  constructor() {
-    super('The parent Execution has reached its open worker limit.')
-    this.name = 'OpenChildLimitReachedError'
-  }
-}
-
 /** Thrown inside an attempt transaction when a Brief (or a child moving with it) has a live attempt in another Run. */
 export class BriefLiveAttemptInOtherRunError extends Error {
   constructor(readonly briefKey: string) {

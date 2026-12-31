@@ -82,13 +82,11 @@ export const DELEGATION_RULE_KEYS = [
   'delegation.models.denied',
   'delegation.briefSizeLimits',
   'delegation.maxDepth',
-  'delegation.maxConcurrentWorkers',
   'delegation.autoFallback',
 ] as const
 
 export type DelegationRules = ModelPolicyRules & {
   maxDepth: number
-  maxConcurrentWorkers: number
   autoFallback: 'once' | 'never'
 }
 
@@ -97,7 +95,6 @@ export const EMPTY_DELEGATION_RULES: DelegationRules = {
   denied: [],
   sizeLimits: [],
   maxDepth: 5,
-  maxConcurrentWorkers: 20,
   autoFallback: 'once',
 }
 
@@ -117,10 +114,6 @@ export function delegationRulesFromPreferences(
     value('delegation.briefSizeLimits')
   )
   const maxDepth = z.number().int().safeParse(value('delegation.maxDepth'))
-  const maxWorkers = z
-    .number()
-    .int()
-    .safeParse(value('delegation.maxConcurrentWorkers'))
   return {
     allowed: allowed.success ? allowed.data : [],
     denied: denied.success ? denied.data : [],
@@ -128,9 +121,6 @@ export function delegationRulesFromPreferences(
     maxDepth: maxDepth.success
       ? maxDepth.data
       : EMPTY_DELEGATION_RULES.maxDepth,
-    maxConcurrentWorkers: maxWorkers.success
-      ? maxWorkers.data
-      : EMPTY_DELEGATION_RULES.maxConcurrentWorkers,
     autoFallback:
       value('delegation.autoFallback') === 'never' ? 'never' : 'once',
   }

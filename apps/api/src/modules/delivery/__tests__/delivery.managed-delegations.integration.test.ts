@@ -1,13 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { prisma, disconnectDb } from '../../../db/index.js'
 import { createIssueFixture } from '../../../test/issue-fixture.js'
+import {
+  list as listPreferences,
+  serviceActor,
+} from '../../preferences/preferences.service.js'
 import { createExecution } from '../delivery.execution-service.js'
 import { createBrief } from '../delivery.plan-service.js'
 import {
   createDelegation,
   listDelegations,
 } from '../delivery.managed-delegation-service.js'
-import { countOpenChildren } from '../delivery.repository.js'
 import {
   listRouteHealth,
   upsertRouteHealth,
@@ -109,6 +112,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     })
 
     afterAll(async () => {
+      await prisma.preferenceValue.deleteMany({ where: { organizationId } })
       await prisma.tenant.deleteMany({ where: { id: tenantId } })
       await disconnectDb()
     })
@@ -494,21 +498,73 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ])
     })
 
-    it('counts only children that are not in a terminal status', async () => {
-      const before = await countOpenChildren(tenantId, parentExecutionId)
-      const child = await createExecution(organizationId, runAId, {
-        role: 'implementer',
-        parentExecutionId,
+    // Regression: PROJ-1544, a launch was refused at 20 open workers.
+    it('launches another worker beside 25 open ones', async () => {
+      const launcher = await createExecution(organizationId, runAId, {
+        role: 'orchestrator',
       })
-      expect(child.error).toBeNull()
-      expect(await countOpenChildren(tenantId, parentExecutionId)).toBe(
-        before + 1
+      const launcherId = launcher.data!.id
+      await prisma.execution.createMany({
+        data: Array.from({ length: 25 }, (_, index) => ({
+          id: `managed_delegations_test_worker_${index}`,
+          tenantId,
+          runId: runAId,
+          parentExecutionId: launcherId,
+          delegationDepth: 1,
+          role: 'implementer',
+          status: 'running',
+          startedAt: stamp,
+          createdAt: stamp,
+          updatedAt: stamp,
+        })),
+      })
+
+      const result = await createDelegation(organizationId, {
+        parentExecutionId: launcherId,
+        task: 'Work beside 25 others',
+      })
+
+      expect(result.error).toBeNull()
+      expect(result.data!.status).toBe('queued')
+      expect(
+        await prisma.execution.count({
+          where: { tenantId, parentExecutionId: launcherId, finishedAt: null },
+        })
+      ).toBe(26)
+    })
+
+    it('ignores a stored value of the removed worker limit', async () => {
+      const launcher = await createExecution(organizationId, runAId, {
+        role: 'orchestrator',
+      })
+      await prisma.preferenceValue.create({
+        data: {
+          id: 'managed_delegations_test_removed_key',
+          organizationId,
+          key: 'delegation.maxConcurrentWorkers',
+          scopeType: 'project',
+          scopeId: projectId,
+          value: 2,
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+
+      for (const task of ['First', 'Second', 'Third']) {
+        const result = await createDelegation(organizationId, {
+          parentExecutionId: launcher.data!.id,
+          task,
+        })
+        expect(result.error).toBeNull()
+      }
+      const listed = await listPreferences(
+        organizationId,
+        { projectId },
+        serviceActor
       )
-      await prisma.execution.update({
-        where: { id: child.data!.id },
-        data: { status: 'completed' },
-      })
-      expect(await countOpenChildren(tenantId, parentExecutionId)).toBe(before)
+      expect(listed).not.toContainEqual(
+        expect.objectContaining({ key: 'delegation.maxConcurrentWorkers' })
+      )
     })
   }
 )

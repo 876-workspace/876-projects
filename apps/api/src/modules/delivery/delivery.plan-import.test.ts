@@ -1694,6 +1694,33 @@ describe('delivery.plan-import', () => {
     expect(mocks.executionServiceUpdateExecution).not.toHaveBeenCalled()
   })
 
+  it('leaves an Execution killed in 876 alone when its report still says partial', async () => {
+    await importThenMockStored()
+    mocks.repositoryRetrieveRunExecutionBySourceRef.mockResolvedValue({
+      id: 'exec_1',
+      status: 'killed',
+      updatedAt: 1000n,
+    })
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      files: minimalFiles.map((file) => ({
+        ...file,
+        content: file.content.replace(
+          'status: complete\nresult: completed',
+          'status: partial\nresult: partial'
+        ),
+      })),
+    })
+    expect(result.data?.items).toContainEqual(
+      expect.objectContaining({
+        kind: 'execution',
+        action: 'conflict',
+        id: 'exec_1',
+      })
+    )
+    expect(mocks.executionServiceUpdateExecution).not.toHaveBeenCalled()
+  })
+
   it('6. a second Project importing the same folder name never sees the first Project records', async () => {
     mockFresh()
     await importPlanningFolder(orgId, 'prj_a', {
