@@ -77,6 +77,7 @@ import {
   startCommandChannel,
   resumeLauncher,
 } from './command-channel.js'
+import { createDelegateStarter } from './delegate-start.js'
 import { runRemoteHeavyJob } from './remote-job.js'
 import { cachedSessions, CleanupService, sweepLeftovers } from './cleanup.js'
 import { readProcfs } from './observer.js'
@@ -905,6 +906,14 @@ export async function runDaemon(
       startingDelegations -= 1
     }
   }
+  const delegateStarter = createDelegateStarter({
+    host: {
+      ...hostEnvironmentFromProcess(options.env ?? process.env),
+      homeDir: options.homeDir,
+    },
+    machineLabel: async () => (await machineConfig(options.homeDir)).label,
+    log: (message) => void log(message),
+  })
   let finish!: () => void
   const commandChannel = startCommandChannel({
     api,
@@ -948,33 +957,26 @@ export async function runDaemon(
       ),
     startDelegation: async (command) => {
       await machine.tick()
-      if (machine.isDraining) {
-        return {
-          ok: false,
-          executionId: command.payload.executionId,
-          error: 'Machine is draining; new managed launches are refused.',
-        }
-      }
-      const resolvedApi = await delegationApi()
-      if (!resolvedApi) {
-        return {
-          ok: false,
-          executionId: command.payload.executionId,
-          error: 'No Projects credentials.',
-        }
-      }
-      return beginDelegation({
-        ...delegationContext(resolvedApi),
+      const refused = (kind: string, error: string) => ({
+        ok: false as const,
         executionId: command.payload.executionId,
-        cwd: command.payload.cwd,
-        install: command.payload.install,
-        worktree: command.payload.worktree,
-        worktreeSetup: command.payload.worktreeSetup,
-        maxRuntimeMs: command.payload.maxRuntimeMs,
-        reportPath: command.payload.reportPath,
-        grants: command.payload.grants,
-        capabilities: command.payload.capabilities,
+        kind,
+        error,
       })
+      if (machine.isDraining)
+        return refused(
+          'machine-draining',
+          'Machine is draining; new managed launches are refused.'
+        )
+      const resolvedApi = await delegationApi()
+      if (!resolvedApi)
+        return refused('invalid-credentials', 'No Projects credentials.')
+      startingDelegations += 1
+      try {
+        return await delegateStarter.start(resolvedApi, command.payload)
+      } finally {
+        startingDelegations -= 1
+      }
     },
     cancelExecution: async (command) =>
       (await running.cancel(
@@ -1030,6 +1032,7 @@ export async function runDaemon(
         await Promise.race([
           Promise.allSettled([
             commandChannel.settle(),
+            delegateStarter.stop(),
             rexStopped,
             machine.settle(),
             heavy.stop(),
@@ -1388,6 +1391,7 @@ export async function runDaemon(
             : null,
         isIdle: () =>
           startingDelegations === 0 &&
+          delegateStarter.waiting === 0 &&
           !running.hasActiveStarts() &&
           !heavy.hasActiveJobs(),
         attempted: async () =>

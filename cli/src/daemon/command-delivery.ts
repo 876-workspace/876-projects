@@ -13,14 +13,11 @@ type DeliveredCommand = {
  */
 export function commandNotAcceptedDetail(
   machineLabel: string,
-  command: DeliveredCommand,
-  nowSeconds: number
+  command: DeliveredCommand
 ): string | null {
-  if (command.acknowledgedAt != null) return null
-  const expired =
-    command.status === 'expired' ||
-    (command.status === 'pending' && nowSeconds >= command.expiresAt)
-  if (!expired) return null
+  // Projects decides when a command has expired; the clock here may be off.
+  if (command.status !== 'expired' || command.acknowledgedAt != null)
+    return null
   const waited = Math.max(0, command.expiresAt - command.createdAt)
   return `${machineLabel} did not accept launch command ${command.id} within ${formatWait(waited)}; its daemon may be stopped or unable to reach Projects`
 }

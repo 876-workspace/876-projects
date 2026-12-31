@@ -1,5 +1,4 @@
-import { commandNotAcceptedDetail } from './daemon/command-delivery.js'
-import { existsSync, realpathSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { hostname } from 'node:os'
 import {
   nativeSessionIdFromEnv,
@@ -7,17 +6,14 @@ import {
 } from '@876/projects/agent-session-state'
 import { CANONICAL_PROJECTS_MCP } from './canonical.js'
 import { withPhaseDeadline } from './daemon/phase-deadline.js'
-import type { PreparedLaunchRecipe } from './daemon/launch-recipe.js'
-import type { LaunchRexRecipeResult } from './daemon/rex-recipe-launcher.js'
+import type { LaunchRefusal } from './daemon/recipe-launch.js'
 import {
   checkLaunch,
   CONFIRM_TIMEOUT_USAGE,
-  confirmLaunch,
   DEFAULT_CONFIRM_TIMEOUT_MS,
   markLaunchFailed,
   parseConfirmTimeout,
   unconfirmedWarning,
-  type LaunchConfirmation,
 } from './daemon/launch-confirmation.js'
 import { commandUsage, helpRequested } from './help.js'
 import {
@@ -29,7 +25,6 @@ import { findStaleMcpServers, formatStaleMcpServers } from './mcp-processes.js'
 import { agentToolsBuildCommand } from './build-currency.js'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import type { HostEnvironment } from './env.js'
-import { discardWorkerPrompt } from './harnesses/worker-prompt-input.js'
 import { discoverHarnesses } from './harnesses/index.js'
 import {
   probeMcpLoadingAccounts,
@@ -68,37 +63,23 @@ import {
 import {
   createDaemonClient,
   daemonPaths,
-  DELEGATION_START_TIMEOUT_MS,
-  ensureDaemon,
   formatLaunchRoute,
-  type DelegationStartResult,
   type LaunchAdmission,
 } from '@876/projects/agent-daemon'
-import { agentTypeForBriefKind } from '@876/projects/agent-types'
-import {
-  builtInAgentType,
-  requestedAgentType,
-} from './daemon/launch/agent-type.js'
+import { requestedAgentType } from './daemon/launch/agent-type.js'
 import {
   isProjectsApiUnavailable,
-  isTerminalDaemonCommandStatus,
-  quotaCheckIn,
   agentTypeNameSchema,
   DelegationRejectedError,
-  type DelegationRejectReason,
-  type ExecutionBoard,
   type FleetStatus,
   type Machine,
 } from '@876/projects'
 import {
-  boardQueueAdmission,
-  detectRemoteDaemonHolds,
   evaluateMachineAdmission,
-  formatAdmissionHold,
   formatDryRunPreview,
-  formatSuggestedMachines,
   normalizeQueuedAdmission,
   resolveDelegateTargetMachine,
+  type ResolvedDelegateTarget,
   suggestMachinesWithRoom,
 } from './daemon/delegate-admission.js'
 import { readFleetStatus } from './daemon/fleet-read.js'
@@ -110,11 +91,12 @@ import {
 } from './daemon/queue.js'
 import {
   commandRun,
+  conversationRef,
   type DelegateParentSource,
   startCallingSession,
 } from './daemon/run-command.js'
 import { describeApiError } from './api-error.js'
-import { claimContext, claimRefusalLine } from './claim-context.js'
+import { claimContext } from './claim-context.js'
 import { commandClaim, commandWaitIssue } from './claim-command.js'
 import { commandWaitFleet } from './fleet-wait.js'
 import { readHookStdin, runPathCheckHook } from './path-check-hook.js'
@@ -125,28 +107,21 @@ import { commandReparent } from './daemon/reparent-command.js'
 import { commandResume } from './daemon/resume-command.js'
 import { commandRestart } from './daemon/restart-command.js'
 import { connectT3 } from './daemon/runtimes/t3-connect.js'
-import { resolveDelegationApi } from './daemon/delegations.js'
+import {
+  resolveDelegationApi,
+  type DelegationApi,
+} from './daemon/delegations.js'
 import { resolveLaunchCapabilities } from './daemon/launch/access.js'
 import { findIssueOrchestrators, placeLaunch } from './daemon/independent.js'
-import { launchOffline } from './daemon/offline-launch.js'
 import { resolveLaunchModel } from './model-catalog.js'
 import {
-  newOfflineExecutionId,
-  probeDelegationOutage,
-  projectsLaunchDeadline,
   projectsRequestDeadline,
   syncOfflineExecutions,
 } from './daemon/offline-executions.js'
-import { daemonEntryOf } from './daemon/hook.js'
-import {
-  buildNativeWorkerCommand,
-  NativeWorkerAccessError,
-} from './native-worker-command.js'
 import {
   checkLocalInstallBeforeLaunch,
   harnessSignInCommand,
   PREFLIGHT_ERROR_CODES,
-  type PreflightCode,
 } from './daemon/preflight.js'
 import { commandGuidance } from './guidance-archive.js'
 import { commandKnowledge } from './knowledge-sync.js'
@@ -720,9 +695,6 @@ const MORE_USAGE = [
   '       eight76 fleet status [--local] [--json]',
 ]
 
-const REMOTE_DISPATCH_WAIT_MS = 15_000
-const REMOTE_POLL_DELAYS_MS = [25, 100, 250] as const
-
 type ParsedDelegateArgs = {
   help?: boolean
   task?: string
@@ -1128,15 +1100,8 @@ function failDelegate(
   json: boolean,
   message: string,
   code: number,
-  extra: {
-    errorCode?: string
-    quota?: ReturnType<typeof quotaCheckIn>
-    /** Print the whole quota reading, not only the low-quota warning. */
-    usage?: boolean
-    admission?: LaunchAdmission
-  } = {}
+  extra: { errorCode?: string } = {}
 ): number {
-  const quotaWarning = extra.quota ? lowQuotaWarning(extra.quota) : null
   const formatted = extra.errorCode
     ? `Error [${extra.errorCode}]: ${message}`
     : message
@@ -1147,9 +1112,6 @@ function failDelegate(
           ok: false,
           ...(extra.errorCode ? { code: extra.errorCode } : {}),
           error: message,
-          ...(extra.admission ? { admission: extra.admission } : {}),
-          ...(extra.quota && extra.usage ? { quota: extra.quota } : {}),
-          ...(quotaWarning ? { warnings: [quotaWarning] } : {}),
         },
         null,
         2
@@ -1158,30 +1120,8 @@ function failDelegate(
     emitCliError(out, formatted)
   } else {
     out.log(formatted)
-    if (extra.quota && extra.usage) out.log(extra.quota.text)
   }
   return code
-}
-
-/** One line naming the accounts under ten percent, or null. */
-function lowQuotaWarning(
-  quota: ReturnType<typeof quotaCheckIn>
-): string | null {
-  const labels = quota.accounts
-    .filter((account) => quota.underTenPercent.includes(account.accountRef))
-    .map((account) => account.label)
-  return labels.length
-    ? `Low quota on ${labels.join(', ')}; launching anyway.`
-    : null
-}
-
-function realpathSafe(path: string): string {
-  if (!path) return path
-  try {
-    return realpathSync(path)
-  } catch {
-    return path
-  }
 }
 
 /**
@@ -1222,7 +1162,7 @@ async function delegateNeverSilent(
   }
   let code: number
   try {
-    code = await commandDelegateInner(env, tracked, args)
+    code = await previewDelegate(env, tracked, args)
   } catch (error) {
     const message = `Error: eight76 delegate failed: ${error instanceof Error ? error.message : String(error)}`
     if (json) {
@@ -1256,43 +1196,6 @@ async function delegateNeverSilent(
     return 1
   }
   return code
-}
-
-/**
- * The launch result `eight76 delegate` prints: what a caller acts on. The
- * fleet usage readings and checks behind the recipe come only with --usage; a
- * failed quota check is a one-line warning.
- */
-export function delegateLaunchResult(
-  recipe: PreparedLaunchRecipe,
-  started: Pick<
-    LaunchRexRecipeResult,
-    'blockRef' | 'pid' | 'machineId' | 'bindingRecorded'
-  >,
-  usage: boolean
-) {
-  const quota = recipe.checks.find(
-    (check) => check.name === 'quota' && !check.ok
-  )?.message
-  return {
-    ok: true,
-    state: 'running' as const,
-    executionId: recipe.executionId,
-    label: recipe.label,
-    machine: recipe.machine,
-    machineId: started.machineId,
-    route: recipe.route,
-    cwd: recipe.cwd,
-    ...(recipe.after.length ? { after: recipe.after } : {}),
-    blockRef: started.blockRef,
-    pid: started.pid,
-    bindingPending: !started.bindingRecorded,
-    warnings: [
-      ...(quota && !recipe.warnings.includes(quota) ? [quota] : []),
-      ...recipe.warnings,
-    ],
-    ...(usage ? { checks: recipe.checks, advice: recipe.advice } : {}),
-  }
 }
 
 /**
@@ -1347,26 +1250,10 @@ async function commandRecipeInner(
   args: string[],
   launch = false
 ): Promise<number> {
-  const runtimeIndex = args.indexOf('--runtime')
-  const runtime = runtimeIndex < 0 ? 'rex' : args[runtimeIndex + 1]
-  if (runtime !== 'rex' && runtime !== 't3')
-    return failDelegate(
-      out,
-      true,
-      runtime === undefined
-        ? '--runtime needs a value.'
-        : `Unknown option for delegate: --runtime ${runtime}.`,
-      2
-    )
-  const parsed = parseDelegateArgs(
-    args.filter(
-      (_arg, index) =>
-        runtimeIndex < 0 ||
-        (index !== runtimeIndex && index !== runtimeIndex + 1)
-    )
-  )
+  const parsed = parseLaunchArgs(args)
   if (!parsed.ok) return failDelegate(out, true, parsed.error, parsed.code)
   const options = parsed.value
+  const { runtime } = parsed
   if (options.help) {
     out.log(
       'Usage: eight76 recipe --brief <id> [--harness <name>] [--model <model>] [--account <name>] [--cwd <dir>] [--after <id>] [--runtime rex|t3]'
@@ -1379,25 +1266,13 @@ async function commandRecipeInner(
     if (options.access === 'standard')
       throw new DelegationRejectedError(
         'invalid-config',
-        'Launch recipes require full worker access.'
+        STANDARD_ACCESS_REFUSAL
       )
     if (options.dryRun)
       throw new DelegationRejectedError(
         'invalid-config',
         'Use eight76 delegate --dry-run for the admission preview.'
       )
-    if (options.machine) {
-      const { machineConfig, machineId } = await import('./daemon/machine.js')
-      const [machine, id] = await Promise.all([
-        machineConfig(env.homeDir),
-        machineId(env.homeDir),
-      ])
-      if (options.machine !== machine.label && options.machine !== id)
-        throw new DelegationRejectedError(
-          'invalid-config',
-          'Request the recipe on the target machine.'
-        )
-    }
     const selectedProfile = options.profile
       ? await readLegacyLaunchProfile(env, options.profile)
       : undefined
@@ -1414,15 +1289,41 @@ async function commandRecipeInner(
         'invalid-credentials',
         'Projects credentials unavailable. Run eight76 login.'
       )
-    const { buildLaunchRecipe, checkNamedInstall, resolveRecipeModel } =
+    const { checkNamedInstall, resolveRecipeModel } =
       await import('./daemon/launch-recipe.js')
+    const {
+      delegateLaunchResult,
+      LaunchRefusedError,
+      prepareRecipe,
+      startRecipe,
+      T3_REFUSAL,
+    } = await import('./daemon/recipe-launch.js')
     const account = options.account ?? preset?.account ?? harness
-    if (account) await checkNamedInstall(env, account)
+    const placed = await resolveLaunchMachine(env, api, {
+      machine: options.machine,
+      cwd: options.cwd,
+      account: options.account ?? preset?.account,
+    })
+    if (!placed.ok)
+      throw new LaunchRefusedError({
+        kind: placed.code,
+        error: placed.error,
+        reason: 'invalid-config',
+      })
+    const remote = placed.remote
+    if (remote && !launch)
+      throw new DelegationRejectedError(
+        'invalid-config',
+        `A recipe is only printed on the machine that runs it. To start the worker on ${remote.label}, run eight76 delegate --machine ${remote.label}.`
+      )
+    if (remote && runtime === 't3') throw new LaunchRefusedError(T3_REFUSAL)
+    if (account && !remote) await checkNamedInstall(env, account)
     const resolved =
       requestedModel || harness
         ? await resolveRecipeModel(api, env.homeDir, harness, requestedModel)
         : undefined
-    const resolvedHarness = harness ?? resolved?.harness
+    // The tools of this machine say nothing about those of another one.
+    const resolvedHarness = harness ?? (remote ? undefined : resolved?.harness)
     const model = resolved?.omitModelFlag
       ? undefined
       : (resolved?.id ?? requestedModel)
@@ -1494,7 +1395,7 @@ async function commandRecipeInner(
         target: {
           harness:
             resolvedHarness ??
-            ((options.account ?? preset?.account)
+            (remote || (options.account ?? preset?.account)
               ? undefined
               : resolved?.harness),
           model,
@@ -1506,9 +1407,11 @@ async function commandRecipeInner(
         forbiddenPaths: options.forbiddenPaths,
         allowOpenDecisions: options.allowOpenDecisions,
         ...(options.join ? { join: true } : {}),
-        ...(options.brief || options.issue
-          ? await claimContext(env.homeDir, options.cwd)
-          : {}),
+        ...(remote
+          ? { machineId: remote.id }
+          : options.brief || options.issue
+            ? await claimContext(env.homeDir, options.cwd)
+            : {}),
       }
     )
     if (created.error)
@@ -1519,37 +1422,6 @@ async function commandRecipeInner(
         : new Error(created.error.message)
     endRefused = (detail) =>
       markLaunchFailed(api, created.data.executionId, null, detail)
-    const recipe = await buildLaunchRecipe({
-      api,
-      executionId: created.data.executionId,
-      host: env,
-      cwd: options.cwd,
-      runtime,
-      worktree: options.worktree,
-      worktreeSetup: options.worktreeSetup,
-      maxRuntimeMs: options.maxRuntimeMs,
-      grants: options.grants,
-      capabilities: authority.capabilities,
-      ...(options.install !== undefined ? { install: options.install } : {}),
-    }).catch(async (error: unknown) => {
-      // Recorded here with its class; the outer catch must not write it again.
-      endRefused = null
-      const detail = error instanceof Error ? error.message : String(error)
-      await api.projects.delivery.delegation
-        .runtimeUpdate(api.organizationId, created.data.executionId, {
-          runtimeStatus: 'startup_failed',
-          endReason: 'startup-failed',
-          endDetail: `Recipe preflight failed: ${detail}`.slice(0, 900),
-          endClass: 'crash',
-        })
-        .catch(() => undefined)
-      throw error
-    })
-    if (
-      selectedProfile?.warning &&
-      !recipe.warnings.includes(selectedProfile.warning)
-    )
-      recipe.warnings.push(selectedProfile.warning)
     // What the launch says about where it sits, beside the recipe's own warnings.
     const notes =
       placement.kind === 'parent' && placement.source === 'issue-orchestrator'
@@ -1559,12 +1431,188 @@ async function commandRecipeInner(
         : []
     const launchedBy =
       independent && callerId ? { launchedBy: { id: callerId } } : {}
+    const { executionId } = created.data
+    const profileWarnings = selectedProfile?.warning
+      ? [selectedProfile.warning]
+      : []
+
+    /** Checks the start, then prints the one result or waits for the worker. */
+    const finish = async (
+      result: {
+        state: string
+        warnings: string[]
+        queuedReason?: string
+        [field: string]: unknown
+      },
+      local: boolean
+    ): Promise<number> => {
+      const check =
+        result.state === 'running'
+          ? await checkLaunch({
+              api,
+              executionId,
+              local,
+              timeoutMs: options.confirmTimeoutMs,
+            })
+          : ({ status: 'skipped' } as const)
+      if (check.status === 'failed') {
+        out.log(
+          JSON.stringify(
+            { ok: false, executionId, state: 'refused', error: check.reason },
+            null,
+            2
+          )
+        )
+        emitCliError(out, check.reason)
+        return 1
+      }
+      const warnings = [
+        ...new Set([...result.warnings, ...profileWarnings]),
+        ...(check.status === 'unconfirmed'
+          ? [unconfirmedWarning(executionId, check.waitedMs)]
+          : []),
+        ...notes,
+      ]
+      if (options.wait)
+        return commandWait(
+          env,
+          out,
+          [
+            executionId,
+            '--timeout',
+            String(options.timeoutMs),
+            ...(options.inactivityRaw !== undefined
+              ? ['--inactivity-timeout', options.inactivityRaw]
+              : []),
+            ...(options.json ? ['--json'] : []),
+          ],
+          { warnings }
+        )
+      out.log(
+        JSON.stringify(
+          {
+            ...result,
+            ...(check.status === 'unconfirmed'
+              ? {
+                  state: 'waiting',
+                  queuedReason: check.lastStatus
+                    ? `Projects last reported ${check.lastStatus}. Worker startup is unconfirmed.`
+                    : 'Projects has not confirmed worker startup.',
+                }
+              : {}),
+            warnings,
+            ...launchedBy,
+          },
+          null,
+          2
+        )
+      )
+      return 0
+    }
+
+    if (remote) {
+      const { REMOTE_START_WAIT_MS, startOnMachine } =
+        await import('./daemon/remote-launch.js')
+      const started = await startOnMachine({
+        api,
+        machine: remote,
+        start: {
+          executionId,
+          runId: created.data.runId,
+          cwd: options.cwd,
+          ...(options.install !== undefined
+            ? { install: options.install }
+            : {}),
+          ...(options.worktree ? { worktree: true } : {}),
+          ...(options.worktreeSetup
+            ? { worktreeSetup: options.worktreeSetup }
+            : {}),
+          ...(options.maxRuntimeMs
+            ? { maxRuntimeMs: options.maxRuntimeMs }
+            : {}),
+          ...(options.grants ? { grants: options.grants } : {}),
+          ...(authority.capabilities
+            ? { capabilities: authority.capabilities }
+            : {}),
+          ...(callerId
+            ? {
+                requestedByExecutionId: authority.parentExecutionId ?? callerId,
+              }
+            : {}),
+        },
+        // An idle daemon needs longer than a local start; a chosen time holds.
+        waitMs:
+          options.confirmTimeoutMs === DEFAULT_CONFIRM_TIMEOUT_MS
+            ? REMOTE_START_WAIT_MS
+            : options.confirmTimeoutMs,
+      })
+      const where = { machine: remote.label, machineId: remote.id }
+      if (started.state === 'answered') {
+        const { answer } = started
+        if (!answer.ok) {
+          const { kind, error, reason } = answer
+          throw new LaunchRefusedError({ kind, error, reason })
+        }
+        if (answer.state === 'running') {
+          const { checks, advice, ...result } = answer
+          return finish(
+            {
+              ...result,
+              ...where,
+              ...(options.usage ? { checks, advice } : {}),
+            },
+            false
+          )
+        }
+        return finish(
+          { ...answer, label: executionId, ...where, cwd: options.cwd },
+          false
+        )
+      }
+      // The worker may still start, so nothing after this ends the execution.
+      endRefused = null
+      return finish(
+        {
+          ok: true,
+          state: 'waiting',
+          executionId,
+          label: executionId,
+          ...where,
+          cwd: options.cwd,
+          ...(options.after.length ? { after: options.after } : {}),
+          commandId: started.commandId,
+          queuedReason: started.reason,
+          warnings: [],
+        },
+        false
+      )
+    }
+
+    // The recipe records its own refusal; the outer catch must not write it again.
+    const recordRefusal = endRefused
+    endRefused = null
+    const recipe = await prepareRecipe({
+      api,
+      executionId,
+      host: env,
+      cwd: options.cwd,
+      runtime,
+      worktree: options.worktree,
+      worktreeSetup: options.worktreeSetup,
+      maxRuntimeMs: options.maxRuntimeMs,
+      grants: options.grants,
+      capabilities: authority.capabilities,
+      ...(options.install !== undefined ? { install: options.install } : {}),
+    })
     if (!launch) {
       out.log(
         JSON.stringify(
           {
             ...recipe,
-            warnings: [...notes, ...recipe.warnings],
+            warnings: [
+              ...notes,
+              ...new Set([...recipe.warnings, ...profileWarnings]),
+            ],
             ...launchedBy,
             state: 'prepared',
           },
@@ -1574,132 +1622,22 @@ async function commandRecipeInner(
       )
       return 0
     }
-    const { unlink } = await import('node:fs/promises')
-    const refuse = async (message: string) => {
-      await unlink(recipe.envFile).catch(() => undefined)
-      await discardWorkerPrompt(recipe.command)
-      await api.projects.delivery.delegation
-        .runtimeUpdate(api.organizationId, recipe.executionId, {
-          runtimeStatus: 'startup_failed',
-          endReason: 'startup-failed',
-          endDetail: message,
-          endClass: 'crash',
-        })
-        .catch(() => undefined)
-      return failRecipe(out, 'runtime-not-launchable', message)
-    }
-    switch (recipe.runtime) {
-      case 'rex': {
-        const { launchRexRecipe } =
-          await import('./daemon/rex-recipe-launcher.js')
-        const started = await launchRexRecipe({
-          projects: api.projects,
-          organizationId: api.organizationId,
-          homeDir: env.homeDir,
-          executionId: recipe.executionId,
-          label: recipe.label,
-          cwd: recipe.cwd,
-          command: recipe.command,
-          envFile: recipe.envFile,
-          after: recipe.after,
-        })
-        const check = await checkLaunch({
-          api,
-          executionId: recipe.executionId,
-          local: true,
-          timeoutMs: options.confirmTimeoutMs,
-        })
-        if (check.status === 'failed') {
-          out.log(
-            JSON.stringify(
-              {
-                ok: false,
-                executionId: recipe.executionId,
-                state: 'refused',
-                error: check.reason,
-              },
-              null,
-              2
-            )
-          )
-          emitCliError(out, check.reason)
-          return 1
-        }
-        if (check.status === 'unconfirmed')
-          recipe.warnings.push(
-            unconfirmedWarning(recipe.executionId, check.waitedMs)
-          )
-        const result = delegateLaunchResult(recipe, started, options.usage)
-        const waiting = check.status === 'unconfirmed'
-        const warnings = [...result.warnings, ...notes]
-        if (options.wait)
-          return commandWait(
-            env,
-            out,
-            [
-              recipe.executionId,
-              '--timeout',
-              String(options.timeoutMs),
-              ...(options.inactivityRaw !== undefined
-                ? ['--inactivity-timeout', options.inactivityRaw]
-                : []),
-              ...(options.json ? ['--json'] : []),
-            ],
-            { warnings }
-          )
-        out.log(
-          JSON.stringify(
-            {
-              ...result,
-              ...(waiting
-                ? {
-                    state: 'waiting',
-                    queuedReason: check.lastStatus
-                      ? `Projects last reported ${check.lastStatus}. Worker startup is unconfirmed.`
-                      : 'Projects has not confirmed worker startup.',
-                  }
-                : {}),
-              warnings,
-              ...launchedBy,
-            },
-            null,
-            2
-          )
-        )
-        return 0
-      }
-      case 't3':
-        return refuse('T3 recipes run in T3: open the recipe there.')
-      default: {
-        const unreachable: never = recipe.runtime
-        throw new Error(`Unhandled recipe runtime: ${String(unreachable)}`)
-      }
-    }
+    endRefused = recordRefusal
+    const started = await startRecipe(api, env.homeDir, recipe)
+    return await finish(
+      delegateLaunchResult(recipe, started, options.usage),
+      true
+    )
   } catch (error) {
     await endRefused?.(error instanceof Error ? error.message : String(error))
-    const { RexLaunchError } = await import('./runtimes/rex-runner.js')
-    const { LaunchRecipeError } = await import('./daemon/launch-recipe.js')
-    if (error instanceof RexLaunchError)
-      return failRecipe(out, error.kind, error.hint)
-    if (error instanceof LaunchRecipeError)
-      return failRecipe(out, error.code, error.message, error.reason)
-    if (error instanceof DelegationRejectedError)
-      return failRecipe(out, error.reason, error.message, error.reason)
-    return failRecipe(
-      out,
-      'recipe-failed',
-      error instanceof Error ? error.message : String(error)
-    )
+    const { launchRefusal } = await import('./daemon/recipe-launch.js')
+    return failRecipe(out, launchRefusal(error))
   }
 }
 
 /** Prints the one JSON error document on stdout; the message also goes to stderr for people reading a terminal. */
-function failRecipe(
-  out: CliOutput,
-  kind: string,
-  error: string,
-  reason?: DelegationRejectReason
-): number {
+function failRecipe(out: CliOutput, refusal: LaunchRefusal): number {
+  const { kind, error, reason } = refusal
   out.log(
     JSON.stringify(
       { ok: false, kind, error, ...(reason ? { reason } : {}) },
@@ -1711,18 +1649,129 @@ function failRecipe(
   return 1
 }
 
-async function commandDelegateInner(
+const STANDARD_ACCESS_REFUSAL = 'Launch recipes require full worker access.'
+
+/** The arguments of a launch or its preview, with the runtime taken out. */
+function parseLaunchArgs(
+  args: string[]
+): ReturnType<typeof parseDelegateArgs> & { runtime: 'rex' | 't3' } {
+  const index = args.indexOf('--runtime')
+  const runtime = index < 0 ? 'rex' : args[index + 1]
+  if (runtime !== 'rex' && runtime !== 't3')
+    return {
+      ok: false,
+      error:
+        runtime === undefined
+          ? '--runtime needs a value.'
+          : `Unknown option for delegate: --runtime ${runtime}.`,
+      code: 2,
+      json: args.includes('--json'),
+      runtime: 'rex',
+    }
+  return {
+    ...parseDelegateArgs(
+      index < 0 ? args : args.filter((_, i) => i !== index && i !== index + 1)
+    ),
+    runtime,
+  }
+}
+
+type LaunchMachine = {
+  target: ResolvedDelegateTarget
+  /** Set when the launch goes to another machine. */
+  remote: { id: string; label: string; status: Machine | null } | null
+  fleet: FleetStatus | null
+}
+
+/** The machine a launch or its preview goes to, with the same refusals for both. */
+async function resolveLaunchMachine(
+  env: HostEnvironment,
+  api: DelegationApi,
+  input: {
+    machine?: string
+    cwd: string
+    account?: string
+    /** Read the fleet even when the machine is known without it. */
+    withFleet?: boolean
+  }
+): Promise<
+  ({ ok: true } & LaunchMachine) | { ok: false; code: string; error: string }
+> {
+  const localCwdExists = existsSync(input.cwd)
+  const [localMachineId, config] = await Promise.all([
+    readMachineId(env.homeDir).catch(() => null),
+    machineConfig(env.homeDir).catch(() => null),
+  ])
+  const localMachineLabel = config?.label || hostname()
+  const named =
+    input.machine !== undefined &&
+    input.machine !== localMachineId &&
+    input.machine !== localMachineLabel
+  const read =
+    input.withFleet || named || (!input.machine && !localCwdExists)
+      ? await readFleetStatus(api)
+      : null
+  const fleet = read?.ok ? read.fleet : null
+  const resolved = await resolveDelegateTargetMachine({
+    requestedMachine: input.machine,
+    cwd: input.cwd,
+    localCwdExists,
+    localMachineId,
+    localMachineLabel,
+    fleet,
+    fleetUnavailableReason: read && !read.ok ? read.reason : null,
+    fetchMachineDetail: async (machineId) => {
+      const detail = await api.projects.delivery.fleet?.retrieve?.(
+        api.organizationId,
+        { machine: machineId, signal: AbortSignal.timeout(3000) }
+      )
+      return detail?.data?.machines.find((m) => m.id === machineId) ?? null
+    },
+  })
+  if (!resolved.ok) return resolved
+  const { target } = resolved
+  if (target.local || !target.id)
+    return { ok: true, target, remote: null, fleet }
+  const install =
+    input.account && signedOutInstall(fleet, input.account, target.id)
+  if (install) {
+    const login = harnessSignInCommand(
+      install.installs?.find((item) => item.machineId === target.id)
+        ?.harnessKey ?? install.providerKey
+    )
+    return {
+      ok: false,
+      code: 'projects/auth-required',
+      error: `${input.account} is signed out on ${target.label}. ${login ? `Run ${login} there for ${input.account}.` : 'Sign in there and retry.'}`,
+    }
+  }
+  return {
+    ok: true,
+    target,
+    remote: { id: target.id, label: target.label, status: target.machine },
+    fleet,
+  }
+}
+
+/** `eight76 delegate --dry-run`: what a launch would do, creating nothing. */
+async function previewDelegate(
   env: HostEnvironment,
   out: CliOutput,
   args: string[]
 ): Promise<number> {
-  const parsedArgs = parseDelegateArgs(args)
+  const parsedArgs = parseLaunchArgs(args)
   if (!parsedArgs.ok) {
     return failDelegate(out, parsedArgs.json, parsedArgs.error, parsedArgs.code)
   }
   if (parsedArgs.value.help) {
     out.log(`Usage: ${DELEGATE_USAGE}`)
     return 0
+  }
+  if (parsedArgs.value.access === 'standard')
+    return failDelegate(out, parsedArgs.value.json, STANDARD_ACCESS_REFUSAL, 1)
+  if (parsedArgs.runtime === 't3') {
+    const { T3_REFUSAL } = await import('./daemon/recipe-launch.js')
+    return failDelegate(out, parsedArgs.value.json, T3_REFUSAL.error, 1)
   }
   const selectedProfile = parsedArgs.value.profile
     ? await readLegacyLaunchProfile(env, parsedArgs.value.profile)
@@ -1732,7 +1781,6 @@ async function commandDelegateInner(
   }
   const preset = selectedProfile?.profile
   const {
-    task,
     brief,
     issue,
     parent,
@@ -1742,30 +1790,14 @@ async function commandDelegateInner(
     account = preset?.account,
     model: requestedModel = preset?.model,
     effort = preset?.effort,
-    access,
     cwd,
-    worktree,
-    worktreeSetup,
-    scopePaths,
-    forbiddenPaths,
     after,
-    allowOpenDecisions,
-    join,
-    maxRuntimeMs,
-    wait,
-    maxWaitRaw,
-    maxWaitMs,
-    timeoutMs,
-    inactivityRaw,
-    confirmTimeoutMs,
-    install,
-    usage: withUsage,
     json,
-    dryRun,
   } = parsedArgs.value
-  let harness =
+  const namedHarness =
     parsedArgs.value.harness ??
     (preset && (launchHarnessId(preset.harness) ?? preset.harness))
+  let harness = namedHarness
 
   const api = await withPhaseDeadline('reading saved credentials', () =>
     resolveDelegationApi(env.homeDir)
@@ -1792,8 +1824,7 @@ async function commandDelegateInner(
     model: requestedModel,
   })
   if (!resolvedModel.ok) return failDelegate(out, json, resolvedModel.error, 2)
-  if (resolvedModel.harness && !parsedArgs.value.harness && !preset?.harness)
-    harness = resolvedModel.harness
+  if (resolvedModel.harness && !namedHarness) harness = resolvedModel.harness
   const model =
     requestedModel && !resolvedModel.omitModelFlag
       ? resolvedModel.model
@@ -1848,7 +1879,14 @@ async function commandDelegateInner(
     )
     parentSource = 'environment'
   }
-  const rawTarget =
+  const offline = (outage: string) =>
+    failDelegate(
+      out,
+      json,
+      `Projects API is unavailable during --dry-run: ${outage}`,
+      1
+    )
+  const target =
     harness || model || effort || account
       ? {
           ...(harness ? { harness } : {}),
@@ -1857,54 +1895,6 @@ async function commandDelegateInner(
           ...(effort ? { effort } : {}),
         }
       : undefined
-
-  const buildRequest = (target: typeof rawTarget) => ({
-    // With a Brief, the task text is this launch's own instructions.
-    ...(brief ? { briefId: brief, continuationNote: task } : { task }),
-    ...(issue ? { issue } : {}),
-    ...(independent ? { independent: true } : {}),
-    ...(type ? { role: type } : {}),
-    target,
-    scopePaths: scopePaths.length ? scopePaths : undefined,
-    forbiddenPaths: forbiddenPaths.length ? forbiddenPaths : undefined,
-    after: after.length ? after : undefined,
-    ...(allowOpenDecisions ? { allowOpenDecisions: true } : {}),
-  })
-  const id = newOfflineExecutionId()
-  const offline = async (outage: string, target: typeof rawTarget) => {
-    if (dryRun) {
-      return failDelegate(
-        out,
-        json,
-        `Projects API is unavailable during --dry-run: ${outage}`,
-        1
-      )
-    }
-    if (grants || orchestratorType || process.env.PROJECTS_DELEGATION_TOKEN) {
-      return failDelegate(
-        out,
-        json,
-        `Cannot verify delegation grants while Projects is unavailable: ${outage}`,
-        1
-      )
-    }
-    return launchOffline(env, out, {
-      id,
-      organizationId: api.organizationId,
-      outage,
-      parentExecutionId,
-      cwd,
-      ...(access ? { access } : {}),
-      request: buildRequest(target),
-      json,
-      ...(install !== undefined ? { install } : {}),
-      worktree,
-      worktreeSetup,
-      maxRuntimeMs,
-      ...(wait ? { waitMs: timeoutMs } : {}),
-    })
-  }
-  const localTarget = rawTarget
 
   if (!parentExecutionId) {
     const nativeId = nativeSessionIdFromEnv()
@@ -1920,7 +1910,7 @@ async function commandDelegateInner(
         projectsRequestDeadline()
       )
       if (session.error && isProjectsApiUnavailable(session.error))
-        return offline(session.error.message, localTarget)
+        return offline(session.error.message)
       if (session.error && session.error.code !== 'agent-sessions/not-found') {
         return failDelegate(out, json, describeApiError(session.error), 1)
       }
@@ -1928,25 +1918,6 @@ async function commandDelegateInner(
         parentExecutionId = session.data.id
         parentSource = 'native-session'
       }
-    }
-  }
-  // A conversation that names itself but has no record yet gets its own.
-  if (!parentExecutionId && !dryRun) {
-    const started = await withPhaseDeadline('opening the calling session', () =>
-      startCallingSession(api, {
-        brief,
-        issue,
-        cwd,
-        title: task ?? 'Orchestrator',
-      })
-    )
-    if ('outage' in started) return offline(started.outage, localTarget)
-    if (started.executionId) {
-      parentExecutionId = started.executionId
-      parentSource = 'started'
-      launchNotes.push(
-        `Bound this launch to your session ${parentExecutionId}.`
-      )
     }
   }
   const placement = await withPhaseDeadline('placing the launch', () =>
@@ -1964,12 +1935,14 @@ async function commandDelegateInner(
         ),
     })
   )
-  if (placement.kind === 'outage')
-    return offline(placement.message, localTarget)
+  if (placement.kind === 'outage') return offline(placement.message)
   if (placement.kind === 'refused') {
-    if (!dryRun) return failDelegate(out, json, placement.message, 2)
-    launchNotes.push(placement.message)
-    parentExecutionId = null
+    // A conversation that names itself gets a session when it launches.
+    if (!conversationRef() || parentExecutionId)
+      return failDelegate(out, json, placement.message, 1)
+    launchNotes.push(
+      'The launch would open a session for this conversation and run under it.'
+    )
   } else if (placement.kind === 'independent') {
     independent = true
     // The API records the launcher; the launch has no parent.
@@ -2013,121 +1986,31 @@ async function commandDelegateInner(
         ? { launchedBy: { id: parentExecutionId } }
         : { parent: { id: parentExecutionId, source: parentSource } }
 
-  let fleetCache: FleetStatus | null | undefined
-  let fleetFailureReason: string | null = null
-  let boardCache: ExecutionBoard | null | undefined
-  const readFleet = async (): Promise<FleetStatus | null> => {
-    if (fleetCache !== undefined) return fleetCache
-    const result = await readFleetStatus(api)
-    fleetCache = result.ok ? result.fleet : null
-    fleetFailureReason = result.ok ? null : result.reason
-    return fleetCache
-  }
-  const readBoard = async (refresh = false): Promise<ExecutionBoard | null> => {
-    if (!refresh && boardCache !== undefined) return boardCache
-    try {
-      const res = await api.projects.delivery.machines?.executionBoard?.(
-        api.organizationId,
-        { signal: AbortSignal.timeout(3000) }
-      )
-      boardCache = res?.data ?? null
-    } catch {
-      boardCache = null
-    }
-    return boardCache
-  }
-  const fetchMachineDetail = async (
-    machineId: string
-  ): Promise<Machine | null> => {
-    try {
-      const res = await api.projects.delivery.fleet?.retrieve?.(
-        api.organizationId,
-        { machine: machineId, signal: AbortSignal.timeout(3000) }
-      )
-      return (
-        res?.data?.machines.find((m) => m.id === machineId) ??
-        res?.data?.machines[0] ??
-        null
-      )
-    } catch {
-      return null
-    }
-  }
   const parentLine = () =>
     !parentExecutionId
       ? null
       : independent
         ? `Launched by ${parentExecutionId}.`
         : `Parent: ${parentExecutionId} (${parentSource}).`
-  const lowQuotaNote = lowQuotaWarning
-  const readQuota = async () => {
-    const fleet = await readFleet()
-    return quotaCheckIn(
-      fleet?.accounts ?? [],
-      undefined,
-      fleet?.suspendedRoutes ?? []
-    )
-  }
-
-  const localCwdExists = existsSync(cwd)
-  const [localMachineId, localMachineCfg] = await Promise.all([
-    readMachineId(env.homeDir).catch(() => null),
-    machineConfig(env.homeDir).catch(() => null),
-  ])
-  const localMachineLabel = localMachineCfg?.label || hostname()
-  const needsFleetUpfront = Boolean(
-    requestedMachine || !localCwdExists || dryRun
-  )
-  const [initialFleet, initialBoard] = needsFleetUpfront
-    ? await Promise.all([readFleet(), readBoard()])
-    : [null, null]
-
-  const resolvedMachine = await resolveDelegateTargetMachine({
-    requestedMachine,
+  const placed = await resolveLaunchMachine(env, api, {
+    machine: requestedMachine,
     cwd,
-    localCwdExists,
-    localMachineId,
-    localMachineLabel,
-    fleet: initialFleet,
-    fleetUnavailableReason: fleetFailureReason,
-    board: initialBoard,
-    parentExecutionId,
-    fetchMachineDetail,
+    account,
+    withFleet: true,
   })
-  if (!resolvedMachine.ok) {
-    return failDelegate(out, json, resolvedMachine.error, 1, {
-      errorCode: resolvedMachine.code,
+  if (!placed.ok)
+    return failDelegate(out, json, placed.error, 1, { errorCode: placed.code })
+  const { fleet, target: targetMachine } = placed
+  const board = await api.projects.delivery.machines
+    ?.executionBoard?.(api.organizationId, {
+      signal: AbortSignal.timeout(3000),
     })
-  }
-  const targetMachine = resolvedMachine.target
-  const target = targetMachine.local ? localTarget : rawTarget
-  if (!targetMachine.local && target?.account && targetMachine.id) {
-    const install = signedOutInstall(
-      initialFleet,
-      target.account,
-      targetMachine.id
-    )
-    if (install) {
-      const harness =
-        install.installs?.find((item) => item.machineId === targetMachine.id)
-          ?.harnessKey ??
-        target.harness ??
-        install.providerKey
-      const login = harnessSignInCommand(harness)
-      return failDelegate(
-        out,
-        json,
-        `${target.account} is signed out on ${targetMachine.label}. ${login ? `Run ${login} there for ${target.account}.` : 'Sign in there and retry.'}`,
-        1,
-        { errorCode: 'projects/auth-required' }
-      )
-    }
-  }
-  const request = buildRequest(target)
+    .then((result) => result?.data ?? null)
+    .catch(() => null)
   const agyTarget =
     target?.harness === 'agy' || target?.harness === 'antigravity'
   if (agyTarget && target?.account) {
-    const busy = busyAccountWarning(await readFleet(), {
+    const busy = busyAccountWarning(fleet, {
       account: target.account,
       machineId: targetMachine.id,
     })
@@ -2166,937 +2049,167 @@ async function commandDelegateInner(
     }
   }
 
-  if (dryRun) {
-    const [fleet, board] = await Promise.all([readFleet(), readBoard()])
-    let previewHarness: string | null = target?.harness ?? null
-    const previewAccount: string | null = target?.account ?? null
-    const previewModel: string | null = target?.model ?? null
-    const previewEffort: string | null = target?.effort ?? null
-    if (targetMachine.local && !previewHarness) {
-      const accounts = await readAccountsConfig(env.homeDir).catch(() => null)
-      const instance = previewAccount
-        ? Object.values(accounts?.instances ?? {}).find(
-            (i) => i.id === previewAccount || i.accountKey === previewAccount
-          )
-        : Object.values(accounts?.instances ?? {})[0]
-      if (instance) {
-        previewHarness = instance.harness
-      }
-    }
-
-    let admission: LaunchAdmission | null = null
-    if (targetMachine.local) {
-      try {
-        const previewClient = createDaemonClient(
-          daemonPaths(env.homeDir, process.env).socket
+  // The tools of this machine do not choose for another one.
+  let previewHarness: string | null =
+    (placed.remote ? namedHarness : target?.harness) ?? null
+  const previewAccount: string | null = target?.account ?? null
+  const previewModel: string | null = target?.model ?? null
+  const previewEffort: string | null = target?.effort ?? null
+  if (targetMachine.local && !previewHarness) {
+    const accounts = await readAccountsConfig(env.homeDir).catch(() => null)
+    const instance = previewAccount
+      ? Object.values(accounts?.instances ?? {}).find(
+          (i) => i.id === previewAccount || i.accountKey === previewAccount
         )
-        if (previewClient) {
-          admission = await previewClient
-            .call(
-              'admission.preview',
-              {
-                parentExecutionId: lineageId,
-                after: after.length ? after : undefined,
-                minMemoryMb: DEFAULT_MIN_MEMORY_MB,
-              },
-              2000
-            )
-            .catch(() => null)
-        }
-      } catch {
-        admission = null
+      : Object.values(accounts?.instances ?? {})[0]
+    if (instance) {
+      previewHarness = instance.harness
+    }
+  }
+
+  let admission: LaunchAdmission | null = null
+  if (targetMachine.local) {
+    try {
+      const previewClient = createDaemonClient(
+        daemonPaths(env.homeDir, process.env).socket
+      )
+      if (previewClient) {
+        admission = await previewClient
+          .call(
+            'admission.preview',
+            {
+              parentExecutionId: lineageId,
+              after: after.length ? after : undefined,
+              minMemoryMb: DEFAULT_MIN_MEMORY_MB,
+            },
+            2000
+          )
+          .catch(() => null)
       }
-      if (!admission) {
-        if (targetMachine.machine) {
-          admission = evaluateMachineAdmission(targetMachine.machine, board, {
-            requiredMb: DEFAULT_MIN_MEMORY_MB,
-            parentExecutionId: lineageId ?? null,
-            after,
-          })
-        } else {
-          const capacity = await readCapacity()
-          const maxWorkers =
-            localMachineCfg?.maxWorkers ?? heavyConcurrencyLimit(capacity.cores)
-          const numbers = {
-            availableMb: Math.floor(capacity.availableMb),
-            requiredMb: DEFAULT_MIN_MEMORY_MB,
-            workers: 0,
-            maxWorkers,
-            pressure: capacity.pressure,
-            queuedCount: 0,
-          }
-          admission =
-            after.length === 0
-              ? {
+    } catch {
+      admission = null
+    }
+    if (!admission) {
+      if (targetMachine.machine) {
+        admission = evaluateMachineAdmission(targetMachine.machine, board, {
+          requiredMb: DEFAULT_MIN_MEMORY_MB,
+          parentExecutionId: lineageId ?? null,
+          after,
+        })
+      } else {
+        const capacity = await readCapacity()
+        const maxWorkers =
+          (await machineConfig(env.homeDir).catch(() => null))?.maxWorkers ??
+          heavyConcurrencyLimit(capacity.cores)
+        const numbers = {
+          availableMb: Math.floor(capacity.availableMb),
+          requiredMb: DEFAULT_MIN_MEMORY_MB,
+          workers: 0,
+          maxWorkers,
+          pressure: capacity.pressure,
+          queuedCount: 0,
+        }
+        admission =
+          after.length === 0
+            ? {
+                ...(targetMachine.id ? { machineId: targetMachine.id } : {}),
+                machineLabel: targetMachine.label,
+                decision: 'admitted',
+                reasonCode: null,
+                reason: null,
+                numbers,
+              }
+            : normalizeQueuedAdmission({
+                admission: {
                   ...(targetMachine.id ? { machineId: targetMachine.id } : {}),
                   machineLabel: targetMachine.label,
-                  decision: 'admitted',
-                  reasonCode: null,
-                  reason: null,
+                  decision: 'queued',
+                  reasonCode: 'DEPENDENCY_PENDING',
+                  reason: `waiting for ${after.join(', ')}`,
+                  queuePosition: 1,
                   numbers,
-                }
-              : normalizeQueuedAdmission({
-                  admission: {
-                    ...(targetMachine.id
-                      ? { machineId: targetMachine.id }
-                      : {}),
-                    machineLabel: targetMachine.label,
-                    decision: 'queued',
-                    reasonCode: 'DEPENDENCY_PENDING',
-                    reason: `waiting for ${after.join(', ')}`,
-                    queuePosition: 1,
-                    numbers,
-                  },
-                })
-        }
-      }
-    } else if (targetMachine.machine) {
-      admission = evaluateMachineAdmission(targetMachine.machine, board, {
-        requiredMb: DEFAULT_MIN_MEMORY_MB,
-        parentExecutionId: lineageId ?? null,
-        after,
-      })
-    } else {
-      admission = {
-        ...(targetMachine.id ? { machineId: targetMachine.id } : {}),
-        machineLabel: targetMachine.label,
-        decision: 'queued',
-        reasonCode: null,
-        reason: 'machine capacity snapshot unavailable',
+                },
+              })
       }
     }
-
-    const suggested =
-      admission.decision !== 'admitted'
-        ? suggestMachinesWithRoom(fleet, board, {
-            excludeMachineId: targetMachine.id,
-            excludeMachineLabel: targetMachine.label,
-            parentExecutionId: lineageId ?? null,
-          })
-        : []
-    const finalAdmission: LaunchAdmission = {
-      ...admission,
-      ...(targetMachine.id && !admission.machineId
-        ? { machineId: targetMachine.id }
-        : {}),
-      ...(targetMachine.label && !admission.machineLabel
-        ? { machineLabel: targetMachine.label }
-        : {}),
-      ...(suggested.length ? { suggestedMachines: suggested } : {}),
-    }
-    const route = formatLaunchRoute({
-      harness: previewHarness ?? undefined,
-      model: previewModel ?? undefined,
-      effort: previewEffort ?? undefined,
-    })
-    const dryWarnings = [
-      ...launchNotes,
-      ...(finalAdmission.warnings ?? []).map((warning) => warning.message),
-    ]
-    const dryParent = parentLine()
-    const summary = [
-      formatDryRunPreview({
-        route,
-        machineLabel: targetMachine.label,
-        machineId: targetMachine.id,
-        local: targetMachine.local,
-        cwd,
-        admission: finalAdmission,
-        autoPlacedReason: targetMachine.autoPlacedReason,
-      }),
-      ...(dryParent ? [`  ${dryParent}`] : []),
-      ...dryWarnings.map((warning) => `  warning: ${warning}`),
-    ].join('\n')
-    if (json) {
-      out.log(
-        JSON.stringify(
-          {
-            ok: true,
-            dryRun: true,
-            status: 'dry-run',
-            route: route || 'auto',
-            ...(previewHarness ? { harness: previewHarness } : {}),
-            ...(previewAccount ? { account: previewAccount } : {}),
-            ...(previewModel ? { model: previewModel } : {}),
-            ...(previewEffort ? { effort: previewEffort } : {}),
-            cwd,
-            machine: {
-              id: targetMachine.id,
-              label: targetMachine.label,
-              local: targetMachine.local,
-              ...(targetMachine.autoPlacedReason
-                ? { autoPlacedReason: targetMachine.autoPlacedReason }
-                : {}),
-            },
-            admission: finalAdmission,
-            ...launcherJson(),
-            ...(dryWarnings.length ? { warnings: dryWarnings } : {}),
-            summary,
-          },
-          null,
-          2
-        )
-      )
-    } else {
-      out.log(summary)
-    }
-    return 0
-  }
-
-  const connectDaemon = () =>
-    withPhaseDeadline('connecting to the local daemon', () =>
-      ensureDaemon({
-        homeDir: env.homeDir,
-        daemonEntry: daemonEntryOf(realpathSafe(process.argv[1] ?? '')),
-        env: process.env,
-        startTimeoutMs: 3000,
-      })
-    )
-  const dependencyClient =
-    targetMachine.local && after.length ? await connectDaemon() : undefined
-  if (dependencyClient === null) {
-    return failDelegate(
-      out,
-      json,
-      'A local 876 daemon is required to queue a delegation with --after.',
-      1
-    )
-  }
-  const claim = targetMachine.local
-    ? brief || issue
-      ? await claimContext(env.homeDir, cwd)
-      : {}
-    : targetMachine.id
-      ? { machineId: targetMachine.id }
-      : {}
-  const createdRes = await api.projects.delivery.delegations.create(
-    api.organizationId,
-    {
-      ...request,
-      ...(parentExecutionId ? { parentExecutionId } : {}),
-      clientRequestId: id,
-      ...(join ? { join: true } : {}),
-      ...claim,
-    },
-    projectsLaunchDeadline()
-  )
-
-  if (createdRes.error) {
-    if (isProjectsApiUnavailable(createdRes.error)) {
-      if (!targetMachine.local) {
-        return failDelegate(
-          out,
-          json,
-          `Projects API is unavailable; cannot place delegation on ${targetMachine.label}: ${createdRes.error.message}`,
-          1
-        )
-      }
-      return offline(createdRes.error.message, target)
-    }
-    const message =
-      claimRefusalLine(createdRes.error) ?? describeApiError(createdRes.error)
-    return failDelegate(out, json, message, 1)
-  }
-  const created = createdRes.data
-  if (after.some((depId) => !created.after?.includes(depId))) {
-    return failDelegate(
-      out,
-      json,
-      `Projects did not record all --after dependencies for ${created.executionId}. The worker was not started.`,
-      1
-    )
-  }
-
-  let briefKey = created.briefId ?? 'unknown'
-  let briefRecord:
-    | Awaited<ReturnType<typeof api.projects.delivery.briefs.retrieve>>['data']
-    | null = null
-  if (created.briefId) {
-    const briefRes = await api.projects.delivery.briefs.retrieve(
-      api.organizationId,
-      created.briefId,
-      projectsRequestDeadline()
-    )
-    briefRecord = briefRes.data ?? null
-    if (briefRecord?.key) briefKey = briefRecord.key
-  }
-
-  let startResult: DelegationStartResult | undefined
-  let remoteCommandId: string | undefined
-  let localClient: Awaited<ReturnType<typeof connectDaemon>> = null
-
-  if (!targetMachine.local) {
-    const commandsApi = api.projects.delivery.daemonCommands
-    if (!targetMachine.id || !commandsApi?.submitDelegateStart) {
-      return failDelegate(
-        out,
-        json,
-        `Cannot dispatch delegation to ${targetMachine.label}: daemon command channel is unavailable.`,
-        1
-      )
-    }
-    const submitRes = await commandsApi.submitDelegateStart(
-      api.organizationId,
-      {
-        machine: targetMachine.id,
-        executionId: created.executionId,
-        ...(created.runId ? { runId: created.runId } : {}),
-        cwd,
-        ...(install !== undefined ? { install } : {}),
-        ...(worktree ? { worktree: true } : {}),
-        ...(worktreeSetup ? { worktreeSetup } : {}),
-        ...(maxRuntimeMs ? { maxRuntimeMs } : {}),
-        ...(grants ? { grants } : {}),
-        ...(authority.capabilities
-          ? { capabilities: authority.capabilities }
-          : {}),
-        ...(parentExecutionId
-          ? { requestedByExecutionId: parentExecutionId }
-          : {}),
-      },
-      projectsRequestDeadline()
-    )
-    if (submitRes.error || !submitRes.data) {
-      return failDelegate(
-        out,
-        json,
-        submitRes.error
-          ? describeApiError(submitRes.error)
-          : `Could not dispatch delegation to ${targetMachine.label}.`,
-        1
-      )
-    }
-    let cmd = submitRes.data
-    remoteCommandId = cmd.id
-    const deadline = Date.now() + REMOTE_DISPATCH_WAIT_MS
-    let pollAttempt = 0
-    while (
-      !isTerminalDaemonCommandStatus(cmd.status) &&
-      Date.now() < deadline &&
-      commandsApi.retrieve
-    ) {
-      const delayMs =
-        REMOTE_POLL_DELAYS_MS[
-          Math.min(pollAttempt, REMOTE_POLL_DELAYS_MS.length - 1)
-        ]!
-      pollAttempt++
-      await new Promise((resolve) => setTimeout(resolve, delayMs))
-      const polled = await commandsApi
-        .retrieve(api.organizationId, cmd.id, {
-          signal: AbortSignal.timeout(3000),
-        })
-        .catch(() => null)
-      if (polled?.data) cmd = polled.data
-    }
-
-    const cmdResult = 'result' in cmd ? cmd.result : null
-    const remoteDelegation = cmdResult?.delegation as
-      DelegationStartResult | null | undefined
-    const notAccepted = commandNotAcceptedDetail(
-      targetMachine.label,
-      cmd,
-      Math.floor(Date.now() / 1000)
-    )
-    if (notAccepted) {
-      await api.projects.delivery.delegation
-        .runtimeUpdate(api.organizationId, created.executionId, {
-          parentExecutionId: lineageId,
-          runtimeStatus: 'startup_failed',
-          endReason: 'command-not-accepted',
-          endDetail: notAccepted.slice(0, 300),
-          endClass: 'crash',
-        })
-        .catch(() => undefined)
-      return failDelegate(
-        out,
-        json,
-        `Worker ${created.executionId} did not start: ${notAccepted}.`,
-        1
-      )
-    }
-    if (cmd.status === 'succeeded') {
-      if (
-        remoteDelegation &&
-        typeof remoteDelegation === 'object' &&
-        'ok' in remoteDelegation
-      ) {
-        startResult = remoteDelegation
-      } else {
-        startResult = {
-          ok: true,
-          executionId: created.executionId,
-          route:
-            formatLaunchRoute({
-              harness: created.harness ?? target?.harness,
-              model: created.model ?? target?.model,
-              effort: target?.effort,
-            }) || 'auto',
-          harness: created.harness ?? target?.harness,
-          model: created.model ?? target?.model,
-          effort: target?.effort,
-          state: 'queued',
-          queuedReason: `dispatched to ${targetMachine.label} (command ${cmd.id})`,
-          warnings: [],
-        }
-      }
-    } else if (
-      cmd.status === 'failed' ||
-      cmd.status === 'expired' ||
-      cmd.status === 'cancelled' ||
-      cmd.status === 'busy'
-    ) {
-      if (
-        remoteDelegation &&
-        typeof remoteDelegation === 'object' &&
-        'ok' in remoteDelegation &&
-        remoteDelegation.ok === false
-      ) {
-        startResult = remoteDelegation
-      } else {
-        const detail = `Remote launch on ${targetMachine.label} ${cmd.status}: ${cmdResult?.error ?? 'its daemon reported no reason'}`
-        if (cmd.status !== 'cancelled')
-          await api.projects.delivery.delegation
-            .runtimeUpdate(api.organizationId, created.executionId, {
-              parentExecutionId: lineageId,
-              runtimeStatus: 'startup_failed',
-              endReason: 'startup-failed',
-              endDetail: detail.slice(0, 300),
-              endClass: 'crash',
-            })
-            .catch(() => undefined)
-        return failDelegate(out, json, `${detail}.`, 1)
-      }
-    } else {
-      const daemonHolds = detectRemoteDaemonHolds(targetMachine.machine, {
-        machineLabel: targetMachine.label,
-      })
-      const primaryDaemonHold = daemonHolds[0]
-      const predicted = targetMachine.machine
-        ? evaluateMachineAdmission(targetMachine.machine, await readBoard(), {
-            requiredMb: DEFAULT_MIN_MEMORY_MB,
-            parentExecutionId: lineageId ?? null,
-            after,
-          })
-        : undefined
-      startResult = {
-        ok: true,
-        executionId: created.executionId,
-        route:
-          formatLaunchRoute({
-            harness: created.harness ?? target?.harness,
-            model: created.model ?? target?.model,
-            effort: target?.effort,
-          }) || 'auto',
-        harness: created.harness ?? target?.harness,
-        model: created.model ?? target?.model,
-        effort: target?.effort,
-        state: 'queued',
-        queuedReason:
-          primaryDaemonHold?.line ??
-          (predicted?.decision === 'queued' && predicted.reason
-            ? predicted.reason
-            : `waiting for ${targetMachine.label} daemon to accept command ${cmd.id}`),
-        ...(primaryDaemonHold
-          ? {
-              admission: {
-                ...(targetMachine.id ? { machineId: targetMachine.id } : {}),
-                machineLabel: targetMachine.label,
-                decision: 'queued',
-                reasonCode: primaryDaemonHold.reasonCode,
-                reason: primaryDaemonHold.line,
-                ...(predicted?.numbers ? { numbers: predicted.numbers } : {}),
-              },
-            }
-          : predicted?.decision === 'queued'
-            ? { admission: predicted }
-            : {}),
-        warnings: [],
-      }
-    }
-  } else {
-    localClient = dependencyClient ?? (await connectDaemon())
-
-    if (!localClient) {
-      if (worktree) {
-        return failDelegate(
-          out,
-          json,
-          'A local 876 daemon is required for isolated worktree setup. No worker was started.',
-          1
-        )
-      }
-      // An independent launch is an orchestrator, so it stops here too.
-      if (
-        grants ||
-        orchestratorType ||
-        authority.capabilities ||
-        !parentExecutionId
-      ) {
-        return failDelegate(
-          out,
-          json,
-          'A local 876 daemon is required to launch with delegation grants.',
-          1
-        )
-      }
-      const warnings: string[] = []
-      const command = await buildNativeWorkerCommand({
-        env,
-        brief: {
-          id: created.briefId ?? '',
-          key: briefKey,
-          title: briefRecord?.title ?? briefKey,
-          objective: briefRecord?.objective ?? null,
-          scopePaths: briefRecord?.scopePaths ?? scopePaths,
-          forbiddenPaths: briefRecord?.forbiddenPaths ?? forbiddenPaths,
-        },
-        cwd,
-        type: launchType.named
-          ? launchType.type
-          : builtInAgentType(agentTypeForBriefKind(briefRecord?.kind)),
-        parentExecutionId,
-        taskId: created.taskId,
-        target,
-        ...(access ? { access } : {}),
-        routed: created,
-        onWarning: (warning) => warnings.push(warning),
-      }).catch((error) => {
-        if (error instanceof NativeWorkerAccessError) return error
-        throw error
-      })
-      if (command instanceof NativeWorkerAccessError)
-        return failDelegate(out, json, command.message, 1)
-      if (!command) {
-        return failDelegate(
-          out,
-          json,
-          'No matching local install found on this machine to build a worker command from.',
-          1
-        )
-      }
-      const summary = [
-        `876 could not reach its local agent daemon, so no worker was started. The Brief ${briefKey} and the child task ${created.taskId} are recorded. Start the worker yourself with:`,
-        command,
-        `It joins the Brief when it calls projects_context. Run eight76 daemon start to let 876 launch and watch workers.`,
-        ...warnings,
-      ].join('\n')
-
-      const quota = await readQuota()
-      if (json) {
-        out.log(
-          JSON.stringify(
-            {
-              ...created,
-              status: 'queued',
-              machine: {
-                id: targetMachine.id,
-                label: targetMachine.label,
-                local: true,
-              },
-              admission: {
-                ...(targetMachine.id ? { machineId: targetMachine.id } : {}),
-                machineLabel: targetMachine.label,
-                decision: 'queued',
-                reasonCode: 'DAEMON_UNREACHABLE',
-                reason: 'local 876 daemon could not be reached',
-              },
-              summary,
-              ...(warnings.length || lowQuotaNote(quota)
-                ? {
-                    warnings: [...warnings, lowQuotaNote(quota)].filter(
-                      Boolean
-                    ),
-                  }
-                : {}),
-              ...(withUsage ? { quota } : {}),
-            },
-            null,
-            2
-          )
-        )
-      } else {
-        out.log(withUsage ? `${summary}\n${quota.text}` : summary)
-      }
-      return 0
-    }
-
-    try {
-      startResult = await localClient.call(
-        'delegation.start',
-        {
-          executionId: created.executionId,
-          cwd,
-          install,
-          ...(worktree ? { worktree: true } : {}),
-          ...(worktreeSetup ? { worktreeSetup } : {}),
-          maxRuntimeMs,
-          ...(grants ? { grants } : {}),
-          ...(authority.capabilities
-            ? { capabilities: authority.capabilities }
-            : {}),
-        },
-        DELEGATION_START_TIMEOUT_MS
-      )
-    } catch (err) {
-      return failDelegate(
-        out,
-        json,
-        `Failed to start delegation on daemon: ${err instanceof Error ? err.message : String(err)}`,
-        1
-      )
-    }
-  }
-
-  if (!startResult) {
-    return failDelegate(out, json, 'Daemon returned no launch result.', 1)
-  }
-
-  if (!startResult.ok) {
-    const quota = await readQuota()
-    const code =
-      (startResult.code &&
-        PREFLIGHT_ERROR_CODES[startResult.code as PreflightCode]) ??
-      startResult.code ??
-      'projects/startup-failed'
-    return failDelegate(
-      out,
-      json,
-      startResult.error || 'Preflight failed.',
-      1,
-      { errorCode: code, quota, usage: withUsage }
-    )
-  }
-
-  if (startResult.state !== 'running' && startResult.state !== 'queued') {
-    return failDelegate(
-      out,
-      json,
-      `Launch entered unexpected state "${startResult.state}" instead of running or queued.`,
-      1
-    )
-  }
-
-  let effectiveState: 'running' | 'queued' = startResult.state
-  if (maxWaitMs && effectiveState !== 'running') {
-    if (localClient) {
-      // The daemon holds the wait; this process only blocks on its answer.
-      const admitted = await localClient
-        .call(
-          'admission.wait',
-          { executionId: created.executionId, timeoutMs: maxWaitMs },
-          maxWaitMs + 10_000
-        )
-        .catch(() => null)
-      if (!admitted || admitted.state === 'unknown') {
-        return failDelegate(
-          out,
-          json,
-          `Could not determine admission state for ${created.executionId} while waiting up to ${maxWaitRaw}.`,
-          1
-        )
-      }
-      if (admitted.state === 'queued') {
-        await localClient
-          .call('cancel', {
-            executionId: created.executionId,
-            reason: `not admitted within ${maxWaitRaw}`,
-          })
-          .catch(() => undefined)
-        const timeoutAdmission = normalizeQueuedAdmission({
-          admission: startResult.admission,
-          queuedReason: admitted.reason ?? startResult.queuedReason,
-          machineId: targetMachine.id,
-          machineLabel: targetMachine.label,
-        })
-        const line = `Not admitted within ${maxWaitRaw}: ${formatAdmissionHold(timeoutAdmission)}. The request was cancelled.`
-        return failDelegate(out, json, line, 75, {
-          admission: timeoutAdmission,
-        })
-      }
-      if (admitted.state === 'ended') {
-        return failDelegate(
-          out,
-          json,
-          `The launch ended before it started: ${admitted.reason ?? 'no reason recorded'}.`,
-          1
-        )
-      }
-      effectiveState = 'running'
-    } else {
-      const waitDeadline = Date.now() + maxWaitMs
-      while (Date.now() < waitDeadline) {
-        const session = await api.projects.agentSessions
-          .retrieve(api.organizationId, created.executionId, {
-            signal: AbortSignal.timeout(3000),
-          })
-          .catch(() => null)
-        const state = session?.data?.state
-        if (state === 'active') {
-          effectiveState = 'running'
-          break
-        }
-        if (state === 'ended') {
-          return failDelegate(
-            out,
-            json,
-            `The launch ended before it started on ${targetMachine.label}.`,
-            1
-          )
-        }
-        await new Promise((resolve) =>
-          setTimeout(
-            resolve,
-            Math.min(500, Math.max(25, waitDeadline - Date.now()))
-          )
-        )
-      }
-      if (effectiveState !== 'running') {
-        await api.projects.delivery.machines
-          ?.cancelExecutionRequest?.(api.organizationId, created.executionId)
-          .catch(() => undefined)
-        const timeoutAdmission = normalizeQueuedAdmission({
-          admission: startResult.admission,
-          queuedReason: startResult.queuedReason,
-          machineId: targetMachine.id,
-          machineLabel: targetMachine.label,
-        })
-        const line = `Not admitted within ${maxWaitRaw}: ${formatAdmissionHold(timeoutAdmission)}. The request was cancelled.`
-        return failDelegate(out, json, line, 75, {
-          admission: timeoutAdmission,
-        })
-      }
-    }
-  }
-
-  let admission: LaunchAdmission
-  if (effectiveState === 'queued') {
-    const [fleet, board] = await Promise.all([
-      readFleet(),
-      readBoard(!targetMachine.local),
-    ])
-    const boardHold =
-      !targetMachine.local && !startResult.admission?.reasonCode
-        ? boardQueueAdmission(board, created.executionId, targetMachine.id)
-        : undefined
-    const suggested = suggestMachinesWithRoom(fleet, board, {
-      excludeMachineId: targetMachine.id,
-      excludeMachineLabel: targetMachine.label,
+  } else if (targetMachine.machine) {
+    admission = evaluateMachineAdmission(targetMachine.machine, board, {
+      requiredMb: DEFAULT_MIN_MEMORY_MB,
       parentExecutionId: lineageId ?? null,
-    })
-    const fallbackNumbers =
-      !startResult.admission?.numbers && targetMachine.machine
-        ? evaluateMachineAdmission(targetMachine.machine, board, {
-            requiredMb: DEFAULT_MIN_MEMORY_MB,
-            parentExecutionId: lineageId ?? null,
-            after,
-          }).numbers
-        : undefined
-    admission = normalizeQueuedAdmission({
-      admission: boardHold
-        ? {
-            ...boardHold,
-            numbers: startResult.admission?.numbers ?? fallbackNumbers,
-          }
-        : startResult.admission
-          ? {
-              ...startResult.admission,
-              ...(fallbackNumbers && !startResult.admission.numbers
-                ? { numbers: fallbackNumbers }
-                : {}),
-            }
-          : fallbackNumbers
-            ? {
-                decision: 'queued',
-                reasonCode: null,
-                reason: startResult.queuedReason ?? null,
-                numbers: fallbackNumbers,
-              }
-            : undefined,
-      queuedReason: startResult.queuedReason,
-      machineId: targetMachine.id,
-      machineLabel: targetMachine.label,
-      suggestedMachines: suggested,
+      after,
     })
   } else {
-    admission = startResult.admission
-      ? {
-          ...startResult.admission,
-          decision: 'admitted',
-          reasonCode: null,
-          reason: null,
-          ...(targetMachine.id && !startResult.admission.machineId
-            ? { machineId: targetMachine.id }
-            : {}),
-          ...(targetMachine.label && !startResult.admission.machineLabel
-            ? { machineLabel: targetMachine.label }
-            : {}),
-        }
-      : {
-          ...(targetMachine.id ? { machineId: targetMachine.id } : {}),
-          machineLabel: targetMachine.label,
-          decision: 'admitted',
-          reasonCode: null,
-          reason: null,
-        }
+    admission = {
+      ...(targetMachine.id ? { machineId: targetMachine.id } : {}),
+      machineLabel: targetMachine.label,
+      decision: 'queued',
+      reasonCode: null,
+      reason: 'machine capacity snapshot unavailable',
+    }
   }
 
-  const remoteDaemonHolds =
-    !targetMachine.local && effectiveState === 'queued'
-      ? detectRemoteDaemonHolds(targetMachine.machine, {
-          machineLabel: targetMachine.label,
-          queuedReason: startResult.queuedReason,
-          admissionReasonCode: admission.reasonCode,
+  const suggested =
+    admission.decision !== 'admitted'
+      ? suggestMachinesWithRoom(fleet, board, {
+          excludeMachineId: targetMachine.id,
+          excludeMachineLabel: targetMachine.label,
+          parentExecutionId: lineageId ?? null,
         })
       : []
-
-  if (wait) {
-    if (!json) {
-      if (targetMachine.autoPlacedReason)
-        out.log(targetMachine.autoPlacedReason)
-      const parentText = parentLine()
-      if (parentText) out.log(parentText)
-      for (const warning of [
-        ...launchNotes,
-        ...(admission.warnings ?? []).map((entry) => entry.message),
-        ...(startResult.warnings ?? []),
-      ])
-        out.log(warning)
-      if (effectiveState === 'queued') {
-        for (const hold of remoteDaemonHolds) out.log(hold.line)
-        out.log(
-          `Queued task ${created.taskId} on Brief ${briefKey} (${targetMachine.label}): ${formatAdmissionHold(admission)}.`
-        )
-        const suggestion = formatSuggestedMachines(admission.suggestedMachines)
-        if (suggestion) out.log(suggestion)
-      } else {
-        out.log(
-          `Admitted task ${created.taskId} on ${targetMachine.label}; waiting for completion...`
-        )
-      }
-    }
-    return commandWait(
-      env,
-      out,
-      [
-        created.executionId,
-        '--timeout',
-        String(timeoutMs),
-        ...(inactivityRaw !== undefined
-          ? ['--inactivity-timeout', inactivityRaw]
-          : []),
-        ...(json ? ['--json'] : []),
-      ],
-      {
-        readQuota,
-        warnings: [
-          ...launchNotes,
-          ...(admission.warnings ?? []).map((entry) => entry.message),
-          ...(startResult.warnings ?? []),
-        ],
-        admission,
-      }
-    )
-  }
-
-  const routeName = startResult.route
-  if (!json) {
-    if (targetMachine.autoPlacedReason) out.log(targetMachine.autoPlacedReason)
-    if (startResult.chose) out.log(startResult.chose)
+  const finalAdmission: LaunchAdmission = {
+    ...admission,
+    ...(targetMachine.id && !admission.machineId
+      ? { machineId: targetMachine.id }
+      : {}),
+    ...(targetMachine.label && !admission.machineLabel
+      ? { machineLabel: targetMachine.label }
+      : {}),
+    ...(suggested.length ? { suggestedMachines: suggested } : {}),
   }
   const route = formatLaunchRoute({
-    harness:
-      startResult.harness ?? created.harness ?? target?.harness ?? routeName,
-    model: startResult.model ?? created.model ?? target?.model,
-    effort: startResult.effort ?? target?.effort,
+    harness: previewHarness ?? undefined,
+    model: previewModel ?? undefined,
+    effort: previewEffort ?? undefined,
   })
-  const machineSuffix = !targetMachine.local ? ` on ${targetMachine.label}` : ''
-  const holdText =
-    effectiveState === 'queued' ? formatAdmissionHold(admission) : undefined
-  const suggestionText =
-    effectiveState === 'queued'
-      ? formatSuggestedMachines(admission.suggestedMachines)
-      : null
-  const waitCommand = `eight76 wait ${created.executionId}`
-  const waitHint = `Wait with: ${waitCommand} (run it in the background in harnesses that support it). ${CHECK_WORKERS_HINT}`
-  const confirmation: LaunchConfirmation =
-    effectiveState === 'running'
-      ? await confirmLaunch({
-          timeoutMs: confirmTimeoutMs,
-          local: targetMachine.local,
-          retrieve: () =>
-            api.projects.agentSessions.retrieve(
-              api.organizationId,
-              created.executionId,
-              projectsRequestDeadline()
-            ),
-        })
-      : { status: 'skipped' }
-  let status: 'running' | 'queued' | 'failed' | 'unconfirmed' = 'queued'
-  let exitCode = 0
-  let baseSummary: string
-  if (effectiveState !== 'running') {
-    const queuedLine = `Queued task ${created.taskId}${machineSuffix} on Brief ${briefKey}: ${holdText}. It starts automatically. ${waitHint}`
-    baseSummary =
-      remoteDaemonHolds.length > 0
-        ? `${remoteDaemonHolds.map((hold) => hold.line).join('\n')}\n${queuedLine}`
-        : queuedLine
-  } else if (confirmation.status === 'finished') {
-    status = 'running'
-    baseSummary = `Worker ${created.executionId} already ran and filed its report. ${waitHint}`
-  } else if (confirmation.status === 'running') {
-    status = 'running'
-    baseSummary = `Running ${route} on ${confirmation.machine ?? targetMachine.label}, execution ${created.executionId}. ${waitHint}`
-  } else if (confirmation.status === 'failed') {
-    status = 'failed'
-    exitCode = 1
-    baseSummary = `Worker ${created.executionId} did not start: ${confirmation.reason}.`
-  } else {
-    status = 'unconfirmed'
-    baseSummary =
-      confirmation.status === 'unconfirmed'
-        ? `Worker ${created.executionId} not confirmed running after ${Math.round(confirmTimeoutMs / 1000)}s; check eight76 children. ${waitHint}`
-        : `Start not checked for worker ${created.executionId}. ${routeName} (${route})${machineSuffix} on Brief ${briefKey}. ${waitHint}`
-  }
-  const summary = suggestionText
-    ? `${baseSummary}\n${suggestionText}`
-    : baseSummary
-
-  const quota = await readQuota()
-  const quotaNote = lowQuotaNote(quota)
-  const allWarnings = [
+  const dryWarnings = [
     ...launchNotes,
-    ...(admission.warnings ?? []).map((entry) => entry.message),
-    ...(startResult.warnings ?? []),
-    ...(quotaNote ? [quotaNote] : []),
+    ...(finalAdmission.warnings ?? []).map((warning) => warning.message),
   ]
+  const dryParent = parentLine()
+  const summary = [
+    formatDryRunPreview({
+      route,
+      machineLabel: targetMachine.label,
+      machineId: targetMachine.id,
+      local: targetMachine.local,
+      cwd,
+      admission: finalAdmission,
+    }),
+    ...(dryParent ? [`  ${dryParent}`] : []),
+    ...dryWarnings.map((warning) => `  warning: ${warning}`),
+  ].join('\n')
   if (json) {
-    const { executionId, status: _admittedStatus, ...launchDetails } = created
     out.log(
       JSON.stringify(
         {
-          status,
-          executionId,
-          summary,
-          ...launchDetails,
-          ...(confirmation.status === 'running'
-            ? { pid: confirmation.pid, confirmedAt: confirmation.confirmedAt }
-            : {}),
-          waitCommand,
-          ...launcherJson(),
-          route: routeName,
+          ok: true,
+          dryRun: true,
+          status: 'dry-run',
+          route: route || 'auto',
+          ...(previewHarness ? { harness: previewHarness } : {}),
+          ...(previewAccount ? { account: previewAccount } : {}),
+          ...(previewModel ? { model: previewModel } : {}),
+          ...(previewEffort ? { effort: previewEffort } : {}),
+          cwd,
           machine: {
             id: targetMachine.id,
             label: targetMachine.label,
             local: targetMachine.local,
-            ...(targetMachine.autoPlacedReason
-              ? { autoPlacedReason: targetMachine.autoPlacedReason }
-              : {}),
           },
-          admission,
-          ...(holdText ? { queuedReason: holdText } : {}),
-          ...(remoteCommandId ? { commandId: remoteCommandId } : {}),
-          ...(allWarnings.length ? { warnings: allWarnings } : {}),
-          ...(withUsage ? { quota } : {}),
+          admission: finalAdmission,
+          ...launcherJson(),
+          ...(dryWarnings.length ? { warnings: dryWarnings } : {}),
+          summary,
         },
         null,
         2
@@ -3104,16 +2217,9 @@ async function commandDelegateInner(
     )
   } else {
     out.log(summary)
-    const launched = parentLine()
-    if (launched) out.log(launched)
-    for (const warning of allWarnings) out.log(warning)
-    if (withUsage) out.log(quota.text)
   }
-  return exitCode
+  return 0
 }
-
-const CHECK_WORKERS_HINT =
-  'Check your workers at least every 5 minutes with eight76 wait or eight76 fleet board.'
 
 /** `90s`, `20m`, `2h` or `500ms`, up to 24 hours; null when it does not parse. */
 export function parseWaitDuration(raw: string): number | null {
