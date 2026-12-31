@@ -183,7 +183,7 @@ describe('PostToolUse todo reminder', () => {
     })
     const stored = (await readState(homeDir, 'p'))?.todoList
     expect(stored).toMatchObject({ sent: true, current: 'Report' })
-    expect(stored?.remindedAt).toBeUndefined()
+    expect(stored?.remindedFor).toBeUndefined()
   })
 
   it('reminds an interactive root once after thirty uses', async () => {

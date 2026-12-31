@@ -40,6 +40,16 @@
             "timeout": 2
           }
         ]
+      },
+      {
+        "matcher": "mcp__.*876.*__projects_write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "eight76 hook record-check",
+            "timeout": 2
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [

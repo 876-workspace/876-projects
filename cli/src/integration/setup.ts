@@ -30,6 +30,7 @@ import type { HarnessId } from '../harness.js'
 import { entryLaunchProblem, mcpKeyPath, readPath } from '../registration.js'
 import {
   hooksPresent,
+  recordCheckMissing,
   claudePlanHooksPresent,
   staleHookMatchers,
   mergeHooks,
@@ -379,6 +380,16 @@ export function staleHooks(id: HookHarness, text: string | null): string[] {
   if (text === null || id === 'opencode') return []
   const parsed = parse(text) as Record<string, unknown> | undefined
   return staleHookMatchers(id, id === 'agy' ? parsed?.eight76 : parsed?.hooks)
+}
+
+/** True when setup would install the record check and this file lacks it. */
+export function lacksRecordCheck(id: HookHarness, text: string | null): boolean {
+  if (text === null) return false
+  const parsed =
+    id === 'opencode'
+      ? undefined
+      : (parse(text) as Record<string, unknown> | undefined)
+  return recordCheckMissing(id, id === 'agy' ? parsed?.eight76 : parsed?.hooks)
 }
 
 export interface SetupResult {

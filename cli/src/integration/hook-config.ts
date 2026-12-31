@@ -20,19 +20,21 @@ export function hookCommand(
   return [...cli, 'hook', harness, event].map(shell).join(' ')
 }
 
-/** The edit check is harness-neutral: `eight76 hook path-check`. */
-export function pathCheckCommand(cli: CliInvocation): string {
-  return [...cli, 'hook', 'path-check'].map(shell).join(' ')
+/** The checks that can refuse a tool call; both read any harness's payload. */
+type HookCheck = 'path-check' | 'record-check'
+
+function checkCommand(cli: CliInvocation, check: HookCheck): string {
+  return [...cli, 'hook', check].map(shell).join(' ')
 }
 
-const PATH_CHECK_TIMEOUT_SECONDS = 2
+const CHECK_TIMEOUT_SECONDS = 2
 
 /** True for a command we wrote (any invocation prefix). */
 export function isOurHookCommand(command: unknown, harness: HookHarness) {
   return (
     typeof command === 'string' &&
     (new RegExp(`\\bhook ${harness} \\S+\\s*$`).test(command) ||
-      /\bhook path-check\s*$/.test(command))
+      /\bhook (?:path|record)-check\s*$/.test(command))
   )
 }
 
@@ -52,6 +54,12 @@ const TODO_MATCHER_CODEX = 'update_plan|mcp__.*876.*__projects_session'
 /** agy's checklist tool; its PostToolUse entries are grouped, unlike its flat lifecycle events. */
 const TODO_MATCHER_AGY = 'update_steps'
 
+const RECORD_MATCHER = 'mcp__.*876.*__projects_write'
+/** agy calls most MCP tools through `call_mcp_tool` (antigravity.google/docs/hooks, read 2026-12-31). */
+const RECORD_MATCHER_AGY = 'call_mcp_tool|mcp_.*876.*_projects_write'
+/** Gemini CLI names an MCP tool `mcp_<server>_<tool>` (geminicli.com/docs/hooks/reference, read 2026-12-31). */
+const RECORD_MATCHER_GEMINI = 'mcp_.*876.*_projects_write'
+
 interface Spec {
   event: string
   /** Event name passed to `eight76 hook`. */
@@ -63,8 +71,8 @@ interface Spec {
    * block or fail it. Only for signals whose order does not matter.
    */
   async?: boolean
-  /** The harness-neutral edit check: its own command and a short, blocking timeout. */
-  pathCheck?: boolean
+  /** A check that can refuse the call: its own command and a short timeout. */
+  check?: HookCheck
 }
 
 /** Tools whose use shows what a (sub-)agent is doing; plan tools stay synchronous. */
@@ -75,7 +83,7 @@ type MatcherEntry = {
   matcher?: string
   async?: boolean
   arg?: string
-  pathCheck?: boolean
+  check?: HookCheck
 }
 const MATCHERS: Partial<
   Record<HookHarness, Record<string, MatcherEntry | MatcherEntry[]>>
@@ -87,7 +95,8 @@ const MATCHERS: Partial<
       { matcher: 'Bash' },
       { matcher: 'Agent|Task' },
       { matcher: 'mcp__.*876.*__projects_session' },
-      { matcher: 'Edit|MultiEdit|Write|NotebookEdit', pathCheck: true },
+      { matcher: 'Edit|MultiEdit|Write|NotebookEdit', check: 'path-check' },
+      { matcher: RECORD_MATCHER, check: 'record-check' },
     ],
     SessionStart: { matcher: 'startup|resume|clear|compact' },
     // The last entry is synchronous so its additionalContext reaches Claude;
@@ -102,14 +111,21 @@ const MATCHERS: Partial<
   },
   codex: {
     PostToolUse: { matcher: TODO_MATCHER_CODEX },
-    PreToolUse: { matcher: 'apply_patch', pathCheck: true },
+    // Codex matches MCP tools and takes Claude's refusal (learn.chatgpt.com/docs/hooks, read 2026-12-31).
+    PreToolUse: [
+      { matcher: 'apply_patch', check: 'path-check' },
+      { matcher: RECORD_MATCHER, check: 'record-check' },
+    ],
   },
   agy: {
     PostToolUse: { matcher: TODO_MATCHER_AGY },
-    PreToolUse: {
-      matcher: 'write_to_file|replace_file_content|multi_replace_file_content',
-      pathCheck: true,
-    },
+    PreToolUse: [
+      {
+        matcher: 'write_to_file|replace_file_content|multi_replace_file_content',
+        check: 'path-check',
+      },
+      { matcher: RECORD_MATCHER_AGY, check: 'record-check' },
+    ],
   },
   cursor: {
     postToolUse: [
@@ -117,7 +133,10 @@ const MATCHERS: Partial<
       { arg: NOTICES_ARG.postToolUse },
     ],
   },
-  gemini: { AfterTool: [{}, { arg: NOTICES_ARG.AfterTool }] },
+  gemini: {
+    BeforeTool: { matcher: RECORD_MATCHER_GEMINI, check: 'record-check' },
+    AfterTool: [{}, { arg: NOTICES_ARG.AfterTool }],
+  },
 }
 type Hooks = Record<string, unknown[]>
 
@@ -133,10 +152,13 @@ function nestedEntry(
     hooks: [
       {
         type: 'command',
-        command: spec.pathCheck
-          ? pathCheckCommand(cli)
+        command: spec.check
+          ? checkCommand(cli, spec.check)
           : hookCommand(cli, harness, spec.arg),
-        timeout: spec.pathCheck ? PATH_CHECK_TIMEOUT_SECONDS : timeout,
+        // Gemini CLI counts milliseconds.
+        timeout: spec.check
+          ? CHECK_TIMEOUT_SECONDS * (harness === 'gemini' ? 1000 : 1)
+          : timeout,
         ...(spec.async ? { async: true } : {}),
       },
     ],
@@ -155,6 +177,22 @@ function isOursNested(entry: unknown, harness: HookHarness): boolean {
 
 function isOursFlat(entry: unknown, harness: HookHarness): boolean {
   return isOurHookCommand((entry as { command?: unknown })?.command, harness)
+}
+
+/** The script on a machine that `eight76 hook record-check` replaces. */
+const isRecordCheckScript = (hook: unknown) => {
+  const command = (hook as { command?: unknown })?.command
+  return (
+    typeof command === 'string' && /876-record-check["']?\s*$/.test(command)
+  )
+}
+
+/** The entry without the old script, or nothing when that was all it ran. */
+function withoutRecordCheckScript(entry: unknown): unknown[] {
+  const hooks = (entry as { hooks?: unknown })?.hooks
+  if (!Array.isArray(hooks) || !hooks.some(isRecordCheckScript)) return [entry]
+  const kept = hooks.filter((hook) => !isRecordCheckScript(hook))
+  return kept.length ? [{ ...(entry as object), hooks: kept }] : []
 }
 
 /**
@@ -189,7 +227,13 @@ export function mergeHooks(
     harness === 'gemini'
       ? {
           format: 'nested',
-          events: ['SessionStart', 'BeforeAgent', 'AfterTool', 'SessionEnd'],
+          events: [
+            'SessionStart',
+            'BeforeAgent',
+            'BeforeTool',
+            'AfterTool',
+            'SessionEnd',
+          ],
         }
       : HARNESS_LAUNCH_PROFILES[harness === 'claude-code' ? 'claude' : harness]
           .hooks
@@ -204,7 +248,7 @@ export function mergeHooks(
           }))
         )
   for (const key of Object.keys(hooks)) {
-    hooks[key] = hooks[key]!.filter(
+    hooks[key] = hooks[key]!.flatMap(withoutRecordCheckScript).filter(
       (entry) =>
         !(flat
           ? isOursFlat(entry, harness) ||
@@ -269,6 +313,26 @@ export function hooksPresent(harness: HookHarness, hooks: unknown): boolean {
         (harness === 'agy' && isOursNested(entry, harness))
       : isOursNested(entry, harness)
   )
+}
+
+/** True when setup installs the record check for this harness and it is not there. */
+export function recordCheckMissing(
+  harness: HookHarness,
+  hooks: unknown
+): boolean {
+  const installs = Object.values(MATCHERS[harness] ?? {})
+    .flat()
+    .some((entry) => entry.check === 'record-check')
+  if (!installs) return false
+  return !Object.values((hooks ?? {}) as Hooks)
+    .flat()
+    .some((entry) =>
+      ((entry as { hooks?: { command?: unknown }[] })?.hooks ?? []).some(
+        (hook) =>
+          typeof hook?.command === 'string' &&
+          /\bhook record-check\s*$/.test(hook.command)
+      )
+    )
 }
 
 /** Tool names the MCP surface retired; a matcher naming one never fires. */

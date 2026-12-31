@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  RECORD_HEADINGS,
+  checkRecordWrite,
   lintIssue,
   lintIssueSummary,
   lintBriefStructure,
@@ -286,5 +288,63 @@ describe('comment and grouping lints', () => {
     expect(lintUngroupedIssues({ ungroupedCount: 3 })[0]?.code).toBe(
       'ISSUES_WITHOUT_GROUPING'
     )
+  })
+})
+
+describe('checkRecordWrite', () => {
+  const long = 'word '.repeat(61)
+  const goal = '## Summary\na\n\n### success measures\nb\n\n## Out of scope\nc'
+  const objective = `## Objective\n${long}\n\n## Requirements\n- One.`
+  const noGoal = 'Link its Goal (goal), or add a line "No Goal: <why>".'
+
+  it.each([
+    ['goal', 'create', { description: goal }, ['summary']],
+    ['goal', 'update', { summary: ' ' }, ['summary']],
+    ['goal', 'create', { summary: 's' }, ['"## Summary", "## Success measures", "## Out of scope"']],
+    ['goal', 'update', { description: goal.replace('## Out of scope', '**Out of scope**') }, ['"## Out of scope"']],
+    ['issue', 'create', { description: 'Short.' }, ['summary']],
+    ['issue', 'create', { summary: 's', goal: 'g', description: long }, ['"## Objective"']],
+    ['issue', 'create', { summary: 's', goal: 'g', type: 'Task', description: long }, ['"## Objective"']],
+    ['issue', 'create', { summary: 's', type: 'feature' }, ['"## Problem or use case", "## Proposed capability"']],
+    ['issue', 'update', { type: 'feature', description: '## Problem or use case\na' }, ['"## Proposed capability"']],
+    ['issue', 'create', { summary: 's', type: 'bug', description: '## Steps to reproduce\na' }, ['"## Expected behaviour", "## Actual behaviour"']],
+    ['issue', 'update', { type: 'bug', description: '#### Steps to reproduce\na' }, ['"## Steps to reproduce"']],
+    ['issue', 'create', { summary: 's', description: objective }, [noGoal]],
+    ['issue', 'create', { summary: 's', description: `${objective}\n\nNo Goal:` }, [noGoal]],
+    ['issue', 'create', { summary: 's', description: `${objective}\n\nNo Goal: single defect` }, [noGoal]],
+    ['issue', 'create', { type: 'refactor', description: long }, ['summary', noGoal]],
+  ])('refuses %s %s %j', (resource, action, input, expected) => {
+    const problems = checkRecordWrite(resource, action, input)
+    expect(problems).toHaveLength(expected.length)
+    expected.forEach((text, index) => expect(problems[index]).toContain(text))
+  })
+
+  it.each([
+    ['goal', 'update', { status: 'completed' }],
+    ['issue', 'create', { summary: 's', goal: 'g', description: objective }],
+    ['issue', 'create', { summary: 's', description: `${objective}\r\nNo Goal: single defect of the hooks.\r\n` }],
+    ['issue', 'create', { summary: 's', description: 'a'.repeat(300) }],
+    ['issue', 'create', { summary: 's', goal: 'g', type: 'refactor', description: long }],
+    ['issue', 'create', { summary: 's', goal: 'g', type: 'own-type', description: long }],
+    ['issue', 'update', { description: long }],
+    ['issue', 'update', { type: 'bug' }],
+    ['brief', 'create', {}],
+    ['issue', 'delete', {}],
+  ])('accepts %s %s %j', (resource, action, input) => {
+    expect(checkRecordWrite(resource, action, input)).toEqual([])
+  })
+
+  it('accepts every example as a create', () => {
+    for (const [kind, { example }] of Object.entries(RECORD_HEADINGS)) {
+      const [resource, type] = kind.split(':')
+      expect(
+        checkRecordWrite(resource!, 'create', {
+          summary: 's',
+          description: example,
+          ...(type ? { type } : {}),
+        }),
+        kind
+      ).toEqual([])
+    }
   })
 })

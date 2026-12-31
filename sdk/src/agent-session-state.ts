@@ -47,6 +47,9 @@ export interface SessionState {
     sent: boolean
     uses?: number
     native?: boolean
+    /** Step the last reminder named; it is not named again while it lasts. */
+    remindedFor?: string
+    /** Time (ms) of the last reminder that named no step. */
     remindedAt?: number
   }
   /** Plans of sub-agents rebuilt the same way, keyed by the harness subagent id. */

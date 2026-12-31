@@ -54,6 +54,7 @@ import {
   detectTargets,
   claudeTodosEnabled,
   hasHooks,
+  lacksRecordCheck,
   staleHooks,
   hasMcpEntry,
   managedOpenCodePlugins,
@@ -451,6 +452,12 @@ export async function runDoctor(
             ? `${copies.length} managed plugin files (${copies.join(', ')}); run eight76 setup to keep one`
             : 'present',
       })
+      if (ok && lacksRecordCheck(target.id as HookHarness, hooks))
+        checks.push({
+          name: `${target.id === 'claude-code' ? target.name : target.id} record check`,
+          ok: false,
+          detail: 'missing; run eight76 setup',
+        })
       const stale = staleHooks(target.id as HookHarness, hooks)
       if (stale.length)
         checks.push({
