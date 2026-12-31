@@ -117,19 +117,20 @@ const EXECUTION_TRANSITIONS: Partial<
   ]),
 }
 
+/** Every status of an ended Execution. Sessions that end are stored as `cancelled`. */
 export const TERMINAL_EXECUTION_STATUS_LIST = [
   'completed',
   'failed',
   'canceled',
+  'cancelled',
   'quota-exhausted',
   'killed',
   'interrupted',
 ] as const
 
-const TERMINAL_EXECUTION_STATUSES: ReadonlySet<string> = new Set([
-  ...TERMINAL_EXECUTION_STATUS_LIST,
-  'cancelled',
-])
+const TERMINAL_EXECUTION_STATUSES: ReadonlySet<string> = new Set(
+  TERMINAL_EXECUTION_STATUS_LIST
+)
 
 export function isTerminalExecutionStatus(status: string): boolean {
   return TERMINAL_EXECUTION_STATUSES.has(status)

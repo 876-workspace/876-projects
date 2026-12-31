@@ -1507,17 +1507,7 @@ export async function findOpenExecutionByNativeRef(
       nativeRef,
       finishedAt: null,
       sessionOutcome: null,
-      status: {
-        notIn: [
-          'completed',
-          'failed',
-          'cancelled',
-          'canceled',
-          'killed',
-          'interrupted',
-          'quota-exhausted',
-        ],
-      },
+      status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST] },
     },
     orderBy: [{ startedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
   })

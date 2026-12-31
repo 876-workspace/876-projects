@@ -592,7 +592,7 @@ export async function cascadePhaseIssuesClosed(
     const running = await tx.execution.count({
       where: {
         tenantId,
-        status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST, 'cancelled'] },
+        status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST] },
         finishedAt: null,
         OR: [
           { brief: { phaseId: phase.id } },
