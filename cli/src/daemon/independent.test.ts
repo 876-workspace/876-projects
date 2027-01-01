@@ -272,7 +272,7 @@ describe('eight76 delegate places the launch by its role', () => {
       expect(code).toBe(1)
       expect(out.lines.join('\n')).toContain(message)
       expect(out.lines.join('\n')).toContain(
-        'Pass --parent <id>, or launch from your home machine with --machine <name>.'
+        'with --machine <name of this machine>.'
       )
       expect(create).not.toHaveBeenCalled()
     }

@@ -53,8 +53,6 @@ function collector(): CliOutput & { lines: string[]; errors: string[] } {
   }
 }
 
-// `eight76 delegate` prepares a launch recipe and starts it in Rex. Only its
-// --dry-run still previews admission through the older path.
 describe('eight76 delegate CLI', () => {
   let tempHome: string
   let env: HostEnvironment
@@ -235,7 +233,7 @@ describe('eight76 delegate CLI', () => {
     expect(printed()).toMatchObject({
       ok: false,
       error:
-        'No calling session was found, and the launch names no Issue or Brief whose orchestrator could be its parent. Pass --parent <id>, or launch from your home machine with --machine <name>.',
+        'No calling session was found, and the launch names no Issue or Brief whose orchestrator could be its parent. Pass --parent <id>, or run eight76 delegate where your session runs, with --machine <name of this machine>.',
     })
     expectNothingCreated()
   })
@@ -427,15 +425,334 @@ describe('eight76 delegate CLI', () => {
     expectNothingCreated()
   })
 
-  it('refuses to launch on another machine from here', async () => {
-    process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
-    const { code, printed } = await run('--task', 'x', '--machine', 'foxy-boxy')
-    expect(code).toBe(1)
-    expect(printed()).toMatchObject({
-      ok: false,
-      error: 'Request the recipe on the target machine.',
+  describe('with --machine', () => {
+    const LOCAL = '11111111-1111-4111-8111-111111111111'
+    const REMOTE = '22222222-2222-4222-8222-222222222222'
+    const remoteCwd = '/srv/only-on-foxy/repo'
+    let submit: ReturnType<typeof vi.fn>
+    let retrieveCommand: ReturnType<typeof vi.fn>
+
+    const command = (fields: Record<string, unknown> = {}) => ({
+      data: {
+        id: 'dcmd_1',
+        kind: 'delegate_start',
+        status: 'pending',
+        createdAt: 100,
+        expiresAt: 400,
+        acknowledgedAt: null,
+        result: null,
+        ...fields,
+      },
+      error: null,
     })
-    expectNothingCreated()
+    const answered = (delegation: Record<string, unknown>) =>
+      command({
+        status: delegation.ok ? 'succeeded' : 'failed',
+        acknowledgedAt: 101,
+        result: { delegation, error: null },
+      })
+    const machine = (id: string, label: string, fields = {}) => ({
+      id,
+      label,
+      online: true,
+      draining: false,
+      agents: [],
+      inventories: { checkouts: [] },
+      snapshot: null,
+      ...fields,
+    })
+    const useFleet = (...machines: unknown[]) => {
+      fakeApi.projects.delivery.fleet = {
+        retrieve: vi
+          .fn()
+          .mockResolvedValue({ data: { machines, accounts: [] }, error: null }),
+      }
+    }
+
+    beforeEach(async () => {
+      process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+      await mkdir(join(tempHome, '.876'), { recursive: true })
+      await writeFile(join(tempHome, '.876', 'machine-id'), `${LOCAL}\n`)
+      await writeFile(
+        join(tempHome, '.876', 'machine.json'),
+        JSON.stringify({ label: 'hz-main', role: 'agents', roots: [] })
+      )
+      useFleet(machine(LOCAL, 'hz-main'), machine(REMOTE, 'foxy-boxy'))
+      fakeApi.projects.delivery.delegation.runtimeUpdate.mockResolvedValue({
+        data: {},
+        error: null,
+      })
+      submit = vi.fn().mockResolvedValue(command())
+      retrieveCommand = vi.fn().mockResolvedValue(command())
+      Object.assign(fakeApi.projects.delivery, {
+        daemonCommands: {
+          submitDelegateStart: submit,
+          retrieve: retrieveCommand,
+        },
+      })
+    })
+
+    const remote = (...args: string[]) =>
+      run(
+        '--task',
+        'x',
+        '--machine',
+        'foxy-boxy',
+        '--cwd',
+        remoteCwd,
+        '--confirm-timeout',
+        '20ms',
+        ...args
+      )
+
+    // Regression: PROJ-1506, every launch on another machine was refused.
+    it('sends the start to that machine once and prints its answer', async () => {
+      submit.mockResolvedValue(
+        answered({
+          ok: true,
+          state: 'running',
+          executionId: 'agex_child',
+          label: 'agex_child',
+          machine: 'foxy-boxy',
+          machineId: REMOTE,
+          cwd: remoteCwd,
+          route: { harness: 'codex', model: null, effort: null, account: null },
+          blockRef: 'block:9',
+          pid: 77,
+          bindingPending: false,
+          warnings: ['Live memory is low.'],
+          checks: [],
+          advice: {},
+        })
+      )
+      const { code, printed } = await remote('--worktree', 'worker/one')
+      expect(code).toBe(0)
+      expect(printed()).toEqual({
+        ok: true,
+        state: 'running',
+        executionId: 'agex_child',
+        label: 'agex_child',
+        machine: 'foxy-boxy',
+        machineId: REMOTE,
+        cwd: remoteCwd,
+        route: { harness: 'codex', model: null, effort: null, account: null },
+        blockRef: 'block:9',
+        pid: 77,
+        bindingPending: false,
+        warnings: ['Live memory is low.'],
+      })
+      expect(created()).toMatchObject({
+        parentExecutionId: 'agex_parent_root',
+        machineId: REMOTE,
+      })
+      expect(submit).toHaveBeenCalledExactlyOnceWith(
+        'org_test',
+        expect.objectContaining({
+          machine: REMOTE,
+          executionId: 'agex_child',
+          cwd: remoteCwd,
+          worktree: true,
+          worktreeSetup: { branch: 'worker/one' },
+          requestedByExecutionId: 'agex_parent_root',
+        }),
+        expect.anything()
+      )
+      expect(recipeMock.buildLaunchRecipe).not.toHaveBeenCalled()
+      expect(rexMock.launchRexRecipe).not.toHaveBeenCalled()
+    })
+
+    it.each(['hz-main', LOCAL])(
+      'launches here when it names this machine as %s',
+      async (name) => {
+        const { code } = await run('--task', 'x', '--machine', name)
+        expect(code).toBe(0)
+        expect(rexMock.launchRexRecipe).toHaveBeenCalledOnce()
+        expect(submit).not.toHaveBeenCalled()
+      }
+    )
+
+    it('ends the execution when the machine refuses the launch', async () => {
+      const error = `Working directory ${remoteCwd} does not exist on foxy-boxy.`
+      submit.mockResolvedValue(
+        answered({
+          ok: false,
+          executionId: 'agex_child',
+          kind: 'workspace-missing',
+          error,
+        })
+      )
+      const { code, printed } = await remote()
+      expect(code).toBe(1)
+      expect(printed()).toEqual({ ok: false, kind: 'workspace-missing', error })
+      expect(
+        fakeApi.projects.delivery.delegation.runtimeUpdate
+      ).toHaveBeenCalledWith(
+        'org_test',
+        'agex_child',
+        expect.objectContaining({
+          runtimeStatus: 'startup_failed',
+          endDetail: error,
+        })
+      )
+    })
+
+    it('reports a queued launch with the reason the machine gives', async () => {
+      submit.mockResolvedValue(
+        answered({
+          ok: true,
+          state: 'queued',
+          executionId: 'agex_child',
+          queuedReason: 'waiting for agex_first',
+          after: ['agex_first'],
+          warnings: [],
+        })
+      )
+      const { code, printed } = await remote('--after', 'agex_first')
+      expect(code).toBe(0)
+      expect(printed()).toMatchObject({
+        ok: true,
+        state: 'queued',
+        machine: 'foxy-boxy',
+        queuedReason: 'waiting for agex_first',
+      })
+    })
+
+    it.each([
+      ['has not taken it', {}, 'to take the launch'],
+      [
+        'is still starting it',
+        { status: 'acknowledged', acknowledgedAt: 101 },
+        'has taken the launch',
+      ],
+    ])(
+      'answers waiting and leaves the execution open when the machine %s in time',
+      async (_case, fields, reason) => {
+        retrieveCommand.mockResolvedValue(command(fields))
+        const { code, printed } = await remote()
+        expect(code).toBe(0)
+        expect(printed()).toMatchObject({
+          ok: true,
+          state: 'waiting',
+          executionId: 'agex_child',
+          commandId: 'dcmd_1',
+          machine: 'foxy-boxy',
+          queuedReason: expect.stringContaining(reason),
+        })
+        expect(submit).toHaveBeenCalledOnce()
+        expect(
+          fakeApi.projects.delivery.delegation.runtimeUpdate
+        ).not.toHaveBeenCalled()
+      }
+    )
+
+    it('ends the execution when the machine never took the launch', async () => {
+      submit.mockResolvedValue(command({ status: 'expired' }))
+      const { code, printed } = await remote()
+      expect(code).toBe(1)
+      expect(printed().error).toContain('did not accept launch command dcmd_1')
+      expect(
+        fakeApi.projects.delivery.delegation.runtimeUpdate
+      ).toHaveBeenCalledOnce()
+    })
+
+    it.each([
+      [
+        'an unknown machine',
+        ['--machine', 'nowhere'],
+        'Enrolled machines: hz-main',
+      ],
+      [
+        'a machine that is offline',
+        ['--machine', 'sleepy', '--cwd', remoteCwd],
+        'is offline',
+      ],
+      [
+        'a relative folder on another machine',
+        ['--machine', 'foxy-boxy', '--cwd', 'repo'],
+        'is relative',
+      ],
+      [
+        'a folder that only another machine has',
+        ['--cwd', remoteCwd],
+        '--machine foxy-boxy',
+      ],
+      [
+        'a folder that no machine has',
+        ['--cwd', '/srv/nowhere'],
+        'Working directory /srv/nowhere does not exist on hz-main.',
+      ],
+      [
+        'the T3 runtime on another machine',
+        ['--machine', 'foxy-boxy', '--cwd', remoteCwd, '--runtime', 't3'],
+        'T3 recipes run in T3',
+      ],
+      [
+        'standard access',
+        ['--machine', 'foxy-boxy', '--cwd', remoteCwd, '--access', 'standard'],
+        'require full worker access',
+      ],
+    ])(
+      'refuses %s before anything is created, also in the preview',
+      async (_case, args, message) => {
+        useFleet(
+          machine(LOCAL, 'hz-main'),
+          machine(REMOTE, 'foxy-boxy', {
+            inventories: { checkouts: [{ path: '/srv/only-on-foxy' }] },
+          }),
+          machine('m3', 'sleepy', { online: false })
+        )
+        for (const mode of [[], ['--dry-run', '--json']]) {
+          const { code, printed } = await run('--task', 'x', ...args, ...mode)
+          expect(code).toBe(1)
+          expect(printed().error).toContain(message)
+        }
+        expect(submit).not.toHaveBeenCalled()
+        expectNothingCreated()
+      }
+    )
+
+    it('previews the machine the launch goes to', async () => {
+      const { code, printed } = await remote('--dry-run', '--json')
+      expect(code).toBe(0)
+      expect(printed()).toMatchObject({
+        dryRun: true,
+        machine: { id: REMOTE, label: 'foxy-boxy', local: false },
+      })
+      expectNothingCreated()
+    })
+
+    it('refuses the preview when a launch would find no parent', async () => {
+      delete process.env.PROJECTS_EXECUTION_ID
+      // A conversation that names itself would get a session of its own.
+      for (const name of [
+        'CLAUDE_SESSION_ID',
+        'CLAUDE_CODE_SESSION_ID',
+        'CODEX_THREAD_ID',
+        'CODEX_SESSION_ID',
+        'OPENCODE_SESSION_ID',
+        'GEMINI_SESSION_ID',
+      ])
+        vi.stubEnv(name, undefined)
+      for (const mode of [[], ['--dry-run', '--json']]) {
+        const { code, printed } = await remote(...mode)
+        expect(code).toBe(1)
+        expect(printed().error).toContain('No calling session was found')
+      }
+    })
+
+    it('prints no recipe for another machine and names the launch command', async () => {
+      const out = collector()
+      const code = await runCli(
+        ['recipe', '--task', 'x', '--machine', 'foxy-boxy', '--cwd', remoteCwd],
+        env,
+        out
+      )
+      expect(code).toBe(1)
+      expect(out.lines.join('')).toContain(
+        'eight76 delegate --machine foxy-boxy'
+      )
+      expectNothingCreated()
+    })
   })
 
   it('previews route, machine, and admission on --dry-run without creating a delegation or starting a worker (PROJ-255)', async () => {
