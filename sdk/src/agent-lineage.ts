@@ -84,29 +84,59 @@ export function harnessRefKey(name: string): HarnessKey | undefined {
   )
 }
 /**
- * The harness a child process runs under, from the variables it inherits.
- * A variable belongs here only when its tool's documentation or source shows
- * that the tool sets it.
+ * The variables by which a tool marks its child processes. A variable belongs
+ * here only when its tool's documentation or source shows that the tool sets it.
  */
+const SESSION_VARIABLES: readonly (readonly [HarnessKey, readonly string[]])[] =
+  [
+    [
+      'claude-code',
+      [
+        'CLAUDE_CODE_SESSION_ID',
+        'CLAUDE_SESSION_ID',
+        'CLAUDECODE',
+        'CLAUDE_CODE_ENTRYPOINT',
+        'CLAUDE_CODE_EXECPATH',
+        'CLAUDE_PID',
+      ],
+    ],
+    ['codex', ['CODEX_THREAD_ID', 'CODEX_SESSION_ID']],
+    ['muse', ['MUSE_SESSION_ID']],
+    ['opencode', ['OPENCODE_SESSION_ID', 'OPENCODE']],
+    ['cursor', ['CURSOR_TRACE_ID']],
+    ['gemini', ['GEMINI_SESSION_ID']],
+  ]
+
+/** The harness a child process runs under, from the variables it inherits. */
 export function harnessFromEnv(
   env: Record<string, string | undefined> = process.env
 ): HarnessKey | undefined {
-  if (
-    env.CLAUDE_CODE_SESSION_ID ||
-    env.CLAUDE_SESSION_ID ||
-    env.CLAUDECODE ||
-    env.CLAUDE_CODE_ENTRYPOINT ||
-    env.CLAUDE_CODE_EXECPATH ||
-    env.CLAUDE_PID
-  ) {
-    return 'claude-code'
-  }
-  if (env.CODEX_THREAD_ID || env.CODEX_SESSION_ID) return 'codex'
-  if (env.MUSE_SESSION_ID) return 'muse'
-  if (env.OPENCODE_SESSION_ID || env.OPENCODE) return 'opencode'
-  if (env.CURSOR_TRACE_ID) return 'cursor'
-  if (env.GEMINI_SESSION_ID) return 'gemini'
-  return undefined
+  return SESSION_VARIABLES.find(([, names]) =>
+    names.some((name) => env[name])
+  )?.[0]
+}
+
+/**
+ * Removes the session variables of other tools when those of several are set.
+ * A tool started inside another one inherits them, so a chat could act as the
+ * session of the tool around it. The nearest tool above the process decides;
+ * without an answer nothing is removed. Call it once, when a program starts.
+ */
+export async function dropOtherSessionVariables(
+  env: Record<string, string | undefined> = process.env,
+  startPid = process.ppid,
+  io = processIO
+): Promise<void> {
+  const present = SESSION_VARIABLES.filter(([, names]) =>
+    names.some((name) => env[name])
+  )
+  if (present.length < 2) return
+
+  const own = await findHarnessProcess(undefined, startPid, io)
+  if (!present.some(([harness]) => harness === own?.harness)) return
+
+  for (const [harness, names] of present)
+    if (harness !== own?.harness) for (const name of names) delete env[name]
 }
 /**
  * The harness ref of the conversation running this process, from its own
