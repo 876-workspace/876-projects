@@ -44,12 +44,16 @@ Creates that take `ref`: `acceptance_criteria`, `issue_comment`, `issue_relation
 | Typecheck of `sdk`, `mcp`, `cli` and `apps/api` | passed |
 | Trial merge with Phase 2 as pushed on 1 January, 00:10 UTC | no conflict, typecheck passed, 88 tests passed |
 | `pnpm check:database` | 1 violation in a file this phase does not touch |
+| All tests of `sdk` | 2,154 passed |
+| Docs tests of `apps/api` | 496 passed, 40 skipped |
+| Root and `agent-runtime` typecheck | passed |
+| GitHub `metadata` and `attribution` | passed. The first jobs did not start, for a billing reason that GitHub names |
 
 No test of `sdk` changed: only a type did.
 
 ## Not run
 
-- GitHub Actions. GitHub did not start the jobs and names the billing of the account as the reason.
+- The steps of the GitHub job `verify` after its schema check, and `test:api:docs-db`. The job stops at `check:database`, which fails on the base too. I ran its `sdk`, `mcp`, docs and typecheck steps here instead.
 - A real agent against a live API.
 - The other database suites of the API.
 
