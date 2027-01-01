@@ -7,7 +7,7 @@ Goal: `dependable-agent-work`. Plan Issue: PROJ-1561
 
 ## Summary
 
-While cloud agents repaired the agent tools, they wrote down 63 faults that were there before. The orchestrator compared each with the code. The serious ones: a teammate can end a session that is not theirs, a worker can start the queued work of another session, a launch ignores denied models when a read fails, open to-dos read as done, keys of some providers stay in reports, and a worker loses its access after two hours. Phases 1 to 9 repair all 63.
+While cloud agents repaired the agent tools, they wrote down 63 faults that were there before. The orchestrator compared each with the code. The serious ones: a teammate can end a session that is not theirs, a worker can start the queued work of another session, a launch ignores denied models when a read fails, open to-dos read as done, keys of some providers stay in reports, and a worker loses its access after two hours. One of them, notices lost for a list with an invalid to-do, was repaired in the release before (`7c5f0f17a`). Phases 1 to 9 repair the others.
 
 Phases 10 to 13 came on 2027-01-01. The owner approves a plan and its phases are delivered, and 876 still shows a draft plan with proposed Decisions. Projects must know this by itself, for an orchestrator with workers, for one agent alone and for a cloud agent. An approval becomes a record, a Decision knows its phases, the Issues drive the state of the plan, and plans that were delivered before are corrected once.
 
@@ -31,7 +31,7 @@ Phases 10 to 13 came on 2027-01-01. The owner approves a plan and its phases are
 | 4 | Launch rules that hold | PROJ-1554, PROJ-1555 | none | briefs/04-launch-rules-that-hold.md |
 | 5 | Access and time limits of workers | PROJ-1557, PROJ-1572, PROJ-1566, PROJ-1573, PROJ-1570, PROJ-1571, PROJ-1576, PROJ-1575, PROJ-1607, PROJ-1608, PROJ-1609 | none | briefs/05-access-and-time-limits-of-workers.md |
 | 6 | Reports and secrets of workers | PROJ-1553, PROJ-1574, PROJ-1577, PROJ-1580, PROJ-1579, PROJ-1578, PROJ-1581, PROJ-1602, PROJ-1584, PROJ-1613 | none | briefs/06-reports-and-secrets-of-workers.md |
-| 7 | Safe setup and working checks | PROJ-1583, PROJ-1582, PROJ-1585, PROJ-1588, PROJ-1587, PROJ-1586, PROJ-1589, PROJ-1592, PROJ-1610, PROJ-1611, PROJ-1612 | none | briefs/07-safe-setup-and-working-checks.md |
+| 7 | Safe setup and working checks | PROJ-1583, PROJ-1582, PROJ-1585, PROJ-1588, PROJ-1587, PROJ-1589, PROJ-1592, PROJ-1610, PROJ-1611, PROJ-1612 | none | briefs/07-safe-setup-and-working-checks.md |
 | 8 | Tool answers and repository checks | PROJ-1591, PROJ-1590, PROJ-1594, PROJ-1596, PROJ-1595, PROJ-1593, PROJ-1603 | none | briefs/08-tool-answers-and-repository-checks.md |
 | 9 | True states in the live view | PROJ-1550, PROJ-1599, PROJ-1600, PROJ-1598, PROJ-1597, PROJ-1601 | none | briefs/09-true-states-in-the-live-view.md |
 | 10 | Approval of a plan | PROJ-1266, PROJ-1615 | none | briefs/10-approval-of-a-plan.md |
