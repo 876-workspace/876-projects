@@ -12,7 +12,7 @@ Both faults of PROJ-1615 were confirmed in the code. `cascadeImplementationStart
 
 ## Changes
 
-- Table `projects_delivery_approvals` and four fields on `Decision`, in the migration `20270101120000_delivery_approvals`. Checks hold one target, what a chat approval may cover and how an approval ends. Partial unique indexes allow one active approval for each Plan and Goal. Two triggers end an approval in the transaction that ends its Plan or Goal.
+- Table `projects_delivery_approvals` and four fields on `Decision`, in the migration `20270101130000_delivery_approvals`. Checks hold one target, what a chat approval may cover and how an approval ends. Partial unique indexes allow one active approval for each Plan and Goal. Two triggers end an approval in the transaction that ends its Plan or Goal.
 - `delivery.plan-approval.ts` and its repository: rights, acceptance, withdrawal, the line for agents. Six routes, and three of them readable by a worker.
 - `cascadeImplementationStart` starts the Run and the Plan, keeps the notices about open questions, and says that no approval exists. The acceptance in the reconcile is deleted.
 - A direct acceptance by a person records `acceptedVia: person` and the revision. The serializer adds `changedSinceAccepted`.
