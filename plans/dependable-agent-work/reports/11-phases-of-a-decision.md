@@ -76,3 +76,11 @@ The three database tests that fail without this change: `live-records` "answers 
 - A Brief that names `D05` of another plan in other words than a path or "of `slug`" counts as this plan's D05. `phases` in the file overrides it.
 - The MCP import names the folder after the heading of the plan. A Brief that writes the full path of a differently named folder is not counted then.
 - The dry run of a new plan lists added phases by number. It writes nothing.
+
+## Repairs from the review
+
+- **Two Decision files with one number.** The first file in path order is imported and the others are reported and left out. A file whose `id` states another number than its name was renumbered, so it goes first. The CLI sends files with one number in the same group, so that the server sees both.
+- **Front matter that does not parse.** A Decision file whose block is not a YAML mapping is a problem with its path. The Decision is still imported, without `status`, `phases` or `supersedes` from that block, so links from an earlier import can change until the file is corrected.
+- **Open question in the phase list.** The work context says `open` for each Decision of a phase, by the rule that holds work back, and the list shows "Open question" instead of "Proposed".
+
+Each new test fails when its repair is removed. The four changed test files pass: `planning-folder` (56), `plans-batches` (8), `delivery.takeover` (5) and `phases` (4). The typechecks of `sdk`, `apps/api` (8 GB heap), `cli` and the web app pass. The database suites were not run again, and no screen was opened in a browser.

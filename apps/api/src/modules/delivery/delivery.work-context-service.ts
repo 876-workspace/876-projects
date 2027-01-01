@@ -21,6 +21,7 @@ import {
   type CompactDecision,
   type CompactPhaseNote,
 } from './delivery.phase-context.js'
+import { isOpenDecision } from './delivery.status-cascade.js'
 import { phaseRootBrief } from './brief-attempts.js'
 import * as repository from './delivery.repository.js'
 import {
@@ -85,6 +86,8 @@ export type WorkContextPhase = {
     displayId: string | null
     title: string
     status: string
+    /** An open question: stored as proposed, and it holds the phase back. */
+    open: boolean
   }[]
   /** Active briefs in the project whose scope overlaps the current brief. */
   overlaps: ScopeOverlapWarning[]
@@ -343,13 +346,16 @@ export async function getWorkContext(
               decision.phaseId === phase.id ||
               decision.references.some((ref) => ref.targetId === phase.id)
           )
-          .map(({ id, number, title, status }) => ({
-            id,
-            number,
+          .map((decision) => ({
+            id: decision.id,
+            number: decision.number,
             displayId:
-              number === null ? null : formatProjectDecisionNumber(number),
-            title,
-            status,
+              decision.number === null
+                ? null
+                : formatProjectDecisionNumber(decision.number),
+            title: decision.title,
+            status: decision.status,
+            open: isOpenDecision(decision),
           })),
         needsSuccessor: phaseNeedsSuccessor(
           executions.filter((row) => row.brief?.phaseId === phase.id)

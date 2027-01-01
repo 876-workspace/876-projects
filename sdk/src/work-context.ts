@@ -135,6 +135,8 @@ export const workContextSchema = z.object({
             displayId: z.string().nullable(),
             title: z.string(),
             status: z.string(),
+            /** An open question: stored as proposed, and it holds the phase back. */
+            open: z.boolean().default(false),
           })
         )
         .default([]),

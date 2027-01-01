@@ -128,6 +128,8 @@ export type ParsedFolder = {
   briefs: ParsedBrief[]
   notes: ParsedBriefNote[]
   decisions: ParsedDecision[]
+  /** Decision files left out of `decisions`: their number is already taken. */
+  duplicateDecisions: { path: string; firstPath: string }[]
   reports: ParsedReport[]
   documents: ParsedDocument[]
   skippedTools: number
@@ -138,6 +140,8 @@ export type ParsedFolder = {
 function parseFrontMatter(content: string): {
   frontMatter: Record<string, unknown>
   body: string
+  /** There is a front matter block, but it is not a YAML mapping. */
+  unreadable?: boolean
 } {
   const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/)
   if (!match) {
@@ -151,9 +155,15 @@ function parseFrontMatter(content: string): {
           ? (parsed as Record<string, unknown>)
           : {},
       body: content.slice(match[0].length),
+      unreadable:
+        parsed != null && (typeof parsed !== 'object' || Array.isArray(parsed)),
     }
   } catch {
-    return { frontMatter: {}, body: content.slice(match[0].length) }
+    return {
+      frontMatter: {},
+      body: content.slice(match[0].length),
+      unreadable: true,
+    }
   }
 }
 
@@ -1035,7 +1045,13 @@ export function parsePlanningFolder(
       const match = fileName.match(DECISION_FILE_RE)
       if (match) {
         const number = parseInt(match[1], 10)
-        const { frontMatter, body } = parseFrontMatter(file.content)
+        const { frontMatter, body, unreadable } = parseFrontMatter(file.content)
+        if (unreadable)
+          problems.push({
+            path: normPath,
+            message:
+              'The front matter could not be read, so its status, phases and supersedes are not applied. Correct the YAML and import again.',
+          })
         const sourceMatch =
           typeof frontMatter.id === 'string'
             ? /^(?:D|#)(\d{2,10})$/i.exec(frontMatter.id.trim())
@@ -1278,7 +1294,13 @@ export function parsePlanningFolder(
     return a.slug.localeCompare(b.slug)
   })
 
-  decisions.sort((a, b) => a.number - b.number)
+  const { kept, duplicates } = separateDuplicateDecisions(decisions)
+  for (const { path, firstPath } of duplicates)
+    problems.push({
+      path,
+      message: `${firstPath} already has this Decision number, so this file is not imported. Give it its own number.`,
+    })
+  kept.sort((a, b) => a.number - b.number)
   reports.sort((a, b) => a.briefKey.localeCompare(b.briefKey))
   documents.sort((a, b) => a.path.localeCompare(b.path))
 
@@ -1293,13 +1315,44 @@ export function parsePlanningFolder(
     issueKey,
     briefs,
     notes,
-    decisions,
+    decisions: kept,
+    duplicateDecisions: duplicates,
     reports,
     documents,
     skippedTools,
     manifest,
     problems,
   }
+}
+
+/**
+ * Two files with one number would share one record. The number is the one in
+ * the file name and the one its `id` states; a file that states another number
+ * than its name was renumbered, so its record exists and it goes first.
+ */
+function separateDuplicateDecisions(decisions: readonly ParsedDecision[]) {
+  const byNumber = new Map<number, string>()
+  const byIdentity = new Map<number, string>()
+  const kept: ParsedDecision[] = []
+  const duplicates: ParsedFolder['duplicateDecisions'] = []
+  const ordered = [...decisions].sort(
+    (a, b) =>
+      Number(b.sourceNumber !== undefined) -
+        Number(a.sourceNumber !== undefined) || a.path.localeCompare(b.path)
+  )
+  for (const decision of ordered) {
+    const identity = decision.sourceNumber ?? decision.number
+    const firstPath =
+      byNumber.get(decision.number) ?? byIdentity.get(identity) ?? null
+    if (firstPath !== null) {
+      duplicates.push({ path: decision.path, firstPath })
+      continue
+    }
+    byNumber.set(decision.number, decision.path)
+    byIdentity.set(identity, decision.path)
+    kept.push(decision)
+  }
+  return { kept, duplicates }
 }
 
 export function planImportGoal(

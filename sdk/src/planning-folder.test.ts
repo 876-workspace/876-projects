@@ -812,6 +812,41 @@ describe('phases and status words of a Decision', () => {
     expect(parsed.problems[0]!.message).toContain('"draft"')
   })
 
+  it.each([['status: open\nphases: [2'], ['phases 2'], ['- open']])(
+    'reports front matter it cannot read: %s',
+    (block) => {
+      const parsed = parsePlanningFolder([decisionFile(`---\n${block}\n---\n`)])
+      expect(parsed.problems).toEqual([
+        {
+          path: 'decisions/D05-approval.md',
+          message: expect.stringContaining('front matter could not be read'),
+        },
+      ])
+    }
+  )
+
+  it('imports only the first of two files with one number', () => {
+    const named = (name: string, head = '') => ({
+      path: `decisions/${name}.md`,
+      content: `${head}# ${name}\n`,
+    })
+    const parsed = parsePlanningFolder([
+      named('D05-b'),
+      named('D05-a'),
+      // Renumbered, so its record exists: it keeps D07 over the new file.
+      named('D08-renamed', '---\nid: D07\n---\n'),
+      named('D07-new'),
+    ])
+    expect(parsed.decisions.map((d) => d.path)).toEqual([
+      'decisions/D05-a.md',
+      'decisions/D08-renamed.md',
+    ])
+    expect(parsed.problems.map((p) => p.path).sort()).toEqual([
+      'decisions/D05-b.md',
+      'decisions/D07-new.md',
+    ])
+  })
+
   it('adds up the accepted files of an import sent in groups', () => {
     const other = { path: 'plan.md', message: 'kept' }
     expect(

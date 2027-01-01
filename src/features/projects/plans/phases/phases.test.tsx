@@ -51,6 +51,31 @@ describe('PlanPhasesView', () => {
     ).getAllByText(/^Phase \d$/)
     expect(items.map((i) => i.textContent)).toEqual(['Phase 1', 'Phase 2'])
   })
+  it('shows an open question of a phase as one, not as proposed', () => {
+    const d = (id: string, open: boolean) => ({
+      id,
+      number: null,
+      displayId: null,
+      title: id,
+      status: 'proposed',
+      open,
+    })
+    render(
+      <PlanPhasesView
+        projectId="pr"
+        context={ctx([
+          phase(1, { decisions: [d('question', true), d('choice', false)] }),
+        ])}
+      />
+    )
+    const rows = within(
+      screen.getByRole('list', { name: 'Phase decisions' })
+    ).getAllByRole('listitem')
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'questionOpen question',
+      'choiceProposed',
+    ])
+  })
   it('lists accepted decisions first', () => {
     const d = (id: string, binding: boolean) => ({
       id,

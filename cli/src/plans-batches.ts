@@ -86,7 +86,15 @@ export function planImportBatches(
     ...parsed.briefs.map((brief) => brief.path),
     ...parsed.notes.map((note) => note.path),
   ])
-  const decisionPaths = new Set(parsed.decisions.map((d) => d.path))
+  // A file with a taken number travels with the first one, or the server would
+  // see it alone and import it.
+  const firstPaths = new Map(
+    parsed.duplicateDecisions.map((d) => [d.path, d.firstPath])
+  )
+  const decisionPaths = new Set([
+    ...parsed.decisions.map((d) => d.path),
+    ...firstPaths.keys(),
+  ])
   const reportPaths = new Set(parsed.reports.map((r) => r.path))
   const documentPaths = parsed.documents.map((d) => d.path)
   const documentSet = new Set(documentPaths.slice(0, PLAN_DOCUMENT_MAX_COUNT))
@@ -104,7 +112,11 @@ export function planImportBatches(
 
   const batches = [
     ...pack(pick(briefPaths), plan, briefNumber),
-    ...pack(pick(decisionPaths), plan),
+    ...pack(
+      pick(decisionPaths),
+      plan,
+      (file) => firstPaths.get(file.path) ?? file.path
+    ),
     ...pack(pick(reportPaths), plan),
     ...pack(pick(documentSet), plan),
   ]

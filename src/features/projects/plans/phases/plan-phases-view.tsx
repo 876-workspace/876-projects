@@ -198,7 +198,9 @@ function phaseItem(phase: Phase, projectId: string): TimelineItem {
                   {decision.title}
                 </Link>
                 <span className="text-fg-muted">
-                  {decisionStatusLabel(decision.status)}
+                  {decision.open
+                    ? 'Open question'
+                    : decisionStatusLabel(decision.status)}
                 </span>
               </li>
             ))}
