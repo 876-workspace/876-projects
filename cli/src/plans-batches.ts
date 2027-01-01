@@ -157,6 +157,7 @@ export function mergePlanImportResults(
     }
   }
   const last = results[results.length - 1]
+  const approval = [...results].reverse().find((r) => r.approval)?.approval
   return {
     planId: results.find((r) => r.planId)?.planId ?? last?.planId ?? null,
     runId: results.find((r) => r.runId)?.runId ?? last?.runId ?? null,
@@ -172,5 +173,6 @@ export function mergePlanImportResults(
     documents: { ...documents, notUploaded: [...skipped.values()] },
     skippedTools: Math.max(0, ...results.map((r) => r.skippedTools)),
     ...(missing.length > 0 ? { missingSections: missing } : {}),
+    ...(approval ? { approval } : {}),
   }
 }

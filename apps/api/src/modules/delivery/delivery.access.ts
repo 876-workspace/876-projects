@@ -68,6 +68,32 @@ export async function projectIdForPhase(
   return phase?.projectId ?? null
 }
 
+export async function projectIdForGoal(
+  req: Request,
+  organizationId: string
+): Promise<string | null> {
+  const tenantId = await tenantIdFor(organizationId)
+  if (!tenantId) return null
+  const goal = await prisma.goal.findFirst({
+    where: { tenantId, id: param(req, 'goalId') },
+    select: { projectId: true },
+  })
+  return goal?.projectId ?? null
+}
+
+export async function projectIdForApproval(
+  req: Request,
+  organizationId: string
+): Promise<string | null> {
+  const tenantId = await tenantIdFor(organizationId)
+  if (!tenantId) return null
+  const approval = await prisma.deliveryApproval.findFirst({
+    where: { tenantId, id: param(req, 'approvalId') },
+    select: { projectId: true },
+  })
+  return approval?.projectId ?? null
+}
+
 export async function projectIdForPlan(
   req: Request,
   organizationId: string
@@ -291,6 +317,8 @@ export const guardRun = lazyGuard(projectIdForRun)
 export const guardBrief = lazyGuard(projectIdForBrief)
 export const guardPhase = lazyGuard(projectIdForPhase)
 export const guardPlan = lazyGuard(projectIdForPlan)
+export const guardGoal = lazyGuard(projectIdForGoal)
+export const guardApproval = lazyGuard(projectIdForApproval)
 export const guardExecution = lazyGuard(projectIdForExecution)
 export const guardReport = lazyGuard(projectIdForReport)
 export const guardStep = lazyGuard(projectIdForStep)

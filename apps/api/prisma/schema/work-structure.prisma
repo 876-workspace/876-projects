@@ -87,6 +87,7 @@ model Goal {
   acceptanceCriteria      GoalAcceptanceCriterion[]
   predecessorDependencies GoalDependency[]          @relation("GoalDependencyPredecessor")
   successorDependencies   GoalDependency[]          @relation("GoalDependencySuccessor")
+  approvals               DeliveryApproval[]
 
   @@unique([projectId, key])
   @@index([tenantId, status])

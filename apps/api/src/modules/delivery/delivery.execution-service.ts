@@ -929,9 +929,7 @@ export async function createExecution(
     })
   }
   if (row.briefId) {
-    await cascadeBriefExecutionBoundSafely(tenantId, run.data.id, row.id, {
-      organizationId,
-    })
+    await cascadeBriefExecutionBoundSafely(tenantId, run.data.id, row.id)
   }
   return { data: serializeExecution(row), error: null }
 }
@@ -2046,8 +2044,7 @@ export async function joinBriefAttempt(
     await cascadeBriefExecutionBoundSafely(
       tenantId,
       run.data.id,
-      finalCaller.id,
-      { organizationId }
+      finalCaller.id
     )
     const updatedBrief =
       (await repository.retrieveBrief(tenantId, storedBrief.id)) ?? storedBrief
@@ -2262,12 +2259,7 @@ export async function joinBriefAttempt(
   }
 
   if (created)
-    await cascadeBriefExecutionBoundSafely(
-      tenantId,
-      run.data.id,
-      createdRow.id,
-      { organizationId }
-    )
+    await cascadeBriefExecutionBoundSafely(tenantId, run.data.id, createdRow.id)
   const updatedBrief =
     (await repository.retrieveBrief(tenantId, storedBrief.id)) ?? storedBrief
   const allAttempts = await repository.listBriefExecutions(

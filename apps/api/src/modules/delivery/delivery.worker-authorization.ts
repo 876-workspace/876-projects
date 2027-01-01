@@ -1062,6 +1062,10 @@ async function authorizeGrantedWorkerRequest(
       'GET /delivery/plans/:planId/decisions/by-number/:number',
       'GET /delivery/phases/:phaseId/decisions',
       'GET /delivery/runs/:runId/decisions',
+      // A worker reads approvals and can never record or withdraw one.
+      'GET /delivery/plans/:planId/approvals',
+      'GET /delivery/goals/:goalId/approvals',
+      'GET /delivery/approvals/:approvalId',
     ].includes(route)
   )
     return allowed('run.read')

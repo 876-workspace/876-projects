@@ -740,6 +740,18 @@ export const PROJECTS_ERRORS = {
     message: 'This project requires a person to approve decisions.',
     httpStatus: 403 as HttpStatusCode,
   },
+  'projects/plan-approval-refused': {
+    message: '{reason}',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/plan-approval-not-found': {
+    message: 'Approval not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/plan-approval-ended': {
+    message: '{reason}',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/decision-number-unknown': {
     message: 'Plan {plan} has no Decision {number}.',
     httpStatus: 404 as HttpStatusCode,

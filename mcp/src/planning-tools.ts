@@ -37,6 +37,12 @@ import {
   planDocumentSummarySchema,
   planDocumentSchema,
 } from '@876/projects/contracts'
+import {
+  deliveryApprovalResultSchema,
+  deliveryApprovalSchema,
+  deliveryApprovalStateSchema,
+  type DeliveryApprovalResult,
+} from '@876/projects'
 import { delimitUntrusted } from './coordination-tools.js'
 import { planIdForSlug } from './plan-lookup.js'
 import {
@@ -151,11 +157,150 @@ export function withSubjectOnlyTitle<T extends object>(
   return { ...input, title: normalizePlanTitle(input.title) }
 }
 
+const approvalTarget = z
+  .strictObject({
+    planId: planId.optional(),
+    goalId: z.string().trim().min(1).describe('Existing Goal ID.').optional(),
+  })
+  .refine((ref) => Boolean(ref.planId) !== Boolean(ref.goalId), {
+    message: 'Pass planId or goalId, not both.',
+  })
+
+function approvalSummary(result: DeliveryApprovalResult): string {
+  const listed = (
+    rows: readonly { id: string; displayId: string | null; title: string }[]
+  ) => rows.map((row) => `${row.displayId ?? row.id} ${row.title}`).join('; ')
+  const { approval, accepted, stayed } = result
+  return [
+    result.unchanged
+      ? 'This approval was already recorded; nothing changed.'
+      : `Approved in chat, recorded by ${approval.recordedByExecutionId}.`,
+    accepted.length
+      ? `Accepted ${accepted.length}: ${listed(accepted)}.`
+      : 'No further Decision was accepted.',
+    stayed.length
+      ? `Stayed proposed: ${stayed
+          .map(
+            (row) => `${row.displayId ?? row.id} ${row.title} (${row.reason})`
+          )
+          .join('; ')}.`
+      : '',
+    'Merges and deploy are not approved; they need the person in the web app.',
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+function registerApprovalTools(
+  server: McpServer,
+  client: ProjectsOperatorClient,
+  config: Config
+) {
+  server.registerTool(
+    'plan.approve',
+    {
+      description:
+        'Record that the person you work for approved this Plan in your chat. Call it in the same turn as their words, after the last import. A question, praise or "continue" is no approval: ask. Accepts the agreed Decisions of the Plan; open questions stay. Never covers merges or deploy. Workers and sub-agents cannot record one.',
+      inputSchema: z.strictObject({
+        plan: planId,
+        statement: z
+          .string()
+          .trim()
+          .min(1)
+          .max(500)
+          .describe('The exact words of the person.'),
+        except: z
+          .array(z.union([z.string().trim().min(1), z.number().int()]))
+          .max(100)
+          .describe(
+            'Decisions the person left out, by id or by the number 876 shows.'
+          )
+          .optional(),
+      }),
+      outputSchema: z.object({ result: deliveryApprovalResultSchema }),
+      annotations: { ...write, idempotentHint: true },
+    },
+    withToolErrorBoundary(async (args) => {
+      if (!hasWriteScope(config))
+        return toolError(
+          'projects/forbidden',
+          'projects:write scope is required.'
+        )
+      // A delegated credential is a worker or a sub-agent, whatever its role.
+      if (config.principal || config.delegationToken)
+        return toolError(
+          'projects/plan-approval-refused',
+          `A delegated worker cannot record an approval. The person approves on the page of the Plan ${args.plan}.`
+        )
+      const result = await client.delivery.approvals.record(
+        config.organizationId,
+        { planId: args.plan },
+        {
+          statement: args.statement,
+          ...(args.except !== undefined ? { except: args.except } : {}),
+        }
+      )
+      if (result.error) return toolError(result.error)
+      return toolSuccess(approvalSummary(result.data), { result: result.data })
+    })
+  )
+  server.registerTool(
+    'delivery_approval.get',
+    {
+      description:
+        'Read one approval: who gave it, when, how, what it covers and the Decisions it accepted.',
+      inputSchema: z.strictObject({
+        approvalId: z.string().trim().min(1).describe('Approval ID.'),
+      }),
+      outputSchema: z.object({ approval: deliveryApprovalSchema }),
+      annotations: read,
+    },
+    withToolErrorBoundary(async (args) => {
+      const result = await client.delivery.approvals.retrieve(
+        config.organizationId,
+        args.approvalId
+      )
+      if (result.error) return toolError(result.error)
+      return toolSuccess(`Approval ${result.data.id}.`, {
+        approval: result.data,
+      })
+    })
+  )
+  server.registerTool(
+    'delivery_approval.list',
+    {
+      description:
+        'The approvals of one Plan or Goal, newest first, what approving it now would accept and how many Decisions are new since the last one.',
+      inputSchema: approvalTarget,
+      outputSchema: z.object({ state: deliveryApprovalStateSchema }),
+      annotations: read,
+    },
+    withToolErrorBoundary(async (args) => {
+      const result = await client.delivery.approvals.state(
+        config.organizationId,
+        args.planId ? { planId: args.planId } : { goalId: args.goalId! }
+      )
+      if (result.error) return toolError(result.error)
+      const { active, pending, open, newSinceApproval } = result.data
+      return toolSuccess(
+        [
+          active
+            ? `Approved ${active.via === 'chat' ? 'in chat' : 'in the web app'}. New since then: ${newSinceApproval}.`
+            : 'No approval is in force.',
+          `${pending.length} agreed Decision(s) not yet accepted, ${open.length} open question(s).`,
+        ].join('\n'),
+        { state: result.data }
+      )
+    })
+  )
+}
+
 export function registerPlanningTools(
   server: McpServer,
   client: ProjectsOperatorClient,
   config: Config
 ) {
+  registerApprovalTools(server, client, config)
   server.registerTool(
     'plan.supersede',
     {

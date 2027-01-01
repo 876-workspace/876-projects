@@ -23,6 +23,8 @@ import {
   guardDelegationToken,
   guardDependency,
   guardExecution,
+  guardGoal,
+  guardApproval,
   guardIssue,
   guardPhase,
   guardPlan,
@@ -635,6 +637,36 @@ export function createDeliveryRouter(): Router {
     '/delivery/plans/:planId/decisions/by-number/:number',
     [requireInternalKey, requireModules('delivery'), guardPlan],
     controller.retrieveDecisionByNumber
+  )
+  router.get(
+    '/delivery/plans/:planId/approvals',
+    [requireInternalKey, requireModules('delivery'), guardPlan],
+    controller.listPlanApprovals
+  )
+  router.post(
+    '/delivery/plans/:planId/approvals',
+    [requireInternalKey, requireModules('delivery'), guardPlan],
+    controller.recordPlanApproval
+  )
+  router.get(
+    '/delivery/goals/:goalId/approvals',
+    [requireInternalKey, requireModules('delivery'), guardGoal],
+    controller.listGoalApprovals
+  )
+  router.post(
+    '/delivery/goals/:goalId/approvals',
+    [requireInternalKey, requireModules('delivery'), guardGoal],
+    controller.recordGoalApproval
+  )
+  router.get(
+    '/delivery/approvals/:approvalId',
+    [requireInternalKey, requireModules('delivery'), guardApproval],
+    controller.retrieveApproval
+  )
+  router.post(
+    '/delivery/approvals/:approvalId/withdraw',
+    [requireInternalKey, requireModules('delivery'), guardApproval],
+    controller.withdrawApproval
   )
   router.get(
     '/delivery/phases/:phaseId/decisions',

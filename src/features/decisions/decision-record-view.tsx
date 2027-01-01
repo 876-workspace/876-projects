@@ -6,6 +6,7 @@ import type {
   DecisionImpact,
   DecisionReferences,
 } from '@876/projects/contracts'
+import type { DeliveryApproval } from '@876/projects'
 import { Markdown } from '@/components/ui/components/markdown'
 import { Badge } from '@/design-system/primitives/badge'
 import { formatDate } from '@/features/projects/format-date'
@@ -24,6 +25,26 @@ export type DecisionRecordViewProps = {
   history: DecisionHistory
   impact: DecisionImpact
   glossaryTerms?: readonly GlossaryTermEntry[]
+  /** The approval that accepted the Decision, when one did and it was read. */
+  approval?: DeliveryApproval | null
+}
+
+/** What an acceptance rests on; null for a Decision that does not say. */
+function acceptanceBasis(
+  decision: Decision,
+  approval: DeliveryApproval | null
+): string | null {
+  if (decision.acceptedVia === 'person') return 'Accepted directly by a person'
+  if (decision.acceptedVia === 'delivered')
+    return 'Accepted because its phase was delivered'
+  if (decision.acceptedVia !== 'approval') return null
+  if (!approval) return 'Accepted by an approval'
+  const who = approval.approvedByName ?? approval.approvedByUserId
+  const how =
+    approval.via === 'chat'
+      ? `in chat, recorded by ${approval.recordedByExecutionId}`
+      : 'in the web app'
+  return `Accepted by the approval of ${who} on ${formatDate(approval.createdAt)}, given ${how}`
 }
 
 const TARGET_LABEL: Record<string, string> = {
@@ -85,7 +106,11 @@ function ReferenceList({
             {reference.targetType === 'code-path' ? (
               <code>{reference.targetId}</code>
             ) : (
-              recordDisplayName(reference.label, 'Reference unavailable', reference.targetId)
+              recordDisplayName(
+                reference.label,
+                'Reference unavailable',
+                reference.targetId
+              )
             )}
             {' · '}
             {reference.relation}
@@ -103,7 +128,9 @@ export function DecisionRecordView({
   history,
   impact,
   glossaryTerms = [],
+  approval = null,
 }: DecisionRecordViewProps) {
+  const basis = acceptanceBasis(decision, approval)
   const displayId = decision.displayId ?? decision.id
   const gitPath =
     decision.knowledgeSource?.path ?? decision.sourceRef ?? '.agents/adr/'
@@ -159,6 +186,12 @@ export function DecisionRecordView({
                     : decision.decidedByUserId
                       ? ' by a person'
                       : ''}
+                </p>
+              ) : null}
+              {basis ? <p className="text-fg-muted text-xs">{basis}</p> : null}
+              {decision.changedSinceAccepted ? (
+                <p className="text-fg text-xs font-medium">
+                  Changed since it was accepted
                 </p>
               ) : null}
               {isGitOwned ? (

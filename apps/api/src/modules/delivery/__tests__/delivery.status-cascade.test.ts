@@ -143,6 +143,7 @@ type MockStore = {
   decisions: Map<string, MockDecision>
   decisionReferences: MockDecisionReference[]
   executionNotices: MockExecutionNotice[]
+  approvedPlanIds: string[]
   goals: Map<string, MockGoal>
   issues: Map<string, MockIssue>
   deliveryEvents: Array<Record<string, unknown>>
@@ -164,6 +165,7 @@ const mocks = vi.hoisted(() => {
     decisions: new Map(),
     decisionReferences: [],
     executionNotices: [],
+    approvedPlanIds: [],
     goals: new Map(),
     issues: new Map(),
     deliveryEvents: [],
@@ -572,6 +574,18 @@ const mocks = vi.hoisted(() => {
         }
       ),
     },
+    deliveryApproval: {
+      findFirst: vi.fn(
+        async ({
+          where,
+        }: {
+          where: { OR: [{ planId: { in: string[] } }, unknown] }
+        }) =>
+          store.approvedPlanIds.some((id) => where.OR[0].planId.in.includes(id))
+            ? { id: 'dlapr_1' }
+            : null
+      ),
+    },
     executionNotice: {
       createMany: vi.fn(
         async ({
@@ -774,6 +788,7 @@ function resetStore() {
   mocks.store.decisions.clear()
   mocks.store.decisionReferences.length = 0
   mocks.store.executionNotices.length = 0
+  mocks.store.approvedPlanIds.length = 0
   mocks.store.goals.clear()
   mocks.store.issues.clear()
   mocks.store.deliveryEvents.length = 0
@@ -1298,7 +1313,7 @@ describe('Rule 2: Brief terminal -> RunStep and PlanPhase', () => {
 })
 
 describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
-  it('advances proposed Run through planning -> ready -> implementing, activates draft Plans, and accepts proposed Decisions via updateDecision', async () => {
+  it('advances proposed Run through planning -> ready -> implementing, activates draft Plans, and accepts no Decision', async () => {
     seedPlan({ id: 'wpg_pinned', status: 'draft' })
     seedPlan({ id: 'wpg_issue', status: 'draft' })
     seedPlan({ id: 'wpg_already_active', status: 'active' })
@@ -1354,14 +1369,12 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
     const res = await cascade.cascadeBriefExecutionBound(
       TENANT_ID,
       'imprun_1',
-      'agex_first',
-      { organizationId: ORG_ID }
+      'agex_first'
     )
 
     expect(res).toEqual({
       runStatusHops: ['planning', 'ready', 'implementing'],
       activatedPlanIds: ['wpg_pinned', 'wpg_issue'],
-      acceptedDecisionIds: ['impdec_run', 'impdec_plan', 'impdec_phase'],
       openDecisionIds: [],
       blockedBriefs: [],
     })
@@ -1398,44 +1411,23 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
       )
     ).toHaveLength(2)
 
-    // Proposed Decisions went through updateDecision with caller attribution; rejected/superseded were untouched.
-    expect(mocks.updateDecision).toHaveBeenCalledTimes(3)
-    expect(mocks.updateDecision).toHaveBeenCalledWith(
-      ORG_ID,
-      'impdec_run',
-      { status: 'accepted' },
-      { verifiedPersonId: null, actorUserId: null }
-    )
-    expect(mocks.updateDecision).toHaveBeenCalledWith(
-      ORG_ID,
-      'impdec_plan',
-      { status: 'accepted' },
-      { verifiedPersonId: null, actorUserId: null }
-    )
-    expect(mocks.updateDecision).toHaveBeenCalledWith(
-      ORG_ID,
-      'impdec_phase',
-      { status: 'accepted' },
-      { verifiedPersonId: null, actorUserId: null }
-    )
+    // Only an approval accepts: every Decision keeps its status.
+    for (const id of ['impdec_run', 'impdec_plan', 'impdec_phase'])
+      expect(mocks.store.decisions.get(id)!.status).toBe('proposed')
+    expect(mocks.updateDecision).not.toHaveBeenCalled()
     expect(mocks.store.decisions.get('impdec_rejected')!.status).toBe(
       'rejected'
     )
     expect(mocks.store.decisions.get('impdec_superseded')!.status).toBe(
       'superseded'
     )
+    expect(
+      mocks.store.deliveryEvents.filter(
+        (event) => event.eventType === 'decision.accepted'
+      )
+    ).toHaveLength(0)
 
-    // Plan/phase-scoped decisions (runId === null) also record system decision.accepted on the Run.
-    const decisionEvents = mocks.store.deliveryEvents.filter(
-      (event) => event.eventType === 'decision.accepted'
-    )
-    expect(decisionEvents.map((event) => event.subjectId).sort()).toEqual([
-      'impdec_phase',
-      'impdec_plan',
-      'impdec_run',
-    ])
-
-    // Second Brief-bound Execution on already-implementing Run does NOT auto-accept later proposed Decisions.
+    // Second Brief-bound Execution on already-implementing Run does nothing more.
     seedDecision({ id: 'impdec_later', runId: 'imprun_1', status: 'proposed' })
     seedExecution({
       id: 'agex_second',
@@ -1445,8 +1437,7 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
     const second = await cascade.cascadeBriefExecutionBound(
       TENANT_ID,
       'imprun_1',
-      'agex_second',
-      { organizationId: ORG_ID }
+      'agex_second'
     )
     expect(second).toBeNull()
     expect(mocks.store.decisions.get('impdec_later')!.status).toBe('proposed')
@@ -1477,8 +1468,7 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
     const res = await cascade.cascadeBriefExecutionBound(
       TENANT_ID,
       'imprun_null_start',
-      'agex_null_start',
-      { organizationId: ORG_ID }
+      'agex_null_start'
     )
 
     expect(res).not.toBeNull()
@@ -1521,8 +1511,7 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
     // Replay is idempotent: already-active Plans emit no duplicate updates or events.
     const replay = await cascade.cascadeImplementationStart(
       TENANT_ID,
-      'imprun_null_start',
-      { organizationId: ORG_ID }
+      'imprun_null_start'
     )
     expect(replay.activatedPlanIds).toEqual([])
     expect(
@@ -1678,20 +1667,18 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
     const res = await cascade.cascadeBriefExecutionBound(
       TENANT_ID,
       'imprun_1',
-      'agex_worker_free',
-      { organizationId: ORG_ID }
+      'agex_worker_free'
     )
 
     expect(res).not.toBeNull()
-    expect(res!.acceptedDecisionIds).toEqual(['impdec_agreed'])
     expect(res!.openDecisionIds.sort()).toEqual([
       'impdec_open_phase',
       'impdec_open_ref',
       'impdec_open_step',
     ])
 
-    // Agreed Decision accepted; open Decisions remain proposed.
-    expect(mocks.store.decisions.get('impdec_agreed')!.status).toBe('accepted')
+    // The agreed Decision waits for an approval; open Decisions remain proposed.
+    expect(mocks.store.decisions.get('impdec_agreed')!.status).toBe('proposed')
     expect(mocks.store.decisions.get('impdec_open_phase')!.status).toBe(
       'proposed'
     )
@@ -1712,8 +1699,9 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
       res!.blockedBriefs.find((b) => b.briefId === 'impbrf_free')
     ).toBeUndefined()
 
-    // Blocker notices created for orchestrator naming each open Decision and its default.
-    expect(mocks.store.executionNotices).toHaveLength(3)
+    // Blocker notices created for orchestrator naming each open Decision and its
+    // default, and one for the Decision that no approval accepted.
+    expect(mocks.store.executionNotices).toHaveLength(4)
     expect(mocks.store.executionNotices).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -1918,9 +1906,7 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
         cb({ ...mocks.prisma, decisionReference: undefined })
     )
     await expect(
-      cascade.cascadeImplementationStart(TENANT_ID, 'imprun_guard', {
-        organizationId: ORG_ID,
-      })
+      cascade.cascadeImplementationStart(TENANT_ID, 'imprun_guard')
     ).rejects.toThrow(TypeError)
 
     mocks.store.runs.get('imprun_guard')!.status = 'proposed'
@@ -1931,9 +1917,7 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
         cb({ ...mocks.prisma, executionNotice: undefined })
     )
     await expect(
-      cascade.cascadeImplementationStart(TENANT_ID, 'imprun_guard', {
-        organizationId: ORG_ID,
-      })
+      cascade.cascadeImplementationStart(TENANT_ID, 'imprun_guard')
     ).rejects.toThrow(TypeError)
   })
 })
@@ -2511,8 +2495,7 @@ describe('plan-wide open Decisions and lifecycle code quality', () => {
     const res = await cascade.cascadeBriefExecutionBound(
       TENANT_ID,
       'imprun_wide',
-      'agex_worker',
-      { organizationId: ORG_ID }
+      'agex_worker'
     )
 
     expect(res).not.toBeNull()
@@ -2653,9 +2636,7 @@ describe('plan-wide open Decisions and lifecycle code quality', () => {
       status: 'proposed',
     })
 
-    await cascade.cascadeImplementationStart(TENANT_ID, 'imprun_term', {
-      organizationId: ORG_ID,
-    })
+    await cascade.cascadeImplementationStart(TENANT_ID, 'imprun_term')
 
     expect(
       mocks.store.executionNotices.map((n) => n.recipientExecutionId)
@@ -2757,25 +2738,23 @@ describe('plan-wide open Decisions and lifecycle code quality', () => {
   })
 })
 
-describe('decision-approval policy in cascadeImplementationStart', () => {
+describe('Decisions that no approval accepted, as implementation starts', () => {
   beforeEach(() => {
     mocks.updateDecision.mockImplementation(actualPlanService.updateDecision)
   })
 
-  it('leaves agreed Decisions proposed and sends one decision.blocked notice to the Run orchestrator under a human decisionApproval policy', async () => {
-    mocks.store.decisionApprovalPolicies.set(PROJECT_ID, 'human')
-    seedPlan({ id: 'wpg_human', status: 'draft' })
-    seedPhase({ id: 'pphase_human', planId: 'wpg_human', status: 'planned' })
+  function seedStart(id: string) {
+    seedPlan({ id: 'wpg_start', status: 'draft' })
     seedRun({
-      id: 'imprun_human',
+      id,
       projectId: PROJECT_ID,
       issueId: 'iss_1',
-      planId: 'wpg_human',
+      planId: 'wpg_start',
       status: 'proposed',
     })
     seedExecution({
       id: 'agex_orch_live',
-      runId: 'imprun_human',
+      runId: id,
       briefId: null,
       parentExecutionId: null,
       role: 'orchestrator',
@@ -2783,259 +2762,70 @@ describe('decision-approval policy in cascadeImplementationStart', () => {
     })
     seedExecution({
       id: 'agex_orch_finished',
-      runId: 'imprun_human',
+      runId: id,
       briefId: null,
       parentExecutionId: null,
       role: 'orchestrator',
       status: 'completed',
     })
-    seedExecution({
-      id: 'agex_worker_1',
-      runId: 'imprun_human',
-      briefId: 'impbrf_1',
-      parentExecutionId: 'agex_orch_live',
-      role: 'implementer',
-      status: 'running',
-    })
+  }
+
+  it('starts the Run and the Plan, keeps the Decisions and says once that no approval exists', async () => {
+    seedStart('imprun_none')
     seedDecision({
-      id: 'impdec_run_agreed',
-      projectId: PROJECT_ID,
-      runId: 'imprun_human',
-      planId: null,
-      number: 1,
-      title: 'Use Postgres advisory locks',
-      status: 'proposed',
-    })
-    seedDecision({
-      id: 'impdec_plan_agreed',
+      id: 'impdec_agreed',
       projectId: PROJECT_ID,
       runId: null,
-      planId: 'wpg_human',
-      phaseId: 'pphase_human',
-      number: 2,
-      title: 'Keep queue payloads typed',
-      status: 'proposed',
-    })
-
-    const res = await cascade.cascadeBriefExecutionBound(
-      TENANT_ID,
-      'imprun_human',
-      'agex_worker_1',
-      { organizationId: ORG_ID }
-    )
-
-    expect(res).toEqual({
-      runStatusHops: ['planning', 'ready', 'implementing'],
-      activatedPlanIds: ['wpg_human'],
-      acceptedDecisionIds: [],
-      openDecisionIds: [],
-      blockedBriefs: [],
-    })
-
-    // Run advanced and Plan activated, while agreed Decisions stayed proposed.
-    expect(mocks.store.runs.get('imprun_human')!.status).toBe('implementing')
-    expect(mocks.store.plans.get('wpg_human')!.status).toBe('active')
-    expect(mocks.store.decisions.get('impdec_run_agreed')!.status).toBe(
-      'proposed'
-    )
-    expect(mocks.store.decisions.get('impdec_plan_agreed')!.status).toBe(
-      'proposed'
-    )
-    expect(
-      mocks.store.deliveryEvents.filter(
-        (event) => event.eventType === 'decision.accepted'
-      )
-    ).toHaveLength(0)
-
-    // updateDecision received explicit verifiedPersonId: null for every agreed Decision.
-    expect(mocks.updateDecision).toHaveBeenCalledTimes(2)
-    expect(mocks.updateDecision).toHaveBeenCalledWith(
-      ORG_ID,
-      'impdec_run_agreed',
-      { status: 'accepted' },
-      { verifiedPersonId: null, actorUserId: null }
-    )
-    expect(mocks.updateDecision).toHaveBeenCalledWith(
-      ORG_ID,
-      'impdec_plan_agreed',
-      { status: 'accepted' },
-      { verifiedPersonId: null, actorUserId: null }
-    )
-
-    // Exactly one decision.blocked notice sent to the live orchestrator only.
-    expect(mocks.store.executionNotices).toHaveLength(1)
-    const notice = mocks.store.executionNotices[0]!
-    expect(notice.recipientExecutionId).toBe('agex_orch_live')
-    expect(notice.subjectExecutionId).toBeNull()
-    expect(notice.kind).toBe('decision.blocked')
-    expect(notice.seenAt).toBeNull()
-    expect(notice.summary.length).toBeLessThanOrEqual(300)
-    expect(notice.summary).toContain('decisionApproval')
-    expect(notice.summary).toContain('human')
-    expect(notice.summary).toContain('#0001 (impdec_run_agreed)')
-    expect(notice.summary).toContain('#0002 (impdec_plan_agreed)')
-    expect(notice.payload).toEqual({
-      runId: 'imprun_human',
-      projectId: PROJECT_ID,
-      briefId: null,
-      briefKey: null,
-      reason: 'decision-approval-policy',
-      policy: 'human',
-      policySetting: 'decisionApproval',
-      policyMessage: 'This project requires a person to approve decisions.',
-      decisionIds: ['impdec_run_agreed', 'impdec_plan_agreed'],
-      decisions: [
-        {
-          decisionId: 'impdec_run_agreed',
-          displayId: '#0001',
-          title: 'Use Postgres advisory locks',
-        },
-        {
-          decisionId: 'impdec_plan_agreed',
-          displayId: '#0002',
-          title: 'Keep queue payloads typed',
-        },
-      ],
-    })
-
-    // Replaying cascadeImplementationStart does not duplicate the notice or accept Decisions.
-    const replay = await cascade.cascadeImplementationStart(
-      TENANT_ID,
-      'imprun_human',
-      { organizationId: ORG_ID }
-    )
-    expect(replay.acceptedDecisionIds).toEqual([])
-    expect(mocks.store.executionNotices).toHaveLength(1)
-    expect(mocks.store.decisions.get('impdec_run_agreed')!.status).toBe(
-      'proposed'
-    )
-    expect(mocks.store.decisions.get('impdec_plan_agreed')!.status).toBe(
-      'proposed'
-    )
-  })
-
-  it('leaves Decisions proposed when an agent starts implementation', async () => {
-    mocks.store.decisionApprovalPolicies.set(PROJECT_ID, 'agent')
-    seedPlan({ id: 'wpg_agent', status: 'draft' })
-    seedRun({
-      id: 'imprun_agent',
-      projectId: PROJECT_ID,
-      issueId: 'iss_1',
-      planId: 'wpg_agent',
-      status: 'proposed',
-    })
-    seedExecution({
-      id: 'agex_orch_agent',
-      runId: 'imprun_agent',
-      briefId: null,
-      parentExecutionId: null,
-      role: 'orchestrator',
-      status: 'running',
-    })
-    seedExecution({
-      id: 'agex_worker_agent',
-      runId: 'imprun_agent',
-      briefId: 'impbrf_1',
-      parentExecutionId: 'agex_orch_agent',
-      role: 'implementer',
-      status: 'running',
-    })
-    seedDecision({
-      id: 'impdec_agent_run',
-      projectId: PROJECT_ID,
-      runId: 'imprun_agent',
+      planId: 'wpg_start',
       number: 1,
       title: 'Use Postgres advisory locks',
-      status: 'proposed',
-    })
-    seedDecision({
-      id: 'impdec_agent_plan',
-      projectId: PROJECT_ID,
-      runId: null,
-      planId: 'wpg_agent',
-      number: 2,
-      title: 'Keep queue payloads typed',
-      status: 'proposed',
-    })
-
-    const res = await cascade.cascadeBriefExecutionBound(
-      TENANT_ID,
-      'imprun_agent',
-      'agex_worker_agent',
-      { organizationId: ORG_ID }
-    )
-
-    expect(res).toEqual({
-      runStatusHops: ['planning', 'ready', 'implementing'],
-      activatedPlanIds: ['wpg_agent'],
-      acceptedDecisionIds: [],
-      openDecisionIds: [],
-      blockedBriefs: [],
-    })
-    expect(mocks.store.decisions.get('impdec_agent_run')!.status).toBe(
-      'proposed'
-    )
-    expect(mocks.store.decisions.get('impdec_agent_plan')!.status).toBe(
-      'proposed'
-    )
-    expect(
-      mocks.store.deliveryEvents
-        .filter((event) => event.eventType === 'decision.accepted')
-        .map((event) => event.subjectId)
-        .sort()
-    ).toEqual([])
-    expect(mocks.store.executionNotices).toHaveLength(1)
-  })
-
-  it('lets a verified person accept agreed Decisions as implementation starts', async () => {
-    seedPlan({ id: 'wpg_default', status: 'draft' })
-    seedRun({
-      id: 'imprun_default',
-      projectId: PROJECT_ID,
-      issueId: 'iss_1',
-      planId: 'wpg_default',
-      status: 'proposed',
-    })
-    seedExecution({
-      id: 'agex_worker_default',
-      runId: 'imprun_default',
-      briefId: 'impbrf_1',
-      role: 'implementer',
-      status: 'running',
-    })
-    seedDecision({
-      id: 'impdec_default_run',
-      projectId: PROJECT_ID,
-      runId: 'imprun_default',
-      number: 1,
-      title: 'Default policy decision',
       status: 'proposed',
     })
 
     const res = await cascade.cascadeImplementationStart(
       TENANT_ID,
-      'imprun_default',
-      { organizationId: ORG_ID, verifiedPersonId: 'usr_reviewer' }
+      'imprun_none'
     )
+    await cascade.cascadeImplementationStart(TENANT_ID, 'imprun_none')
 
-    expect(res?.acceptedDecisionIds).toEqual(['impdec_default_run'])
-    expect(mocks.store.decisions.get('impdec_default_run')!.status).toBe(
-      'accepted'
-    )
-    expect(mocks.store.executionNotices).toHaveLength(0)
+    expect(res.runStatusHops).toEqual(['planning', 'ready', 'implementing'])
+    expect(res.activatedPlanIds).toEqual(['wpg_start'])
+    expect(mocks.store.decisions.get('impdec_agreed')!.status).toBe('proposed')
+    expect(mocks.store.executionNotices).toHaveLength(1)
+    const notice = mocks.store.executionNotices[0]!
+    expect(notice.recipientExecutionId).toBe('agex_orch_live')
+    expect(notice.summary).toContain('This plan has no approval yet.')
+    expect(notice.summary).toContain('plan.approve')
+    expect(notice.summary).toContain('#0001 (impdec_agreed)')
+    expect(notice.summary).not.toContain('human')
+    expect(notice.payload).toMatchObject({
+      reason: 'decision-approval-missing',
+      decisionIds: ['impdec_agreed'],
+    })
   })
 
-  it('keeps human-policy notice separate from open-Decision blocker notices and caps summary at 300 chars', async () => {
-    mocks.store.decisionApprovalPolicies.set(PROJECT_ID, 'human')
-    seedPlan({ id: 'wpg_many', status: 'draft' })
-    seedPhase({ id: 'pphase_many', planId: 'wpg_many', status: 'planned' })
-    seedRun({
-      id: 'imprun_many',
+  it('says that Decisions came after the approval of a Plan that has one', async () => {
+    seedStart('imprun_some')
+    mocks.store.approvedPlanIds.push('wpg_start')
+    seedDecision({
+      id: 'impdec_later',
       projectId: PROJECT_ID,
-      issueId: 'iss_1',
-      planId: 'wpg_many',
+      runId: null,
+      planId: 'wpg_start',
       status: 'proposed',
     })
+
+    await cascade.cascadeImplementationStart(TENANT_ID, 'imprun_some')
+
+    expect(mocks.store.executionNotices[0]!.summary).toContain(
+      'Decisions were added after the approval of this plan.'
+    )
+    expect(mocks.store.decisions.get('impdec_later')!.status).toBe('proposed')
+  })
+
+  it('keeps that notice apart from open-Decision blockers and within 300 characters', async () => {
+    seedStart('imprun_many')
+    seedPhase({ id: 'pphase_many', planId: 'wpg_start', status: 'planned' })
     seedBrief({
       id: 'impbrf_many',
       key: '01-many',
@@ -3043,18 +2833,10 @@ describe('decision-approval policy in cascadeImplementationStart', () => {
       phaseId: 'pphase_many',
       status: 'ready',
     })
-    seedExecution({
-      id: 'agex_orch_many',
-      runId: 'imprun_many',
-      briefId: null,
-      parentExecutionId: null,
-      role: 'orchestrator',
-      status: 'running',
-    })
     seedDecision({
       id: 'impdec_open_one',
       projectId: PROJECT_ID,
-      planId: 'wpg_many',
+      planId: 'wpg_start',
       phaseId: 'pphase_many',
       runId: null,
       number: 1,
@@ -3067,7 +2849,7 @@ describe('decision-approval policy in cascadeImplementationStart', () => {
       seedDecision({
         id: `impdec_agreed_${i}`,
         projectId: PROJECT_ID,
-        planId: 'wpg_many',
+        planId: 'wpg_start',
         runId: null,
         number: i,
         title: `Architecture decision number ${i} with a long descriptive title`,
@@ -3077,28 +2859,17 @@ describe('decision-approval policy in cascadeImplementationStart', () => {
 
     const res = await cascade.cascadeImplementationStart(
       TENANT_ID,
-      'imprun_many',
-      { organizationId: ORG_ID }
+      'imprun_many'
     )
 
-    expect(res.acceptedDecisionIds).toEqual([])
     expect(res.openDecisionIds).toEqual(['impdec_open_one'])
-    expect(res.blockedBriefs.map((brief) => brief.briefId)).toEqual([
-      'impbrf_many',
-    ])
-
-    // One notice for the open Decision on the Brief + one summary notice for the 8 policy-blocked Decisions.
     expect(mocks.store.executionNotices).toHaveLength(2)
-    const policyNotice = mocks.store.executionNotices.find(
-      (notice) => notice.payload.reason === 'decision-approval-policy'
-    )
-    expect(policyNotice).toBeDefined()
-    expect(policyNotice!.kind).toBe('decision.blocked')
-    expect(policyNotice!.recipientExecutionId).toBe('agex_orch_many')
-    expect(policyNotice!.summary.length).toBeLessThanOrEqual(300)
-    expect(policyNotice!.summary).toContain('human')
-    expect(policyNotice!.summary).toContain('more).')
-    expect(policyNotice!.payload.decisionIds).toHaveLength(8)
+    const notice = mocks.store.executionNotices.find(
+      (row) => row.payload.reason === 'decision-approval-missing'
+    )!
+    expect(notice.summary.length).toBeLessThanOrEqual(300)
+    expect(notice.summary).toContain('8 Decisions stayed proposed')
+    expect(notice.payload.decisionIds).toHaveLength(8)
   })
 
   it('rejects systemActor approval in updateDecision under human policy while still allowing a person', async () => {
@@ -3134,41 +2905,6 @@ describe('decision-approval policy in cascadeImplementationStart', () => {
     expect(personResult.error).toBeNull()
     expect(personResult.data?.status).toBe('accepted')
     expect(mocks.store.decisions.get('impdec_direct')!.status).toBe('accepted')
-  })
-
-  it('does not emit an approval-policy notice when updateDecision fails for a non-policy error', async () => {
-    seedRun({ id: 'imprun_err', projectId: PROJECT_ID, status: 'proposed' })
-    seedExecution({
-      id: 'agex_orch_err',
-      runId: 'imprun_err',
-      briefId: null,
-      parentExecutionId: null,
-      role: 'orchestrator',
-      status: 'running',
-    })
-    seedDecision({
-      id: 'impdec_err',
-      projectId: PROJECT_ID,
-      runId: 'imprun_err',
-      status: 'proposed',
-    })
-    mocks.updateDecision.mockResolvedValueOnce({
-      data: null,
-      error: {
-        code: 'projects/run-immutable',
-        message: 'Run is immutable.',
-        httpStatus: 409,
-      },
-    })
-
-    const res = await cascade.cascadeImplementationStart(
-      TENANT_ID,
-      'imprun_err',
-      { organizationId: ORG_ID }
-    )
-
-    expect(res.acceptedDecisionIds).toEqual([])
-    expect(mocks.store.executionNotices).toHaveLength(0)
   })
 })
 

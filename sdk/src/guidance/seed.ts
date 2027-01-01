@@ -613,7 +613,8 @@ const cards = [
       'Several Issues toward one result belong under a Goal; create one when none fits.',
     rules: [
       'Write a Plan for non-trivial work and record binding choices as Decisions.',
-      'Starting implementation accepts agreed Decisions; an open Decision blocks only its own part, so propose a default and keep going elsewhere.',
+      'An approval or a delivered phase accepts agreed Decisions; the start of work alone accepts nothing; an open Decision blocks only its own part, so propose a default and keep going elsewhere.',
+      'Record an approval with plan.approve in the same turn, with the exact words; otherwise ask.',
       'To mark a Decision open, create it with kind: "open-question" (or a title starting with OPEN:) and put the recommended default in the decision text.',
       'Import plan folders with the existing Issue and Goal (--issue, --goal).',
       'For Visual Plan representation, see projects/planning-exhibits.',
@@ -861,7 +862,7 @@ translate meaning, not word order.`,
     slug: 'projects/delivery-lifecycle',
     name: 'Delivery lifecycle',
     summary:
-      'Write the whole plan (every Brief and Decision) and import it before the first worker; import plans with the existing Issue and Goal; merging is acceptance, so run eight76 run finalize with --pr right after merge and close by hand what it cannot; starting implementation accepts agreed Decisions; open Decisions block only their own part (propose a default, keep going); run plan.reconcile before removing a plan folder.',
+      'Write the whole plan (every Brief and Decision) and import it before the first worker; import plans with the existing Issue and Goal; merging is acceptance, so run eight76 run finalize with --pr right after merge and close by hand what it cannot; an approval or a delivered phase accepts agreed Decisions, and the start of work alone accepts nothing; record a chat approval with plan.approve in the same turn; open Decisions block only their own part (propose a default, keep going); run plan.reconcile before removing a plan folder.',
     enforcement: 'mandatory',
     scopeType: 'organization',
     workIntents: [],
@@ -877,7 +878,8 @@ translate meaning, not word order.`,
 - **Import plans with the existing Issue and Goal.** Pass \`--issue\` and \`--goal\` (or set \`Goal:\` in \`plan.md\` / \`goal\` in \`manifest.json\`) when running \`plan.import\` or \`eight76 plans import\`, so the Plan, existing Issue, and Goal link together instead of creating duplicates.
 - **Merging is acceptance.** The orchestrator verifies the work before merge. Right after merging, the orchestrator runs \`eight76 run finalize --run <id> --pr <url>\`, which closes the Run Issue, phase Issues and every Issue the pull request delivers (an Issue it names as remaining, deferred, follow-up, related or out of scope stays open), completes the Goal when its Issues are closed, removes worktrees and ends sessions.
 - **In review means a pull request is open.** Never leave an Issue In review as "waiting for the owner". If finalize cannot close an Issue, the orchestrator closes it and its Goal by hand before ending its session.
-- **Starting implementation accepts agreed Decisions.** When implementation of a Run starts, its Plan becomes active and every Decision agreed in discussion (or recorded as the default under delegated authority) becomes accepted.
+- **An approval or a delivered phase accepts agreed Decisions; the start of work alone accepts nothing.** The start of a Run makes its Plan active and changes no Decision. A person approves a Plan or a Goal on its page in the web app, or, for the Decisions of one Plan, in the chat with their orchestrator. A delivered phase (all its Issues closed, at least one done) accepts its agreed Decisions. In a project whose \`decisionApproval\` is \`human\`, only the button counts.
+- **Record a chat approval in the same turn.** The orchestrator records it with \`plan.approve\` (or \`eight76 plans approve\`) after the last import, with the exact words of the person. A question, praise or "continue" is no approval: then it asks. Workers and sub-agents cannot record one.
 - **An open Decision blocks only its own part.** Mark unresolved Decisions open (\`kind: "open-question"\` or a title starting with \`OPEN:\`) and propose a recommended default in the decision text. Only the Briefs or phases referencing that open Decision wait; keep going on every unblocked part. Launching a worker on a blocked Brief is refused with \`projects/brief-blocked-by-decision\` unless \`--allow-open-decisions\` (or \`allowOpenDecisions: true\`) is passed on purpose.
 - **Run \`plan.reconcile\` before removing a plan folder.** After merging, run \`eight76 run finalize\` and run the \`plan.reconcile\` workflow (\`dryRun\`) or \`eight76 plans reconcile\` until nothing remains, then delete \`plans/<slug>/\` in the same pull request.
 `,

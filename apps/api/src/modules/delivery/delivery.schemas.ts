@@ -15,6 +15,7 @@ import {
   runFinalizeInputSchema,
   agentTypeNameSchema,
 } from '@876/projects/contracts'
+import { recordDeliveryApprovalInputSchema } from '@876/projects'
 import { AGENT_END_REASONS, END_CLASSES } from '@876/projects/agent-end-reason'
 import { planContentPatchSchema } from '@876/projects/contracts'
 import { agentCapabilitySchema } from '@876/projects/agent-authority'
@@ -947,6 +948,27 @@ export const createScopedDecisionBodySchema = createDecisionBodySchema.omit({
 export const planDecisionParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
   planId: z.string().trim().min(1),
+})
+
+export const goalApprovalParamsSchema = z.strictObject({
+  organizationId: z.string().trim().min(1),
+  goalId: z.string().trim().min(1),
+})
+
+/**
+ * A body may name a person; it is read and dropped, because the person of an
+ * approval comes from the session alone.
+ */
+export const recordApprovalBodySchema = recordDeliveryApprovalInputSchema
+  .extend({ approvedByUserId: z.unknown().optional() })
+  .transform((body) => {
+    delete body.approvedByUserId
+    return body
+  })
+
+export const approvalParamsSchema = z.strictObject({
+  organizationId: z.string().trim().min(1),
+  approvalId: z.string().trim().min(1),
 })
 
 export const planDecisionNumberParamsSchema = z.strictObject({

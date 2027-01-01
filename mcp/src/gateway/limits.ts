@@ -7,7 +7,7 @@ export const ANSWER_LIMITS = {
   session: 1_000,
   recordSummary: 6_000,
   listOfTen: 4_000,
-  describeAll: 6_000,
+  describeAll: 6_100,
   error: 600,
 } as const
 

@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { PLAN_DOCUMENT_MAX_BYTES } from '@876/projects'
+import { createProjectsClient, PLAN_DOCUMENT_MAX_BYTES } from '@876/projects'
 import type { Plan, PlanImportContent, PlanImportResult, PlanReconcileChange } from '@876/projects'
 import { mergePlanImportResults, planImportBatches } from './plans-batches.js'
 import {
@@ -12,6 +12,9 @@ import {
 } from '@876/projects/planning-folder'
 import type { DelegationApi } from './daemon/delegations.js'
 import { resolveDelegationApi } from './daemon/delegations.js'
+import { resolveDaemonCredentials } from './daemon/api.js'
+import { resolveCallingExecutionId } from './daemon/commands.js'
+import { cliClientIdentity } from './version.js'
 
 export type FolderFile = { path: string; content: string }
 
@@ -649,6 +652,7 @@ export async function plansImportCommand(
   for (const line of summaryLines) {
     deps.print(line)
   }
+  if (result.approval) deps.print(result.approval)
   for (const filePath of oversizedFiles) {
     if (filePath === 'manifest.json') continue
     deps.print(`Not sent: ${filePath}. Larger than 512 KB.`)
@@ -1564,6 +1568,158 @@ export async function plansReconcileCommand(
     deps.print(`Warning: ${warning}`)
   }
 
+  return 0
+}
+
+const APPROVE_USAGE =
+  'Usage: eight76 plans approve <plan> --said "<words>" [--except <number>…] [--project <id|key>]'
+
+export type PlansApproveDeps = PlansDeps & {
+  env?: Record<string, string | undefined>
+  /** The session that records the approval; tests pin it. */
+  sessionId?: string | null
+  /** Builds the API client for a session; tests pin it. */
+  apiFor?: (sessionId: string) => Promise<DelegationApi | null>
+}
+
+async function apiForSession(
+  homeDir: string,
+  sessionId: string
+): Promise<DelegationApi | null> {
+  const credentials = await resolveDaemonCredentials(homeDir)
+  const api = credentials ? await resolveDelegationApi(homeDir) : null
+  if (!credentials || !api) return null
+  return {
+    ...api,
+    projects: createProjectsClient({
+      baseUrl: credentials.baseUrl,
+      credential: credentials.credential,
+      client: cliClientIdentity(),
+      agentSessionId: sessionId,
+    }),
+  }
+}
+
+/**
+ * Records the words with which the person approved a Plan in their chat with
+ * this session. The server decides whether this session may record it.
+ */
+export async function plansApproveCommand(
+  args: string[],
+  deps: PlansApproveDeps
+): Promise<number> {
+  let plan: string | undefined
+  let said: string | undefined
+  let project: string | undefined
+  const except: Array<string | number> = []
+  let collecting = false
+  let invalid = false
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i]!
+    if (arg === '--said' || arg === '--project') {
+      const value = flagValue(args, arg)
+      if (value === undefined) invalid = true
+      else if (arg === '--said') said = value
+      else project = value
+      collecting = false
+      i += 1
+    } else if (arg === '--except') {
+      collecting = true
+      if (flagValue(args, '--except') === undefined) invalid = true
+    } else if (arg.startsWith('--')) invalid = true
+    else if (collecting)
+      except.push(/^\d+$/.test(arg) ? Number(arg) : arg)
+    else if (plan === undefined) plan = arg
+    else invalid = true
+  }
+  if (invalid || !plan || !said?.trim()) {
+    deps.print(APPROVE_USAGE)
+    return 1
+  }
+
+  const env = deps.env ?? process.env
+  const pageHint = `The person approves on the page of the Plan ${plan}.`
+  // A worker's shell can name its parent session, so the shell is asked first.
+  if (
+    env.PROJECTS_DELEGATION_TOKEN?.trim() ||
+    env.PROJECTS_BRIEF_ID?.trim() ||
+    env.PROJECTS_PARENT_EXECUTION_ID?.trim()
+  ) {
+    deps.print(`A worker cannot record an approval. ${pageHint}`)
+    return 1
+  }
+
+  const homeDir = deps.homeDir ?? env.HOME ?? ''
+  const sessionId =
+    deps.sessionId !== undefined
+      ? deps.sessionId
+      : await resolveCallingExecutionId(homeDir).catch(() => null)
+  if (!sessionId) {
+    deps.print(
+      `No 876 session is known for this shell, so the approval has nobody to stand on. ${pageHint}`
+    )
+    return 1
+  }
+  const api = await (deps.apiFor?.(sessionId) ??
+    apiForSession(homeDir, sessionId))
+  if (!api) {
+    deps.print('not logged in to 876 Projects')
+    return 1
+  }
+
+  let planId = plan
+  if (project) {
+    const resolved = await resolveProjectIdHelper(
+      api.projects.projects,
+      api.organizationId,
+      project
+    )
+    if (resolved.error) {
+      deps.print(
+        `Could not resolve project ${project}: ${resolved.error.message}`
+      )
+      return 1
+    }
+    const listed = await listProjectPlanSummaries(api, resolved.id)
+    if (listed.error !== null) {
+      deps.print(listed.error)
+      return 1
+    }
+    const found = listed.plans.find(
+      (row) => row.id === plan || row.slug === plan
+    )
+    if (!found) {
+      deps.print(`Plan not found in ${project}: ${plan}`)
+      return 1
+    }
+    planId = found.id
+  }
+
+  const result = await api.projects.delivery.approvals.record(
+    api.organizationId,
+    { planId },
+    { statement: said.trim(), ...(except.length ? { except } : {}) }
+  )
+  if (result.error) {
+    deps.print(result.error.message)
+    return 1
+  }
+  const { approval, accepted, stayed, unchanged } = result.data
+  deps.print(
+    unchanged
+      ? 'This approval was already recorded; nothing changed.'
+      : `Approved in chat, recorded by ${approval.recordedByExecutionId}.`
+  )
+  deps.print(`Accepted Decisions: ${accepted.length}`)
+  for (const decision of accepted)
+    deps.print(`- ${decision.displayId ?? decision.id} ${decision.title}`)
+  for (const decision of stayed)
+    deps.print(
+      `Stayed proposed (${decision.reason}): ${decision.displayId ?? decision.id} ${decision.title}`
+    )
+  deps.print(
+    'Merges and deploy are not approved; they need the person in the web app.'
+  )
   return 0
 }
 

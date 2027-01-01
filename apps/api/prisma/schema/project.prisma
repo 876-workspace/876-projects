@@ -56,6 +56,7 @@ model Project {
   sourcedTemplates          ProjectTemplate[]              @relation("TemplateSourceProject")
   templateInstantiations    ProjectTemplateInstantiation[] @relation("TemplateInstantiationProject")
   discussions               Discussion[]
+  deliveryApprovals         DeliveryApproval[]
   docsPages                 DocsPage[]
   docsConfig                DocsProjectConfig?
   docsSections              DocsSection[]

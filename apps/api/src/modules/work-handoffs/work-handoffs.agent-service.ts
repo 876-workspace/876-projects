@@ -164,7 +164,7 @@ async function changeItem(
         executionId = await startItem(tx, agent, item, plan.data, timestamp)
         const startedId = executionId
         after.push(() =>
-          cascadeBriefExecutionBoundSafely(tenantId, run.id, startedId, agent)
+          cascadeBriefExecutionBoundSafely(tenantId, run.id, startedId)
         )
       }
       if (!executionId) throw new RefusedStep(unavailable(item))

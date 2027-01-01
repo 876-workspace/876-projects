@@ -998,9 +998,7 @@ export async function updateRun(
       cascadeGoalStatusForIssueSafely,
       cascadeImplementationStartSafely,
     } = await import('./delivery.status-cascade.js')
-    await cascadeImplementationStartSafely(resolved.data.id, row.id, {
-      organizationId,
-    })
+    await cascadeImplementationStartSafely(resolved.data.id, row.id)
     await cascadeGoalStatusForIssueSafely(resolved.data.id, row.issueId, {
       organizationId,
     })

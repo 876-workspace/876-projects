@@ -134,6 +134,7 @@ import {
   plansExportCommand,
   plansImportCommand,
   plansReconcileCommand,
+  plansApproveCommand,
 } from './plans.js'
 import { commandFleet } from './daemon/fleet-command.js'
 import { commandHeavy, HEAVY_USAGE } from './heavy.js'
@@ -618,6 +619,9 @@ function usage(out: CliOutput): number {
   )
   out.log(
     '       plans reconcile --project <id|key> [--plan <id|key>] [--goal <key|name>] [--apply]   Reconcile Plan, Run, Brief, Decision and Goal records'
+  )
+  out.log(
+    '       plans approve <plan> --said "<words>" [--except <number>…]   Record that the person approved a Plan in this chat'
   )
   out.log(
     '       release status [unit]                  Show unreleased changes, proposed versions and who is behind'
@@ -2547,6 +2551,16 @@ export async function runCli(
     }
     if (command === 'export') {
       return plansExportCommand(
+        rest.filter((a): a is string => a !== undefined),
+        {
+          cwd: process.cwd(),
+          homeDir: env.homeDir,
+          print: (line: string) => out.log(line),
+        }
+      )
+    }
+    if (command === 'approve') {
+      return plansApproveCommand(
         rest.filter((a): a is string => a !== undefined),
         {
           cwd: process.cwd(),

@@ -25,6 +25,7 @@ import {
   type ExecutionConfiguration,
 } from '@876/projects/ai-runtime'
 import { formatProjectDecisionNumber } from '@876/projects/decision-mentions'
+import type { DeliveryApproval } from '@876/projects'
 import { runLifecycleCapabilities } from './delivery.lifecycle.js'
 import type {
   ExecutionReportRow,
@@ -254,6 +255,10 @@ export type DecisionRow = {
     state: string
   } | null
   currentRevision?: number
+  acceptedVia?: string | null
+  approvalId?: string | null
+  acceptedPhaseId?: string | null
+  acceptedRevision?: number | null
   createdAt: DbTime
   updatedAt: DbTime
   plan?: { key: string } | null
@@ -577,6 +582,11 @@ export type SerializedDecision = {
     state: 'current' | 'changed' | 'missing' | 'conflict'
   } | null
   currentRevision: number
+  acceptedVia: 'person' | 'approval' | 'delivered' | null
+  approvalId: string | null
+  acceptedPhaseId: string | null
+  acceptedRevision: number | null
+  changedSinceAccepted: boolean
 }
 
 export type SerializedExecution = Execution
@@ -847,6 +857,75 @@ export function serializeDecision(row: DecisionRow): SerializedDecision {
         }
       : {}),
     currentRevision: row.currentRevision ?? 1,
+    acceptedVia: (row.acceptedVia ?? null) as
+      'person' | 'approval' | 'delivered' | null,
+    approvalId: row.approvalId ?? null,
+    acceptedPhaseId: row.acceptedPhaseId ?? null,
+    acceptedRevision: row.acceptedRevision ?? null,
+    changedSinceAccepted:
+      row.acceptedRevision !== null &&
+      row.acceptedRevision !== undefined &&
+      (row.currentRevision ?? 1) > row.acceptedRevision,
+  }
+}
+
+export function serializeApproval(
+  row: {
+    id: string
+    projectId: string
+    goalId: string | null
+    planId: string | null
+    planRevisionId: string | null
+    coversDecisions: boolean
+    coversMerges: boolean
+    coversDeploy: boolean
+    via: string
+    approvedByUserId: string
+    recordedByExecutionId: string | null
+    statement: string | null
+    createdAt: DbTime
+    endedAt: DbTime | null
+    endedByUserId: string | null
+    endReason: string | null
+  },
+  approvedByName: string | null,
+  decisions: readonly {
+    id: string
+    number: number | null
+    title: string
+    acceptedRevision: number | null
+  }[]
+): DeliveryApproval {
+  return {
+    object: 'projects.delivery-approval',
+    id: row.id,
+    projectId: row.projectId,
+    goalId: row.goalId,
+    planId: row.planId,
+    planRevisionId: row.planRevisionId,
+    covers: {
+      decisions: row.coversDecisions,
+      merges: row.coversMerges,
+      deploy: row.coversDeploy,
+    },
+    via: row.via as DeliveryApproval['via'],
+    approvedByUserId: row.approvedByUserId,
+    approvedByName,
+    recordedByExecutionId: row.recordedByExecutionId,
+    statement: row.statement,
+    decisions: decisions.map((decision) => ({
+      id: decision.id,
+      displayId:
+        decision.number === null
+          ? null
+          : formatProjectDecisionNumber(decision.number),
+      title: decision.title,
+      revision: decision.acceptedRevision,
+    })),
+    createdAt: fromDbUnixSeconds(row.createdAt),
+    endedAt: row.endedAt === null ? null : fromDbUnixSeconds(row.endedAt),
+    endedByUserId: row.endedByUserId,
+    endReason: row.endReason as DeliveryApproval['endReason'],
   }
 }
 

@@ -1091,9 +1091,7 @@ async function launchDelegation(
     return { data: null, error: getError('projects/run-immutable') }
   }
 
-  await cascadeBriefExecutionBoundSafely(tenantId, targetRun.id, executionId, {
-    organizationId,
-  })
+  await cascadeBriefExecutionBoundSafely(tenantId, targetRun.id, executionId)
 
   // A started worker moves its unstarted Issues to In progress (forward only).
   if (!targetIsStanding) {

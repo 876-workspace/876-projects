@@ -154,6 +154,7 @@ export const ENTITY_PREFIXES = {
   reviewFinding: 'rfind_',
   findingRemediation: 'frem_',
   deliveryEvent: 'delevt_',
+  deliveryApproval: 'dlapr_',
   verification: 'verchk_',
   acceptanceCriterion: 'acccrt_',
   organizationModule: 'orgmod_',

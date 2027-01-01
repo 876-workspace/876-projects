@@ -109,6 +109,7 @@ import {
   type BriefPhaseContext,
 } from './delivery.phase-context.js'
 import { resolveBriefIssueId } from './delivery.brief-issue.js'
+import { approvalLineForPlan } from './delivery.plan-approval.js'
 import {
   extractDecisionDefault,
   findUnscopedOpenDecisions,
@@ -668,6 +669,9 @@ export async function getRunContext(
 
   const tracking = issue.externalWorkItems ?? []
 
+  const approval = run.planId
+    ? await approvalLineForPlan(organizationId, run.planId)
+    : null
   const markdown = formatBrief({
     issue: {
       identifier: issue.identifier,
@@ -752,6 +756,7 @@ export async function getRunContext(
       externalWorkItems: tracking,
       ...(known ? { known } : {}),
       markdown: [
+        approval ?? '',
         openDecisionsMarkdown,
         markdown,
         known ? docs.formatKnown(known) : '',
@@ -973,6 +978,8 @@ function buildBriefResumeMarkdown(params: {
   brief: SerializedBrief
   resume: BriefResumeContext
   decisionBlockerCount: number
+  /** What was approved for the Plan, as one line. */
+  approval: string | null
   /** The Brief's Issues; the first is the assigned one. */
   issues: readonly { identifier: string; title: string }[]
 }): string {
@@ -1003,6 +1010,11 @@ function buildBriefResumeMarkdown(params: {
   if (params.decisionBlockerCount > 0) {
     briefHeaderLines.push(
       `Blocked by ${params.decisionBlockerCount} open Decision(s); see details below.`
+    )
+  }
+  if (params.approval) {
+    briefHeaderLines.push(
+      clipResumeText(params.approval, RESUME_SECTION_LIMITS.objective)
     )
   }
   if (brief.objective) {
@@ -2044,7 +2056,11 @@ export async function getBriefContext(
       ...modelGuidanceWarnings,
     ]),
   ]
+  const approval = planId
+    ? await approvalLineForPlan(organizationId, planId)
+    : null
   const resumeMarkdown = buildBriefResumeMarkdown({
+    approval,
     brief: serializedBrief,
     resume,
     decisionBlockerCount: decisionBlockers.length,
@@ -2180,6 +2196,9 @@ export async function getExecutionContext(
     known = await docs.knownForPaths(tenant.id, run.data.projectId, paths)
   }
 
+  const approval = run.data.planId
+    ? await approvalLineForPlan(organizationId, run.data.planId)
+    : null
   const summaryLines = [
     `# Execution ${serializedExecution.id} (${serializedExecution.role})`,
     `Issue: ${issue.identifier} — ${issue.title}`,
@@ -2190,6 +2209,7 @@ export async function getExecutionContext(
     serializedStep
       ? `Step: ${serializedStep.key} — ${serializedStep.title}`
       : '',
+    approval ?? '',
   ].filter(Boolean)
 
   return {

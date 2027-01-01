@@ -49,12 +49,16 @@ export default async function ProjectDecisionPage({
   if (decision.error || !decision.data || decision.data.projectId !== id)
     notFound()
 
-  const [references, history, impact, glossaryTerms] = await Promise.all([
-    projects.delivery.decisions.references.list(orgId, decisionId),
-    projects.delivery.decisions.history(orgId, decisionId),
-    projects.delivery.decisions.impact(orgId, decisionId),
-    loadAllGlossaryTerms(orgId, { project: id }),
-  ])
+  const [references, history, impact, glossaryTerms, approval] =
+    await Promise.all([
+      projects.delivery.decisions.references.list(orgId, decisionId),
+      projects.delivery.decisions.history(orgId, decisionId),
+      projects.delivery.decisions.impact(orgId, decisionId),
+      loadAllGlossaryTerms(orgId, { project: id }),
+      decision.data.approvalId
+        ? projects.delivery.approvals.retrieve(orgId, decision.data.approvalId)
+        : null,
+    ])
   const failed = references.error ?? history.error ?? impact.error
   if (failed || !references.data || !history.data || !impact.data) {
     return (
@@ -100,6 +104,7 @@ export default async function ProjectDecisionPage({
           history={history.data}
           impact={impact.data}
           glossaryTerms={glossaryTerms}
+          approval={approval?.data ?? null}
         />
       </div>
     </Page>

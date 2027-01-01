@@ -28,6 +28,7 @@ import { Badge } from '@/design-system/primitives/badge'
 import { RecordTableRow } from '@/components/patterns/record-table-row'
 import { PlanForm } from './plan-form.js'
 import { PlanActions } from './plan-actions.js'
+import { ApprovalData } from './approval-data.js'
 import { PlanLineageData } from './plan-lineage-data.js'
 import { PlanDocumentsData } from './plan-documents-data.js'
 import {
@@ -401,6 +402,13 @@ export async function PlanData({
           </p>
           <p className="text-fg-muted">Revision {plan.page.revisionCount}</p>
         </div>
+        <Suspense fallback={null}>
+          <ApprovalData
+            orgId={orgId}
+            target={{ planId: plan.id }}
+            canEdit={canEdit}
+          />
+        </Suspense>
         {canEdit ? <PlanActions projectId={projectId} plan={plan} /> : null}
         <PlanLineageData orgId={orgId} plan={plan} canEdit={canEdit} />
         <Suspense fallback={null}>

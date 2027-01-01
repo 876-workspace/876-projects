@@ -154,6 +154,9 @@ export async function createScopedDecision(
     decidedAt,
     decidedByUserId,
     decidedByExecutionId,
+    ...(body.status === 'accepted'
+      ? { acceptedVia: 'person', acceptedRevision: 1 }
+      : {}),
     provenance: body.provenance ?? 'native',
     sourceRef: body.sourceRef ?? null,
     revisionAuthor,

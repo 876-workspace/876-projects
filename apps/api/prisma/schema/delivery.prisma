@@ -450,6 +450,12 @@ model Decision {
   provenance           String  @default("native")
   sourceRef            String? @map("source_ref")
   currentRevision      Int     @default(1) @map("current_revision")
+  /// What an acceptance rests on: `person`, `approval` or `delivered`. Null for
+  /// a Decision that is not accepted, and for older rows.
+  acceptedVia          String? @map("accepted_via")
+  approvalId           String? @map("approval_id")
+  acceptedPhaseId      String? @map("accepted_phase_id")
+  acceptedRevision     Int?    @map("accepted_revision")
   createdAt            BigInt  @map("created_at")
   updatedAt            BigInt  @map("updated_at")
 
@@ -473,6 +479,40 @@ model Decision {
   @@index([tenantId, stepId])
   @@index([tenantId, supersededById])
   @@map("projects_decisions")
+}
+
+/// A person's approval of a Goal or a Plan. At most one is active for each; the
+/// migration holds that with partial unique indexes, and ends an approval in the
+/// transaction that ends its Goal or Plan.
+model DeliveryApproval {
+  id                    String  @id
+  tenantId              String  @map("tenant_id")
+  projectId             String  @map("project_id")
+  goalId                String? @map("goal_id")
+  planId                String? @map("plan_id")
+  planRevisionId        String? @map("plan_revision_id")
+  coversDecisions       Boolean @map("covers_decisions")
+  coversMerges          Boolean @map("covers_merges")
+  coversDeploy          Boolean @map("covers_deploy")
+  via                   String
+  approvedByUserId      String  @map("approved_by_user_id")
+  recordedByExecutionId String? @map("recorded_by_execution_id")
+  statement             String?
+  createdAt             BigInt  @map("created_at")
+  endedAt               BigInt? @map("ended_at")
+  endedByUserId         String? @map("ended_by_user_id")
+  endReason             String? @map("end_reason")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  goal    Goal?   @relation(fields: [tenantId, goalId], references: [tenantId, id], onDelete: Cascade)
+  plan    Plan?   @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, planId, createdAt])
+  @@index([tenantId, goalId, createdAt])
+  @@index([tenantId, projectId])
+  @@map("projects_delivery_approvals")
 }
 
 /// Text history of a Decision. Revision 1 is the original text.

@@ -270,6 +270,12 @@ Records the files a commit touched, so 876 can show which agent changed them.
 
 `eight76 plans import <folder> --project <id|key> [--issue <key>] [--dry-run]`
 `eight76 plans export <planId> <folder> --project <id|key> [--force]`
+`eight76 plans approve <plan> --said "<words>" [--except <number>…] [--project <id|key>]`
+
+`plans approve` records the words with which the person approved a Plan in their
+chat with this session. It accepts the agreed Decisions of the Plan, never
+merges or deploy. A worker cannot record one, and 876 shows the record as given
+in a chat, recorded by that session.
 
 Import a planning folder into 876 as a Plan with phases, Briefs, Decisions, and Execution Reports. Write a Plan and its Briefs, Decisions, and manifest back to a planning folder.
 
