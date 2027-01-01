@@ -18,9 +18,9 @@
 | Phase | Issues | Pull request | State |
 | --- | --- | --- | --- |
 | 1 | PROJ-1551, PROJ-1604, PROJ-1556, PROJ-1559, PROJ-1605, PROJ-1606 | #702 | draft |
-| 2 | PROJ-1552, PROJ-1558, PROJ-1560, PROJ-1564, PROJ-1563 | #705 | draft |
+| 2 | PROJ-1552, PROJ-1558, PROJ-1560, PROJ-1564, PROJ-1563 | #705 | in review |
 | 3 | PROJ-1562, PROJ-1565, PROJ-1569, PROJ-1568, PROJ-1567 | | not started |
-| 4 | PROJ-1554, PROJ-1555 | #704 | draft |
+| 4 | PROJ-1554, PROJ-1555 | #704 | in review |
 | 5 | PROJ-1557, PROJ-1572, PROJ-1566, PROJ-1573, PROJ-1570, PROJ-1571, PROJ-1576, PROJ-1575, PROJ-1607, PROJ-1608, PROJ-1609 | | not started |
 | 6 | PROJ-1553, PROJ-1574, PROJ-1577, PROJ-1580, PROJ-1579, PROJ-1578, PROJ-1581, PROJ-1602, PROJ-1584, PROJ-1613 | #703 | draft |
 | 7 | PROJ-1583, PROJ-1582, PROJ-1585, PROJ-1588, PROJ-1587, PROJ-1589, PROJ-1592, PROJ-1610, PROJ-1611, PROJ-1612 | | not started |
@@ -42,7 +42,8 @@
 ## Release
 
 1. Ask the other orchestrators who releases 876 Projects.
-2. Back up the database. Apply the migrations.
+2. Hold all launches until step 3 is complete on both machines: tools from before cannot read the new answer about settings (Phase 4), and the old API cannot store a canceled session after the migration (Phase 2).
+   Before the migration, read the distinct `status` of `projects_executions` on live. Each must be in the list of the new check, or be `cancelled`. Back up the database. Apply the migrations.
 3. Deploy the API, then the web app. Rebuild the tools on both machines and restart both daemons when no worker runs.
 4. Do what Verification in the plan lists.
 5. Publish the changed shared rules to 876 Projects, and run `eight76 guidance sync` in each repository.
