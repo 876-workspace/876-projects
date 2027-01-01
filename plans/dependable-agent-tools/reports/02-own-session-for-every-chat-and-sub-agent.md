@@ -36,8 +36,8 @@ As the Brief says. The native installer names the process after its version, so 
 | `sdk`, all tests | 2161 pass |
 | `mcp`, all tests, with `gateway/session.test.ts` and `security.test.ts` | 1196 pass, 3 expected failures |
 | `cli`, all tests | 2908 pass, 6 fail, 1 skipped. Three ran into the 5 second limit under load and pass alone. Three depend on the git settings of the machine (finding 9) and also fail without this change |
-| `apps/api`: agent sessions, claims, delivery, http | 2101 pass, before the last edit of the API |
-| `apps/api`: agent sessions, claims, issues, after it | 794 pass |
+| `apps/api`: agent sessions, claims, issues | 794 pass |
+| `apps/api`: delivery, http, handoffs | 1755 pass |
 | Database tests of agent sessions and claims, PostgreSQL 16 | 57 pass, 2 fail. The same 2 fail without this change (finding 8) |
 | Project access matrix, PostgreSQL 16 | 9 pass |
 | Typecheck of sdk, mcp, cli, api | pass |
@@ -45,7 +45,7 @@ As the Brief says. The native installer names the process after its version, so 
 ## Not run
 
 - A real remote-control server with two chats. The process trees in the tests are those of the Brief, for Linux and macOS.
-- The full API suite and the other database suites.
+- The full API suite: stopped after 10 minutes before it gave a result. The other database suites were not started.
 - PostgreSQL 18, which CI uses. No CI job started: GitHub reports a billing problem on the account.
 
 ## Known limitations
