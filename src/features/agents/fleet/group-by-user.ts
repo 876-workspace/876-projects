@@ -19,6 +19,8 @@ export type ProjectGroup = {
 export type UserGroup = {
   userId: string
   label: string
+  /** Known for the viewer only; others show their initials. */
+  avatar: string | null
   isMe: boolean
   /** Active or idle with a confirmed process; stalled and ended sessions are not running. */
   running: number
@@ -43,7 +45,7 @@ function issueKeyPrefix(session: AgentSession): string | null {
 export function groupSessionsByUser(
   sessions: readonly AgentSession[],
   machines: readonly Machine[],
-  viewer: { id: string; name?: string | null },
+  viewer: { id: string; name?: string | null; avatar?: string | null },
   scope: LiveViewScope,
   now: number,
   projectNames: Readonly<Record<string, string>> = {}
@@ -68,7 +70,8 @@ export function groupSessionsByUser(
     return {
       userId,
       isMe,
-      label: isMe ? 'Me' : (named ?? 'Teammate'),
+      label: isMe ? (viewer.name ?? 'Me') : (named ?? 'Teammate'),
+      avatar: isMe ? (viewer.avatar ?? null) : null,
       running: list.reduce(function count(total, session): number {
         return (
           total +

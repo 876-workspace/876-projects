@@ -16,6 +16,7 @@ import {
   MyWorkSection,
 } from '@/features/home/home-dashboard'
 import { LiveAgentsSeed, type AgentsSeed } from '@/features/home/live-agents'
+import { viewerProfile } from '@/lib/auth/viewer-profile'
 import { loadScopeOptions } from '@/features/insights/load'
 import { loadHeadlineMetrics } from '@/features/projects/load-headline-metrics'
 import {
@@ -167,7 +168,7 @@ async function AgentsData({ reads }: { reads: HomeReads }) {
       canViewDelivery={reads.canViewDelivery}
       seed={seed}
       projects={home.data?.projects ?? []}
-      viewerId={reads.userId}
+      viewer={await viewerProfile(reads.userId)}
       fleet={fleet?.data ?? null}
     />
   )

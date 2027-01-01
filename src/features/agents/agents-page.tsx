@@ -185,7 +185,7 @@ export function AgentsPage({
   generatedAt: number
   liveViewInclude?: string[]
   initialFleet?: FleetStatus | null
-  viewer?: { id: string; name?: string | null }
+  viewer?: { id: string; name?: string | null; avatar?: string | null }
   title?: string
   description?: string
   showFilters?: boolean

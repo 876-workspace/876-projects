@@ -29,8 +29,8 @@ export const PART_GROUPS: PartGroup[] = [
         number: 1,
         name: 'Person',
         selector: '[data-testid="user-heading"] > h2',
-        shows: 'Whose agents these are: "Me" or a teammate.',
-        source: 'The user who started each session.',
+        shows: 'The picture and name of the person whose agents these are.',
+        source: 'The profile of the user who started each session.',
         why: 'Separates your agents from the rest of the organization.',
       },
       {

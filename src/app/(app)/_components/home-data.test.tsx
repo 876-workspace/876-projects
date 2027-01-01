@@ -14,7 +14,14 @@ vi.mock('@/lib/clients/projects', () => ({
     agentSessions: { list: mocks.sessions },
     myWork: { retrieve: mocks.myWork },
     metrics: { query: mocks.metrics },
+    delivery: {
+      fleet: { retrieve: async () => ({ data: null, error: null }) },
+    },
   },
+}))
+vi.mock('@/lib/auth/session', () => ({
+  getAuthSession: async () => null,
+  isSignedSession: () => false,
 }))
 
 import {

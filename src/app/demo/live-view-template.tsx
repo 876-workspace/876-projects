@@ -314,7 +314,7 @@ export function LiveViewTemplate({ now }: { now: number }) {
     <FleetFactsProvider fleet={FLEET}>
       <div className="space-y-6">
         <section data-testid="user-group" className="space-y-4">
-          <UserGroupHeading label="Person" running={3} stalled={1}>
+          <UserGroupHeading label="Person name" running={3} stalled={1}>
             <GroupPlace
               project="Project name"
               machine={{

@@ -1,6 +1,11 @@
 import type { ReactNode } from 'react'
 
 import { Server } from '@/components/ui/icons'
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from '@/design-system/primitives/avatar'
 import type { MachineGroup } from './group-by-machine'
 
 /** Where a group of cards runs: "876 Projects · hz-main". */
@@ -41,17 +46,25 @@ export function GroupPlace({
   )
 }
 
+function initials(name: string): string {
+  const words = name.trim().split(/\s+/)
+  const last = words.length > 1 ? words.at(-1)! : ''
+  return `${words[0]?.[0] ?? ''}${last[0] ?? ''}`.toUpperCase()
+}
+
 /**
  * One line over a person's cards: who, where when there is only one place, and
  * how many agents are running.
  */
 export function UserGroupHeading({
   label,
+  avatar = null,
   running,
   stalled,
   children,
 }: {
   label: string
+  avatar?: string | null
   running: number
   stalled: number
   /** The place, when every card shares it. */
@@ -60,9 +73,15 @@ export function UserGroupHeading({
   return (
     <div
       data-testid="user-heading"
-      className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1"
+      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"
     >
-      <h2 className="text-fg text-base leading-6 font-semibold">{label}</h2>
+      <h2 className="text-fg flex min-w-0 items-center gap-2 text-base leading-6 font-semibold">
+        <Avatar size="sm" aria-hidden>
+          {avatar ? <AvatarImage src={avatar} alt="" /> : null}
+          <AvatarFallback>{initials(label)}</AvatarFallback>
+        </Avatar>
+        {label}
+      </h2>
       {children}
       <p
         data-testid="group-counts"

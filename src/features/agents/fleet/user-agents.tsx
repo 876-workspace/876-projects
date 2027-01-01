@@ -27,6 +27,7 @@ export function UserAgents({
     >
       <UserGroupHeading
         label={user.label}
+        avatar={user.avatar}
         running={user.running}
         stalled={user.stalled}
       >

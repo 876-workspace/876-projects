@@ -327,13 +327,13 @@ export function AgentsSection({
   canViewDelivery,
   seed,
   projects,
-  viewerId = '',
+  viewer = { id: '' },
   fleet = null,
 }: {
   canViewDelivery: boolean
   seed: AgentsSeed
   projects: HomeDashboardProjectSummary[]
-  viewerId?: string
+  viewer?: { id: string; name?: string | null; avatar?: string | null }
   /** Names the machines; without it the cards show none. */
   fleet?: FleetStatus | null
 }) {
@@ -341,7 +341,7 @@ export function AgentsSection({
   const liveAgents = groupSessionsByUser(
     agents.data.filter((session) => isLiveSession(session, agents.now)),
     fleet?.machines ?? [],
-    { id: viewerId },
+    viewer,
     'organization',
     agents.now,
     Object.fromEntries(projects.map(({ id, name }) => [id, name]))

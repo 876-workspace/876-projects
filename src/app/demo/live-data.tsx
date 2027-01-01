@@ -7,6 +7,7 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { viewerProfile } from '@/lib/auth/viewer-profile'
 import { projects } from '@/lib/clients/projects'
 import { AGENTS_FLAG } from '@/lib/features'
 
@@ -36,7 +37,7 @@ export async function LiveData({ now }: { now: number }) {
       initialError={Boolean(sessions.error)}
       generatedAt={now}
       initialFleet={fleet.data ?? null}
-      viewer={{ id: userId }}
+      viewer={await viewerProfile(userId)}
       projectNames={Object.fromEntries(
         (list.data?.data ?? []).map(({ id, name }) => [id, name])
       )}

@@ -4,6 +4,7 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { viewerProfile } from '@/lib/auth/viewer-profile'
 import { canAccess } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
 import { Page as PageContainer } from '@/design-system/layout/page'
@@ -70,7 +71,7 @@ export default async function Page({
         generatedAt={generatedAt}
         liveViewInclude={liveViewInclude}
         initialFleet={fleetResult.data ?? null}
-        viewer={{ id: userId }}
+        viewer={await viewerProfile(userId)}
         projectNames={Object.fromEntries(
           (projectsResult.data?.data ?? []).map(({ id, name }) => [id, name])
         )}
