@@ -92,10 +92,9 @@ it('names each session machine and groups sessions by machine on request', () =>
       generatedAt={GENERATED_AT}
     />
   )
-  // The machine sits in the card's details, not on its face.
+  // The machine is named over the cards, not on them.
+  expect(screen.getByTestId('group-machine')).toHaveTextContent('worker-1')
   expect(screen.queryByTestId('machine-chip')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Expand Session a' }))
-  expect(screen.getAllByTestId('machine-chip')).toHaveLength(1)
   expect(screen.queryByTestId('machine-group')).toBeNull()
 
   fireEvent.click(screen.getByRole('button', { name: 'Display' }))
@@ -185,7 +184,7 @@ it('shows the plan trail, sub-agents and the runtime timeline for the selected s
       generatedAt={GENERATED_AT}
     />
   )
-  fireEvent.click(screen.getByRole('button', { name: /^Open/ }))
+  fireEvent.click(within(screen.getByTestId('agent-title')).getByRole('button'))
   const panel = await screen.findByRole('region', {
     name: 'Selected agent session',
   })

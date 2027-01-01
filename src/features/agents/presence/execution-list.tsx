@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight } from '@/components/ui/icons'
+import { ChevronDown, Server } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
 import { useFleetFacts } from '@/features/agents/fleet/fleet-facts'
 import { SessionFleetLine } from '@/features/agents/fleet/session-fleet-line'
@@ -9,10 +9,14 @@ import {
   AgentRow,
   agentAccentStyle,
   CurrentTaskLine,
-  shownType,
   rowName,
 } from './agent-row'
-import { faceStatusText, faceTime, quotaResetLabel } from './row-face'
+import {
+  faceSentence,
+  faceStatusText,
+  faceTime,
+  quotaResetLabel,
+} from './row-face'
 import {
   countsSummary,
   foldedLabel,
@@ -25,7 +29,9 @@ import {
 } from './row-status'
 import { StatusIcon } from './row-status-ui'
 import { RetryLaunches } from './retry-launch'
+import { TakeoverTrail } from './takeover-trail'
 import { useTickingNow } from './use-ticking-now'
+import { UNKNOWN_HARNESS } from './identity'
 import { LiveTodos } from './live-todos'
 import { TaskProgress } from './task-blocks'
 import type { PresenceExecution, PresenceState } from './types'
@@ -86,27 +92,6 @@ export function Collapse({
   )
 }
 
-export function DetailsLink({
-  execution,
-  onSelect,
-}: {
-  execution: PresenceExecution
-  onSelect?: (id: string) => void
-}) {
-  if (!onSelect) return null
-  return (
-    <button
-      type="button"
-      onClick={() => onSelect(execution.id)}
-      className="text-fg-muted hover:text-fg hover:bg-filled focus-visible:outline-info inline-flex size-11 shrink-0 items-center justify-center rounded-xl focus-visible:outline-2"
-      aria-label={`Open ${execution.role ?? 'agent'} session`}
-      title="Open session"
-    >
-      <ChevronRight aria-hidden className="size-4" />
-    </button>
-  )
-}
-
 function Chevron({ open }: { open: boolean }) {
   return (
     <ChevronDown
@@ -158,7 +143,6 @@ function rowDetailLines(
   status: RowStatus,
   tick: number
 ): string[] {
-  const type = shownType(execution)
   return [
     status.kind === 'working' && status.stale
       ? staleLabel(tick - (execution.activity?.at ?? execution.lastActivityAt))
@@ -166,19 +150,11 @@ function rowDetailLines(
     status.reason,
     status.hint,
     execution.summary?.trim() || null,
-    type ? `Role: ${type}` : null,
+    execution.harnessName !== UNKNOWN_HARNESS
+      ? `Tool: ${execution.harnessName}`
+      : null,
     execution.assignment?.task
       ? `Task: ${execution.assignment.task.title}`
-      : null,
-    execution.assignment?.brief
-      ? `Brief: ${execution.assignment.brief.title}`
-      : null,
-    execution.runtime
-      ? `Runtime: ${execution.runtime.provider} (${execution.runtime.authority})${
-          execution.runtime.accessMode
-            ? ` · Access: ${execution.runtime.accessMode}`
-            : ''
-        }`
       : null,
   ].filter((line): line is string => Boolean(line))
 }
@@ -262,11 +238,23 @@ export function WorkerRow({
   const [open, setOpen] = useState(false)
   const tick = useTickingNow(now, execution.live)
   const status = rowStatus(execution, tick)
-  const face = rowFaceLine(execution, status, tick, useRouteResetAt(execution))
+  const routeResetAt = useRouteResetAt(execution)
+  const { machines } = useFleetFacts()
+  const machine = machines.find(
+    (entry) => entry.id === execution.runtime?.machineId
+  )
+  const sentence = status.stuckTool
+    ? null
+    : faceSentence(
+        execution,
+        status.label,
+        status.face,
+        quotaResetLabel(execution, tick, { routeResetAt }),
+        tick
+      )
   const name = rowName(execution)
   const details = rowDetailLines(execution, status, tick)
   const rawEnd = execution.endReason?.detail?.trim() || null
-  const attempts = (execution.earlierAttempts?.length ?? 0) + 1
   const activity =
     execution.activity && !isFinished(execution)
       ? execution.activity.text
@@ -321,12 +309,12 @@ export function WorkerRow({
           data-testid="row-status"
           data-status={status.kind}
           data-face={status.face ?? undefined}
-          className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+          className="flex min-w-0 items-start gap-x-2"
         >
           <StatusIcon status={status} />
           <span
             data-testid="row-face"
-            className="text-xs [overflow-wrap:anywhere]"
+            className="min-w-0 text-xs leading-4 [overflow-wrap:anywhere]"
           >
             <span
               className={cn(
@@ -336,31 +324,36 @@ export function WorkerRow({
                 status.tone === 'muted' && 'text-fg-muted'
               )}
             >
-              {face.status}
+              {status.stuckTool ?? status.label}
             </span>
-            {face.time ? (
+            {sentence ? (
               <time
                 suppressHydrationWarning
                 data-testid="row-elapsed"
                 className="text-fg-muted tabular-nums"
               >
-                {' · '}
-                {face.time}
+                {' '}
+                {sentence.time}
               </time>
             ) : null}
+            {machine ? (
+              <span data-testid="row-machine" className="text-fg-muted">
+                {' on '}
+                <Server
+                  aria-hidden
+                  className="me-1 inline size-3.5 align-[-2px]"
+                />
+                {machine.label}
+              </span>
+            ) : null}
+            {sentence?.reason ? (
+              <span
+                className={status.tone === 'bad' ? 'text-bad' : 'text-fg-muted'}
+              >
+                : {sentence.reason}
+              </span>
+            ) : null}
           </span>
-          {attempts > 1 ? (
-            <button
-              type="button"
-              data-testid="row-attempts"
-              aria-expanded={open}
-              aria-controls={id}
-              onClick={() => setOpen(!open)}
-              className="text-fg-muted hover:text-fg hover:bg-filled focus-visible:outline-info -my-2.5 inline-flex min-h-11 items-center rounded-lg px-2 text-xs tabular-nums focus-visible:outline-2"
-            >
-              {attempts} attempts
-            </button>
-          ) : null}
           {status.label === 'Done' && execution.report && onSelect ? (
             <button
               type="button"
@@ -371,6 +364,7 @@ export function WorkerRow({
             </button>
           ) : null}
         </div>
+        <TakeoverTrail execution={execution} now={tick} />
       </div>
       <Collapse open={open} id={id}>
         <div data-testid="row-details" className="space-y-3 ps-10 pt-3">
@@ -411,7 +405,11 @@ export function WorkerRow({
               label={`${name} tasks`}
             />
           ) : null}
-          <SessionFleetLine execution={execution} now={now} />
+          <SessionFleetLine
+            execution={execution}
+            now={now}
+            showMachine={false}
+          />
           {execution.todos.length > 0 ? (
             <LiveTodos todos={execution.todos} owner={execution} />
           ) : null}
@@ -549,7 +547,7 @@ export function AgentFold({
     >
       {children}
       {finished.length || earlier.length ? (
-        <div data-testid="finished-agents" className="mt-3 first:mt-0">
+        <div data-testid="finished-agents">
           <button
             ref={line}
             type="button"
@@ -765,7 +763,7 @@ function LaunchFailureLine({
 }
 
 /** "4 launches failed: model not available". */
-export function launchFailureLabel(count: number, cause: string | null) {
+function launchFailureLabel(count: number, cause: string | null) {
   const head = `${count} ${count === 1 ? 'launch' : 'launches'} failed`
   return cause && cause !== 'never started' ? `${head}: ${cause}` : head
 }
