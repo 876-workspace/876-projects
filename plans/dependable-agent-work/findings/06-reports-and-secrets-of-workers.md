@@ -7,14 +7,14 @@ Defects and gaps seen while reading code for this phase. None of them is repaire
 ### 1. Secrets that were stored before this change stay where they are
 
 - Where: the tables behind `apps/api/src/modules/delivery/delivery.report-repository.ts:111` (reports), `delivery.execution-service.ts` (notes) and the same texts in exports and indexes.
-- What is wrong: new text is cleaned before it is stored. Reports, notes and summaries of earlier workers keep what they held, and the old list missed keys of Google, AWS, xAI, npm and Slack and passwords in addresses. Everyone who may read a report can read them.
-- Should be: run `hasSecretShape` over the stored texts, rewrite what it finds, and replace each key that was found at its maker.
+- What is wrong: new text is cleaned before it is stored. Text that was stored earlier is not looked at again.
+- Should be: run `hasSecretShape` over the stored texts, and clean what it finds.
 - Only read. Sure that nothing cleans old rows. Not confirmed that a real key is stored: that needs a query on the live database.
 
 ### 2. Other free text of agents is stored as it was sent
 
 - Where: `apps/api/src/modules/agent-sessions/agent-session.service.ts:305` (`sessionNote: input.note`), and the notes of phases, comments and Decisions.
-- What is wrong: the phase asks for reports, handoffs and ends. A worker that puts a key in a session note or a comment still stores it.
+- What is wrong: the phase asks for reports, handoffs and ends. These texts do not go through the list yet.
 - Should be: the same function for each text that an agent writes.
 - Only read. Sure for the session note. Not confirmed for comments and Decisions: each write path would have to be followed.
 
