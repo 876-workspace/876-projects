@@ -11,6 +11,7 @@ import { generateId } from '../../platform/ids.js'
 import { getLogger } from '../../platform/logger.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as automation from '../automation/index.js'
+import { listPlanGoalLinks } from '../plans/index.js'
 import {
   effectivePlanStatus,
   planCompletionHops,
@@ -1499,14 +1500,7 @@ export async function cascadeImplementationStart(
     })
     const orchestratorRecipients = selectOpenOrchestratorIds(runExecutions)
     if (orchestratorRecipients.length > 0) {
-      const goalLinks = await prisma.planAssociation.findMany({
-        where: {
-          tenantId,
-          planId: { in: txResult.planIdList },
-          targetType: 'goal',
-        },
-        select: { targetId: true },
-      })
+      const goalLinks = await listPlanGoalLinks(tenantId, txResult.planIdList)
       // An approval of the Plan, or of a Goal that the Plan serves.
       const approval = await prisma.deliveryApproval.findFirst({
         where: {

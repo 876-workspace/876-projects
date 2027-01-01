@@ -912,6 +912,7 @@ vi.mock('../../plans/index.js', () => ({
   listProjectPlanAssociations: mocks.listProjectPlanAssociations,
   listPlanPhaseSummaries: mocks.listPlanPhaseSummaries,
   listPlanPhaseIdsForPlans: mocks.listPlanPhaseIdsForPlans,
+  listPlanGoalLinks: async () => [],
 }))
 vi.mock('../delivery.plan-service.js', () => ({
   listSteps: mocks.listSteps,

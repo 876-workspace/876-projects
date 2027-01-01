@@ -20,7 +20,6 @@ import { getLogger } from '../../platform/logger.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { providers } from '../../providers/index.js'
 import { ownerOf } from '../agent-sessions/agent-session.owner.js'
-import { listOwnershipFacts } from '../agent-sessions/agent-session.repository.js'
 import { effectivePlanStatus } from '../plans/plan-status.js'
 import { evaluateLauncherProjectCeiling } from '../software/project-access.js'
 import * as tenants from '../tenants/index.js'
@@ -191,6 +190,8 @@ async function chatApprover(
         return no('A worker or sub-agent cannot record an approval.')
     }
 
+    // Loaded here: the entry also holds the router, which leads back to Delivery.
+    const { listOwnershipFacts } = await import('../agent-sessions/index.js')
     const [facts] = await listOwnershipFacts(target.tenantId, [
       caller.sessionId,
     ])

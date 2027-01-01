@@ -719,6 +719,14 @@ export function listProjectPlanAssociations(
   })
 }
 
+/** The Goals that any of the given Plans serves. */
+export function listPlanGoalLinks(tenantId: string, planIds: string[]) {
+  return prisma.planAssociation.findMany({
+    where: { tenantId, planId: { in: planIds }, targetType: 'goal' },
+    select: { targetId: true },
+  })
+}
+
 /** Lists summary metadata for a Plan's phases, ordered by number then position. */
 export function listPlanPhaseSummaries(tenantId: string, planId: string) {
   return prisma.planPhase.findMany({
