@@ -32,15 +32,21 @@ Creates that take `ref`: `acceptance_criteria`, `issue_comment`, `issue_relation
 - The description of `ref` in `projects_write` now says what it does on a create. The copy in `mcp/src/__fixtures__/tool-surface.json` follows.
 - `write.ts` and `corrections.ts` share one function for the input of an item, so a corrected call and a run call cannot differ.
 
+## Repairs after the review
+
+1. A start that names the open Issue by its id, or by its key in another case, is now seen as the same Issue. The text offers `update` and no longer tells the agent to end its session. The API reads a key in any case and an id as it is, and the comparison does the same.
+2. When the to-do list was saved and the end is then refused for an unfinished child, the refusal says that the list was saved and the session is still open. After any other error it says that the list was saved and the end failed.
+3. Found on the way, in the same path: when the session ends elsewhere between the save and the end, the answer said that nothing was saved. It now says that only the to-do list was saved.
+
 ## Checks
 
 | Check | Result |
 | --- | --- |
-| All tests in `mcp/src/gateway` and `agent-session-tools.test.ts` | 304 passed, 3 expected failures that were there before, 0 failed |
+| All tests in `mcp/src/gateway` and `agent-session-tools.test.ts` | 307 passed, 3 expected failures that were there before, 0 failed |
 | The other tests of `mcp` | 902 passed |
 | `apps/api/src/modules/agent-sessions`, without database | 291 passed, 52 skipped |
 | The same folder with PostgreSQL 16 | 50 passed, 2 failed. Both fail on the base too, see the findings |
-| Changed tests on the old code | 16 fail, as they should |
+| Changed tests on the old code | 16 fail, as they should. The 3 cases added after the review fail on the code before the repair |
 | Typecheck of `sdk`, `mcp`, `cli` and `apps/api` | passed |
 | Trial merge with Phase 2 as pushed on 1 January, 00:10 UTC | no conflict, typecheck passed, 88 tests passed |
 | `pnpm check:database` | 1 violation in a file this phase does not touch |

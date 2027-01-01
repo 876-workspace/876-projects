@@ -890,6 +890,16 @@ function unfinishedChildrenRefusal(error: ClientError): ToolResult | null {
   }
 }
 
+/** The refusal of an end whose to-do list was already saved. */
+const afterSavedTasks = (error: ClientError): ClientError => ({
+  ...error,
+  message: `${
+    error.code === 'agent-sessions/unfinished-children'
+      ? 'The to-do list was saved and the session is still open.'
+      : 'The to-do list was saved, but the end failed.'
+  } ${error.message}`,
+})
+
 type StartInput = z.infer<(typeof sessionSchemas)['session.start']>
 
 /** Why `session.start` started nothing; the code is one for all of them. */
@@ -942,7 +952,11 @@ function openSessionText(
   open: Pick<AgentSession, 'id' | 'issueKey' | 'issueId'>
 ): string {
   const issue = open.issueKey ?? open.issueId
-  const sameIssue = sent.issue !== undefined && sent.issue === issue
+  // As the API reads a reference: an id as it is, a key in any case.
+  const sameIssue =
+    sent.issue !== undefined &&
+    (sent.issue === open.issueId ||
+      sent.issue.toUpperCase() === open.issueKey?.toUpperCase())
   return [
     `Nothing started: session ${open.id} is open on ${issue}.`,
     sameIssue
@@ -962,12 +976,16 @@ const endedByAgent = (session: AgentSession, endedHere: boolean) =>
  * when 876 or a supervisor ended the session, because its agent still works.
  */
 function endedSessionAnswer(
-  sent: { action: 'update' | 'end'; outcome?: string; hasTasks: boolean },
+  sent: {
+    action: 'update' | 'end'
+    outcome?: string
+    tasks: 'none' | 'saved' | 'lost'
+  },
   session: AgentSession,
   options: { endedHere: boolean; launched: boolean; parent?: string }
 ): ToolResult {
   const outcome = session.outcome ?? session.executionStatus
-  const lost = sent.hasTasks ? ', the to-do list included' : ''
+  const lost = sent.tasks === 'lost' ? ', the to-do list included' : ''
   if (sent.action === 'update' && !endedByAgent(session, options.endedHere)) {
     const reason = session.endReason?.detail ?? session.endReason?.reason
     return toolError(
@@ -990,7 +1008,7 @@ function endedSessionAnswer(
   }
 
   const message = [
-    `Session ${session.id} had already ended with outcome ${outcome}. Nothing from this ${sent.action} was saved${lost}.`,
+    `Session ${session.id} had already ended with outcome ${outcome}. ${sent.tasks === 'saved' ? 'Only the to-do list' : 'Nothing'} from this ${sent.action} was saved${lost}.`,
     ...(sent.outcome && sent.outcome !== outcome
       ? [`The recorded outcome stays ${outcome}, not ${sent.outcome}.`]
       : []),
@@ -1780,15 +1798,19 @@ export function registerAgentSessionTools(
             r.error.code === 'agent-sessions/ended' && owned
               ? await client.agentSessions.retrieve(org, id)
               : null
-          if (!ended?.data)
-            return unfinishedChildrenRefusal(r.error) ?? toolError(r.error)
+          const tasksSaved = Boolean(savedTasks && !savedTasks.error)
+          if (!ended?.data) {
+            const error = tasksSaved ? afterSavedTasks(r.error) : r.error
+            return unfinishedChildrenRefusal(error) ?? toolError(error)
+          }
 
           noteEndedSession(org, id, boundSession, false)
           return endedSessionAnswer(
             {
               action: name === 'session.end' ? 'end' : 'update',
               outcome: a.outcome,
-              hasTasks: a.tasks !== undefined,
+              tasks:
+                a.tasks === undefined ? 'none' : tasksSaved ? 'saved' : 'lost',
             },
             ended.data,
             {

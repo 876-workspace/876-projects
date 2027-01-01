@@ -1408,6 +1408,49 @@ describe('projects_session after the end of a session', () => {
     expect(s.update).toHaveBeenCalledTimes(1)
   })
 
+  it('says what was saved when the end is refused or comes late after the list', async () => {
+    const s = await setup({ state: 'active' })
+    setCurrentSession('agex_own')
+    s.update.mockResolvedValue(ended() as never)
+    s.end.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'agent-sessions/unfinished-children',
+        message: 'Unfinished child executions require acknowledgement.',
+        details: {
+          children: [
+            { id: 'agex_child', issueId: 'iss_1', outcome: null, report: null },
+          ],
+        },
+      },
+    } as never)
+    const refused = await s.call({ ...finish, tasks })
+    expect(refused.isError).toBe(true)
+    expect(textOf(refused)).toContain(
+      'The to-do list was saved and the session is still open.'
+    )
+    expect(textOf(refused)).toContain('agex_child still open')
+
+    s.end.mockResolvedValueOnce(alreadyEnded as never)
+    const late = await s.call({ ...finish, tasks })
+    expect(late.isError).not.toBe(true)
+    expect(textOf(late)).toContain('Only the to-do list from this end was saved.')
+  })
+
+  it.each(['iss_open', 'proj-1'])(
+    'offers to go on when a start names the open Issue as %s',
+    async (issue) => {
+      const s = await setup({ state: 'active', issueId: 'iss_open' })
+      setCurrentSession('agex_own')
+      const refused = await s.call({ action: 'start', title: 'Again', issue })
+      expect(refused.isError).toBe(true)
+      expect(textOf(refused)).toContain(
+        '{"action":"update","session":"agex_own","issue":"PROJ-1"}'
+      )
+      expect(textOf(refused)).not.toContain('"action":"end"')
+    }
+  )
+
   it('answers a second end with the recorded outcome, with and without its id', async () => {
     const s = await setup()
     setCurrentSession('agex_own')
