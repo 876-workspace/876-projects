@@ -49,6 +49,25 @@ export function formatLaunchCommand(command: readonly string[]): string {
   ].filter(Boolean).join(' ')
 }
 
+/** The sentence inside a provider's error body that a tool passed on as text. */
+function unwrapErrorMessage(message: string): string {
+  if (!message.trimStart().startsWith('{')) return message
+  try {
+    const body = JSON.parse(message) as {
+      detail?: unknown
+      message?: unknown
+      error?: { message?: unknown } | null
+    }
+    const inner = [body.detail, body.error?.message, body.message].find(
+      (value): value is string =>
+        typeof value === 'string' && value.trim() !== ''
+    )
+    return inner ? unwrapErrorMessage(inner) : message
+  } catch {
+    return message
+  }
+}
+
 /** Prefer a recognized terminal error envelope over unrelated trailing metadata. */
 export function finalHarnessFailure(output: string | null): string | null {
   let result: string | null = null
@@ -66,7 +85,7 @@ export function finalHarnessFailure(output: string | null): string | null {
         : event.type === 'turn.failed' || event.type === 'error'
           ? event.error?.message ?? event.message : null
       if (typeof message === 'string' && message.trim())
-        result = redactSecrets(message).replace(/\s+/g, ' ').trim().slice(0, 500)
+        result = redactSecrets(unwrapErrorMessage(message)).replace(/\s+/g, ' ').trim().slice(0, 500)
     } catch {
       // Plain stderr and partial JSON lines still appear in the bounded tail.
     }
