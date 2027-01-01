@@ -3,7 +3,6 @@ import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { ModelName } from '@/ai/catalog/model-name'
 import {
   ClipboardList,
-  Code,
   Eye,
   ReceiptText,
   SearchIcon,
@@ -11,6 +10,7 @@ import {
   Sparkles,
   Terminal,
   Users,
+  WrenchIcon,
 } from '@/components/ui/icons'
 import type { ComponentType, CSSProperties, ReactNode } from 'react'
 import { resolveBrandAccent } from '@876/projects/shared/ai-branding/accent'
@@ -114,7 +114,7 @@ const ROLES: Record<
   orchestrator: { icon: Users, hue: 'text-fg' },
   planner: { icon: ClipboardList, hue: 'text-violet' },
   researcher: { icon: SearchIcon, hue: 'text-teal' },
-  implementer: { icon: Code, hue: 'text-blue' },
+  implementer: { icon: WrenchIcon, hue: 'text-blue' },
   reviewer: { icon: Eye, hue: 'text-pink' },
   verifier: { icon: ShieldCheck, hue: 'text-violet' },
   documenter: { icon: ReceiptText, hue: 'text-slate' },
