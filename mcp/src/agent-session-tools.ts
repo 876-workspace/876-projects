@@ -10,7 +10,7 @@ import {
 import { docsRequirementLine } from './docs-requirement-line.js'
 import {
   harnessFromEnv,
-  findHarnessPid,
+  findHarnessProcess,
   formatNativeRef,
   hasT3Ancestor,
   isWorkerLaunchEnv,
@@ -57,10 +57,7 @@ import {
   writeState,
   withSessionStateLock,
 } from '@876/projects/agent-session-state'
-import {
-  discoverClientIdentity,
-  findHarnessAncestor,
-} from './client-identity.js'
+import { discoverClientIdentity } from './client-identity.js'
 import {
   hasRequestThread,
   isPidEntryNativeId,
@@ -418,9 +415,9 @@ function resolvePidHarnessKey(
 async function readOpenStateSession(
   organizationId: string | undefined,
   env: NodeJS.ProcessEnv,
-  homeDir: string
+  homeDir: string,
+  nativeId = nativeWorkSessionKey(env)
 ): Promise<string | undefined> {
-  const nativeId = nativeWorkSessionKey(env)
   if (!nativeId) return undefined
   const state = await readState(homeDir, nativeId).catch(() => null)
   if (!state?.sessionId || isSessionEnded(state.sessionId)) return undefined
@@ -456,12 +453,8 @@ export async function adoptPidSession(
     }
     return
   }
-  let pid = key ? await findHarnessPid(key, startPid, io) : null
-  if (!pid) {
-    const ancestor = await findHarnessAncestor(startPid, key, io)
-    pid = ancestor?.pid ?? null
-  }
-  currentPidEntry = pid ? await readPidEntry(homeDir, pid, io) : null
+  const own = await findHarnessProcess(key, startPid, io)
+  currentPidEntry = own ? await readPidEntry(homeDir, own.pid, io) : null
   if (
     !getCurrentSession() &&
     !env.PROJECTS_EXECUTION_ID &&
@@ -471,10 +464,16 @@ export async function adoptPidSession(
     setCurrentSession(currentPidEntry.executionId)
   }
   if (!getCurrentSession() && !env.PROJECTS_EXECUTION_ID) {
+    // The entry follows the conversation after `/clear`; the environment
+    // keeps the first one. An entry without a conversation holds its session.
+    const entryNativeId = currentPidEntry?.nativeSessionId
     const openStateSession = await readOpenStateSession(
       organizationId,
       env,
-      homeDir
+      homeDir,
+      entryNativeId && !entryNativeId.startsWith('agex_')
+        ? entryNativeId
+        : undefined
     )
     if (openStateSession) setCurrentSession(openStateSession)
   }

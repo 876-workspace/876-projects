@@ -1,17 +1,20 @@
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   pidRegistryDir,
+  readPidEntry,
   registerPid,
+  resolveAncestorEntry,
   type PidEntry,
   type ProcessIO,
 } from '@876/projects/agent-lineage'
 import { writeState } from '@876/projects/agent-session-state'
 import {
+  adoptPidSession,
   getCurrentSession,
   isOwnedChildSession,
   registerOwnedChildSession,
@@ -333,6 +336,139 @@ describe('live conversation id', () => {
       expect(start.mock.calls[0]![1]).not.toHaveProperty('parent')
       expect(getCurrentSession()).toBe('agex_second')
       expect(end).not.toHaveBeenCalled()
+    } finally {
+      await client.close()
+      await server.close()
+    }
+  })
+})
+
+/**
+ * Seen with `claude remote-control --spawn same-dir`: one server (300) runs
+ * chat A (400) and chat B (410) of the native installer, and these tools run
+ * under chat B. An earlier version registered the server as chat A.
+ */
+describe('tools of one of two chats under a shared server', () => {
+  const SERVER = 300
+  const CHAT_A = 400
+  const CHAT_B = 410
+  const VERSION = '/home/u/.local/share/claude/versions/2.1.358'
+  const tree: Record<number, [number, string, string[]]> = {
+    [SERVER]: [1, 'claude', ['claude', 'remote-control', '--name', 'box']],
+    [CHAT_A]: [SERVER, '2.1.358', [VERSION, '--print', '--sdk-url', 'a']],
+    [CHAT_B]: [SERVER, '2.1.358', [VERSION, '--print', '--sdk-url', 'b']],
+    [process.pid]: [CHAT_B, 'node', ['node', 'dist/index.js']],
+  }
+  const readTree: ProcessIO['readFile'] = async (path) => {
+    const [, pid, file] = /^\/proc\/(\d+)\/(stat|cmdline)$/.exec(path) ?? []
+    const found = tree[Number(pid)]
+    if (!found) throw new Error('ENOENT')
+    const [parent, name, args] = found
+    return file === 'cmdline'
+      ? args.join('\0')
+      : `${pid} (${name}) S ${parent} ${Array(17).fill('0').join(' ')} ${START}`
+  }
+  const treeIO: ProcessIO = {
+    platform: 'linux',
+    exec: async () => '',
+    readFile: readTree,
+  }
+  const entryFile = (pid: number) => join(pidRegistryDir(home), `${pid}.json`)
+  const stateOf = (chat: string) =>
+    writeState(home, chat, {
+      organizationId: config.organizationId,
+      harness: 'claude-code',
+      sessionId: `agex_${chat}`,
+    })
+  const initialize = () =>
+    adoptPidSession(
+      'claude-code',
+      process.env,
+      home,
+      treeIO,
+      process.pid,
+      config.organizationId
+    )
+
+  beforeEach(async () => {
+    vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'b')
+    vi.mocked(defaultProcessIO.readFile).mockImplementation(readTree)
+    resetNativeSession({ homeDir: home, io: treeIO, startPid: process.pid })
+    await stateOf('a')
+    await writeEntry('a', { pid: SERVER, executionId: 'agex_a' })
+  })
+
+  it('act as the session of their own chat and remove the entry of the server', async () => {
+    await stateOf('b')
+    await initialize()
+    expect(getCurrentSession()).toBe('agex_b')
+    // Nothing of chat B reads the server's entry any more; a walk up does.
+    await resolveAncestorEntry(home, { startPid: CHAT_B }, treeIO)
+    expect(existsSync(entryFile(SERVER))).toBe(false)
+  })
+
+  it('follow their own entry after /clear', async () => {
+    await stateOf('b')
+    await stateOf('b2')
+    await writeEntry('b2', { pid: CHAT_B })
+    await initialize()
+    expect(getCurrentSession()).toBe('agex_b2')
+  })
+
+  it('have no session before the chat starts one, and never end another', async () => {
+    await initialize()
+    expect(getCurrentSession()).toBeUndefined()
+
+    const { client: operator } = createClient()
+    const session = {
+      id: 'agex_b',
+      runId: 'run_b',
+      issueKey: 'PRJ-2',
+      issueId: 'iss_2',
+      state: 'active',
+      parentId: null,
+      nativeRef: 'claude-code:b',
+    }
+    const start = vi.spyOn(operator.agentSessions, 'start').mockResolvedValue({
+      data: { session, url: 'https://example.test/agents' },
+      error: null,
+    } as never)
+    vi.spyOn(operator.agentSessions, 'update').mockResolvedValue({
+      data: session,
+      error: null,
+    } as never)
+    const end = vi.spyOn(operator.agentSessions, 'end')
+    const { server, registry } = buildProjectsMcpServerWithRegistry(
+      config,
+      operator
+    )
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
+    await server.connect(serverSide)
+    const client = new Client({ name: 'claude-code', version: '1' })
+    await client.connect(clientSide)
+    try {
+      const ended = await callOperation(registry, 'session.end', {
+        outcome: 'completed',
+        summary: 'Done',
+      })
+      expect(ended.isError).toBe(true)
+      expect(end).not.toHaveBeenCalled()
+
+      const started = await callOperation(registry, 'session.start', {
+        title: 'Work of chat B',
+        issue: 'PRJ-2',
+      })
+      expect(started.isError).toBeFalsy()
+      expect(start.mock.calls[0]![1]).toMatchObject({
+        nativeRef: 'claude-code:b',
+        issueKey: 'PRJ-2',
+        pid: CHAT_B,
+      })
+      expect(getCurrentSession()).toBe('agex_b')
+      expect((await readPidEntry(home, CHAT_B, treeIO))?.executionId).toBe(
+        'agex_b'
+      )
+      expect(await readPidEntry(home, SERVER, treeIO)).toBeNull()
     } finally {
       await client.close()
       await server.close()

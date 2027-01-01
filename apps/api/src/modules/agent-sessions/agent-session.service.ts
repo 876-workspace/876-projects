@@ -1688,7 +1688,10 @@ async function moveSessionTasks(
   })
 }
 
-/** Moves open in-process sub-agents (no Brief) along with their parent when it moves off the standing bucket. */
+/**
+ * Moves open in-process sub-agents along with their parent when it moves off
+ * the standing bucket. A child with a Brief or an Issue of its own stays.
+ */
 async function moveInProcessSubagents(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -1704,6 +1707,7 @@ async function moveInProcessSubagents(
       parentExecutionId: parentId,
       runId: previous.runId,
       briefId: null,
+      assignedIssueId: null,
       finishedAt: null,
       sessionOutcome: null,
     },
@@ -1714,11 +1718,7 @@ async function moveInProcessSubagents(
   if (typeof tx.execution?.updateMany === 'function') {
     await tx.execution.updateMany({
       where: { tenantId, id: { in: childIds } },
-      data: {
-        runId: moved.runId,
-        assignedIssueId: null,
-        updatedAt: timestamp,
-      },
+      data: { runId: moved.runId, updatedAt: timestamp },
     })
   }
   if (typeof tx.runTask?.updateMany === 'function') {
@@ -1809,10 +1809,13 @@ export async function start(
   const hasExplicitParentSessionId = Boolean(
     input.parent && 'sessionId' in input.parent
   )
+  // A child of a named session takes its Project from that session, so only
+  // an Issue of its own needs a lookup.
   if (
-    !hasExplicitParentSessionId &&
-    (Boolean(input.projectId || input.projectKey || input.issueKey) ||
-      (!input.parent && !input.briefId && !input.nativeRef))
+    hasExplicitParentSessionId
+      ? Boolean(input.issueKey)
+      : Boolean(input.projectId || input.projectKey || input.issueKey) ||
+        (!input.parent && !input.briefId && !input.nativeRef)
   ) {
     try {
       context = await startContext(tenant.data.id, input)
@@ -1821,6 +1824,27 @@ export async function start(
         return { data: null, error: getError(error.code, error.options) }
       throw error
     }
+  }
+  // The route checks the Project the request names, which can be another one
+  // than the parent's. Asked before the transaction: it may reach Core.
+  let writableParentProject: string | null = null
+  if (input.parent && canWriteExistingProject) {
+    const parentProject =
+      'sessionId' in input.parent
+        ? await repository.projectOfSession(
+            tenant.data.id,
+            input.parent.sessionId
+          )
+        : await repository.projectOfOpenNativeRef(
+            tenant.data.id,
+            input.parent.nativeRef
+          )
+    if (
+      parentProject &&
+      parentProject !== context?.project.id &&
+      (await canWriteExistingProject(parentProject))
+    )
+      writableParentProject = parentProject
   }
   const startInTransaction = async (
     tx: Prisma.TransactionClient,
@@ -2076,6 +2100,14 @@ export async function start(
       }
     }
 
+    // Without access to its Project a parent reads as one that does not exist.
+    if (
+      parent &&
+      canWriteExistingProject &&
+      parent.run.projectId !== context?.project.id &&
+      parent.run.projectId !== writableParentProject
+    )
+      fail('agent-sessions/not-found', { param: 'parent' })
     if (
       parent &&
       parent.delegationDepth + 1 > (parent.run.delegationMaxDepth ?? 2)
@@ -2085,6 +2117,14 @@ export async function start(
     let runId = parent?.runId
     let projectId = parent?.run.projectId
     let issueId = parent?.run.issueId
+    // A child stays in the Run of its parent and carries the Issue it names.
+    // Without one it shares its parent's, also when that is the parent's own.
+    const namedIssueId = input.unplanned ? undefined : context?.issue?.id
+    const assignedIssueId = parent
+      ? (namedIssueId ?? (parent.briefId ? null : parent.assignedIssueId))
+      : null
+    if (parent && namedIssueId)
+      await adoptGoalForExistingIssue(tx, tenantId, context!)
 
     if (!runId) {
       if (!context) return fail('agent-sessions/project-required')
@@ -2100,6 +2140,7 @@ export async function start(
       projectId = root.projectId
       issueId = root.issueId
     }
+    issueId = assignedIssueId ?? issueId
     if (parent) {
       if (createdByUserId && parent.run.createdByUserId === null)
         await setOpenRunCreatorIfMissing(
@@ -2162,6 +2203,7 @@ export async function start(
       data: {
         sessionTitle: input.title,
         sessionStage: input.stage ?? 'implementing',
+        ...(assignedIssueId ? { assignedIssueId } : {}),
         lastServerActivityAt: timestamp,
         ...(input.nativeRef ? { nativeRef: input.nativeRef } : {}),
         ...identityPatch(input.identity),
@@ -2274,7 +2316,11 @@ export async function start(
         await claimIssue(tx, {
           organizationId,
           tenantId,
-          projectId: started.session.projectId,
+          // The Issue of a child can be in another Project than its Run.
+          projectId:
+            context?.issue?.id === started.session.issueId
+              ? context.project.id
+              : started.session.projectId,
           issueId: started.session.issueId,
           runId: started.session.runId,
           executionId: started.session.id,
@@ -2542,8 +2588,7 @@ export async function update(
       }
       const alreadyOnTargetIssue = Boolean(
         targetContext.issue &&
-        targetContext.issue.id === row.run.issueId &&
-        !row.assignedIssueId
+        targetContext.issue.id === (row.assignedIssueId ?? row.run.issueId)
       )
       if (alreadyOnTargetIssue) {
         await adoptGoalForExistingIssue(tx, tenantId, targetContext)

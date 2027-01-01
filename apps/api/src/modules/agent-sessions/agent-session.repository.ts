@@ -52,6 +52,15 @@ export async function projectOfSession(tenantId: string, id: string) {
   return session?.run.projectId ?? null
 }
 
+/** The Project of the open session with this harness reference. */
+export async function projectOfOpenNativeRef(
+  tenantId: string,
+  nativeRef: string
+) {
+  const session = await findOpenByNativeRef(prisma, tenantId, nativeRef)
+  return session?.run.projectId ?? null
+}
+
 /** Caller holds the Run and execution locks, shared with launcher writes. */
 export async function replaceTaskWorkers(
   tx: Prisma.TransactionClient,
@@ -187,6 +196,8 @@ export const retrieveUpdated = (
 const parentSelect = {
   id: true,
   runId: true,
+  briefId: true,
+  assignedIssueId: true,
   delegationDepth: true,
   finishedAt: true,
   sessionOutcome: true,

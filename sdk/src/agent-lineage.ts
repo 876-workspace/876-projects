@@ -229,6 +229,8 @@ for (const [name, id] of harnessNameClaims())
     processNames.set(key, (processNames.get(key) ?? new Set()).add(name))
   }
 for (const key of HOOK_ONLY_HARNESSES) processNames.set(key, new Set([key]))
+// The wrapper of a second Claude Code account.
+processNames.get('claude-code')?.add('claude2')
 
 const nodePackages: Partial<Record<HarnessKey, RegExp>> = {
   'claude-code': /\/@anthropic-ai\/claude-code\/.*cli\.js$/,
@@ -238,18 +240,28 @@ const nodePackages: Partial<Record<HarnessKey, RegExp>> = {
   opencode: /\/opencode[^/]*\/.*\.(?:m?js|cjs)$/,
   agy: /\/(?:agy|antigravity)[^/]*\/.*\.(?:m?js|cjs)$/,
 }
+/** The native installer of Claude Code names its binary after the version. */
+const NATIVE_CLAUDE = /(?:^|\/)claude\/versions\/\d[^/]*$/
+
 /** The tool a process or script name belongs to, as `claude`, `codex-1.2.exe` or `grok-bin`. */
 function processHarness(name: string): HarnessKey | undefined {
-  const bare = normalizeHarnessName(basename(name))
+  if (NATIVE_CLAUDE.test(name)) return 'claude-code'
+  const own = basename(name)
+  // The desktop app, which is not Claude Code.
+  if (own === 'Claude') return undefined
+  const bare = normalizeHarnessName(own)
     .replace(/\.(?:exe|m?js|cjs)$/, '')
     .replace(/(?:-bin)?(?:-\d[\w.-]*)?$/, '')
   for (const [key, names] of processNames) if (names.has(bare)) return key
   return undefined
 }
 
+const INTERPRETER = /^(?:node|nodejs|bun|deno|python3?)(?:$|-)/
+
 /**
  * The tool a process runs: its command name, its first argument, or the
- * package a Node process runs.
+ * package or script an interpreter runs. A version as the whole name says
+ * nothing; the path in the first argument tells whose version it is.
  */
 export function matchHarnessProcess(
   comm: string,
@@ -257,6 +269,8 @@ export function matchHarnessProcess(
 ): HarnessKey | null {
   const direct = processHarness(comm) ?? processHarness(args[0] ?? '')
   if (direct) return direct
+  if (![comm, args[0] ?? ''].some((name) => INTERPRETER.test(basename(name))))
+    return null
   const script = args.slice(1).find((part) => part && !part.startsWith('-'))
   if (!script) return null
   for (const [key, pattern] of Object.entries(nodePackages))
@@ -265,70 +279,83 @@ export function matchHarnessProcess(
 }
 
 const HOST_SUBCOMMANDS = new Set(['rc', 'remote-control'])
-async function isHostProcess(
+const CHAT_FLAGS = new Set(['-p', '--print', '--sdk-url'])
+
+/**
+ * True for a Claude Code process that serves many chats as its children
+ * (`claude remote-control`). It is never the process of one session.
+ */
+export function isSharedHost(
   harness: HarnessKey,
-  pid: number,
-  io: ProcessIO
-): Promise<boolean> {
-  if (harness !== 'claude-code') return false
-  try {
-    const command =
-      io.platform === 'linux'
-        ? await io.readFile(`/proc/${pid}/cmdline`)
-        : await io.exec('ps', ['-o', 'command=', '-p', String(pid)])
-    const args = command
-      .split(/\0|\s+/)
-      .filter(Boolean)
-      .slice(1)
-    if (args.some((arg) => arg === '--print' || arg === '--sdk-url'))
-      return false
-    return args.some((arg) => HOST_SUBCOMMANDS.has(arg))
-  } catch {
+  args: readonly string[]
+): boolean {
+  if (harness !== 'claude-code' || args.some((arg) => CHAT_FLAGS.has(arg)))
     return false
+  const command = args.findIndex((arg) => HOST_SUBCOMMANDS.has(arg))
+  // Before a subcommand stand only flags and their values. Any other word is
+  // a prompt, which can hold these names too.
+  return (
+    command > 0 &&
+    args
+      .slice(1, command)
+      .every(
+        (arg, index) => arg.startsWith('-') || args[index]!.startsWith('-')
+      )
+  )
+}
+
+async function processArgs(pid: number, io: ProcessIO): Promise<string[]> {
+  try {
+    return io.platform === 'linux'
+      ? (await io.readFile(`/proc/${pid}/cmdline`)).split('\0').filter(Boolean)
+      : (await io.exec('ps', ['-ww', '-o', 'command=', '-p', String(pid)]))
+          .split(/\s+/)
+          .filter(Boolean)
+  } catch {
+    // The process may exit meanwhile; its name can still tell the tool.
+    return []
   }
 }
-export async function findHarnessPid(
-  harness: HarnessKey,
+
+export type HarnessProcess = {
+  pid: number
+  harness: HarnessKey
+  args: string[]
+}
+
+/**
+ * The nearest process at or above `startPid` that runs one session of the
+ * tool, or of any tool when none is named. A shared host ends the search:
+ * what runs under it belongs to one of its chats, never to it or to anything
+ * above it.
+ */
+export async function findHarnessProcess(
+  harness: HarnessKey | undefined,
   startPid = process.ppid,
   io = processIO
-): Promise<number | null> {
+): Promise<HarnessProcess | null> {
   let pid: number | null = startPid
   const seen = new Set<number>()
   for (let depth = 0; pid && depth < 20 && !seen.has(pid); depth++) {
     seen.add(pid)
     const info = await processInfo(pid, io)
     if (!info) break
-    const matches = (name: string) => processHarness(name) === harness
-    if (matches(info.name)) {
-      // A Remote Control host runs many sessions as children; it is never one
-      // session's process, so keep walking instead of binding to it.
-      if (!(await isHostProcess(harness, pid, io))) return pid
-      pid = info.parent
-      continue
-    }
-    if (/^(node|nodejs)(?:$|-)/.test(basename(info.name))) {
-      try {
-        const command =
-          io.platform === 'linux'
-            ? await io.readFile(`/proc/${pid}/cmdline`)
-            : await io.exec('ps', ['-o', 'command=', '-p', String(pid)])
-        const script = command
-          .split(/\0|\s+/)
-          .slice(1)
-          .find((part) => part && !part.startsWith('-'))
-        if (
-          script &&
-          (matches(script.replace(/\.(?:m?js|cjs)$/, '')) ||
-            nodePackages[harness]?.test(script))
-        )
-          return pid
-      } catch {
-        /* The process may exit between stat and cmdline. */
-      }
-    }
+    const args = await processArgs(pid, io)
+    const matched = matchHarnessProcess(info.name, args)
+    if (matched && isSharedHost(matched, args)) return null
+    if (matched && (!harness || matched === harness))
+      return { pid, harness: matched, args }
     pid = info.parent
   }
   return null
+}
+
+export async function findHarnessPid(
+  harness: HarnessKey,
+  startPid = process.ppid,
+  io = processIO
+): Promise<number | null> {
+  return (await findHarnessProcess(harness, startPid, io))?.pid ?? null
 }
 export async function registerPid(
   homeDir: string,
@@ -363,7 +390,9 @@ export async function readPidEntry(
       entry.pid === pid &&
       entry.startTime &&
       entry.startTime === (await processStartTime(pid, io)) &&
-      parseNativeRef(entry.nativeRef)
+      parseNativeRef(entry.nativeRef) &&
+      // Older versions registered the shared host as one of its chats.
+      !isSharedHost(entry.harness, await processArgs(pid, io))
     )
       return entry
     await removePidEntry(homeDir, pid)
