@@ -416,7 +416,9 @@ export function AgentRow({
       aria-label={agentChipLabel(execution, now)}
       className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3"
     >
-      <AgentAvatar execution={execution} size={size} showState={false} />
+      <span className="row-span-2 flex">
+        <AgentAvatar execution={execution} size={size} showState={false} />
+      </span>
       <div className="min-w-0 space-y-1">
         <p
           data-testid="worker-title"
