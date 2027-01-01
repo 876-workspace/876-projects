@@ -1152,7 +1152,7 @@ describe('projects_session', () => {
       '{"action":"end","session":"agex_bucket_1",'
     )
     expect(textOf(refusedAfterMove)).toContain(
-      '{"action":"start","title":"Hijack","parent":"agex_bucket_1"}'
+      '{"action":"start","title":"Hijack","issue":"PROJ-999","parent":"agex_bucket_1"}'
     )
     expect(refusedAfterMove.structuredContent).toMatchObject({
       error: { code: 'auth/forbidden-capability' },

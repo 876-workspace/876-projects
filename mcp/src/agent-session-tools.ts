@@ -902,12 +902,14 @@ const clipped = (value: string, max = 60) =>
 const sessionCall = (args: Record<string, unknown>) =>
   `projects_session ${JSON.stringify(args)}`
 
-/**
- * The start of a sub-agent under `parent`. It names no Issue: a child always
- * works on the Issue of its parent, whatever the call says.
- */
+/** The start of a sub-agent under `parent`, on the Issue the caller named. */
 const childStartCall = (sent: StartInput, parent: string | undefined) =>
-  sessionCall({ action: 'start', title: clipped(sent.title), parent })
+  sessionCall({
+    action: 'start',
+    title: clipped(sent.title),
+    ...(sent.issue ? { issue: clipped(sent.issue) } : {}),
+    parent,
+  })
 
 const otherParentText = (sent: StartInput, own: string | undefined) =>
   [
@@ -946,14 +948,13 @@ function openSessionText(
     sameIssue
       ? `Same agent: go on with ${sessionCall({ action: 'update', session: open.id, issue })}`
       : `Same agent, new work: ${sessionCall({ action: 'end', session: open.id, outcome: 'completed', summary: '<result>' })}, then this start again.`,
-    `Sub-agent, also on ${issue}: ${childStartCall(sent, open.id)}`,
+    `Sub-agent: ${childStartCall(sent, open.id)}`,
   ].join('\n')
 }
 
 /** Whether the agent itself closed the session, by its final report or its end. */
 const endedByAgent = (session: AgentSession, endedHere: boolean) =>
-  endedHere ||
-  (session.report?.status === 'final' && !session.report.synthetic)
+  endedHere || (session.report?.status === 'final' && !session.report.synthetic)
 
 /**
  * The answer to an update or end of the caller's own session that has ended
@@ -1243,8 +1244,7 @@ export function registerAgentSessionTools(
               boundSession &&
               !isSessionEnded(boundSession)
             ) {
-              if (!namesWork)
-                return startRefusal(unnamedWorkText(boundSession))
+              if (!namesWork) return startRefusal(unnamedWorkText(boundSession))
               const currentBound =
                 openBinding?.id === boundSession
                   ? { data: openBinding, error: null }
