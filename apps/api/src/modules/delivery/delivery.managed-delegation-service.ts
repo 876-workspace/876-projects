@@ -12,18 +12,14 @@ import type { AgentTypeDefinition } from '@876/projects/agent-types'
 import { resolveDelegationType } from './delivery.agent-type.js'
 import { generateId } from '../../platform/ids.js'
 import { getLogger } from '../../platform/logger.js'
-import {
-  checkModelPolicy,
-  DELEGATION_RULE_KEYS,
-  delegationRulesFromPreferences,
-} from '@876/projects/delegation-policy'
+import { checkModelPolicy } from '@876/projects/delegation-policy'
 import { formatModelSelector, type BriefSize } from '@876/projects/preferences'
 import type { DataLevel } from '@876/projects/contracts'
+import { redactSecretsIn } from '@876/projects/secret-shapes'
 import {
   attributeExecutionRuntime,
   resolveCatalogModel,
 } from '../ai-catalog/index.js'
-import { resolveForProject } from '../preferences/index.js'
 import {
   briefKindForRole,
   isBriefClosedForAttempts,
@@ -40,6 +36,7 @@ import {
   UNPLANNED_ACTOR_ID,
 } from './delivery.lifecycle.js'
 import type { RunRow } from './delivery.serializers.js'
+import { readLaunchSettings } from './delivery.launch-settings.js'
 import * as repository from './delivery.repository.js'
 import { resolveBriefIssueId } from './delivery.brief-issue.js'
 import { checkDelegation } from './delivery.execution-policy-service.js'
@@ -457,6 +454,35 @@ async function launchDelegation(
   }
 
   const timestamp = now()
+  const settingsByProject = new Map<
+    string | null,
+    ReturnType<typeof readLaunchSettings>
+  >()
+  const settingsFor = (projectId: string | null) => {
+    const read =
+      settingsByProject.get(projectId) ??
+      readLaunchSettings(organizationId, projectId ?? undefined)
+    settingsByProject.set(projectId, read)
+    return read
+  }
+  // Opening a Run is the first write of a launch, so the rules come before it.
+  const runForIssue = async (
+    issue: NonNullable<typeof effectiveIssue>,
+    title: string
+  ): Promise<ServiceResult<RunRow | null>> => {
+    const settings = await settingsFor(issue.projectId)
+    if (settings.error !== null) return settings
+    return {
+      data: await openOrFindRunForIssue(
+        tenantId,
+        issue,
+        title,
+        createdByUserId,
+        timestamp
+      ),
+      error: null,
+    }
+  }
   let targetRun: RunRow
   let briefId: string
   let briefTitle: string
@@ -537,13 +563,9 @@ async function launchDelegation(
         targetRun = run.data
       }
     } else if (effectiveIssue) {
-      const issueRun = await openOrFindRunForIssue(
-        tenantId,
-        effectiveIssue,
-        brief.title,
-        createdByUserId,
-        timestamp
-      )
+      const opened = await runForIssue(effectiveIssue, brief.title)
+      if (opened.error !== null) return opened
+      const issueRun = opened.data
       if (issueRun) {
         targetRun = issueRun
       } else {
@@ -570,13 +592,9 @@ async function launchDelegation(
             !body.runId &&
             (!brief.runId || Boolean(brief.phaseId))
           ) {
-            const issueRun = await openOrFindRunForIssue(
-              tenantId,
-              effectiveIssue,
-              brief.title,
-              createdByUserId,
-              timestamp
-            )
+            const opened = await runForIssue(effectiveIssue, brief.title)
+            if (opened.error !== null) return opened
+            const issueRun = opened.data
             if (issueRun) targetRun = issueRun
           }
         }
@@ -609,11 +627,13 @@ async function launchDelegation(
     briefStepId = attempt.data.stepId
     briefScopePaths = brief.scopePaths
     briefDataLevel = (brief.dataLevel as DataLevel | null) ?? null
-    const typed = await resolveDelegationType(
-      organizationId,
-      targetRun.projectId,
-      { name: body.role, briefKind: brief.kind, independent }
-    )
+    const settings = await settingsFor(targetRun.projectId)
+    if (settings.error !== null) return settings
+    const typed = resolveDelegationType(settings.data.agentTypes, {
+      name: body.role,
+      briefKind: brief.kind,
+      independent,
+    })
     if (typed.error !== null) return typed
     agentType = typed.data
     role = agentType.base
@@ -644,14 +664,13 @@ async function launchDelegation(
       if (run.error !== null) return run
       targetRun = run.data
     } else if (effectiveIssue) {
-      const issueRun = await openOrFindRunForIssue(
-        tenantId,
+      const opened = await runForIssue(
         effectiveIssue,
         // A Run is named after its Issue; only the Brief is named by task.
-        body.title?.trim() || effectiveIssue.title.slice(0, 120),
-        createdByUserId,
-        timestamp
+        body.title?.trim() || effectiveIssue.title.slice(0, 120)
       )
+      if (opened.error !== null) return opened
+      const issueRun = opened.data
       if (issueRun) {
         targetRun = issueRun
       } else {
@@ -669,13 +688,12 @@ async function launchDelegation(
           const taskIssue = await resolveTaskIssue(tenantId, taskText)
           if (taskIssue) {
             effectiveIssue = taskIssue
-            const issueRun = await openOrFindRunForIssue(
-              tenantId,
+            const opened = await runForIssue(
               taskIssue,
-              body.title?.trim() || taskIssue.title.slice(0, 120),
-              createdByUserId,
-              timestamp
+              body.title?.trim() || taskIssue.title.slice(0, 120)
             )
+            if (opened.error !== null) return opened
+            const issueRun = opened.data
             if (issueRun) resolvedTargetRun = issueRun
           }
         }
@@ -694,11 +712,12 @@ async function launchDelegation(
       titleIssue = ref ? await resolveIssue(tenantId, ref) : null
     }
     briefTitle = taskTitle || deriveTaskBriefTitle(taskText, titleIssue?.title)
-    const typed = await resolveDelegationType(
-      organizationId,
-      targetRun.projectId,
-      { name: body.role ?? 'implementer', independent }
-    )
+    const settings = await settingsFor(targetRun.projectId)
+    if (settings.error !== null) return settings
+    const typed = resolveDelegationType(settings.data.agentTypes, {
+      name: body.role ?? 'implementer',
+      independent,
+    })
     if (typed.error !== null) return typed
     agentType = typed.data
     role = agentType.base
@@ -740,13 +759,9 @@ async function launchDelegation(
     lineage?.id ?? null
   )
   if ('error' in ancestry) return { data: null, error: ancestry.error }
-  const rules = delegationRulesFromPreferences(
-    await resolveForProject(
-      organizationId,
-      targetRun.projectId,
-      DELEGATION_RULE_KEYS
-    )
-  )
+  const settings = await settingsFor(targetRun.projectId)
+  if (settings.error !== null) return settings
+  const { rules } = settings.data
   if (
     ancestry.depth > Math.min(targetRun.delegationMaxDepth ?? 2, rules.maxDepth)
   ) {
@@ -868,7 +883,7 @@ async function launchDelegation(
             : null),
         sessionTitle: briefTitle,
         continuationOfExecutionId,
-        continuationNote: body.continuationNote ?? null,
+        continuationNote: redactSecretsIn(body.continuationNote ?? null),
         role,
         harnessKey: attribution.harnessKey ?? requestedHarness,
         modelKey: attribution.modelKey,

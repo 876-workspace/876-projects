@@ -1922,8 +1922,9 @@ export async function getBriefContext(
     }
   }
 
-  const settings =
-    snapshot?.preferences ?? (await agentPreferences(organizationId, projectId))
+  const settings = snapshot
+    ? { data: snapshot.preferences, error: null }
+    : await agentPreferences(organizationId, projectId)
   const upgradeNotes = issue
     ? await findAdoptionUpgradeNotes(
         tenant.id,
@@ -1957,7 +1958,10 @@ export async function getBriefContext(
           .join('\n\n')
           .slice(0, 4000)
       : ''
-  const settingsLine = settingsLineFor(settings)
+  const settingsLine =
+    settings.error === null
+      ? settingsLineFor(settings.data)
+      : `Project settings could not be read (${settings.error.code}). Read them again with preference.get before you rely on a default.`
   const contextBlocks = [
     size ? `## Size\n\nThis Brief is ${size}. ${SIZE_SENTENCES[size]}` : '',
     parent
@@ -2097,7 +2101,7 @@ export async function getBriefContext(
       sharedRules,
       bindingDecisions,
       dependencyNotes,
-      settings,
+      ...(settings.error === null ? { settings: settings.data } : {}),
       ...(upgradeNotes.length > 0 ? { upgradeNotes } : {}),
       ...(correction ? { correction } : {}),
       markdown: [

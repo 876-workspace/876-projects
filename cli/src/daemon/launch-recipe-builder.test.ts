@@ -34,17 +34,21 @@ const fixture = vi.hoisted(() => ({
   catalog: true,
   rowsFail: false,
   route: {} as Record<string, unknown>,
+  targetInput: undefined as unknown,
 }))
 vi.mock('./launch-target.js', () => ({
-  resolveLaunchWithSdk: async () => ({
-    routeName: fixture.harness,
-    route: {
-      harness: fixture.harness,
-      model: fixture.model,
-      account: fixture.harness,
-      ...fixture.route,
-    },
-  }),
+  resolveLaunchWithSdk: async (...args: unknown[]) => {
+    fixture.targetInput = args[3]
+    return {
+      routeName: fixture.harness,
+      route: {
+        harness: fixture.harness,
+        model: fixture.model,
+        account: fixture.harness,
+        ...fixture.route,
+      },
+    }
+  },
 }))
 vi.mock('./delegation-access.js', () => ({
   readDelegationAccess: async () => ({ verified: true, mode: 'trusted' }),
@@ -175,6 +179,9 @@ describe('build launch recipe', () => {
           },
         },
         agentConfiguration: { routing: async () => response({ policy: {} }) },
+        preferences: {
+          list: async () => response({ preferences: [], unknownKeys: [] }),
+        },
       },
       launch: {
         issueDelegationToken: vi.fn(async () =>
@@ -231,7 +238,10 @@ describe('build launch recipe', () => {
       Object.assign(api.projects, {
         preferences: {
           list: async () =>
-            response([{ key: 'usage.tracking', value: tracking }]),
+            response({
+              preferences: [{ key: 'usage.tracking', value: tracking }],
+              unknownKeys: [],
+            }),
         },
       })
       Object.assign(api.projects.delivery.runs, {
@@ -294,6 +304,37 @@ describe('build launch recipe', () => {
     expect(recipe.warnings.join(' ')).toContain('Launching it as typed')
     expect(recipe.route.model).toBe(fixture.model)
     expect(api.launch.issueDelegationToken).toHaveBeenCalled()
+  })
+  // Regression: PROJ-1554, the recipe path launched without the rules
+  it('ends the launch when the rules cannot be read, before it issues a credential', async () => {
+    const list = vi.fn(async () => ({ data: null, error: { message: 'down' } }))
+    Object.assign(api.projects, { preferences: { list } })
+    await expect(build(home, api)).rejects.toMatchObject({
+      code: 'launch-rules-unavailable',
+      message: expect.stringContaining('No rule was changed. Try again'),
+    })
+    expect(list).toHaveBeenCalledTimes(3)
+    expect(api.launch.issueDelegationToken).not.toHaveBeenCalled()
+  })
+  it('checks a route that it chooses itself against the rules', async () => {
+    const denied = [{ model: 'gpt-6.2-sol' }]
+    Object.assign(api.projects, {
+      preferences: {
+        list: async () =>
+          response({
+            preferences: [{ key: 'delegation.models.denied', value: denied }],
+            unknownKeys: [],
+          }),
+      },
+    })
+    const { executions } = api.projects.delivery
+    const named = await executions.retrieve('org_fixture', 'exec_fixture')
+    vi.spyOn(executions, 'retrieve').mockResolvedValue({
+      ...named,
+      data: { ...named.data, harnessKey: null, rawModelIdentifier: null },
+    } as never)
+    await build(home, api)
+    expect(fixture.targetInput).toMatchObject({ rules: { denied } })
   })
   it('names the login command when signed out', async () => {
     fixture.auth = false

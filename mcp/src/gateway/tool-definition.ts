@@ -43,18 +43,27 @@ export type GatewayToolSpec<S extends z.ZodType> = {
   relaxEnum?: { key: string; placeholder: string }
   /**
    * Another name accepted for a top-level field when that field is missing or
-   * holds the same value. The published schema keeps the field's own name.
+   * holds the same value, or for that field in each entry of the named array
+   * field. The published schema keeps the field's own name.
    */
-  alsoNamed?: { name: string; field: string }
+  alsoNamed?: { name: string; field: string; in?: string }
 }
 
 /** The call with a field sent under its other name; unchanged when they differ. */
 function withFieldName(
   value: unknown,
-  { name, field }: { name: string; field: string }
+  { name, field, in: list }: { name: string; field: string; in?: string }
 ): unknown {
-  if (value === null || typeof value !== 'object' || !(name in value))
-    return value
+  if (value === null || typeof value !== 'object') return value
+  if (list !== undefined) {
+    const items = (value as Record<string, unknown>)[list]
+    if (!Array.isArray(items)) return value
+    const mapped = items.map((item) => withFieldName(item, { name, field }))
+    return mapped.every((item, index) => item === items[index])
+      ? value
+      : { ...value, [list]: mapped }
+  }
+  if (!(name in value)) return value
   const { [name]: other, ...rest } = value as Record<string, unknown>
   if (rest[field] === undefined) return { ...rest, [field]: other }
   return rest[field] === other ? rest : value

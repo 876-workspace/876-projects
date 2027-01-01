@@ -35,7 +35,10 @@ const page = async (data: Promise<{ data: WorkUsage; error: null }>) =>
   )
 
 beforeEach(() => {
-  mocks.preferences.mockResolvedValue({ data: [], error: null })
+  mocks.preferences.mockResolvedValue({
+    data: { preferences: [], unknownKeys: [] },
+    error: null,
+  })
 })
 afterEach(cleanup)
 
@@ -72,7 +75,10 @@ describe('WorkUsageData', () => {
 
   it('has no panel when usage tracking is off', async () => {
     mocks.preferences.mockResolvedValue({
-      data: [{ key: 'usage.tracking', value: 'off' }],
+      data: {
+        preferences: [{ key: 'usage.tracking', value: 'off' }],
+        unknownKeys: [],
+      },
       error: null,
     })
     await page(Promise.resolve({ data: usage(), error: null }))

@@ -1,6 +1,8 @@
+import { reportFileState } from './worker-file-report.js'
 import { createRetryAfterFetch } from './retry-after.js'
 import { retryRejectedServiceToken } from '../integration/service-token-store.js'
 import { resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 
 import {
   createProjectsClient,
@@ -253,7 +255,7 @@ export type StartDelegationOptions = DelegationContext & {
   freshRefusals?: AgentRouteHealth[]
 }
 
-const parseBriefSize = (size: unknown): BriefSize | null => {
+export const parseBriefSize = (size: unknown): BriefSize | null => {
   const parsed = briefSizeSchema.safeParse(size)
   return parsed.success ? parsed.data : null
 }
@@ -277,67 +279,116 @@ const PREFERENCE_KEYS = [
   ]),
 ]
 
-/** Model and feature rules for the Execution's project; any failure means no rules (fail open). */
-export async function fetchDelegationPreferences(
-  projects: ProjectsClient,
-  organizationId: string,
-  runId: string,
-  keys: readonly string[] = PREFERENCE_KEYS,
-  userId?: string | null
-): Promise<{
-  rules?: DelegationRules
+const SETTINGS_TRIES = 3
+const SETTINGS_TRY_TIMEOUT_MS = 3000
+const SETTINGS_RETRY_DELAY_MS = 500
+
+export const LAUNCH_RULES_UNAVAILABLE = 'launch-rules-unavailable'
+
+export type DelegationPreferences = {
+  rules: DelegationRules
   goal: FeaturePolicy
   allowedFeatures: string[]
   projectId: string | null
   runCreator: string | null
   typeSettings: TypePreferences
-}> {
-  let raw: readonly { key: string; value: unknown }[] | undefined
-  let projectId: string | null = null
-  let runCreator: string | null = null
+}
+
+/** One try: both reads, or why one of them failed. */
+async function readPreferencesOnce(
+  projects: ProjectsClient,
+  organizationId: string,
+  runId: string,
+  userId: string | null | undefined
+) {
+  const signal = AbortSignal.timeout(SETTINGS_TRY_TIMEOUT_MS)
   try {
-    const run = await projects.delivery.runs.retrieve(organizationId, runId)
-    if (!run.error) {
-      projectId = run.data.projectId ?? null
-      runCreator = run.data.createdByUserId ?? null
-      const preferences = await projects.preferences.list(organizationId, {
+    const run = await projects.delivery.runs.retrieve(organizationId, runId, {
+      signal,
+    })
+    if (run.error) return { data: null, error: run.error.message }
+
+    const settings = await projects.preferences.list(
+      organizationId,
+      {
         projectId: run.data.projectId,
-        keys: [...keys],
+        keys: PREFERENCE_KEYS,
         ...(userId ? { userId } : {}),
-      })
-      if (!preferences.error) raw = preferences.data
+      },
+      { signal }
+    )
+    if (settings.error) return { data: null, error: settings.error.message }
+
+    const { preferences } = settings.data
+    const rules = delegationRulesFromPreferences(preferences)
+    return rules
+      ? { data: { run: run.data, preferences, rules }, error: null }
+      : {
+          data: null,
+          error: 'a rule has a form this version does not know; update eight76',
+        }
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error.message : String(error),
     }
-  } catch {
-    raw = undefined
   }
+}
+
+/**
+ * Model and feature rules for the Execution's project. A launch never goes on
+ * without them: after three tries within ten seconds the answer is an error.
+ */
+export async function fetchDelegationPreferences(
+  projects: ProjectsClient,
+  organizationId: string,
+  runId: string,
+  userId?: string | null
+): Promise<
+  { data: DelegationPreferences; error: null } | { data: null; error: string }
+> {
+  let read = await readPreferencesOnce(projects, organizationId, runId, userId)
+  for (let tries = 1; read.error !== null && tries < SETTINGS_TRIES; tries++) {
+    await delay(SETTINGS_RETRY_DELAY_MS)
+    read = await readPreferencesOnce(projects, organizationId, runId, userId)
+  }
+  if (read.error !== null)
+    return {
+      data: null,
+      error: `The launch rules could not be read, so no worker was started. No rule was changed. Try again in a moment. Cause: ${read.error}`,
+    }
+
+  const { run, preferences, rules } = read.data
+  const valueOf = (key: string) => preferences.find((p) => p.key === key)?.value
   const policyValue = (key: string, fallback: FeaturePolicy): FeaturePolicy => {
-    const found = raw?.find((p) => p.key === featurePolicyKey(key))?.value
+    const found = valueOf(featurePolicyKey(key))
     return isFeaturePolicy(found) ? found : fallback
   }
   // Without a person the personal value cannot be resolved: it stays `inherit`.
   const personalValue = (key: string): FeaturePersonal => {
     if (!userId) return 'inherit'
-    const found = raw?.find((p) => p.key === featurePersonalKey(key))?.value
+    const found = valueOf(featurePersonalKey(key))
     return isFeaturePersonal(found) ? found : 'inherit'
   }
-  const goal = effectiveFeature(
-    policyValue('codex-goals', 'allow'),
-    personalValue('codex-goals')
-  )
-  const allowedFeatures = AGENT_FEATURES.filter(
-    (f) =>
-      effectiveFeature(
-        policyValue(f.key, f.defaultPolicy),
-        personalValue(f.key)
-      ) === 'allow'
-  ).map((f) => f.key)
   return {
-    rules: raw ? delegationRulesFromPreferences(raw) : undefined,
-    goal,
-    allowedFeatures,
-    projectId,
-    runCreator,
-    typeSettings: typePreferences(raw),
+    data: {
+      rules,
+      goal: effectiveFeature(
+        policyValue('codex-goals', 'allow'),
+        personalValue('codex-goals')
+      ),
+      allowedFeatures: AGENT_FEATURES.filter(
+        (f) =>
+          effectiveFeature(
+            policyValue(f.key, f.defaultPolicy),
+            personalValue(f.key)
+          ) === 'allow'
+      ).map((f) => f.key),
+      projectId: run.projectId ?? null,
+      runCreator: run.createdByUserId ?? null,
+      typeSettings: typePreferences(preferences),
+    },
+    error: null,
   }
 }
 
@@ -511,14 +562,24 @@ export async function startDelegation(
   }
   const hasExplicitTarget = Boolean(target.harness || target.model)
   const routing = await projects.agentConfiguration.routing(organizationId)
-  const { rules, goal, allowedFeatures, projectId, runCreator, typeSettings } =
-    await fetchDelegationPreferences(
-      projects,
-      organizationId,
-      execution.runId,
-      PREFERENCE_KEYS,
-      api.userId
+  const preferences = await fetchDelegationPreferences(
+    projects,
+    organizationId,
+    execution.runId,
+    api.userId
+  )
+  if (preferences.error !== null)
+    return await failStartup(
+      {
+        ok: false,
+        executionId,
+        code: LAUNCH_RULES_UNAVAILABLE,
+        error: preferences.error,
+      },
+      'crashed'
     )
+  const { rules, goal, allowedFeatures, projectId, runCreator, typeSettings } =
+    preferences.data
   // One definition decides the instructions, rights and checks (Decision 1).
   const agentType = launchAgentType(execution, typeSettings.types)
   const packages: LaunchPackages = {
@@ -1082,6 +1143,7 @@ export async function startDelegation(
   const rexMetadata: RexLaunchMetadata = {
     cwd,
     reportPath: resolvedReportPath,
+    reportFileBefore: await reportFileState(cwd, resolvedReportPath),
     harness: route.harness,
     accountRef: resolvedAccount.accountRef,
     usageAccount: resolvedAccount.label,

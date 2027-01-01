@@ -301,15 +301,24 @@ async function setup(args: string[], env: HostEnvironment, io: IntegrationIo) {
   }
   const cli = await resolveCli(env, local)
   const launch = mcpLaunch(local)
+  let failed = false
   for (const target of chosen) {
-    const r = await setupTarget(target, env, { cli, launch })
-    io.log(`ok   ${r.id}: mcp ${r.mcp}, hooks ${r.hooks}`)
-    if (r.id === 'codex')
+    // One tool that cannot be set up never keeps the others from it.
+    try {
+      const r = await setupTarget(target, env, { cli, launch })
+      io.log(`ok   ${r.id}: mcp ${r.mcp}, hooks ${r.hooks}`)
+      if (r.id === 'codex')
+        io.log(
+          'Codex: sign in separately on this machine with codex login --device-auth. Never copy or sync auth.json between machines.'
+        )
+    } catch (error) {
+      failed = true
       io.log(
-        'Codex: sign in separately on this machine with codex login --device-auth. Never copy or sync auth.json between machines.'
+        `FAIL ${target.id}: ${error instanceof Error ? error.message : String(error)}`
       )
+    }
   }
-  return 0
+  return failed ? 1 : 0
 }
 
 export async function runIntegrationCommand(

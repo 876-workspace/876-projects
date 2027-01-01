@@ -250,6 +250,34 @@ async function authorizeGrantedWorkerRequest(
       grant.readIssueIds?.includes(issue.data.id) === true
     )
   }
+  /**
+   * Whether the rights a request gives to an Execution stay within the
+   * caller's own. Without a list of its own, it gets those of its role that
+   * the caller holds.
+   */
+  const mayGrantRights = async (
+    child: { role: string | null; assignedIssueId?: string | null },
+    body: Record<string, unknown>,
+    additionalKey: 'additionalCapabilities' | 'grants'
+  ): Promise<boolean> => {
+    if (
+      (child.role === 'orchestrator' && !orchestrator) ||
+      typeof child.assignedIssueId !== 'string' ||
+      !(await scope.canWriteIssue(child.assignedIssueId))
+    )
+      return false
+    const held = (capabilities: unknown) =>
+      Array.isArray(capabilities) &&
+      capabilities.every((capability) => allowed(capability as AgentCapability))
+    const additional = body[additionalKey]
+    if (additional !== undefined && !held(additional)) return false
+    if (body.capabilities != null) return held(body.capabilities)
+    body.capabilities =
+      ROLE_CAPABILITIES[
+        child.role === 'orchestrator' ? 'orchestrator' : 'worker'
+      ].filter(allowed)
+    return true
+  }
   const route = `${input.method} ${input.route}`
   if (
     [
@@ -262,15 +290,27 @@ async function authorizeGrantedWorkerRequest(
       allowed('execution.self.write') &&
       input.body.holderExecutionId === grant.executionId
     )
-  if (route === 'POST /delivery/daemon/commands')
-    return (
-      (allowed('execution.self.write') &&
-        input.body.kind === 'heavy_job' &&
-        input.body.requestedByExecutionId === grant.executionId) ||
-      (allowed('execution.delegate') &&
-        input.body.kind === 'delegate_start' &&
-        input.body.requestedByExecutionId === grant.executionId)
+  if (route === 'POST /delivery/daemon/commands') {
+    if (input.body.requestedByExecutionId !== grant.executionId) return false
+    if (input.body.kind === 'heavy_job') return allowed('execution.self.write')
+    if (
+      input.body.kind !== 'delegate_start' ||
+      !allowed('execution.delegate') ||
+      typeof input.body.executionId !== 'string'
     )
+      return false
+    const [child, place] = await Promise.all([
+      retrieveExecution(input.organizationId, input.body.executionId),
+      retrieveExecutionPlace(input.organizationId, input.body.executionId),
+    ])
+    return (
+      !child.error &&
+      child.data.status === 'queued' &&
+      (place?.parentExecutionId === grant.executionId ||
+        place?.launchedByExecutionId === grant.executionId) &&
+      mayGrantRights(child.data, input.body, 'grants')
+    )
+  }
   if (route === 'GET /delivery/daemon/commands/:commandId') {
     if (
       !(allowed('execution.self.read') || allowed('run.read')) ||
@@ -520,39 +560,11 @@ async function authorizeGrantedWorkerRequest(
       input.organizationId,
       input.params.executionId
     )
-    if (
-      child.error ||
-      child.data.parentExecutionId !== grant.executionId ||
-      (child.data.role === 'orchestrator' && !orchestrator) ||
-      typeof child.data.assignedIssueId !== 'string' ||
-      !(await scope.canWriteIssue(child.data.assignedIssueId))
+    return (
+      !child.error &&
+      child.data.parentExecutionId === grant.executionId &&
+      mayGrantRights(child.data, input.body, 'additionalCapabilities')
     )
-      return false
-    const childCapabilities =
-      ROLE_CAPABILITIES[
-        child.data.role === 'orchestrator' ? 'orchestrator' : 'worker'
-      ]
-    const additional = input.body.additionalCapabilities
-    if (
-      additional !== undefined &&
-      (!Array.isArray(additional) ||
-        additional.some(
-          (capability) => !allowed(capability as AgentCapability)
-        ))
-    )
-      return false
-    if (input.body.capabilities == null)
-      input.body.capabilities = childCapabilities.filter(allowed)
-    else if (
-      !Array.isArray(input.body.capabilities) ||
-      input.body.capabilities.some(
-        (capability) =>
-          typeof capability !== 'string' ||
-          !allowed(capability as AgentCapability)
-      )
-    )
-      return false
-    return true
   }
   if (
     route === 'POST /delivery/executions/:executionId/runtime-update' &&

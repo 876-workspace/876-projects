@@ -73,6 +73,7 @@
     "./runtime/tap",
     "./runtime/tool-kinds",
     "./runtime/trust",
+    "./secret-shapes",
     "./service",
     "./session",
     "./settings-catalog",
@@ -97,6 +98,8 @@
   ],
   "nodeUtilities": [
     "./agent-daemon",
+    "./agent-daemon/client",
+    "./agent-daemon/protocol",
     "./agent-session-state",
     "./agent-tools/build-provenance",
     "./doc-generators",

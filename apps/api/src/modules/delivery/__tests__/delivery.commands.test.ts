@@ -10,39 +10,34 @@ import {
   fakePrincipal,
 } from '../../../test/fake-service-auth.js'
 
-const {
-  commandsRepo,
-  machineRepo,
-  deliveryShared,
-  locksRepo,
-  routeHealth,
-} = vi.hoisted(() => ({
-  commandsRepo: {
-    findExecutionById: vi.fn(),
-    findRepositoryById: vi.fn(),
-    findRepositoryByUrl: vi.fn(),
-    createDaemonCommand: vi.fn(),
-    retrieveDaemonCommand: vi.fn(),
-    listPendingMachineCommands: vi.fn(),
-    acknowledgeDaemonCommand: vi.fn(),
-    recordDaemonCommandResult: vi.fn(),
-    cancelExecutionWithCommands: vi.fn(),
-  },
-  machineRepo: {
-    listMachines: vi.fn(),
-    findMachineById: vi.fn(),
-    machineExists: vi.fn(),
-    findMachineCredential: vi.fn(),
-    hasActiveMachineEnrollment: vi.fn(),
-    listActiveBindings: vi.fn(),
-    listExecutionsByIds: vi.fn(),
-  },
-  deliveryShared: {
-    resolveEnabledTenant: vi.fn(),
-  },
-  locksRepo: { list: vi.fn() },
-  routeHealth: { listRouteHealth: vi.fn() },
-}))
+const { commandsRepo, machineRepo, deliveryShared, locksRepo, routeHealth } =
+  vi.hoisted(() => ({
+    commandsRepo: {
+      findExecutionById: vi.fn(),
+      findRepositoryById: vi.fn(),
+      findRepositoryByUrl: vi.fn(),
+      createDaemonCommand: vi.fn(),
+      retrieveDaemonCommand: vi.fn(),
+      listPendingMachineCommands: vi.fn(),
+      acknowledgeDaemonCommand: vi.fn(),
+      recordDaemonCommandResult: vi.fn(),
+      cancelExecutionWithCommands: vi.fn(),
+    },
+    machineRepo: {
+      listMachines: vi.fn(),
+      findMachineById: vi.fn(),
+      machineExists: vi.fn(),
+      findMachineCredential: vi.fn(),
+      hasActiveMachineEnrollment: vi.fn(),
+      listActiveBindings: vi.fn(),
+      listExecutionsByIds: vi.fn(),
+    },
+    deliveryShared: {
+      resolveEnabledTenant: vi.fn(),
+    },
+    locksRepo: { list: vi.fn() },
+    routeHealth: { listRouteHealth: vi.fn() },
+  }))
 
 vi.mock('../delivery.commands-repository.js', () => commandsRepo)
 vi.mock('../delivery.machine-repository.js', () => machineRepo)
@@ -91,7 +86,10 @@ function makeMachine(overrides: Record<string, unknown> = {}) {
 function app() {
   const instance = express()
   instance.use(express.json())
-  instance.use('/v1/organizations/:organizationId', createDaemonCommandsRouter())
+  instance.use(
+    '/v1/organizations/:organizationId',
+    createDaemonCommandsRouter()
+  )
   instance.use(notFoundHandler)
   instance.use(errorHandler)
   return instance
@@ -204,7 +202,10 @@ describe('delivery daemon command channel HTTP contract', () => {
     }
 
     machineRepo.listMachines.mockResolvedValueOnce([])
-    const unknown = await request(app()).post(base).set(asPlatform()).send(submitBody)
+    const unknown = await request(app())
+      .post(base)
+      .set(asPlatform())
+      .send(submitBody)
     expect(unknown.status).toBe(404)
     expect(unknown.body.error.code).toBe('projects/machine-not-found')
 
@@ -212,7 +213,10 @@ describe('delivery daemon command channel HTTP contract', () => {
       makeMachine({ id: 'mach_a', label: 'hz-build', osFingerprint: 'fp_a' }),
       makeMachine({ id: 'mach_b', label: 'hz-build', osFingerprint: 'fp_b' }),
     ])
-    const ambiguous = await request(app()).post(base).set(asPlatform()).send(submitBody)
+    const ambiguous = await request(app())
+      .post(base)
+      .set(asPlatform())
+      .send(submitBody)
     expect(ambiguous.status).toBe(409)
     expect(ambiguous.body.error.code).toBe('projects/machine-ambiguous')
 
@@ -222,19 +226,28 @@ describe('delivery daemon command channel HTTP contract', () => {
         lastHeartbeatAt: BigInt(nowSec() - 500),
       }),
     ])
-    const offline = await request(app()).post(base).set(asPlatform()).send(submitBody)
+    const offline = await request(app())
+      .post(base)
+      .set(asPlatform())
+      .send(submitBody)
     expect(offline.status).toBe(409)
     expect(offline.body.error.code).toBe('projects/machine-offline')
 
     machineRepo.listMachines.mockResolvedValueOnce([
       makeMachine({ draining: true }),
     ])
-    const draining = await request(app()).post(base).set(asPlatform()).send(submitBody)
+    const draining = await request(app())
+      .post(base)
+      .set(asPlatform())
+      .send(submitBody)
     expect(draining.status).toBe(409)
     expect(draining.body.error.code).toBe('projects/machine-draining')
 
     machineRepo.hasActiveMachineEnrollment.mockResolvedValueOnce(false)
-    const revoked = await request(app()).post(base).set(asPlatform()).send(submitBody)
+    const revoked = await request(app())
+      .post(base)
+      .set(asPlatform())
+      .send(submitBody)
     expect(revoked.status).toBe(409)
     expect(revoked.body.error.code).toBe('projects/machine-offline')
     expect(commandsRepo.createDaemonCommand).not.toHaveBeenCalled()
@@ -288,12 +301,18 @@ describe('delivery daemon command channel HTTP contract', () => {
         script: 'build',
       },
     ],
-  ])('rejects invalid submission (%s) with 400 before touching repositories or DB', async (_label, payload) => {
-    const res = await request(app()).post(base).set(asPlatform()).send(payload)
-    expect(res.status).toBe(400)
-    expect(machineRepo.listMachines).not.toHaveBeenCalled()
-    expect(commandsRepo.createDaemonCommand).not.toHaveBeenCalled()
-  })
+  ])(
+    'rejects invalid submission (%s) with 400 before touching repositories or DB',
+    async (_label, payload) => {
+      const res = await request(app())
+        .post(base)
+        .set(asPlatform())
+        .send(payload)
+      expect(res.status).toBe(400)
+      expect(machineRepo.listMachines).not.toHaveBeenCalled()
+      expect(commandsRepo.createDaemonCommand).not.toHaveBeenCalled()
+    }
+  )
 
   it('keeps remoteContinue gating for resume commands while dispatching heavy_job when remoteContinue is disabled', async () => {
     const now = BigInt(nowSec())
@@ -345,11 +364,15 @@ describe('delivery daemon command channel HTTP contract', () => {
       expiresAt: now + 720n,
       updatedAt: now,
     }
-    commandsRepo.listPendingMachineCommands.mockResolvedValue([resumeRow, heavyRow])
+    commandsRepo.listPendingMachineCommands.mockResolvedValue([
+      resumeRow,
+      heavyRow,
+    ])
 
     const disabledPoll = await request(app())
       .get(`${base}?machineId=mach_1`)
       .set(asPlatform())
+      .set('x-876-machine-token', 'mach-secret')
     expect(disabledPoll.status).toBe(200)
     expect(disabledPoll.body.data.object).toBe('list')
     expect(disabledPoll.body.data.data).toHaveLength(1)
@@ -373,10 +396,9 @@ describe('delivery daemon command channel HTTP contract', () => {
       .set(asPlatform())
       .set('x-876-machine-token', 'mach-secret')
     expect(enabledPoll.status).toBe(200)
-    expect(enabledPoll.body.data.data.map((cmd: { id: string }) => cmd.id)).toEqual([
-      'dcmd_resume',
-      'dcmd_heavy',
-    ])
+    expect(
+      enabledPoll.body.data.data.map((cmd: { id: string }) => cmd.id)
+    ).toEqual(['dcmd_resume', 'dcmd_heavy'])
 
     const forgedTokenPoll = await request(app())
       .get(`${base}?machineId=mach_1`)
@@ -384,6 +406,21 @@ describe('delivery daemon command channel HTTP contract', () => {
       .set('x-876-machine-token', 'wrong-secret')
     expect(forgedTokenPoll.status).toBe(403)
     expect(forgedTokenPoll.body.error.code).toBe('projects/forbidden')
+
+    // Regression: PROJ-1559, a call without a token passed the check.
+    commandsRepo.retrieveDaemonCommand.mockResolvedValue(heavyRow)
+    for (const call of [
+      request(app()).get(`${base}?machineId=mach_1`),
+      request(app()).post(`${base}/dcmd_heavy/ack`),
+      request(app()).post(`${base}/dcmd_heavy/result`).send({
+        status: 'succeeded',
+      }),
+    ]) {
+      const refused = await call.set(asPlatform())
+      expect(refused.status).toBe(403)
+    }
+    expect(commandsRepo.acknowledgeDaemonCommand).not.toHaveBeenCalled()
+    expect(commandsRepo.recordDaemonCommandResult).not.toHaveBeenCalled()
   })
 
   it('acknowledges, records busy/exit-75 and succeeded results with outputTail and worktreeRemoved, and serves caller status polls', async () => {
@@ -426,6 +463,7 @@ describe('delivery daemon command channel HTTP contract', () => {
     const ackRes = await request(app())
       .post(`${base}/dcmd_1/ack`)
       .set(asPlatform())
+      .set('x-876-machine-token', 'mach-secret')
       .send({})
     expect(ackRes.status).toBe(200)
     expect(ackRes.body.data).toMatchObject({
@@ -475,6 +513,7 @@ describe('delivery daemon command channel HTTP contract', () => {
     const duplicateTerminal = await request(app())
       .post(`${base}/dcmd_1/result`)
       .set(asPlatform())
+      .set('x-876-machine-token', 'mach-secret')
       .send({ status: 'succeeded', exitCode: 0 })
     expect(duplicateTerminal.status).toBe(409)
     expect(duplicateTerminal.body.error.code).toBe(
@@ -560,11 +599,13 @@ describe('delivery daemon command channel HTTP contract', () => {
     const pollRes = await request(app())
       .get(`${base}?machineId=mach_1`)
       .set(asPlatform())
+      .set('x-876-machine-token', 'mach-secret')
     expect(pollRes.status).toBe(200)
     expect(pollRes.body.data.data).toHaveLength(1)
     expect(pollRes.body.data.data[0].kind).toBe('delegate_start')
     expect(pollRes.body.data.data[0].payload.worktreeSetup).toEqual({
-      base: 'origin/main', planFolder: 'plans/rollout',
+      base: 'origin/main',
+      planFolder: 'plans/rollout',
     })
 
     const delegationPayload = {
@@ -605,15 +646,12 @@ describe('delivery daemon command channel HTTP contract', () => {
     expect(resultRes.body.data.result.delegation).toEqual(delegationPayload)
 
     commandsRepo.findExecutionById.mockResolvedValueOnce(null)
-    const missingExec = await request(app())
-      .post(base)
-      .set(asPlatform())
-      .send({
-        kind: 'delegate_start',
-        machine: 'hz-build',
-        executionId: 'agex_missing',
-        cwd: '/root/projects/remote',
-      })
+    const missingExec = await request(app()).post(base).set(asPlatform()).send({
+      kind: 'delegate_start',
+      machine: 'hz-build',
+      executionId: 'agex_missing',
+      cwd: '/root/projects/remote',
+    })
     expect(missingExec.status).toBe(404)
     expect(missingExec.body.error.code).toBe('projects/not-found')
   })

@@ -3,6 +3,7 @@ import { open, readdir, realpath } from 'node:fs/promises'
 import { resolve, relative, basename } from 'node:path'
 import ts from 'typescript'
 import { parse as parseYaml } from 'yaml'
+import { findSecretShape } from '@876/projects/secret-shapes'
 import { HttpStatus } from '@876/projects/shared/core/types/errors'
 import {
   collectSoftwareCatalog,
@@ -234,14 +235,7 @@ export function redactContract(
       )
     )
       return '[redacted]'
-    if (/(?:876_sk_|sk_live_|ghp_|Bearer\s+)[a-zA-Z0-9_.-]{16,}/.test(value))
-      return '[redacted]'
-    if (
-      /-----BEGIN [A-Z ]*PRIVATE KEY-----|\beyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/.test(
-        value
-      )
-    )
-      return '[redacted]'
+    if (findSecretShape(value)) return '[redacted]'
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) {
       try {
         const url = new URL(value)
