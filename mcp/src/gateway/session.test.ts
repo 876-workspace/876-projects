@@ -732,7 +732,7 @@ describe('projects_session', () => {
         arguments: {
           action: 'end',
           session: 'agex_unrelated',
-          outcome: 'cancelled',
+          outcome: 'canceled',
           summary: 'Attempted hijack',
         },
       })
@@ -1321,7 +1321,7 @@ describe('projects_session after the end of a session', () => {
   }
   const finalReport = { report: { status: 'final', result: 'completed' } }
   const autoEnded = {
-    outcome: 'cancelled',
+    outcome: 'canceled',
     endReason: { reason: 'auto-ended', detail: 'No server activity for one hour.' },
   }
 

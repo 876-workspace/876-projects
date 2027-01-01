@@ -77,8 +77,8 @@ describe('execution sweep', () => {
       id: { in: ['ghost'] },
     })
     expect(write.data).toMatchObject({
-      status: 'cancelled',
-      sessionOutcome: 'cancelled',
+      status: 'canceled',
+      sessionOutcome: 'canceled',
       finishedAt: 5_000n,
     })
     expect(write.data.terminationReason).toMatch(/^auto-ended: /)
@@ -138,8 +138,8 @@ describe('execution sweep', () => {
       createdAt: { lte: 100_000n - 86_400n },
     })
     expect(update.mock.calls[0]![0].data).toMatchObject({
-      status: 'cancelled',
-      sessionOutcome: 'cancelled',
+      status: 'canceled',
+      sessionOutcome: 'canceled',
       reportSummary: 'Never started.',
       terminationReason: 'canceled: never started',
     })
@@ -163,7 +163,7 @@ describe('execution sweep', () => {
     expect(probe).toContain('"children":{"none"')
     const write = update.mock.calls[0]![0] as { data: Record<string, unknown> }
     expect(write.data.terminationReason).toMatch(/^lost: /)
-    expect(write.data).toMatchObject({ status: 'cancelled', finishedAt: 10_000n })
+    expect(write.data).toMatchObject({ status: 'canceled', finishedAt: 10_000n })
   })
 
   it('rechecks the heartbeat and activity on the write and leaves racing sessions alone', async () => {

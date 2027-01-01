@@ -463,7 +463,7 @@ describe('updateProcessRuntime', () => {
       where: { id: 'agex_queued' },
       data: {
         status: 'canceled',
-        sessionOutcome: 'cancelled',
+        sessionOutcome: 'canceled',
         terminationReason: 'canceled: cancelled by orchestrator',
         finishedAt: 200n,
         updatedAt: 200n,
@@ -506,7 +506,7 @@ describe('updateProcessRuntime', () => {
     if (status === 'running') {
       expect(mocks.tx.execution.update).toHaveBeenCalledWith({
         where: { id: 'agex_rex' },
-        data: expect.objectContaining({ status: 'canceled', sessionOutcome: 'cancelled' }),
+        data: expect.objectContaining({ status: 'canceled', sessionOutcome: 'canceled' }),
       })
       expect(mocks.tx.issueClaim.updateMany).toHaveBeenCalledOnce()
     } else {

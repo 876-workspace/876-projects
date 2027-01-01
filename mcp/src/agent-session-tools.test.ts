@@ -876,7 +876,7 @@ describe('agent sessions', () => {
       )
       const rejected = await callOperation(s.registry, 'session.end', {
         session: 'child',
-        outcome: 'cancelled',
+        outcome: 'canceled',
         summary: 'x',
         endReason: 'auto-ended',
       })

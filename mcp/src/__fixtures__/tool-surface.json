@@ -386,7 +386,7 @@
           "enum": [
             "completed",
             "failed",
-            "cancelled",
+            "canceled",
             "handed_off"
           ],
           "description": "On end."

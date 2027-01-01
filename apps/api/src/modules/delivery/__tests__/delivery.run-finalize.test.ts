@@ -946,7 +946,7 @@ describe('delivery.run-finalize', () => {
     })
   })
 
-  it.each([null, 'cancelled', 'failed'])(
+  it.each([null, 'canceled', 'failed'])(
     'finalizes with root status %s',
     async (rootStatus) => {
       const nowSec = 1_700_000_000n
@@ -1087,7 +1087,7 @@ describe('delivery.run-finalize', () => {
           expect.objectContaining({
             id: 'devt_finalize_agex_root',
             eventType:
-              rootStatus === 'cancelled'
+              rootStatus === 'canceled'
                 ? 'execution.canceled'
                 : 'execution.failed',
           })

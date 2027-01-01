@@ -146,8 +146,8 @@ describe('agent session activity repository', () => {
       ],
     })
     expect(expired.data).toMatchObject({
-      status: 'cancelled',
-      sessionOutcome: 'cancelled',
+      status: 'canceled',
+      sessionOutcome: 'canceled',
       finishedAt: 10_000n,
     })
     // Server-written reasons, so the UI never infers auto-end from summary text.
@@ -202,8 +202,8 @@ describe('agent session activity repository', () => {
     })
     expect(STALLED_CHILD_SECONDS).toBe(3n * 60n * 60n)
     expect(stalledChild.data).toMatchObject({
-      status: 'cancelled',
-      sessionOutcome: 'cancelled',
+      status: 'canceled',
+      sessionOutcome: 'canceled',
       finishedAt: 20_000n,
     })
     expect(stalledChild.data.terminationReason).toMatch(
@@ -510,7 +510,7 @@ describe('agent session activity repository', () => {
         tenantId: 'tenant',
         id: { in: ['ended_here', 'raced_away'] },
         finishedAt: 10_000n,
-        status: 'cancelled',
+        status: 'canceled',
       },
       select: { id: true },
     })

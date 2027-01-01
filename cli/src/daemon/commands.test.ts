@@ -419,7 +419,7 @@ describe('daemon commands', () => {
       state: 'ended',
       endedAt: '2026-11-24T04:00:00Z',
       processStatus: 'running',
-      outcome: 'cancelled',
+      outcome: 'canceled',
       endReason: { reason: 'auto-ended', detail: 'Issue closed' },
       report: null,
     } as never

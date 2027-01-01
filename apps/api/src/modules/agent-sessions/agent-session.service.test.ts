@@ -374,7 +374,7 @@ beforeEach(() => {
             row.nativeRef === nativeRef &&
             row.finishedAt === null &&
             row.sessionOutcome === null &&
-            !['completed', 'failed', 'cancelled', 'canceled'].includes(
+            !['completed', 'failed', 'canceled'].includes(
               row.status
             )
         )
@@ -1220,7 +1220,7 @@ Without Projects access, return report for orchestrator to save, then:
     expect(result.data?.sessions[0]?.children?.[0]?.report).toBeNull()
     expect((await retrieve('org', 'root')).data?.report?.id).toBe('partial')
   })
-  it.each(['completed', 'failed', 'cancelled', 'handed_off'] as const)(
+  it.each(['completed', 'failed', 'canceled', 'handed_off'] as const)(
     'closes open assigned tasks when a session ends %s',
     async (outcome) => {
       rows.push(row('root'))
@@ -1590,7 +1590,7 @@ Without Projects access, return report for orchestrator to save, then:
     expect(mocks.run).not.toHaveBeenCalled()
     expect(mocks.issue).not.toHaveBeenCalled()
   })
-  it.each(['completed', 'failed', 'cancelled'] as const)(
+  it.each(['completed', 'failed', 'canceled'] as const)(
     'ends with outcome %s and closes all executions on the root run',
     async (outcome) => {
       rows.push(
@@ -1662,7 +1662,7 @@ Without Projects access, return report for orchestrator to save, then:
       executionId: 'root',
     })
     const input = {
-      outcome: 'cancelled',
+      outcome: 'canceled',
       summary: 'Cancel',
       onlyUnowned: true,
     } as const
@@ -1673,7 +1673,7 @@ Without Projects access, return report for orchestrator to save, then:
 
     tx.executionRuntimeBinding.findFirst.mockResolvedValueOnce(null)
     expect((await service.end('org', 'root', input)).data?.outcome).toBe(
-      'cancelled'
+      'canceled'
     )
     expect(tx.run.update).not.toHaveBeenCalled()
   })
@@ -1685,7 +1685,7 @@ Without Projects access, return report for orchestrator to save, then:
     ])
 
     const result = await service.end('org', 'root', {
-      outcome: 'cancelled',
+      outcome: 'canceled',
       summary: 'Cancel',
       onlyUnowned: true,
     })
@@ -1834,7 +1834,7 @@ Without Projects access, return report for orchestrator to save, then:
       row('dead-oldest', {
         startedAt: 1n,
         finishedAt: timestamp,
-        sessionOutcome: 'cancelled',
+        sessionOutcome: 'canceled',
       }),
       row('live-a', { startedAt: 2n }),
       row('live-b', { startedAt: 3n }),
@@ -2901,7 +2901,7 @@ describe('session activity', () => {
       }),
       row('child-cancelled', {
         parentExecutionId: 'root',
-        status: 'cancelled',
+        status: 'canceled',
       }),
       row('child-exited-runtime', {
         parentExecutionId: 'root',

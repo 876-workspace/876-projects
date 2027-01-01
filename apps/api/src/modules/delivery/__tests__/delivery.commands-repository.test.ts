@@ -270,7 +270,7 @@ describe('delivery.commands-repository', () => {
       where: { id: 'agex_pending' },
       data: expect.objectContaining({
         status: 'canceled',
-        sessionOutcome: 'cancelled',
+        sessionOutcome: 'canceled',
         finishedAt: 200n,
       }),
     })

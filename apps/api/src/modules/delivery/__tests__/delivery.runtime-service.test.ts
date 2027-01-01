@@ -30,6 +30,7 @@ const {
   isTerminalRuntimeStatus,
   VALID_RUNTIME_STATUS_TRANSITIONS,
 } = await import('../delivery.runtime-service.js')
+const { updateDelegationRuntimeBodySchema } = await import('../delivery.schemas.js')
 
 describe('runtime binding', () => {
   beforeEach(() => {
@@ -527,4 +528,21 @@ describe('supervised launch updates', () => {
       })
     )
   })
+})
+
+describe('a runtime update with the end of a worker', () => {
+  it.each([{}, { endReason: null }])(
+    'refuses a detail without a reason and names the missing field: %j',
+    (body) => {
+      const result = updateDelegationRuntimeBodySchema.safeParse({
+        runtimeStatus: 'exited',
+        endDetail: 'The tool stopped answering.',
+        ...body,
+      })
+
+      expect(result.error?.issues.map((issue) => issue.path)).toEqual([
+        ['endReason'],
+      ])
+    }
+  )
 })

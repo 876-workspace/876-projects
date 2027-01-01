@@ -355,7 +355,7 @@ export async function produceChildExitedNotice(params: {
       status: params.status,
       endClass: params.endClass ?? null,
       quotaResetAt: params.quotaResetAt ?? null,
-      causeText: params.causeText ?? null,
+      causeText: causeText,
       reportId: params.report?.id ?? null,
     },
     dedupeKey: `terminal:${params.execution.id}`,

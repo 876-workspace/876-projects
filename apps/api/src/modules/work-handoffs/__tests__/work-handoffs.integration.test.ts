@@ -508,8 +508,8 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
             include: { runtimeBinding: true },
           })
         ).toMatchObject({
-          status: 'cancelled',
-          sessionOutcome: 'cancelled',
+          status: 'canceled',
+          sessionOutcome: 'canceled',
           reportSummary: 'The handoff was closed',
           terminationReason: 'canceled: The handoff was closed',
           runtimeBinding: { runtimeStatus: 'cancelled' },

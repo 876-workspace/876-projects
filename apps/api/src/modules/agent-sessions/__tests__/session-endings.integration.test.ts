@@ -327,7 +327,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         })
       ).toMatchObject({ state: 'cancelled', reasonDetail: 'session ended' })
       expect(await execution('queued')).toMatchObject({
-        sessionOutcome: 'cancelled',
+        sessionOutcome: 'canceled',
       })
       expect(await released('queued')).toBe(true)
       expect(await launchState('unposted')).toBe('cancelled')

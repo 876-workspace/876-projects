@@ -55,7 +55,7 @@ describe('rowStatus', () => {
       'auto-ended stale row',
       {
         endReason: { reason: 'auto-ended', detail: null },
-        outcome: 'cancelled',
+        outcome: 'canceled',
       },
       'quiet',
       'Stopped',
@@ -64,7 +64,7 @@ describe('rowStatus', () => {
       'auto-ended even with work',
       {
         endReason: { reason: 'auto-ended', detail: null },
-        outcome: 'cancelled',
+        outcome: 'canceled',
         taskCounts: { total: 2, completed: 1, inProgress: 0 },
       },
       'quiet',
@@ -128,7 +128,7 @@ describe('rowStatus', () => {
       'attention',
       'Stopped',
     ],
-    ['canceled with work', { outcome: 'cancelled' }, 'quiet', 'Stopped'],
+    ['canceled with work', { outcome: 'canceled' }, 'quiet', 'Stopped'],
     [
       'old row: no outcome, final report',
       { report: { title: 'r', status: 'final' } },

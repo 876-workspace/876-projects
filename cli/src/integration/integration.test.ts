@@ -624,7 +624,7 @@ describe('child sessions', () => {
     [
       { error: 'Interrupted by user', is_interrupt: true },
       {
-        outcome: 'cancelled',
+        outcome: 'canceled',
         summary: 'Sub-agent was interrupted before it finished',
         endReason: 'canceled',
         endDetail: 'Interrupted by user',

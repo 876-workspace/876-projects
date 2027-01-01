@@ -659,8 +659,8 @@ describe('delegation tokens', () => {
             id: 'agex_parent',
             parentExecutionId: null,
             role: 'orchestrator',
-            status: 'cancelled',
-            sessionOutcome: 'cancelled',
+            status: 'canceled',
+            sessionOutcome: 'canceled',
           })
         : executionRow()
     )
@@ -672,7 +672,7 @@ describe('delegation tokens', () => {
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/delegation-execution-terminal')
     expect(result.error?.message).toContain('agex_parent')
-    expect(result.error?.message).toContain('cancelled')
+    expect(result.error?.message).toContain('canceled')
     expect(repository.createDelegationToken).not.toHaveBeenCalled()
   })
 
