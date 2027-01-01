@@ -159,7 +159,7 @@
             "properties": {
               "ref": {
                 "type": "string",
-                "description": "Target key or ID; omit for create."
+                "description": "Target key or ID; on create, only the Issue it belongs to."
               },
               "input": {
                 "type": "object",

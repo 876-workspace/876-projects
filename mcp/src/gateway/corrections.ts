@@ -1,7 +1,9 @@
 /**
  * What 876 corrects in a refused call (D03), and the answer of a refusal: the
- * problems, then the corrected call or where to read the shape. A read whose
- * intent has one meaning runs; a write is never changed and then run.
+ * problems, then the corrected call or where to read the shape. A call runs
+ * when only one meaning is possible and nothing that was sent is lost. For a
+ * write those cases are few and named: `itemInput` below and `alsoNamed` in
+ * tool-definition.ts. Field names inside a write are never guessed.
  */
 import type { CallToolResult } from '@modelcontextprotocol/server'
 
@@ -16,7 +18,16 @@ import {
 import type { Operation } from '../operations/types.js'
 import { toolPolicyDenial } from '../tool-authorization.js'
 import { ANSWER_LIMITS } from './limits.js'
-import { limitSentTwice, moreProblems, shapeLine, tryLine } from './messages.js'
+import {
+  REF_NOT_SUPPORTED,
+  REVISION_NOT_SUPPORTED,
+  limitSentTwice,
+  moreProblems,
+  refNotUsedByCreate,
+  refSentTwice,
+  shapeLine,
+  tryLine,
+} from './messages.js'
 import type { ReadArgs } from './read.js'
 import { operationId, type GatewayDeps } from './tool-definition.js'
 
@@ -295,10 +306,58 @@ export function inputRefusal(
   return result
 }
 
-type WriteItem = {
+export type WriteItem = {
   ref?: string
   input?: Json
   expectedRevision?: number
+}
+
+/** The names an Issue target may be sent under; the operation takes one. */
+const ISSUE_TARGET_NAMES = ['ref', 'issue', 'issueId'] as const
+
+/**
+ * The field that `ref` of a write item fills. A create has no record to point
+ * at yet, so there it fills only a field that is itself called `ref`.
+ */
+const refFieldOf = (op: Operation): string | undefined =>
+  op.action === 'create'
+    ? 'ref' in op.inputSchema.shape
+      ? 'ref'
+      : undefined
+    : op.refParam
+
+/** The input an operation gets for one write item, or why it cannot. */
+export function itemInput(
+  op: Operation,
+  item: WriteItem
+): { input: Json } | { error: string } {
+  const input: Json = { ...item.input }
+  if (item.ref !== undefined) {
+    const field = refFieldOf(op)
+    if (!field)
+      return {
+        error:
+          op.action === 'create'
+            ? refNotUsedByCreate(op.resource)
+            : REF_NOT_SUPPORTED,
+      }
+
+    const sent =
+      op.action === 'create'
+        ? ISSUE_TARGET_NAMES.filter((name) => input[name] !== undefined)
+        : []
+    const other = sent.find((name) => input[name] !== item.ref)
+    if (other) return { error: refSentTwice(item.ref, other, input[other]) }
+
+    // Sent twice with one value: the input already names it.
+    if (!sent.length) input[field] = item.ref
+  }
+  if (item.expectedRevision !== undefined) {
+    if (!('expectedRevision' in op.inputSchema.shape))
+      return { error: REVISION_NOT_SUPPORTED }
+    input.expectedRevision = item.expectedRevision
+  }
+  return { input }
 }
 
 /** The input the operation gets from a gateway call. */
@@ -306,15 +365,8 @@ function operationInput(tool: CorrectedTool, op: Operation, args: Json): Json {
   if (tool === 'projects_workflow') return { ...(args.input as Json) }
   if (tool === 'projects_write') {
     const item = (args.items as WriteItem[])[0]!
-    return {
-      ...item.input,
-      ...(item.ref !== undefined && op.action !== 'create' && op.refParam
-        ? { [op.refParam]: item.ref }
-        : {}),
-      ...(item.expectedRevision !== undefined
-        ? { expectedRevision: item.expectedRevision }
-        : {}),
-    }
+    const prepared = itemInput(op, item)
+    return 'input' in prepared ? prepared.input : { ...item.input }
   }
   const refs = args.refs as string[] | undefined
   return {
@@ -339,8 +391,8 @@ function inCall(
     const item = (args.items as WriteItem[])[0]!
     if (
       at.length === 1 &&
-      head === op.refParam &&
-      op.action !== 'create' &&
+      head === refFieldOf(op) &&
+      (op.action !== 'create' || item.ref !== undefined) &&
       !(head! in (item.input ?? {}))
     )
       return ['items', 0, 'ref']

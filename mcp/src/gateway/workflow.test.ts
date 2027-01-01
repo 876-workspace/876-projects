@@ -50,6 +50,29 @@ describe('projects_workflow', () => {
     expect((await run(g, { name: 'issue.get' })).isError).toBe(true)
   })
 
+  it('takes the name from workflow, unless name says another one', async () => {
+    const g = await gateway()
+    const dispatch = vi
+      .spyOn(g.registry, 'dispatch')
+      .mockResolvedValue({ content: [{ type: 'text', text: 'ok' }] })
+    const input = { execution: 'agex_1' }
+    const ran = await run(g, { workflow: 'execution.report', input })
+    expect(ran.isError, textOf(ran)).not.toBe(true)
+    expect(dispatch.mock.calls[0]!.slice(0, 2)).toEqual([
+      'execution.report',
+      input,
+    ])
+
+    const refused = await run(g, {
+      workflow: 'execution.report',
+      name: 'docs.check',
+      input,
+    })
+    expect(refused.isError).toBe(true)
+    expect(textOf(refused)).toContain('unknown field workflow')
+    expect(dispatch).toHaveBeenCalledTimes(1)
+  })
+
   it('requires confirm for irreversible workflows and runs nothing without it', async () => {
     const g = await gateway()
     for (const name of [

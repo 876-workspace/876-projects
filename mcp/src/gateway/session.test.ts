@@ -791,7 +791,9 @@ describe('projects_session', () => {
         arguments: { action: 'start', title: 'Hijack' },
       })
       expect(envStartReplace.isError).toBe(true)
-      expect(textOf(envStartReplace)).toContain('use your bound session')
+      expect(textOf(envStartReplace)).toContain(
+        'you were launched for session agex_env_worker and keep it'
+      )
       vi.stubEnv('PROJECTS_EXECUTION_ID', '')
 
       // 8. Finding 7: child start with parent does not clobber parent reportedRole,
@@ -1142,7 +1144,20 @@ describe('projects_session', () => {
       },
     })
     expect(refusedAfterMove.isError).toBe(true)
-    expect(textOf(refusedAfterMove)).toContain('use your bound session')
+    // The agent cannot be told from its sub-agent, so both ways out are written.
+    expect(textOf(refusedAfterMove)).toContain(
+      'session agex_bucket_1 is open on PROJ-243'
+    )
+    expect(textOf(refusedAfterMove)).toContain(
+      '{"action":"end","session":"agex_bucket_1",'
+    )
+    expect(textOf(refusedAfterMove)).toContain(
+      '{"action":"start","title":"Hijack","parent":"agex_bucket_1"}'
+    )
+    expect(refusedAfterMove.structuredContent).toMatchObject({
+      error: { code: 'auth/forbidden-capability' },
+    })
+    expect(JSON.stringify(refusedAfterMove.structuredContent).length).toBeLessThan(600)
     expect(startSpy.mock.calls.length).toBe(startCount)
 
     // 3. Env-bound session on the no-Issue bucket WITHOUT nativeRef moves in place via update (no duplicate start).
@@ -1277,7 +1292,230 @@ describe('projects_session', () => {
       },
     })
     expect(deniedStart.isError).toBe(true)
-    expect(textOf(deniedStart)).toContain('use your bound session')
+    expect(textOf(deniedStart)).toContain(
+      'you were launched for session agex_worker_1 and keep it'
+    )
+    expect(textOf(deniedStart)).not.toContain('"action":"end"')
     expect(startSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('projects_session after the end of a session', () => {
+  const ended = (over: Record<string, unknown> = {}) => ({
+    data: {
+      ...sessionData,
+      id: 'agex_own',
+      projectId: 'prj_1',
+      issueKey: 'PROJ-1',
+      state: 'ended',
+      executionStatus: 'completed',
+      endReason: null,
+      report: null,
+      ...over,
+    },
+    error: null,
+  })
+  const alreadyEnded = {
+    data: null,
+    error: { code: 'agent-sessions/ended', message: 'This agent session has ended.' },
+  }
+  const finalReport = { report: { status: 'final', result: 'completed' } }
+  const autoEnded = {
+    outcome: 'cancelled',
+    endReason: { reason: 'auto-ended', detail: 'No server activity for one hour.' },
+  }
+
+  async function setup(session: Record<string, unknown> = {}) {
+    const g = await gateway()
+    g.fetchMock.mockImplementation(async () =>
+      Response.json(
+        { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+        { status: 404 }
+      )
+    )
+    vi.spyOn(g.operator.delivery.runs, 'context').mockResolvedValue({
+      data: { trackingHealth: { requirements: [] } },
+      error: null,
+    } as never)
+    const retrieve = vi
+      .spyOn(g.operator.agentSessions, 'retrieve')
+      .mockResolvedValue(ended(session) as never)
+    const update = vi.spyOn(g.operator.agentSessions, 'update')
+    const end = vi.spyOn(g.operator.agentSessions, 'end')
+    const call = (args: Record<string, unknown>) =>
+      g.client.callTool({ name: 'projects_session', arguments: args })
+    return { g, retrieve, update, end, call }
+  }
+  const tasks = [{ title: 'one', status: 'done' }]
+  const finish = { action: 'end', outcome: 'completed', summary: 'Done' }
+
+  it('saves the to-do list, then ends', async () => {
+    const s = await setup({ state: 'active' })
+    setCurrentSession('agex_own')
+    s.update.mockResolvedValue(ended() as never)
+    s.end.mockResolvedValue(ended() as never)
+    const result = await s.call({ ...finish, tasks })
+    expect(result.isError, textOf(result)).not.toBe(true)
+    expect(s.update).toHaveBeenCalledWith('org_test_123', 'agex_own', { tasks })
+    expect(s.update.mock.invocationCallOrder[0]).toBeLessThan(
+      s.end.mock.invocationCallOrder[0]!
+    )
+    expect(textOf(result)).not.toContain('not saved')
+  })
+
+  it('ends without the to-do list when it cannot be saved, and says so', async () => {
+    const s = await setup({ state: 'active' })
+    setCurrentSession('agex_own')
+    s.update.mockResolvedValue({
+      data: null,
+      error: { code: 'projects/invalid-request', message: 'Bad task.' },
+    } as never)
+    s.end.mockResolvedValue(ended() as never)
+    const result = await s.call({ ...finish, tasks })
+    expect(result.isError).not.toBe(true)
+    expect(textOf(result)).toContain('The to-do list was not saved: Bad task.')
+  })
+
+  it('saves and ends nothing while a child has no acknowledgement', async () => {
+    const child = { id: 'agex_child', issueId: 'iss_1', outcome: null, report: null }
+    const s = await setup({
+      state: 'active',
+      identity: { role: 'orchestrator' },
+      children: [child],
+    })
+    setCurrentSession('agex_own')
+    s.end.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'agent-sessions/unfinished-children',
+        message: 'Unfinished child executions require acknowledgement.',
+        details: { children: [child] },
+      },
+    } as never)
+    const refused = await s.call({ ...finish, tasks })
+    expect(refused.isError).toBe(true)
+    expect(textOf(refused)).toContain('agex_child still open')
+    expect(s.update).not.toHaveBeenCalled()
+
+    s.update.mockResolvedValue(ended() as never)
+    s.end.mockResolvedValue(ended() as never)
+    const accepted = await s.call({
+      ...finish,
+      tasks,
+      acknowledgements: [{ childId: 'agex_child', reason: 'reviewed' }],
+    })
+    expect(accepted.isError, textOf(accepted)).not.toBe(true)
+    expect(s.update).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers a second end with the recorded outcome, with and without its id', async () => {
+    const s = await setup()
+    setCurrentSession('agex_own')
+    s.end
+      .mockResolvedValueOnce(ended() as never)
+      .mockResolvedValue(alreadyEnded as never)
+    expect((await s.call(finish)).isError).not.toBe(true)
+    for (const id of [{}, { session: 'agex_own' }]) {
+      const again = await s.call({ ...finish, ...id, outcome: 'failed', tasks })
+      expect(again.isError, textOf(again)).not.toBe(true)
+      expect(textOf(again)).toContain('already ended with outcome completed')
+      expect(textOf(again)).toContain('stays completed, not failed')
+      expect(textOf(again)).toContain('to-do list included')
+      expect(again.structuredContent).toMatchObject({ outcome: 'completed' })
+    }
+  })
+
+  it('accepts a late update after the final report and says nothing was saved', async () => {
+    const s = await setup({ ...finalReport, outcome: null })
+    vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_own')
+    s.update.mockResolvedValue(alreadyEnded as never)
+    const late = await s.call({ action: 'update', note: 'Last', role: 'orchestrator' })
+    expect(late.isError, textOf(late)).not.toBe(true)
+    expect(textOf(late)).toContain('Nothing from this update was saved')
+    expect(late.structuredContent).toMatchObject({
+      notices: [expect.stringContaining('Nothing from this update was saved')],
+    })
+    expect(getReportedSessionRole()).toBeUndefined()
+  })
+
+  it('refuses an update after an automatic end, each time with the start that works', async () => {
+    const s = await setup(autoEnded)
+    setCurrentSession('agex_own')
+    s.update.mockResolvedValue(alreadyEnded as never)
+    for (const id of [{}, { session: 'agex_own' }]) {
+      const result = await s.call({ action: 'update', ...id, tasks })
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain('No server activity for one hour.')
+      expect(textOf(result)).toContain(
+        'projects_session {"action":"start","title":"Gateway work","issue":"PROJ-1"}'
+      )
+    }
+    const start = vi
+      .spyOn(s.g.operator.agentSessions, 'start')
+      .mockResolvedValue({
+        data: { session: { ...sessionData, id: 'agex_new' }, url: 'https://x.test' },
+        error: null,
+      } as never)
+    const started = await s.call({
+      action: 'start',
+      title: 'Gateway work',
+      issue: 'PROJ-1',
+    })
+    expect(started.isError, textOf(started)).not.toBe(true)
+    expect(start).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells a launched worker that it cannot start another session', async () => {
+    const s = await setup(autoEnded)
+    vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_own')
+    s.update.mockResolvedValue(alreadyEnded as never)
+    const result = await s.call({ action: 'update', note: 'Still here' })
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain('cannot start another')
+    expect(textOf(result)).not.toContain('"action":"start"')
+  })
+
+  it('does not tell a caller the outcome of an ended session of somebody else', async () => {
+    const s = await setup({ ...finalReport, id: 'agex_other', outcome: 'failed' })
+    s.update.mockResolvedValue(alreadyEnded as never)
+    s.end.mockResolvedValue(alreadyEnded as never)
+    for (const args of [{ action: 'update', note: 'n' }, finish]) {
+      const unbound = await s.call({ ...args, session: 'agex_other' })
+      expect(unbound.isError).toBe(true)
+      expect(textOf(unbound)).toContain('This agent session has ended.')
+      expect(JSON.stringify(unbound)).not.toContain('failed')
+    }
+    expect(s.retrieve).not.toHaveBeenCalled()
+
+    setCurrentSession('agex_own')
+    vi.spyOn(s.g.operator.agentSessions, 'retrieveStatus').mockResolvedValue({
+      data: { id: 'agex_other', parentId: 'agex_stranger' },
+      error: null,
+    } as never)
+    const calls = s.end.mock.calls.length
+    const bound = await s.call({ ...finish, session: 'agex_other' })
+    expect(textOf(bound)).toContain('does not match the bound session')
+    expect(s.end.mock.calls.length).toBe(calls)
+  })
+
+  it('starts in a stage that only updates took before', async () => {
+    const s = await setup()
+    const start = vi
+      .spyOn(s.g.operator.agentSessions, 'start')
+      .mockResolvedValue({
+        data: { session: { ...sessionData, id: 'agex_new' }, url: 'https://x.test' },
+        error: null,
+      } as never)
+    const result = await s.call({
+      action: 'start',
+      title: 'Review',
+      issue: 'PROJ-2',
+      stage: 'reviewing',
+    })
+    expect(result.isError, textOf(result)).not.toBe(true)
+    expect(start).toHaveBeenCalledWith(
+      'org_test_123',
+      expect.objectContaining({ stage: 'reviewing' })
+    )
   })
 })

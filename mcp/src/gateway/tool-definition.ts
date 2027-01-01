@@ -41,6 +41,23 @@ export type GatewayToolSpec<S extends z.ZodType> = {
   inputSchema: S
   /** A top-level enum field the server accepts any string for at runtime. */
   relaxEnum?: { key: string; placeholder: string }
+  /**
+   * Another name accepted for a top-level field when that field is missing or
+   * holds the same value. The published schema keeps the field's own name.
+   */
+  alsoNamed?: { name: string; field: string }
+}
+
+/** The call with a field sent under its other name; unchanged when they differ. */
+function withFieldName(
+  value: unknown,
+  { name, field }: { name: string; field: string }
+): unknown {
+  if (value === null || typeof value !== 'object' || !(name in value))
+    return value
+  const { [name]: other, ...rest } = value as Record<string, unknown>
+  if (rest[field] === undefined) return { ...rest, [field]: other }
+  return rest[field] === other ? rest : value
 }
 
 const withoutSchemaMarker = (schema: Record<string, unknown>) =>
@@ -53,11 +70,15 @@ const withoutSchemaMarker = (schema: Record<string, unknown>) =>
  * use (so common spellings are forgiven and a failure is deferred to the
  * handler), and an emitted JSON Schema without a `$schema` marker. With
  * `relaxEnum`, a string outside that top-level enum is accepted at runtime
- * while the advertised schema keeps its enum.
+ * while the advertised schema keeps its enum. `alsoNamed` works the same way
+ * for one field name.
  */
 export function gatewaySchema<S extends z.ZodType>(
   schema: S,
-  relaxEnum?: { key: string; placeholder: string }
+  {
+    relaxEnum,
+    alsoNamed,
+  }: Pick<GatewayToolSpec<S>, 'relaxEnum' | 'alsoNamed'> = {}
 ): S {
   const lenient = lenientSchema(schema, { deferErrors: true })
   const standard = lenient['~standard'] as unknown as {
@@ -77,7 +98,8 @@ export function gatewaySchema<S extends z.ZodType>(
         output: (options: unknown) =>
           withoutSchemaMarker(standard.jsonSchema.output(options)),
       },
-      validate(value: unknown) {
+      validate(given: unknown) {
+        const value = alsoNamed ? withFieldName(given, alsoNamed) : given
         if (
           relaxEnum &&
           value !== null &&
@@ -128,7 +150,7 @@ export function registerGatewayTool<S extends z.ZodType>(
       title: spec.title,
       description: spec.description,
       annotations: spec.annotations,
-      inputSchema: gatewaySchema(spec.inputSchema, spec.relaxEnum),
+      inputSchema: gatewaySchema(spec.inputSchema, spec),
     },
     (async (args: unknown, extra: ServerContext) => {
       const message = deferredInputError(args)

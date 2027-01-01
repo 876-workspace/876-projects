@@ -546,6 +546,76 @@ describe('projects_write', () => {
     )
   })
 
+  it('comments on the Issue each item names by ref, several in one call', async () => {
+    const g = await gateway()
+    g.fetchMock.mockImplementation(async () =>
+      Response.json(
+        { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+        { status: 404 }
+      )
+    )
+    const create = vi
+      .spyOn(g.operator.comments, 'create')
+      .mockResolvedValue({ data: mockComment, error: null })
+    const refs = ['CORE-1', 'CORE-2', 'CORE-3', 'CORE-4']
+    const result = await write(g, {
+      resource: 'issue_comment',
+      action: 'create',
+      items: refs.map((ref) => ({ ref, input: { body: `On ${ref}` } })),
+    })
+    expect(result.isError, textOf(result)).not.toBe(true)
+    expect(
+      create.mock.calls.map(([, ref, input]) => [ref, input.body])
+    ).toEqual(refs.map((ref) => [ref, `On ${ref}`]))
+    expect(textOf(result).split('\n')[0]).toBe(
+      'issue_comment.create: 4 of 4 succeeded'
+    )
+  })
+
+  it('refuses a comment whose ref and input name two Issues, and runs one that repeats it', async () => {
+    const g = await gateway()
+    g.fetchMock.mockImplementation(async () =>
+      Response.json(
+        { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+        { status: 404 }
+      )
+    )
+    const create = vi
+      .spyOn(g.operator.comments, 'create')
+      .mockResolvedValue({ data: mockComment, error: null })
+    const comment = (input: Record<string, unknown>) =>
+      write(g, {
+        resource: 'issue_comment',
+        action: 'create',
+        items: [{ ref: 'CORE-1', input: { body: 'Text', ...input } }],
+      })
+    for (const field of ['ref', 'issue']) {
+      const refused = await comment({ [field]: 'CORE-2' })
+      expect(refused.isError).toBe(true)
+      expect(textOf(refused)).toContain(
+        `ref "CORE-1" and input.${field} "CORE-2" differ; send one.`
+      )
+    }
+    expect(create).not.toHaveBeenCalled()
+
+    const repeated = await comment({ issue: 'CORE-1' })
+    expect(repeated.isError, textOf(repeated)).not.toBe(true)
+    expect(create.mock.calls.map((call) => call[1])).toEqual(['CORE-1'])
+  })
+
+  it('refuses a ref on a create that has no place for it', async () => {
+    const g = await gateway()
+    const create = vi.spyOn(g.operator.issues, 'create')
+    const result = await write(g, {
+      resource: 'issue',
+      action: 'create',
+      items: [{ ref: 'CORE-1', input: { project: 'CORE', title: 'New' } }],
+    })
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain('issue.create takes no ref')
+    expect(create).not.toHaveBeenCalled()
+  })
+
   it('creates an issue_dependency without ref by deriving the target from successorIssueId (PROJ-179)', async () => {
     const g = await gateway()
     const createDep = vi

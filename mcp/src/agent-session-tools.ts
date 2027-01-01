@@ -30,7 +30,12 @@ import {
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
-import { unfinishedChildren, type ClientError } from '@876/projects/contracts'
+import {
+  AGENT_SESSION_STAGES,
+  unfinishedChildren,
+  type AgentSession,
+  type ClientError,
+} from '@876/projects/contracts'
 import {
   describeExecution,
   formatLiveAgents,
@@ -98,9 +103,38 @@ const endedBoundSessionOrgs = new Set<string>()
 const sessionBriefRefs = new Map<string, Set<string>>()
 /** Live child session joined for a Brief under a parent, keyed by `${org}:${parentId}:${briefRef}`. */
 const ownedBriefChildren = new Map<string, string>()
+/**
+ * Ended sessions that callers on this process owned, keyed by `${org}:${id}`,
+ * with the conversation that owned each: only its later calls may still learn
+ * the outcome. `byCall` when one of them ended it with `session.end`.
+ */
+const endedOwnSessions = new Map<
+  string,
+  { conversation: string; byCall: boolean }
+>()
+/** The last bound session of each conversation that ended, keyed by `${org}:${conversation}`. */
+const endedBoundSessions = new Map<string, string>()
 let attemptedRequestPidAdoption = false
 
+const conversationKey = () => nativeWorkSessionKey() ?? ''
+
+function endedOwnSession(organizationId: string, id: string) {
+  const ended = endedOwnSessions.get(`${organizationId}:${id}`)
+  return ended?.conversation === conversationKey() ? ended : undefined
+}
+
+function setBounded<V>(map: Map<string, V>, key: string, value: V) {
+  map.delete(key)
+  map.set(key, value)
+  if (map.size <= MAX_TRACKED_SESSIONS) return
+
+  const oldest = map.keys().next().value
+  if (oldest !== undefined) map.delete(oldest)
+}
+
 function forgetOwnedSessions() {
+  endedOwnSessions.clear()
+  endedBoundSessions.clear()
   ownedChildSessions.clear()
   detachedOwnedChildren.clear()
   endedBoundSessionOrgs.clear()
@@ -128,6 +162,26 @@ function releaseEndedCurrentSession(organizationId: string, endedId: string) {
     currentSession = undefined
     attemptedRequestPidAdoption = false
   }
+}
+
+/** Lets go of the caller's own session, known to have ended. */
+function noteEndedSession(
+  organizationId: string,
+  id: string,
+  boundSession: string | undefined,
+  byCall: boolean
+) {
+  const conversation = conversationKey()
+  setBounded(endedOwnSessions, `${organizationId}:${id}`, {
+    conversation,
+    byCall: byCall || Boolean(endedOwnSession(organizationId, id)?.byCall),
+  })
+  if (id === boundSession)
+    setBounded(endedBoundSessions, `${organizationId}:${conversation}`, id)
+  markSessionEnded(id)
+  if (id === boundSession || id === currentSession)
+    releaseEndedCurrentSession(organizationId, id)
+  else removeOwnedChild(organizationId, id)
 }
 
 function removeOwnedChild(organizationId: string, childId: string) {
@@ -528,14 +582,26 @@ export async function adoptSessionForRequest(
   return undefined
 }
 const text = z.string().min(1)
-const stage = z.enum([
-  'planning',
-  'implementing',
-  'verifying',
-  'reviewing',
-  'blocked',
-  'waiting',
-])
+const stage = z.enum(AGENT_SESSION_STAGES)
+/** The whole to-do list, as an update or an end sends it. */
+const reportedTasks = z
+  .array(
+    z.object({
+      title: text.max(300),
+      issueId: text
+        .optional()
+        .describe('Issue doing this task, in the same project.'),
+      workerExecutionIds: z
+        .array(text)
+        .max(50)
+        .optional()
+        .describe(
+          'Direct child executions doing this task. Omit to preserve links; [] detaches. Worker todos stay on the worker.'
+        ),
+      status: z.enum(['pending', 'in_progress', 'done', 'skipped']),
+    })
+  )
+  .max(50)
 export const sessionSchemas = {
   'session.start': z.object({
     title: text.max(200),
@@ -551,7 +617,7 @@ export const sessionSchemas = {
       )
       .max(50)
       .optional(),
-    stage: z.enum(['planning', 'implementing']).optional(),
+    stage: stage.optional(),
     project: text.optional(),
     issue: text.optional(),
     goal: text.optional(),
@@ -570,25 +636,7 @@ export const sessionSchemas = {
     goal: text.optional(),
     stage: stage.optional(),
     note: text.max(1000).optional(),
-    tasks: z
-      .array(
-        z.object({
-          title: text.max(300),
-          issueId: text
-            .optional()
-            .describe('Issue doing this task, in the same project.'),
-          workerExecutionIds: z
-            .array(text)
-            .max(50)
-            .optional()
-            .describe(
-              'Direct child executions doing this task. Omit to preserve links; [] detaches. Worker todos stay on the worker.'
-            ),
-          status: z.enum(['pending', 'in_progress', 'done', 'skipped']),
-        })
-      )
-      .max(50)
-      .optional(),
+    tasks: reportedTasks.optional(),
   }),
   'session.end': z.object({
     session: text.optional(),
@@ -597,6 +645,7 @@ export const sessionSchemas = {
     endReason: z.enum(AGENT_END_REASONS).optional(),
     endDetail: text.max(900).optional(),
     changedPaths: z.array(text.max(500)).max(500).optional(),
+    tasks: reportedTasks.optional(),
     acknowledgements: z
       .array(z.object({ childId: text, reason: text.max(2000) }))
       .max(500)
@@ -776,6 +825,29 @@ const unfinishedChildrenDetailsSchema = z.object({
     .min(1),
 })
 
+/**
+ * Whether the API will accept this end, read before the to-do list is saved
+ * with it. False as well when the session cannot be read.
+ */
+async function endsWithoutRefusal(
+  client: ProjectsOperatorClient,
+  organizationId: string,
+  id: string,
+  input: z.infer<(typeof sessionSchemas)['session.end']>
+): Promise<boolean> {
+  if (input.outcome !== 'completed') return true
+  const session = await client.agentSessions.retrieve(organizationId, id)
+  if (!session.data) return false
+  if (session.data.identity?.role !== 'orchestrator') return true
+
+  const acknowledged = new Set(
+    input.acknowledgements?.map((item) => item.childId)
+  )
+  return unfinishedChildren(session.data).every((child) =>
+    acknowledged.has(child.id)
+  )
+}
+
 const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim()
 
 /**
@@ -816,6 +888,121 @@ function unfinishedChildrenRefusal(error: ClientError): ToolResult | null {
       suggestedAcknowledgements,
     },
   }
+}
+
+type StartInput = z.infer<(typeof sessionSchemas)['session.start']>
+
+/** Why `session.start` started nothing; the code is one for all of them. */
+const startRefusal = (message: string) =>
+  toolError('auth/forbidden-capability', message)
+
+const clipped = (value: string, max = 60) =>
+  value.length > max ? `${value.slice(0, max - 1)}…` : value
+
+const sessionCall = (args: Record<string, unknown>) =>
+  `projects_session ${JSON.stringify(args)}`
+
+/**
+ * The start of a sub-agent under `parent`. It names no Issue: a child always
+ * works on the Issue of its parent, whatever the call says.
+ */
+const childStartCall = (sent: StartInput, parent: string | undefined) =>
+  sessionCall({ action: 'start', title: clipped(sent.title), parent })
+
+const otherParentText = (sent: StartInput, own: string | undefined) =>
+  [
+    `parent: ${clipped(sent.parent!)} is not your session. Yours is ${own}.`,
+    `For a sub-agent of yours: ${childStartCall(sent, own)}`,
+  ].join('\n')
+
+/** A worker's launcher chose its session and Issue, so it is offered no move. */
+const launchedWorkerText = (sent: StartInput, own: string | undefined) =>
+  [
+    `Nothing started: you were launched for session ${own} and keep it. Report with ${sessionCall({ action: 'update', session: own })}`,
+    `For a sub-agent of yours: ${childStartCall(sent, own)}`,
+  ].join('\n')
+
+const unnamedWorkText = (own: string) =>
+  [
+    `Nothing started: session ${own} is bound to this connection, and this start names no Issue or project.`,
+    `To go on with it: ${sessionCall({ action: 'update', session: own })}`,
+    'For other work, send the start with issue or project.',
+  ].join('\n')
+
+/**
+ * A start for other work while a session is open. 876 cannot tell the agent
+ * from its sub-agent here, so both ways out are written and neither is chosen.
+ * Only a session without an Issue can move, and that one never gets here: an
+ * agent that changes Issue ends its session first.
+ */
+function openSessionText(
+  sent: StartInput,
+  open: Pick<AgentSession, 'id' | 'issueKey' | 'issueId'>
+): string {
+  const issue = open.issueKey ?? open.issueId
+  const sameIssue = sent.issue !== undefined && sent.issue === issue
+  return [
+    `Nothing started: session ${open.id} is open on ${issue}.`,
+    sameIssue
+      ? `Same agent: go on with ${sessionCall({ action: 'update', session: open.id, issue })}`
+      : `Same agent, new work: ${sessionCall({ action: 'end', session: open.id, outcome: 'completed', summary: '<result>' })}, then this start again.`,
+    `Sub-agent, also on ${issue}: ${childStartCall(sent, open.id)}`,
+  ].join('\n')
+}
+
+/** Whether the agent itself closed the session, by its final report or its end. */
+const endedByAgent = (session: AgentSession, endedHere: boolean) =>
+  endedHere ||
+  (session.report?.status === 'final' && !session.report.synthetic)
+
+/**
+ * The answer to an update or end of the caller's own session that has ended
+ * (D02). A late call has nothing left to do and is no error. An update is one
+ * when 876 or a supervisor ended the session, because its agent still works.
+ */
+function endedSessionAnswer(
+  sent: { action: 'update' | 'end'; outcome?: string; hasTasks: boolean },
+  session: AgentSession,
+  options: { endedHere: boolean; launched: boolean; parent?: string }
+): ToolResult {
+  const outcome = session.outcome ?? session.executionStatus
+  const lost = sent.hasTasks ? ', the to-do list included' : ''
+  if (sent.action === 'update' && !endedByAgent(session, options.endedHere)) {
+    const reason = session.endReason?.detail ?? session.endReason?.reason
+    return toolError(
+      'agent-sessions/ended',
+      [
+        `Session ${session.id} has ended without your report${reason ? `: ${clipped(reason, 140)}` : ''}. Nothing was saved${lost}.`,
+        options.launched
+          ? 'You were launched for this session and cannot start another. Tell the agent that launched you.'
+          : `To go on, start a new session: ${sessionCall({
+              action: 'start',
+              title: clipped(session.title),
+              ...(options.parent
+                ? { parent: options.parent }
+                : session.issueKey && !session.unplanned
+                  ? { issue: session.issueKey }
+                  : { project: session.projectId }),
+            })}`,
+      ].join('\n')
+    )
+  }
+
+  const message = [
+    `Session ${session.id} had already ended with outcome ${outcome}. Nothing from this ${sent.action} was saved${lost}.`,
+    ...(sent.outcome && sent.outcome !== outcome
+      ? [`The recorded outcome stays ${outcome}, not ${sent.outcome}.`]
+      : []),
+  ].join(' ')
+  return toolSuccess(message, {
+    id: session.id,
+    sessionId: session.id,
+    stage: session.stage,
+    state: 'ended',
+    outcome,
+    endedAt: session.endedAt,
+    notices: [message],
+  })
 }
 
 export function registerAgentSessionTools(
@@ -938,9 +1125,10 @@ export function registerAgentSessionTools(
             config.principal &&
             a.parent !== config.principal.grant.executionId
           )
-            return toolError(
-              'auth/forbidden-capability',
-              'parent: use your bound session to create a child'
+            return startRefusal(
+              a.parent
+                ? otherParentText(a, boundSession)
+                : launchedWorkerText(a, boundSession)
             )
           if (
             !config.principal &&
@@ -948,10 +1136,7 @@ export function registerAgentSessionTools(
             a.parent &&
             a.parent !== boundSession
           )
-            return toolError(
-              'auth/forbidden-capability',
-              'parent: use your bound session to create a child'
-            )
+            return startRefusal(otherParentText(a, boundSession))
           const observed = requestClientInfo() ?? identity()
           const nativeId = !a.parent ? nativeWorkSessionKey() : null
           const start = async () => {
@@ -978,10 +1163,7 @@ export function registerAgentSessionTools(
               bound?.data?.state !== 'ended' ? bound?.data : null
             const namesWork = Boolean(a.issue || a.project)
             if (!a.parent && envBound && !namesWork)
-              return toolError(
-                'auth/forbidden-capability',
-                'parent: use your bound session to create a child'
-              )
+              return startRefusal(launchedWorkerText(a, boundSession))
             if (openBinding && !namesWork) {
               const boundIdentity = (
                 openBinding as {
@@ -1062,24 +1244,19 @@ export function registerAgentSessionTools(
               !isSessionEnded(boundSession)
             ) {
               if (!namesWork)
-                return toolError(
-                  'auth/forbidden-capability',
-                  'parent: use your bound session to create a child'
-                )
+                return startRefusal(unnamedWorkText(boundSession))
               const currentBound =
                 openBinding?.id === boundSession
                   ? { data: openBinding, error: null }
                   : await client.agentSessions.retrieve(org, boundSession)
               if (currentBound.error)
-                return toolError(
-                  'auth/forbidden-capability',
-                  'parent: use your bound session to create a child'
+                return startRefusal(
+                  `Nothing started: your open session ${boundSession} could not be read (${clipped(currentBound.error.message, 160)}). Send this start again.`
                 )
               if (currentBound.data.state === 'ended') {
                 if (envBound)
-                  return toolError(
-                    'auth/forbidden-capability',
-                    'parent: use your bound session to create a child'
+                  return startRefusal(
+                    `Nothing started: this process was launched for session ${boundSession}, which has ended. Only its launcher can start another one.`
                   )
                 markSessionEnded(boundSession)
               } else {
@@ -1090,9 +1267,10 @@ export function registerAgentSessionTools(
                     (a.role === 'orchestrator' &&
                       Boolean(currentBound.data.nativeRef)))
                 if (!canRebindBucket)
-                  return toolError(
-                    'auth/forbidden-capability',
-                    'parent: use your bound session to create a child'
+                  return startRefusal(
+                    envBound
+                      ? launchedWorkerText(a, boundSession)
+                      : openSessionText(a, currentBound.data)
                   )
                 rebindingBound = currentBound.data
               }
@@ -1204,9 +1382,7 @@ export function registerAgentSessionTools(
               const moved = await withSessionActivity(rebindingBound.id, () =>
                 client.agentSessions.update(org, rebindingBound.id, {
                   title: a.title,
-                  ...(a.stage
-                    ? { stage: a.stage as 'planning' | 'implementing' }
-                    : {}),
+                  ...(a.stage ? { stage: a.stage } : {}),
                   ...(planTasks ? { tasks: planTasks } : {}),
                   ...(a.issue ? { issueKey: a.issue } : {}),
                   ...(project
@@ -1291,7 +1467,7 @@ export function registerAgentSessionTools(
               plan: a.plan,
               ...(a.tasks ? { tasks: a.tasks } : {}),
               ...(nativeRef && !a.parent ? { nativeRef } : {}),
-              stage: a.stage as 'planning' | 'implementing' | undefined,
+              stage: a.stage,
               ...(project
                 ? /^(?:prj_|proj_|[0-9a-f]{8}-)/i.test(project)
                   ? { projectId: project }
@@ -1459,7 +1635,13 @@ export function registerAgentSessionTools(
         const requestBound = getRequestSession()
         const boundSession =
           config.principal?.grant.executionId ?? envBound ?? requestBound
-        const id = a.session ?? boundSession
+        // The end of a session that this conversation ended before. Not when a
+        // child is open on the connection: the call may be the child's.
+        const endedBound =
+          name === 'session.end' && !detachedOwnedChildren.get(org)?.size
+            ? endedBoundSessions.get(`${org}:${conversationKey()}`)
+            : undefined
+        const id = a.session ?? boundSession ?? endedBound
         if (!id)
           return toolError(
             'projects/invalid-request',
@@ -1507,7 +1689,8 @@ export function registerAgentSessionTools(
           a.session &&
           !boundSession &&
           (config.principal || endedBoundSessionOrgs.has(org)) &&
-          !isDetachedOwnedChildSession(org, a.session)
+          !isDetachedOwnedChildSession(org, a.session) &&
+          !endedOwnSession(org, a.session)
         ) {
           return toolError(
             'auth/forbidden-capability',
@@ -1530,9 +1713,15 @@ export function registerAgentSessionTools(
               ? { projectId: a.project }
               : { projectKey: a.project }
             : {}
+        // The list goes with an end that the API will accept: one it refuses for
+        // unfinished children changes nothing.
+        const savesTasks =
+          name === 'session.end' &&
+          a.tasks !== undefined &&
+          (await endsWithoutRefusal(client, org, id, a))
         // What the hooks still hold must not arrive after this call: drop what
-        // this update replaces, and send the rest before an end.
-        if (name === 'session.update')
+        // this call replaces, and send the rest before an end.
+        if (name === 'session.update' || savesTasks)
           await supersedeSessionUpdate(
             homedir(),
             id,
@@ -1540,11 +1729,16 @@ export function registerAgentSessionTools(
               (field) => a[field] !== undefined
             )
           ).catch(() => undefined)
-        else
+        if (name === 'session.end')
           await flushSessionUpdate(homedir(), id, async (target, input) => {
             const sent = await client.agentSessions.update(org, target, input)
             if (sent.error) throw new Error(sent.error.message)
           }).catch(() => undefined)
+        const savedTasks = savesTasks
+          ? await withSessionActivity(id, () =>
+              client.agentSessions.update(org, id, { tasks: a.tasks })
+            )
+          : null
         const r =
           name === 'session.update'
             ? await withSessionActivity(id, () =>
@@ -1575,8 +1769,35 @@ export function registerAgentSessionTools(
                     : {}),
                 })
               )
-        if (r.error)
-          return unfinishedChildrenRefusal(r.error) ?? toolError(r.error)
+        if (r.error) {
+          const earlier = endedOwnSession(org, id)
+          const owned =
+            id === boundSession ||
+            targetsChild ||
+            earlier !== undefined ||
+            isDetachedOwnedChildSession(org, id)
+          const ended =
+            r.error.code === 'agent-sessions/ended' && owned
+              ? await client.agentSessions.retrieve(org, id)
+              : null
+          if (!ended?.data)
+            return unfinishedChildrenRefusal(r.error) ?? toolError(r.error)
+
+          noteEndedSession(org, id, boundSession, false)
+          return endedSessionAnswer(
+            {
+              action: name === 'session.end' ? 'end' : 'update',
+              outcome: a.outcome,
+              hasTasks: a.tasks !== undefined,
+            },
+            ended.data,
+            {
+              endedHere: earlier?.byCall ?? false,
+              launched: Boolean(config.principal || envBound) && !targetsChild,
+              ...(targetsChild ? { parent: boundSession } : {}),
+            }
+          )
+        }
         if (name === 'session.update') {
           noteSessionActivity(id)
         }
@@ -1588,13 +1809,14 @@ export function registerAgentSessionTools(
           ? `\nWarning: unfinished children: ${unfinished.map((child) => child.id).join(', ')}`
           : ''
         if (name === 'session.end') {
-          markSessionEnded(id)
-          if (id === boundSession || id === getCurrentSession()) {
-            releaseEndedCurrentSession(org, id)
-          } else {
-            removeOwnedChild(org, id)
-          }
+          noteEndedSession(org, id, boundSession, true)
         }
+        const tasksLine =
+          name === 'session.end' && a.tasks !== undefined
+            ? savedTasks && !savedTasks.error
+              ? ''
+              : `\nThe to-do list was not saved${savedTasks?.error ? `: ${savedTasks.error.message}` : ': its session could not be read first.'}`
+            : ''
         const docsLine =
           name === 'session.end'
             ? await docsRequirementLine(client, config, r.data.runId)
@@ -1667,7 +1889,7 @@ export function registerAgentSessionTools(
           )
         }
         return toolSuccess(
-          `${id} ${r.data.stage} ${r.data.outcome ?? r.data.state}${(docsLine + releaseWarning).slice(0, 2_000)}`,
+          `${id} ${r.data.stage} ${r.data.outcome ?? r.data.state}${(tasksLine + docsLine + releaseWarning).slice(0, 2_000)}`,
           {
             id,
             sessionId: id,
@@ -1680,6 +1902,7 @@ export function registerAgentSessionTools(
             outcome: r.data.outcome,
             endedAt: r.data.endedAt,
             endReason: r.data.endReason,
+            ...(tasksLine ? { notices: [tasksLine.trim()] } : {}),
           }
         )
       })

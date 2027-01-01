@@ -1,3 +1,4 @@
+import { AGENT_SESSION_STAGES } from '@876/projects/contracts'
 import { describe, expect, it } from 'vitest'
 import {
   startSchema,
@@ -53,6 +54,10 @@ describe('agent session input leniency', () => {
       goalId: 'goal',
       identity: { reasoningEffort: 'high', harnessVersion: '1' },
     })
+  })
+  it('starts in every stage an update accepts', () => {
+    for (const stage of AGENT_SESSION_STAGES)
+      expect(startSchema.parse({ title: 'Work', stage }).stage).toBe(stage)
   })
   it('accepts nativeRef parent and rejects malformed nativeRef', () => {
     expect(
