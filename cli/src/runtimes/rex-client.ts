@@ -20,6 +20,7 @@ const TERMINAL_PROTOCOL = 'rex.data.terminal.v1'
 const MAX_WEBSOCKET_MESSAGE = 64 * 1024 * 1024
 const CAPTURE_TIMEOUT_MS = 2000
 const CAPTURE_CHARS = 16_000
+const CUT_LINE_CHARS = 300
 const ref = z.string().regex(/^(?:block|session):[a-f0-9-]+$/)
 const block = z.object({
   block_id: ref,
@@ -665,8 +666,13 @@ export class RexClient {
         stderr.trim().split('\n').at(-1) || `rex capture failed (${code})`
       )
 
-    // Half a line is no message: the rest of a cut JSON line reads as plain text.
-    return cut ? output.slice(output.indexOf('\n') + 1 || output.length) : output
+    if (!cut) return output
+    // The first line is cut, and the rest of a JSON line reads as plain text.
+    const whole = output.slice(output.indexOf('\n') + 1)
+    if (whole !== output && whole.trim()) return whole
+    // One long line is all there is: its end, from a whole word on, so that no
+    // half of a key slips past the redaction.
+    return output.trimEnd().slice(-CUT_LINE_CHARS).replace(/^\S*\s+/, '')
   }
 
   /**

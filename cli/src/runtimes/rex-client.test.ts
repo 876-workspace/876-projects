@@ -138,6 +138,18 @@ describe('Rex CLI client', () => {
     ])
   })
 
+  it.each(['', '\\n'])(
+    'reads the end of a block that printed one long line, ending in "%s"',
+    async (end) => {
+      const client = await executable(
+        `process.stdout.write('x'.repeat(20) + ' loading'.repeat(4000) + ' Model unavailable.${end}')`
+      )
+      const output = await client.endedOutput('block:1111-2222')
+      expect(output).toMatch(/^loading .* Model unavailable\.$/)
+      expect(output.length).toBeLessThanOrEqual(300)
+    }
+  )
+
   it.each([
     [
       "process.stderr.write('usage\\nblock not found\\n'); process.exitCode = 1",
