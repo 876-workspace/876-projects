@@ -43,6 +43,7 @@ export class SessionUpdateRefusedError extends Error {
 export function isRefusedSessionUpdate(code: string | undefined): boolean {
   return (
     code !== 'projects/api-unavailable' &&
+    code !== 'projects/identity-unavailable' &&
     /^(agent-sessions|auth|projects|validation)\//.test(code ?? '')
   )
 }

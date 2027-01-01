@@ -18,6 +18,7 @@ import {
 } from '@876/projects/delegation-policy'
 import { formatModelSelector, type BriefSize } from '@876/projects/preferences'
 import type { DataLevel } from '@876/projects/contracts'
+import { redactSecretsIn } from '@876/projects/secret-shapes'
 import {
   attributeExecutionRuntime,
   resolveCatalogModel,
@@ -902,7 +903,7 @@ async function launchDelegation(
             : null),
         sessionTitle: briefTitle,
         continuationOfExecutionId,
-        continuationNote: body.continuationNote ?? null,
+        continuationNote: redactSecretsIn(body.continuationNote ?? null),
         role,
         harnessKey: attribution.harnessKey ?? requestedHarness,
         modelKey: attribution.modelKey,

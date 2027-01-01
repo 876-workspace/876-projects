@@ -1,6 +1,6 @@
 # True answers about sessions and plans
 
-Issues: PROJ-1562, PROJ-1565, PROJ-1569, PROJ-1568, PROJ-1567, PROJ-1622, PROJ-1623. Report: `reports/03-true-answers-about-sessions-and-plans.md`.
+Issues: PROJ-1562, PROJ-1565, PROJ-1569, PROJ-1568, PROJ-1567, PROJ-1622, PROJ-1623, PROJ-1626. Report: `reports/03-true-answers-about-sessions-and-plans.md`.
 
 ## Objective
 
@@ -10,6 +10,7 @@ Reads about sessions, to-dos and plans match the stored records, and an import f
 
 - `apps/api/src/modules/agent-sessions`: `retrieve` in `agent-session.service.ts`, the live list
 - `apps/api/src/modules/work-handoffs`
+- `cli/src/integration/hook-run.ts` and `hook-todos.ts`, the line at the start of a session and the reminder
 - `apps/api/src/modules/delivery/delivery.execution-sweep.ts` and `apps/api/src/modules/execution-requests`, for launches that never started
 - `apps/api/src/modules/run-tasks/run-task.serializers.ts`
 - `apps/api/src/modules/delivery/delivery.plan-import.ts`
@@ -25,6 +26,7 @@ Reads about sessions, to-dos and plans match the stored records, and an import f
 | PROJ-1567 | Import of a plan that stops halfway | `delivery.plan-import.ts:2514` with `moveExecution` at 410 | A report that says complete for a killed, interrupted or canceled execution asks for a change that is refused, and the error ends the import. | A conflict entry for that report, and the rest is imported. |
 | PROJ-1622 | Ended orchestrator stays in the live view because of a launch that never started | `delivery.execution-sweep.ts`, `endNeverStartedExecutions`; `live-record.repository.ts`, `queuedLaunches` and `agentCounts` | 15 launches stood as queued for days and weeks, and kept seven ended orchestrators in view. | The launch ends by itself with a reason, and the orchestrator leaves. |
 | PROJ-1623 | Open chat without work stays in the live view for days | `live-record.service.ts`, the choice of roots | A process that is only open keeps an orchestrator in view. | It leaves after some hours and returns with its next activity. |
+| PROJ-1626 | Workers and sub-agents without a current to-do list | `cli/src/integration/hook-run.ts:353`, `todoReminderText` | Only a session without a parent hears about its list, and only it gets a reminder. | Every agent hears it once at its start and gets one reminder when the list is missing or old. |
 
 Confirm each one in the code first. Where an entry is not true any more, write that in the report and change nothing for it.
 
@@ -54,6 +56,8 @@ Three database tests fail on `main` and hide new faults: `session-tree.integrati
 | Import with a complete report for a killed execution | One conflict, all else imported |
 | Dry run of the same import | The same conflict |
 | A late report sent twice | One report |
+| Start of a worker and of a sub-agent, for each harness with a hook at the start | One sentence about the to-do list, no longer than the present line plus 200 characters |
+| A worker without a list after 10 calls | One reminder, not a second one within the time that holds for orchestrators |
 | A queued launch whose request is open, its orchestrator ended 20 minutes ago | Both end with a reason, the claim is free, the orchestrator is gone from the list |
 | The same with an orchestrator that still works, after an hour | It stays |
 | A chat without activity for 13 hours and with a fresh heartbeat | Not in the list, one in the number of quiet sessions |

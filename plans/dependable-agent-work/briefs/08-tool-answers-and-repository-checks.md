@@ -73,3 +73,14 @@ The tests of `mcp`, `sdk/src/guidance`, `scripts` and the two files of `cli`, an
 - PROJ-1593: confirm it with Git settings in the environment of that one command. Never change the global Git settings of the machine.
 - Phase 1 changes the refusal for sessions in `mcp/src/agent-session-tools.ts`. Keep the change there small.
 - Last message: the changes, each check with its real result, what was not run, and "Defects noticed".
+
+## State on 2027-01-01, 15:30 UTC
+
+An earlier agent worked in `/root/wt/daw-08` and left its changes uncommitted: 15 changed files and 2 new ones. Keep them. Do not reset, stash or check out anything.
+
+1. Read the whole diff against each row of the table and each acceptance criterion, and finish or correct what is short.
+2. Run the checks of "Verification" and report the real results.
+3. Write `plans/dependable-agent-work/reports/08-tool-answers-and-repository-checks.md`. It is missing.
+4. Write `plans/dependable-agent-work/findings/08-tool-answers-and-repository-checks.md`. It is missing.
+
+The repository is public. A finding about security goes into your last message only, never into a file of the repository.
