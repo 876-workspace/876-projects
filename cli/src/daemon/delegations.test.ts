@@ -115,7 +115,7 @@ type StoredExecution = {
 /** A Projects API double that records writes; cast once at this boundary. */
 function fakeApi(
   executions: StoredExecution[],
-  preferences: { key: string; value: unknown }[] | Error = [],
+  preferences: { key: string; value: unknown }[] = [],
   briefObjective = 'Complete the task',
   userId: string | null = null,
   policyRetrieve?: () => Promise<
@@ -143,6 +143,8 @@ function fakeApi(
       accountRef: string | null
     }[]
   }[] = []
+  /** Reads that fail: every access read, and the first tries of the settings. */
+  const failing = { access: false, settingsTries: 0 }
   const now = () => Math.floor(Date.now() / 1000)
   const api = {
     baseUrl: 'https://projects.example.test',
@@ -273,21 +275,23 @@ function fakeApi(
         list: async (_org: string, query: { keys?: string[] }) => {
           if (query.keys?.[0] === 'delegation.access.organization') {
             accessQueries.push(query)
-            if (!(preferences instanceof Error))
-              return ok(
-                query.keys.map(
-                  (key) =>
-                    preferences.find((value) => value.key === key) ?? {
-                      key,
-                      value: 'trusted',
-                    }
-                )
-              )
+            return failing.access
+              ? { data: null, error: { message: 'boom' } }
+              : ok({
+                  preferences: query.keys.map(
+                    (key) =>
+                      preferences.find((value) => value.key === key) ?? {
+                        key,
+                        value: 'trusted',
+                      }
+                  ),
+                  unknownKeys: [],
+                })
           }
           preferenceQueries.push(query)
-          return preferences instanceof Error
-            ? { data: null, error: { message: preferences.message } }
-            : ok(preferences)
+          return preferenceQueries.length <= failing.settingsTries
+            ? { data: null, error: { message: 'boom' } }
+            : ok({ preferences, unknownKeys: [] })
         },
       },
       agentConfiguration: {
@@ -312,6 +316,7 @@ function fakeApi(
   return {
     api: api as unknown as DelegationApi,
     launch: api.launch,
+    failing,
     upserts,
     created,
     runtimeUpdates,
@@ -693,44 +698,52 @@ if (process.env.TEST_QUOTA === '1') {
     })
     await nextEvent(client, 'exec_initial')
     expect(fake.created).toHaveLength(0)
-    // The exit handler asked only for the one setting it needs.
-    expect(fake.preferenceQueries.at(-1)).toEqual(
-      expect.objectContaining({ keys: ['delegation.autoFallback'] })
-    )
   }, 20_000)
 
-  it('filters nothing when the preferences fetch fails', async () => {
-    await writeInstalls(home, {
-      profiles: {
-        fast: {
-          harness: 'codex',
-          account: 'codex-a',
-          env: { TEST_QUOTA: '1' },
-          access: 'trusted',
-        },
-        slow: { harness: 'codex', account: 'codex-b', access: 'trusted' },
-      },
-    })
-    const fake = fakeApi([initial], new Error('boom'))
+  // Regression: PROJ-1554, a failed read started the worker without any rule
+  it('starts no worker when the rules cannot be read, and says why on the session', async () => {
+    const fake = fakeApi(
+      [initial],
+      [{ key: 'delegation.models.denied', value: [{ model: 'gpt-5.4' }] }]
+    )
+    fake.failing.settingsTries = Number.POSITIVE_INFINITY
     const client = await startDaemon(fake)
     const started = await client.call('delegation.start', {
       executionId: 'exec_initial',
       cwd: work,
     })
-    expect(started).toMatchObject({ ok: true, route: 'fast·gpt-5.4' })
-    expect((started as { warnings: string[] }).warnings).toContainEqual(
-      expect.stringMatching(
-        /could not be verified \(the Projects API answered: boom\); using trusted access from the route's own profile/
-      )
+    expect(started).toMatchObject({
+      ok: false,
+      code: 'launch-rules-unavailable',
+      error: expect.stringContaining('No rule was changed. Try again'),
+    })
+    expect(fake.preferenceQueries).toHaveLength(3)
+    expect(fake.runtimeUpdates).toMatchObject([
+      {
+        id: 'exec_initial',
+        body: {
+          runtimeStatus: 'startup_failed',
+          endDetail: expect.stringContaining(
+            'The launch rules could not be read'
+          ),
+        },
+      },
+    ])
+  }, 20_000)
+
+  it('launches with its rules when the third read works', async () => {
+    const fake = fakeApi(
+      [initial],
+      [{ key: 'delegation.models.denied', value: [{ model: 'gpt-5.4' }] }]
     )
-    await waitFor(
-      () =>
-        delivered.filter(
-          (op) =>
-            op.body.runtimeStatus === 'starting' && op.body.model === 'gpt-5.4'
-        ).length === 2
-    )
-    await nextEvent(client, 'exec_initial')
+    fake.failing.settingsTries = 2
+    const client = await startDaemon(fake)
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(started).toMatchObject({ ok: false, code: 'route-unavailable' })
+    expect(fake.preferenceQueries).toHaveLength(3)
   }, 20_000)
 
   it('keeps the install’s own standard access when the preferences cannot be read', async () => {
@@ -739,7 +752,8 @@ if (process.env.TEST_QUOTA === '1') {
         fast: { harness: 'codex', account: 'codex-a', access: 'standard' },
       },
     })
-    const fake = fakeApi([initial], new Error('boom'))
+    const fake = fakeApi([initial])
+    fake.failing.access = true
     const client = await startDaemon(fake)
     const started = await client.call('delegation.start', {
       executionId: 'exec_initial',
@@ -753,7 +767,8 @@ if (process.env.TEST_QUOTA === '1') {
   }, 20_000)
 
   it('refuses to guess an access when the preferences cannot be read and the install sets none', async () => {
-    const fake = fakeApi([initial], new Error('boom'))
+    const fake = fakeApi([initial])
+    fake.failing.access = true
     const client = await startDaemon(fake)
     const started = await client.call('delegation.start', {
       executionId: 'exec_initial',

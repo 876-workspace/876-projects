@@ -312,17 +312,20 @@ beforeEach(() => {
   ganttRepo.listGanttTaskLists.mockResolvedValue([])
   ganttRepo.listGanttIssues.mockResolvedValue([])
   ganttRepo.listGanttDependencies.mockResolvedValue([])
-  projectPreferences.mockResolvedValue([])
+  projectPreferences.mockResolvedValue({ data: [], error: null })
 })
 
 describe('gantt read model', () => {
   it('returns effective holidays for the resolved project without changing the schedule', async () => {
-    projectPreferences.mockResolvedValueOnce([
-      {
-        key: 'planning.ganttHolidays',
-        value: '2026-12-26, 2026-12-25, 2026-12-26',
-      },
-    ])
+    projectPreferences.mockResolvedValueOnce({
+      data: [
+        {
+          key: 'planning.ganttHolidays',
+          value: '2026-12-26, 2026-12-25, 2026-12-26',
+        },
+      ],
+      error: null,
+    })
     const result = await ganttService.getGantt('org_gantt_1', project.id, {
       zoom: 'week',
       includeSubItems: true,

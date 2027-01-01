@@ -85,7 +85,7 @@ vi.mock('../../docs/docs.policy.js', () => ({
   })),
 }))
 vi.mock('../../preferences/index.js', () => ({
-  resolveForProject: vi.fn(async () => []),
+  resolveForProject: vi.fn(async () => ({ data: [], error: null })),
 }))
 
 vi.mock('../../tenants/index.js', () => ({

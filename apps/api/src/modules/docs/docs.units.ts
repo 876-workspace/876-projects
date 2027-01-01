@@ -149,7 +149,9 @@ export async function checkUnits(
     resolveDocsPolicy(tenantId, projectId),
   ])
   const { depth, gate } = policy
-  const rawStoppedKinds = (preferences ?? []).find(
+  // Without the setting no kind counts as stopped, so a page too many is asked
+  // for and never one too few.
+  const rawStoppedKinds = preferences.data?.find(
     (preference) => preference.key === 'docs.stoppedKinds'
   )?.value
   const stoppedKinds = new Set<string>(

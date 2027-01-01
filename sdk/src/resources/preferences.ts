@@ -3,6 +3,7 @@ import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
 import type { RequestOptions } from '../types.js'
 import {
+  preferenceListSchema,
   preferenceScopeTypeSchema,
   preferenceValueSchema,
   resolvedPreferenceSchema,
@@ -56,7 +57,7 @@ export function createPreferencesResource(runtime: Runtime) {
           query: query(context),
           signal: options.signal,
         },
-        z.array(resolvedPreferenceSchema)
+        preferenceListSchema
       )
     },
     retrieve(

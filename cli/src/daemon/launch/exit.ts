@@ -342,13 +342,17 @@ export async function handleDelegationExit(
     (!options.startup && continuationNote?.startsWith(FALLBACK_NOTE_PREFIX))
   )
     return false
-  const { rules: fallbackRules } = await fetchDelegationPreferences(
+  const preferences = await fetchDelegationPreferences(
     api.projects,
     api.organizationId,
-    failed.data.runId,
-    ['delegation.autoFallback']
+    failed.data.runId
   )
-  if (fallbackRules?.autoFallback === 'never') return false
+  // Another launch needs the rules as the first one did.
+  if (preferences.error !== null) {
+    options.log?.(`no fallback for ${executionId}: ${preferences.error}`)
+    return false
+  }
+  if (preferences.data.rules.autoFallback === 'never') return false
 
   if (options.startup) {
     // Retry the same Execution: attempts during startup neither notify the

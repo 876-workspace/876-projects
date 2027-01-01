@@ -47,6 +47,7 @@ import type {
   PostExecutionRequest,
   ReleaseExecutionRequest,
 } from '@876/projects'
+import type { PreferenceList } from '@876/projects/preferences'
 import type { PathIndex } from '@876/projects/path-claims'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 
@@ -752,22 +753,24 @@ export function createDaemonApi(
     },
     async preferences(projectId, keys) {
       const query = `projectId=${encodeURIComponent(projectId)}&keys=${encodeURIComponent(keys.join(','))}`
-      const result = await http.get<Array<{ key: string; value: unknown }>>(
+      const result = await http.get<PreferenceList>(
         `/preferences?${query}`,
         read()
       )
-      return result.data ?? null
+      return result.data?.preferences ?? null
     },
     async usageTrackingEnabled(projectId) {
       // Without a person the user-scope value cannot be resolved: fail closed.
       if (!userId) return false
       const query = `projectId=${encodeURIComponent(projectId)}&userId=${encodeURIComponent(userId)}&keys=usage.tracking`
-      const result = await http.get<Array<{ key: string; value: unknown }>>(
+      const result = await http.get<PreferenceList>(
         `/preferences?${query}`,
         read()
       )
       if (result.error || !result.data) return false
-      const match = result.data.find((p) => p.key === 'usage.tracking')
+      const match = result.data.preferences.find(
+        (p) => p.key === 'usage.tracking'
+      )
       return match ? match.value === 'on' : false
     },
     async deliver(op) {

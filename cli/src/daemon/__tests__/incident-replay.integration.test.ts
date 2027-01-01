@@ -323,6 +323,9 @@ describe('incident replay', () => {
         organizationId: 'org_test',
         projects: {
           delivery: {
+            runs: {
+              retrieve: async () => ok({ projectId: 'prj_test' }),
+            },
             executions: {
               policyEligibility: async (
                 _o: string,
@@ -422,11 +425,14 @@ describe('incident replay', () => {
           },
           preferences: {
             list: async (_organizationId: string, query: { keys?: string[] }) =>
-              ok(
-                (query.keys ?? ['delegation.access.organization']).map(
-                  (key) => ({ key, value: 'trusted' })
+              ok({
+                preferences: query.keys?.includes(
+                  'delegation.access.organization'
                 )
-              ),
+                  ? query.keys.map((key) => ({ key, value: 'trusted' }))
+                  : [],
+                unknownKeys: [],
+              }),
           },
         },
         launch: {

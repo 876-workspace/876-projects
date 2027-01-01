@@ -298,6 +298,16 @@ export const PROJECTS_ERRORS = {
       'Reconciliation needs a scope: runId or a non-empty executionIds list.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/preferences-unavailable': {
+    message:
+      'The settings could not be read, so nothing was changed. Try again in a moment.',
+    httpStatus: 503 as HttpStatusCode,
+  },
+  'projects/launch-rules-unavailable': {
+    message:
+      'The launch rules could not be read, so no worker was started. No rule was changed. Try again in a moment.',
+    httpStatus: 503 as HttpStatusCode,
+  },
   'projects/preference-unknown': {
     message: 'Preference key is not defined.',
     httpStatus: 404 as HttpStatusCode,

@@ -38,7 +38,8 @@ export function readKeepAlivePreferences(
       { signal: AbortSignal.timeout(5000) }
     )
     const value = (key: string) =>
-      result.data?.find((entry) => entry.key === key)?.value === true
+      result.data?.preferences.find((entry) => entry.key === key)?.value ===
+      true
     return {
       allowed: value(KEEPALIVE_ALLOWED_KEY),
       enabled: value(KEEPALIVE_ENABLED_KEY),
