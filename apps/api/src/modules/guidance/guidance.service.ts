@@ -441,7 +441,11 @@ export async function resolve(
   }
   result.version = await repository.publishedVersion(organizationId)
   const settings = await preferences.agentPreferences(organizationId, projectId)
-  if (settings.error !== null) result.warnings.push({ code: settings.error.code, message: settings.error.message })
+  if (settings.error !== null)
+    result.warnings.push({
+      code: settings.error.code,
+      message: settings.error.message,
+    })
   else result.preferences = settings.data
   if (context) {
     result.compliance.tasks =

@@ -62,7 +62,10 @@ export function freezeErrorParams(freeze: ActiveFreeze, projectName: string) {
 }
 
 /** The warning on a `warn` freeze, from guidance/cli-text.md. */
-export function freezeWarning(freeze: ActiveFreeze, projectName: string): string {
+export function freezeWarning(
+  freeze: ActiveFreeze,
+  projectName: string
+): string {
   const params = freezeErrorParams(freeze, projectName)
   return `Deploy freeze for ${params.scope} until ${params.until}: ${params.reason}.`
 }

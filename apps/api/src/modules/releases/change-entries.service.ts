@@ -36,7 +36,10 @@ async function resolveUnit(
         params: { unit: unitRef },
       }),
     }
-  return { data: { tenantId: tenant.id, projectId: project.id, unit }, error: null }
+  return {
+    data: { tenantId: tenant.id, projectId: project.id, unit },
+    error: null,
+  }
 }
 
 async function resolveNotesLintMode(

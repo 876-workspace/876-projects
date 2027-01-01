@@ -15,6 +15,7 @@ export function rejectReasonForStartCode(
     case 'access-unverified':
     case 'access-unsupported':
     case 'policy-refused':
+    case 'launch-rules-unavailable':
       return 'unauthorized'
     case 'auth-required':
     case 'auth-check-failed':
@@ -47,7 +48,9 @@ export function rejectReasonForRexError(
   }
 }
 
-export const endReasonFor = (code: PreflightCode | undefined): AgentEndReason =>
+export const endReasonFor = (
+  code: PreflightCode | undefined
+): AgentEndReason =>
   code === 'auth-required'
     ? 'auth'
     : code === 'access-unsupported' || code === 'policy-refused'

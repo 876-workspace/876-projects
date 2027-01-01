@@ -35,7 +35,7 @@ async function resolveRuleSizeWarningLines(
   })
   if (result.error || !result.data) return DEFAULT_RULE_SIZE_WARNING_LINES
 
-  const match = result.data.find(
+  const match = result.data.preferences.find(
     (pref) => pref.key === 'guidance.ruleSizeWarning'
   )
   return typeof match?.value === 'number' && Number.isFinite(match.value)
@@ -284,7 +284,9 @@ export async function loadProjectRules(
     }
   )
 
-  const rules = resolved.filter((item): item is ProjectRuleItem => item !== null)
+  const rules = resolved.filter(
+    (item): item is ProjectRuleItem => item !== null
+  )
   return {
     rules,
     repositoryTotals: computeRepositoryTotals(

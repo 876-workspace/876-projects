@@ -47,6 +47,7 @@ import type {
   PostExecutionRequest,
   ReleaseExecutionRequest,
 } from '@876/projects'
+import type { PreferenceList } from '@876/projects/preferences'
 import type { PathIndex } from '@876/projects/path-claims'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 
@@ -396,7 +397,8 @@ export function withoutUnrecognizedKeys<T>(
   body: T,
   message: string
 ): { body: T; dropped: string[] } | null {
-  const match = /Invalid ([\w.]+): Unrecognized keys?: ((?:"[^"]+"(?:, )?)+)/.exec(message)
+  const match =
+    /Invalid ([\w.]+): Unrecognized keys?: ((?:"[^"]+"(?:, )?)+)/.exec(message)
   if (!match) return null
   const path = match[1]!.split('.')
   const keys = [...match[2]!.matchAll(/"([^"]+)"/g)].map((item) => item[1]!)
@@ -572,7 +574,8 @@ export function createDaemonApi(
         {},
         AbortSignal.timeout(WRITE_TIMEOUT_MS)
       )
-      if (result.error) throw new Error(`Machine retirement: ${result.error.message}`)
+      if (result.error)
+        throw new Error(`Machine retirement: ${result.error.message}`)
       return result.data.retired
     },
     async drainMachine(machine, draining) {
@@ -752,22 +755,24 @@ export function createDaemonApi(
     },
     async preferences(projectId, keys) {
       const query = `projectId=${encodeURIComponent(projectId)}&keys=${encodeURIComponent(keys.join(','))}`
-      const result = await http.get<Array<{ key: string; value: unknown }>>(
+      const result = await http.get<PreferenceList>(
         `/preferences?${query}`,
         read()
       )
-      return result.data ?? null
+      return result.data?.preferences ?? null
     },
     async usageTrackingEnabled(projectId) {
       // Without a person the user-scope value cannot be resolved: fail closed.
       if (!userId) return false
       const query = `projectId=${encodeURIComponent(projectId)}&userId=${encodeURIComponent(userId)}&keys=usage.tracking`
-      const result = await http.get<Array<{ key: string; value: unknown }>>(
+      const result = await http.get<PreferenceList>(
         `/preferences?${query}`,
         read()
       )
       if (result.error || !result.data) return false
-      const match = result.data.find((p) => p.key === 'usage.tracking')
+      const match = result.data.preferences.find(
+        (p) => p.key === 'usage.tracking'
+      )
       return match ? match.value === 'on' : false
     },
     async deliver(op) {

@@ -87,11 +87,7 @@ export function blockingLabels(readiness: Readiness): string[] {
  * Note views that still await approval. `approval` is `public` (public and
  * store views), `all` (every view present) or anything else (none).
  */
-function collectPendingView(
-  view: string,
-  value: unknown,
-  pending: string[]
-) {
+function collectPendingView(view: string, value: unknown, pending: string[]) {
   if (!value || typeof value !== 'object') {
     pending.push(view)
     return
@@ -204,8 +200,8 @@ export async function readiness(
     ? docs.gaps.filter((gap) => gap.state !== 'ok').length
     : 0
   const pendingNotes = unapprovedNoteViews(release.notes, approval)
-  const migrations =
-    (release.artifact as { migrations?: unknown } | null)?.migrations
+  const migrations = (release.artifact as { migrations?: unknown } | null)
+    ?.migrations
   const migrationCount = Array.isArray(migrations) ? migrations.length : 0
 
   const effectiveBlocking =
@@ -243,7 +239,11 @@ export async function readiness(
       {
         check: 'standards',
         problem: !standards || !standards.clean,
-        detail: !standards ? 'Not checked' : standards.clean ? 'Clean' : 'Drift',
+        detail: !standards
+          ? 'Not checked'
+          : standards.clean
+            ? 'Clean'
+            : 'Drift',
       },
       {
         check: 'notes',

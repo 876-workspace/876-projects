@@ -187,7 +187,10 @@ export async function update(
     {
       ...rest,
       ...(finishedAt !== undefined
-        ? { finishedAt: finishedAt === null ? null : toDbUnixSeconds(finishedAt) }
+        ? {
+            finishedAt:
+              finishedAt === null ? null : toDbUnixSeconds(finishedAt),
+          }
         : {}),
     },
     now,

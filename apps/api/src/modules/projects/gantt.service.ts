@@ -194,7 +194,8 @@ export async function getGantt(
       plannedFinish: issuePlannedFinish(issue),
       actualStart: issueActualStart(issue),
       actualFinish: actualFinishFor(issue),
-      percentComplete: issue.percentComplete ?? percentCompleteForStatus(issue.status),
+      percentComplete:
+        issue.percentComplete ?? percentCompleteForStatus(issue.status),
       isCritical: criticalSet.has(issue.id),
     })
     if (query.includeSubItems) {
@@ -235,9 +236,7 @@ export async function getGantt(
 
   for (const goal of goals) {
     const goalId = goalRowId(goal.id)
-    const goalIssues = issues.filter(
-      (issue) => issue.goalId === goal.id
-    )
+    const goalIssues = issues.filter((issue) => issue.goalId === goal.id)
     const goalStart =
       goal.startDate === null || goal.startDate === undefined
         ? null

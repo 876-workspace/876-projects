@@ -475,7 +475,8 @@ export async function update(
     return {
       data: null,
       error: getError('projects/invalid-request', {
-        description: 'Use projects_write resource issue_plan action update to revise a canonical Issue Plan.',
+        description:
+          'Use projects_write resource issue_plan action update to revise a canonical Issue Plan.',
       }),
     }
   if (current.data.status === 'completed')

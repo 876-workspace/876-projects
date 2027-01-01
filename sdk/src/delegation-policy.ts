@@ -95,7 +95,9 @@ const delegationRuleSchema = z.object({
   'delegation.models.allowed': selectorList.default([]),
   'delegation.models.denied': selectorList.default([]),
   'delegation.briefSizeLimits': z
-    .array(z.object({ selector: modelSelectorSchema, maxSize: briefSizeSchema }))
+    .array(
+      z.object({ selector: modelSelectorSchema, maxSize: briefSizeSchema })
+    )
     .default([]),
   'delegation.maxDepth': z.number().int().default(5),
   'delegation.autoFallback': z.enum(['once', 'never']).default('once'),
