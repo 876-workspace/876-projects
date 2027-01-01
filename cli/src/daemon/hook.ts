@@ -16,6 +16,29 @@ import { configDirField } from './session-artifacts.js'
 export const daemonEntryOf = (cliEntry: string) =>
   join(dirname(cliEntry), 'daemon.js')
 
+export const NO_DAEMON_WARNING =
+  'No eight76 daemon runs here, so nothing renews the access of this worker or stops it at its longest runtime. Run eight76 daemon start.'
+
+/**
+ * Starts the daemon that looks after a started worker when none runs, and
+ * returns the warning to show when it cannot. Tests start no daemon.
+ */
+export async function ensureWorkerDaemon(
+  homeDir: string,
+  cliEntry: string,
+  env: Record<string, string | undefined> = process.env
+): Promise<string | null> {
+  if (env.PROJECTS_DAEMON === 'off' || env.VITEST || env.NODE_ENV === 'test')
+    return null
+  const client = await ensureDaemon({
+    homeDir,
+    daemonEntry: daemonEntryOf(cliEntry),
+    env,
+    startTimeoutMs: 3000,
+  }).catch(() => null)
+  return client ? null : NO_DAEMON_WARNING
+}
+
 /** Hooks never wait longer than this for the daemon. */
 export const HOOK_DAEMON_WAIT_MS = 300
 

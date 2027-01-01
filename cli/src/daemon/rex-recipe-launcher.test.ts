@@ -52,7 +52,6 @@ describe('launchRexRecipe', () => {
       cwd: home,
       command: ['codex', 'exec'],
       envFile,
-      after: ['agex_dependency'],
     })
 
     expect(runInRex).toHaveBeenCalledWith(
@@ -62,7 +61,6 @@ describe('launchRexRecipe', () => {
         cwd: home,
         command: ['codex', 'exec'],
         env: { PROJECTS_BRIEF_ID: 'brief_fixture' },
-        after: ['agex_dependency'],
         homeDir: home,
       },
       expect.anything()

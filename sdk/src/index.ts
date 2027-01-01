@@ -1034,6 +1034,8 @@ export type {
   LimitSnapshotInput,
   RecordLimitSnapshotsInput,
   RecordLimitSnapshotsResult,
+  ClaimLocationInput,
+  ClaimLocationResult,
   ClaimOrCreateInput,
   ClaimOrCreateResult,
   PathCheckInput,

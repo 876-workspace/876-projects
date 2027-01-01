@@ -141,11 +141,10 @@ Delegate a task or Brief to a background worker managed by the 876 daemon. 876 c
 eight76 delegate --task <text>|--brief <id> \
   [--type implementer|researcher|reviewer|verifier|planner|documenter|writer|orchestrator|<custom>] \
   [--harness <harness>] [--model <model>] [--effort <effort>] [--account <account>] \
-  [--access standard|trusted] \
   [--machine <name|id>] [--dry-run] \
   [--cwd <path>] \
   [--scope <glob>…] [--forbid <glob>…] \
-  [--after <id>…] \
+  [--after <id>…] [--max-wait <duration>] \
   [--max-runtime <ms>] \
   [--wait [--timeout <ms>]] \
   [--install | --no-install] \
@@ -156,13 +155,14 @@ eight76 delegate --task <text>|--brief <id> \
 - `--brief <id>`: Existing Brief ID to (re)attempt.
 - `--type`: Agent type. Its definition in `sdk/src/agent-types.ts` decides the instructions, Git rights, package need and parent. Without it the Brief's kind decides; a task is an implementer. `writer` means `documenter`. Custom types come from the `delegation.agentTypes` setting.
 - `--harness`, `--model`, `--effort`, `--account`: Direct route and local install override.
-- `--access`: Worker access when Projects or the daemon cannot be reached and worker preferences cannot be read. Without it the launch uses the `access` set on the install in `~/.876/accounts.json` and prints which one it used. When neither exists the launch fails; it never starts the worker with standard access on its own. Pass `--access standard` to choose standard access.
+- `--access trusted`: Accepted and changes nothing: a launched worker has full access. `--access standard` is refused.
 - `--machine`: Start the worker on another machine of the fleet. Its daemon runs the launch there, and your session stays the parent. `--cwd` and `--worktree` then name folders of that machine. The answer is `waiting`, with a `commandId`, when that daemon has not answered in time: the worker may still start, so do not launch it again.
 - `--dry-run`: Show the machine, route and admission of a launch, or why it would be refused. Creates nothing.
 - `--cwd`: Working directory (defaults to current directory).
 - `--scope`, `--forbid`: Allowed and forbidden file paths / globs.
-- `--after`: Child task IDs that must complete before this worker starts.
-- `--max-runtime`: Hard cap in milliseconds on total process runtime.
+- `--after`: Child task IDs that must finish before this worker starts, on any machine. The launch asks Projects about each one, so a worker that has finished already does not hold it. One that ended failed or does not exist stops the launch.
+- `--max-wait`: How long `--after` may take, such as `90s`, `20m` or `2h` (at most 24h, which is also the default). When it runs out the launch is refused and its execution ended.
+- `--max-runtime`: Longest runtime in milliseconds, counted from the start. The daemon of the worker's machine stops it then, with the reason `max-runtime`, also after the daemon restarted. Without it a worker has no time limit.
 - `--runtime rex|t3`: Launch through Rex (the default) or prepare a T3 thread launch.
 - `--wait`: Block until completion or timeout (default 600,000 ms, max 1,800,000 ms).
 - `--install`, `--no-install`: Install the project's packages first, with its own package manager, or start without them. Without either, the `delegation.packageInstall` setting decides for types that need packages.
@@ -197,7 +197,9 @@ build messages and never deny a tool call. See
 
 ## Delegation architecture
 
-`eight76 delegate` and the `delegate.start` MCP tool build a launch recipe and start the worker in Rex. The 876 daemon follows the Rex block, reports its state and files a recovery report when it ends without one. With `--machine` the daemon of that machine builds the recipe and starts the worker there.
+`eight76 delegate` and the `delegate.start` MCP tool build a launch recipe and start the worker in Rex. A launch waits for the workers of `--after`, then issues the worker's credential, writes its settings file and starts. The 876 daemon follows the Rex block, reports its state and files a recovery report when it ends without one. With `--machine` the daemon of that machine builds the recipe and starts the worker there.
+
+The daemon of the worker's machine owns the worker until it ends: it renews the credential in place, stops the worker at its longest runtime and carries out a cancel, also a cancel of a start that still installs packages. What it needs is kept in files with mode 0600 and holds no credential. A machine without a running daemon does neither. When a renewal fails for good, the session says when the access ends.
 
 Related commands:
 

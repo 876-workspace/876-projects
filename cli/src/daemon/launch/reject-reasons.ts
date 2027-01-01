@@ -42,7 +42,6 @@ export function rejectReasonForRexError(
     case 'rex-unavailable':
     case 'rex-incompatible':
     case 'environment-invalid':
-    case 'dependency-failed':
     case 'rex-launch-rejected':
       return 'invalid-config'
   }

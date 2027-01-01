@@ -205,6 +205,41 @@ export function rightsLine(
     : null
 }
 
+/** Short: a person or an agent waits for the refusal behind these. */
+const END_RETRY_DELAYS_MS = [200, 600, 1200] as const
+
+export type StoredEnd = { ok: true } | { ok: false; error: string }
+
+/** What the caller reads when Projects never took the end of a launch. */
+export function endNotStoredLine(executionId: string, error: string): string {
+  return `Projects did not store the end of ${executionId}, so it still reads as open: ${error}`
+}
+
+/**
+ * Writes the end of a launch, and tries again when Projects refuses or cannot
+ * be reached.
+ */
+export async function storeLaunchEnd(
+  write: () => Promise<
+    { error?: { message?: string } | null } | null | undefined
+  >,
+  delaysMs: readonly number[] = END_RETRY_DELAYS_MS
+): Promise<StoredEnd> {
+  let failure = ''
+  for (let attempt = 0; attempt <= delaysMs.length; attempt++) {
+    if (attempt > 0)
+      await new Promise((resolve) => setTimeout(resolve, delaysMs[attempt - 1]))
+    try {
+      const result = await write()
+      if (!result?.error) return { ok: true }
+      failure = result.error.message || 'Projects returned an error'
+    } catch (error) {
+      failure = error instanceof Error ? error.message : String(error)
+    }
+  }
+  return { ok: false, error: redactSecrets(failure).slice(0, 300) }
+}
+
 /**
  * Ends the execution of a launch that was refused after it was created, so it
  * never stays open under its launcher. A reason the daemon recorded first stays.
@@ -214,16 +249,23 @@ export async function markLaunchFailed(
   executionId: string,
   /** Absent for an independent launch. */
   parentExecutionId: string | null | undefined,
-  detail: string
-): Promise<void> {
-  await api.projects?.delivery?.delegation
-    ?.runtimeUpdate?.(api.organizationId, executionId, {
-      ...(parentExecutionId
-        ? { parentExecutionId, status: 'failed' as const }
-        : {}),
-      runtimeStatus: 'startup_failed',
-      endReason: 'startup-failed',
-      endDetail: redactSecrets(detail).slice(0, 300),
-    })
-    .catch(() => undefined)
+  detail: string,
+  retryDelaysMs?: readonly number[]
+): Promise<StoredEnd> {
+  return storeLaunchEnd(
+    async () =>
+      api.projects?.delivery?.delegation?.runtimeUpdate?.(
+        api.organizationId,
+        executionId,
+        {
+          ...(parentExecutionId
+            ? { parentExecutionId, status: 'failed' as const }
+            : {}),
+          runtimeStatus: 'startup_failed',
+          endReason: 'startup-failed',
+          endDetail: redactSecrets(detail).slice(0, 300),
+        }
+      ),
+    retryDelaysMs
+  )
 }
