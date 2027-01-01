@@ -368,7 +368,7 @@ export const PART_GROUPS: PartGroup[] = [
         name: 'Takeover',
         selector: '[data-testid="takeover"]',
         shows:
-          'Who had this work before, as logos in order, and why the last one stopped. Or which try this is, for the same model.',
+          'Everyone who had this work, in order: how long each worked, why it stopped, and who has it now.',
         source: 'Earlier sessions on the same Brief, task or Issue.',
         why: 'The work was not done by one agent from start to finish.',
         note: 'The worker’s details list every attempt. Takeovers between orchestrators are not shown yet.',

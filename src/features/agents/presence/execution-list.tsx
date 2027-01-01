@@ -30,7 +30,7 @@ import {
 } from './row-status'
 import { StatusIcon } from './row-status-ui'
 import { RetryLaunches } from './retry-launch'
-import { TakeoverLine } from './takeover-line'
+import { TakeoverTrail } from './takeover-trail'
 import { useNewEvidence } from './use-new-evidence'
 import { useTickingNow } from './use-ticking-now'
 import { UNKNOWN_HARNESS } from './identity'
@@ -367,7 +367,7 @@ export function WorkerRow({
             </button>
           ) : null}
         </div>
-        <TakeoverLine execution={execution} now={tick} />
+        <TakeoverTrail execution={execution} now={tick} />
       </div>
       <Collapse open={open} id={id}>
         <div data-testid="row-details" className="space-y-3 ps-10 pt-3">

@@ -95,9 +95,19 @@ function orchestratorCard(now: number): PresenceCardModel {
     title: 'Worker name',
     outcome: 'failed',
     supersededBy: 'running',
-    modelName: 'Earlier model',
+    modelName: 'First model',
     endReason: { reason: 'usage-limit', detail: null },
     taskCounts: { total: 2, completed: 1, inProgress: 0 },
+  })
+  const launch = agent(now, 'second-attempt', {
+    ...ended(now),
+    title: 'Worker name',
+    outcome: 'failed',
+    supersededBy: 'running',
+    modelName: 'Second model',
+    finishedAt: now - 2 * HOUR + 10,
+    launchFailed: true,
+    endReason: { reason: 'auth', detail: null },
   })
   return {
     id: 'lead',
@@ -159,7 +169,7 @@ function orchestratorCard(now: number): PresenceCardModel {
       }),
       agent(now, 'running', {
         title: 'Worker name',
-        earlierAttempts: [earlier],
+        earlierAttempts: [earlier, launch],
         summary: 'Summary the worker wrote',
         assignment: {
           task: { id: 'task', title: 'Task title' },

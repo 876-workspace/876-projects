@@ -507,7 +507,7 @@ describe('WorkerRow attempt history', () => {
       />
     )
     expect(screen.getByTestId('takeover')).toHaveTextContent(
-      'Took over from GPT 6.2 Terra: never connected'
+      /^GPT 6\.2 Terra never connected.* (took over|tried again) /
     )
     fireEvent.click(screen.getByRole('button', { name: /^Show details/ }))
     const list = screen.getByTestId('earlier-attempts')
