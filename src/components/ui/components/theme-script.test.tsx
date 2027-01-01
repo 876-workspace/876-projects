@@ -1,20 +1,25 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   PAGE_BACKGROUND_DARK,
   PAGE_BACKGROUND_LIGHT,
   PAGE_BACKGROUND_STORAGE_KEY,
+  savePageBackground,
 } from '../lib/page-background.js'
 import { ThemeScript } from './theme-script.js'
+import { ThemeProvider } from './theme.js'
 
 /** Runs the script as the browser would, on a system with this preference. */
 function paint(system: 'light' | 'dark') {
   vi.spyOn(window, 'matchMedia').mockReturnValue({
     matches: system === 'dark',
-  } as MediaQueryList)
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  } as unknown as MediaQueryList)
   new Function(ThemeScript({}).props.dangerouslySetInnerHTML.__html)()
   return document.documentElement
 }
@@ -38,6 +43,7 @@ function addViewportTags() {
 }
 
 afterEach(() => {
+  cleanup()
   vi.restoreAllMocks()
   localStorage.clear()
   document.head.innerHTML = ''
@@ -106,5 +112,37 @@ describe('ThemeScript', () => {
     paint('light')
 
     expect(themeColors()).toEqual([PAGE_BACKGROUND_DARK])
+  })
+})
+
+describe('the saved mode', () => {
+  it.each([
+    ['dark', 'light', 'dark'],
+    ['light', 'dark', 'light'],
+    // `system` is a saved choice too: it beats the logged-out one.
+    ['system', 'dark', 'dark'],
+  ] as const)(
+    'saved as %s on a %s device paints %s, before and after ThemeProvider mounts',
+    (mode, system, painted) => {
+      localStorage.setItem('theme', painted === 'dark' ? 'light' : 'dark')
+      savePageBackground(mode)
+
+      expect(paint(system)).toHaveClass(painted)
+      render(<ThemeProvider>page</ThemeProvider>)
+      expect(document.documentElement).toHaveClass(painted)
+    }
+  )
+
+  it.each([
+    ['nothing saved', null],
+    ['an unknown mode', '{"mode":"sepia"}'],
+    ['text that is not JSON', '{'],
+    ['a JSON null', 'null'],
+  ])('follows the device with %s', (_, stored) => {
+    if (stored) localStorage.setItem(PAGE_BACKGROUND_STORAGE_KEY, stored)
+
+    expect(paint('dark')).toHaveClass('dark')
+    render(<ThemeProvider>page</ThemeProvider>)
+    expect(document.documentElement).toHaveClass('dark')
   })
 })

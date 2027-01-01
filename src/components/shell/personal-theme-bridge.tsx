@@ -75,8 +75,9 @@ export function PersonalThemeBridge({
     return () => setPersonalThemeScope(null)
   }, [mode, select, setPersonalThemeScope])
 
-  // Left for the next load's first paint. From here the theme class decides the
-  // background, so the one painted before the stylesheet is taken off.
+  // The mode and background are left for the next load's first paint. From here
+  // the theme class decides the background, so the one painted before the
+  // stylesheet is taken off.
   useEffect(() => {
     if (mode) savePageBackground(mode)
     else forgetPageBackground()

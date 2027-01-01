@@ -10,6 +10,7 @@ import {
 } from 'react'
 import type { ReactNode } from 'react'
 
+import { readSavedThemeMode } from '../lib/page-background.js'
 import { silenceScriptTagWarning } from '../lib/silence-script-tag-warning.js'
 import { THEME_STORAGE_KEY } from '../lib/theme-storage.js'
 
@@ -124,7 +125,7 @@ export function ThemeProvider({
    */
   forcedTheme?: ResolvedTheme
 }) {
-  // Both initializers are lazy: they touch `localStorage`/`matchMedia`, which
+  // These initializers are lazy: they touch `localStorage`/`matchMedia`, which
   // do not exist during SSR. On the server the state starts at the same values
   // ThemeScript's fallback assumes, and the first effect corrects it.
   const [storedTheme, setThemeState] = useState<Theme | null>(() =>
@@ -133,11 +134,19 @@ export function ThemeProvider({
   const [organizationDefault, setOrganizationDefault] = useState<Theme | null>(
     null
   )
-  const [personal, setPersonalThemeScope] = useState<PersonalThemeScope | null>(
-    null
+  const [personal, setPersonal] = useState<PersonalThemeScope | null>(null)
+  // The signed-in person's saved mode as this device last knew it. It holds
+  // until their theme arrives, which then replaces it, with nothing if they
+  // have none.
+  const [savedMode, setSavedMode] = useState<Theme | null>(() =>
+    typeof window === 'undefined' ? null : readSavedThemeMode()
   )
   const theme =
-    personal?.theme ?? storedTheme ?? organizationDefault ?? 'system'
+    personal?.theme ??
+    savedMode ??
+    storedTheme ??
+    organizationDefault ??
+    'system'
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() =>
     typeof window === 'undefined' ? 'light' : readSystemTheme()
   )
@@ -170,12 +179,22 @@ export function ThemeProvider({
     applyTheme(resolvedTheme)
   }, [resolvedTheme])
 
+  const setPersonalThemeScope = useCallback(
+    (scope: PersonalThemeScope | null) => {
+      setPersonal(scope)
+      if (scope) setSavedMode(scope.theme)
+    },
+    []
+  )
+
   const setTheme = useCallback(
     (next: Theme) => {
       if (personal) {
         personal.select(next)
         return
       }
+      // A choice made without a personal theme in reach applies at once.
+      setSavedMode(null)
       setThemeState(next)
       try {
         localStorage.setItem(THEME_STORAGE_KEY, next)
@@ -203,6 +222,7 @@ export function ThemeProvider({
       systemTheme,
       setTheme,
       setOrganizationDefault,
+      setPersonalThemeScope,
     ]
   )
 
