@@ -223,7 +223,7 @@ export function LiveScopeCard({
     : stageAttention
   const hasDetails =
     Boolean(onExpandedChange) ||
-    Boolean(model.sessionTitle) ||
+    Boolean(model.sessionTitle || model.goalId) ||
     Boolean(lead?.runtimeSummary || lead?.runtime) ||
     Boolean(model.summary?.trim()) ||
     model.todos.length > 0 ||
@@ -488,14 +488,16 @@ export function LiveScopeCard({
         <Collapse open={expanded} id={id}>
           <div className="live-delivery-expand border-line -mx-4 mt-4 space-y-5 border-t px-4 pt-4 @min-[30rem]:-mx-5 @min-[30rem]:px-5">
             {detailsStatus}
-            {model.sessionTitle ? (
+            {model.sessionTitle || model.goalId ? (
               <div className="space-y-1">
-                <p
-                  data-testid="session-title"
-                  className="text-fg text-[13px] leading-5 font-medium [overflow-wrap:anywhere]"
-                >
-                  {model.sessionTitle}
-                </p>
+                {model.sessionTitle ? (
+                  <p
+                    data-testid="session-title"
+                    className="text-fg text-[13px] leading-5 font-medium [overflow-wrap:anywhere]"
+                  >
+                    {model.sessionTitle}
+                  </p>
+                ) : null}
                 <GoalSummary
                   goalId={model.goalId ?? null}
                   summary={model.goalSummary}

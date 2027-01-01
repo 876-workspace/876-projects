@@ -414,7 +414,7 @@ describe('display standard (PROJ-214)', () => {
       /^Session lifetime follows policy$/
     )
     const meta = screen.getByTestId('worker-meta')
-    expect(meta).toHaveTextContent(/^Implementer · GPT 6\.2 Sol · Low$/)
+    expect(meta).toHaveTextContent(/^GPT 6\.2 Sol · Low$/)
     expect(meta).not.toHaveTextContent('Codex')
     expect(screen.getByTestId('row-face')).toHaveTextContent(
       /^Stopped 21m ago: out of quota \(resets 9:15 PM\)$/

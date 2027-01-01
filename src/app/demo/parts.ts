@@ -329,7 +329,7 @@ export const PART_GROUPS: PartGroup[] = [
         name: 'Role',
         selector: '[data-testid="agent-role"]',
         shows:
-          'What the agent was launched as: Implementer, Reviewer, Researcher, Planner, Verifier, Documenter or a type of your own.',
+          'Reviewer or Researcher. Other workers implement, so they show none.',
         source: 'The agent type chosen at launch.',
         why: 'Tells builders from reviewers at a glance.',
       },

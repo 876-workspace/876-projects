@@ -1,17 +1,7 @@
 import { AGENT_TYPES, type AgentTypeKey } from '@876/projects/agent-types'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { ModelName } from '@/ai/catalog/model-name'
-import {
-  ClipboardList,
-  Eye,
-  ReceiptText,
-  SearchIcon,
-  ShieldCheck,
-  Sparkles,
-  Terminal,
-  Users,
-  WrenchIcon,
-} from '@/components/ui/icons'
+import { Eye, SearchIcon, Terminal, Users } from '@/components/ui/icons'
 import type { ComponentType, CSSProperties, ReactNode } from 'react'
 import { resolveBrandAccent } from '@876/projects/shared/ai-branding/accent'
 import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/identity'
@@ -106,43 +96,37 @@ export function shownType(
   return role ? (builtIn ?? capitalizeRole(role)) : null
 }
 
-/** Each role has its own icon and hue; green, amber and red stay for status. */
+/**
+ * The roles worth naming. Most workers implement, so that one goes without
+ * saying. Green, amber and red stay for status.
+ */
 const ROLES: Record<
   string,
   { icon: ComponentType<{ className?: string }>; hue: string }
 > = {
   orchestrator: { icon: Users, hue: 'text-fg' },
-  planner: { icon: ClipboardList, hue: 'text-violet' },
   researcher: { icon: SearchIcon, hue: 'text-teal' },
-  implementer: { icon: WrenchIcon, hue: 'text-blue' },
   reviewer: { icon: Eye, hue: 'text-pink' },
-  verifier: { icon: ShieldCheck, hue: 'text-violet' },
-  documenter: { icon: ReceiptText, hue: 'text-slate' },
 }
 
-/** What the agent was launched as, in its model line. Nothing when it says nothing. */
+/** A reviewer or researcher, named in its model line. */
 function RoleLabel({
   execution,
 }: {
   execution: Pick<PresenceExecution, 'role' | 'typeName'>
 }) {
-  const role = execution.role?.trim().toLowerCase() ?? ''
-  const label =
-    shownType(execution) ??
-    (role === 'implementer' ? AGENT_TYPES.implementer.name : null)
-  if (!label) return null
-  const { icon: Icon, hue } = ROLES[role] ?? {
-    icon: Sparkles,
-    hue: 'text-fg-muted',
-  }
+  const shown = ROLES[execution.role?.trim().toLowerCase() ?? '']
+  const label = shownType(execution)
+  if (!shown || !label) return null
+  const { icon: Icon, hue } = shown
   return (
     <span className="whitespace-nowrap">
+      {' · '}
       <Icon
         aria-hidden
         className={cn('me-1 inline size-3.5 align-[-2.5px]', hue)}
       />
       <span data-testid="agent-role">{label}</span>
-      {' · '}
     </span>
   )
 }
@@ -242,7 +226,11 @@ export function AgentAvatar({
     resolveModelLogoKey({
       model: execution.modelKey ?? execution.modelName,
       iconKey: execution.modelIconKey,
-    }) ?? execution.harnessIconKey
+    }) ??
+    // Claude Code runs Claude only, so its model is known even when unnamed.
+    (execution.harnessIconKey === 'harnesses/claude-code'
+      ? 'models/claude'
+      : execution.harnessIconKey)
   const text =
     label ??
     ([execution.modelName, shownHarness(execution)]
@@ -442,7 +430,6 @@ export function AgentRow({
           title={meta || undefined}
           className="text-fg-muted col-span-2 col-start-2 mt-1 min-w-0 text-xs leading-4 [overflow-wrap:anywhere]"
         >
-          <RoleLabel execution={execution} />
           {execution.modelName ? (
             <>
               <ModelName
@@ -468,6 +455,7 @@ export function AgentRow({
           ) : (
             <span>{[harness, meta].filter(Boolean).join(' · ')}</span>
           )}
+          <RoleLabel execution={execution} />
         </p>
       ) : null}
     </div>

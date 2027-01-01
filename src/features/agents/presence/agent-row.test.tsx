@@ -96,7 +96,7 @@ describe('AgentRow', () => {
     render(<AgentRow execution={execution} now={NOW} />)
 
     const meta = screen.getByTestId('worker-meta')
-    expect(meta).toHaveTextContent(/Gemini 4 Neon · High$/)
+    expect(meta).toHaveTextContent(/^Gemini 4 Neon · High/)
     expect(document.querySelector('.agent-tile img')).toHaveAttribute(
       'src',
       '/models/gemini.svg'

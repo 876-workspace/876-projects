@@ -361,7 +361,7 @@ export function WorkerRow({
             <button
               type="button"
               onClick={() => onSelect(execution.id)}
-              className="text-info hover:bg-filled focus-visible:outline-info -my-2.5 inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium focus-visible:outline-2"
+              className="text-info hover:bg-filled focus-visible:outline-info -my-3.5 inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium focus-visible:outline-2"
             >
               Review
             </button>
