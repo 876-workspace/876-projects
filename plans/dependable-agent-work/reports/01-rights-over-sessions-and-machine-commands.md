@@ -1,0 +1,86 @@
+# Rights over sessions and machine commands
+
+## Summary
+
+Nobody changes, ends or starts the work of another person, and only a machine handles its own commands. One function decides who may change a session, and every route that changes one by its id asks it. All six faults of the Brief were true in the code, and all six are repaired.
+
+## Cause
+
+| Issue     | Cause                                                                                                                                                                 |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PROJ-1551 | `update` and `end` of a session asked for write access to the Project. Nothing asked whose session it is.                                                             |
+| PROJ-1604 | The tools compared the named session with their own only when the connection had one.                                                                                 |
+| PROJ-1556 | A worker named itself as the one who asks. The Execution it started was looked up by organization only, and the rights it handed over were not compared with its own. |
+| PROJ-1559 | The check of the machine token passed when no token was sent.                                                                                                         |
+| PROJ-1605 | Sessions were limited by the Project of their Run. The Issue a session works on can belong to another Project.                                                        |
+| PROJ-1606 | `start` asked Core for rights on a session it found again inside the transaction.                                                                                     |
+
+## Changes
+
+- `mayWriteSession` in `agent-session.owner.ts` holds the table of D01. `agent-session.access.ts` finds the caller and the owner, answers the refusal and records the change of an administrator.
+- The refusal is `agent-sessions/not-yours` (403). It names the person and the step that allows the change. A caller without access to the Project still gets "not found". When Core cannot say whether the caller is an administrator, the answer is `projects/identity-unavailable` (503), and the hooks keep the update and send it again.
+- An administrator's change leaves the event `execution.changed-by-admin` with their name, the owner and the route.
+- `retrieve` answers `userId` and `userName` of the owner, and null when there is none.
+- `delegate_start` by a worker needs a queued Execution whose parent or launcher is the caller. Rights in the body go through the same helper as `delegation-tokens`.
+- `verifyMachineToken` is required to read, take and answer commands. The daemon sends its token in all three, read again for each call, so a renewed enrollment counts at once. The three methods of the SDK take the token as an argument.
+- The tools refuse an update or end of a named session that this connection neither started nor owns, also without a session of its own.
+- The single session, the list, the tree and the answers to `start`, `update` and `end` hide such an Issue with `mayShowIssue`, the function of the live list.
+- `start` asks the rights before the transaction. If the session appears in between, it asks once more and starts again.
+
+### Routes that go through the function
+
+| Route                                                                                                                     | Also allowed for the host                 |
+| ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `POST agent-sessions/:sessionId/update`, `end`, `path-check`                                                              | The machine with its token                |
+| `POST agent-sessions`, when it finds a session again or takes one over                                                    | The machine with its token                |
+| `POST issue-claims/claim-or-create`, for the session it names                                                             | The machine with its token                |
+| `PATCH executions/:executionId`, `accept`, `restart`, `access-requests`, `notices/seen`                                   | The machine with its token                |
+| `POST executions/:executionId/cancel`, `relaunch`, and `daemon/commands` with `delegate_start`                            | The machine with its token                |
+| `executions/:executionId/reports`, `report`, `usage`, `runtime-binding`, `runtime-update`, `changes`, `delegation-tokens` | The machine with its token, and its owner |
+
+Takeover and reparenting have no route of their own: a takeover is a `start`, and a new parent is an `update`. `cancel`, `relaunch` and `delegate_start` had no check of the Project either. They have it now. `launch-recipes` of an Execution is left out because it changes nothing.
+
+## Own decisions
+
+- **A service key that names no person** may write as today. The daemon, the cron jobs and the web server use it.
+- **The machine that runs a session** may change it: with its token on every route above, and as its owner where a launch or a report comes from that machine. Without this, a worker that one person sends to the machine of another could not report.
+- **The owner of a private machine** counts as the person of what runs there, also when the session is under an orchestrator of somebody else.
+- **The local edition's operator** counts as no person, because it stands for everybody there.
+- **Two chats of one person** stay a matter of the tools, as D01 says. A tool without a session of its own may still act on a child that was made and never taken: no process, no native session.
+- **Ended sessions** answer `agent-sessions/ended` as before, after the check of rights.
+- **A hidden Issue** gives an empty `issueId`, no key, no Goal, and "Agent session" where the title was that of the Issue.
+
+## How often a session has no owner
+
+Its owner is unknown when it has no claim that names a person, no parent with an owner, and does not run on a private machine. That is the case for a session that hooks or a plain service key start on a machine of the organization and that claims no Issue, for imported history, and for everything in the local edition. A planned worker has the owner of its orchestrator, and a session that claims an Issue has one from then on. Counting them needs the live database, which this phase may not read. This counts them there:
+
+```sql
+SELECT count(*) AS roots,
+       count(*) FILTER (WHERE NOT EXISTS (
+         SELECT 1 FROM projects_issue_claims c
+         WHERE c.tenant_id = e.tenant_id AND c.execution_id = e.id
+           AND c.owner_user_id IS NOT NULL
+       ) AND NOT EXISTS (
+         SELECT 1 FROM projects_execution_runtime_bindings b
+         JOIN projects_machines m ON m.tenant_id = b.tenant_id AND m.id = b.machine_id
+         WHERE b.tenant_id = e.tenant_id AND b.execution_id = e.id
+           AND m.visibility = 'private'
+       )) AS without_owner
+FROM projects_executions e
+WHERE e.parent_execution_id IS NULL AND e.session_title IS NOT NULL;
+```
+
+## Verification
+
+CHECKS
+
+## Not run
+
+NOTRUN
+
+## Known limitations
+
+- A session under the orchestrator of another person belongs to that person. The one who started it can be refused on it unless it runs on their private machine or claims an Issue (see the findings).
+- `restart` or a remote resume of a teammate's session from a shared machine with a personal credential is refused now. The machine itself can still do it.
+- A machine whose daemon is older than this change can no longer read, take or answer commands if it has no token. Both daemons are rebuilt in the release.
+- The record of an administrator's change is written after the change. If that write fails, the change stands and the log says so.
