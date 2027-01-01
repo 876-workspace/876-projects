@@ -46,7 +46,7 @@ As the Brief says. The native installer names the process after its version, so 
 
 - A real remote-control server with two chats. The process trees in the tests are those of the Brief, for Linux and macOS.
 - The full API suite: stopped after 10 minutes before it gave a result. The other database suites were not started.
-- PostgreSQL 18, which CI uses. No CI job started: GitHub reports a billing problem on the account.
+- PostgreSQL 18, which CI uses. The CI job `verify` fails on the plan branch too, on the column type of `ReminderOffset.retryAt`, which this change does not touch.
 
 ## Known limitations
 
