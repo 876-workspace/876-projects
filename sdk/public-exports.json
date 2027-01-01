@@ -97,6 +97,8 @@
   ],
   "nodeUtilities": [
     "./agent-daemon",
+    "./agent-daemon/client",
+    "./agent-daemon/protocol",
     "./agent-session-state",
     "./agent-tools/build-provenance",
     "./doc-generators",
