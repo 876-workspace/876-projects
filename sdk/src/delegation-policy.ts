@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   briefSizeSchema,
+  formatModelSelector,
   modelSelectorSchema,
   type BriefSize,
   type ModelSelector,
@@ -56,21 +57,102 @@ export type PolicyVerdict =
   | { ok: true }
   | { ok: false; code: 'model-denied' | 'model-not-allowed' }
   | { ok: false; code: 'brief-too-large'; maxSize: BriefSize }
+  | { ok: false; code: 'family-unknown'; rule: ModelSelector }
+
+function harnessFits(selector: ModelSelector, id: ModelIdentity): boolean {
+  if (!selector.harness) return true
+  if (id.harnessKey === null) return false
+  return (
+    harnessCatalogKey(selector.harness) === harnessCatalogKey(id.harnessKey)
+  )
+}
+
+function modelFits(selector: ModelSelector, id: ModelIdentity): boolean {
+  if (!selector.model) return true
+  return selector.model === id.modelKey || selector.model === id.rawModel
+}
+
+/** A rule that names this model, apart from any family it also names. */
+function namesThisModel(selector: ModelSelector, id: ModelIdentity): boolean {
+  return (
+    Boolean(selector.model) &&
+    harnessFits(selector, id) &&
+    modelFits(selector, id)
+  )
+}
+
+/**
+ * A family rule whose harness and model fit, while the family's name is not
+ * known. A known family, including one the catalog says is absent, is not this:
+ * the caller only leaves `modelFamily` empty when it has no name to give.
+ */
+function familyUnresolved(selector: ModelSelector, id: ModelIdentity): boolean {
+  return (
+    Boolean(selector.family) &&
+    !id.modelFamily &&
+    harnessFits(selector, id) &&
+    modelFits(selector, id)
+  )
+}
+
+export function rulesMentionFamily(rules: ModelPolicyRules): boolean {
+  return [
+    ...rules.allowed,
+    ...rules.denied,
+    ...rules.sizeLimits.map((limit) => limit.selector),
+  ].some((selector) => selector.family)
+}
+
+/**
+ * Words for a `family-unknown` verdict. A catalog that knows the model and
+ * gives it no family names the rule. A lookup that did not answer is temporary.
+ */
+export function describeFamilyUnknown(input: {
+  model: string
+  rule: ModelSelector
+  reason: 'no-family' | 'lookup-failed'
+}): string {
+  const rule = formatModelSelector(input.rule)
+  if (input.reason === 'no-family') {
+    return `The catalog has no family for ${input.model}, so the rule ${rule} cannot be applied. The launch was refused.`
+  }
+  return `The model family of ${input.model} could not be read, so no worker was started. The rule ${rule} was not checked. Try again in a moment.`
+}
 
 export function checkModelPolicy(
   id: ModelIdentity,
   rules: ModelPolicyRules,
   briefSize: BriefSize | null
 ): PolicyVerdict {
-  if (rules.denied.some((s) => selectorMatches(s, id)))
+  // A rule that names the model itself, and matches, decides before a family
+  // that cannot be named. selectorMatches already requires a known family.
+  if (rules.denied.some((selector) => selectorMatches(selector, id)))
     return { ok: false, code: 'model-denied' }
+  // An allow entry that names this model is a yes even when its family is not
+  // known. An entry that also names a family still needs that family.
+  const exactAllow = rules.allowed.some(
+    (selector) =>
+      namesThisModel(selector, id) &&
+      (!selector.family || selectorMatches(selector, id))
+  )
+  if (!exactAllow) {
+    const pending = [
+      ...rules.denied,
+      ...rules.allowed,
+      ...(briefSize ? rules.sizeLimits.map((limit) => limit.selector) : []),
+    ].find((selector) => familyUnresolved(selector, id))
+    if (pending) return { ok: false, code: 'family-unknown', rule: pending }
+  }
   if (
     rules.allowed.length &&
-    !rules.allowed.some((s) => selectorMatches(s, id))
+    !exactAllow &&
+    !rules.allowed.some((selector) => selectorMatches(selector, id))
   )
     return { ok: false, code: 'model-not-allowed' }
   if (briefSize) {
-    const limit = rules.sizeLimits.find((l) => selectorMatches(l.selector, id))
+    const limit = rules.sizeLimits.find((entry) =>
+      selectorMatches(entry.selector, id)
+    )
     if (limit && SIZE_RANK[briefSize] > SIZE_RANK[limit.maxSize])
       return { ok: false, code: 'brief-too-large', maxSize: limit.maxSize }
   }

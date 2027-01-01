@@ -75,6 +75,7 @@ import {
   projectsRequestDeadline,
 } from './offline-executions.js'
 import { isValidModelToken, launchModel } from '../model-token.js'
+import { readCredentialsFile } from '../integration/credentials.js'
 import { readProjectManifest } from '../project-manifest.js'
 import {
   checkLocalInstallBeforeLaunch,
@@ -1288,9 +1289,12 @@ export async function commandRun(
       )
       return 1
     }
+    const session = await readCredentialsFile(env.homeDir).catch(() => null)
+    const projectId = session?.connect?.projectId
     return launchOffline(env, out, {
       id,
       organizationId: api.organizationId,
+      ...(projectId ? { projectId } : {}),
       outage,
       parentExecutionId,
       cwd: args.cwd,

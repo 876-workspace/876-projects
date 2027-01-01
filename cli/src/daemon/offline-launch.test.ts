@@ -4,6 +4,7 @@ import {
   readdir,
   readFile,
   rm,
+  stat,
   writeFile,
   utimes,
 } from 'node:fs/promises'
@@ -22,6 +23,10 @@ import {
 } from './offline-executions.js'
 import { readAccountsConfig, writeAccountsConfig } from './accounts.js'
 import { launchOffline } from './offline-launch.js'
+import {
+  delegationRulesCachePath,
+  rememberDelegationRules,
+} from './delegations.js'
 import { isProcessAlive } from './watcher.js'
 
 const origin = 'https://projects.test'
@@ -98,6 +103,19 @@ describe('offline eight76 launches', () => {
       projectsApiUrl: origin,
       organizationId: 'org_1',
       userId: '',
+    })
+    await rememberDelegationRules({
+      homeDir: home,
+      organizationId: 'org_1',
+      projectId: 'prj_1',
+      now: Date.now(),
+      rules: {
+        allowed: [],
+        denied: [],
+        sizeLimits: [],
+        maxDepth: 5,
+        autoFallback: 'once',
+      },
     })
     // The prompt reaches the tool on stdin, so the fake tool logs both.
     await writeFile(
@@ -746,6 +764,143 @@ describe('offline eight76 launches', () => {
 
     it('rejects an unknown --access value', async () => {
       expect(await run('--access', 'full')).toBe(2)
+    })
+  })
+
+  describe('saved launch rules', () => {
+    const day = 24 * 60 * 60 * 1000
+    const now = Date.UTC(2026, 5, 20)
+    const openRules = {
+      allowed: [],
+      denied: [] as { model?: string; family?: string }[],
+      sizeLimits: [],
+      maxDepth: 5,
+      autoFallback: 'once' as const,
+    }
+
+    async function save(rules: typeof openRules, at: number) {
+      await rememberDelegationRules({
+        homeDir: home,
+        organizationId: 'org_1',
+        projectId: 'prj_1',
+        rules,
+        now: at,
+      })
+    }
+
+    async function tryLaunch(at = now) {
+      const id = newOfflineExecutionId()
+      const code = await launchOffline(
+        env,
+        {
+          log: (line) => lines.push(line),
+          error: (line) => errors.push(line),
+        },
+        {
+          id,
+          organizationId: 'org_1',
+          outage: 'offline',
+          access: 'standard',
+          parentExecutionId: null,
+          cwd: home,
+          request: {
+            task: 'Work',
+            target: { harness: 'codex', model: 'gpt-5' },
+          },
+          json: true,
+          now: at,
+          attach: async () => ({ pid: 12345, startTime: null }),
+        }
+      )
+      const payload = JSON.parse(lines.at(-1) ?? '{}') as {
+        ok?: boolean
+        error?: string
+      }
+      return { code, id, payload }
+    }
+
+    it('keeps the saved rules readable by the owner only', async () => {
+      const path = delegationRulesCachePath(home, 'org_1', 'prj_1')
+      expect(path).toBeTruthy()
+      expect((await stat(path!)).mode & 0o777).toBe(0o600)
+    })
+
+    it('refuses when yesterday’s rules deny the model', async () => {
+      await save({ ...openRules, denied: [{ model: 'gpt-5' }] }, now - day)
+      const { code, id, payload } = await tryLaunch()
+      expect(code).toBe(1)
+      expect(payload.error).toContain('No allowed model route')
+      expect(await readOfflineExecution(home, id)).toBeNull()
+    })
+
+    it('refuses a denied family from the families saved yesterday', async () => {
+      await save({ ...openRules, denied: [{ family: 'gpt-*' }] }, now - day)
+      await mkdir(join(home, '.876', 'cache'), { recursive: true })
+      await writeFile(
+        join(home, '.876', 'cache', 'model-families.json'),
+        JSON.stringify({
+          organizationId: 'org_1',
+          families: { 'gpt-5': { familyKey: 'gpt-5', at: now - day } },
+        })
+      )
+      const { code, payload } = await tryLaunch()
+      expect(code).toBe(1)
+      expect(payload.error).toContain('No allowed model route')
+      expect(payload.error).not.toContain('could not be read')
+    })
+
+    it('starts on yesterday’s rules and names how old they are', async () => {
+      await save(openRules, now - day)
+      const { code } = await tryLaunch()
+      expect(code).toBe(0)
+      expect(errors.some((line) => line.includes('saved 1 day ago'))).toBe(true)
+    })
+
+    it('refuses when there is no saved file', async () => {
+      await rm(join(home, '.876', 'cache', 'delegation-rules'), {
+        recursive: true,
+        force: true,
+      })
+      const { code, payload } = await tryLaunch()
+      expect(code).toBe(1)
+      expect(payload.error).toContain('No saved launch rules')
+    })
+
+    it('refuses a broken saved file', async () => {
+      const path = delegationRulesCachePath(home, 'org_1', 'prj_1')!
+      await writeFile(path, '{')
+      const { code, payload } = await tryLaunch()
+      expect(code).toBe(1)
+      expect(payload.error).toContain('could not be read')
+    })
+
+    it('refuses rules older than 7 days', async () => {
+      await save(openRules, now - 8 * day)
+      const { code, payload } = await tryLaunch()
+      expect(code).toBe(1)
+      expect(payload.error).toContain('past 7 days')
+      expect(payload.error).toContain('8 days')
+    })
+
+    it('refuses rules that belong to another organization', async () => {
+      const path = delegationRulesCachePath(home, 'org_1', 'prj_1')!
+      await writeFile(
+        path,
+        JSON.stringify({
+          organizationId: 'org_other',
+          projectId: 'prj_1',
+          at: now,
+          allowed: [],
+          denied: [],
+          sizeLimits: [],
+          maxDepth: 5,
+          autoFallback: 'once',
+        })
+      )
+      const { code, payload } = await tryLaunch()
+      expect(code).toBe(1)
+      expect(payload.error).toContain('org_other')
+      expect(payload.error).toContain('org_1')
     })
   })
 })

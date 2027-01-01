@@ -60,4 +60,54 @@ describe('checkModelPolicy', () => {
     })
     expect(checkModelPolicy(id, rules, null)).toEqual({ ok: true })
   })
+  it('treats an unknown family as its own answer when a rule names one', () => {
+    const unknown = { ...id, modelFamily: null }
+    expect(
+      checkModelPolicy(
+        unknown,
+        { ...none, denied: [{ family: 'gemini-*' }] },
+        null
+      )
+    ).toEqual({
+      ok: false,
+      code: 'family-unknown',
+      rule: { family: 'gemini-*' },
+    })
+    expect(
+      checkModelPolicy(
+        unknown,
+        { ...none, allowed: [{ model: 'gemini-3.8-flash-high' }] },
+        null
+      )
+    ).toEqual({ ok: true })
+    expect(
+      checkModelPolicy(
+        unknown,
+        {
+          ...none,
+          allowed: [{ model: 'gemini-3.8-flash-high' }],
+          denied: [{ family: 'gemini-*' }],
+        },
+        null
+      )
+    ).toEqual({ ok: true })
+    expect(
+      checkModelPolicy(
+        unknown,
+        { ...none, denied: [{ harness: 'codex' }] },
+        null
+      )
+    ).toEqual({
+      ok: true,
+    })
+  })
+  it('still denies a rule that names the model when the family is unknown', () => {
+    expect(
+      checkModelPolicy(
+        { ...id, modelFamily: null },
+        { ...none, denied: [{ model: 'gemini-3.8-flash-high' }] },
+        null
+      )
+    ).toEqual({ ok: false, code: 'model-denied' })
+  })
 })

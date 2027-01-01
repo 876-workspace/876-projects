@@ -12,7 +12,10 @@ import type { AgentTypeDefinition } from '@876/projects/agent-types'
 import { resolveDelegationType } from './delivery.agent-type.js'
 import { generateId } from '../../platform/ids.js'
 import { getLogger } from '../../platform/logger.js'
-import { checkModelPolicy } from '@876/projects/delegation-policy'
+import {
+  checkModelPolicy,
+  describeFamilyUnknown,
+} from '@876/projects/delegation-policy'
 import { formatModelSelector, type BriefSize } from '@876/projects/preferences'
 import type { DataLevel } from '@876/projects/contracts'
 import {
@@ -793,6 +796,23 @@ async function launchDelegation(
     )
     if (!verdict.ok) {
       const model = requestedModel ?? requestedHarness ?? ''
+      if (verdict.code === 'family-unknown') {
+        // A resolved model with no family is an answer. No resolved model means
+        // the catalog did not name a family, which is a temporary refusal.
+        const catalogKnowsNoFamily =
+          Boolean(catalog.canonicalModelKey) && catalog.modelFamily == null
+        const message = describeFamilyUnknown({
+          model,
+          rule: verdict.rule,
+          reason: catalogKnowsNoFamily ? 'no-family' : 'lookup-failed',
+        })
+        return {
+          data: null,
+          error: catalogKnowsNoFamily
+            ? getError('projects/model-not-allowed', { message })
+            : getError('projects/launch-rules-unavailable', { message }),
+        }
+      }
       return {
         data: null,
         error:

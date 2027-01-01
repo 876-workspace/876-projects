@@ -1,4 +1,7 @@
-import type { UsageBudget } from '@876/projects/preferences'
+import {
+  formatModelSelector,
+  type UsageBudget,
+} from '@876/projects/preferences'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
@@ -202,17 +205,26 @@ export async function producePolicyModelDeniedNotice(params: {
   const child = execution.brief?.key ?? execution.id
   const model =
     rawModel ?? execution.canonicalModelKey ?? execution.modelKey ?? ''
+  // An unknown family is not a yes: the parent is told, and a catalog that
+  // knows the model without a family names the rule.
+  const familyDetail =
+    verdict.code === 'family-unknown'
+      ? catalog.canonicalModelKey && catalog.modelFamily == null
+        ? `The catalog has no family for it, so the rule ${formatModelSelector(verdict.rule)} cannot be applied.`
+        : `Its family could not be read, so the rule ${formatModelSelector(verdict.rule)} was not checked.`
+      : null
+  const summary = (
+    familyDetail
+      ? `${child} runs on ${model}. ${familyDetail} It was not stopped; review its work.`
+      : `${child} runs on ${model}, which this project does not allow. It was not stopped; review its work.`
+  ).slice(0, 300)
   return repository.createExecutionNotice({
     id: generateId('executionNotice'),
     tenantId: params.tenantId,
     recipientExecutionId: parentExecutionId,
     subjectExecutionId: execution.id,
     kind: 'policy.model-denied',
-    summary:
-      `${child} runs on ${model}, which this project does not allow. It was not stopped; review its work.`.slice(
-        0,
-        300
-      ),
+    summary,
     payload: { childExecutionId: execution.id, model },
     dedupeKey: `model-denied:${execution.id}`,
     createdAt: params.timestamp ?? toDbUnixSeconds(nowUnixSeconds()),

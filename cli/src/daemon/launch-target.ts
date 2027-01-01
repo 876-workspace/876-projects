@@ -1,14 +1,25 @@
+import { setTimeout as delay } from 'node:timers/promises'
+
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import {
   checkModelPolicy,
+  describeFamilyUnknown,
   type ModelPolicyRules,
 } from '@876/projects/delegation-policy'
-import { formatModelSelector, type BriefSize } from '@876/projects/preferences'
+import {
+  formatModelSelector,
+  type BriefSize,
+  type ModelSelector,
+} from '@876/projects/preferences'
 import type { HostEnvironment } from '../env.js'
 import { type HarnessId } from '../harness.js'
 import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { isValidModelToken } from '../model-token.js'
-import { resolveModelFamilies } from '../model-catalog.js'
+import {
+  catalogModelLookupName,
+  resolveModelFamilies,
+  type ModelFamilyStatus,
+} from '../model-catalog.js'
 import { findBinary } from '../harnesses/shared.js'
 import {
   installConfigEnv,
@@ -78,7 +89,8 @@ export class LaunchTargetError extends Error {
       | 'no-install'
       | 'effort-unsupported'
       | 'invalid-model'
-      | 'route-unavailable',
+      | 'route-unavailable'
+      | 'launch-rules-unavailable',
     message: string,
     public readonly details: Record<string, unknown> = {}
   ) {
@@ -142,13 +154,13 @@ type Input = {
   }
   localModels?: Readonly<Record<string, readonly string[]>>
   availableHarnesses?: readonly string[]
-  modelFamilies?: Readonly<Record<string, string | null>>
+  modelFamilies?: Readonly<Record<string, ModelFamilyStatus>>
+  /** Why a saved family file could not be used; named when a family rule then cannot be checked. */
+  familyNote?: string | null
   now?: number
   /** Expands a saved `~` config directory into this home before it is put in the environment. */
   homeDir?: string
 }
-const suffix = /-(minimal|low|medium|high|xhigh|max)$/
-
 export function resolveLaunchTarget(input: Input): ResolvedLaunch {
   const target = input.target ?? {}
   const instances = Object.values(input.accounts.instances)
@@ -196,21 +208,34 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
   const warnings: string[] = []
   let policyChecked = 0
   let policyDenied = 0
+  const familyBlocks: Array<{
+    model: string
+    rule: ModelSelector
+    failed: boolean
+  }> = []
   const allowed = (harness: HarnessId, model: string) => {
     if (!input.rules) return true
     policyChecked++
-    const ok = checkModelPolicy(
+    const name = catalogModelLookupName(model)
+    const known = input.modelFamilies?.[name] ?? input.modelFamilies?.[model]
+    // No answer is a failed lookup. A stored `{ failed: false, familyKey: null }`
+    // is the catalog saying this model has no family.
+    const failed = !known || known.failed
+    const verdict = checkModelPolicy(
       {
         harnessKey: harness,
         modelKey: model,
         rawModel: model,
-        modelFamily: input.modelFamilies?.[model] ?? null,
+        modelFamily: known && !known.failed ? known.familyKey : null,
       },
       input.rules,
       input.briefSize ?? null
-    ).ok
-    if (!ok) policyDenied++
-    return ok
+    )
+    if (verdict.ok) return true
+    policyDenied++
+    if (verdict.code === 'family-unknown')
+      familyBlocks.push({ model, rule: verdict.rule, failed })
+    return false
   }
   // A named tool with no model starts on its own default: one choice with an
   // empty model, held to the same policy and account list as any other.
@@ -285,13 +310,14 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
       model = resolvedModel
       if (!toolDefault && !target.model && !hasInstall(harness)) continue
       let effort = target.effort ?? choice.effort
-      const match =
-        HARNESS_LAUNCH_PROFILES[harness].effortInModelId && !effort
-          ? suffix.exec(model)
-          : null
-      if (match) {
-        effort = match[1]
-        model = model.slice(0, -match[0].length)
+      const stripped = catalogModelLookupName(model)
+      if (
+        HARNESS_LAUNCH_PROFILES[harness].effortInModelId &&
+        !effort &&
+        stripped !== model
+      ) {
+        effort = model.slice(stripped.length + 1)
+        model = stripped
       }
       if (!allowed(harness, model)) continue
       if (effort && !harnessSupportsEffort(harness))
@@ -363,11 +389,35 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
   const permitted = input.rules?.allowed.length
     ? input.rules.allowed.map(formatModelSelector).join(', ')
     : 'all except denied'
-  if (policyChecked && policyDenied === policyChecked)
+  if (policyChecked && policyDenied === policyChecked) {
+    const failedLookup = familyBlocks.find((block) => block.failed)
+    const noFamily = familyBlocks.find((block) => !block.failed)
+    if (failedLookup) {
+      const note = input.familyNote ? ` ${input.familyNote}` : ''
+      throw new LaunchTargetError(
+        'launch-rules-unavailable',
+        `${describeFamilyUnknown({
+          model: failedLookup.model,
+          rule: failedLookup.rule,
+          reason: 'lookup-failed',
+        })}${note}`
+      )
+    }
+    if (noFamily) {
+      throw new LaunchTargetError(
+        'route-unavailable',
+        describeFamilyUnknown({
+          model: noFamily.model,
+          rule: noFamily.rule,
+          reason: 'no-family',
+        })
+      )
+    }
     throw new LaunchTargetError(
       'route-unavailable',
       `No allowed model route for this Brief. Allowed: ${permitted}.`
     )
+  }
   throw new LaunchTargetError(
     'no-install',
     'No install and model route available.'
@@ -377,8 +427,20 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
 type CatalogResolver = {
   resolve: (
     orgId: string,
-    input: { harnessKey?: string | null; modelKey?: string | null }
+    input: { harnessKey?: string | null; modelKey?: string | null },
+    options?: { signal?: AbortSignal }
   ) => Promise<{ data: { model: { familyKey?: string | null } | null } | null }>
+}
+
+/** Same budget as a settings read: three tries, half a second apart, three seconds each. */
+const FAMILY_LOOKUP_TRIES = 3
+const FAMILY_LOOKUP_DELAY_MS = 500
+const FAMILY_LOOKUP_TIMEOUT_MS = 3000
+
+export type FamilyLookupBudget = {
+  tries?: number
+  delayMs?: number
+  timeoutMs?: number
 }
 
 export async function resolveLaunchWithSdk(
@@ -397,6 +459,8 @@ export async function resolveLaunchWithSdk(
     rules?: ModelPolicyRules
     briefSize?: BriefSize | null
     now?: number
+    /** Tests pin the retry. A launch uses three tries, half a second apart. */
+    familyLookup?: FamilyLookupBudget
   }
 ): Promise<ResolvedRoute & { warnings: string[] }> {
   const accounts = await readAccountsForLaunch(env, input.target?.account)
@@ -417,7 +481,7 @@ export async function resolveLaunchWithSdk(
         ...new Set([...(localModels[harness] ?? []), ...models]),
       ]
   }
-  const modelFamilies: Record<string, string | null> = {}
+  const modelFamilies: Record<string, ModelFamilyStatus> = {}
   const rules = input.rules
   if (
     rules &&
@@ -427,15 +491,22 @@ export async function resolveLaunchWithSdk(
       ...rules.sizeLimits.map((limit) => limit.selector),
     ].some((selector) => selector.family)
   ) {
-    const models = new Set([
-      ...Object.values(localModels).flat(),
-      ...Object.values(input.policy?.modelsByHarness ?? {}),
-      ...Object.values(input.policy?.routesByRole ?? {}).flatMap((routes) =>
-        routes.map((route) => route.model)
-      ),
-      ...(input.target?.model ? [input.target.model] : []),
-      ...(input.typeRoute ? [input.typeRoute.model] : []),
-    ])
+    const models = new Set(
+      [
+        ...Object.values(localModels).flat(),
+        ...Object.values(input.policy?.modelsByHarness ?? {}),
+        ...Object.values(input.policy?.routesByRole ?? {}).flatMap((routes) =>
+          routes.map((route) => route.model)
+        ),
+        ...(input.target?.model ? [input.target.model] : []),
+        ...(input.typeRoute ? [input.typeRoute.model] : []),
+      ]
+        .filter((model) => model.trim())
+        .map(catalogModelLookupName)
+    )
+    const tries = input.familyLookup?.tries ?? FAMILY_LOOKUP_TRIES
+    const delayMs = input.familyLookup?.delayMs ?? FAMILY_LOOKUP_DELAY_MS
+    const timeoutMs = input.familyLookup?.timeoutMs ?? FAMILY_LOOKUP_TIMEOUT_MS
     Object.assign(
       modelFamilies,
       await resolveModelFamilies({
@@ -443,12 +514,23 @@ export async function resolveLaunchWithSdk(
         organizationId: orgId,
         models: [...models],
         lookup: async (model) => {
-          const result = await client.delivery.catalog.resolve(orgId, {
-            modelKey: model,
-          })
-          return result.data === null
-            ? undefined
-            : (result.data.model?.familyKey ?? null)
+          for (let attempt = 0; attempt < tries; attempt++) {
+            if (attempt > 0 && delayMs > 0) await delay(delayMs)
+            try {
+              const result = await client.delivery.catalog.resolve(
+                orgId,
+                { modelKey: model },
+                { signal: AbortSignal.timeout(timeoutMs) }
+              )
+              // No body, or no model row, is not an answer. A row with a null
+              // family is the catalog saying this model has none.
+              if (result.data === null || result.data.model == null) continue
+              return result.data.model.familyKey ?? null
+            } catch {
+              // The next try uses a new timeout. The last miss stays uncached.
+            }
+          }
+          return undefined
         },
       })
     )
