@@ -14,13 +14,14 @@ import { LOCAL_OPERATOR_USER_ID } from '../../providers/identity/local-service.j
 import { recordDeliveryEvent } from '../delivery/delivery.event-write.js'
 import { isMachineToken } from '../delivery/delivery.machine-service.js'
 import {
+  actorFromRequest,
   getAccessibleProjectScope,
   isOrganizationAdminRole,
   isPlainService,
   resolveProjectActor,
   sendAccessFailure,
 } from '../software/project-access.js'
-import { resolveTenant } from '../tenants/index.js'
+import * as tenants from '../tenants/index.js'
 import {
   mayWriteSession,
   nameOwners,
@@ -58,7 +59,7 @@ export async function sessionOwner(
   organizationId: string,
   sessionId: string
 ): Promise<{ userId: string; userName: string | null } | null> {
-  const tenant = await resolveTenant(organizationId)
+  const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant) return null
   const line = await repository.sessionLine(tenant.id, sessionId)
   const userId = ownerOfLine(line)
@@ -141,7 +142,7 @@ async function decide(
       ...more,
     }),
   })
-  const tenant = await resolveTenant(organizationId)
+  const tenant = await tenants.resolveTenant(organizationId)
   const line = tenant ? await repository.sessionLine(tenant.id, sessionId) : []
   const session = line[0]
   if (!tenant || !session) return fail('agent-sessions/not-found')
@@ -287,21 +288,23 @@ export async function withoutHiddenIssues(
 ): Promise<AgentSession[]> {
   const all = (of: readonly AgentSession[]): AgentSession[] =>
     of.flatMap((session) => [session, ...all(session.children ?? [])])
-  const actor = await resolveProjectActor(req, res)
-  const tenant = isPlainService(actor)
+  const tenant = isPlainService(actorFromRequest(req, res))
     ? null
-    : await resolveTenant(organizationId)
+    : await tenants.resolveTenant(organizationId)
   if (!tenant) return [...sessions]
   const elsewhere = await repository.assignedIssuesElsewhere(
     tenant.id,
     all(sessions).map((session) => session.id)
   )
   if (!elsewhere.length) return [...sessions]
-  const scope = await getAccessibleProjectScope(tenant.id, actor)
-  const readable = scope.unrestricted ? undefined : scope.readableIds
+  const scope = await getAccessibleProjectScope(
+    tenant.id,
+    await resolveProjectActor(req, res)
+  )
+  if (scope.unrestricted) return [...sessions]
   const hidden = new Map(
     elsewhere
-      .filter(({ issue }) => !mayShowIssue(issue, readable))
+      .filter(({ issue }) => !mayShowIssue(issue, scope.readableIds))
       .map(({ sessionId, issue }) => [sessionId, issue.title])
   )
   const shown = (session: AgentSession): AgentSession => {

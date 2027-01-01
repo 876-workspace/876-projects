@@ -1795,9 +1795,11 @@ export async function start(
   // Rights may reach Core, so they are asked before a transaction holds locks.
   const refusals = new Map<string, ProjectsError | null>()
   const askExisting = async () => {
-    const open = input.nativeRef
-      ? await repository.placeOfOpenNativeRef(tenant.data.id, input.nativeRef)
-      : null
+    if (!input.nativeRef || (!canWriteExistingProject && !refuseSession)) return
+    const open = await repository.placeOfOpenNativeRef(
+      tenant.data.id,
+      input.nativeRef
+    )
     if (!open) return
     const writable =
       !canWriteExistingProject ||
@@ -1832,23 +1834,25 @@ export async function start(
   if (input.briefId) {
     // A Brief attempt is a new Execution: retire the unplanned one it replaces.
     if (input.nativeRef && !input.unplanned) {
-      const retired = await withRights(() => execute(organizationId, async (tx, tenantId) => {
-        const open = await findOpenByNativeRef(tx, tenantId, input.nativeRef!)
-        if (!open || !(await onStandingIssue(tx, tenantId, open))) return null
-        checkExisting(open)
-        const timestamp = now()
-        await tx.execution.update({
-          where: { id: open.id },
-          data: {
-            status: 'completed',
-            finishedAt: timestamp,
-            sessionOutcome: 'handed_off',
-            reportSummary: 'Moved to a Brief attempt',
-            updatedAt: timestamp,
-          },
+      const retired = await withRights(() =>
+        execute(organizationId, async (tx, tenantId) => {
+          const open = await findOpenByNativeRef(tx, tenantId, input.nativeRef!)
+          if (!open || !(await onStandingIssue(tx, tenantId, open))) return null
+          checkExisting(open)
+          const timestamp = now()
+          await tx.execution.update({
+            where: { id: open.id },
+            data: {
+              status: 'completed',
+              finishedAt: timestamp,
+              sessionOutcome: 'handed_off',
+              reportSummary: 'Moved to a Brief attempt',
+              updatedAt: timestamp,
+            },
+          })
+          return null
         })
-        return null
-      }))
+      )
       if (retired.error) return { data: null, error: retired.error }
     }
     return startOnBrief(organizationId, input.briefId, input, createdByUserId)
@@ -2353,35 +2357,37 @@ export async function start(
       ),
     }
   }
-  return withRights(() => execute(
-    organizationId,
-    async (tx, tenantId) => {
-      const started = await startInTransaction(tx, tenantId)
-      // A session that names an existing Issue claims it in the same transaction.
-      if (input.issueKey && !input.unplanned && !started.session.unplanned)
-        await claimIssue(tx, {
-          organizationId,
-          tenantId,
-          projectId: started.session.projectId,
-          issueId: started.session.issueId,
-          runId: started.session.runId,
-          executionId: started.session.id,
-          parentExecutionId: started.session.parentId,
-          harnessKey: input.identity?.harness ?? null,
-          accountLabel: input.accountLabel ?? null,
-          ownerUserId: actorUserId ?? null,
-          ownerName: input.holderName ?? null,
-          machineId: input.machineId ?? null,
-          scopePaths: input.scope ?? [],
-          repository: input.repository ?? null,
-          branch: input.branch ?? null,
-          join: input.join ?? false,
-          timestamp: now(),
-        })
-      return started
-    },
-    tenant
-  ))
+  return withRights(() =>
+    execute(
+      organizationId,
+      async (tx, tenantId) => {
+        const started = await startInTransaction(tx, tenantId)
+        // A session that names an existing Issue claims it in the same transaction.
+        if (input.issueKey && !input.unplanned && !started.session.unplanned)
+          await claimIssue(tx, {
+            organizationId,
+            tenantId,
+            projectId: started.session.projectId,
+            issueId: started.session.issueId,
+            runId: started.session.runId,
+            executionId: started.session.id,
+            parentExecutionId: started.session.parentId,
+            harnessKey: input.identity?.harness ?? null,
+            accountLabel: input.accountLabel ?? null,
+            ownerUserId: actorUserId ?? null,
+            ownerName: input.holderName ?? null,
+            machineId: input.machineId ?? null,
+            scopePaths: input.scope ?? [],
+            repository: input.repository ?? null,
+            branch: input.branch ?? null,
+            join: input.join ?? false,
+            timestamp: now(),
+          })
+        return started
+      },
+      tenant
+    )
+  )
 }
 /**
  * One session and its revision. The revision covers the rows the answer is

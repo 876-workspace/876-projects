@@ -3,6 +3,11 @@ import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { errorHandler } from '../../http/error-handler.js'
 import { getError } from '../../http/errors.js'
+import * as membership from '../../platform/workspace-membership.js'
+import * as deliveryEvents from '../delivery/delivery.event-write.js'
+import * as machines from '../delivery/delivery.machine-service.js'
+import * as tenants from '../tenants/index.js'
+import * as sessions from './agent-session.repository.js'
 import * as deliveryRepository from '../delivery/delivery.run-creator-service.js'
 
 const service = vi.hoisted(() => ({
@@ -61,7 +66,54 @@ function createApp(locals: Record<string, unknown> = {}) {
 
 const basePath = '/v1/organizations/org/delivery/agent-sessions'
 
-beforeEach(() => vi.clearAllMocks())
+/** A session as the ownership lookup reads it. */
+const line = (
+  id: string,
+  facts: {
+    parent?: string
+    claim?: string
+    machine?: { id: string; ownerUserId: string; visibility: string }
+  } = {}
+) => ({
+  id,
+  parentExecutionId: facts.parent ?? null,
+  runId: 'imprun_1',
+  assignedIssueId: null,
+  run: { projectId: 'prj_1', issueId: 'iss_1' },
+  runtimeBinding: facts.machine
+    ? { account: null, machine: facts.machine }
+    : null,
+  issueClaims: facts.claim
+    ? [{ ownerUserId: facts.claim, ownerName: 'Ada', accountLabel: null }]
+    : [],
+})
+
+const records = {
+  sessionLine: vi.fn(),
+  isWorkspaceAdmin: vi.fn(async () => false as boolean | null),
+  recordDeliveryEvent: vi.fn(),
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  records.sessionLine.mockResolvedValue([line('agex_worker')])
+  vi.spyOn(tenants, 'resolveTenant').mockResolvedValue({
+    id: 'ten_1',
+  } as never)
+  vi.spyOn(sessions, 'sessionLine').mockImplementation(records.sessionLine)
+  vi.spyOn(sessions, 'machinesSentTo').mockResolvedValue([])
+  vi.spyOn(sessions, 'assignedIssuesElsewhere').mockResolvedValue([])
+  vi.spyOn(membership, 'isWorkspaceAdmin').mockImplementation(
+    records.isWorkspaceAdmin
+  )
+  vi.spyOn(deliveryEvents, 'recordDeliveryEvent').mockImplementation(
+    records.recordDeliveryEvent
+  )
+  vi.spyOn(machines, 'isMachineToken').mockImplementation(
+    async (_tenantId, machineId, token) =>
+      machineId === 'mach_shared' && token === 'mach-secret'
+  )
+})
 afterEach(() => vi.restoreAllMocks())
 
 describe('agent session Run creator', () => {
@@ -73,7 +125,10 @@ describe('agent session Run creator', () => {
       deliveryRepository,
       'findExecutionRunCreator'
     ).mockResolvedValueOnce('usr_launcher')
-    service.start.mockResolvedValueOnce(sessionResult)
+    service.start.mockResolvedValueOnce({
+      data: { session: sessionResult.data },
+      error: null,
+    })
     const body = { title: 'Build API', projectKey: 'PRJ' }
 
     const result = await request(createApp(delegated)).post(basePath).send(body)
@@ -84,7 +139,8 @@ describe('agent session Run creator', () => {
       body,
       null,
       expect.any(Function),
-      'usr_launcher'
+      'usr_launcher',
+      expect.any(Function)
     )
   })
 
@@ -236,6 +292,162 @@ describe('agent session HTTP 4xx field reporting', () => {
     expect(service.start).not.toHaveBeenCalled()
     expect(service.list).not.toHaveBeenCalled()
     expect(service.end).not.toHaveBeenCalled()
+  })
+})
+
+// Regression: PROJ-1551, every member of a Project could end each session in it.
+describe('who may change a session', () => {
+  const shared = {
+    id: 'mach_shared',
+    ownerUserId: 'usr_host',
+    visibility: 'organization',
+  }
+  const adas = [line('agex_1', { claim: 'usr_ada' })]
+  const service876 = { projectsAuth: { userId: null, role: 'service' } }
+  const end = (
+    locals: Record<string, unknown>,
+    headers: Record<string, string> = {}
+  ) =>
+    request(createApp(locals))
+      .post(`${basePath}/agex_1/end`)
+      .set(headers)
+      .send({ outcome: 'completed', summary: 'Done' })
+  const person = (userId: string) => ({
+    session: { userId, organizationId: 'org', permissions: [], modules: [] },
+  })
+
+  beforeEach(() => {
+    records.sessionLine.mockResolvedValue(adas)
+    records.isWorkspaceAdmin.mockResolvedValue(false)
+    service.end.mockResolvedValue({ data: { id: 'agex_1' }, error: null })
+  })
+
+  it.each([
+    ['its owner', adas, person('usr_ada'), {}],
+    [
+      'the owner of its orchestrator',
+      [
+        line('agex_1', { parent: 'agex_root' }),
+        line('agex_root', { claim: 'usr_ada' }),
+      ],
+      person('usr_ada'),
+      {},
+    ],
+    [
+      'the person on whose private machine it runs',
+      [
+        line('agex_1', {
+          parent: 'agex_root',
+          machine: {
+            id: 'mach_bob',
+            ownerUserId: 'usr_bob',
+            visibility: 'private',
+          },
+        }),
+        line('agex_root', { claim: 'usr_ada' }),
+      ],
+      person('usr_bob'),
+      {},
+    ],
+    [
+      'the machine that runs it, by its token',
+      [line('agex_1', { claim: 'usr_ada', machine: shared })],
+      { projectsAuth: { userId: 'usr_host', role: 'service' } },
+      { 'x-876-machine-token': 'mach-secret' },
+    ],
+    [
+      'its orchestrator',
+      [line('agex_1', { parent: 'agex_root', claim: 'usr_ada' })],
+      { projectsDelegation: { executionId: 'agex_root' } },
+      {},
+    ],
+    ['a service key that names nobody', adas, service876, {}],
+    [
+      'any member, when nothing records an owner',
+      [line('agex_1')],
+      person('usr_bob'),
+      {},
+    ],
+  ])('lets %s end it', async (_who, rows, locals, headers) => {
+    records.sessionLine.mockResolvedValue(rows)
+    const response = await end(locals, headers)
+    expect(response.status).toBe(200)
+    expect(records.recordDeliveryEvent).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['another member', adas, person('usr_bob'), {}],
+    [
+      'another member whose tool credits this session',
+      adas,
+      service876,
+      { 'x-actor-user-id': 'usr_bob', 'x-876-agent-session': 'agex_1' },
+    ],
+    [
+      'a signed person who names the owner',
+      adas,
+      { projectsAuth: { userId: 'usr_bob', role: 'service' } },
+      { 'x-actor-user-id': 'usr_ada' },
+    ],
+    [
+      'the owner of a shared machine without its token',
+      [line('agex_1', { claim: 'usr_ada', machine: shared })],
+      person('usr_host'),
+      {},
+    ],
+    [
+      'the worker of another session',
+      adas,
+      { projectsDelegation: { executionId: 'agex_other' } },
+      {},
+    ],
+  ])('refuses %s and changes nothing', async (_who, rows, locals, headers) => {
+    records.sessionLine.mockResolvedValue(rows)
+    const response = await end(locals, headers)
+    expect(response.status).toBe(403)
+    expect(response.body.error).toMatchObject({
+      code: 'agent-sessions/not-yours',
+      message: expect.stringContaining('belongs to Ada'),
+    })
+    expect(service.end).not.toHaveBeenCalled()
+  })
+
+  it('records what an administrator ends', async () => {
+    records.isWorkspaceAdmin.mockResolvedValue(true)
+    expect((await end(person('usr_admin'))).status).toBe(200)
+    expect(records.recordDeliveryEvent).toHaveBeenCalledWith(
+      'ten_1',
+      expect.objectContaining({
+        eventType: 'execution.changed-by-admin',
+        subjectId: 'agex_1',
+        actorUserId: 'usr_admin',
+      })
+    )
+  })
+
+  it('records nothing when the end of an administrator fails', async () => {
+    records.isWorkspaceAdmin.mockResolvedValue(true)
+    service.end.mockResolvedValue({
+      data: null,
+      error: getError('agent-sessions/ended'),
+    })
+    expect((await end(person('usr_admin'))).status).toBe(409)
+    expect(records.recordDeliveryEvent).not.toHaveBeenCalled()
+  })
+
+  it('asks to try again when it cannot read who is an administrator', async () => {
+    records.isWorkspaceAdmin.mockResolvedValue(null)
+    const response = await end(person('usr_bob'))
+    expect(response.status).toBe(503)
+    expect(service.end).not.toHaveBeenCalled()
+  })
+
+  it('checks the session that claims an Issue', async () => {
+    const response = await request(createApp(person('usr_bob')))
+      .post('/v1/organizations/org/delivery/issue-claims/claim-or-create')
+      .send({ sessionId: 'agex_1' })
+    expect(response.status).toBe(403)
+    expect(issueClaims.claimOrCreate).not.toHaveBeenCalled()
   })
 })
 
