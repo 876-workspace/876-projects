@@ -46,11 +46,7 @@ export type CancelExecutionRunner = (
   command: CancelDaemonCommand
 ) => Promise<boolean>
 
-const ENDED_EXECUTION_STATUSES = new Set([
-  'canceled',
-  'completed',
-  'failed',
-])
+const ENDED_EXECUTION_STATUSES = new Set(['canceled', 'completed', 'failed'])
 
 function isSessionEndedOrCancelled(session: {
   state?: string | null

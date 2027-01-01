@@ -290,62 +290,64 @@ export const bindDelegationRuntimeBodySchema = z.strictObject({
 export type BindDelegationRuntimeBody = z.infer<
   typeof bindDelegationRuntimeBodySchema
 >
-export const updateDelegationRuntimeBodySchema = z.strictObject({
-  launchSelection: z
-    .strictObject({
-      source: z.enum(['offline-replay', 'run-attach']),
-      harness: z.string().trim().min(1).max(100),
-      model: z.string().trim().min(1).max(200),
-      effort: z.string().trim().min(1).max(80).optional(),
-      account: z
-        .string()
-        .trim()
-        .regex(/^[a-z0-9][a-z0-9._@+-]{0,119}$/i)
-        .optional(),
-    })
-    .optional(),
-  parentExecutionId: z.string().trim().min(1).optional(),
-  status: z.enum(['running', 'completed', 'failed', 'canceled']).optional(),
-  runtimeStatus: z.enum(RUNTIME_STATUSES).optional(),
-  exitedAt: z.number().int().positive().max(253402300799).optional(),
-  exitCode: z.number().int().nullable().optional(),
-  signal: z.string().trim().min(1).max(64).nullable().optional(),
-  endReason: z.enum(AGENT_END_REASONS).nullable().optional(),
-  endDetail: z.string().trim().min(1).max(900).nullable().optional(),
-  endClass: z.enum(END_CLASSES).optional(),
-  endNotice: z.string().max(2000).optional(),
-  quotaResetAt: z.number().int().positive().nullable().optional(),
-  reportReady: z
-    .strictObject({
-      path: z.string().trim().min(1).max(500),
-      exited: z.boolean(),
-    })
-    .optional(),
-  terminationReason: z.string().max(1000).nullable().optional(),
-  pid: z.number().int().positive().nullable().optional(),
-  pidStartTime: z.string().trim().min(1).max(40).nullable().optional(),
-  account: z.string().trim().min(1).max(500).nullable().optional(),
-  accountRef: z.string().trim().min(1).max(200).nullable().optional(),
-  model: z.string().trim().min(1).max(200).nullable().optional(),
-  machineId: z.string().trim().min(1).max(200).nullable().optional(),
-  provider: z.string().trim().min(1).max(100).optional(),
-  authority: z.enum(RUNTIME_AUTHORITIES).optional(),
-  harness: z
-    .string()
-    .trim()
-    .min(1)
-    .max(100)
-    .transform(harnessCatalogKey)
-    .optional(),
-  threadRef: z.string().trim().min(1).max(200).nullable().optional(),
-  runRef: z.string().trim().min(1).max(200).nullable().optional(),
-  heartbeat: z.literal(true).optional(),
-  metadata: z.record(z.string(), z.json()).nullable().optional(),
-  scopeViolations: z
-    .array(z.string().trim().min(1).max(500))
-    .max(200)
-    .optional(),
-}).superRefine(endDetailNeedsReason)
+export const updateDelegationRuntimeBodySchema = z
+  .strictObject({
+    launchSelection: z
+      .strictObject({
+        source: z.enum(['offline-replay', 'run-attach']),
+        harness: z.string().trim().min(1).max(100),
+        model: z.string().trim().min(1).max(200),
+        effort: z.string().trim().min(1).max(80).optional(),
+        account: z
+          .string()
+          .trim()
+          .regex(/^[a-z0-9][a-z0-9._@+-]{0,119}$/i)
+          .optional(),
+      })
+      .optional(),
+    parentExecutionId: z.string().trim().min(1).optional(),
+    status: z.enum(['running', 'completed', 'failed', 'canceled']).optional(),
+    runtimeStatus: z.enum(RUNTIME_STATUSES).optional(),
+    exitedAt: z.number().int().positive().max(253402300799).optional(),
+    exitCode: z.number().int().nullable().optional(),
+    signal: z.string().trim().min(1).max(64).nullable().optional(),
+    endReason: z.enum(AGENT_END_REASONS).nullable().optional(),
+    endDetail: z.string().trim().min(1).max(900).nullable().optional(),
+    endClass: z.enum(END_CLASSES).optional(),
+    endNotice: z.string().max(2000).optional(),
+    quotaResetAt: z.number().int().positive().nullable().optional(),
+    reportReady: z
+      .strictObject({
+        path: z.string().trim().min(1).max(500),
+        exited: z.boolean(),
+      })
+      .optional(),
+    terminationReason: z.string().max(1000).nullable().optional(),
+    pid: z.number().int().positive().nullable().optional(),
+    pidStartTime: z.string().trim().min(1).max(40).nullable().optional(),
+    account: z.string().trim().min(1).max(500).nullable().optional(),
+    accountRef: z.string().trim().min(1).max(200).nullable().optional(),
+    model: z.string().trim().min(1).max(200).nullable().optional(),
+    machineId: z.string().trim().min(1).max(200).nullable().optional(),
+    provider: z.string().trim().min(1).max(100).optional(),
+    authority: z.enum(RUNTIME_AUTHORITIES).optional(),
+    harness: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .transform(harnessCatalogKey)
+      .optional(),
+    threadRef: z.string().trim().min(1).max(200).nullable().optional(),
+    runRef: z.string().trim().min(1).max(200).nullable().optional(),
+    heartbeat: z.literal(true).optional(),
+    metadata: z.record(z.string(), z.json()).nullable().optional(),
+    scopeViolations: z
+      .array(z.string().trim().min(1).max(500))
+      .max(200)
+      .optional(),
+  })
+  .superRefine(endDetailNeedsReason)
 export type UpdateDelegationRuntimeBody = z.infer<
   typeof updateDelegationRuntimeBodySchema
 >

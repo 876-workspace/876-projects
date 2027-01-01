@@ -3173,7 +3173,10 @@ export async function updateProcessRuntime(params: {
             },
           })
           if (corrected) {
-            if (execution.status === 'queued' || execution.status === 'running') {
+            if (
+              execution.status === 'queued' ||
+              execution.status === 'running'
+            ) {
               await skipOpenTodos(
                 tx,
                 params.tenantId,
@@ -4597,12 +4600,7 @@ export async function supersedeRootExecutionForAttempt(params: {
       },
       select: { tenantId: true },
     })
-    await skipOpenTodos(
-      tx,
-      updated.tenantId,
-      [params.id],
-      params.timestamp
-    )
+    await skipOpenTodos(tx, updated.tenantId, [params.id], params.timestamp)
     await expirePendingAccessRequests(
       tx,
       updated.tenantId,
