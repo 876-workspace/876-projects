@@ -194,3 +194,7 @@ export const describeOperation = (
 
 export const REF_NOT_SUPPORTED =
   'This operation takes no refs; put identifiers in filter or input.'
+export const refNotUsedByCreate = (resource: string) =>
+  `${resource}.create takes no ref: the new record gets its own key. Send the item without ref and name related records in input.`
+export const refSentTwice = (ref: string, field: string, value: unknown) =>
+  `ref "${echoed(ref)}" and input.${field} "${echoed(String(value))}" differ; send one.`

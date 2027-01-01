@@ -4,6 +4,7 @@ import type {
   McpServer,
   ServerContext,
 } from '@modelcontextprotocol/server'
+import { AGENT_SESSION_STAGES } from '@876/projects/contracts'
 import { z } from 'zod'
 
 import { getRequestSession } from '../agent-session-tools.js'
@@ -48,16 +49,7 @@ export const sessionInputSchema = z.strictObject({
       "On start: session id of the agent that launched you."
     )
     .optional(),
-  stage: z
-    .enum([
-      'planning',
-      'implementing',
-      'verifying',
-      'reviewing',
-      'blocked',
-      'waiting',
-    ])
-    .optional(),
+  stage: z.enum(AGENT_SESSION_STAGES).optional(),
   tasks: z
     .array(taskSchema)
     .max(50)
@@ -101,7 +93,7 @@ type Action = SessionArgs['action']
 const FIELDS: Record<Action, readonly (keyof SessionArgs)[]> = {
   start: ['title', 'role', 'issue', 'project', 'parent', 'stage', 'tasks', 'view'],
   update: ['session', 'title', 'role', 'issue', 'project', 'stage', 'tasks', 'note', 'view'],
-  end: ['session', 'outcome', 'summary', 'changedPaths', 'acknowledgements'],
+  end: ['session', 'outcome', 'summary', 'changedPaths', 'acknowledgements', 'tasks'],
 }
 
 /** The role this process last reported through projects_session. */
@@ -201,7 +193,10 @@ export async function handleSession(
     args.action === 'start'
       ? !args.parent
       : !args.session || !currentBefore || args.session === currentBefore
-  if (!result.isError && affectsBoundSession && args.role)
+  const ended =
+    (result.structuredContent as { state?: unknown } | undefined)?.state ===
+    'ended'
+  if (!result.isError && affectsBoundSession && args.role && !ended)
     reportedRole = args.role
   if (!result.isError && affectsBoundSession && args.action === 'end')
     reportedRole = undefined

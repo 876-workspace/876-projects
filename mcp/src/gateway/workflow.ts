@@ -49,6 +49,7 @@ export const WORKFLOW_TOOL = {
     openWorldHint: false,
   },
   inputSchema: workflowInputSchema,
+  alsoNamed: { name: 'workflow', field: 'name' },
 } as const
 
 export type WorkflowArgs = z.infer<typeof workflowInputSchema>
