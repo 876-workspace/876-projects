@@ -17,6 +17,7 @@ import {
 } from './delivery.delegation-errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
+import { phaseDecisionsWhere } from './delivery.decision-where.js'
 import type { BriefKind, WorkflowTemplate } from '@876/projects/contracts'
 import { formatEndReason } from '@876/projects/agent-end-reason'
 import { hasBoundExecutionIdentityChange } from '@876/projects/ai-execution-runtime'
@@ -2055,8 +2056,14 @@ export async function listDecisionsByScope(
   tenantId: string,
   scope: { planId: string } | { phaseId: string }
 ): Promise<DecisionRow[]> {
+  let where: Prisma.DecisionWhereInput = scope
+  if ('phaseId' in scope) {
+    const phase = await retrievePlanPhase(tenantId, scope.phaseId)
+    if (!phase) return []
+    where = phaseDecisionsWhere(phase.projectId, scope.phaseId)
+  }
   const rows = await prisma.decision.findMany({
-    where: { tenantId, ...scope },
+    where: { ...where, tenantId },
     include: { plan: { select: { key: true } } },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
@@ -2493,6 +2500,75 @@ export async function listReferencesToTarget(
     orderBy: { createdAt: 'asc' },
   })
   return rows as DecisionReferenceRow[]
+}
+
+/** The phase references of several Decisions, in one read. */
+export async function listPhaseReferences(
+  tenantId: string,
+  decisionIds: readonly string[]
+): Promise<DecisionReferenceRow[]> {
+  if (decisionIds.length === 0) return []
+  const rows = await prisma.decisionReference.findMany({
+    where: {
+      tenantId,
+      targetType: 'phase',
+      decisionId: { in: [...decisionIds] },
+    },
+    orderBy: { createdAt: 'asc' },
+  })
+  return rows as DecisionReferenceRow[]
+}
+
+export async function listPhaseHeads(
+  tenantId: string,
+  phaseIds: readonly string[]
+) {
+  if (phaseIds.length === 0) return []
+  return prisma.planPhase.findMany({
+    where: { tenantId, id: { in: [...phaseIds] } },
+    select: {
+      id: true,
+      planId: true,
+      projectId: true,
+      number: true,
+      title: true,
+    },
+  })
+}
+
+/**
+ * Adds and removes the phase references an import owns, as one write. A
+ * reference that already exists keeps its provenance.
+ */
+export async function writeImportedPhaseReferences(
+  tenantId: string,
+  add: readonly {
+    decisionId: string
+    phaseId: string
+    createdByUserId: string | null
+  }[],
+  removeIds: readonly string[]
+): Promise<void> {
+  const createdAt = BigInt(nowUnixSeconds())
+  await prisma.$transaction([
+    prisma.decisionReference.deleteMany({
+      where: { tenantId, id: { in: [...removeIds] }, provenance: 'imported' },
+    }),
+    prisma.decisionReference.createMany({
+      data: add.map(({ decisionId, phaseId, createdByUserId }) => ({
+        id: generateId('decisionReference'),
+        tenantId,
+        decisionId,
+        targetType: 'phase',
+        targetId: phaseId,
+        relation: 'governs',
+        provenance: 'imported',
+        createdByUserId,
+        createdAt,
+      })),
+      skipDuplicates: true,
+    }),
+  ])
 }
 
 export async function listCodePathReferences(

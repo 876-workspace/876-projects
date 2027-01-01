@@ -125,6 +125,16 @@ export const RESOURCE_SUMMARIES: Readonly<Record<string, string>> = {
 
 /** Worked calls shown by projects_describe, by operation id. */
 export const OPERATION_EXAMPLES: Readonly<Record<string, string>> = {
+  'issue.create':
+    'projects_write {"resource":"issue","action":"create","items":[{"input":{"project":"APP","type":"feature","title":"Customer search by phone number","summary":"Support staff cannot find a customer by phone number.","description":"## Problem or use case\\nCallers give a phone number and nothing else.\\n\\n## Proposed capability\\nThe customer search also looks at phone numbers.","goal":"customer-search"}}]}',
+  'issue.update':
+    'projects_write {"resource":"issue","action":"update","items":[{"ref":"APP-12","input":{"summary":"Support staff cannot find a customer by any phone number."}}]}',
+  'goal.create':
+    'projects_write {"resource":"goal","action":"create","items":[{"input":{"projectId":"prj_123","name":"Customer search","summary":"Support staff find any customer in one search.","description":"## Summary\\nSupport staff find any customer in one search.\\n\\n## Success measures\\nNine in ten searches find the customer first.\\n\\n## Out of scope\\nSearch across organizations."}}]}',
+  'goal.update':
+    'projects_write {"resource":"goal","action":"update","items":[{"ref":"ms_123","input":{"summary":"Support staff find any customer by name or phone number."}}]}',
+  'issue_comment.create':
+    'projects_write {"resource":"issue_comment","action":"create","items":[{"ref":"APP-12","input":{"body":"The search now covers mobile numbers too."}}]}',
   'metric.get':
     'projects_read {"resource":"metric","action":"get","refs":["issues-completed","issue-cycle-time"],"filter":{"scope":{"type":"project","id":"prj_123"},"window":{"kind":"period","period":"last-30-days"},"compare":"previous-period"}}',
   'metric.list': 'projects_read {"resource":"metric","action":"list"}',

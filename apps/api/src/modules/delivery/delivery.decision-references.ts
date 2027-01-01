@@ -18,6 +18,146 @@ import { serializeDecision, type DecisionRow } from './delivery.serializers.js'
 
 const log = getLogger('delivery-decision-references')
 
+export type DecisionPhase = { id: string; number: number; title: string }
+
+/**
+ * The phases each Decision applies to: its own `phaseId` and the phases that
+ * reference it, each once, by number. A Plan's Decision lists only that Plan's.
+ */
+async function listDecisionPhases(
+  tenantId: string,
+  decisions: readonly {
+    id: string
+    projectId?: string | null
+    planId?: string | null
+    phaseId?: string | null
+  }[]
+): Promise<Map<string, DecisionPhase[]>> {
+  const references = await repository.listPhaseReferences(
+    tenantId,
+    decisions.map((decision) => decision.id)
+  )
+  const heads = new Map(
+    (
+      await repository.listPhaseHeads(tenantId, [
+        ...new Set([
+          ...references.map((reference) => reference.targetId),
+          ...decisions.flatMap((decision) => decision.phaseId ?? []),
+        ]),
+      ])
+    ).map((head) => [head.id, head])
+  )
+  return new Map(
+    decisions.map((decision) => {
+      const ids = new Set([
+        ...(decision.phaseId ? [decision.phaseId] : []),
+        ...references
+          .filter((reference) => reference.decisionId === decision.id)
+          .map((reference) => reference.targetId),
+      ])
+      const phases = [...ids]
+        .flatMap((id) => heads.get(id) ?? [])
+        .filter(
+          (head) =>
+            head.projectId === decision.projectId &&
+            (!decision.planId || head.planId === decision.planId)
+        )
+        .sort((a, b) => a.number - b.number)
+        .map(({ id, number, title }) => ({ id, number, title }))
+      return [decision.id, phases]
+    })
+  )
+}
+
+export async function withDecisionPhases<
+  T extends {
+    id: string
+    projectId?: string | null
+    planId?: string | null
+    phaseId?: string | null
+  },
+>(
+  tenantId: string,
+  decisions: readonly T[]
+): Promise<(T & { phases: DecisionPhase[] })[]> {
+  const phases = await listDecisionPhases(tenantId, decisions)
+  return decisions.map((decision) => ({
+    ...decision,
+    phases: phases.get(decision.id) ?? [],
+  }))
+}
+
+/**
+ * Makes the imported phase references of a folder's Decisions match its files,
+ * and returns the phase numbers that changed, by file. References made by hand
+ * stay, and a dry run writes nothing.
+ */
+export async function syncImportedPhaseReferences(
+  tenantId: string,
+  input: {
+    /** `decisionId` and a phase `id` are null for records a dry run would create. */
+    decisions: readonly {
+      path: string
+      decisionId: string | null
+      /** The phase the Decision was made in; it needs no reference to it. */
+      ownPhaseId: string | null
+      phases: readonly { number: number; id: string | null }[]
+    }[]
+    planPhases: readonly { id: string; number: number }[]
+    createdByUserId: string | null
+    dryRun: boolean
+  }
+): Promise<Map<string, { added: number[]; removed: number[] }>> {
+  const existing = await repository.listPhaseReferences(
+    tenantId,
+    input.decisions.flatMap((decision) => decision.decisionId ?? [])
+  )
+  const numbers = new Map(
+    input.planPhases.map((phase) => [phase.id, phase.number])
+  )
+  const add: Parameters<
+    typeof repository.writeImportedPhaseReferences
+  >[1][number][] = []
+  const removeIds: string[] = []
+  const changes = new Map<string, { added: number[]; removed: number[] }>()
+  for (const decision of input.decisions) {
+    const governs = existing.filter(
+      (reference) =>
+        reference.decisionId === decision.decisionId &&
+        reference.relation === 'governs'
+    )
+    const referenced = new Set(governs.map((reference) => reference.targetId))
+    const wanted = new Set(decision.phases.map((phase) => phase.id))
+    const added = decision.phases.filter(
+      (phase) =>
+        phase.id === null ||
+        (phase.id !== decision.ownPhaseId && !referenced.has(phase.id))
+    )
+    const removed = governs.filter(
+      (reference) =>
+        reference.provenance === 'imported' && !wanted.has(reference.targetId)
+    )
+    for (const phase of added)
+      if (phase.id && decision.decisionId)
+        add.push({
+          decisionId: decision.decisionId,
+          phaseId: phase.id,
+          createdByUserId: input.createdByUserId,
+        })
+    removeIds.push(...removed.map((reference) => reference.id))
+    if (added.length || removed.length)
+      changes.set(decision.path, {
+        added: added.map((phase) => phase.number),
+        removed: removed
+          .flatMap((reference) => numbers.get(reference.targetId) ?? [])
+          .sort((a, b) => a - b),
+      })
+  }
+  if (!input.dryRun && (add.length || removeIds.length))
+    await repository.writeImportedPhaseReferences(tenantId, add, removeIds)
+  return changes
+}
+
 export function serializeDecisionReference(
   row: repository.DecisionReferenceRow
 ): DecisionReference {
@@ -83,6 +223,18 @@ export async function updateDecisionReferences(
         item.targetId
       )
       if (!targetDecision || targetDecision.projectId !== decision.projectId) {
+        return {
+          data: null,
+          error: getError('projects/decision-reference-invalid', {
+            params: { targetType: item.targetType, targetId: item.targetId },
+            details: { targetType: item.targetType, targetId: item.targetId },
+          }),
+        }
+      }
+    } else if (item.targetType === 'phase') {
+      const [phase] = await repository.listPhaseHeads(tenantId, [item.targetId])
+      // A phase of another Project would list this Decision there.
+      if (!phase || phase.projectId !== decision.projectId) {
         return {
           data: null,
           error: getError('projects/decision-reference-invalid', {
@@ -170,8 +322,9 @@ export async function listForDecision(
     'decision',
     decisionId
   )
+  const phases = await phaseTargets(tenantId, [...references, ...referencedBy])
   const resolveReference = (row: repository.DecisionReferenceRow) =>
-    resolveReferenceTarget(organizationId, tenantId, row, access)
+    resolveReferenceTarget(organizationId, tenantId, row, access, phases)
 
   return {
     data: {
@@ -182,13 +335,36 @@ export async function listForDecision(
   }
 }
 
+async function phaseTargets(
+  tenantId: string,
+  rows: readonly repository.DecisionReferenceRow[]
+) {
+  const ids = rows
+    .filter((row) => row.targetType === 'phase')
+    .map((row) => row.targetId)
+  if (ids.length === 0) return new Map()
+  const heads = await repository.listPhaseHeads(tenantId, ids)
+  return new Map(heads.map((head) => [head.id, head]))
+}
+
 async function resolveReferenceTarget(
   organizationId: string,
   tenantId: string,
   row: repository.DecisionReferenceRow,
-  access: { canReadPlans: boolean }
+  access: { canReadPlans: boolean },
+  phases: Awaited<ReturnType<typeof phaseTargets>>
 ) {
   const reference = serializeDecisionReference(row)
+  const phase =
+    row.targetType === 'phase' && access.canReadPlans
+      ? phases.get(row.targetId)
+      : undefined
+  if (phase)
+    return {
+      ...reference,
+      label: `Phase ${phase.number} · ${phase.title}`,
+      planId: phase.planId,
+    }
   if (row.targetType !== 'plan-document') return reference
   const document = await repository.findPlanDocumentReference(
     tenantId,
@@ -279,6 +455,7 @@ export async function listForTarget(
   }
 
   const out: AppliedDecision[] = []
+  const phases = await phaseTargets(tenantId, matchingRefs)
   for (const ref of matchingRefs) {
     const decision = await repository.retrieveDecision(tenantId, ref.decisionId)
     if (decision) {
@@ -287,7 +464,8 @@ export async function listForTarget(
           organizationId,
           tenantId,
           ref,
-          access
+          access,
+          phases
         ),
         decision: serializeDecision(decision) as Decision,
       })

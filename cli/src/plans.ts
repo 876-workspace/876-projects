@@ -286,6 +286,9 @@ export function formatDecisionFile(decision: {
   supersedes?: number | null
   title: string
   status: string
+  kind?: string | null
+  /** Empty means the whole Plan; absent when the server did not say. */
+  phases?: readonly { number: number }[]
   category?: string | null
   bodyMarkdown?: string | null
   alternatives?: unknown
@@ -295,12 +298,22 @@ export function formatDecisionFile(decision: {
 }): string {
   const nn = String(decision.number).padStart(2, '0')
   const when = decision.decidedAt ?? decision.createdAt
+  // An open question is stored as proposed; the file has its own word for it.
+  const status =
+    decision.kind === 'open-question' && decision.status === 'proposed'
+      ? 'open'
+      : decision.status
+  // `all` is written out, or the Briefs that name the Decision would add phases.
+  const phases = decision.phases?.length
+    ? `[${decision.phases.map((phase) => phase.number).join(', ')}]`
+    : 'all'
 
   const fm = [
     '---',
     `id: D${nn}`,
     ...(decision.id ? [`recordId: ${decision.id}`] : []),
-    `status: ${decision.status}`,
+    `status: ${status}`,
+    ...(decision.phases ? [`phases: ${phases}`] : []),
     ...(when ? [`date: ${formatDateYYYYMMDD(when)}`] : []),
     ...(decision.supersedes ? [`supersedes: ${decision.supersedes}`] : []),
     ...(decision.category ? [`category: ${decision.category}`] : []),
@@ -313,7 +326,7 @@ export function formatDecisionFile(decision: {
     '',
     '## Status',
     '',
-    decision.status,
+    status,
     ...(body
       ? body.startsWith('## ')
         ? ['', body]

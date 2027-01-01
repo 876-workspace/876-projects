@@ -1,5 +1,6 @@
 import { recordDisplayName } from '@/lib/records/display-name'
 import Link from 'next/link'
+import { Fragment } from 'react'
 import type {
   Decision,
   DecisionHistory,
@@ -101,8 +102,10 @@ function ReferenceList({
       <ul className="flex flex-col gap-1 text-sm">
         {items.map((reference) => (
           <li key={reference.id}>
-            {TARGET_LABEL[reference.targetType] ?? reference.targetType}
-            {': '}
+            {/* A phase's label already starts with "Phase N". */}
+            {reference.targetType === 'phase' && reference.label
+              ? null
+              : `${TARGET_LABEL[reference.targetType] ?? reference.targetType}: `}
             {reference.targetType === 'code-path' ? (
               <code>{reference.targetId}</code>
             ) : (
@@ -178,6 +181,26 @@ export function DecisionRecordView({
                   </Badge>
                 </div>
               </div>
+              {decision.phases?.length ? (
+                <p className="text-fg-muted text-xs">
+                  Applies to{' '}
+                  {decision.phases.map((phase, index) => (
+                    <Fragment key={phase.id}>
+                      {index > 0 ? ', ' : null}
+                      {decision.planId ? (
+                        <Link
+                          href={`/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(decision.planId)}/phases`}
+                          className="underline underline-offset-4"
+                        >
+                          Phase {phase.number} · {phase.title}
+                        </Link>
+                      ) : (
+                        `Phase ${phase.number} · ${phase.title}`
+                      )}
+                    </Fragment>
+                  ))}
+                </p>
+              ) : null}
               {decision.decidedAt !== null ? (
                 <p className="text-fg-muted text-xs">
                   Decided {formatDate(decision.decidedAt)}

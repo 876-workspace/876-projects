@@ -18,7 +18,7 @@
     "clean": "rm -rf .next .turbo",
     "test:issues-browser": "vitest run --config vitest.issues-browser.config.ts",
     "check:database": "node scripts/check-database-schema.mjs",
-    "test:scripts": "node --test scripts/check-database-schema.test.mjs scripts/guard-migrate.test.mjs",
+    "test:scripts": "node --test scripts/check-database-schema.test.mjs scripts/guard-migrate.test.mjs scripts/check-ai-attribution.test.mjs",
     "agent-tools:build": "node scripts/agent-tools/build.mjs",
     "check:architecture": "node scripts/check-api-workspace.mjs",
     "check:attribution": "node scripts/check-ai-attribution.mjs",

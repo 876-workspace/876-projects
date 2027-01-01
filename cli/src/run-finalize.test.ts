@@ -11,7 +11,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 
 import { isolateChangesetsForPackages } from './changesets.js'
 import { runCli } from './cli.js'
@@ -48,6 +48,14 @@ function makeTempDir(prefix: string): string {
   tempDirs.push(dir)
   return dir
 }
+
+// Git, here and in the code under test, reads no settings of the machine: an
+// address rewrite there changes what the tests read back.
+beforeEach(() => {
+  vi.stubEnv('GIT_CONFIG_GLOBAL', '/dev/null')
+  vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1')
+  vi.stubEnv('GIT_CONFIG_COUNT', undefined)
+})
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', args, {

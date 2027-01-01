@@ -6,6 +6,7 @@ import {
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import { withDecisionPhases } from './delivery.decision-references.js'
 import { resolveDecisionScope } from './delivery.decision-scope.js'
 import { phaseRootBrief } from './brief-attempts.js'
 import * as repository from './delivery.repository.js'
@@ -68,7 +69,8 @@ export async function listScopedDecisions(
     tenant.data.id,
     'phaseId' in scope ? { phaseId: scope.phaseId } : { planId: scope.planId }
   )
-  return { data: rows.map(serializeDecision), error: null }
+  const decisions = await withDecisionPhases(tenant.data.id, rows)
+  return { data: decisions.map(serializeDecision), error: null }
 }
 
 async function validateScopedExecution(
