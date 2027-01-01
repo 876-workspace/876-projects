@@ -1,3 +1,4 @@
+import { formatProjectDecisionNumber } from '@876/projects/decision-mentions'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import {
@@ -20,6 +21,7 @@ import {
   type CompactDecision,
   type CompactPhaseNote,
 } from './delivery.phase-context.js'
+import { isOpenDecision } from './delivery.status-cascade.js'
 import { phaseRootBrief } from './brief-attempts.js'
 import * as repository from './delivery.repository.js'
 import {
@@ -35,6 +37,7 @@ const PHASES_LIMIT = 50
 const SESSIONS_PER_PHASE = 3
 const SESSIONS_LOOKUP_LIMIT = 150
 const DECISIONS_LIMIT = 30
+const PHASE_DECISIONS_LOOKUP_LIMIT = 200
 const REVIEW_LIMIT = 20
 export const COORDINATOR_HISTORY_LIMIT = 5
 
@@ -76,6 +79,16 @@ export type WorkContextPhase = {
   /** Latest attempt ended without completing and nothing is live on it. */
   needsSuccessor: boolean
   sessions: WorkContextSession[]
+  /** Its Decisions: made in the phase, or naming it. */
+  decisions: {
+    id: string
+    number: number | null
+    displayId: string | null
+    title: string
+    status: string
+    /** An open question: stored as proposed, and it holds the phase back. */
+    open: boolean
+  }[]
   /** Active briefs in the project whose scope overlaps the current brief. */
   overlaps: ScopeOverlapWarning[]
 }
@@ -203,37 +216,48 @@ export async function getWorkContext(
     ? allPhases.filter((phase) => phase.id === focusPhaseId)
     : allPhases
   const phaseIds = phases.map((phase) => phase.id)
-  const [briefs, executions, review, decisions, coordinators, notes] =
-    await Promise.all([
-      phaseIds.length
-        ? takeover.listPhaseBriefHeads(tenantId, phaseIds)
-        : Promise.resolve([]),
-      phaseIds.length
-        ? takeover.listPhaseExecutions(
-            tenantId,
-            phaseIds,
-            SESSIONS_LOOKUP_LIMIT
-          )
-        : Promise.resolve([]),
-      takeover.listUnacceptedExecutions(
-        tenantId,
-        plan.id,
-        phaseIds,
-        REVIEW_LIMIT
-      ),
-      takeover.listPlanDecisions(
-        tenantId,
-        { planId: plan.id, phaseId: focusPhaseId },
-        100
-      ),
-      takeover.listCoordinators(tenantId, plan.id, COORDINATOR_HISTORY_LIMIT),
-      Promise.all(
-        phaseIds.map(async (id) => ({
-          id,
-          rows: await takeover.listPhaseNotes(tenantId, id, 1),
-        }))
-      ),
-    ])
+  const [
+    briefs,
+    executions,
+    review,
+    decisions,
+    phaseDecisions,
+    coordinators,
+    notes,
+  ] = await Promise.all([
+    phaseIds.length
+      ? takeover.listPhaseBriefHeads(tenantId, phaseIds)
+      : Promise.resolve([]),
+    phaseIds.length
+      ? takeover.listPhaseExecutions(tenantId, phaseIds, SESSIONS_LOOKUP_LIMIT)
+      : Promise.resolve([]),
+    takeover.listUnacceptedExecutions(
+      tenantId,
+      plan.id,
+      phaseIds,
+      REVIEW_LIMIT
+    ),
+    takeover.listPlanDecisions(
+      tenantId,
+      { projectId: plan.projectId, planId: plan.id, phaseId: focusPhaseId },
+      100
+    ),
+    phaseIds.length
+      ? takeover.listPhaseDecisions(
+          tenantId,
+          plan.projectId,
+          phaseIds,
+          PHASE_DECISIONS_LOOKUP_LIMIT
+        )
+      : Promise.resolve([]),
+    takeover.listCoordinators(tenantId, plan.id, COORDINATOR_HISTORY_LIMIT),
+    Promise.all(
+      phaseIds.map(async (id) => ({
+        id,
+        rows: await takeover.listPhaseNotes(tenantId, id, 1),
+      }))
+    ),
+  ])
   const noteByPhase = new Map(notes.map((entry) => [entry.id, entry.rows[0]]))
   const issueSummaries = new Map(
     (
@@ -316,6 +340,23 @@ export async function getWorkContext(
             }
           : null,
         latestNote: latest ? compactNote(latest) : null,
+        decisions: phaseDecisions
+          .filter(
+            (decision) =>
+              decision.phaseId === phase.id ||
+              decision.references.some((ref) => ref.targetId === phase.id)
+          )
+          .map((decision) => ({
+            id: decision.id,
+            number: decision.number,
+            displayId:
+              decision.number === null
+                ? null
+                : formatProjectDecisionNumber(decision.number),
+            title: decision.title,
+            status: decision.status,
+            open: isOpenDecision(decision),
+          })),
         needsSuccessor: phaseNeedsSuccessor(
           executions.filter((row) => row.brief?.phaseId === phase.id)
         ),

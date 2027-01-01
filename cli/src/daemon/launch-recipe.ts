@@ -42,7 +42,11 @@ import {
 import { configFolderEnv } from './session-artifacts.js'
 import { buildLaunchPreamble } from './launch/worker-prompt.js'
 import { rightsLine } from './launch-confirmation.js'
-import { resolveLaunchWithSdk, type LaunchTarget } from './launch-target.js'
+import {
+  LaunchTargetError,
+  resolveLaunchWithSdk,
+  type LaunchTarget,
+} from './launch-target.js'
 import {
   readDelegationAccess,
   clampDelegatedRoute,
@@ -292,7 +296,9 @@ export async function buildLaunchRecipe(input: {
   const preferences = await fetchDelegationPreferences(
     projects,
     organizationId,
-    execution.runId
+    execution.runId,
+    undefined,
+    { homeDir: host.homeDir }
   )
   if (preferences.error !== null)
     throw new LaunchRecipeError(
@@ -317,6 +323,17 @@ export async function buildLaunchRecipe(input: {
     ...(execution.rawModelIdentifier
       ? {}
       : { rules, briefSize: parseBriefSize(briefResult.data.size) }),
+  }).catch((error: unknown) => {
+    if (error instanceof LaunchTargetError) {
+      throw new LaunchRecipeError(
+        error.code,
+        error.message,
+        error.code === 'launch-rules-unavailable'
+          ? 'unauthorized'
+          : 'invalid-config'
+      )
+    }
+    throw error
   })
   const route = clampDelegatedRoute(selected.route, access.mode)
   if (!route || access.mode !== 'trusted' || route.access === 'standard')

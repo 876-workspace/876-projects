@@ -23,6 +23,7 @@ import { CANONICAL_PROJECTS_MCP } from '../canonical.js'
 import type { DaemonApi } from './api.js'
 import {
   clearLiveCaptureCache,
+  delegationRulesCachePath,
   startDelegation,
   type DelegationApi,
 } from './delegations.js'
@@ -698,6 +699,38 @@ if (process.env.TEST_QUOTA === '1') {
     })
     await nextEvent(client, 'exec_initial')
     expect(fake.created).toHaveLength(0)
+  }, 20_000)
+
+  it('saves the rules that the fallback reads, for an offline launch', async () => {
+    const preferences: { key: string; value: unknown }[] = []
+    const fake = fakeApi([initial], preferences)
+    const list = fake.api.projects.preferences.list
+    // The rules change after the first read, before the failed worker is handled.
+    fake.api.projects.preferences.list = async (...args) => {
+      // A copy: the answer holds the same list that changes next.
+      const answer = structuredClone(await list(...args))
+      preferences.splice(
+        0,
+        preferences.length,
+        { key: 'delegation.autoFallback', value: 'never' },
+        { key: 'delegation.models.denied', value: [{ model: 'gpt-5.5' }] }
+      )
+      return answer
+    }
+    const client = await startDaemon(fake)
+    await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    await waitFor(() => fake.upserts.length > 0)
+    await nextEvent(client, 'exec_initial')
+    const path = delegationRulesCachePath(home, 'org_test', 'prj_test')!
+    await vi.waitFor(async () =>
+      expect(JSON.parse(await readFile(path, 'utf8'))).toMatchObject({
+        denied: [{ model: 'gpt-5.5' }],
+        autoFallback: 'never',
+      })
+    )
   }, 20_000)
 
   // Regression: PROJ-1554, a failed read started the worker without any rule
