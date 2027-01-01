@@ -7,6 +7,7 @@ import {
 } from '@876/projects/agent-end-reason'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { disconnectDb, prisma } from '../../../db/index.js'
+import { generateId } from '../../../platform/ids.js'
 import { createIssueFixture } from '../../../test/issue-fixture.js'
 import { takeOverExecutions } from '../../delivery/delivery.repository.js'
 import { endSchema } from '../agent-session.schemas.js'
@@ -179,7 +180,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
 
     it('gives a session that was taken over a reason that reads back', async () => {
       const id = await session('earlier', ['in-progress'])
-      const successorId = `agex_${randomUUID()}`
+      const successorId = generateId('execution')
 
       await prisma.$transaction((tx) =>
         takeOverExecutions(

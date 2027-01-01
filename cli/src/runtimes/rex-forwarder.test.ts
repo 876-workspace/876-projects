@@ -251,7 +251,6 @@ describe('Rex forwarder', () => {
       async () => codexRefusal,
       {
         runtimeStatus: 'exited',
-        endDetail: modelMessage,
         terminationReason: `Exited with code 1: ${modelMessage}`,
       },
     ],
@@ -282,6 +281,8 @@ describe('Rex forwarder', () => {
     )
     if (seconds === 60) {
       expect(sent).not.toHaveProperty('endReason')
+      // The server refuses a detail without a reason.
+      expect(sent).not.toHaveProperty('endDetail')
       expect(s.options.onTerminal).toHaveBeenCalledWith(
         'agex_example',
         expect.objectContaining({ outputTail: codexRefusal })

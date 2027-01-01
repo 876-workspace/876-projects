@@ -1106,7 +1106,6 @@ export class RexForwarder {
                 exitedAt: Math.floor(now / 1000),
                 exitCode: exit.exit_code,
                 ...(exitReason ? { terminationReason: exitReason } : {}),
-                ...(endDetail ? { endReason: 'crashed', endDetail } : {}),
                 ...(exit.error?.startsWith('signal: ')
                   ? { signal: exit.error.slice(8) }
                   : {}),
