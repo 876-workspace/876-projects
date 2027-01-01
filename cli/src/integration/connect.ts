@@ -114,7 +114,7 @@ async function configureHarnesses(
   io: IntegrationIo,
   human: boolean
 ): Promise<ConnectSetupResult[]> {
-  const detected = await detectTargets(env)
+  const detected = await detectTargets(env, io.env)
   const cli = await resolveCli(env, null)
   const launch = mcpLaunch(null)
   const results: ConnectSetupResult[] = []

@@ -72,7 +72,7 @@ describe('createDaemonApi deliver', () => {
       .mockResolvedValue({ data: { id: 'rep_1' }, error: null })
     const fakeHttp: DaemonHttpApi = {
       session: vi.fn(),
-    sessionStatus: vi.fn(),
+      sessionStatus: vi.fn(),
       reports: vi.fn(),
       brief: vi.fn(),
       get: vi.fn(),
@@ -97,7 +97,8 @@ describe('createDaemonApi deliver', () => {
     expect(postMock).toHaveBeenLastCalledWith(
       '/delivery/executions/agex_1/changes',
       changesOp.body,
-      expect.anything()
+      expect.anything(),
+      {}
     )
 
     // bind
@@ -114,7 +115,8 @@ describe('createDaemonApi deliver', () => {
     expect(postMock).toHaveBeenLastCalledWith(
       '/delivery/executions/agex_1/runtime-binding',
       bindOp.body,
-      expect.anything()
+      expect.anything(),
+      {}
     )
 
     // runtime-update
@@ -131,7 +133,8 @@ describe('createDaemonApi deliver', () => {
     expect(postMock).toHaveBeenLastCalledWith(
       '/delivery/executions/agex_1/runtime-update',
       ruOp.body,
-      expect.anything()
+      expect.anything(),
+      {}
     )
 
     // report
@@ -149,7 +152,8 @@ describe('createDaemonApi deliver', () => {
     expect(postMock).toHaveBeenLastCalledWith(
       '/delivery/executions/agex_1/reports',
       reportOp.body,
-      expect.anything()
+      expect.anything(),
+      {}
     )
 
     // end-session
@@ -166,7 +170,8 @@ describe('createDaemonApi deliver', () => {
     expect(postMock).toHaveBeenLastCalledWith(
       '/delivery/agent-sessions/agex_1/end',
       endOp.body,
-      expect.anything()
+      expect.anything(),
+      {}
     )
   })
 
@@ -204,7 +209,7 @@ describe('createDaemonApi deliver', () => {
     const postMock = vi.fn().mockResolvedValue({ data: command, error: null })
     const api = createDaemonApi({
       session: vi.fn(),
-    sessionStatus: vi.fn(),
+      sessionStatus: vi.fn(),
       reports: vi.fn(),
       brief: vi.fn(),
       get: getMock,
@@ -214,7 +219,8 @@ describe('createDaemonApi deliver', () => {
     const listed = await api.commands?.('mach/1', new AbortController().signal)
     expect(getMock).toHaveBeenCalledWith(
       '/delivery/daemon/commands?machineId=mach%2F1',
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
+      {}
     )
     expect(listed).toEqual([command])
 
@@ -222,7 +228,8 @@ describe('createDaemonApi deliver', () => {
     expect(postMock).toHaveBeenCalledWith(
       '/delivery/daemon/commands/dcmd%2F1/ack',
       {},
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
+      {}
     )
 
     expect(
@@ -245,7 +252,8 @@ describe('createDaemonApi deliver', () => {
         outputTail: 'ok',
         worktreeRemoved: true,
       },
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
+      {}
     )
   })
 
@@ -254,7 +262,9 @@ describe('createDaemonApi deliver', () => {
       .fn()
       .mockResolvedValueOnce({
         data: null,
-        error: { message: 'Invalid facts.runtimes: Unrecognized key: "runtimes"' },
+        error: {
+          message: 'Invalid facts.runtimes: Unrecognized key: "runtimes"',
+        },
       })
       .mockResolvedValueOnce({
         data: { draining: false, repositories: [] },
@@ -703,7 +713,7 @@ describe('createDaemonVerificationApi', () => {
       .mockResolvedValue({ data: { bound: true }, error: null })
     const fakeHttp: DaemonHttpApi = {
       session: vi.fn(),
-    sessionStatus: vi.fn(),
+      sessionStatus: vi.fn(),
       reports: vi.fn(),
       brief: vi.fn(),
       get: vi.fn(),
@@ -730,8 +740,37 @@ describe('createDaemonVerificationApi', () => {
     expect(postMock).toHaveBeenCalledWith(
       '/delivery/executions/agex_clean/runtime-binding',
       { provider: '876-daemon', authority: 'observed' },
-      expect.anything()
+      expect.anything(),
+      {}
     )
+  })
+
+  // Regression: PROJ-1559, the daemon handled its commands without a token.
+  it('proves the machine on its commands, with the token held at that moment', async () => {
+    const ok = { data: {}, error: null }
+    const http = {
+      get: vi.fn().mockResolvedValue({ data: [], error: null }),
+      post: vi.fn().mockResolvedValue(ok),
+    }
+    let token = 'first'
+    const api = createDaemonApi(http as never, null, {
+      machineToken: async () => token,
+    })
+    await api.commands?.('mach_1', AbortSignal.timeout(1000))
+    token = 'renewed'
+    await api.ackCommand?.('dcmd_1')
+    await api.reportCommandResult?.('dcmd_1', { status: 'running' })
+    await api.cancelExecution?.('agex_1')
+    expect(
+      [...http.get.mock.calls, ...http.post.mock.calls].map((call) =>
+        call.at(-1)
+      )
+    ).toEqual([
+      { 'x-876-machine-token': 'first' },
+      { 'x-876-machine-token': 'renewed' },
+      { 'x-876-machine-token': 'renewed' },
+      { 'x-876-machine-token': 'renewed' },
+    ])
   })
 
   it('sends the last status it read, so an unchanged session is not sent again', async () => {
@@ -799,13 +838,23 @@ describe('fleet release queue board read', () => {
     const board = { machines: [] }
     const projection = { releaseQueues: [], moreReleaseQueues: false }
     vi.mocked(operator.get).mockResolvedValue({ data: board, error: null })
-    vi.mocked(signed.get).mockResolvedValueOnce({ data: projection, error: null })
-      .mockResolvedValueOnce({ data: null, error: { code: 'projects/forbidden', message: 'Denied' } })
+    vi.mocked(signed.get)
+      .mockResolvedValueOnce({ data: projection, error: null })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: 'projects/forbidden', message: 'Denied' },
+      })
 
     const api = createDaemonApi(operator, null, { releaseQueueHttp: signed })
     expect(await api.executionBoard?.()).toEqual({ ...board, ...projection })
-    expect(operator.get).toHaveBeenLastCalledWith('/delivery/execution-requests', expect.any(AbortSignal))
-    expect(signed.get).toHaveBeenLastCalledWith('/delivery/release-queues', expect.any(AbortSignal))
+    expect(operator.get).toHaveBeenLastCalledWith(
+      '/delivery/execution-requests',
+      expect.any(AbortSignal)
+    )
+    expect(signed.get).toHaveBeenLastCalledWith(
+      '/delivery/release-queues',
+      expect.any(AbortSignal)
+    )
     expect(await api.executionBoard?.()).toEqual(board)
     expect(await createDaemonApi(operator).executionBoard?.()).toEqual(board)
     expect(signed.get).toHaveBeenCalledTimes(2)
@@ -820,8 +869,16 @@ describe('withoutUnrecognizedKeys', () => {
         { facts: { os: 'linux', a: 1, b: 2 } },
         'Invalid facts: Unrecognized keys: "a", "b"'
       )
-    ).toEqual({ body: { facts: { os: 'linux' } }, dropped: ['facts.a', 'facts.b'] })
-    expect(withoutUnrecognizedKeys({ facts: {} }, 'Invalid facts.x: Unrecognized key: "x"')).toBeNull()
+    ).toEqual({
+      body: { facts: { os: 'linux' } },
+      dropped: ['facts.a', 'facts.b'],
+    })
+    expect(
+      withoutUnrecognizedKeys(
+        { facts: {} },
+        'Invalid facts.x: Unrecognized key: "x"'
+      )
+    ).toBeNull()
     expect(withoutUnrecognizedKeys({}, 'Rate limited')).toBeNull()
   })
 })

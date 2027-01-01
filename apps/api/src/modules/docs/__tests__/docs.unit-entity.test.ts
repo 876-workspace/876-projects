@@ -19,7 +19,7 @@ vi.mock('../docs.requirements.repository.js', () => ({
   ownerEntitiesForPaths: owners,
 }))
 vi.mock('../../preferences/index.js', () => ({
-  resolveForProject: vi.fn(async () => []),
+  resolveForProject: vi.fn(async () => ({ data: [], error: null })),
 }))
 vi.mock('../docs.hierarchy.repository.js', () => ({
   lockDocsHierarchy: vi.fn(async () => undefined),

@@ -20,7 +20,7 @@ import {
   Collapse,
   DetailsLink,
   executionTree,
-  launchFailureGroups,
+  foldAgents,
   launchFailureLabel,
   LiveWorkers,
   WorkerTimeline,
@@ -31,7 +31,7 @@ import { StageTrack } from './stage-track'
 import { MilestoneBadges } from './milestone-badges'
 import { PlanMap } from './plan-map'
 import { stuckToolLabel } from './row-face'
-import { countsSummary, groupRows } from './row-status'
+import { countsSummary } from './row-status'
 import { TaskProgress } from './task-blocks'
 import type { PresenceCardModel, PresenceExecution } from './types'
 import './live-delivery.css'
@@ -137,9 +137,10 @@ export function LiveScopeCard({
       !execution.supersededBy || !childIds.has(execution.supersededBy)
   )
   const idleUnplanned = isIdleUnplannedCard(model, lead, children)
-  const grouped = groupRows(children, now)
+  // The same counts as the list below, so the card and its rows agree.
+  const grouped = foldAgents(children, now)
   // Failed launches are named once on the card, not as an agent each.
-  const failures = launchFailureGroups(grouped.quiet, grouped.statuses)
+  const { failures } = grouped
   const failedCount = failures.reduce((sum, [, rows]) => sum + rows.length, 0)
   const rollup = [
     countsSummary(grouped.counts),

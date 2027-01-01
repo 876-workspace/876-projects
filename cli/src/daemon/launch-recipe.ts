@@ -1,10 +1,10 @@
 import { agentTypeRoute } from '@876/projects/agent-types'
-import { fetchDelegationPreferences } from './delegations.js'
 import {
-  AGENT_TYPE_PREFERENCE_KEYS,
-  launchAgentType,
-  readOnlyLaunch,
-} from './launch/agent-type.js'
+  fetchDelegationPreferences,
+  LAUNCH_RULES_UNAVAILABLE,
+  parseBriefSize,
+} from './delegations.js'
+import { launchAgentType, readOnlyLaunch } from './launch/agent-type.js'
 import { rm, writeFile } from 'node:fs/promises'
 import { totalmem } from 'node:os'
 import { existsSync } from 'node:fs'
@@ -175,7 +175,8 @@ async function usageTrackingEnabled(
     keys: ['usage.tracking'],
   })
   return (
-    result.data?.find((item) => item.key === 'usage.tracking')?.value === 'on'
+    result.data?.preferences.find((item) => item.key === 'usage.tracking')
+      ?.value === 'on'
   )
 }
 
@@ -288,12 +289,18 @@ export async function buildLaunchRecipe(input: {
     )
       target.harness = requested.harness
   }
-  const { typeSettings } = await fetchDelegationPreferences(
+  const preferences = await fetchDelegationPreferences(
     projects,
     organizationId,
-    execution.runId,
-    AGENT_TYPE_PREFERENCE_KEYS
+    execution.runId
   )
+  if (preferences.error !== null)
+    throw new LaunchRecipeError(
+      LAUNCH_RULES_UNAVAILABLE,
+      preferences.error,
+      'unauthorized'
+    )
+  const { rules, typeSettings } = preferences.data
   const agentType = launchAgentType(execution, typeSettings.types)
   const packages = packageStep({
     needsPackages: agentType.needsPackages,
@@ -305,6 +312,11 @@ export async function buildLaunchRecipe(input: {
     role: agentType.base,
     ...(agentType.route ? { typeRoute: agentTypeRoute(agentType.route) } : {}),
     policy: routing.data.policy,
+    // The API checked a model that the launch names, by its catalog entry. A
+    // route that is chosen here is checked here.
+    ...(execution.rawModelIdentifier
+      ? {}
+      : { rules, briefSize: parseBriefSize(briefResult.data.size) }),
   })
   const route = clampDelegatedRoute(selected.route, access.mode)
   if (!route || access.mode !== 'trusted' || route.access === 'standard')

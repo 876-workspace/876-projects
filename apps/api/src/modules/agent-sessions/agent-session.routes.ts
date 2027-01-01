@@ -10,16 +10,21 @@ import {
   requireProjectAccessVia,
 } from '../software/project-access.js'
 import * as tenants from '../tenants/index.js'
+import { requireSessionWriter } from './agent-session.access.js'
 import * as controller from './agent-session.controller.js'
 import { createLiveRecordRouter } from './live-record.routes.js'
 
-async function projectIdForSessionParam(
-  req: Request,
-  organizationId: string
+const sessionParam = (req: Request) => req.params.sessionId
+const sessionInBody = (req: Request) =>
+  (req.body as { sessionId?: unknown } | undefined)?.sessionId
+
+async function projectIdForSession(
+  organizationId: string,
+  sessionId: unknown
 ): Promise<string | null> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant) return null
-  const id = String(req.params.sessionId ?? '')
+  const id = typeof sessionId === 'string' ? sessionId.trim() : ''
   // More than one guard can ask within a request. Asked of the Run, so that
   // the Project comes back in one statement.
   return memoizeRequest(`session-project:${tenant.id}:${id}`, async () => {
@@ -90,6 +95,9 @@ export function createAgentSessionRouter(): Router {
   const router = Router({ mergeParams: true })
   const auth = [requireInternalKey, requireModules('delivery')]
   const orgScope = attachOrganizationProjectScope()
+  const projectIdForSessionParam = (req: Request, organizationId: string) =>
+    projectIdForSession(organizationId, sessionParam(req))
+  const guardWriter = requireSessionWriter(sessionParam)
   const guardSessionRead = requireProjectAccessVia(
     projectIdForSessionParam,
     'read',
@@ -100,6 +108,15 @@ export function createAgentSessionRouter(): Router {
     'write',
     { notFoundCode: 'agent-sessions/not-found' }
   )
+  const guardClaimingSession = [
+    requireProjectAccessVia(
+      (req, organizationId) =>
+        projectIdForSession(organizationId, sessionInBody(req)),
+      'read',
+      { notFoundCode: 'agent-sessions/not-found' }
+    ),
+    requireSessionWriter(sessionInBody),
+  ]
   const guardStart = requireProjectAccessVia(
     projectIdForSessionStartBody,
     'write'
@@ -114,12 +131,12 @@ export function createAgentSessionRouter(): Router {
   router.get('/delivery/agent-sessions', [...auth, orgScope], controller.list)
   router.post(
     '/delivery/issue-claims/claim-or-create',
-    [...auth, guardStart],
+    [...auth, guardStart, ...guardClaimingSession],
     controller.claimOrCreateIssue
   )
   router.post(
     '/delivery/agent-sessions/:sessionId/path-check',
-    [...auth, orgScope, guardSessionWrite],
+    [...auth, orgScope, guardSessionWrite, guardWriter],
     controller.checkPath
   )
   router.get(
@@ -139,12 +156,12 @@ export function createAgentSessionRouter(): Router {
   )
   router.post(
     '/delivery/agent-sessions/:sessionId/update',
-    [...auth, guardSessionWrite],
+    [...auth, guardSessionWrite, guardWriter],
     controller.update
   )
   router.post(
     '/delivery/agent-sessions/:sessionId/end',
-    [...auth, guardSessionWrite],
+    [...auth, guardSessionWrite, guardWriter],
     controller.end
   )
   return router

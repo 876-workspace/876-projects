@@ -1,19 +1,5 @@
+import { hasSecretShape } from '@876/projects/secret-shapes'
 import { getError } from '../../http/errors.js'
-
-const SECRET_PATTERNS: RegExp[] = [
-  /\b[a-z][a-z0-9+.-]*:\/\/[^\s/@]+@[^\s]*/gi,
-  /\bhttps?:\/\/[^\s]*[?&](?:token|key|secret|sig|signature|password|auth|access_token)=[^\s]*/gi,
-  /\b(?:sk|pk|rk)[-_](?:live|test|ant|proj)?[-_]?[A-Za-z0-9_-]{16,}\b/g,
-  /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g,
-  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
-  /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g,
-  /\bAKIA[0-9A-Z]{16}\b/g,
-  /\bAIza[0-9A-Za-z_-]{30,}\b/g,
-  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/g,
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*/g,
-  /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,
-  /\b[\w.-]*(?:secret|token|password|passwd|api[_-]?key|credential|authorization)[\w.-]*\s*[:=]\s*\S+/gi,
-]
 
 // Long opaque tokens are secrets, but commit SHAs, content hashes and file
 // paths are routine in reviews and must not be refused.
@@ -33,14 +19,7 @@ function hasOpaqueToken(text: string): boolean {
 
 export function hasSecret(text: string | null | undefined): boolean {
   if (!text) return false
-  if (hasOpaqueToken(text)) return true
-  for (const pattern of SECRET_PATTERNS) {
-    pattern.lastIndex = 0
-    if (pattern.test(text)) {
-      return true
-    }
-  }
-  return false
+  return hasOpaqueToken(text) || hasSecretShape(text)
 }
 
 /** The invalid-request error for a field that holds sensitive data. */

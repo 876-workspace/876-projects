@@ -150,13 +150,14 @@ const NOTES_PREFERENCE_KEYS = [
 async function resolveNotesSettings(
   organizationId: string,
   projectId: string
-): Promise<ReleaseNotesSettings> {
+): Promise<ServiceResult<ReleaseNotesSettings>> {
   const resolved = await preferences.resolveForProject(
     organizationId,
     projectId,
     NOTES_PREFERENCE_KEYS
   )
-  const map = new Map(resolved.map((entry) => [entry.key, entry.value]))
+  if (resolved.error !== null) return resolved
+  const map = new Map(resolved.data.map((entry) => [entry.key, entry.value]))
   const rawStyle = map.get('releases.notes.style')
   const rawLocales = map.get('releases.notes.locales')
   const rawApproval = map.get('releases.notes.approval')
@@ -164,28 +165,31 @@ async function resolveNotesSettings(
   const rawLintMode = map.get('releases.notes.lintMode')
 
   return {
-    style:
-      rawStyle === 'detailed' || rawStyle === 'technical' || rawStyle === 'plain'
-        ? rawStyle
-        : 'plain',
-    locales:
-      Array.isArray(rawLocales) &&
-      rawLocales.length > 0 &&
-      rawLocales.every((v): v is string => typeof v === 'string')
-        ? rawLocales
-        : ['en'],
-    approval:
-      rawApproval === 'public' || rawApproval === 'all' || rawApproval === 'none'
-        ? rawApproval
-        : 'none',
-    genericStoreText:
-      typeof rawGeneric === 'string' && rawGeneric.trim()
-        ? rawGeneric.trim()
-        : 'Bug fixes and improvements.',
-    lintMode:
-      rawLintMode === 'off' || rawLintMode === 'block' || rawLintMode === 'warn'
-        ? rawLintMode
-        : 'warn',
+    data: {
+      style:
+        rawStyle === 'detailed' || rawStyle === 'technical' || rawStyle === 'plain'
+          ? rawStyle
+          : 'plain',
+      locales:
+        Array.isArray(rawLocales) &&
+        rawLocales.length > 0 &&
+        rawLocales.every((v): v is string => typeof v === 'string')
+          ? rawLocales
+          : ['en'],
+      approval:
+        rawApproval === 'public' || rawApproval === 'all' || rawApproval === 'none'
+          ? rawApproval
+          : 'none',
+      genericStoreText:
+        typeof rawGeneric === 'string' && rawGeneric.trim()
+          ? rawGeneric.trim()
+          : 'Bug fixes and improvements.',
+      lintMode:
+        rawLintMode === 'off' || rawLintMode === 'block' || rawLintMode === 'warn'
+          ? rawLintMode
+          : 'warn',
+    },
+    error: null,
   }
 }
 
@@ -291,7 +295,7 @@ export async function getNotesContext(
   if (scope.error) return scope
   const { tenant, project, release } = scope.data
 
-  const [unit, entries, releaseDeployments, releasedHistory, settings] =
+  const [unit, entries, releaseDeployments, releasedHistory, resolvedSettings] =
     await Promise.all([
       units.retrieveUnitById(tenant.id, release.releaseUnitId),
       changeEntries.listForRelease(tenant.id, release.id),
@@ -299,6 +303,8 @@ export async function getNotesContext(
       intelligence.listReleasedOfUnitForNotes(tenant.id, release.releaseUnitId),
       resolveNotesSettings(organizationId, project.id),
     ])
+  if (resolvedSettings.error !== null) return resolvedSettings
+  const settings = resolvedSettings.data
 
   const unitName =
     (unit ? await intelligence.retrieveUnitName(tenant.id, unit.softwareEntityId) : null) ??
@@ -610,7 +616,7 @@ export async function updateNotes(
     return { data: null, error: getError('projects/release-revision-conflict') }
   }
 
-  const [entries, releaseDeployments, settings, nonPublicKeys, unit] =
+  const [entries, releaseDeployments, resolvedSettings, nonPublicKeys, unit] =
     await Promise.all([
       changeEntries.listForRelease(tenant.id, release.id),
       deployments.listForRelease(tenant.id, release.id),
@@ -618,6 +624,8 @@ export async function updateNotes(
       intelligence.listNonPublicEntityKeys(tenant.id),
       units.retrieveUnitById(tenant.id, release.releaseUnitId),
     ])
+  if (resolvedSettings.error !== null) return resolvedSettings
+  const settings = resolvedSettings.data
 
   const wantsGeneric =
     input.genericStoreText ??

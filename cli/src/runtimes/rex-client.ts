@@ -20,7 +20,7 @@ const TERMINAL_PROTOCOL = 'rex.data.terminal.v1'
 const MAX_WEBSOCKET_MESSAGE = 64 * 1024 * 1024
 const CAPTURE_TIMEOUT_MS = 2000
 const CAPTURE_CHARS = 16_000
-const CUT_LINE_CHARS = 300
+const MAX_HANDSHAKE_HEADERS = 16 * 1024
 const ref = z.string().regex(/^(?:block|session):[a-f0-9-]+$/)
 const block = z.object({
   block_id: ref,
@@ -180,7 +180,7 @@ class WebSocketConnection {
   }> = []
   private closed = false
   private failure: Error | null = null
-  private fragment?: { opcode: 1 | 2; parts: Buffer[] }
+  private fragment?: { opcode: 1 | 2; parts: Buffer[]; length: number }
 
   private constructor(private readonly socket: net.Socket) {
     socket.on('data', (chunk: Buffer | string) =>
@@ -206,7 +206,30 @@ class WebSocketConnection {
         resolve(candidate)
       })
     })
-    let initial = Buffer.alloc(0)
+    let initial: Buffer
+    try {
+      initial = await WebSocketConnection.handshake(
+        socket,
+        endpoint,
+        path,
+        protocol
+      )
+    } catch (error) {
+      socket.destroy()
+      throw error
+    }
+    const connection = new WebSocketConnection(socket)
+    if (initial.length > 0) connection.onData(initial)
+    return connection
+  }
+
+  /** Resolves with what arrived behind the headers. */
+  private static async handshake(
+    socket: net.Socket,
+    endpoint: Endpoint,
+    path: string,
+    protocol: string
+  ): Promise<Buffer> {
     const key = randomBytes(16).toString('base64')
     socket.write(
       [
@@ -221,13 +244,17 @@ class WebSocketConnection {
         '',
       ].join('\r\n')
     )
-    await new Promise<void>((resolve, reject) => {
+    return new Promise<Buffer>((resolve, reject) => {
       let pending: Buffer = Buffer.alloc(0)
       const onClose = () =>
         reject(new Error('Rex closed the connection during the handshake'))
       const onData = (chunk: Buffer) => {
         pending = concatBuffers([pending, chunk])
         const end = pending.indexOf('\r\n\r\n')
+        if ((end < 0 ? pending.length : end) > MAX_HANDSHAKE_HEADERS) {
+          reject(new Error('Rex websocket handshake headers exceeded limit'))
+          return
+        }
         if (end < 0) return
         const status = pending.subarray(0, end).toString('utf8').split('\r\n')[0]
         if (!status?.startsWith('HTTP/1.1 101')) {
@@ -248,16 +275,12 @@ class WebSocketConnection {
         socket.off('data', onData)
         socket.off('error', reject)
         socket.off('close', onClose)
-        initial = Buffer.from(new Uint8Array(rest))
-        resolve()
+        resolve(Buffer.from(new Uint8Array(rest)))
       }
       socket.on('data', onData)
       socket.once('error', reject)
       socket.once('close', onClose)
     })
-    const connection = new WebSocketConnection(socket)
-    if (initial.length > 0) connection.onData(initial)
-    return connection
   }
 
   send(opcode: number, payload: Buffer) {
@@ -352,6 +375,11 @@ class WebSocketConnection {
       if (opcode === 1 || opcode === 2 || opcode === 0) {
         if (opcode === 0 && this.fragment) {
           this.fragment.parts.push(payload)
+          this.fragment.length += payload.length
+          if (this.fragment.length > MAX_WEBSOCKET_MESSAGE) {
+            this.fail(new Error('Rex websocket message exceeded limit'))
+            return
+          }
           if (!(first & 0x80)) continue
           const complete = {
             opcode: this.fragment.opcode,
@@ -368,7 +396,7 @@ class WebSocketConnection {
             this.fail(new Error('Rex websocket fragment had no start'))
             return
           }
-          this.fragment = { opcode, parts: [payload] }
+          this.fragment = { opcode, parts: [payload], length: payload.length }
           continue
         }
         if (opcode === 0) {
@@ -461,6 +489,8 @@ function extractRexOutput(
     const end = rest.indexOf(suffix, start + prefix.length)
     if (end < 0) {
       rest = rest.subarray(start)
+      if (rest.length > MAX_WEBSOCKET_MESSAGE)
+        throw new Error('Rex control message exceeded limit')
       break
     }
     const message = rest
@@ -489,7 +519,8 @@ export class RexClient {
   constructor(
     private readonly binary = 'rex',
     private readonly timeoutMs = TIMEOUT_MS,
-    private readonly machine?: string
+    private readonly machine?: string,
+    private readonly streamMs = STREAM_MS
   ) {}
 
   private args(args: string[]) {
@@ -672,7 +703,7 @@ export class RexClient {
     if (whole !== output && whole.trim()) return whole
     // One long line is all there is: its end, from a whole word on, so that no
     // half of a key slips past the redaction.
-    return output.trimEnd().slice(-CUT_LINE_CHARS).replace(/^\S*\s+/, '')
+    return output.trimEnd().replace(/^\S*(?:\s+|$)/, '')
   }
 
   /**
@@ -693,6 +724,8 @@ export class RexClient {
       )
     const endpoint = endpointFromServer(server)
     if (!endpoint) throw new Error('Rex reported no usable server endpoint')
+    if (endpoint.host.startsWith('['))
+      throw new Error('IPv6 Rex data endpoints are not supported')
     const sessionId = await this.sessionOf(blockRef)
     const control = await WebSocketConnection.open(
       endpoint,
@@ -762,8 +795,6 @@ export class RexClient {
         signal
       )
       await data.send(2, Buffer.concat([Buffer.from([0x01]), ticketBytes]))
-      if (endpoint.host.startsWith('['))
-        throw new Error('IPv6 Rex data endpoints are not supported')
       const dataWelcome = await next(data)
       if (dataWelcome.payload[0] === 0x82) {
         const reason = dataWelcome.payload[1] ?? 0
@@ -826,6 +857,7 @@ export class RexClient {
     throw new Error(`Rex block not found: ${blockRef}`)
   }
 
+  /** Returns when the stream is due for renewal; any other end throws. */
   async *events(signal: AbortSignal): AsyncGenerator<RexEvent> {
     if (signal.aborted) return
     const child = spawn(this.binary, this.args(['events', '--all', '--json']), {
@@ -843,7 +875,11 @@ export class RexClient {
       child.once('close', resolve)
     })
     const stop = () => child.kill('SIGKILL')
-    const timer = setTimeout(stop, STREAM_MS)
+    let renewed = false
+    const timer = setTimeout(() => {
+      renewed = true
+      stop()
+    }, this.streamMs)
     signal.addEventListener('abort', stop, { once: true })
     try {
       let pending = ''
@@ -863,9 +899,8 @@ export class RexClient {
       if (signal.aborted) return
       if (/server went away/i.test(stderr))
         throw new RexServerRestarted('Rex server restarted')
-      if (failure) throw failure
-      if (code !== 0 && code !== null)
-        throw new Error(`Rex event stream failed (${code})`)
+      if (renewed) return
+      throw failure ?? new Error(`Rex event stream ended (${code ?? 'killed'})`)
     } finally {
       clearTimeout(timer)
       signal.removeEventListener('abort', stop)

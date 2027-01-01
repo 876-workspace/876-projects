@@ -302,6 +302,10 @@ const SENTENCES: Record<ActivityEventKind, Sentence> = {
   'execution.quota_exhausted': say('Agent ran out of quota', 'limit', warn),
   'execution.killed': say('Agent stopped', 'suspended', bad),
   'execution.accepted': say('Result accepted', 'completed', good),
+  'execution.changed_by_admin': say(
+    'Agent changed by an administrator',
+    'security'
+  ),
   'execution.reconciliation_finding': say(
     'Reconciliation finding recorded',
     'warning',

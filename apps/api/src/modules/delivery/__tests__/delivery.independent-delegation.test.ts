@@ -52,7 +52,7 @@ vi.mock('../../issues/index.js', () => ({
   advanceForDeliverySafely: vi.fn(),
 }))
 vi.mock('../../preferences/index.js', () => ({
-  resolveForProject: vi.fn(async () => []),
+  resolveForProject: vi.fn(async () => ({ data: [], error: null })),
 }))
 vi.mock('../../issue-claims/index.js', () => ({
   claimIssue,

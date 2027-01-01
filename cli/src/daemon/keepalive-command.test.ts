@@ -71,10 +71,13 @@ describe('eight76 keepalive status', () => {
 describe('keep-alive preferences', () => {
   it('reads both values and fails closed', async () => {
     const list = vi.fn().mockResolvedValue({
-      data: [
-        { key: 'usage.keepAlive.allowed', value: true },
-        { key: 'usage.keepAlive.enabled', value: true },
-      ],
+      data: {
+        preferences: [
+          { key: 'usage.keepAlive.allowed', value: true },
+          { key: 'usage.keepAlive.enabled', value: true },
+        ],
+        unknownKeys: [],
+      },
     })
     const projects = { preferences: { list } } as never
     expect(await readKeepAlivePreferences(projects, 'org', 'user')()).toEqual({

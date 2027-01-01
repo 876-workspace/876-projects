@@ -19,9 +19,13 @@ export class HookApiPausedError extends Error {
   }
 }
 
-const pauseFile = (homeDir: string, key: string) =>
+const pauseFile = (
+  homeDir: string,
+  env: Record<string, string | undefined>,
+  key: string
+) =>
   join(
-    daemonPaths(homeDir, process.env).dir,
+    daemonPaths(homeDir, env).dir,
     'hook-pause',
     `${createHash('sha256').update(key).digest('hex').slice(0, 32)}.json`
   )
@@ -43,10 +47,15 @@ async function pausedUntil(file: string): Promise<number> {
  */
 export function pausingFetch(
   fetchImpl: typeof fetch,
-  options: { homeDir: string; key: string; now?: () => number }
+  options: {
+    homeDir: string
+    env: Record<string, string | undefined>
+    key: string
+    now?: () => number
+  }
 ): typeof fetch {
   const now = options.now ?? Date.now
-  const file = pauseFile(options.homeDir, options.key)
+  const file = pauseFile(options.homeDir, options.env, options.key)
   const pause = async () => {
     await mkdir(join(file, '..'), { recursive: true, mode: 0o700 })
     const tmp = `${file}.${process.pid}.tmp`

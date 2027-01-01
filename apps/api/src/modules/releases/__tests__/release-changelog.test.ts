@@ -52,7 +52,10 @@ vi.mock('../../projects/index.js', () => projectsMock)
 vi.mock('../../preferences/index.js', () => preferencesMock)
 vi.mock('../../webhooks/index.js', () => webhooksMock)
 vi.mock('../release-readiness.js', () => ({
-  readiness: vi.fn(async () => ({ state: 'ready', items: [] })),
+  readiness: vi.fn(async () => ({
+    data: { state: 'ready', items: [] },
+    error: null,
+  })),
   blockingLabels: () => [],
 }))
 vi.mock('../release-adoption.js', () => ({
@@ -158,7 +161,10 @@ describe('release changelog, feeds, and webhooks', () => {
     tenantsMock.resolveTenantBySlug.mockResolvedValue(TENANT)
     tenantsMock.resolveOrganizationSlug.mockResolvedValue('acme')
     projectsMock.resolveProject.mockResolvedValue(PROJECT)
-    preferencesMock.resolveForProject.mockResolvedValue([])
+    preferencesMock.resolveForProject.mockResolvedValue({
+      data: [],
+      error: null,
+    })
     webhooksMock.enqueueWebhookDeliveries.mockResolvedValue(1)
   })
 

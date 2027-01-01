@@ -221,6 +221,28 @@ async function isDirectChildWithoutProcess(
   return !status || !LIVE_PROCESS_STATUSES.has(status)
 }
 
+/**
+ * True for a session that an orchestrator made for a worker and that no
+ * process or harness conversation has taken. The worker that got its id acts
+ * on it from a connection of its own, which has no session. Nothing here tells
+ * that worker from another chat that learned the id, or whose the parent is.
+ * The API does: it allows the change to the person of the parent, and refuses a
+ * connection that names nobody once the session has an owner.
+ */
+async function isUntakenWorkerSession(
+  client: ProjectsOperatorClient,
+  organizationId: string,
+  id: string
+): Promise<boolean> {
+  const r = await readSessionState(client.agentSessions, organizationId, id)
+  return (
+    !r.error &&
+    r.data.parentId !== null &&
+    !r.data.nativeRef &&
+    !LIVE_PROCESS_STATUSES.has(r.data.processStatus ?? '')
+  )
+}
+
 export const getCurrentSession = () => currentSession
 /**
  * Children stay owned by their parent when the current session changes: their
@@ -1701,14 +1723,15 @@ export function registerAgentSessionTools(
         if (
           a.session &&
           !boundSession &&
-          (config.principal ||
-            endedBoundSessions.has(`${org}:${conversationKey()}`)) &&
           !isDetachedOwnedChildSession(org, a.session) &&
-          !endedOwnSession(org, a.session)
+          !endedOwnSession(org, a.session) &&
+          (config.principal ||
+            endedBoundSessions.has(`${org}:${conversationKey()}`) ||
+            !(await isUntakenWorkerSession(client, org, a.session)))
         ) {
           return toolError(
             'auth/forbidden-capability',
-            `session "${a.session}" is not an owned session on this connection.`
+            `session "${a.session}" is not an owned session on this connection. Call projects_session start first; on the same Issue it takes over your idle sessions.`
           )
         }
         if (

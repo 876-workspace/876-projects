@@ -10,6 +10,8 @@ import {
 import type { ProviderServiceAuthenticator as ServiceAuthenticator } from '@876/projects/providers'
 
 const issuer = 'projects-local-service'
+/** Names the installation's own key, never a person. */
+export const LOCAL_OPERATOR_USER_ID = 'local-operator'
 const principal = (organizationId: string | null): ServicePrincipal => ({
   appId: 'projects-local',
   apiKeyId: 'local-operator',
@@ -25,7 +27,7 @@ const principal = (organizationId: string | null): ServicePrincipal => ({
   organizationId,
   // The local installation has one operator who holds every guidance permission.
   operator: {
-    userId: 'local-operator',
+    userId: LOCAL_OPERATOR_USER_ID,
     displayName: 'Local operator',
     permissions: new Set([
       'guidance.read',

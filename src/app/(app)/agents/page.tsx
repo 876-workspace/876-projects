@@ -51,7 +51,7 @@ export default async function Page({
     }),
     projects.delivery.workHandoffs.listOutside(orgId),
   ])
-  const liveViewPref = preferencesResult.data?.find(
+  const liveViewPref = preferencesResult.data?.preferences.find(
     (item) => item.key === 'liveView.include'
   )
   const liveViewInclude = Array.isArray(liveViewPref?.value)
