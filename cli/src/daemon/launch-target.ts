@@ -4,6 +4,7 @@ import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import {
   checkModelPolicy,
   describeFamilyUnknown,
+  modelNameWithoutEffort,
   type ModelPolicyRules,
 } from '@876/projects/delegation-policy'
 import {
@@ -16,7 +17,6 @@ import { type HarnessId } from '../harness.js'
 import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { isValidModelToken } from '../model-token.js'
 import {
-  catalogModelLookupName,
   resolveModelFamilies,
   type ModelFamilyStatus,
 } from '../model-catalog.js'
@@ -216,7 +216,7 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
   const allowed = (harness: HarnessId, model: string) => {
     if (!input.rules) return true
     policyChecked++
-    const name = catalogModelLookupName(model)
+    const name = modelNameWithoutEffort(model)
     const known = input.modelFamilies?.[name] ?? input.modelFamilies?.[model]
     // No answer is a failed lookup. A stored `{ failed: false, familyKey: null }`
     // is the catalog saying this model has no family.
@@ -310,7 +310,7 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
       model = resolvedModel
       if (!toolDefault && !target.model && !hasInstall(harness)) continue
       let effort = target.effort ?? choice.effort
-      const stripped = catalogModelLookupName(model)
+      const stripped = modelNameWithoutEffort(model)
       if (
         HARNESS_LAUNCH_PROFILES[harness].effortInModelId &&
         !effort &&
@@ -502,7 +502,7 @@ export async function resolveLaunchWithSdk(
         ...(input.typeRoute ? [input.typeRoute.model] : []),
       ]
         .filter((model) => model.trim())
-        .map(catalogModelLookupName)
+        .map(modelNameWithoutEffort)
     )
     const tries = input.familyLookup?.tries ?? FAMILY_LOOKUP_TRIES
     const delayMs = input.familyLookup?.delayMs ?? FAMILY_LOOKUP_DELAY_MS

@@ -49,7 +49,8 @@ describe('offline eight76 launches', () => {
   let lines: string[]
   let errors: string[]
   let calls: Array<{ path: string; body: Record<string, unknown> }>
-  let apiState: 'quota' | 'offline' | 'bad-parent' | 'healthy' | 'terminal'
+  let apiState:
+    'quota' | 'offline' | 'bad-parent' | 'healthy' | 'terminal' | 'after-brief'
 
   const cli = (...args: string[]) =>
     runCli(args, env, {
@@ -135,6 +136,33 @@ describe('offline eight76 launches', () => {
         if (apiState === 'quota') return new Response('quota', { status: 402 })
         if (path === '/service-tokens') return token()
         if (apiState === 'offline') throw new TypeError('connection refused')
+        if (apiState === 'after-brief') {
+          if (path.includes('/briefs/'))
+            return Response.json({
+              data: {
+                object: 'projects.brief',
+                id: 'impbrf_sized',
+                tenantId: 'org_1',
+                runId: 'run_1',
+                stepId: null,
+                key: 'PRJ-1',
+                title: 'Sized',
+                bodyMarkdown: '',
+                objective: null,
+                status: 'ready',
+                scopePaths: [],
+                forbiddenPaths: [],
+                recommendedCapability: null,
+                position: 0,
+                size: 'large',
+                createdAt: 1,
+                updatedAt: 1,
+              },
+              error: null,
+            })
+          if (path.includes('/runs/'))
+            return new Response('quota', { status: 402 })
+        }
         // The CLI verifies a `--parent` before it creates the delegation, so
         // the parent must exist for the delegation call to be the one rejected.
         if (apiState === 'bad-parent' && path.includes('/agent-sessions/'))
@@ -773,7 +801,10 @@ describe('offline eight76 launches', () => {
     const openRules = {
       allowed: [],
       denied: [] as { model?: string; family?: string }[],
-      sizeLimits: [],
+      sizeLimits: [] as {
+        selector: { model?: string }
+        maxSize: 'small'
+      }[],
       maxDepth: 5,
       autoFallback: 'once' as const,
     }
@@ -788,7 +819,7 @@ describe('offline eight76 launches', () => {
       })
     }
 
-    async function tryLaunch(at = now) {
+    async function tryLaunch(at = now, briefId?: string) {
       const id = newOfflineExecutionId()
       const code = await launchOffline(
         env,
@@ -805,6 +836,7 @@ describe('offline eight76 launches', () => {
           cwd: home,
           request: {
             task: 'Work',
+            ...(briefId ? { briefId } : {}),
             target: { harness: 'codex', model: 'gpt-5' },
           },
           json: true,
@@ -854,6 +886,47 @@ describe('offline eight76 launches', () => {
       const { code } = await tryLaunch()
       expect(code).toBe(0)
       expect(errors.some((line) => line.includes('saved 1 day ago'))).toBe(true)
+    })
+
+    it('says when the size limits were not checked', async () => {
+      await save(
+        {
+          ...openRules,
+          sizeLimits: [{ selector: { model: 'gpt-5' }, maxSize: 'small' }],
+        },
+        now - day
+      )
+      const { code } = await tryLaunch(now, 'brf_unread')
+      expect(code).toBe(0)
+      expect(
+        errors.some((line) => line.includes('size limits were not checked'))
+      ).toBe(true)
+    })
+
+    // The Brief was read, and Projects stopped answering right after.
+    it('applies the saved size limit to a Brief that was read before the outage', async () => {
+      await save(
+        {
+          ...openRules,
+          sizeLimits: [{ selector: { model: 'gpt-5' }, maxSize: 'small' }],
+        },
+        Date.now()
+      )
+      vi.stubEnv('PROJECTS_PARENT_SESSION', 'claude-code:session-size')
+      apiState = 'after-brief'
+      const code = await cli(
+        'run',
+        ...launchTarget(),
+        '--name',
+        'sized',
+        '--brief',
+        'impbrf_sized',
+        '--json',
+        '--',
+        'Work'
+      )
+      expect(code).toBe(1)
+      expect(lines.at(-1)).toContain('No allowed model route')
     })
 
     it('refuses when there is no saved file', async () => {

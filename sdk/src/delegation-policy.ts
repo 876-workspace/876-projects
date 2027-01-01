@@ -15,6 +15,13 @@ export type ModelIdentity = {
   modelFamily: string | null
 }
 
+const EFFORT_SUFFIX = /-(minimal|low|medium|high|xhigh|max)$/
+
+/** A model's name without an effort suffix (`-high`), which is not part of it. */
+export function modelNameWithoutEffort(model: string): string {
+  return model.replace(EFFORT_SUFFIX, '')
+}
+
 export function selectorMatches(
   selector: ModelSelector,
   id: ModelIdentity
@@ -95,6 +102,49 @@ function familyUnresolved(selector: ModelSelector, id: ModelIdentity): boolean {
   )
 }
 
+/** The identity as given and, where a name has an effort suffix, without it. */
+function namesOf(id: ModelIdentity): ModelIdentity[] {
+  const modelKey = id.modelKey && modelNameWithoutEffort(id.modelKey)
+  const rawModel = id.rawModel && modelNameWithoutEffort(id.rawModel)
+  return modelKey === id.modelKey && rawModel === id.rawModel
+    ? [id]
+    : [id, { ...id, modelKey, rawModel }]
+}
+
+/**
+ * The size limits for these names. The first limit that matches decides. A
+ * limit before it whose family is not known refuses only when it would give
+ * another answer.
+ */
+function checkSize(
+  names: readonly ModelIdentity[],
+  limits: ModelPolicyRules['sizeLimits'],
+  briefSize: BriefSize,
+  holdUnknownFamily: boolean
+): PolicyVerdict {
+  const tooLarge = (maxSize: BriefSize) =>
+    SIZE_RANK[briefSize] > SIZE_RANK[maxSize]
+  const possible: ModelPolicyRules['sizeLimits'][number][] = []
+  let decided: ModelPolicyRules['sizeLimits'][number] | undefined
+  for (const limit of limits) {
+    if (names.some((name) => selectorMatches(limit.selector, name))) {
+      decided = limit
+      break
+    }
+    if (
+      holdUnknownFamily &&
+      names.some((name) => familyUnresolved(limit.selector, name))
+    )
+      possible.push(limit)
+  }
+  const refused = decided ? tooLarge(decided.maxSize) : false
+  const open = possible.find((limit) => tooLarge(limit.maxSize) !== refused)
+  if (open) return { ok: false, code: 'family-unknown', rule: open.selector }
+  return decided && refused
+    ? { ok: false, code: 'brief-too-large', maxSize: decided.maxSize }
+    : { ok: true }
+}
+
 export function rulesMentionFamily(rules: ModelPolicyRules): boolean {
   return [
     ...rules.allowed,
@@ -126,7 +176,13 @@ export function checkModelPolicy(
 ): PolicyVerdict {
   // A rule that names the model itself, and matches, decides before a family
   // that cannot be named. selectorMatches already requires a known family.
-  if (rules.denied.some((selector) => selectorMatches(selector, id)))
+  // A deny of a model also holds for its name with an effort suffix.
+  const names = namesOf(id)
+  if (
+    rules.denied.some((selector) =>
+      names.some((name) => selectorMatches(selector, name))
+    )
+  )
     return { ok: false, code: 'model-denied' }
   // An allow entry that names this model is a yes even when its family is not
   // known. An entry that also names a family still needs that family.
@@ -136,27 +192,32 @@ export function checkModelPolicy(
       (!selector.family || selectorMatches(selector, id))
   )
   if (!exactAllow) {
-    const pending = [
-      ...rules.denied,
-      ...rules.allowed,
-      ...(briefSize ? rules.sizeLimits.map((limit) => limit.selector) : []),
-    ].find((selector) => familyUnresolved(selector, id))
+    const pending = rules.denied.find((selector) =>
+      names.some((name) => familyUnresolved(selector, name))
+    )
     if (pending) return { ok: false, code: 'family-unknown', rule: pending }
   }
   if (
     rules.allowed.length &&
     !exactAllow &&
     !rules.allowed.some((selector) => selectorMatches(selector, id))
-  )
-    return { ok: false, code: 'model-not-allowed' }
-  if (briefSize) {
-    const limit = rules.sizeLimits.find((entry) =>
-      selectorMatches(entry.selector, id)
+  ) {
+    const pending = rules.allowed.find((selector) =>
+      familyUnresolved(selector, id)
     )
-    if (limit && SIZE_RANK[briefSize] > SIZE_RANK[limit.maxSize])
-      return { ok: false, code: 'brief-too-large', maxSize: limit.maxSize }
+    return pending
+      ? { ok: false, code: 'family-unknown', rule: pending }
+      : { ok: false, code: 'model-not-allowed' }
   }
-  return { ok: true }
+  if (!briefSize) return { ok: true }
+  const given = checkSize([id], rules.sizeLimits, briefSize, !exactAllow)
+  // A limit that names the model as it is has the last word. Otherwise the name
+  // without the suffix is checked too, which can only add a refusal.
+  const namedAsGiven = rules.sizeLimits.some(
+    ({ selector }) => selector.model && selectorMatches(selector, id)
+  )
+  if (!given.ok || names.length === 1 || namedAsGiven) return given
+  return checkSize(names, rules.sizeLimits, briefSize, !exactAllow)
 }
 
 export const DELEGATION_RULE_KEYS = [

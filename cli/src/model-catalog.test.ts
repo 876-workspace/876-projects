@@ -7,7 +7,6 @@ import {
   loadCatalog,
   parseModelKey,
   resolveLaunchModel,
-  catalogModelLookupName,
   readKeptModelFamilies,
   resolveModelFamilies,
   type CatalogApi,
@@ -107,13 +106,6 @@ describe('model catalog', () => {
     expect(lookup).toHaveBeenCalledTimes(3)
     await ask(1_000 + 24 * 60 * 60 * 1000 + 1)
     expect(lookup).toHaveBeenCalledTimes(5)
-  })
-
-  it('strips an effort suffix before a catalog lookup', () => {
-    expect(catalogModelLookupName('gemini-3.8-flash-high')).toBe(
-      'gemini-3.8-flash'
-    )
-    expect(catalogModelLookupName('gpt-6.2-sol')).toBe('gpt-6.2-sol')
   })
 
   it('keeps a family answer for 7 days and drops a broken or foreign file', async () => {

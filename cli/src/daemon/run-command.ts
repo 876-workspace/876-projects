@@ -49,7 +49,12 @@ import {
   buildChildEnv,
 } from './child-env.js'
 import { resolveCallingExecutionId } from './commands.js'
-import { resolveDelegationApi, type DelegationApi } from './delegations.js'
+import {
+  parseBriefSize,
+  resolveDelegationApi,
+  type DelegationApi,
+} from './delegations.js'
+import type { BriefSize } from '@876/projects/preferences'
 import { findIssueOrchestrators, placeLaunch } from './independent.js'
 import { resolveLaunchCapabilities } from './launch/access.js'
 import { buildLaunchPreamble } from './launch/worker-prompt.js'
@@ -1090,13 +1095,19 @@ export async function createParentOrchestratorExecution(
   args: Pick<RunArgs, 'brief' | 'issue' | 'cwd' | 'name'>,
   title: string | undefined,
   callerNativeRef: string
-): Promise<{ executionId: string | null } | { outage: string }> {
+): Promise<
+  ({ executionId: string | null } | { outage: string }) & {
+    /** Read with the Brief, for the size limits of an offline launch. */
+    briefSize?: BriefSize
+  }
+> {
   const startSession = api.projects?.agentSessions?.start
   if (typeof startSession !== 'function') return { executionId: null }
 
   let projectId: string | undefined
   let projectKey: string | undefined
   let briefTitle: string | undefined
+  let read: { briefSize?: BriefSize } = {}
 
   if (args.brief && api.projects?.delivery?.briefs?.retrieve) {
     const briefRes = await api.projects.delivery.briefs
@@ -1106,13 +1117,15 @@ export async function createParentOrchestratorExecution(
       return { outage: briefRes.error.message }
     }
     briefTitle = briefRes?.data?.title
+    const size = parseBriefSize(briefRes?.data?.size)
+    if (size) read = { briefSize: size }
     const runId = briefRes?.data?.runId
     if (runId && api.projects?.delivery?.runs?.retrieve) {
       const runRes = await api.projects.delivery.runs
         .retrieve(api.organizationId, runId, projectsRequestDeadline())
         .catch(() => null)
       if (runRes?.error && isProjectsApiUnavailable(runRes.error)) {
-        return { outage: runRes.error.message }
+        return { outage: runRes.error.message, ...read }
       }
       if (runRes?.data) {
         projectId = runRes.data.projectId
@@ -1148,14 +1161,14 @@ export async function createParentOrchestratorExecution(
     },
     projectsRequestDeadline()
   ).catch(() => null)
-  if (!started) return { executionId: null }
+  if (!started) return { executionId: null, ...read }
   if (started.error) {
     if (isProjectsApiUnavailable(started.error)) {
-      return { outage: started.error.message }
+      return { outage: started.error.message, ...read }
     }
-    return { executionId: null }
+    return { executionId: null, ...read }
   }
-  return { executionId: started.data.session.id }
+  return { executionId: started.data.session.id, ...read }
 }
 
 /**
@@ -1275,6 +1288,8 @@ export async function commandRun(
     target,
   }
   const id = newOfflineExecutionId()
+  // Known only when the Brief was read before Projects stopped answering.
+  let briefSize: BriefSize | undefined
   const offline = async (outage: string) => {
     if (
       args.grants ||
@@ -1295,6 +1310,7 @@ export async function commandRun(
       id,
       organizationId: api.organizationId,
       ...(projectId ? { projectId } : {}),
+      ...(briefSize ? { briefSize } : {}),
       outage,
       parentExecutionId,
       cwd: args.cwd,
@@ -1356,6 +1372,7 @@ export async function commandRun(
         title,
         callerNativeRef
       )
+      briefSize = opened.briefSize
       if ('outage' in opened) return offline(opened.outage)
       if (opened.executionId) {
         callerId = opened.executionId

@@ -99,7 +99,7 @@ type Options = {
   sessionName?: string
   /** Project whose saved rules apply. Without one, the only saved Project of the organization is used. */
   projectId?: string | null
-  /** Size of the Brief, checked against the saved limits. Unknown size checks the model only. */
+  /** Size of the Brief, checked against the saved limits. An unknown size is named in a warning. */
   briefSize?: BriefSize | null
   /** Clock for the age of saved rules, milliseconds. Tests pin it. */
   now?: number
@@ -356,6 +356,10 @@ export async function launchOffline(
       `Warning: ${options.outage} Launching locally. Execution ${id} will sync when Projects is reachable and its parent or Run is known.`
     )
     warn(`Warning: Using launch rules saved ${formatRuleAge(kept.ageMs)} ago.`)
+    if (request.briefId && !options.briefSize && kept.rules.sizeLimits.length)
+      warn(
+        'Warning: The size of the Brief is not known offline, so the saved size limits were not checked.'
+      )
     const maxRuntimeMs = options.maxRuntimeMs ?? route.maxRuntimeMs
     if (maxRuntimeMs && (options.attach || options.waitMs === undefined))
       warn(

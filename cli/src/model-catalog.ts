@@ -5,6 +5,7 @@ import {
   findCatalogModel,
   parseModelId,
 } from '@876/projects/shared/ai-branding/index'
+import { modelNameWithoutEffort } from '@876/projects/delegation-policy'
 import { describeApiError, type ApiErrorBody } from './api-error.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from './env.js'
 import { harnessDisplayName } from './harness.js'
@@ -15,16 +16,6 @@ import { isValidModelToken } from './model-token.js'
 export const CATALOG_CACHE_TTL_MS = 24 * 60 * 60 * 1000
 /** How long a saved family answer may serve a launch that cannot ask Projects. */
 export const KEPT_FAMILY_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
-const EFFORT_SUFFIX = /-(minimal|low|medium|high|xhigh|max)$/
-
-/**
- * The name a catalog lookup uses. An effort suffix (`-high`, `-xhigh`) is not
- * part of the model, so the daemon and the recipe path ask for the name without it.
- */
-export function catalogModelLookupName(model: string): string {
-  return model.replace(EFFORT_SUFFIX, '')
-}
-
 /** One model's family, and whether the catalog actually answered. */
 export type ModelFamilyStatus = {
   familyKey: string | null

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { checkModelPolicy, selectorMatches } from './delegation-policy.js'
+import {
+  checkModelPolicy,
+  modelNameWithoutEffort,
+  selectorMatches,
+} from './delegation-policy.js'
 
 const id = {
   harnessKey: 'agy',
@@ -100,6 +104,94 @@ describe('checkModelPolicy', () => {
     ).toEqual({
       ok: true,
     })
+  })
+  it('refuses for an unknown family only where a size limit could change the answer', () => {
+    const unknown = { ...id, modelFamily: null }
+    const stock = { family: 'gemini-3.8-flash' }
+    const rules = {
+      ...none,
+      sizeLimits: [{ selector: stock, maxSize: 'small' as const }],
+    }
+    expect(checkModelPolicy(unknown, rules, 'small')).toEqual({ ok: true })
+    expect(checkModelPolicy(unknown, rules, 'large')).toEqual({
+      ok: false,
+      code: 'family-unknown',
+      rule: stock,
+    })
+    // A limit further down would refuse, and the unknown one would allow it.
+    const below = {
+      ...none,
+      sizeLimits: [
+        { selector: stock, maxSize: 'large' as const },
+        { selector: { harness: 'agy' }, maxSize: 'small' as const },
+      ],
+    }
+    expect(checkModelPolicy(unknown, below, 'small')).toEqual({ ok: true })
+    expect(checkModelPolicy(unknown, below, 'large')).toEqual({
+      ok: false,
+      code: 'family-unknown',
+      rule: stock,
+    })
+  })
+  it('starts on an allow entry that matches, whatever another family entry says', () => {
+    const unknown = { ...id, modelFamily: null }
+    const allowed = [{ family: 'gpt-*' }, { harness: 'agy' }]
+    expect(checkModelPolicy(unknown, { ...none, allowed }, null)).toEqual({
+      ok: true,
+    })
+  })
+  it('holds a deny and a size limit for a name with an effort suffix', () => {
+    const suffixed = {
+      harnessKey: null,
+      modelKey: null,
+      rawModel: 'claude-opus-high',
+      modelFamily: null,
+    }
+    const denied = [{ family: 'claude', model: 'claude-opus' }]
+    expect(checkModelPolicy(suffixed, { ...none, denied }, null)).toEqual({
+      ok: false,
+      code: 'family-unknown',
+      rule: denied[0],
+    })
+    expect(
+      checkModelPolicy(
+        { ...suffixed, modelFamily: 'claude' },
+        { ...none, denied },
+        null
+      )
+    ).toEqual({ ok: false, code: 'model-denied' })
+    const short = {
+      selector: { model: 'claude-opus' },
+      maxSize: 'small' as const,
+    }
+    expect(
+      checkModelPolicy(suffixed, { ...none, sizeLimits: [short] }, 'large')
+    ).toEqual({ ok: false, code: 'brief-too-large', maxSize: 'small' })
+    // A limit on the exact name decides, and an allow entry is not widened.
+    const exact = {
+      selector: { model: 'claude-opus-high' },
+      maxSize: 'large' as const,
+    }
+    expect(
+      checkModelPolicy(
+        suffixed,
+        { ...none, sizeLimits: [exact, short] },
+        'large'
+      )
+    ).toEqual({ ok: true })
+    expect(
+      checkModelPolicy(
+        suffixed,
+        { ...none, allowed: [{ model: 'claude-opus' }] },
+        null
+      )
+    ).toEqual({ ok: false, code: 'model-not-allowed' })
+  })
+  it('strips an effort suffix from a model name', () => {
+    expect(modelNameWithoutEffort('gemini-3.8-flash-high')).toBe(
+      'gemini-3.8-flash'
+    )
+    expect(modelNameWithoutEffort('gpt-6.2-sol')).toBe('gpt-6.2-sol')
   })
   it('still denies a rule that names the model when the family is unknown', () => {
     expect(
