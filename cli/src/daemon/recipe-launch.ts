@@ -8,6 +8,8 @@ import {
 import { discardWorkerPrompt } from '../harnesses/worker-prompt-input.js'
 import { RexLaunchError } from '../runtimes/rex-runner.js'
 import type { DelegationApi } from './delegations.js'
+import { DependencyWaitError } from './dependency-wait.js'
+import { endNotStoredLine, storeLaunchEnd } from './launch-confirmation.js'
 import {
   buildLaunchRecipe,
   LaunchRecipeError,
@@ -46,6 +48,8 @@ export function launchRefusal(error: unknown): LaunchRefusal {
     return { kind: error.code, error: error.message, reason: error.reason }
   if (error instanceof DelegationRejectedError)
     return { kind: error.reason, error: error.message, reason: error.reason }
+  if (error instanceof DependencyWaitError)
+    return { kind: error.kind, error: error.message }
   return {
     kind: 'recipe-failed',
     error: error instanceof Error ? error.message : String(error),
@@ -57,14 +61,18 @@ async function recordStartupFailure(
   executionId: string,
   endDetail: string
 ) {
-  await api.projects.delivery.delegation
-    .runtimeUpdate(api.organizationId, executionId, {
-      runtimeStatus: 'startup_failed',
-      endReason: 'startup-failed',
-      endDetail,
-      endClass: 'crash',
-    })
-    .catch(() => undefined)
+  return storeLaunchEnd(() =>
+    api.projects.delivery.delegation.runtimeUpdate(
+      api.organizationId,
+      executionId,
+      {
+        runtimeStatus: 'startup_failed',
+        endReason: 'startup-failed',
+        endDetail,
+        endClass: 'crash',
+      }
+    )
+  )
 }
 
 /** Builds the recipe of a created execution, and ends that execution when it cannot. */
@@ -75,11 +83,14 @@ export async function prepareRecipe(
     return await buildLaunchRecipe(input)
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
-    await recordStartupFailure(
+    const stored = await recordStartupFailure(
       input.api,
       input.executionId,
       `Recipe preflight failed: ${detail}`.slice(0, 900)
     )
+    // The same error, so that its kind and reason reach the caller.
+    if (!stored.ok && error instanceof Error)
+      error.message = `${error.message} ${endNotStoredLine(input.executionId, stored.error)}`
     throw error
   }
 }
@@ -88,8 +99,7 @@ export async function prepareRecipe(
 export async function startRecipe(
   api: DelegationApi,
   homeDir: string,
-  recipe: PreparedLaunchRecipe,
-  after: string[] = recipe.after
+  recipe: PreparedLaunchRecipe
 ): Promise<LaunchRexRecipeResult> {
   switch (recipe.runtime) {
     case 'rex':
@@ -102,7 +112,6 @@ export async function startRecipe(
         cwd: recipe.cwd,
         command: recipe.command,
         envFile: recipe.envFile,
-        after,
       })
     case 't3':
       await unlink(recipe.envFile).catch(() => undefined)

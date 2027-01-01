@@ -131,7 +131,10 @@ export async function lockIssueClaim(
 /** Serializes claims on one Issue and on one repository branch, in a fixed order. */
 async function lockClaimKeys(
   tx: Prisma.TransactionClient,
-  request: ClaimRequest
+  request: Pick<
+    ClaimRequest,
+    'tenantId' | 'issueId' | 'repository' | 'branch' | 'scopePaths'
+  >
 ): Promise<void> {
   const keys = [issueClaimKey(request.tenantId, request.issueId)]
   if (request.repository && request.scopePaths?.length)
@@ -188,6 +191,113 @@ async function sameExecutionFamily(
       first.parentExecutionId
     ))
   )
+}
+
+/** Throws SCOPE_CONFLICT when another family holds an overlapping scope. */
+async function refuseScopeConflict(
+  tx: Prisma.TransactionClient,
+  request: {
+    tenantId: string
+    executionId: string
+    parentExecutionId?: string | null
+    repository?: string | null
+    branch?: string | null
+    scopePaths: string[]
+    timestamp: bigint
+  }
+): Promise<void> {
+  const { scopePaths, repository } = request
+  if (!scopePaths.length || !repository || !claimRefusalsEnabled()) return
+  const sameBranch = await tx.issueClaim.findMany({
+    where: {
+      tenantId: request.tenantId,
+      repository,
+      branch: request.branch ?? null,
+      scopePaths: { isEmpty: false },
+      ...liveWhere,
+    },
+    include: holderInclude,
+  })
+  for (const other of sameBranch) {
+    if (!scopesOverlap(scopePaths, other.scopePaths)) continue
+    // A session never conflicts with its own ancestors, descendants or itself.
+    if (
+      await sameExecutionFamily(tx, request.tenantId, other, {
+        executionId: request.executionId,
+        parentExecutionId: request.parentExecutionId,
+      })
+    )
+      continue
+    const holder = describeHolder(other, request.timestamp)
+    throw new ClaimRefusedError('SCOPE_CONFLICT', {
+      param: 'scope',
+      params: { holder: holder.label },
+      details: { holder },
+    })
+  }
+}
+
+/**
+ * Adds where a session works to the claims it holds. A claim made for a launch
+ * on another machine has no repository or branch until the daemon there names
+ * them, so its scope is checked only now. Returns how many claims it placed.
+ */
+export async function locateClaims(
+  tx: Prisma.TransactionClient,
+  request: {
+    tenantId: string
+    executionId: string
+    repository: string
+    branch?: string | null
+    machineId?: string | null
+    timestamp: bigint
+  }
+): Promise<number> {
+  const repository = normalizeRepository(request.repository) || null
+  if (!repository) return 0
+  const branch = request.branch ?? null
+  const claims = await tx.issueClaim.findMany({
+    where: {
+      tenantId: request.tenantId,
+      executionId: request.executionId,
+      releasedAt: null,
+    },
+    select: {
+      id: true,
+      issueId: true,
+      scopePaths: true,
+      parentExecutionId: true,
+    },
+    orderBy: { issueId: 'asc' },
+  })
+  for (const claim of claims) {
+    await lockClaimKeys(tx, {
+      tenantId: request.tenantId,
+      issueId: claim.issueId,
+      repository,
+      branch,
+      scopePaths: claim.scopePaths,
+    })
+    await refuseScopeConflict(tx, {
+      tenantId: request.tenantId,
+      executionId: request.executionId,
+      parentExecutionId: claim.parentExecutionId,
+      repository,
+      branch,
+      scopePaths: claim.scopePaths,
+      timestamp: request.timestamp,
+    })
+    await tx.issueClaim.update({
+      where: { id: claim.id },
+      data: {
+        repository,
+        branch,
+        ...(request.machineId ? { machineId: request.machineId } : {}),
+        updatedAt: request.timestamp,
+      },
+    })
+  }
+  return claims.length
 }
 
 /**
@@ -258,35 +368,7 @@ export async function claimIssue(
     })
   }
 
-  if (scopePaths.length && request.repository && claimRefusalsEnabled()) {
-    const sameBranch = await tx.issueClaim.findMany({
-      where: {
-        tenantId: request.tenantId,
-        repository: request.repository,
-        branch: request.branch ?? null,
-        scopePaths: { isEmpty: false },
-        ...liveWhere,
-      },
-      include: holderInclude,
-    })
-    for (const other of sameBranch) {
-      if (!scopesOverlap(scopePaths, other.scopePaths)) continue
-      // A session never conflicts with its own ancestors, descendants or itself.
-      if (
-        await sameExecutionFamily(tx, request.tenantId, other, {
-          executionId: request.executionId,
-          parentExecutionId: request.parentExecutionId,
-        })
-      )
-        continue
-      const holder = describeHolder(other, request.timestamp)
-      throw new ClaimRefusedError('SCOPE_CONFLICT', {
-        param: 'scope',
-        params: { holder: holder.label },
-        details: { holder },
-      })
-    }
-  }
+  await refuseScopeConflict(tx, { ...request, scopePaths })
 
   // Only the first live claim moves the Issue; joiners leave its status alone.
   const move =

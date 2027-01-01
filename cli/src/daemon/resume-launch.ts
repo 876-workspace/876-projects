@@ -13,6 +13,9 @@ import { workerPromptInput } from '../harnesses/worker-prompt-input.js'
 import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import type { RexClient } from '../runtimes/rex-client.js'
 import type { RexLaunch } from '../runtimes/rex-runner.js'
+import { writeLaunchRecord } from './launch/launch-record.js'
+import { delegationTtlSeconds } from './launch/token.js'
+import { configFolderEnv } from './session-artifacts.js'
 import { buildChildEnv } from './child-env.js'
 import type { DelegationApi } from './delegations.js'
 import { nonInteractiveGitEnv } from './git-env.js'
@@ -67,8 +70,10 @@ async function issueResumeToken(
   api: DelegationApi,
   executionId: string,
   parentExecutionId: string | null | undefined
-): Promise<string> {
+) {
+  const ttlSeconds = delegationTtlSeconds(undefined)
   const result = await api.launch.issueDelegationToken(executionId, {
+    ttlSeconds,
     ...(parentExecutionId ? { createdByExecutionId: parentExecutionId } : {}),
   })
   if (result.error || !result.data)
@@ -77,7 +82,16 @@ async function issueResumeToken(
         ? `delegation token issuance failed: ${result.error}`
         : 'delegation token issuance failed.'
     )
-  return result.data.token
+  return {
+    token: result.data.token,
+    // What the daemon renews once it sees the block.
+    credential: {
+      tokenId: result.data.id,
+      ...(parentExecutionId ? { createdByExecutionId: parentExecutionId } : {}),
+      ttlSeconds,
+      expiresAt: result.data.expiresAt,
+    },
+  }
 }
 
 export async function buildResumeLaunch(input: {
@@ -181,7 +195,11 @@ async function buildLaunch(input: {
     label,
   } = input
   const parentExecutionId = session.parentId ?? undefined
-  const token = await issueResumeToken(api, session.id, parentExecutionId)
+  const { token, credential } = await issueResumeToken(
+    api,
+    session.id,
+    parentExecutionId
+  )
   const injection: Record<string, string> = {
     PROJECTS_EXECUTION_ID: session.id,
     PROJECTS_DELEGATION_TOKEN: token,
@@ -202,6 +220,15 @@ async function buildLaunch(input: {
     codexMcpServerMissing(env)
   )
   const launchHarness = launchHarnessId(harness)
+  await writeLaunchRecord(homeDir, session.id, {
+    cwd,
+    harness: launchHarness ?? harness,
+    accountRef: null,
+    usageAccount: null,
+    nativeRef: null,
+    installEnv: configFolderEnv(env),
+    credential,
+  })
   return {
     executionId: session.id,
     label,

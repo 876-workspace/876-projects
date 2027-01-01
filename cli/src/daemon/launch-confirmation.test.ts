@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { confirmLaunch } from './launch-confirmation.js'
+import type { DelegationApi } from './delegations.js'
+import { confirmLaunch, markLaunchFailed } from './launch-confirmation.js'
 
 function clock() {
   let t = 0
@@ -165,5 +166,31 @@ describe('confirmLaunch', () => {
       await confirmLaunch({ retrieve, timeoutMs: 0, local: true })
     ).toEqual({ status: 'skipped' })
     expect(retrieve).not.toHaveBeenCalled()
+  })
+})
+
+describe('markLaunchFailed', () => {
+  const api = (runtimeUpdate: () => Promise<unknown>) =>
+    ({
+      organizationId: 'org',
+      projects: { delivery: { delegation: { runtimeUpdate } } },
+    }) as unknown as DelegationApi
+
+  // An answer with an error was not read, so the execution stayed open and
+  // nobody heard of it.
+  it('tries again, and says when Projects never stored the end', async () => {
+    const refused = vi.fn(async () => ({ error: { message: 'unavailable' } }))
+    await expect(
+      markLaunchFailed(api(refused), 'agex_a', null, 'no tool', [0, 0])
+    ).resolves.toEqual({ ok: false, error: 'unavailable' })
+    expect(refused).toHaveBeenCalledTimes(3)
+
+    const recovers = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ error: null })
+    await expect(
+      markLaunchFailed(api(recovers), 'agex_a', null, 'no tool', [0, 0])
+    ).resolves.toEqual({ ok: true })
   })
 })

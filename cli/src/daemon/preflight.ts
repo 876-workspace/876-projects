@@ -24,6 +24,8 @@ import { nonInteractiveGitEnv } from './git-env.js'
 import {
   describeInstallCommand,
   packageInstallCommand,
+  installsInOwnGroup,
+  killInstallOnAbort,
   withFolderInstallLock,
   type InstallCommand,
 } from './launch/packages.js'
@@ -2181,13 +2183,32 @@ export async function runWorkspaceInstall(
     lockDir?: string
     /** The launch the install is for, shown as "installing packages". */
     executionId?: string
+    /** Stops the install, and the wait for one, when the launch is canceled. */
+    signal?: AbortSignal
   } = {}
 ): Promise<{ ok: boolean; error?: string }> {
   const chosen = packageInstallCommand(cwd)
   if (!chosen.ok) return { ok: false, error: chosen.error }
-  const run = () => spawnInstall(chosen.command, cwd, options)
+  const { signal } = options
+  const canceled = { ok: false, error: 'the launch was canceled' }
+  const run = async () =>
+    signal?.aborted ? canceled : spawnInstall(chosen.command, cwd, options)
   if (!options.lockDir) return run()
-  return withFolderInstallLock(cwd, options.lockDir, options.executionId, run)
+  const installed = withFolderInstallLock(
+    cwd,
+    options.lockDir,
+    options.executionId,
+    run
+  )
+  if (!signal) return installed
+  // Another launch can hold the folder for minutes; a cancel does not wait.
+  return Promise.race([
+    installed,
+    new Promise<typeof canceled>((resolve) => {
+      if (signal.aborted) resolve(canceled)
+      signal.addEventListener('abort', () => resolve(canceled), { once: true })
+    }),
+  ])
 }
 
 const INSTALL_OUTPUT_LINES = 20
@@ -2195,7 +2216,11 @@ const INSTALL_OUTPUT_LINES = 20
 function spawnInstall(
   command: InstallCommand,
   cwd: string,
-  options: { timeoutMs?: number; spawn?: typeof nodeSpawn }
+  options: {
+    timeoutMs?: number
+    spawn?: typeof nodeSpawn
+    signal?: AbortSignal
+  }
 ): Promise<{ ok: boolean; error?: string }> {
   const timeoutMs = options.timeoutMs ?? 600_000
   const spawnFn = options.spawn ?? nodeSpawn
@@ -2204,10 +2229,12 @@ function spawnInstall(
     let child: ReturnType<typeof nodeSpawn>
     let settled = false
     let output = ''
+    let unlisten = () => {}
     const done = (ok: boolean, error?: string) => {
       if (settled) return
       settled = true
       clearTimeout(timer)
+      unlisten()
       resolve({ ok, ...(error ? { error } : {}) })
     }
     const tail = () =>
@@ -2221,11 +2248,16 @@ function spawnInstall(
     timer.unref?.()
 
     try {
+      const ownGroup = installsInOwnGroup(options.signal)
       child = spawnFn(command.command, command.args, {
         cwd,
         stdio: ['ignore', 'pipe', 'pipe'],
         env: nonInteractiveGitEnv(process.env),
+        ...(ownGroup ? { detached: true } : {}),
       })
+      unlisten = killInstallOnAbort(child, options.signal, ownGroup, () =>
+        done(false, 'the launch was canceled')
+      )
       const keep = (d: unknown) => {
         output = (output + String(d)).slice(-8000)
       }

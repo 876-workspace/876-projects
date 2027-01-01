@@ -137,7 +137,8 @@ import {
   launchSessionId,
   launchTelemetry,
 } from './launch/native-session.js'
-import { issueLaunchToken } from './launch/token.js'
+import { delegationTtlSeconds, issueLaunchToken } from './launch/token.js'
+import { waitForWorkers } from './dependency-wait.js'
 import { delegationReader } from './independent.js'
 import { rightsLine } from './launch-confirmation.js'
 import {
@@ -1428,21 +1429,7 @@ export async function startDelegation(
     const client = new RexClient()
     let started: Awaited<ReturnType<typeof startRexRecipe>>
     try {
-      // The Rex forwarder may already have closed a finished dependency block.
-      const pending: string[] = []
-      const blocks = after.length ? await client.list() : []
-      for (const dependency of after) {
-        const block = blocks.find((item) => item.label === dependency)
-        if (block) {
-          pending.push(block.block_id)
-          continue
-        }
-        const result = await projects.delivery.executions.retrieve(
-          organizationId,
-          dependency
-        )
-        if (!result.data?.finishedAt) pending.push(dependency)
-      }
+      await waitForWorkers({ api, after })
       const memoryMaxMb =
         options.workerMemoryMaxMb ??
         (await machineConfig(options.homeDir)).workerMemoryMaxMb
@@ -1464,7 +1451,6 @@ export async function startDelegation(
             cwd,
             command: worker,
             env: childEnv.env,
-            after: pending,
             homeDir: options.homeDir,
           },
           client
@@ -1478,7 +1464,6 @@ export async function startDelegation(
           cwd,
           command: worker,
           env: childEnv.env,
-          after: pending,
         })
       }
     } catch (error) {
@@ -1520,8 +1505,18 @@ export async function startDelegation(
             after,
             join: snapshot?.join === true,
             model: boundModel,
+            credential: {
+              tokenId: token.id,
+              ...(execution.parentExecutionId
+                ? { createdByExecutionId: execution.parentExecutionId }
+                : {}),
+              ttlSeconds: delegationTtlSeconds(maxRuntimeMs),
+              expiresAt: Number(token.expiresAt),
+            },
           }
         )
+        // The forwarder renews from here on, also after a daemon restart.
+        await stopRefresh()
         const observerId = tapRegistration?.getObserverId()
         if (observerId) activeEntry.observerId = observerId
         activeEntry.metadataRecorded = true

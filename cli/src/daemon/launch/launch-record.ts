@@ -6,10 +6,26 @@ import { z } from 'zod'
 import { sweepEnvFiles } from '../../runtimes/env-files.js'
 
 /**
+ * The delegation token of a worker, without its value: the daemon renews it in
+ * place with its own credential, so the worker reads nothing new.
+ */
+export const workerCredentialSchema = z.object({
+  tokenId: z.string(),
+  /** Absent for an independent launch, whose token no session created. */
+  createdByExecutionId: z.string().optional(),
+  ttlSeconds: z.number().int().positive(),
+  /** Unix seconds; the daemon moves it forward with each renewal. */
+  expiresAt: z.number(),
+})
+
+export type WorkerCredential = z.infer<typeof workerCredentialSchema>
+
+/**
  * What a launch recipe knows about its worker and the Rex block does not show.
  * The process that builds the recipe leaves it here, and the daemon that picks
- * up the block reads it, so that the worker's usage can be found and its
- * telemetry credential revoked. It holds no secret.
+ * up the block reads it, so that the worker's usage can be found, its access
+ * renewed, its longest runtime enforced and its telemetry credential revoked.
+ * It holds no secret.
  */
 const launchRecordSchema = z.object({
   cwd: z.string(),
@@ -20,6 +36,9 @@ const launchRecordSchema = z.object({
   /** The worker's tool folders, never its credentials. */
   installEnv: z.record(z.string(), z.string()),
   telemetryCredentialId: z.string().optional(),
+  credential: workerCredentialSchema.optional(),
+  /** When the longest runtime ends, in milliseconds; absent for no limit. */
+  deadlineAt: z.number().optional(),
 })
 
 export type LaunchRecord = z.infer<typeof launchRecordSchema>
