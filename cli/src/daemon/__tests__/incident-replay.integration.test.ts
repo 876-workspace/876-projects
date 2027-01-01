@@ -323,6 +323,9 @@ describe('incident replay', () => {
         organizationId: 'org_test',
         projects: {
           delivery: {
+            runs: {
+              retrieve: async () => ok({ projectId: 'prj_test' }),
+            },
             executions: {
               policyEligibility: async (
                 _o: string,

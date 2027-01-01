@@ -108,6 +108,9 @@ function fakeDelegationApi(executions: Record<string, unknown>[]) {
     organizationId: 'org_test',
     projects: {
       delivery: {
+        runs: {
+          retrieve: async () => ok({ projectId: 'prj_test' }),
+        },
         executions: {
           retrieve: async (_o: string, id: string) =>
             store.has(id)
