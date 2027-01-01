@@ -430,7 +430,7 @@ Do not hand-write what a parser can extract. Endpoint pages come from OpenAPI, d
     name: 'Planning folder',
     summary:
       'What to write in plans/<slug>/, when each file is needed, and when to upload it to 876.',
-    changeSummary: 'Add the planning folder standard',
+    changeSummary: 'Explain the phases and status words of a Decision file',
     body: `# Planning folder
 
 This layout is the plan convention in every repository, unless the user says otherwise. Each run writes a new folder on its feature branch and uploads it to 876 as it goes. The folder is where you work; 876 is where the records live afterwards. Never extend an earlier run's plan: write a new one and link the earlier Plan. Repository docs/ folders and old plan folders are not a convention to copy.
@@ -468,6 +468,33 @@ Add another folder only when its condition is true:
 | tools/ | you need a script to run the delivery | scripts only |
 
 Do not create an empty folder. Do not put the same content in two files.
+
+## Decision files
+
+A Decision file can name the phases it applies to, and states its status. For example, \`decisions/D02-upload-limit.md\`:
+
+    ---
+    phases: [2, 5]
+    ---
+    # Upload limit
+
+    Status: agreed
+
+    ## Decision
+
+    An upload is at most 25 MB.
+
+\`phases\` takes one phase number, a list, or \`all\`. Without it, the Decision belongs to each phase whose Brief names it by its file or its number (\`D02\`), and to the whole plan when no Brief does. A list in the file is the only list that counts.
+
+The first word of the status decides:
+
+| Word | Meaning |
+|---|---|
+| proposed, agreed | agreed, and waiting for approval |
+| open | an open question; only its phases wait |
+| accepted, rejected, superseded | as written; an import cannot accept or reject for an agent |
+
+Text after the word that contains \`open\`, such as \`accepted as the default, open to the owner\`, also makes it an open question. Any other word is reported, and the Decision is imported as proposed.
 
 ## What workers read
 
@@ -1093,8 +1120,7 @@ Use the left-hand heading. Replace the synonyms on the right.
     enforcement: 'optional',
     scopeType: 'organization',
     workIntents: [],
-    changeSummary:
-      'Require an Issue summary, and a Goal for a long description',
+    changeSummary: 'Name the status and phases of a Decision file',
     body: `# Templates for 876 Projects records
 
 **Read when:** creating a record, planning-folder file or pull request description: Issue, Goal, milestone, Plan, phase, Brief, Report, Run, Decision, Behaviour change, handoff, update, research item, audit or UI specification.
@@ -1193,6 +1219,8 @@ Title names the deliverable (never "Plan..." or "Orchestrate..."). On completion
 ## Decision
 
 Title and one short paragraph of one to three sentences (context, choice, why). Add Considered options or Consequences only when a close option or concrete cost would not be obvious.
+
+A Decision file in a planning folder also states its status, and its phases when not every Brief that needs it names it. The planning folder standard has the words and an example.
 
 ## Behaviour change
 

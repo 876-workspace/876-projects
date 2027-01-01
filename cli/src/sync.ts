@@ -1,5 +1,4 @@
-import { copyFile, mkdir, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { Document, parseDocument } from 'yaml'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
@@ -7,6 +6,7 @@ import {
   CANONICAL_PROJECTS_MCP,
   PROJECTS_MCP_SERVER_NAME,
 } from './canonical.js'
+import { replaceConfigFile } from './config-file.js'
 import type { HostEnvironment } from './env.js'
 import type { HarnessId } from './harness.js'
 import { HARNESS_ADAPTERS } from './harnesses/adapters.js'
@@ -52,10 +52,6 @@ function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
-}
-
-async function backupFile(path: string): Promise<void> {
-  await copyFile(path, `${path}.876-backup`)
 }
 
 async function writeJsonConfig(
@@ -127,9 +123,7 @@ async function writeJsonConfig(
   } else parsed[keyPath[0]!] = servers
   for (const [key, value] of Object.entries(profile.rootDefaults ?? {}))
     if (!(key in parsed)) parsed[key] = value
-  await mkdir(dirname(path), { recursive: true })
-  if (exists) await backupFile(path)
-  await writeFile(path, `${JSON.stringify(parsed, null, 2)}\n`, 'utf8')
+  await replaceConfigFile(path, `${JSON.stringify(parsed, null, 2)}\n`)
   return repaired
     ? { action: 'configured', detail: `repaired: ${repaired}` }
     : { action: 'configured' }
@@ -210,9 +204,7 @@ async function writeTomlConfig(
     const { start, end } = tomlSection(text, id)!
     next = `${text.slice(0, start)}${tomlDesiredSection(id)}${text.slice(end)}`
   }
-  await mkdir(dirname(path), { recursive: true })
-  if (exists) await backupFile(path)
-  await writeFile(path, next, 'utf8')
+  await replaceConfigFile(path, next)
   return status === 'broken'
     ? { action: 'configured', detail: 'repaired: launch did not work' }
     : { action: 'configured' }
@@ -257,9 +249,7 @@ async function writeYamlConfig(
   const repaired =
     state === 'broken' ? entryLaunchProblem(current, false) : null
   doc.setIn(entryPath, canonicalEntry(false))
-  await mkdir(dirname(path), { recursive: true })
-  if (exists) await backupFile(path)
-  await writeFile(path, String(doc), 'utf8')
+  await replaceConfigFile(path, String(doc))
   return repaired
     ? { action: 'configured', detail: `repaired: ${repaired}` }
     : { action: 'configured' }
@@ -416,9 +406,7 @@ async function syncRegistry(
     }
   }
   if (options.dryRun) return { action: 'dry-run', detail: path }
-  await mkdir(dirname(path), { recursive: true })
-  if (exists) await backupFile(path)
-  await writeFile(path, `${JSON.stringify(desired, null, 2)}\n`, 'utf8')
+  await replaceConfigFile(path, `${JSON.stringify(desired, null, 2)}\n`)
   return { action: 'configured' }
 }
 

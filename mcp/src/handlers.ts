@@ -3774,7 +3774,9 @@ export async function handleBriefContext(
       setCurrentSession(id)
       registerSessionBrief(config.organizationId, id, briefRefs)
       if (entry && !entry.executionId)
-        await updatePidEntry(pidHome, entry.pid, { executionId: id })
+        await updatePidEntry(pidHome, entry.pid, entry.nativeSessionId, {
+          executionId: id,
+        })
     } else if (existingSession === id) {
       registerSessionBrief(config.organizationId, id, briefRefs)
     } else if (

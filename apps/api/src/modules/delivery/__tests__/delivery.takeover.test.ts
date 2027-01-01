@@ -61,6 +61,10 @@ vi.mock('../delivery.takeover-repository.js', () => ({
           d.phaseId === scope.phaseId ||
           (d.planId === scope.planId && !d.phaseId && !d.runId))
     ),
+  listPhaseDecisions: async () =>
+    store.decisions
+      .filter((d) => d.status !== 'superseded' && d.phaseId === phase.id)
+      .map((d) => ({ ...d, number: null, references: [] })),
   listPlanDecisions: async (_t: string, scope: { planId: string }) =>
     store.decisions.filter(
       (d) =>
@@ -284,6 +288,33 @@ beforeEach(() => {
 })
 
 describe('takeover after a usage limit', () => {
+  it('says which Decisions of a phase are open questions', async () => {
+    store.decisions = [
+      decision('dec_question', 'proposed', {
+        id: 'dec_question',
+        kind: 'open-question',
+      }),
+      decision('dec_prefixed', 'proposed', {
+        id: 'dec_prefixed',
+        title: 'OPEN: which store',
+      }),
+      decision('dec_proposed', 'proposed', { id: 'dec_proposed' }),
+      decision('dec_answered', 'accepted', {
+        id: 'dec_answered',
+        kind: 'open-question',
+      }),
+    ]
+    const result = await getWorkContext('org', { planId: 'plan_1' })
+    expect(
+      result.data!.phases[0]!.decisions.map((d) => [d.id, d.open])
+    ).toEqual([
+      ['dec_question', true],
+      ['dec_prefixed', true],
+      ['dec_proposed', false],
+      ['dec_answered', false],
+    ])
+  })
+
   it('gives the successor Brief the decision, checkpoint and earlier attempt', async () => {
     const result = await getBriefContext('org', 'brief_b')
     expect(result.error).toBeNull()

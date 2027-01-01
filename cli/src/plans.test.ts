@@ -7,6 +7,7 @@ import { parsePlanningFolder } from '@876/projects/planning-folder'
 import {
   formatBriefFile,
   formatBriefNotesFile,
+  formatDecisionFile,
   plansCollectionCommand,
   plansExportCommand,
   plansImportCommand,
@@ -2318,5 +2319,32 @@ describe('Planning folder CLI (eight76 plans)', () => {
       expect(byKey.get('04-mismatched')?.body).toBe(mismatchedHeading.bodyMarkdown)
       expect(byKey.get('04-mismatched')?.title).toBe(mismatchedHeading.title)
     })
+  })
+})
+
+describe('an exported Decision file', () => {
+  const exported = (phases: { number: number }[], kind = 'decision') =>
+    parsePlanningFolder([
+      {
+        path: 'decisions/D01-quota.md',
+        content: formatDecisionFile({
+          number: 1,
+          title: 'Quota',
+          status: 'proposed',
+          kind,
+          phases,
+          bodyMarkdown: 'A workspace has a quota.',
+        }),
+      },
+    ]).decisions[0]!
+
+  it('imports again with the same phases', () => {
+    expect(exported([{ number: 2 }, { number: 5 }]).phases).toEqual([2, 5])
+    // `all`, not a missing key, or a Brief that names it would add a phase.
+    expect(exported([]).phases).toEqual([])
+  })
+
+  it('imports an open question as an open question', () => {
+    expect(exported([], 'open-question').kind).toBe('open-question')
   })
 })

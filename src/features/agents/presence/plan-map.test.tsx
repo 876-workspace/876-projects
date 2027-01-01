@@ -297,4 +297,52 @@ describe('PlanMap', () => {
     fireEvent.click(screen.getByRole('button', { name: '1 finished' }))
     expect(screen.getByText('Ended one')).toBeInTheDocument()
   })
+
+  it('keeps a completed step with a crashed agent out of the fold', () => {
+    const ended = {
+      state: 'ended' as const,
+      live: false,
+      finishedAt: 50,
+      taskCounts: { total: 1, completed: 1, inProgress: 0 },
+    }
+    render(
+      <PlanMap
+        now={100}
+        todos={[
+          {
+            id: 'clean',
+            title: 'Write the schema',
+            status: 'completed',
+            workerIds: ['fine'],
+          },
+          {
+            id: 'broken',
+            title: 'Build the API',
+            status: 'completed',
+            workerIds: ['broke'],
+          },
+          { id: 'next', title: 'Add the screen', status: 'in-progress' },
+        ]}
+        attempts={[]}
+        workers={[
+          worker('fine', {
+            ...ended,
+            outcome: 'completed',
+            report: { title: 'Final Report', status: 'final' },
+          }),
+          worker('broke', {
+            ...ended,
+            outcome: 'failed',
+            endReason: { reason: 'crashed', detail: null },
+          }),
+        ]}
+      />
+    )
+    expect(screen.queryByText('Write the schema')).toBeNull()
+    expect(
+      within(screen.getByText('Build the API').closest('li')!).getByText('broke')
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '1 earlier step' }))
+    expect(screen.getByText('Write the schema')).toBeInTheDocument()
+  })
 })

@@ -47,7 +47,7 @@ describe('catalog harness detection and setup', () => {
         evidence: [binary],
         projectsMcp: 'missing',
       })
-      const targets = await detectTargets(env)
+      const targets = await detectTargets(env, {})
       expect(targets.map(({ target }) => target.id)).toEqual([
         profile.hooks?.adapter ?? adapter.id,
       ])

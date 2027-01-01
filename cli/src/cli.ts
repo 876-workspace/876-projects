@@ -99,8 +99,6 @@ import { describeApiError } from './api-error.js'
 import { claimContext } from './claim-context.js'
 import { commandClaim, commandWaitIssue } from './claim-command.js'
 import { commandWaitFleet } from './fleet-wait.js'
-import { readHookStdin } from './hook-stdin.js'
-import { runPathCheckHook } from './path-check-hook.js'
 import { daemonHeadroom, formatHeadroomLine } from './integration/headroom.js'
 import { commandRunFinalize } from './run-finalize.js'
 import { readSessionState } from './session-state.js'
@@ -2294,12 +2292,6 @@ export async function runCli(
     return (await sync(id && parent ? { id, executionId: parent } : undefined))
       ? 0
       : 1
-  }
-  if (group === 'hook' && command === 'path-check') {
-    // The PreToolUse edit check: a local socket call that fails open.
-    const result = await runPathCheckHook(env, await readHookStdin())
-    if (result.stderr) out.error?.(result.stderr)
-    return result.code
   }
   if (group === 'claim')
     return commandClaim(

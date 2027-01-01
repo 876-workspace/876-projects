@@ -256,6 +256,7 @@ export type DecisionRow = {
   currentRevision?: number
   createdAt: DbTime
   updatedAt: DbTime
+  phases?: { id: string; number: number; title: string }[]
   plan?: { key: string } | null
 }
 
@@ -541,6 +542,7 @@ export type SerializedDecision = {
   runId: string | null
   planId: string | null
   phaseId: string | null
+  phases?: { id: string; number: number; title: string }[]
   stepId: string | null
   title: string
   kind: string
@@ -803,6 +805,7 @@ export function serializeDecision(row: DecisionRow): SerializedDecision {
     runId: row.runId,
     planId: row.planId ?? null,
     phaseId: row.phaseId ?? null,
+    ...(row.phases ? { phases: row.phases } : {}),
     stepId: row.stepId,
     title: row.title,
     kind: row.kind ?? 'decision',

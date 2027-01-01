@@ -71,6 +71,24 @@ describe('planImportBatches', () => {
     )
   })
 
+  it('keeps two Decision files with one number in the same request', () => {
+    const decisions = ['01', '02', '03', '04', '05'].map((n) =>
+      file(`decisions/D${n}-choice.md`)
+    )
+    const { batches } = planImportBatches([
+      ...folder(12, 30),
+      ...decisions,
+      file('decisions/D01-second.md'),
+    ])
+    const holding = batches.filter((batch) =>
+      batch.some((f) => f.path.startsWith('decisions/D01-'))
+    )
+    expect(holding).toHaveLength(1)
+    expect(
+      holding[0]!.filter((f) => f.path.startsWith('decisions/D01-'))
+    ).toHaveLength(2)
+  })
+
   it('keeps a phase brief, its children, and companion notes in the same request', () => {
     const files = [
       ...folder(12, 30),

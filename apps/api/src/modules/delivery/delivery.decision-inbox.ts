@@ -6,6 +6,7 @@ import type { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import type { ServiceResult } from '../../http/result.js'
 import * as projects from '../projects/index.js'
+import { withDecisionPhases } from './delivery.decision-references.js'
 import { resolveEnabledTenant } from './delivery.service.js'
 import { serializeDecision, type DecisionRow } from './delivery.serializers.js'
 
@@ -30,6 +31,8 @@ type ScopeRows = {
   run: { number: number; title: string; issue: { identifier: string } } | null
   plan: { title: string } | null
   phase: { number: number; title: string } | null
+  /** Every phase it applies to; `phase` alone where they were not looked up. */
+  phases?: readonly { number: number; title: string }[]
 }
 
 export function describeDecisionScope(
@@ -47,11 +50,19 @@ export function describeDecisionScope(
     planId: row.planId ?? null,
     phaseId: row.phaseId ?? null,
   }
-  if (row.phaseId && rows.phase)
+  const phases = rows.phases?.length
+    ? rows.phases
+    : row.phaseId && rows.phase
+      ? [rows.phase]
+      : []
+  if (phases.length)
     return {
       ...base,
       kind: 'phase',
-      label: `Phase ${rows.phase.number} · ${rows.phase.title}`,
+      label:
+        phases.length > 1
+          ? `Phases ${phases.map((phase) => phase.number).join(', ')}`
+          : `Phase ${phases[0]!.number} · ${phases[0]!.title}`,
     }
   if (row.planId && rows.plan)
     return { ...base, kind: 'plan', label: rows.plan.title }
@@ -173,7 +184,8 @@ export async function decisionRows(
     ...new Set(rows.flatMap((row) => row.createdByExecutionId ?? [])),
   ]
   const decisionIds = rows.map((row) => row.id)
-  const [executions, sources] = await Promise.all([
+  const [phased, executions, sources] = await Promise.all([
+    withDecisionPhases(tenantId, rows),
     executionIds.length
       ? prisma.execution.findMany({
           where: { tenantId: tenantId, id: { in: executionIds } },
@@ -204,16 +216,17 @@ export async function decisionRows(
       .filter((src): src is typeof src & { recordId: string } => src.recordId !== null)
       .map((src) => [src.recordId, src])
   )
-  const data = rows.map((row) => {
-    const { run, plan, phase, ...decision } = row
+  const data = phased.map((row) => {
+    const { run, plan, phase, phases, ...decision } = row
     const knowledgeSource = sourceByDecisionId.get(row.id)
     return {
       ...serializeDecision({
         ...decision,
         plan,
+        phases,
         ...(knowledgeSource ? { knowledgeSource } : {}),
       } as unknown as DecisionRow),
-      scope: describeDecisionScope(row, { run, plan, phase }),
+      scope: describeDecisionScope(row, { run, plan, phase, phases }),
       author: describeDecisionAuthor(
         row,
         row.createdByExecutionId

@@ -5,10 +5,12 @@ import {
 import {
   DELEGATION_RULE_KEYS,
   delegationRulesFromPreferences,
+  modelNameWithoutEffort,
   type DelegationRules,
 } from '@876/projects/delegation-policy'
 import { getError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
+import { resolveCatalogModel } from '../ai-catalog/index.js'
 import { resolveForProject } from '../preferences/index.js'
 import type { ServiceResult } from './delivery.service.js'
 
@@ -45,6 +47,25 @@ export async function readLaunchSettings(
   }
 
   return { data: { rules, agentTypes: agentTypes.data }, error: null }
+}
+
+/**
+ * The catalog entries for a launch's model, for the check of the rules. `given`
+ * is the entry of the name as it is, and `family` the one that names the family:
+ * for a name the catalog does not know with an effort suffix, that of the name
+ * without it. The model key stays the given one, so no allow rule gets wider.
+ */
+export async function resolveRuleModel(
+  input: Parameters<typeof resolveCatalogModel>[0]
+) {
+  const given = await resolveCatalogModel(input)
+  const raw = input.rawModelIdentifier
+  const bare = raw && modelNameWithoutEffort(raw)
+  const family =
+    given.canonicalModelKey || given.modelFamily || !bare || bare === raw
+      ? given
+      : await resolveCatalogModel({ ...input, rawModelIdentifier: bare })
+  return { given, family }
 }
 
 function unavailable() {

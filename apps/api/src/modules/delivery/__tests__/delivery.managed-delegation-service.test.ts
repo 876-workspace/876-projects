@@ -113,22 +113,48 @@ const { getError } = await import('../../../http/errors.js')
 describe('delivery.managed-delegation-service', () => {
   it('assembles a pending recipe with the canonical Execution label and dependencies', async () => {
     repository.retrieveDelegationSnapshot.mockResolvedValueOnce({
-      id: 'exec_recipe', parentExecutionId: 'exec_parent',
-      runId: 'run_parent', briefId: 'brief_recipe', status: 'queued',
-      runtimeBinding: { runtimeStatus: 'pending', metadata: { after: ['exec_dependency'] } },
-      reports: [], pendingAccessRequests: [],
+      id: 'exec_recipe',
+      parentExecutionId: 'exec_parent',
+      runId: 'run_parent',
+      briefId: 'brief_recipe',
+      status: 'queued',
+      runtimeBinding: {
+        runtimeStatus: 'pending',
+        metadata: { after: ['exec_dependency'] },
+      },
+      reports: [],
+      pendingAccessRequests: [],
     })
     const result = await buildLaunchRecipe('org_1', 'exec_parent', {
-      executionId: 'exec_recipe', machine: 'fixture', runtime: 'rex', cwd: '/checkout',
-      command: ['codex', 'exec'], envFile: '/private/env.json',
-      route: { harness: 'codex', model: 'gpt-6.2-sol', effort: null, account: 'codex' },
+      executionId: 'exec_recipe',
+      machine: 'fixture',
+      runtime: 'rex',
+      cwd: '/checkout',
+      command: ['codex', 'exec'],
+      envFile: '/private/env.json',
+      route: {
+        harness: 'codex',
+        model: 'gpt-6.2-sol',
+        effort: null,
+        account: 'codex',
+      },
       checks: [{ name: 'quota', ok: false, message: 'Exhausted' }],
       warnings: [],
-      advice: { usage: [], machine: { availableMemoryMb: 4000, readAt: '2026-12-19T00:00:00Z', runningWorkers: 0 }, suggestion: null },
+      advice: {
+        usage: [],
+        machine: {
+          availableMemoryMb: 4000,
+          readAt: '2026-12-19T00:00:00Z',
+          runningWorkers: 0,
+        },
+        suggestion: null,
+      },
     })
     expect(result.error).toBeNull()
     expect(result.data).toMatchObject({
-      label: 'exec_recipe', after: ['exec_dependency'], checks: [{ name: 'quota', ok: false }],
+      label: 'exec_recipe',
+      after: ['exec_dependency'],
+      checks: [{ name: 'quota', ok: false }],
     })
     expect(repository.createManagedDelegation).not.toHaveBeenCalled()
   })
@@ -239,39 +265,52 @@ describe('delivery.managed-delegation-service', () => {
         scopePaths: [],
       })
       repository.listBriefExecutions.mockResolvedValueOnce([])
-      repository.createManagedDelegation.mockImplementationOnce(async (params) => ({
-        id: params.execution.id,
-        runId: params.runId,
-        parentExecutionId: params.execution.parentExecutionId,
-        briefId: params.execution.briefId,
-        status: 'queued',
-        runtimeBinding: null,
-        reports: [],
-        pendingAccessRequests: [],
-      }))
+      repository.createManagedDelegation.mockImplementationOnce(
+        async (params) => ({
+          id: params.execution.id,
+          runId: params.runId,
+          parentExecutionId: params.execution.parentExecutionId,
+          briefId: params.execution.briefId,
+          status: 'queued',
+          runtimeBinding: null,
+          reports: [],
+          pendingAccessRequests: [],
+        })
+      )
       const result = await createDelegation('org_1', {
         parentExecutionId: 'exec_parent',
         briefId: '/repo/plans/frontend/briefs/02g-list-search-width.md',
       })
       expect(result.error).toBeNull()
       expect(repository.findImportedBriefByPath).toHaveBeenCalledWith(
-        'tnt_1', 'prj_1', '02g-list-search-width',
+        'tnt_1',
+        'prj_1',
+        '02g-list-search-width',
         ['plan:repo/plans/frontend', 'plan:plans/frontend', 'plan:frontend']
       )
-      expect(repository.createManagedDelegation).toHaveBeenCalledWith(expect.objectContaining({
-        execution: expect.objectContaining({ briefId: 'brief_child', sessionTitle: 'Align list search width' }),
-      }))
-      expect(repository.createManagedDelegation.mock.calls[0]?.[0]).not.toHaveProperty('newBrief')
+      expect(repository.createManagedDelegation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          execution: expect.objectContaining({
+            briefId: 'brief_child',
+            sessionTitle: 'Align list search width',
+          }),
+        })
+      )
+      expect(
+        repository.createManagedDelegation.mock.calls[0]?.[0]
+      ).not.toHaveProperty('newBrief')
     })
 
     it('does not guess a phase Brief from a malformed or unresolved child file reference', async () => {
       repository.retrieveBrief.mockResolvedValue(null)
       repository.findImportedBriefByPath.mockResolvedValue(null)
       const unresolved = await createDelegation('org_1', {
-        parentExecutionId: 'exec_parent', briefId: '/repo/plans/frontend/briefs/absent.md',
+        parentExecutionId: 'exec_parent',
+        briefId: '/repo/plans/frontend/briefs/absent.md',
       })
       const malformed = await createDelegation('org_1', {
-        parentExecutionId: 'exec_parent', briefId: '/repo/plans/../briefs/absent.md',
+        parentExecutionId: 'exec_parent',
+        briefId: '/repo/plans/../briefs/absent.md',
       })
       expect(unresolved.error?.code).toBe('projects/brief-not-found')
       expect(malformed.error?.code).toBe('projects/brief-not-found')
@@ -728,6 +767,80 @@ describe('delivery.managed-delegation-service', () => {
         error: null,
       })
 
+    it('refuses a denied family when the catalog knows the model has none', async () => {
+      withPrefs(pref('delegation.models.denied', [{ family: 'gemini-*' }]))
+      aiCatalog.resolveCatalogModel.mockResolvedValue({
+        canonicalModelKey: 'gemini-3.8-flash-high',
+        modelFamily: null,
+      })
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Do something',
+        target: { model: 'gemini-3.8-flash-high' },
+      })
+      expect(result.error?.code).toBe('projects/model-not-allowed')
+      expect(result.error?.httpStatus).toBe(403)
+      expect(result.error?.message).toContain('no family')
+      expect(result.error?.message).toContain('gemini-*')
+      expect(repository.createManagedDelegation).not.toHaveBeenCalled()
+    })
+
+    it('refuses a denied family as temporary when the catalog does not answer', async () => {
+      withPrefs(pref('delegation.models.denied', [{ family: 'gemini-*' }]))
+      aiCatalog.resolveCatalogModel.mockResolvedValue({
+        canonicalModelKey: null,
+        modelFamily: null,
+      })
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Do something',
+        target: { model: 'gemini-3.8-flash-high' },
+      })
+      expect(result.error).toMatchObject({
+        code: 'projects/launch-rules-unavailable',
+        httpStatus: 503,
+      })
+      expect(result.error?.message).toContain('could not be read')
+      expect(result.error?.message).toContain('gemini-*')
+      expect(repository.createManagedDelegation).not.toHaveBeenCalled()
+    })
+
+    it('takes the family of an unknown suffixed name from the name without it', async () => {
+      withPrefs(pref('delegation.models.denied', [{ family: 'claude' }]))
+      aiCatalog.resolveCatalogModel.mockImplementation(async (input) =>
+        input.rawModelIdentifier === 'claude-opus'
+          ? { canonicalModelKey: 'claude-opus', modelFamily: 'claude' }
+          : { canonicalModelKey: null, modelFamily: null }
+      )
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Do something',
+        target: { model: 'claude-opus-high' },
+      })
+      expect(result.error?.code).toBe('projects/model-not-allowed')
+      expect(repository.createManagedDelegation).not.toHaveBeenCalled()
+    })
+
+    it('starts when the model itself is allowed and its family is unknown', async () => {
+      withPrefs(
+        pref('delegation.models.allowed', [{ model: 'gemini-3.8-flash-high' }]),
+        pref('delegation.models.denied', [{ family: 'gemini-*' }])
+      )
+      aiCatalog.resolveCatalogModel.mockResolvedValue({
+        canonicalModelKey: 'gemini-3.8-flash-high',
+        modelFamily: null,
+      })
+      repository.createManagedDelegation.mockResolvedValueOnce(null)
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Do something',
+        target: { model: 'gemini-3.8-flash-high' },
+      })
+      expect(result.error?.code).not.toBe('projects/model-not-allowed')
+      expect(result.error?.code).not.toBe('projects/launch-rules-unavailable')
+      expect(repository.createManagedDelegation).toHaveBeenCalled()
+    })
+
     it('refuses an explicit denied model with the exact message', async () => {
       withPrefs(pref('delegation.models.denied', [{ family: 'gemini-*' }]))
       const result = await createDelegation('org_1', {
@@ -1157,68 +1270,75 @@ describe('delivery.managed-delegation-service', () => {
         'Do the Brief at "/workspace/worker briefs/child-check.md".',
         'Brief: Child check',
       ],
-    ])('opens a Run on an explicit --issue when that Issue has no open Run instead of falling back to parent.runId (PROJ-246)', async (task, title) => {
-      issues.resolveIssue.mockResolvedValueOnce({
-        id: 'iss_proj246',
-        projectId: 'prj_proj',
-        identifier: 'PROJ-246',
-        title: 'Fleet board attribution',
-        creatorActorId: 'usr_owner',
-      })
-      repository.listRunsByIssue.mockResolvedValueOnce([
-        {
-          id: 'run_old',
-          status: 'completed',
-          issueId: 'iss_proj246',
+    ])(
+      'opens a Run on an explicit --issue when that Issue has no open Run instead of falling back to parent.runId (PROJ-246)',
+      async (task, title) => {
+        issues.resolveIssue.mockResolvedValueOnce({
+          id: 'iss_proj246',
           projectId: 'prj_proj',
-        },
-      ])
-      repository.findOrCreateOpenRunForIssue.mockResolvedValueOnce({
-        id: 'run_proj246_2',
-        tenantId: 'tnt_1',
-        status: 'implementing',
-        issueId: 'iss_proj246',
-        delegationMaxDepth: 3,
-        projectId: 'prj_proj',
-      })
-      repository.createManagedDelegation.mockImplementationOnce(
-        async (params) => ({
-          id: params.execution.id,
-          runId: params.runId,
-          parentExecutionId: params.execution.parentExecutionId,
-          briefId: params.execution.briefId,
-          status: 'queued',
-          runtimeBinding: {
-            authority: params.runtimeBinding.authority,
-            provider: params.runtimeBinding.provider,
-            runtimeStatus: params.runtimeBinding.runtimeStatus,
+          identifier: 'PROJ-246',
+          title: 'Fleet board attribution',
+          creatorActorId: 'usr_owner',
+        })
+        repository.listRunsByIssue.mockResolvedValueOnce([
+          {
+            id: 'run_old',
+            status: 'completed',
+            issueId: 'iss_proj246',
+            projectId: 'prj_proj',
           },
-          reports: [],
-          pendingAccessRequests: [],
+        ])
+        repository.findOrCreateOpenRunForIssue.mockResolvedValueOnce({
+          id: 'run_proj246_2',
+          tenantId: 'tnt_1',
+          status: 'implementing',
+          issueId: 'iss_proj246',
+          delegationMaxDepth: 3,
+          projectId: 'prj_proj',
         })
-      )
+        repository.createManagedDelegation.mockImplementationOnce(
+          async (params) => ({
+            id: params.execution.id,
+            runId: params.runId,
+            parentExecutionId: params.execution.parentExecutionId,
+            briefId: params.execution.briefId,
+            status: 'queued',
+            runtimeBinding: {
+              authority: params.runtimeBinding.authority,
+              provider: params.runtimeBinding.provider,
+              runtimeStatus: params.runtimeBinding.runtimeStatus,
+            },
+            reports: [],
+            pendingAccessRequests: [],
+          })
+        )
 
-      const result = await createDelegation('org_1', {
-        parentExecutionId: 'exec_parent',
-        issue: 'PROJ-246',
-        task,
-      })
-
-      expect(result.error).toBeNull()
-      expect(shared.resolveRun).not.toHaveBeenCalled()
-      expect(repository.findOrCreateOpenRunForIssue).toHaveBeenCalledTimes(1)
-      expect(repository.createManagedDelegation).toHaveBeenCalledWith(
-        expect.objectContaining({
-          runId: 'run_proj246_2',
-          newBrief: expect.objectContaining({ id: result.data?.briefId, title, bodyMarkdown: task }),
-          execution: expect.objectContaining({
-            assignedIssueId: 'iss_proj246',
-            briefId: result.data?.briefId,
-            sessionTitle: title,
-          }),
+        const result = await createDelegation('org_1', {
+          parentExecutionId: 'exec_parent',
+          issue: 'PROJ-246',
+          task,
         })
-      )
-    })
+
+        expect(result.error).toBeNull()
+        expect(shared.resolveRun).not.toHaveBeenCalled()
+        expect(repository.findOrCreateOpenRunForIssue).toHaveBeenCalledTimes(1)
+        expect(repository.createManagedDelegation).toHaveBeenCalledWith(
+          expect.objectContaining({
+            runId: 'run_proj246_2',
+            newBrief: expect.objectContaining({
+              id: result.data?.briefId,
+              title,
+              bodyMarkdown: task,
+            }),
+            execution: expect.objectContaining({
+              assignedIssueId: 'iss_proj246',
+              briefId: result.data?.briefId,
+              sessionTitle: title,
+            }),
+          })
+        )
+      }
+    )
 
     it('does not hijack a real Issue Run when task text merely mentions another Issue without --issue', async () => {
       issues.resolveIssue.mockImplementation(
