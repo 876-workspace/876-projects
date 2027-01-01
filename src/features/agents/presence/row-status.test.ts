@@ -392,6 +392,7 @@ describe('face reasons (PROJ-214)', () => {
     for (const patch of [
       { outcome: 'failed', supersededBy: 'e2' },
       { outcome: 'handed_off' },
+      { endReason: { reason: 'taken-over', detail: null } },
     ])
       expect(
         rowStatus(exec(patch as Partial<PresenceExecution>), NOW)

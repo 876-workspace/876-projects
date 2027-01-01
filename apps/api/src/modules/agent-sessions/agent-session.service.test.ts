@@ -342,7 +342,7 @@ const tx = {
   runTask: {
     createMany: vi.fn(),
     update: vi.fn(),
-    updateMany: vi.fn(async () => ({ count: 0 })),
+    updateMany: vi.fn(),
     deleteMany: vi.fn(),
   },
   runTaskAttempt: { createMany: vi.fn(), updateMany: vi.fn() },
@@ -355,6 +355,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   service.resetReconcileThrottle()
   tx.$queryRaw.mockResolvedValue([{ locked: true }])
+  tx.runTask.updateMany.mockResolvedValue({ count: 0 })
   vi.spyOn(Date, 'now').mockReturnValue(Number(timestamp) * 1000)
   rows = []
   mocks.reconcile.mockResolvedValue([])

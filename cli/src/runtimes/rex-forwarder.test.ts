@@ -344,7 +344,7 @@ describe('Rex forwarder', () => {
     await forwarder.recordLaunch(ref, 'agex_example', 123)
     await forwarder.event({ type: 'exit', ref, exit: { exit_code: 1 } })
     expect((await s.queued())[1].body).toMatchObject({
-      endDetail: "You've hit your usage limit.",
+      terminationReason: "Exited with code 1: You've hit your usage limit.",
     })
     expect(s.options.onTerminal).toHaveBeenCalledWith(
       'agex_example',

@@ -9,6 +9,13 @@ None is urgent. Each one was read in the code, not run.
 - **Should be:** `canceled`, with the reason of the person who canceled as its detail. The server compares the word, so both sides change together.
 - **Sure:** yes, from reading both sides.
 
+## A Rex worker that fails after its startup keeps free text as its reason
+
+- **Where:** `cli/src/runtimes/rex-forwarder.ts:1106`.
+- **What is wrong:** after the startup window the forwarder sends `Exited with code 1: <message>` as `terminationReason` and no `endReason`. `parseEndReason` answers null, so the live view shows no reason for the crash. The daemon sends `crashed` for the same end.
+- **Should be:** a reason of the list, with the message as its detail.
+- **Sure:** yes. A test of the forwarder expects the missing reason, and no Decision confirms it.
+
 ## An external runtime writes statuses that no rule for ended processes knows
 
 - **Where:** `apps/api/src/modules/delivery/delivery.repository.ts:3741` (`updateExternalRuntime`).
