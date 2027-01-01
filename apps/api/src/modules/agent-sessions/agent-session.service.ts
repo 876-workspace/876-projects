@@ -2123,10 +2123,11 @@ export async function start(
     const assignedIssueId = parent
       ? (namedIssueId ?? (parent.briefId ? null : parent.assignedIssueId))
       : null
-    if (parent && namedIssueId)
-      await adoptGoalForExistingIssue(tx, tenantId, context!)
-
-    if (!runId) {
+    // In another Project it joins the Run of its Issue, so that only readers of
+    // that Project see it.
+    const ownRun =
+      parent && namedIssueId && context!.project.id !== parent.run.projectId
+    if (!runId || ownRun) {
       if (!context) return fail('agent-sessions/project-required')
       const root = await resolveRootRun(
         tx,
@@ -2139,6 +2140,8 @@ export async function start(
       runId = root.runId
       projectId = root.projectId
       issueId = root.issueId
+    } else if (namedIssueId) {
+      await adoptGoalForExistingIssue(tx, tenantId, context!)
     }
     issueId = assignedIssueId ?? issueId
     if (parent) {
@@ -2316,11 +2319,7 @@ export async function start(
         await claimIssue(tx, {
           organizationId,
           tenantId,
-          // The Issue of a child can be in another Project than its Run.
-          projectId:
-            context?.issue?.id === started.session.issueId
-              ? context.project.id
-              : started.session.projectId,
+          projectId: started.session.projectId,
           issueId: started.session.issueId,
           runId: started.session.runId,
           executionId: started.session.id,

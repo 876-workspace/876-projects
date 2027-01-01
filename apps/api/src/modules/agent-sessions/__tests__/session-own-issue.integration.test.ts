@@ -144,7 +144,11 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     it('takes an Issue of another Project, and refuses an unknown one', async () => {
       const parent = await startParent()
       const far = await startChild(parent.id, 'FAR-1')
-      expect(far.data!.session.issueKey).toBe('FAR-1')
+      expect(far.data!.session).toMatchObject({
+        issueKey: 'FAR-1',
+        projectId: projectId('FAR'),
+        parentId: parent.id,
+      })
       expect(await openClaims(far.data!.session.id)).toEqual([
         [`iss_FAR_1_${suffix}`, projectId('FAR')],
       ])
