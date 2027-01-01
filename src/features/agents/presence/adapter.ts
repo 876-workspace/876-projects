@@ -471,6 +471,7 @@ export function toPresenceCard(
     id: session.id,
     title: cardTitle,
     sessionTitle: goalName ? sessionTitle : null,
+    goalId: goalName ? session.goalId : null,
     ...(session.launchedBy
       ? {
           launchedBy: session.launchedBy.title ?? session.launchedBy.sessionId,

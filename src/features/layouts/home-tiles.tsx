@@ -154,12 +154,21 @@ async function MyWorkData({ reads }: { reads: HomeReads }) {
 }
 
 async function AgentsData({ reads }: { reads: HomeReads }) {
-  const [seed, home] = await Promise.all([reads.seed(), reads.dashboard()])
+  const [seed, home, fleet] = await Promise.all([
+    reads.seed(),
+    reads.dashboard(),
+    // Only names the machines, so the cards show without it.
+    reads.canViewDelivery
+      ? projects.delivery.fleet.retrieve(reads.orgId).catch(() => null)
+      : null,
+  ])
   return (
     <AgentsSection
       canViewDelivery={reads.canViewDelivery}
       seed={seed}
       projects={home.data?.projects ?? []}
+      viewerId={reads.userId}
+      fleet={fleet?.data ?? null}
     />
   )
 }

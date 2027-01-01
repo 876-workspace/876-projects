@@ -56,7 +56,12 @@ describe('groupSessionsByUser', () => {
     const groups = groupSessionsByUser(
       [
         session('a', { machineId: 'm1' }),
-        session('b', { machineId: 'm1', issueKey: 'OPS-4' }),
+        session('b', {
+          machineId: 'm1',
+          projectId: 'prj_2',
+          issueKey: 'OPS-4',
+        }),
+        session('no-issue', { machineId: 'm1', issueKey: null }),
       ],
       [machine({ id: 'm1', label: 'worker-1' })],
       viewer,
@@ -65,11 +70,26 @@ describe('groupSessionsByUser', () => {
     )
     expect(groups).toHaveLength(1)
     expect(groups[0]).toMatchObject({ userId: 'u_me', label: 'Me', isMe: true })
-    expect(groups[0]!.projects.map((project) => project.key)).toEqual([
+    expect(groups[0]!.projects.map((project) => project.label)).toEqual([
       'OPS',
       'PROJ',
     ])
     expect(groups[0]!.projects[0]!.machines[0]!.label).toBe('worker-1')
+    expect(groups[0]!.projects[1]!.machines[0]!.sessions).toHaveLength(2)
+  })
+
+  it('names a project, and never shows its raw id', () => {
+    const label = (names?: Record<string, string>) =>
+      groupSessionsByUser(
+        [session('a', { issueKey: null })],
+        [],
+        viewer,
+        'me',
+        NOW,
+        names
+      )[0]!.projects[0]!.label
+    expect(label({ prj_1: 'Example project' })).toBe('Example project')
+    expect(label()).toBeNull()
   })
 
   it('shows only the viewer in Me scope and puts others after the viewer in Organization scope', () => {

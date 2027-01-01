@@ -18,14 +18,12 @@ import {
 import { AgentAvatar, AgentIdentity, CurrentTaskLine } from './agent-row'
 import {
   Collapse,
-  DetailsLink,
   executionTree,
-  launchFailureGroups,
-  launchFailureLabel,
   LiveWorkers,
   WorkerTimeline,
 } from './execution-list'
 import { isIdleUnplannedCard } from './idle-card'
+import { GoalSummary } from './goal-summary'
 import { LiveTodos } from './live-todos'
 import { StageTrack } from './stage-track'
 import { MilestoneBadges } from './milestone-badges'
@@ -138,20 +136,18 @@ export function LiveScopeCard({
   )
   const idleUnplanned = isIdleUnplannedCard(model, lead, children)
   const grouped = groupRows(children, now)
-  // Failed launches are named once on the card, not as an agent each.
-  const failures = launchFailureGroups(grouped.quiet, grouped.statuses)
-  const failedCount = failures.reduce((sum, [, rows]) => sum + rows.length, 0)
-  const rollup = [
-    countsSummary(grouped.counts),
-    failedCount
-      ? launchFailureLabel(
-          failedCount,
-          failures.length === 1 ? failures[0]![0] : null
-        )
-      : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  // Queued workers and failed launches wait for the details.
+  const { live, done, attention: troubled } = grouped.counts
+  const shownCounts = [
+    { id: 'running', count: live, text: 'running', dot: 'bg-good' },
+    { id: 'done', count: done, text: 'done', dot: 'bg-fg-muted' },
+    {
+      id: 'attention',
+      count: troubled,
+      text: troubled === 1 ? 'needs attention' : 'need attention',
+      dot: 'bg-warn',
+    },
+  ].filter(({ count }) => count > 0)
   const isLive =
     !idleUnplanned &&
     !terminal &&
@@ -193,18 +189,16 @@ export function LiveScopeCard({
     (text) => text && text !== title && text !== 'Working'
   )
 
-  const titleNode = model.destination ? (
-    <Link href={model.destination} className="hover:underline">
-      {title}
-    </Link>
-  ) : (
+  const titleNode = onSelect ? (
     <button
       type="button"
-      className="max-w-full text-left break-words hover:underline"
-      onClick={() => onSelect?.(model.id)}
+      className="focus-visible:outline-info max-w-full rounded-sm text-left break-words hover:underline focus-visible:outline-2"
+      onClick={() => onSelect(model.id)}
     >
       {title}
     </button>
+  ) : (
+    title
   )
   return (
     <article
@@ -227,7 +221,16 @@ export function LiveScopeCard({
         <span className="flex min-w-0 items-center gap-2">
           {model.issueKey ? (
             <span className="text-fg shrink-0 font-mono font-medium">
-              {model.issueKey}
+              {model.destination ? (
+                <Link
+                  href={model.destination}
+                  className="focus-visible:outline-info rounded-sm hover:underline focus-visible:outline-2"
+                >
+                  {model.issueKey}
+                </Link>
+              ) : (
+                model.issueKey
+              )}
             </span>
           ) : model.unplanned ? (
             <span className="text-fg-muted shrink-0">No Issue yet</span>
@@ -327,12 +330,7 @@ export function LiveScopeCard({
 
       <div className="mt-3.5 space-y-3.5">
         {lead ? (
-          <div className="flex min-w-0 items-center gap-1">
-            <div className="min-w-0 flex-1">
-              <AgentIdentity execution={lead} now={now} solo={!orchestrated} />
-            </div>
-            <DetailsLink execution={lead} onSelect={onSelect} />
-          </div>
+          <AgentIdentity execution={lead} now={now} solo={!orchestrated} />
         ) : null}
         {orchestrated ? (
           <div className="border-line flex min-w-0 items-center gap-3 border-y py-3">
@@ -355,10 +353,24 @@ export function LiveScopeCard({
               data-testid="agent-rollup"
               className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs tabular-nums"
             >
-              <span className="text-fg text-[13px] font-medium">
-                {rollup ||
-                  `${current.length} ${current.length === 1 ? 'agent' : 'agents'}, none active`}
-              </span>
+              {shownCounts.map(({ id, count, text, dot }) => (
+                <span
+                  key={id}
+                  className="text-fg inline-flex items-center gap-1.5 text-[13px] font-medium"
+                >
+                  <span
+                    aria-hidden
+                    className={cn('size-2 shrink-0 rounded-full', dot)}
+                  />
+                  {count} {text}
+                </span>
+              ))}
+              {shownCounts.length ? null : (
+                <span className="text-fg text-[13px] font-medium">
+                  {countsSummary(grouped.counts) ||
+                    `${current.length} ${current.length === 1 ? 'agent' : 'agents'}, none active`}
+                </span>
+              )}
             </span>
           </div>
         ) : null}
@@ -420,7 +432,7 @@ export function LiveScopeCard({
               {attention || idleUnplanned ? null : (
                 <CurrentTaskLine
                   text={
-                    lead?.activity?.text ??
+                    // Never the raw tool activity: it can be hours old.
                     activity ??
                     (orchestrated && !terminal
                       ? working > 0
@@ -449,14 +461,24 @@ export function LiveScopeCard({
         <Collapse open={expanded} id={id}>
           <div className="live-delivery-expand border-line -mx-4 mt-4 space-y-5 border-t px-4 pt-4 @min-[30rem]:-mx-5 @min-[30rem]:px-5">
             {model.sessionTitle ? (
-              <p
-                data-testid="session-title"
-                className="text-fg text-[13px] leading-5 font-medium [overflow-wrap:anywhere]"
-              >
-                {model.sessionTitle}
+              <div className="space-y-1">
+                <p
+                  data-testid="session-title"
+                  className="text-fg text-[13px] leading-5 font-medium [overflow-wrap:anywhere]"
+                >
+                  {model.sessionTitle}
+                </p>
+                <GoalSummary
+                  goalId={model.goalId ?? null}
+                  summary={model.goalSummary}
+                />
+              </div>
+            ) : null}
+            {model.summary?.trim() ? (
+              <p className="text-fg-muted text-[13px] leading-5 [overflow-wrap:anywhere]">
+                {model.summary}
               </p>
             ) : null}
-            {lead ? <SessionFleetLine execution={lead} now={now} /> : null}
             <StageTrack
               history={model.stageHistory ?? []}
               terminal={terminal}
@@ -465,11 +487,6 @@ export function LiveScopeCard({
               milestones={model.milestones ?? []}
               runId={model.runId}
             />
-            {model.summary?.trim() ? (
-              <p className="text-fg-muted text-[13px] leading-5 [overflow-wrap:anywhere]">
-                {model.summary}
-              </p>
-            ) : null}
             {lead && !showPlanMap ? (
               <LiveTodos todos={model.todos} owner={lead} workers={children} />
             ) : null}
@@ -505,6 +522,7 @@ export function LiveScopeCard({
                 fold={fold}
               />
             ) : null}
+            {lead ? <SessionFleetLine execution={lead} now={now} /> : null}
           </div>
         </Collapse>
       ) : null}

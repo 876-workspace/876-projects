@@ -34,6 +34,7 @@ export default async function Page({
     fleetResult,
     handoffsResult,
     outsideResult,
+    projectsResult,
   ] = await Promise.all([
     projects.agentSessions.list(orgId, {
       state: 'live',
@@ -50,6 +51,7 @@ export default async function Page({
       limit: WORK_HANDOFF_LIST_MAX,
     }),
     projects.delivery.workHandoffs.listOutside(orgId),
+    projects.projects.list(orgId, { limit: 100 }),
   ])
   const liveViewPref = preferencesResult.data?.find(
     (item) => item.key === 'liveView.include'
@@ -69,6 +71,9 @@ export default async function Page({
         liveViewInclude={liveViewInclude}
         initialFleet={fleetResult.data ?? null}
         viewer={{ id: userId }}
+        projectNames={Object.fromEntries(
+          (projectsResult.data?.data ?? []).map(({ id, name }) => [id, name])
+        )}
         initialHandoffs={{
           handoffs: handoffsResult.data?.data ?? [],
           error: Boolean(handoffsResult.error),

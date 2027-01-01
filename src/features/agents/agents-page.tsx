@@ -29,6 +29,7 @@ import {
   type InitialHandoffs,
 } from './handoffs/use-work-handoffs'
 import { groupSessionsByMachine } from './fleet/group-by-machine'
+import { UserAgents } from './fleet/user-agents'
 import {
   groupSessionsByUser,
   type LiveViewScope,
@@ -176,6 +177,7 @@ export function AgentsPage({
   showFilters = true,
   initialHandoffs,
   initialOutside,
+  projectNames,
 }: {
   initialSessions: AgentSession[]
   initialSelectedId?: string
@@ -191,6 +193,8 @@ export function AgentsPage({
   initialHandoffs?: InitialHandoffs
   /** Pull requests nothing in 876 made; left out, none are shown. */
   initialOutside?: InitialOutsidePullRequests
+  /** Names by project ID; a project without one shows its Issue key prefix. */
+  projectNames?: Readonly<Record<string, string>>
 }) {
   const [filters, setFilters] = useState<AgentFilters>({
     state: 'live',
@@ -442,51 +446,16 @@ export function AgentsPage({
         fleet.data?.machines ?? [],
         viewer,
         scope,
-        live.now
+        live.now,
+        projectNames
       )
   const renderUser = (user: UserGroup) => (
-    <section
+    <UserAgents
       key={user.userId}
-      aria-label={`Agents of ${user.label}`}
-      data-testid="user-group"
-      className="space-y-4"
-    >
-      <h2 className="text-fg flex flex-wrap items-center gap-2 text-sm font-semibold">
-        {user.label}
-        <span className="text-fg-muted text-xs font-normal">
-          {user.running} running
-          {user.stalled ? ` · ${user.stalled} stalled` : ''}
-        </span>
-      </h2>
-      {user.projects.map((project) => (
-        <section
-          key={project.key}
-          aria-label={`${project.key} agents`}
-          className="space-y-3"
-        >
-          <h3 className="text-fg-muted text-xs font-medium">{project.key}</h3>
-          {project.machines.map((machineGroup) => (
-            <section
-              key={machineGroup.id ?? 'none'}
-              aria-label={`Sessions on ${machineGroup.label}`}
-              className="space-y-1"
-            >
-              <h4 className="text-fg-muted text-xs">{machineGroup.label}</h4>
-              <ul className="space-y-3">
-                {machineGroup.sessions.map((session) => (
-                  <AgentSessionRow
-                    key={session.id}
-                    session={session}
-                    now={live.now}
-                    onSelect={selectSession}
-                  />
-                ))}
-              </ul>
-            </section>
-          ))}
-        </section>
-      ))}
-    </section>
+      user={user}
+      now={live.now}
+      onSelect={selectSession}
+    />
   )
 
   return (

@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight } from '@/components/ui/icons'
+import { ChevronDown } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
 import { useFleetFacts } from '@/features/agents/fleet/fleet-facts'
 import { SessionFleetLine } from '@/features/agents/fleet/session-fleet-line'
@@ -83,27 +83,6 @@ export function Collapse({
     >
       <div>{mounted ? children : null}</div>
     </div>
-  )
-}
-
-export function DetailsLink({
-  execution,
-  onSelect,
-}: {
-  execution: PresenceExecution
-  onSelect?: (id: string) => void
-}) {
-  if (!onSelect) return null
-  return (
-    <button
-      type="button"
-      onClick={() => onSelect(execution.id)}
-      className="text-fg-muted hover:text-fg hover:bg-filled focus-visible:outline-info inline-flex size-11 shrink-0 items-center justify-center rounded-xl focus-visible:outline-2"
-      aria-label={`Open ${execution.role ?? 'agent'} session`}
-      title="Open session"
-    >
-      <ChevronRight aria-hidden className="size-4" />
-    </button>
   )
 }
 
@@ -765,7 +744,7 @@ function LaunchFailureLine({
 }
 
 /** "4 launches failed: model not available". */
-export function launchFailureLabel(count: number, cause: string | null) {
+function launchFailureLabel(count: number, cause: string | null) {
   const head = `${count} ${count === 1 ? 'launch' : 'launches'} failed`
   return cause && cause !== 'never started' ? `${head}: ${cause}` : head
 }

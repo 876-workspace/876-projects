@@ -185,7 +185,7 @@ it('shows the plan trail, sub-agents and the runtime timeline for the selected s
       generatedAt={GENERATED_AT}
     />
   )
-  fireEvent.click(screen.getByRole('button', { name: /^Open/ }))
+  fireEvent.click(within(screen.getByTestId('agent-title')).getByRole('button'))
   const panel = await screen.findByRole('region', {
     name: 'Selected agent session',
   })

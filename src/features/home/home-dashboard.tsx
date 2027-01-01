@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { ProjectMark } from '@/design-system/primitives/project-mark'
 import type { ReactNode } from 'react'
 import type {
+  FleetStatus,
   MyWork,
   MyWorkAgentIssue,
   MyWorkIssue,
@@ -30,11 +31,10 @@ import { issuesHref } from '@/features/projects/issues/issue-links'
 import type { MyWorkResult } from '@/types/issues'
 
 import { useLiveAgents, type AgentsSeed } from './live-agents.js'
-import { AgentSessionRow } from '@/features/agents/agents-page'
-import {
-  groupSessionsByRun,
-  isLiveSession,
-} from '@/features/agents/presence/adapter'
+import { FleetFactsProvider } from '@/features/agents/fleet/fleet-facts'
+import { groupSessionsByUser } from '@/features/agents/fleet/group-by-user'
+import { UserAgents } from '@/features/agents/fleet/user-agents'
+import { isLiveSession } from '@/features/agents/presence/adapter'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Section, SectionHeader } from '@/components/patterns/section'
 import {
@@ -327,15 +327,24 @@ export function AgentsSection({
   canViewDelivery,
   seed,
   projects,
+  viewerId = '',
+  fleet = null,
 }: {
   canViewDelivery: boolean
   seed: AgentsSeed
   projects: HomeDashboardProjectSummary[]
+  viewerId?: string
+  /** Names the machines; without it the cards show none. */
+  fleet?: FleetStatus | null
 }) {
   const agents = useLiveAgents(seed)
-  const liveAgents = groupSessionsByRun(
+  const liveAgents = groupSessionsByUser(
     agents.data.filter((session) => isLiveSession(session, agents.now)),
-    agents.now
+    fleet?.machines ?? [],
+    { id: viewerId },
+    'organization',
+    agents.now,
+    Object.fromEntries(projects.map(({ id, name }) => [id, name]))
   )
   return (
     <Section>
@@ -351,22 +360,20 @@ export function AgentsSection({
               sessions.
             </RegionUnavailable>
           ) : null}
-          <ul className="space-y-1">
-            {liveAgents.map((session) => (
-              <AgentSessionRow
-                key={session.id}
-                session={session}
-                now={agents.now}
-                projectName={
-                  projects.find((project) => project.id === session.projectId)
-                    ?.name
-                }
-                onSelect={(id) => {
-                  window.location.href = `/agents?session=${encodeURIComponent(id)}`
-                }}
-              />
-            ))}
-          </ul>
+          <FleetFactsProvider fleet={fleet}>
+            <div className="space-y-6">
+              {liveAgents.map((user) => (
+                <UserAgents
+                  key={user.userId}
+                  user={user}
+                  now={agents.now}
+                  onSelect={(id) => {
+                    window.location.href = `/agents?session=${encodeURIComponent(id)}`
+                  }}
+                />
+              ))}
+            </div>
+          </FleetFactsProvider>
         </div>
       ) : (
         <Card>

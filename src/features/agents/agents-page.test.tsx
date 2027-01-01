@@ -503,7 +503,7 @@ it('loads selected session tasks and notes', async () => {
     }))
   )
   render(<AgentsPage initialSessions={[session]} generatedAt={1000} />)
-  fireEvent.click(screen.getByRole('button', { name: /^Open/ }))
+  fireEvent.click(within(screen.getByTestId('agent-title')).getByRole('button'))
   expect(await screen.findByText('Verify agents')).toBeInTheDocument()
   expect(screen.getAllByText('Working on the page')[0]).toBeInTheDocument()
   const trail = screen.getByTestId('agent-trail')

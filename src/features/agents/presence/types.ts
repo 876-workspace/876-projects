@@ -141,6 +141,10 @@ export type PresenceCardModel = {
   title: string
   /** The lead session's own name when the title is its Goal's. */
   sessionTitle?: string | null
+  /** The Goal the title names; its summary is read when the details open. */
+  goalId?: string | null
+  /** The Goal's summary when it is already known. */
+  goalSummary?: string | null
   /** On an independent orchestrator: the session it was launched from. */
   launchedBy?: string
   issueKey: string | null

@@ -10,8 +10,9 @@ import { groupSessionsByMachine, type MachineGroup } from './group-by-machine'
 export type LiveViewScope = 'me' | 'organization'
 
 export type ProjectGroup = {
-  /** Issue key prefix (`PROJ`), else the project id. */
-  key: string
+  id: string
+  /** The project's name, else its Issue key prefix (`PROJ`); never the raw id. */
+  label: string | null
   machines: MachineGroup[]
 }
 
@@ -25,9 +26,12 @@ export type UserGroup = {
   projects: ProjectGroup[]
 }
 
-export function projectKeyOf(session: AgentSession): string {
-  const prefix = session.issueKey?.match(/^([A-Za-z][A-Za-z0-9]*)-\d+$/)?.[1]
-  return prefix ?? session.projectId
+function issueKeyPrefix(session: AgentSession): string | null {
+  return (
+    session.issueKey?.match(/^([A-Za-z][A-Za-z0-9]*)-\d+$/)?.[1] ??
+    session.children?.map(issueKeyPrefix).find(Boolean) ??
+    null
+  )
 }
 
 /**
@@ -41,7 +45,8 @@ export function groupSessionsByUser(
   machines: readonly Machine[],
   viewer: { id: string; name?: string | null },
   scope: LiveViewScope,
-  now: number
+  now: number,
+  projectNames: Readonly<Record<string, string>> = {}
 ): UserGroup[] {
   const byUser = new Map<string, AgentSession[]>()
   for (const session of sessions) {
@@ -55,8 +60,8 @@ export function groupSessionsByUser(
     // Counts stay per session; cards are one per Run.
     const byProject = new Map<string, AgentSession[]>()
     for (const session of groupSessionsByRun(list, now, viewer.id))
-      byProject.set(projectKeyOf(session), [
-        ...(byProject.get(projectKeyOf(session)) ?? []),
+      byProject.set(session.projectId, [
+        ...(byProject.get(session.projectId) ?? []),
         session,
       ])
     const states = list.map((session) => agentSessionState(session, now * 1000))
@@ -73,11 +78,13 @@ export function groupSessionsByUser(
       }, 0),
       stalled: states.filter((state) => state === 'stalled').length,
       projects: [...byProject.entries()]
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([key, items]) => ({
-          key,
+        .map(([id, items]) => ({
+          id,
+          label:
+            projectNames[id] ?? items.map(issueKeyPrefix).find(Boolean) ?? null,
           machines: groupSessionsByMachine(items, machines),
-        })),
+        }))
+        .sort((a, b) => (a.label ?? a.id).localeCompare(b.label ?? b.id)),
     }
   })
   return groups.sort((a, b) => Number(b.isMe) - Number(a.isMe))
