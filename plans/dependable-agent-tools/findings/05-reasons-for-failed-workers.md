@@ -95,6 +95,14 @@ Line numbers are those of the phase branch. "Read" means found by reading, "run"
 - Should happen: delete the second.
 - Evidence: read. Sure: high.
 
+### The database check fails on the base, so CI skips the rest
+
+- Where: `ReminderOffset.retryAt` in `apps/api/prisma/schema`, reported by `scripts/check-database-schema.mjs`
+- Wrong: the column is a `DateTime` without `@db.Timestamptz(3)`. `pnpm check:database` exits with 1, and the `verify` check of every pull request stops there. The typechecks, the Docs, SDK and MCP tests after it never run.
+- Who notices: every pull request is red, and a real failure behind it stays hidden.
+- Should happen: the column gets its type with a migration, or a recorded exception.
+- Evidence: run, on the base and in CI. Sure: high.
+
 ## Tests
 
 ### Three tests depend on the Git settings of the machine
