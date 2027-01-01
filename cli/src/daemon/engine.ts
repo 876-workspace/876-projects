@@ -4464,7 +4464,7 @@ export class Engine {
               exitCode: exit.known ? exit.code : null,
               ...(exit.signal ? { signal: exit.signal } : {}),
               endReason: classification.endReason,
-              endDetail: finalEndDetail,
+              endDetail: classification.endReason ? finalEndDetail : null,
               endClass: classification.endClass,
               endNotice: formatEndNotice({
                 classification,
@@ -4493,6 +4493,8 @@ export class Engine {
                 attempts: entry.startupAttempts,
                 leftoverProcesses,
               }),
+              // Projects keeps a detail only behind an end reason.
+              ...(reportsUnknown ? { terminationReason: finalEndDetail } : {}),
               ...(classification.quota
                 ? {
                     quotaResetAt: classification.quota.resetAt,

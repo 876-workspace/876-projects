@@ -842,7 +842,9 @@ describe('report ready', () => {
       runtimeStatus: 'exited',
       endReason: null,
       endClass: 'ok',
-      endDetail: expect.stringContaining('partial handoff'),
+      // The server refuses a detail without a reason; the end of the session
+      // carries the text as its summary.
+      endDetail: null,
     })
     const reports = delivered.filter((op) => op.kind === 'report')
     expect(reports).toHaveLength(1)
@@ -968,7 +970,8 @@ describe('report ready', () => {
       runtimeStatus: 'exited',
       exitCode: 1,
       endReason: null,
-      endDetail: expect.stringContaining('Its reports could not be read'),
+      endDetail: null,
+      terminationReason: expect.stringContaining('Its reports could not be read'),
     })
     await until(() =>
       engine.state.entries['exec:exe_1']?.phase === 'finalized' || undefined

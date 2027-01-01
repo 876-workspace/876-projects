@@ -381,9 +381,11 @@ describe('Rex forwarder', () => {
       expect((await s.queued())[1].body).toMatchObject({
         runtimeStatus: 'exited',
         exitCode: 1,
-        endDetail:
+        terminationReason:
           'Exited with code 1. Its reports could not be read, so whether it filed one is unknown.',
       })
+      // Projects refuses a detail without a reason.
+      expect((await s.queued())[1].body).not.toHaveProperty('endDetail')
       expect((await s.queued())[1].body).not.toHaveProperty('endReason')
       expect(s.options.onTerminal).toHaveBeenCalledExactlyOnceWith(
         'agex_example',
