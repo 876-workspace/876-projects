@@ -9,7 +9,7 @@
 ## Roles
 
 - **Claude Duet** writes Phases 1, 2, 4 and 6 from Git. It reports nothing to 876 Projects.
-- **Our own workers** write the others: Claude Sonnet at high effort, on `claude` and `claude2`, at most four at a time. Order: 10, 11, 5, 7, then 12, 3, 8, 9, 13. The owner decided this on 2027-01-01. They do not commit.
+- **Our own workers** write the others: Claude Sonnet at high effort, on `claude` and `claude2`, at most four at a time. Order: 10, 11, 5, 7, then 14, 12, 3, 8, 9, 13. The owner decided this on 2027-01-01. They do not commit.
 - **The orchestrator** reviews, keeps the records, merges into `feature/dependable-agent-work` and releases once.
 - **A model of another provider** (Grok, Codex or Gemini) reviews the newest commit of every pull request. Without that, no merge.
 
@@ -17,7 +17,7 @@
 
 | Phase | Issues | Pull request | State |
 | --- | --- | --- | --- |
-| 1 | PROJ-1551, PROJ-1604, PROJ-1556, PROJ-1559, PROJ-1605, PROJ-1606 | #702 | draft |
+| 1 | PROJ-1551, PROJ-1604, PROJ-1556, PROJ-1559, PROJ-1605, PROJ-1606 | #702 | in review |
 | 2 | PROJ-1552, PROJ-1558, PROJ-1560, PROJ-1564, PROJ-1563 | #705 | in review |
 | 3 | PROJ-1562, PROJ-1565, PROJ-1569, PROJ-1568, PROJ-1567 | | not started |
 | 4 | PROJ-1554, PROJ-1555 | #704 | in review |
@@ -30,6 +30,7 @@
 | 11 | PROJ-1617 | | not started |
 | 12 | PROJ-1616 | | not started |
 | 13 | PROJ-1618, PROJ-1619 | | not started |
+| 14 | PROJ-1620, PROJ-1621 | | next free place, after Phase 1 is merged |
 
 ## Each review
 
