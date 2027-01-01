@@ -898,6 +898,10 @@ export class RexForwarder {
     if (workerReport(reports)) return null
 
     const ended = exitText(exit)
+    if (exit.exit_code === 0) {
+      const detail = `${ended} without a report.`
+      return { detail, reason: detail, outputTail: '', startup }
+    }
     try {
       const outputTail = redactSecrets(
         await this.options.client.endedOutput(ref)

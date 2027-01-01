@@ -317,6 +317,22 @@ describe('Rex forwarder', () => {
     }
   )
 
+  it('gives no output as the cause when a worker ends at once with code 0', async () => {
+    const s = await setup()
+    s.client.endedOutput.mockResolvedValue('done\n')
+    const forwarder = new RexForwarder({
+      ...s.options,
+      failedLaunchMs: undefined,
+      api: { reports: async () => [] } as never,
+    })
+    await forwarder.recordLaunch(ref, 'agex_example', 123)
+    await forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+    expect((await s.queued())[1].body).toMatchObject({
+      ...startupFailed('Exited with code 0 without a report.'),
+      exitCode: 0,
+    })
+  })
+
   it('hands over no output while the reports of a worker cannot be read', async () => {
     const s = await setup()
     s.client.endedOutput.mockResolvedValue("You've hit your usage limit.\n")
