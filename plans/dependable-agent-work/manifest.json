@@ -241,7 +241,7 @@
     "briefs/09-true-states-in-the-live-view.md": {
       "kind": "brief",
       "id": "impbrf_01a2d15b7cda70cab10094f42f61841f",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "True states in the live view",
         "objective": "The live view never hides an agent that needs a person, and never calls failed work done.",
@@ -528,6 +528,31 @@
           "cli/src/daemon/offline-launch.ts",
           "apps/api/src/modules/delivery/delivery.managed-delegation-service.ts",
           "delivery.notice-service.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/16-repairs-from-the-reviews.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2d2093d16732e922f99f7c6c39f0f",
+      "action": "created",
+      "base": {
+        "title": "Repairs from the reviews",
+        "objective": "The points that the reviews of phases 1, 2 and 6 found are repaired before the release.",
+        "body": "Issues: PROJ-1657, PROJ-1658, PROJ-1629, PROJ-1656, PROJ-1659. Report: `reports/16-repairs-from-the-reviews.md`.\n\n## Objective\n\nThe points that the reviews of phases 1, 2 and 6 found are repaired before the release.\n\n## Scope\n\n- `sdk/src/secret-shapes.ts`, `sdk/src/agent-activity.ts`\n- `apps/api/src/modules/delivery`: `delivery.notice-service.ts`, `delivery.runtime-service.ts`, `delivery.managed-delegation-service.ts`, `delivery.controller.ts`, `delivery.execution-service.ts`\n- `apps/api/src/modules/agent-sessions/agent-session.service.ts`\n\n## Faults to repair\n\nEach row is described in its Issue and in the assignment that the owner hands over. The repository is public, so the detail of a fault that is not yet repaired is not written here.\n\n| Issue | Area |\n| --- | --- |\n| PROJ-1657 | The shared secret list |\n| PROJ-1658 | Text of a notice about an exited worker |\n| PROJ-1656 | Length of that text |\n| PROJ-1629 | Free text of an agent session |\n| PROJ-1659 | Rights over the parent of a session |\n\n## Constraints\n\nRights never get wider. Each repair has a test that fails without it.\n\n## Acceptance criteria\n\n- [ ] Each fault of the table is repaired, or the report says why not, without detail that helps to misuse it.\n\n## Verification\n\nThe changed test files, the database tests of the changed modules, and the typecheck of `sdk` and `apps/api`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "sdk/src/secret-shapes.ts",
+          "sdk/src/agent-activity.ts",
+          "apps/api/src/modules/delivery",
+          "delivery.notice-service.ts",
+          "delivery.runtime-service.ts",
+          "delivery.managed-delegation-service.ts",
+          "delivery.controller.ts",
+          "delivery.execution-service.ts",
+          "apps/api/src/modules/agent-sessions/agent-session.service.ts"
         ],
         "forbiddenPaths": []
       }

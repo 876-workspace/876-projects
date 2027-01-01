@@ -47,3 +47,9 @@ Phase 12 makes its branch from the branch of Phase 10 and merges the branch of P
 - `cli/src/plans.ts`: Phase 10 adds `approve`, Phase 11 changes the file of a Decision, Phase 13 `reconcile`.
 - `agent-session.service.ts`: Phase 12 adds one call where a session moves its Issue.
 - Before you mark a pull request ready, take in the newest `feature/dependable-agent-work`.
+
+## Added on 2027-01-01, 16:15 UTC
+
+| Phase | Work | Start | Branch | Brief |
+| --- | --- | --- | --- | --- |
+| 16 | Repairs from the reviews | When phases 1 and 6 are in `feature/dependable-agent-work` | `feature/dependable-agent-work-16-review-repairs` | `16-repairs-from-the-reviews.md` |

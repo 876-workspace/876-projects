@@ -52,3 +52,8 @@
 5. Publish the changed shared rules to 876 Projects, and run `eight76 guidance sync` in each repository.
 6. Correct the old plans, project by project, with Widgets first: `eight76 plans reconcile --project <key>` without `--apply`. Give the owner one list with the counts and everything that stays proposed. Point out Decisions that the plan called "open to the owner", such as "Core decides every flag" in Widgets. After their yes, run it with `--apply --expect <digest>`, and read the records back.
 7. Close the Issues, the Goal and the Run, and remove the branches and folders.
+
+## Closing of this delivery, 2027-01-01
+
+- The owner closes the delivery after the phases that were under way: 1, 2, 4 to 11, 15 and the repairs in 16. Phases 3, 12, 13 and 14 are not carried out. Their Issues stay in the backlog.
+- Phase 16 is done by Claude Duet. One release follows, after all merges.
