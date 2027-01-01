@@ -75,3 +75,10 @@ Defects and gaps seen while reading. None of them is repaired here unless it say
 - **What is wrong:** they expect `git@github.com:` addresses back. With `url.https://github.com/.insteadOf` in the environment, as on many cloud computers, git returns the https address and the tests fail.
 - **What should happen:** the tests clear `GIT_CONFIG_COUNT` and the global configuration.
 - **How it was seen:** ran. They fail with the setting and pass without it.
+
+### Three tests with PostgreSQL fail before and after this phase
+
+- **Where:** `apps/api/src/modules/agent-sessions/__tests__/session-tree.integration.test.ts:258`, `live-records.integration.test.ts:411`, `apps/api/src/modules/work-handoffs/__tests__/work-handoffs.settlement.integration.test.ts:332`.
+- **What is wrong:** a session keeps its revision while time alone changed the answer, so an agent that asks with that revision hears that nothing changed. The live list of the example is 6007 characters, and the limit is 6000. A finished item that is reported late leaves two rows where the test wants one.
+- **What should happen:** the first needs a repair in the revision. For the other two, somebody has to say whether the code or the test is right.
+- **How it was seen:** ran, with the same three failures on `feature/dependable-agent-work` without this phase. The causes were not looked for.

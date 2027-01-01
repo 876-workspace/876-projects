@@ -72,11 +72,24 @@ WHERE e.parent_execution_id IS NULL AND e.session_title IS NOT NULL;
 
 ## Verification
 
-CHECKS
+| Check                                                                                                    | Result                                                                                                                                                                                                                                                                            |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`, the whole suite without a database                                                           | 7,220 passed, 888 skipped (they need a database)                                                                                                                                                                                                                                  |
+| `pnpm test:api:delivery-db` with PostgreSQL 16                                                           | 513 passed, 3 failed. The same 3 fail on `feature/dependable-agent-work` without this phase: `session-tree` (a revision that stays while time changed the answer), `live-records` (6007 characters, the limit is 6000), `work-handoffs.settlement` (two rows, the test wants one) |
+| `project-access-matrix` with PostgreSQL 16, with the new case of member, owner, administrator and worker | 10 passed                                                                                                                                                                                                                                                                         |
+| `cli`, the whole suite                                                                                   | 2,964 passed, 1 skipped. With the git settings of this cloud computer 3 tests fail, because it rewrites GitHub addresses                                                                                                                                                          |
+| `mcp`, the whole suite                                                                                   | 1,216 passed, 3 expected failures                                                                                                                                                                                                                                                 |
+| `sdk`, the whole suite                                                                                   | 2,191 passed                                                                                                                                                                                                                                                                      |
+| Typecheck of `apps/api`, `cli`, `mcp`, `sdk` and the web app                                             | No errors                                                                                                                                                                                                                                                                         |
+| ESLint on the changed files                                                                              | No new error. 3 older `prefer-const` errors in `cli/src/daemon/index.ts`                                                                                                                                                                                                          |
+| `check:architecture`, `check:attribution`                                                                | Passed                                                                                                                                                                                                                                                                            |
+| The new tests on the old code                                                                            | They fail there. Another member's update is answered with 200                                                                                                                                                                                                                     |
 
 ## Not run
 
-NOTRUN
+- Two real accounts, a real daemon and a renewed enrollment on a real machine. The runbook does the first in the review. The renewal is covered by a test of the daemon's client only.
+- The web tests. In the web app only two labels for the new event changed.
+- The query for sessions without an owner on live data.
 
 ## Known limitations
 
