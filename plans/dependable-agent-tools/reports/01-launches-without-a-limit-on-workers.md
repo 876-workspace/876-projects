@@ -54,7 +54,9 @@ A daemon from before this change asks the API for the removed key together with 
 | `pnpm check:database` | 1 violation, `ReminderOffset.retryAt`, also on the base. This phase changes no schema. |
 | `pnpm check:architecture`, `check-ai-attribution` | Pass |
 
-Not run: the other tests of `cli`, the web app's tests, and the jobs on GitHub. GitHub did not start any job and names failed payments or a spending limit of the account as the reason.
+On GitHub, "Commit rules" and "PR policy" pass. "verify" fails at `pnpm check:database`, as above, so its later steps do not run there.
+
+Not run: the other tests of `cli` and the web app's tests.
 
 ## Known limitations
 
