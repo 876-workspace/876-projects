@@ -1,7 +1,10 @@
+import { checkRecordWrite } from '@876/projects/work-lints'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { DEFAULT_FEATURES } from '../feature-policy.js'
+import { itemInput } from './corrections.js'
 import { handleDescribe } from './describe.js'
+import { OPERATION_EXAMPLES } from './summaries.js'
 import { connectedGateway, depsOf, extra, textOf } from './test-support.js'
 
 let close: (() => Promise<void>) | undefined
@@ -234,4 +237,29 @@ describe('projects_describe', () => {
     const text = textOf(await describeCall(g))
     expect(text).not.toContain('TODO(guidance): resource summary')
   })
+
+  it.each([
+    'issue.create',
+    'issue.update',
+    'goal.create',
+    'goal.update',
+    'issue_comment.create',
+  ])(
+    'shows a call for %s that the record check and the input schema accept',
+    async (id) => {
+      const g = await connectedGateway()
+      close = g.close
+      const example = OPERATION_EXAMPLES[id]!
+      const { resource, action, items } = JSON.parse(
+        example.slice('projects_write '.length)
+      )
+      expect(`${resource}.${action}`).toBe(id)
+      expect(checkRecordWrite(resource, action, items[0].input)).toEqual([])
+      const op = g.registry.get(id)!
+      const prepared = itemInput(op, items[0])
+      if ('error' in prepared) throw new Error(prepared.error)
+      const checked = await g.registry.validate(id, prepared.input)
+      expect(checked.ok, JSON.stringify(checked)).toBe(true)
+    }
+  )
 })

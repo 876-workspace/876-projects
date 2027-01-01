@@ -94,8 +94,6 @@ const endedSessions = new Set<string>()
 const ownedChildSessions = new Map<string, Set<string>>()
 /** Live child sessions whose parent ended on this connection, keyed by `${org}`. */
 const detachedOwnedChildren = new Map<string, Set<string>>()
-/** Organizations whose bound parent session ended on this connection. */
-const endedBoundSessionOrgs = new Set<string>()
 /** Brief refs joined by a session on this connection, keyed by `${org}:${sessionId}`. */
 const sessionBriefRefs = new Map<string, Set<string>>()
 /** Live child session joined for a Brief under a parent, keyed by `${org}:${parentId}:${briefRef}`. */
@@ -134,7 +132,6 @@ function forgetOwnedSessions() {
   endedBoundSessions.clear()
   ownedChildSessions.clear()
   detachedOwnedChildren.clear()
-  endedBoundSessionOrgs.clear()
   sessionBriefRefs.clear()
   ownedBriefChildren.clear()
 }
@@ -154,7 +151,6 @@ function releaseEndedCurrentSession(organizationId: string, endedId: string) {
     if (briefKey.includes(briefPrefixToken)) ownedBriefChildren.delete(briefKey)
   }
   sessionBriefRefs.delete(key)
-  endedBoundSessionOrgs.add(organizationId)
   if (currentSession === endedId) {
     currentSession = undefined
     attemptedRequestPidAdoption = false
@@ -1420,7 +1416,7 @@ export function registerAgentSessionTools(
               )
               if (moved.error) return toolError(moved.error)
               const session = moved.data
-              endedBoundSessionOrgs.delete(org)
+              endedBoundSessions.delete(`${org}:${conversationKey()}`)
               if (!hasRequestThread()) setCurrentSession(session.id)
               noteSessionActivity(session.id)
               await syncRootPidEntry(session.id, session.nativeRef ?? undefined)
@@ -1519,7 +1515,7 @@ export function registerAgentSessionTools(
             if (result.error) return toolError(result.error)
             const { session, url } = result.data
             if (!a.parent) {
-              endedBoundSessionOrgs.delete(org)
+              endedBoundSessions.delete(`${org}:${conversationKey()}`)
               if (!hasRequestThread()) setCurrentSession(session.id)
               noteSessionActivity(session.id)
               await syncRootPidEntry(
@@ -1705,7 +1701,8 @@ export function registerAgentSessionTools(
         if (
           a.session &&
           !boundSession &&
-          (config.principal || endedBoundSessionOrgs.has(org)) &&
+          (config.principal ||
+            endedBoundSessions.has(`${org}:${conversationKey()}`)) &&
           !isDetachedOwnedChildSession(org, a.session) &&
           !endedOwnSession(org, a.session)
         ) {

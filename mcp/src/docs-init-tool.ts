@@ -1,4 +1,4 @@
-import { opendir } from 'node:fs/promises'
+import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
@@ -49,8 +49,9 @@ async function containerFiles(directory: string, container: string) {
   let openapi: string | null = null
   let entries = 0
   async function walk(path: string, depth: number) {
-    const dir = await opendir(join(directory, path))
-    for await (const entry of dir) {
+    const dir = await readdir(join(directory, path), { withFileTypes: true })
+    // In name order, so that each machine reaches the limits with the same files.
+    for (const entry of dir.sort((a, b) => (a.name < b.name ? -1 : 1))) {
       if (++entries > MAX_ENTRIES) return
       const relative = path ? `${path}/${entry.name}` : entry.name
       if (entry.isDirectory()) {
@@ -64,7 +65,7 @@ async function containerFiles(directory: string, container: string) {
     }
   }
   await walk(container === '.' ? '' : container, 0)
-  return { prisma: prisma.sort(), openapi }
+  return { prisma, openapi }
 }
 
 /** Names only: models from Prisma schemas and path keys from an OpenAPI file. */

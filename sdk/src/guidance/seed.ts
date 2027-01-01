@@ -1110,7 +1110,7 @@ A simple Issue is a sentence or two with no headings. Add sections only as neede
 Two things are required when you create an Issue:
 
 - A \`summary\` in plain language.
-- A \`goal\`, when the description is over 300 characters. An Issue with no Goal keeps its description at 300 characters or fewer.
+- A \`goal\`, when the description is over 300 characters. Without a Goal, add a line \`No Goal: <reason>\` of at least three words.
 
 | Type          | Available sections                                                                        |
 | ------------- | ----------------------------------------------------------------------------------------- |
@@ -1291,7 +1291,7 @@ Agents never mark something urgent just because they found it. Set a priority on
 ## Backlog hygiene
 
 - Search before creating. Update or link an existing Issue instead of adding a duplicate.
-- Give every new Issue a \`summary\`. Link it to its Goal (\`goal\`) when the description is over 300 characters.
+- Give every new Issue a \`summary\`. Link it to its Goal (\`goal\`) when the description is over 300 characters, or add a line \`No Goal: <reason>\` of at least three words.
 - Link duplicates, blocking and related Issues.
 - Cancel with a reason.
 - Not every observation becomes an Issue. Record what someone needs to act on.

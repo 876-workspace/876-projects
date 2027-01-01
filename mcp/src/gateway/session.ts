@@ -202,7 +202,7 @@ export async function handleSession(
     reportedRole = undefined
   if (!result.isError && args.action !== 'end' && args.view !== 'detail')
     return withFirstLine(shortSession(result), first(sessionTitleOf(result, args)))
-  if (!result.isError && args.action !== 'update') {
+  if (!result.isError && args.action === 'start') {
     const fleetContext = await deps.readFleetContext?.().catch(() => buildFleetContext(null)) ?? buildFleetContext(null)
     result.structuredContent = { ...(result.structuredContent as Record<string, unknown> | undefined), fleetContext }
     result.content = [...(result.content ?? []), { type: 'text', text: formatFleetContext(fleetContext) }]

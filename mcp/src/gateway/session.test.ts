@@ -446,7 +446,7 @@ describe('projects_session', () => {
         .join('\n')
     expect(viaGateway.isError).toBe(direct.isError)
     expect(body(viaGateway)).toBe(textOf(direct))
-    expect(viaGateway.structuredContent).toMatchObject({ ...(direct.structuredContent as Record<string, unknown>), fleetContext: { accounts: expect.any(Array), machines: expect.any(Array) } })
+    expect(viaGateway.structuredContent).toEqual(direct.structuredContent)
   })
 
   it('passes tasks with workerExecutionIds cleanly through session.update and surfaces API 4xx param and description errors', async () => {
@@ -1450,6 +1450,57 @@ describe('projects_session after the end of a session', () => {
       expect(textOf(refused)).not.toContain('"action":"end"')
     }
   )
+
+  it('lets another chat of the process go on after one chat ended its session', async () => {
+    const homeDir = mkdtempSync(join(tmpdir(), 'mcp-two-chats-'))
+    vi.stubEnv('HOME', homeDir)
+    try {
+      const s = await setup({ state: 'active' })
+      vi.spyOn(s.g.operator.agentSessions, 'start').mockResolvedValue({
+        data: {
+          session: { ...sessionData, id: 'agex_own' },
+          url: 'https://x.test',
+        },
+        error: null,
+      } as never)
+      s.end.mockResolvedValue(ended() as never)
+      s.update.mockResolvedValue({
+        data: { ...sessionData, id: 'agex_other_chat' },
+        error: null,
+      } as never)
+      const chat = (threadId: string, args: Record<string, unknown>) =>
+        s.g.client.callTool({
+          name: 'projects_session',
+          arguments: args,
+          _meta: { threadId },
+        })
+      await chat('chat-a', { action: 'start', title: 'A', project: 'PRJ' })
+      const done = await chat('chat-a', finish)
+      expect(done.isError, textOf(done)).not.toBe(true)
+      expect(s.end).toHaveBeenCalledWith(
+        'org_test_123',
+        'agex_own',
+        expect.anything()
+      )
+
+      const other = await chat('chat-b', {
+        action: 'update',
+        session: 'agex_other_chat',
+        stage: 'verifying',
+      })
+      expect(other.isError, textOf(other)).not.toBe(true)
+
+      // The chat that ended its session still may not write to another one.
+      const stranger = await chat('chat-a', {
+        action: 'update',
+        session: 'agex_other_chat',
+        stage: 'blocked',
+      })
+      expect(textOf(stranger)).toContain('is not an owned session')
+    } finally {
+      rmSync(homeDir, { recursive: true, force: true })
+    }
+  })
 
   it('answers a second end with the recorded outcome, with and without its id', async () => {
     const s = await setup()

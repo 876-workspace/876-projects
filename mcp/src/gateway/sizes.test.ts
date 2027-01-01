@@ -241,7 +241,7 @@ async function gateway(
 }
 
 describe('answer sizes', () => {
-  // Repaired in phase 3 by the shorter context answer.
+  // Too large until PROJ-1358 is done. Marked 2027-01-01.
   it.fails('projects_context as orchestrator', async () => {
     const g = await gateway()
     stubFleet(g)
@@ -260,7 +260,7 @@ describe('answer sizes', () => {
     expectWithinLimit('context', result, ANSWER_LIMITS.context)
   })
 
-  // Repaired in phase 3 by the shorter context answer.
+  // Too large until PROJ-1358 is done. Marked 2027-01-01.
   it.fails(
     'projects_context with the fleet revision of the first answer',
     async () => {
@@ -293,8 +293,7 @@ describe('answer sizes', () => {
     }
   )
 
-  // Repaired in phase 3 by the shorter session end.
-  it.fails('projects_session start, update and end', async () => {
+  it('projects_session start, update and end', async () => {
     const g = await gateway()
     stubFleet(g)
     const session = {
