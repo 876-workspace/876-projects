@@ -49,3 +49,16 @@ Defects and gaps noticed while repairing the launch rules. None of them is repai
 - Where: `cli/src/daemon/api.ts`, `preferences` of `DaemonApi`.
 - What is wrong: dead code, no caller in `cli` or `mcp`.
 - Searched with `git grep`, so quite sure.
+
+## A rule asks for a check that does not exist
+
+- Where: `.agents/rules/api-backend.md`, "Required checks", names `pnpm --filter <workspace> boundaries`. `apps/api/package.json` has no such script.
+- What should happen: the script comes back, or the rule drops it. Ran it: "Command boundaries not found".
+
+## Tests that fail without this phase
+
+Seen on the plan branch at `2953b028` too, in a clone with its history and PostgreSQL:
+
+- `apps/api`, delivery database suite: `live-records` "answers level 1 of the example within its size", `session-tree` "never keeps a revision when time alone changed the answer", `work-handoffs.settlement` "keeps a finished item finished when the agent reports late".
+- `cli`: two cases of `knowledge-sync.test.ts` and "finds a squash-merge commit for --pr on main" of `run-finalize.test.ts`.
+- Cause not looked for. The `cli` cases may depend on the Git setup of the machine: not confirmed, a run on the test machine settles it.
