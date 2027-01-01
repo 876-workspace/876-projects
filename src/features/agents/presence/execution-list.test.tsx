@@ -46,7 +46,7 @@ describe('WorkerRow nesting', () => {
     )
   })
 
-  it('prefers the harness mark over the model mark and tints with the brand', () => {
+  it('shows the logo of the model, not of the harness, and tints with the brand', () => {
     render(
       <WorkerRow
         execution={{
@@ -60,9 +60,8 @@ describe('WorkerRow nesting', () => {
       />
     )
     const avatar = screen.getByRole('img', { name: 'GPT 6.1 Terra · Codex' })
-    expect(avatar.querySelector('img')).toHaveAttribute(
-      'src',
-      '/harnesses/codex-cli.svg'
+    expect(avatar.querySelector('img')?.getAttribute('src')).toMatch(
+      /openai|gpt/
     )
     expect(avatar.style.getPropertyValue('--agent-accent')).toBe('#3b6cff')
   })
@@ -437,7 +436,6 @@ describe('display standard (PROJ-214)', () => {
       '0 min',
       'Brief:',
       'Runtime:',
-      'Implementer',
       'in ·',
     ])
       expect(face).not.toContain(banned)
@@ -454,7 +452,7 @@ describe('display standard (PROJ-214)', () => {
     expect(screen.getByTestId('raw-end-text')).toHaveTextContent(
       'https://chatgpt.com/explore/pro'
     )
-    expect(details).toHaveTextContent('Brief: Phase 2: Session lifetime')
+    expect(details).not.toHaveTextContent('Brief:')
     expect(details).not.toHaveTextContent('Runtime:')
     expect(details).toHaveTextContent('Not observable')
     // Out of quota is said once, not as both an end badge and a quota line.

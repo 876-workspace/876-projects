@@ -168,6 +168,7 @@ function orchestratorCard(now: number): PresenceCardModel {
       }),
       agent(now, 'queued', {
         title: 'Worker name (queued)',
+        role: 'reviewer',
         state: 'inactive',
         live: false,
         queued: true,
@@ -176,6 +177,7 @@ function orchestratorCard(now: number): PresenceCardModel {
       agent(now, 'quota', {
         ...ended(now),
         title: 'Worker name (needs attention)',
+        role: 'researcher',
         outcome: 'failed',
         endReason: { reason: 'usage-limit', detail: null },
         changedPathCount: 3,

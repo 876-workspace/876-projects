@@ -9,7 +9,6 @@ import {
   AgentRow,
   agentAccentStyle,
   CurrentTaskLine,
-  shownType,
   rowName,
 } from './agent-row'
 import {
@@ -142,7 +141,6 @@ function rowDetailLines(
   status: RowStatus,
   tick: number
 ): string[] {
-  const type = shownType(execution)
   return [
     status.kind === 'working' && status.stale
       ? staleLabel(tick - (execution.activity?.at ?? execution.lastActivityAt))
@@ -150,12 +148,8 @@ function rowDetailLines(
     status.reason,
     status.hint,
     execution.summary?.trim() || null,
-    type ? `Role: ${type}` : null,
     execution.assignment?.task
       ? `Task: ${execution.assignment.task.title}`
-      : null,
-    execution.assignment?.brief
-      ? `Brief: ${execution.assignment.brief.title}`
       : null,
   ].filter((line): line is string => Boolean(line))
 }

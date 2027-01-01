@@ -180,7 +180,7 @@ export const PART_GROUPS: PartGroup[] = [
         name: 'Worker icons',
         selector: `${CARD} span:has(+ [data-testid="agent-rollup"])`,
         shows:
-          'The first four workers as tool icons, each with a live dot, then "+N".',
+          'The logos of the models of the first four workers, each with a live dot, then "+N".',
         source: 'Every agent under the lead, without replaced attempts.',
         why: 'Shows the size and mix of the team.',
         note: 'The first four are not always the four that are running.',
@@ -324,6 +324,16 @@ export const PART_GROUPS: PartGroup[] = [
         why: 'Tells workers apart by their work.',
       },
       {
+        id: 'worker-role',
+        number: 41,
+        name: 'Role',
+        selector: '[data-testid="agent-role"]',
+        shows:
+          'What the agent was launched as: Implementer, Reviewer, Researcher, Planner, Verifier, Documenter or a type of your own.',
+        source: 'The agent type chosen at launch.',
+        why: 'Tells builders from reviewers at a glance.',
+      },
+      {
         id: 'worker-model',
         number: 29,
         name: 'Worker tool, model and effort',
@@ -367,7 +377,7 @@ export const PART_GROUPS: PartGroup[] = [
         number: 32,
         name: 'Worker details',
         selector: '[data-testid="row-details"]',
-        shows: 'Role, task, Brief, end message, to-dos and earlier attempts.',
+        shows: 'Task, end message, to-dos and earlier attempts.',
         source: 'The worker’s session.',
         why: 'Everything that would crowd the row.',
         note: 'Opens with the arrow on a worker.',

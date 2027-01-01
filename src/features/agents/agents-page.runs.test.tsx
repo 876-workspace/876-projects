@@ -125,7 +125,11 @@ it('draws one card for three sessions on a Run, led by the newest, with each row
   )
   const rows = rowTitles()
   expect(rows[rows.indexOf('Session first') + 1]).toBe('Worker w1')
-  expect(screen.getAllByTestId('agent-role')).toHaveLength(2)
+  expect(
+    screen
+      .getAllByTestId('agent-role')
+      .filter((badge) => badge.textContent === 'Orchestrator')
+  ).toHaveLength(2)
   fireEvent.click(screen.getByRole('button', { name: 'Session second' }))
   expect(fetch).toHaveBeenCalledWith(
     '/api/agent-sessions/second',

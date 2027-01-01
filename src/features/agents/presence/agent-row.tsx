@@ -1,8 +1,18 @@
 import { AGENT_TYPES, type AgentTypeKey } from '@876/projects/agent-types'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { ModelName } from '@/ai/catalog/model-name'
-import { Terminal } from '@/components/ui/icons'
-import type { CSSProperties, ReactNode } from 'react'
+import {
+  ClipboardList,
+  Code,
+  Eye,
+  ReceiptText,
+  SearchIcon,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+  Users,
+} from '@/components/ui/icons'
+import type { ComponentType, CSSProperties, ReactNode } from 'react'
 import { resolveBrandAccent } from '@876/projects/shared/ai-branding/accent'
 import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/identity'
 import { cn } from '@/lib/utils'
@@ -95,6 +105,39 @@ export function shownType(
   return role ? (builtIn ?? capitalizeRole(role)) : null
 }
 
+const ROLE_ICONS: Record<string, ComponentType<{ className?: string }>> = {
+  orchestrator: Users,
+  planner: ClipboardList,
+  researcher: SearchIcon,
+  implementer: Code,
+  reviewer: Eye,
+  verifier: ShieldCheck,
+  documenter: ReceiptText,
+}
+
+/** What the agent was launched as, beside its name. Nothing when it says nothing. */
+function RoleBadge({
+  execution,
+}: {
+  execution: Pick<PresenceExecution, 'role' | 'typeName'>
+}) {
+  const role = execution.role?.trim().toLowerCase() ?? ''
+  const label =
+    shownType(execution) ??
+    (role === 'implementer' ? AGENT_TYPES.implementer.name : null)
+  if (!label) return null
+  const Icon = ROLE_ICONS[role] ?? Sparkles
+  return (
+    <span
+      data-testid="agent-role"
+      className="bg-filled text-fg-muted inline-flex h-5 shrink-0 items-center gap-1 rounded-full ps-1.5 pe-2 text-[11px] font-medium"
+    >
+      <Icon aria-hidden className="size-3" />
+      {label}
+    </span>
+  )
+}
+
 /**
  * A queued worker has no harness yet; saying "Unknown harness" is noise. A
  * launch that failed before a tool was chosen did not start.
@@ -165,9 +208,9 @@ export function agentAccentStyle(
 }
 
 /**
- * Harness mark in a brand-tinted tile plus a live dot. The harness is who
- * runs the work, so it wins over the model mark; the model is named in the
- * text. Unknown harnesses fall back to the model, then a generic mark.
+ * The model's logo in a brand-tinted tile plus a live dot. The tool is named
+ * beside the model in the text. Without a known model the tool's mark stands
+ * in, then a generic one.
  */
 export function AgentAvatar({
   execution,
@@ -179,11 +222,10 @@ export function AgentAvatar({
   label?: string
 }) {
   const main =
-    execution.harnessIconKey ??
     resolveModelLogoKey({
       model: execution.modelKey ?? execution.modelName,
       iconKey: execution.modelIconKey,
-    })
+    }) ?? execution.harnessIconKey
   const text =
     label ??
     ([execution.modelName, shownHarness(execution)]
@@ -348,10 +390,6 @@ export function AgentRow({
   const meta = identityLine(execution)
   const harness = shownHarness(execution)
   const name = rowName(execution)
-  // An orchestrator under another one is not read as one of its plain workers.
-  const nestedOrchestrator =
-    execution.depth > 0 &&
-    execution.role?.trim().toLowerCase() === 'orchestrator'
   return (
     <div
       data-testid="agent-identity"
@@ -361,18 +399,21 @@ export function AgentRow({
     >
       <AgentAvatar execution={execution} size={size} />
       <div className="min-w-0 space-y-1">
-        <p
-          data-testid="worker-title"
-          title={execution.stableTitle ?? execution.title}
-          className={cn(
-            'text-fg line-clamp-2 min-w-0 font-medium [overflow-wrap:anywhere]',
-            execution.live && 'live-delivery-text-pulse',
-            size === 'md' ? 'text-base leading-6' : 'text-sm leading-[18px]'
-          )}
-        >
-          {titleNode ?? name}
-        </p>
-        {harness || meta || nestedOrchestrator ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <p
+            data-testid="worker-title"
+            title={execution.stableTitle ?? execution.title}
+            className={cn(
+              'text-fg line-clamp-2 min-w-0 font-medium [overflow-wrap:anywhere]',
+              execution.live && 'live-delivery-text-pulse',
+              size === 'md' ? 'text-base leading-6' : 'text-sm leading-[18px]'
+            )}
+          >
+            {titleNode ?? name}
+          </p>
+          <RoleBadge execution={execution} />
+        </div>
+        {harness || meta ? (
           <p
             data-testid="worker-meta"
             title={meta || undefined}
@@ -404,14 +445,6 @@ export function AgentRow({
               </>
             ) : meta ? (
               <span>{meta}</span>
-            ) : null}
-            {nestedOrchestrator ? (
-              <span
-                data-testid="agent-role"
-                className="bg-filled text-fg-muted inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[11px] font-medium"
-              >
-                Orchestrator
-              </span>
             ) : null}
           </p>
         ) : null}

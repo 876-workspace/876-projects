@@ -86,20 +86,16 @@ describe('independent orchestrators in the live view', () => {
     expect(screen.queryByTestId('launched-by')).toBeNull()
   })
 
-  it('marks a nested orchestrator row, and no other row', () => {
-    const [lead, child] = toPresenceCard(launcher, NOW).executions
+  it('names the role of each row', () => {
+    const child = toPresenceCard(launcher, NOW).executions[1]
 
     render(<AgentRow execution={child!} now={NOW} />)
     expect(screen.getByTestId('agent-role')).toHaveTextContent('Orchestrator')
     cleanup()
 
-    render(<AgentRow execution={lead!} now={NOW} />)
-    expect(screen.queryByTestId('agent-role')).toBeNull()
-    cleanup()
-
     render(
       <AgentRow execution={{ ...child!, role: 'implementer' }} now={NOW} />
     )
-    expect(screen.queryByTestId('agent-role')).toBeNull()
+    expect(screen.getByTestId('agent-role')).toHaveTextContent('Implementer')
   })
 })
