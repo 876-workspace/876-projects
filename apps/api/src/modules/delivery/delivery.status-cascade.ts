@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import {
   isSuccessfulRun,
   isTerminalRun,
@@ -666,11 +667,18 @@ function runDecisionBlockerDedupeKey(
   return `decision-blocker:${decisionId}:run:${runId}:${recipientExecutionId}`
 }
 
+// The set of Decisions is part of the key, so a later start tells the
+// recipient again when that set has changed.
 function unapprovedDecisionsDedupeKey(
   runId: string,
-  recipientExecutionId: string
+  recipientExecutionId: string,
+  decisionIds: readonly string[]
 ): string {
-  return `decision-approval-missing:${runId}:${recipientExecutionId}`
+  const set = createHash('sha256')
+    .update([...decisionIds].sort().join('\n'))
+    .digest('hex')
+    .slice(0, 12)
+  return `decision-approval-missing:${runId}:${recipientExecutionId}:${set}`
 }
 
 function selectOpenOrchestratorIds(
@@ -1007,7 +1015,11 @@ async function emitUnapprovedDecisionsNotice(
   const noticeIds: string[] = []
   for (const recipientId of params.recipientExecutionIds) {
     const id = generateId('executionNotice')
-    const dedupeKey = unapprovedDecisionsDedupeKey(params.runId, recipientId)
+    const dedupeKey = unapprovedDecisionsDedupeKey(
+      params.runId,
+      recipientId,
+      payload.decisionIds
+    )
     const created = await client.executionNotice.createMany({
       data: [
         {

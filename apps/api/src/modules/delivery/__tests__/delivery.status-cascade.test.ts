@@ -2804,6 +2804,28 @@ describe('Decisions that no approval accepted, as implementation starts', () => 
     })
   })
 
+  it('tells the orchestrator again when a later start finds another Decision', async () => {
+    seedStart('imprun_again')
+    const propose = (id: string, number: number) =>
+      seedDecision({
+        id,
+        projectId: PROJECT_ID,
+        runId: null,
+        planId: 'wpg_start',
+        number,
+        status: 'proposed',
+      })
+
+    propose('impdec_first', 1)
+    await cascade.cascadeImplementationStart(TENANT_ID, 'imprun_again')
+    propose('impdec_second', 2)
+    await cascade.cascadeImplementationStart(TENANT_ID, 'imprun_again')
+
+    expect(
+      mocks.store.executionNotices.map((row) => row.payload.decisionIds)
+    ).toEqual([['impdec_first'], ['impdec_first', 'impdec_second']])
+  })
+
   it('says that Decisions came after the approval of a Plan that has one', async () => {
     seedStart('imprun_some')
     mocks.store.approvedPlanIds.push('wpg_start')
