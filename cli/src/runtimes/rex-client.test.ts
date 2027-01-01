@@ -119,7 +119,41 @@ describe('Rex CLI client', () => {
     )
   })
 
-  it('streams terminal output from the Rex control and data websockets', async () => {
+  it('reads the last whole lines of an ended block, however much it printed', async () => {
+    const client = await executable(`
+      const fs = require('node:fs')
+      fs.writeFileSync(__dirname + '/args', JSON.stringify(process.argv.slice(5)))
+      const line = JSON.stringify({ type: 'item', text: 'x'.repeat(9000) }) + '\\n'
+      process.stdout.write(line.repeat(400) + 'the end\\n')
+    `)
+    const output = await client.endedOutput('block:1111-2222')
+    expect(output.length).toBeLessThanOrEqual(16_000)
+    expect(output).toMatch(/^\{"type":"item".*\}\nthe end\n$/)
+    expect(JSON.parse(await readFile(join(dir, 'args'), 'utf8'))).toEqual([
+      'capture',
+      '-b',
+      'block:1111-2222',
+      '--unwrap',
+      '--trim',
+    ])
+  })
+
+  it.each([
+    [
+      "process.stderr.write('usage\\nblock not found\\n'); process.exitCode = 1",
+      'block not found',
+    ],
+    [
+      'setInterval(() => {}, 1000)',
+      'rex capture did not answer in 300 ms',
+    ],
+  ])('says why an ended block could not be read', async (body, message) => {
+    const client = await executable(body, 300)
+    await expect(client.endedOutput('block:1111-2222')).rejects.toThrow(message)
+  })
+
+  // Regression: PROJ-1500, a normal Rex server listens on a Unix socket only.
+  it.each(['TCP', 'Unix'])('streams terminal output over a %s socket', async (transport) => {
     const sockets: net.Socket[] = []
     let hello: Buffer | undefined
     const server = net.createServer((socket) => {
@@ -266,14 +300,24 @@ describe('Rex CLI client', () => {
         }
       })
     })
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-    const port = (server.address() as net.AddressInfo).port
+    dir = await mkdtemp(join(tmpdir(), 'rex-client-'))
+    const path = join(dir, 'server.sock')
+    await new Promise<void>((resolve) =>
+      transport === 'Unix'
+        ? server.listen(path, resolve)
+        : server.listen(0, '127.0.0.1', resolve)
+    )
+    const address = server.address()
+    const endpoint =
+      typeof address === 'string'
+        ? `unix://${address}`
+        : `tcp://127.0.0.1:${address!.port}`
     const client = new RexClient()
     vi.spyOn(client, 'server').mockResolvedValue({
       rex_version: '1.0.1',
       api_revision: 31,
       instance_id: 'instance',
-      endpoint: `tcp://127.0.0.1:${port}`,
+      endpoint,
     })
     const jsonSpy = vi.spyOn(
       client as unknown as { json: (args: string[]) => Promise<unknown> },

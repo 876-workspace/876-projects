@@ -18,6 +18,8 @@ const DATA_PATH = '/api/data'
 const CONTROL_PROTOCOL = 'rex.control.v1'
 const TERMINAL_PROTOCOL = 'rex.data.terminal.v1'
 const MAX_WEBSOCKET_MESSAGE = 64 * 1024 * 1024
+const CAPTURE_TIMEOUT_MS = 2000
+const CAPTURE_CHARS = 16_000
 const ref = z.string().regex(/^(?:block|session):[a-f0-9-]+$/)
 const block = z.object({
   block_id: ref,
@@ -104,7 +106,8 @@ export function parseRexEvent(line: string): RexEvent | undefined {
 
 export class RexServerRestarted extends Error {}
 
-type Endpoint = { host: string; port: number }
+/** `host` is the HTTP Host header; a Unix socket has no name of its own. */
+type Endpoint = { host: string; address: net.NetConnectOpts }
 type WebSocketMessage = { opcode: number; payload: Buffer }
 
 function concatBuffers(parts: readonly Buffer[]): Buffer {
@@ -122,10 +125,19 @@ function endpointFromServer(server: {
   const endpoint =
     server.endpoint ?? server.listeners?.find((item) => item.endpoint)?.endpoint
   if (!endpoint) return null
-  if (endpoint.startsWith('unix://')) return null
+  if (endpoint.startsWith('unix://'))
+    return {
+      host: 'localhost',
+      address: { path: endpoint.slice('unix://'.length) },
+    }
   try {
     const url = new URL(endpoint.replace(/^tcp:/, 'http:'))
-    return url.port ? { host: url.hostname, port: Number(url.port) } : null
+    return url.port
+      ? {
+          host: url.host,
+          address: { host: url.hostname, port: Number(url.port) },
+        }
+      : null
   } catch {
     return null
   }
@@ -179,9 +191,14 @@ class WebSocketConnection {
     socket.on('close', () => this.finish())
   }
 
-  static async open(endpoint: Endpoint, path: string, protocol: string) {
+  static async open(
+    endpoint: Endpoint,
+    path: string,
+    protocol: string,
+    signal: AbortSignal
+  ) {
     const socket = await new Promise<net.Socket>((resolve, reject) => {
-      const candidate = net.connect(endpoint)
+      const candidate = net.connect({ ...endpoint.address, signal })
       candidate.once('error', reject)
       candidate.once('connect', () => {
         candidate.off('error', reject)
@@ -193,7 +210,7 @@ class WebSocketConnection {
     socket.write(
       [
         `GET ${path} HTTP/1.1`,
-        `Host: ${endpoint.host}:${endpoint.port}`,
+        `Host: ${endpoint.host}`,
         'Upgrade: websocket',
         'Connection: Upgrade',
         `Sec-WebSocket-Key: ${key}`,
@@ -205,6 +222,8 @@ class WebSocketConnection {
     )
     await new Promise<void>((resolve, reject) => {
       let pending: Buffer = Buffer.alloc(0)
+      const onClose = () =>
+        reject(new Error('Rex closed the connection during the handshake'))
       const onData = (chunk: Buffer) => {
         pending = concatBuffers([pending, chunk])
         const end = pending.indexOf('\r\n\r\n')
@@ -227,11 +246,13 @@ class WebSocketConnection {
         const rest = pending.subarray(end + 4)
         socket.off('data', onData)
         socket.off('error', reject)
+        socket.off('close', onClose)
         initial = Buffer.from(new Uint8Array(rest))
         resolve()
       }
       socket.on('data', onData)
       socket.once('error', reject)
+      socket.once('close', onClose)
     })
     const connection = new WebSocketConnection(socket)
     if (initial.length > 0) connection.onData(initial)
@@ -605,6 +626,50 @@ export class RexClient {
   }
 
   /**
+   * The end of what a block printed, once its process has ended and while the
+   * block is still open. `terminalOutput` follows a process that still runs.
+   */
+  async endedOutput(blockRef: string): Promise<string> {
+    const timeout = Math.min(CAPTURE_TIMEOUT_MS, this.timeoutMs)
+    const child = spawn(
+      this.binary,
+      this.args(['capture', '-b', ref.parse(blockRef), '--unwrap', '--trim']),
+      {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        timeout,
+        killSignal: 'SIGKILL',
+      }
+    )
+    let output = ''
+    let cut = false
+    let stderr = ''
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+      output += chunk
+      if (output.length <= CAPTURE_CHARS) return
+      output = output.slice(-CAPTURE_CHARS)
+      cut = true
+    })
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+      stderr = (stderr + chunk).slice(-4096)
+    })
+    const [code, signal] = await new Promise<
+      [number | null, NodeJS.Signals | null]
+    >((resolve, reject) => {
+      child.once('error', reject)
+      child.once('close', (code, signal) => resolve([code, signal]))
+    })
+    if (signal === 'SIGKILL')
+      throw new Error(`rex capture did not answer in ${timeout} ms`)
+    if (code !== 0)
+      throw new Error(
+        stderr.trim().split('\n').at(-1) || `rex capture failed (${code})`
+      )
+
+    // Half a line is no message: the rest of a cut JSON line reads as plain text.
+    return cut ? output.slice(output.indexOf('\n') + 1 || output.length) : output
+  }
+
+  /**
    * Streams a terminal block's raw output over Rex's control and data
    * WebSockets. This is the supported path for terminal bytes: the Rex CLI
    * and `rex events` carry none. The protocol is pinned to the API revision
@@ -621,12 +686,13 @@ export class RexClient {
         `Rex terminal output is unavailable: ${unsupportedRexMessage(server)}`
       )
     const endpoint = endpointFromServer(server)
-    if (!endpoint) throw new Error('Rex data streams require a TCP server endpoint')
+    if (!endpoint) throw new Error('Rex reported no usable server endpoint')
     const sessionId = await this.sessionOf(blockRef)
     const control = await WebSocketConnection.open(
       endpoint,
       CONTROL_PATH,
-      CONTROL_PROTOCOL
+      CONTROL_PROTOCOL,
+      signal
     )
     let data: WebSocketConnection | undefined
     const stop = () => {
@@ -686,10 +752,11 @@ export class RexClient {
       data = await WebSocketConnection.open(
         endpoint,
         DATA_PATH,
-        TERMINAL_PROTOCOL
+        TERMINAL_PROTOCOL,
+        signal
       )
       await data.send(2, Buffer.concat([Buffer.from([0x01]), ticketBytes]))
-      if (endpoint.host.startsWith('[') || endpoint.host.includes(':'))
+      if (endpoint.host.startsWith('['))
         throw new Error('IPv6 Rex data endpoints are not supported')
       const dataWelcome = await next(data)
       if (dataWelcome.payload[0] === 0x82) {
