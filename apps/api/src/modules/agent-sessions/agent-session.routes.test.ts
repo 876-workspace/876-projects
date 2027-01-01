@@ -163,7 +163,8 @@ describe('agent session Run creator', () => {
       'org',
       'agex_worker',
       { tasks: [expect.objectContaining(body.tasks[0])] },
-      { createdByUserId: 'usr_launcher' }
+      { createdByUserId: 'usr_launcher' },
+      expect.anything()
     )
   })
 })
@@ -356,6 +357,18 @@ describe('who may change a session', () => {
       { 'x-876-machine-token': 'mach-secret' },
     ],
     [
+      'an agent without a person that names its own session',
+      adas,
+      service876,
+      { 'x-issue-actor-type': 'agent', 'x-876-agent-session': 'agex_1' },
+    ],
+    [
+      'an agent without a person, when nothing records an owner',
+      [line('agex_1')],
+      service876,
+      { 'x-issue-actor-type': 'agent' },
+    ],
+    [
       'its orchestrator',
       [line('agex_1', { parent: 'agex_root', claim: 'usr_ada' })],
       { projectsDelegation: { executionId: 'agex_root' } },
@@ -394,6 +407,12 @@ describe('who may change a session', () => {
       [line('agex_1', { claim: 'usr_ada', machine: shared })],
       person('usr_host'),
       {},
+    ],
+    [
+      'an agent that names no person and no session',
+      adas,
+      service876,
+      { 'x-issue-actor-type': 'agent', 'x-issue-actor-id': 'mcp-client' },
     ],
     [
       'the worker of another session',
@@ -492,7 +511,11 @@ describe('re-parent owner check (PROJ-210)', () => {
       'org',
       'agex_worker',
       { parentId: 'agex_orchestrator' },
-      expect.objectContaining({ canWriteProject: expect.any(Function) })
+      expect.objectContaining({
+        canWriteProject: expect.any(Function),
+        refuseSession: expect.any(Function),
+      }),
+      undefined
     )
   })
 })
@@ -530,9 +553,13 @@ describe('moving a session to the top level', () => {
       .post(`${basePath}/agex_worker/update`)
       .send({ parentId: null })
     expect(response.status).toBe(200)
-    expect(service.update).toHaveBeenCalledWith('org', 'agex_worker', {
-      parentId: null,
-    })
+    expect(service.update).toHaveBeenCalledWith(
+      'org',
+      'agex_worker',
+      { parentId: null },
+      undefined,
+      undefined
+    )
   })
 })
 
@@ -579,7 +606,8 @@ describe('rebind placement owner check (PROJ-243)', () => {
       { issueKey: 'PROJ-243', title: 'Fix PROJ-243' },
       expect.objectContaining({
         canWriteProject: expect.any(Function),
-      })
+      }),
+      undefined
     )
   })
 })

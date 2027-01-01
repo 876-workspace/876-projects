@@ -664,7 +664,8 @@ export function createDaemonApi(
       const result = await http.post<CancelExecutionResult>(
         DAEMON_ENDPOINTS.cancelExecution(executionId),
         reason !== undefined ? { reason } : {},
-        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+        AbortSignal.timeout(WRITE_TIMEOUT_MS),
+        await asMachine()
       )
       if (!result.error && result.data) return result.data
       return ['projects/not-found', 'agent-sessions/not-found'].includes(

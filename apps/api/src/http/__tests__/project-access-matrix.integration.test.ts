@@ -17,6 +17,8 @@ import {
 import { liveCursor } from '../../modules/agent-sessions/live-record.mapper.js'
 import * as delegationService from '../../modules/delivery/delivery.delegation-service.js'
 import * as issuesService from '../../modules/issues/issues.service.js'
+import { getError } from '../errors.js'
+import * as agentSessionsService from '../../modules/agent-sessions/agent-session.service.js'
 import * as projectsService from '../../modules/projects/projects.service.js'
 import { seedPreset as seedWorkStructurePreset } from '../../modules/work-structure/work-structure.service.js'
 
@@ -2431,6 +2433,79 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         data: { sessionTitle: 'Session of the worker' },
       })
       expect((await update(pub.executionId, 'workerToken')).status).toBe(200)
+
+      // An agent without a person acts for the owner of its own session.
+      const agent = (id: string, own?: string) =>
+        request(app)
+          .post(`${sessions}/${id}/update`)
+          .set({
+            [SERVICE_TOKEN_HEADER]: SERVICE_TOKEN,
+            'x-issue-actor-type': 'agent',
+            ...(own ? { 'x-876-agent-session': own } : {}),
+          })
+          .send({ stage: 'implementing' })
+      const members = await session(USERS.member.userId)
+      const admins = await session(USERS.admin.userId)
+      const viewers = await session(USERS.viewer.userId)
+      const nameless = await agent(members)
+      const refused = await agent(members, viewers)
+      expect(
+        [nameless, refused].map((r) => [r.status, r.body.error?.code])
+      ).toEqual([
+        [403, 'agent-sessions/not-yours'],
+        [403, 'agent-sessions/not-yours'],
+      ])
+      expect((await agent(members, members)).status).toBe(200)
+
+      // Only who may change a session may put another one under it.
+      const start = (actor: Caller, parentId: string, more = {}) =>
+        request(app)
+          .post(sessions)
+          .set(headersFor(actor))
+          .send({
+            title: 'Child',
+            projectId: pub.id,
+            parent: { sessionId: parentId },
+            ...more,
+          })
+      for (const response of [
+        await start('viewer', members),
+        await start('viewer', members, { briefId: pub.briefId }),
+        await request(app)
+          .post(`${sessions}/${nobodys}/update`)
+          .set(headersFor('viewer'))
+          .send({ parentId: members }),
+      ]) {
+        expect(response.status).toBe(403)
+        expect(response.body.error.code).toBe('agent-sessions/not-yours')
+      }
+      expect(
+        await prisma.execution.count({ where: { parentExecutionId: members } })
+      ).toBe(0)
+      expect((await start('member', members)).status).toBe(201)
+
+      // The owner can change between the check and the write.
+      const summary = { outcome: 'completed' as const, summary: 'Done.' }
+      const before = { ownerUserId: USERS.viewer.userId }
+      const late = await agentSessionsService.end(ORG_ID, admins, summary, {
+        ...before,
+        askAgain: async () => getError('agent-sessions/not-yours'),
+      })
+      expect(late.error?.code).toBe('agent-sessions/not-yours')
+      const rights = {
+        ...before,
+        askAgain: async () => {
+          rights.ownerUserId = USERS.admin.userId
+          return null
+        },
+      }
+      const ended = await agentSessionsService.end(
+        ORG_ID,
+        admins,
+        summary,
+        rights
+      )
+      expect(ended.data?.state).toBe('ended')
 
       // Its Run is open to everybody, the Issue it works on is not.
       const hidden = await session(USERS.member.userId, prv.issueId)

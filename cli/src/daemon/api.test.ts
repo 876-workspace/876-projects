@@ -760,12 +760,14 @@ describe('createDaemonVerificationApi', () => {
     token = 'renewed'
     await api.ackCommand?.('dcmd_1')
     await api.reportCommandResult?.('dcmd_1', { status: 'running' })
+    await api.cancelExecution?.('agex_1')
     expect(
       [...http.get.mock.calls, ...http.post.mock.calls].map((call) =>
         call.at(-1)
       )
     ).toEqual([
       { 'x-876-machine-token': 'first' },
+      { 'x-876-machine-token': 'renewed' },
       { 'x-876-machine-token': 'renewed' },
       { 'x-876-machine-token': 'renewed' },
     ])

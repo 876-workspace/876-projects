@@ -26,6 +26,7 @@ import {
 } from '../issue-claims/issue-claim.api.js'
 import {
   sessionOwner,
+  sessionRights,
   sessionWriteRefusal,
   withoutHiddenIssues,
 } from './agent-session.access.js'
@@ -232,7 +233,9 @@ export async function update(req: Request, res: Response) {
       await service.update(
         params.data.organizationId,
         params.data.sessionId,
-        body.data
+        body.data,
+        undefined,
+        sessionRights(res)
       )
     )
 
@@ -255,7 +258,13 @@ export async function update(req: Request, res: Response) {
               res,
               params.data.organizationId
             ),
-          }
+            refuseSession: sessionWriteRefusal(
+              req,
+              res,
+              params.data.organizationId
+            ),
+          },
+      sessionRights(res)
     )
   )
 }
@@ -273,7 +282,8 @@ export async function end(req: Request, res: Response) {
     await service.end(
       params.data.organizationId,
       params.data.sessionId,
-      body.data
+      body.data,
+      sessionRights(res)
     )
   )
 }

@@ -228,7 +228,10 @@ async function isDirectChildWithoutProcess(
 /**
  * True for a session that an orchestrator made for a worker and that no
  * process or harness conversation has taken. The worker that got its id acts
- * on it from a connection of its own, which has no session.
+ * on it from a connection of its own, which has no session. Nothing here tells
+ * that worker from another chat that learned the id, or whose the parent is.
+ * The API does: it allows the change to the person of the parent, and refuses a
+ * connection that names nobody once the session has an owner.
  */
 async function isUntakenWorkerSession(
   client: ProjectsOperatorClient,

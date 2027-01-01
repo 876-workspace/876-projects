@@ -51,6 +51,7 @@ import {
   releaseLapsed,
 } from '../issue-claims/index.js'
 import { isHandoffSession } from '../delivery/handoff-runtime.js'
+import { ownerOfLine, type SessionRights } from './agent-session.owner.js'
 import { moveLineage } from './agent-session.lineage.js'
 import {
   NO_TAKEOVER,
@@ -93,8 +94,21 @@ class SessionError extends Error {
     super(code)
   }
 }
-/** An open session appeared after the rights on it were asked. */
+/** A session appeared or got another owner after the rights were asked. */
 class RightsNotAskedError extends Error {}
+
+/** Fails when the session works for somebody else than when rights were asked. */
+async function checkOwner(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  id: string,
+  rights: SessionRights | undefined
+) {
+  if (!rights) return
+  const line = await repository.sessionLine(tenantId, id, tx)
+  if (ownerOfLine(line) !== rights.ownerUserId) throw new RightsNotAskedError()
+}
+
 export const fail = (
   code: ProjectsErrorCode,
   options?: ErrorOptions
@@ -182,6 +196,22 @@ export async function execute<T>(
         error: getError('agent-sessions/transaction-timeout'),
       }
     throw error
+  }
+}
+/** Writes once more, with the rights of now, when the owner changed meanwhile. */
+async function asOwner<T>(
+  organizationId: string,
+  rights: SessionRights | undefined,
+  operation: (tx: Prisma.TransactionClient, tenantId: string) => Promise<T>
+): Promise<ServiceResult<T>> {
+  try {
+    return await execute(organizationId, operation)
+  } catch (error) {
+    if (!rights || !(error instanceof RightsNotAskedError)) throw error
+    const refusal = await rights.askAgain()
+    return refusal
+      ? { data: null, error: refusal }
+      : execute(organizationId, operation)
   }
 }
 const lockedSession = (
@@ -1286,7 +1316,9 @@ async function startOnBrief(
   organizationId: string,
   briefId: string,
   input: StartAgentSessionInput,
-  createdByUserId?: string | null
+  createdByUserId?: string | null,
+  /** Asked only when a new attempt goes under a parent that the call names. */
+  refuseParent?: (id: string) => Promise<ProjectsError | null>
 ): Promise<ServiceResult<AgentSessionStartResult>> {
   // Dynamic import: the delivery service imports this module for parents.
   const { joinBriefAttempt } =
@@ -1301,6 +1333,7 @@ async function startOnBrief(
     ...(input.repository ? { repository: input.repository } : {}),
     ...(input.branch ? { branch: input.branch } : {}),
     ...(input.join !== undefined ? { join: input.join } : {}),
+    ...(refuseParent ? { refuseParent } : {}),
   })
   if (joined.error) return { data: null, error: joined.error }
   const { id, runId } = joined.data.execution
@@ -1794,13 +1827,14 @@ export async function start(
   let context: StartContext | null = null
   // Rights may reach Core, so they are asked before a transaction holds locks.
   const refusals = new Map<string, ProjectsError | null>()
-  const askExisting = async () => {
-    if (!input.nativeRef || (!canWriteExistingProject && !refuseSession)) return
+  const askExisting = async (): Promise<boolean> => {
+    if (!input.nativeRef || (!canWriteExistingProject && !refuseSession))
+      return false
     const open = await repository.placeOfOpenNativeRef(
       tenant.data.id,
       input.nativeRef
     )
-    if (!open) return
+    if (!open) return false
     const writable =
       !canWriteExistingProject ||
       context?.project.id === open.projectId ||
@@ -1811,22 +1845,61 @@ export async function start(
         ? ((await refuseSession?.(open.id, 'nativeRef')) ?? null)
         : getError('agent-sessions/not-found', { param: 'nativeRef' })
     )
+    return true
   }
-  /** Fails unless the caller may change this open session of the same chat. */
-  const checkExisting = (open: repository.OpenSessionRow) => {
+  /** Why the caller may not put a session under this one. */
+  const refuseParent = async (
+    id: string,
+    projectId: string
+  ): Promise<ProjectsError | null> => {
+    // Without access to its Project a parent reads as one that does not exist.
+    if (
+      canWriteExistingProject &&
+      projectId !== context?.project.id &&
+      !(await canWriteExistingProject(projectId))
+    )
+      return getError('agent-sessions/not-found', { param: 'parent' })
+    return (await refuseSession?.(id, 'parent')) ?? null
+  }
+  const askParent = async () => {
+    // A Brief attempt may be there already, which then keeps its parent.
+    if (!input.parent || input.briefId) return
+    if (!canWriteExistingProject && !refuseSession) return
+    let place: { id: string; projectId: string } | null
+    if ('sessionId' in input.parent) {
+      const id = input.parent.sessionId
+      const projectId = await repository.projectOfSession(tenant.data!.id, id)
+      place = projectId ? { id, projectId } : null
+    } else
+      place = await repository.placeOfOpenNativeRef(
+        tenant.data!.id,
+        input.parent.nativeRef
+      )
+    if (place)
+      refusals.set(
+        `${place.id} ${place.projectId}`,
+        await refuseParent(place.id, place.projectId)
+      )
+  }
+  // The same chat keeps its session, and a parent is read for a new one only.
+  const askRights = async () => {
+    if (!(await askExisting())) await askParent()
+  }
+  /** Fails unless the caller may change this session. */
+  const checkRights = (open: { id: string; run: { projectId: string } }) => {
     if (!canWriteExistingProject && !refuseSession) return
     const refusal = refusals.get(`${open.id} ${open.run.projectId}`)
     if (refusal === undefined) throw new RightsNotAskedError()
     if (refusal) fail(refusal.code, refusal)
   }
   const withRights = async <T>(run: () => Promise<T>): Promise<T> => {
-    await askExisting()
+    await askRights()
     try {
       return await run()
     } catch (error) {
       // A hook of the same chat registered the session in between.
       if (!(error instanceof RightsNotAskedError)) throw error
-      await askExisting()
+      await askRights()
       return run()
     }
   }
@@ -1838,7 +1911,7 @@ export async function start(
         execute(organizationId, async (tx, tenantId) => {
           const open = await findOpenByNativeRef(tx, tenantId, input.nativeRef!)
           if (!open || !(await onStandingIssue(tx, tenantId, open))) return null
-          checkExisting(open)
+          checkRights(open)
           const timestamp = now()
           await tx.execution.update({
             where: { id: open.id },
@@ -1855,7 +1928,16 @@ export async function start(
       )
       if (retired.error) return { data: null, error: retired.error }
     }
-    return startOnBrief(organizationId, input.briefId, input, createdByUserId)
+    return startOnBrief(
+      organizationId,
+      input.briefId,
+      input,
+      createdByUserId,
+      async (id) => {
+        const projectId = await repository.projectOfSession(tenant.data.id, id)
+        return projectId ? refuseParent(id, projectId) : null
+      }
+    )
   }
   const hasExplicitParentSessionId = Boolean(
     input.parent && 'sessionId' in input.parent
@@ -1875,29 +1957,6 @@ export async function start(
         return { data: null, error: getError(error.code, error.options) }
       throw error
     }
-  }
-  // The route checks the Project the request names, which can be another one
-  // than the parent's. Asked before the transaction: it may reach Core.
-  let writableParentProject: string | null = null
-  if (input.parent && canWriteExistingProject) {
-    const parentProject =
-      'sessionId' in input.parent
-        ? await repository.projectOfSession(
-            tenant.data.id,
-            input.parent.sessionId
-          )
-        : (
-            await repository.placeOfOpenNativeRef(
-              tenant.data.id,
-              input.parent.nativeRef
-            )
-          )?.projectId
-    if (
-      parentProject &&
-      parentProject !== context?.project.id &&
-      (await canWriteExistingProject(parentProject))
-    )
-      writableParentProject = parentProject
   }
   const startInTransaction = async (
     tx: Prisma.TransactionClient,
@@ -1926,7 +1985,7 @@ export async function start(
       : null
 
     if (existingByRef) {
-      checkExisting(existingByRef)
+      checkRights(existingByRef)
       // An unplanned session moves to the real Issue's Run when the agent
       // names its work; the Execution (and its live card) stays the same.
       // PROJ-220: a session wrongly registered as another orchestrator's
@@ -2097,6 +2156,7 @@ export async function start(
           repository.retrieveParent,
           repository.retrieveParent
         )
+        checkRights(parent)
       } else {
         const openParent = await findOpenByNativeRef(
           tx,
@@ -2112,6 +2172,7 @@ export async function start(
             repository.retrieveParent,
             repository.retrieveParent
           )
+          checkRights(parent)
         } else {
           if (!context)
             return fail('agent-sessions/project-required', {
@@ -2147,14 +2208,6 @@ export async function start(
       }
     }
 
-    // Without access to its Project a parent reads as one that does not exist.
-    if (
-      parent &&
-      canWriteExistingProject &&
-      parent.run.projectId !== context?.project.id &&
-      parent.run.projectId !== writableParentProject
-    )
-      fail('agent-sessions/not-found', { param: 'parent' })
     if (
       parent &&
       parent.delegationDepth + 1 > (parent.run.delegationMaxDepth ?? 2)
@@ -2463,7 +2516,8 @@ async function reparent(
   tenantId: string,
   row: SessionRow,
   parentId: string | null,
-  canWrite: (projectId: string) => boolean
+  canWrite: (projectId: string) => boolean,
+  refusal: ProjectsError | null
 ) {
   if (parentId === null) {
     await moveLineage(tx, tenantId, row, null, 0)
@@ -2480,6 +2534,7 @@ async function reparent(
       !canWrite(parent.run.projectId))
   )
     return fail('agent-sessions/not-found', { param: 'parentId' })
+  if (refusal) return fail(refusal.code, refusal)
   if (parent.finishedAt || parent.sessionOutcome)
     return fail('agent-sessions/ended', { param: 'parentId' })
   // Walk the new parent's ancestors: reaching this session would be a cycle.
@@ -2510,7 +2565,13 @@ export async function update(
     actorUserId?: string | null
     createdByUserId?: string | null
     canWriteProject?: (projectId: string) => Promise<boolean>
-  }
+    /** Why the caller may not put the session under this one. */
+    refuseSession?: (
+      sessionId: string,
+      param: string
+    ) => Promise<ProjectsError | null>
+  },
+  rights?: SessionRights
 ) {
   const createdByUserId =
     options?.createdByUserId === undefined
@@ -2581,12 +2642,16 @@ export async function update(
       }
     }
   }
+  const parentRefusal =
+    newParentId && parentProjectId
+      ? ((await options?.refuseSession?.(newParentId, 'parentId')) ?? null)
+      : null
   const canWrite = (projectId: string): boolean => {
     const grant = grants.get(projectId)
     if (grant && 'error' in grant) throw grant.error
     return grant?.allowed ?? false
   }
-  return execute(organizationId, async (tx, tenantId) => {
+  return asOwner(organizationId, rights, async (tx, tenantId) => {
     const timestamp = now()
     // Most updates repeat what is recorded. Those need no lock on the Run: the
     // clocks they write hold whatever another update changes meanwhile.
@@ -2608,6 +2673,7 @@ export async function update(
       }
     }
     const row = await lockedSession(tx, tenantId, id)
+    await checkOwner(tx, tenantId, id, rights)
     checkIdentityOwner(row, input)
 
     let moved: { runId: string; projectId: string; issueId: string } | null =
@@ -2737,7 +2803,7 @@ export async function update(
       input.parentId !== undefined &&
       input.parentId !== row.parentExecutionId
     )
-      await reparent(tx, tenantId, row, input.parentId, canWrite)
+      await reparent(tx, tenantId, row, input.parentId, canWrite, parentRefusal)
     const stageChanged =
       input.stage && input.stage !== (row.sessionStage ?? 'implementing')
     const previousRunId = row.runId
@@ -2906,13 +2972,15 @@ export async function moveBucketSessionToIssue(
 export async function end(
   organizationId: string,
   id: string,
-  input: EndAgentSessionInput & { onlyUnowned?: true }
+  input: EndAgentSessionInput & { onlyUnowned?: true },
+  rights?: SessionRights
 ) {
   let ownerTenantId = ''
   let closedRunExecutions: string[] = []
-  const result = await execute(organizationId, async (tx, tenantId) => {
+  const result = await asOwner(organizationId, rights, async (tx, tenantId) => {
     ownerTenantId = tenantId
     const row = await lockedSession(tx, tenantId, id)
+    await checkOwner(tx, tenantId, id, rights)
     const timestamp = now()
     if (input.onlyUnowned) {
       if (input.outcome !== 'cancelled')

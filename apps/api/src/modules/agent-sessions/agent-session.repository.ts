@@ -1255,9 +1255,13 @@ const sessionLineSelect = {
 } satisfies Prisma.ExecutionSelect
 
 /** A session and its ancestors with their ownership facts, the session first. */
-export async function sessionLine(tenantId: string, id: string) {
+export async function sessionLine(
+  tenantId: string,
+  id: string,
+  db: Pick<Prisma.TransactionClient, 'execution'> = prisma
+) {
   const read = (sessionId: string) =>
-    prisma.execution.findFirst({
+    db.execution.findFirst({
       where: { tenantId, id: sessionId },
       select: sessionLineSelect,
     })

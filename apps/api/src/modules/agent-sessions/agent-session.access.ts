@@ -7,10 +7,10 @@ import {
   type ProjectsError,
 } from '../../http/errors.js'
 import { sendProjectsResult } from '../../http/result.js'
+import { isAgentRequest } from '../../http/person-attestation.js'
 import { getActorUserId, getSessionPrincipal } from '../../http/session-auth.js'
 import { getLogger } from '../../platform/logger.js'
 import { isWorkspaceAdmin } from '../../platform/workspace-membership.js'
-import { LOCAL_OPERATOR_USER_ID } from '../../providers/identity/local-service.js'
 import { recordDeliveryEvent } from '../delivery/delivery.event-write.js'
 import { isMachineToken } from '../delivery/delivery.machine-service.js'
 import {
@@ -25,7 +25,10 @@ import * as tenants from '../tenants/index.js'
 import {
   mayWriteSession,
   nameOwners,
-  ownerOf,
+  ownerOfLine,
+  person,
+  type SessionLine,
+  type SessionRights,
   type SessionWriter,
 } from './agent-session.owner.js'
 import * as repository from './agent-session.repository.js'
@@ -33,20 +36,7 @@ import { mayShowIssue } from './live-record.mapper.js'
 
 const log = getLogger('agent-sessions')
 
-type Line = Awaited<ReturnType<typeof repository.sessionLine>>
-
-/** The installation's own key owns what it enrolled for everybody. */
-const person = (userId: string | null | undefined): string | null =>
-  userId && userId !== LOCAL_OPERATOR_USER_ID ? userId : null
-
-/** Whose the first session of a line is. */
-const ownerOfLine = (line: Line): string | null =>
-  line.reduceRight<string | null>(
-    (parentOwner, session) => person(ownerOf(session, parentOwner)),
-    null
-  )
-
-const claimedName = (line: Line, userId: string): string | null => {
+const claimedName = (line: SessionLine, userId: string): string | null => {
   for (const session of line)
     for (const claim of session.issueClaims)
       if (claim.ownerUserId === userId && claim.ownerName)
@@ -68,29 +58,45 @@ export async function sessionOwner(
 
 /**
  * Who calls, from the strongest proof: a person's session, the person a signed
- * service token names, then the one a service key names. The
- * `x-876-agent-session` header names the session to credit, not the caller.
+ * service token names, then the one a service key names. An agent that names no
+ * person acts for the one its own session works for. It is never the service
+ * itself, so without any of these it is a person without a name.
  */
-async function writerOf(req: Request, res: Response): Promise<SessionWriter> {
+async function writerOf(
+  req: Request,
+  res: Response,
+  tenantId: string | null
+): Promise<SessionWriter> {
   const { projectsDelegation: delegation, projectsAuth: auth } = res.locals as {
     projectsDelegation?: { executionId: string }
     projectsAuth?: { userId?: string | null }
   }
   if (delegation) return { kind: 'worker', executionId: delegation.executionId }
-  let userId =
+  const userId =
     getSessionPrincipal(res)?.userId ??
     person(auth?.userId) ??
     getActorUserId(req, res)
-  if (!userId && req.header('x-actor-membership-id')?.trim()) {
-    const actor = await resolveProjectActor(req, res)
-    userId = (actor.launcher ?? actor).attestedUserId ?? null
-    // A membership that names nobody is not the service itself.
-    if (!userId) return { kind: 'person', userId: '' }
+  if (userId) return { kind: 'person', userId }
+  const agentSession = req.header('x-876-agent-session')?.trim()
+  const membership = req.header('x-actor-membership-id')?.trim()
+  if (!membership && !isAgentRequest(req, res)) return { kind: 'service' }
+  if (agentSession && !membership && tenantId) {
+    const owner = ownerOfLine(
+      await repository.sessionLine(tenantId, agentSession)
+    )
+    if (owner) return { kind: 'person', userId: owner }
   }
-  return userId ? { kind: 'person', userId } : { kind: 'service' }
+  if (!agentSession && !membership) return { kind: 'person', userId: '' }
+  const actor = await resolveProjectActor(req, res)
+  const named = actor.launcher ?? actor
+  return {
+    kind: 'person',
+    userId: (!named.denied && person(named.attestedUserId)) || '',
+  }
 }
 
 function isAdmin(res: Response, organizationId: string, userId: string) {
+  if (!userId) return Promise.resolve(false)
   const session = getSessionPrincipal(res)
   return session?.userId === userId && session.organizationRole !== undefined
     ? Promise.resolve(isOrganizationAdminRole(session.organizationRole))
@@ -105,7 +111,7 @@ function isAdmin(res: Response, organizationId: string, userId: string) {
 async function isHost(
   req: Request,
   tenantId: string,
-  session: Line[number],
+  session: SessionLine[number],
   userId: string,
   report: boolean
 ): Promise<boolean> {
@@ -125,7 +131,12 @@ async function isHost(
 
 type Decision =
   | { error: ProjectsError }
-  | { error: null; asAdmin: null | (() => Promise<void>) }
+  | {
+      error: null
+      asAdmin: null | (() => Promise<void>)
+      /** Undefined where the answer does not rest on an owner. */
+      ownerUserId?: string | null
+    }
 
 async function decide(
   req: Request,
@@ -134,7 +145,8 @@ async function decide(
   sessionId: string,
   options: { report?: boolean; param?: string }
 ): Promise<Decision> {
-  const writer = await writerOf(req, res)
+  const tenant = await tenants.resolveTenant(organizationId)
+  const writer = await writerOf(req, res, tenant?.id ?? null)
   if (writer.kind === 'service') return { error: null, asAdmin: null }
   const fail = (code: Parameters<typeof getError>[0], more?: ErrorOptions) => ({
     error: getError(code, {
@@ -142,7 +154,6 @@ async function decide(
       ...more,
     }),
   })
-  const tenant = await tenants.resolveTenant(organizationId)
   const line = tenant ? await repository.sessionLine(tenant.id, sessionId) : []
   const session = line[0]
   if (!tenant || !session) return fail('agent-sessions/not-found')
@@ -171,7 +182,7 @@ async function decide(
       isAdmin: (userId) => isAdmin(res, organizationId, userId),
     }
   )
-  if (answer === 'yes') return { error: null, asAdmin: null }
+  if (answer === 'yes') return { error: null, asAdmin: null, ownerUserId }
   if (answer === 'unknown') return fail('projects/identity-unavailable')
   if (answer === 'no') {
     const owner = ownerUserId
@@ -186,6 +197,7 @@ async function decide(
   const userId = (writer as { userId: string }).userId
   return {
     error: null,
+    ownerUserId,
     asAdmin: async () => {
       const admin = { userId, userName: null as string | null }
       await nameOwners(organizationId, [admin])
@@ -209,13 +221,30 @@ async function decide(
   }
 }
 
-/** Records what an administrator changed before the answer to it goes out. */
-function recordBeforeAnswer(res: Response, record: () => Promise<void>) {
+const ADMIN_CHANGES = Symbol('agent-session-admin-changes')
+const SESSION_RIGHTS = Symbol('agent-session-rights')
+
+/**
+ * Records what an administrator changed before the answer to it goes out. The
+ * newest answer about a session counts, when its rights were asked twice.
+ */
+function recordBeforeAnswer(
+  res: Response,
+  sessionId: string,
+  record: (() => Promise<void>) | null
+) {
+  const locals = res.locals as {
+    [ADMIN_CHANGES]?: Map<string, () => Promise<void>>
+  }
+  const known = locals[ADMIN_CHANGES]
+  if (!record) return void known?.delete(sessionId)
+  if (known) return void known.set(sessionId, record)
+  const changes = (locals[ADMIN_CHANGES] = new Map([[sessionId, record]]))
   const answer = res.json.bind(res)
   res.json = (body) => {
     res.json = answer
     if (res.statusCode >= 400) return answer(body)
-    void record()
+    void Promise.all([...changes.values()].map((change) => change()))
       .catch((error: unknown) =>
         log.error({ error }, 'agent-session-admin-change-not-recorded')
       )
@@ -238,10 +267,14 @@ export function sessionWriteRefusal(
       ...(param ? { param } : {}),
     })
     if (decision.error) return decision.error
-    if (decision.asAdmin) recordBeforeAnswer(res, decision.asAdmin)
+    recordBeforeAnswer(res, sessionId, decision.asAdmin)
     return null
   }
 }
+
+/** What the guard of this request found out about its session. */
+export const sessionRights = (res: Response): SessionRights | undefined =>
+  (res.locals as { [SESSION_RIGHTS]?: SessionRights })[SESSION_RIGHTS]
 
 /**
  * Lets only those change a session whom `mayWriteSession` allows. It follows
@@ -256,19 +289,31 @@ export function requireSessionWriter(
 ): RequestHandler {
   return async (req, res, next) => {
     try {
-      const sessionId = sessionIdFor(req)
+      const named = sessionIdFor(req)
+      const sessionId = typeof named === 'string' ? named.trim() : ''
       // Without one the request is invalid, which its own check explains.
-      if (typeof sessionId !== 'string' || !sessionId.trim()) return next()
-      const decision = await decide(
-        req,
-        res,
-        String(req.params.organizationId),
-        sessionId.trim(),
-        options
-      )
-      if (decision.error)
-        return sendProjectsResult(res, { data: null, error: decision.error })
-      if (decision.asAdmin) recordBeforeAnswer(res, decision.asAdmin)
+      if (!sessionId) return next()
+      const rights: SessionRights = { ownerUserId: null, askAgain: ask }
+      async function ask() {
+        const decision = await decide(
+          req,
+          res,
+          String(req.params.organizationId),
+          sessionId,
+          options
+        )
+        if (decision.error) return decision.error
+        recordBeforeAnswer(res, sessionId, decision.asAdmin)
+        if (decision.ownerUserId !== undefined) {
+          rights.ownerUserId = decision.ownerUserId
+          ;(res.locals as { [SESSION_RIGHTS]?: SessionRights })[
+            SESSION_RIGHTS
+          ] = rights
+        }
+        return null
+      }
+      const error = await ask()
+      if (error) return sendProjectsResult(res, { data: null, error })
       next()
     } catch (error) {
       if (!sendAccessFailure(res, error)) next(error)

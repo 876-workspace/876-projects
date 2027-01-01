@@ -1,6 +1,11 @@
+import type { ProjectsError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
+import { LOCAL_OPERATOR_USER_ID } from '../../providers/identity/local-service.js'
 import { providers } from '../../providers/index.js'
-import type { listOwnershipFacts } from './agent-session.repository.js'
+import type {
+  listOwnershipFacts,
+  sessionLine,
+} from './agent-session.repository.js'
 
 const log = getLogger('agent-sessions')
 
@@ -24,6 +29,26 @@ export function ownerOf(
     parentOwner ??
     (machine?.visibility === 'private' ? machine.ownerUserId : null)
   )
+}
+
+/** The installation's own key owns what it enrolled for everybody. */
+export const person = (userId: string | null | undefined): string | null =>
+  userId && userId !== LOCAL_OPERATOR_USER_ID ? userId : null
+
+export type SessionLine = Awaited<ReturnType<typeof sessionLine>>
+
+/** Whose the first session of a line is. */
+export const ownerOfLine = (line: SessionLine): string | null =>
+  line.reduceRight<string | null>(
+    (parentOwner, session) => person(ownerOf(session, parentOwner)),
+    null
+  )
+
+/** What a check of rights rested on, for the write that follows it. */
+export type SessionRights = {
+  ownerUserId: string | null
+  /** Asks again and keeps the new owner. Answers why the caller may not. */
+  askAgain: () => Promise<ProjectsError | null>
 }
 
 /** Who asks to change a session. */
