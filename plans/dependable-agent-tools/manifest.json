@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1798760241,
+  "importedAt": 1798761215,
   "project": "PROJ",
   "planId": "wpg_01a2ce76d69370279292b097d8ae8982",
   "runId": "imprun_01a2ce7660a571ac989d5dd99ae12e21",
@@ -12,7 +12,7 @@
     "plan.md": {
       "kind": "plan",
       "id": "wpg_01a2ce76d69370279292b097d8ae8982",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Dependable agent tools",
         "body": "Base: `main` at `5cfd65ee8` (2026-12-30).\nIntegration branch: `feature/dependable-agent-tools`\nGoal: `dependable-agent-tools`. Plan Issue: PROJ-1545\n\n## Summary\n\nOrchestrators meet the same errors in nearly every session with 876 Projects. The transcripts of 28 to 31 December 2026 hold 1,738 calls to the tools and the command line, and 146 of them were refused. This plan removes the causes: a session that belongs to another chat, a limit on workers that nobody wants, calls refused although their meaning is clear, launches that cannot reach another machine, failures without a reason, and a record check that asks for something it cannot accept. It also folds finished agents away in the live view, because an orchestrator may now manage any number of them.\n\n## Current evidence\n\n| Refusal | Count in four days | Cause | Phase |\n| --- | --- | --- | --- |\n| \"876 record standard not met\" | 48 | The check is a script on the machine with rules of its own. The tool help and the examples do not name them. | 6 |\n| \"This agent session has ended\" | 18 | A final report ends the session, then the agent's own last call fails | 3 |\n| \"use your bound session to create a child\" | 16 | Two chats share one entry in the process registry, and the text explains nothing | 2, 3 |\n| `ref: expected a valid value` | 6 | `ref` of a create is dropped | 3 |\n| `stage: accepted values: planning, implementing` | 6 | The schema offers six stages, `start` takes two | 3 |\n| `tasks` not used by `end`, `workflow` for `name` | 8 | Strict field lists | 3 |\n| \"20 workers at once\" | 3 or more, each for hours | A preference with 20 as default and highest value, which counts canceled sessions | 1 |\n| \"Request the recipe on the target machine.\" | every try | `delegate` never reaches the code for another machine | 4 |\n| `startup-failed: exit status 1` | every failed start | Worker output is only read over TCP, and Rex listens on a Unix socket | 5 |\n\n## Decisions\n\n- [No limit on the workers of an orchestrator](decisions/D01-no-limit-on-the-workers-of-an-orchestrator.md)\n- [Calls with one meaning run](decisions/D02-calls-with-one-meaning-run.md)\n- [One owner of the record rules](decisions/D03-one-owner-of-the-record-rules.md)\n\n## Phases\n\n| Phase | Name | Issue | Needs | Brief |\n| --- | --- | --- | --- | --- |\n| 1 | Launches without a limit on workers | PROJ-1544 | none | briefs/01-launches-without-a-limit-on-workers.md |\n| 2 | Own session for every chat and sub-agent | PROJ-1543, PROJ-1542, PROJ-1536 | none | briefs/02-own-session-for-every-chat-and-sub-agent.md |\n| 3 | Tool calls with one meaning | PROJ-1546 | none | briefs/03-tool-calls-with-one-meaning.md |\n| 4 | Launches on another machine | PROJ-1506 | none | briefs/04-launches-on-another-machine.md |\n| 5 | Reasons for failed workers | PROJ-1500 | none | briefs/05-reasons-for-failed-workers.md |\n| 6 | Record check and to-do reminder in the repository | PROJ-1481, PROJ-1535, PROJ-1532, PROJ-1548 | none | briefs/06-record-check-and-to-do-reminder.md |\n| 7 | Finished agents folded away | PROJ-1547 | none | briefs/07-finished-agents-folded-away.md |\n\nAll seven start at once. `guidance/duet-tasks.md` names the files that two phases touch.\n\n## Out of scope\n\n- The repeated data in `projects_context` (PROJ-1358) and in the context of a session without an Issue (PROJ-1531).\n- A check that a session has read the writing guide (PROJ-1541).\n- A refusal before the launch when an account has no credit (PROJ-1518). Phase 5 only shows the reason.\n\n## Risks and open questions\n\n- Phase 2 decides which session a process belongs to. A mistake there lets one chat write to the session of another, which is the defect itself. Its Brief lists the cases.\n- Phase 3 may never let a call reach a session of somebody else. The checks of ownership stay as they are.\n- The API must be live before the new tools: `start` sends stages that the present API refuses.\n\n## Verification\n\n1. The changed tests, the database tests named in the Briefs and the typecheck of each changed package pass.\n2. On both machines, after the release: two chats of one remote-control server show their own session, a launch from one machine starts on the other, and a worker with a model its account lacks names that model as the reason.\n3. An orchestrator with more than 20 canceled and finished workers launches another.\n4. The count of refused calls of one full day, by the same script as before, is under 2 in 100.\n"
@@ -31,7 +31,7 @@
     "briefs/01-launches-without-a-limit-on-workers.md": {
       "kind": "brief",
       "id": "impbrf_01a2ce76f9a0728f90858f6b4e845a4c",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Launches without a limit on workers",
         "objective": "876 never refuses a launch because of the number of workers an orchestrator has.",
@@ -51,7 +51,7 @@
     "briefs/02-own-session-for-every-chat-and-sub-agent.md": {
       "kind": "brief",
       "id": "impbrf_01a2ce76fd87759091e681608cd3809c",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Own session for every chat and sub-agent",
         "objective": "The 876 tools of a chat always act as the session of that chat, and a sub-agent that starts with its own Issue is recorded on that Issue.",
@@ -73,7 +73,7 @@
     "briefs/03-tool-calls-with-one-meaning.md": {
       "kind": "brief",
       "id": "impbrf_01a2ce77017275c79e630b02d40ee536",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Tool calls with one meaning",
         "objective": "The six calls below, which orchestrators and workers send every day, work or say plainly what to send.",
@@ -100,7 +100,7 @@
     "briefs/04-launches-on-another-machine.md": {
       "kind": "brief",
       "id": "impbrf_01a2ce770563715abe197b2fa86eafdb",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Launches on another machine",
         "objective": "`eight76 delegate --brief <id> --machine <name>` starts the worker on that machine, from any machine of the fleet.",
@@ -121,7 +121,7 @@
     "briefs/05-reasons-for-failed-workers.md": {
       "kind": "brief",
       "id": "impbrf_01a2ce7709557450adfa357fc8c205c1",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Reasons for failed workers",
         "objective": "A worker that fails to start, or fails later, says why in the words of its own tool.",
@@ -141,7 +141,7 @@
     "briefs/06-record-check-and-to-do-reminder.md": {
       "kind": "brief",
       "id": "impbrf_01a2ce770d1e710c9a9003e71793c819",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Record check and to-do reminder in the repository",
         "objective": "An agent that follows `projects_describe` passes the record check at the first try, and the to-do reminder comes once for each step.",
@@ -166,7 +166,7 @@
     "briefs/07-finished-agents-folded-away.md": {
       "kind": "brief",
       "id": "impbrf_01a2ce7710e575f7b3a2d588bc8c3833",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Finished agents folded away",
         "objective": "The live view shows the agents that run or need attention. Finished ones sit behind one line that opens in place.",
@@ -185,7 +185,7 @@
     "decisions/D01-no-limit-on-the-workers-of-an-orchestrator.md": {
       "kind": "decision",
       "id": "impdec_01a2ce7714877721b4331a174cef097a",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "No limit on the workers of an orchestrator",
         "body": "The preference `delegation.maxConcurrentWorkers` refuses a launch when an orchestrator has 20 open workers. Its default is also its highest value. On 2026-12-31 it refused launches while 2 workers ran, because 18 canceled ones were counted.\n\nOwner, 2026-12-31: there is no limit on the number of agents an orchestrator manages. The preference, its check and its error are removed, not raised.\n\nWhat protects a machine stays: its memory floor, its slots and the queue. A full machine holds a launch in the queue and never refuses it for the number of workers. The rule for the depth of delegation stays too.",
@@ -195,7 +195,7 @@
     "decisions/D02-calls-with-one-meaning-run.md": {
       "kind": "decision",
       "id": "impdec_01a2ce77157e7757a38273952e518a8f",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Calls with one meaning run",
         "body": "Until now a write is never changed and then run: `corrections.ts` answers with the corrected call, and the agent sends it again. That costs a second call and shows an error each time.\n\nA call runs when only one meaning is possible and nothing that was sent is lost. That holds for writes too. The Briefs name each case; there is no general guessing of field names in writes.\n\nA call is still refused when:\n\n- two meanings are possible,\n- a value would be dropped,\n- the caller does not own the session or record, or\n- the action cannot be undone and `confirm` is missing.\n\nA call that comes too late and has nothing left to do, such as `end` for a session that has ended, answers without an error and says what the state is and what was not saved.",
@@ -205,7 +205,7 @@
     "decisions/D03-one-owner-of-the-record-rules.md": {
       "kind": "decision",
       "id": "impdec_01a2ce77166174c19b3cac33f18c1857",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "One owner of the record rules",
         "body": "Three places say what a record needs: `RECORD_HEADINGS` and its neighbours in `sdk/src/work-lints.ts`, the handbook in `.agents/rules/projects`, and a Python script on each machine that Claude Code runs before a write. They disagree, so an agent that follows the tool help is refused by the script.\n\n`sdk/src/work-lints.ts` holds the rules. The check before a write, `projects_describe` and the errors of the API read them from there. The check becomes a command of `eight76` and is installed by `eight76 setup` like the other hooks. The script on the machines goes.\n\nThe check stays as strict as the script is today. One thing changes: a long Issue without a Goal passes when its text gives the reason in a line that begins with `No Goal:`.",
