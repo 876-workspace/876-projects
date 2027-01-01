@@ -62,7 +62,7 @@ it.each([
     expect(toPresenceExecution(current, now).live).toBe(true)
     render(<AgentSessionRow session={current} now={now} onSelect={vi.fn()} />)
     // One status word on the card; telemetry states stay off the face.
-    expect(screen.getByText('Working')).toBeInTheDocument()
+    expect(screen.getByText('Implementing')).toBeInTheDocument()
     expect(screen.queryByText(label)).toBeNull()
   }
 )
@@ -123,7 +123,7 @@ it('labels quiet and stalled sessions from server activity', () => {
   const { rerender } = render(
     <AgentSessionRow session={session} now={start + 300} onSelect={vi.fn()} />
   )
-  expect(screen.getByText('Working')).toBeInTheDocument()
+  expect(screen.getByText('Implementing')).toBeInTheDocument()
   expect(screen.getByTestId('last-sync')).toHaveTextContent('Synced 5m ago')
   rerender(
     <AgentSessionRow session={session} now={start + 3600} onSelect={vi.fn()} />
@@ -156,14 +156,14 @@ it('shows a stuck Projects MCP call on the lead card until the call clears', () 
   const { rerender } = render(
     <AgentSessionRow session={current} now={toolAt + 59} onSelect={onSelect} />
   )
-  expect(screen.getByText('Working')).toBeInTheDocument()
+  expect(screen.getByText('Implementing')).toBeInTheDocument()
   rerender(
     <AgentSessionRow session={current} now={toolAt + 60} onSelect={onSelect} />
   )
   expect(
     screen.getByText('Stuck: waiting on projects_read for 1 min')
   ).toBeInTheDocument()
-  expect(screen.queryByText('Working')).toBeNull()
+  expect(screen.queryByText('Implementing')).toBeNull()
   expect(screen.queryByTestId('run-duration')).toBeNull()
   expect(screen.queryByTestId('last-sync')).toBeNull()
 
@@ -185,7 +185,7 @@ it('shows a stuck Projects MCP call on the lead card until the call clears', () 
     />
   )
   expect(screen.queryByText(/^Stuck:/)).toBeNull()
-  expect(screen.getByText('Working')).toBeInTheDocument()
+  expect(screen.getByText('Implementing')).toBeInTheDocument()
   expect(screen.getByTestId('run-duration')).toBeInTheDocument()
   expect(screen.getByTestId('last-sync')).toBeInTheDocument()
 })
@@ -325,72 +325,9 @@ it('shows an ended worker outcome without an in-flight progress bar', () => {
   fireEvent.click(screen.getByRole('button', { name: '1 finished' }))
   const row = screen.getByText('Stopped worker').closest('li')!
   expect(within(row).getByTestId('row-face')).toHaveTextContent(
-    /^Stopped: taken over · ended/
+    /^Stopped .+: taken over$/
   )
   expect(within(row).queryByRole('progressbar')).toBeNull()
-})
-it('shows pending access requests from the parent session only', () => {
-  renderRow({
-    ...session,
-    accessRequests: [
-      {
-        id: 'a',
-        executionId: 'child',
-        issueId: 'issue-2',
-        capability: 'issue.read',
-        reason: 'Needs the sibling API issue',
-        status: 'pending',
-      },
-      {
-        id: 'b',
-        executionId: 'child',
-        issueId: 'issue-3',
-        capability: 'issue.comment.write',
-        reason: 'old',
-        status: 'approved',
-      },
-    ],
-  })
-  const region = screen.getByRole('region', { name: 'Pending access requests' })
-  expect(region).toHaveTextContent('1 access request waiting')
-  expect(region).toHaveTextContent('issue.read: Needs the sibling API issue')
-  expect(region).not.toHaveTextContent('issue.comment.write')
-})
-it('hides pending access requests from ended children and ignores expired requests', () => {
-  const endedChild: AgentSession = {
-    ...session,
-    id: 'ended-child',
-    parentId: session.id,
-    depth: 1,
-    state: 'ended',
-    outcome: 'completed',
-    endedAt: '2026-10-25T10:01:00Z',
-  }
-  renderRow({
-    ...session,
-    children: [endedChild],
-    accessRequests: [
-      {
-        id: 'stale-pending',
-        executionId: 'ended-child',
-        issueId: 'issue-2',
-        capability: 'issue.read',
-        reason: 'Stale request from ended child',
-        status: 'pending',
-      },
-      {
-        id: 'expired-request',
-        executionId: 'live-child',
-        issueId: 'issue-3',
-        capability: 'issue.comment.write',
-        reason: 'Expired request',
-        status: 'expired',
-      },
-    ],
-  })
-  expect(
-    screen.queryByRole('region', { name: 'Pending access requests' })
-  ).toBeNull()
 })
 it('never names a worker by a raw model id or general-purpose', () => {
   render(
@@ -633,7 +570,9 @@ it('says why a failed worker stopped and what to do', () => {
     ],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  expect(screen.getByText('Stopped: out of quota')).toBeInTheDocument()
+  expect(screen.getByTestId('row-face')).toHaveTextContent(
+    /^Stopped .*: out of quota/
+  )
   fireEvent.click(
     screen.getAllByRole('button', { name: /^Show details for/ })[1]!
   )
@@ -644,9 +583,7 @@ it('says why a failed worker stopped and what to do', () => {
 it('shows no free-text note on a waiting agent, only the state', () => {
   renderRow({ ...session, stage: 'waiting', note: 'Approve the migration' })
   expect(screen.queryByText(/Approve the migration/)).toBeNull()
-  expect(screen.getByRole('status')).toHaveTextContent('Build rows')
-  expect(screen.getAllByText('Waiting on you')[0]).toBeInTheDocument()
-  expect(screen.queryByTestId('stage-track')).toBeNull()
+  expect(screen.getByTestId('card-status')).toHaveTextContent('Waiting on you')
 })
 it('replaces the legacy harness · key title with the work itself', () => {
   renderRow({
@@ -718,7 +655,7 @@ it('hides a reviewer session when review is excluded, always shows orchestrators
     screen.queryByText('Some sessions are hidden by your live view settings.')
   ).toBeNull()
 })
-it('keeps the card face short: run duration on top, sync in the footer, details folded', () => {
+it('keeps the card face short: run duration on top, sync in the footer', () => {
   const start = Date.parse(session.startedAt) / 1000
   render(
     <AgentSessionRow
@@ -745,7 +682,4 @@ it('keeps the card face short: run duration on top, sync in the footer, details 
   )
   expect(within(footer).getByTestId('last-sync').title).toContain('Observed: ')
   expect(screen.queryByText('Observed')).toBeNull()
-  expect(screen.queryByText('Planning')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  expect(screen.getByText('Planning')).toBeInTheDocument()
 })

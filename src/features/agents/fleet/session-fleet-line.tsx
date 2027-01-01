@@ -109,9 +109,12 @@ export function QuotaEnd({
 export function SessionFleetLine({
   execution,
   now,
+  showMachine = true,
 }: {
   execution: PresenceExecution
   now: number
+  /** Off where the machine is already named beside it. */
+  showMachine?: boolean
 }) {
   const { machines, stoppable } = useFleetFacts()
   // A queued worker has not started: nothing about it can be observed yet.
@@ -127,9 +130,11 @@ export function SessionFleetLine({
   const showThread = Boolean(threadRef) || execution.runtime?.provider === 't3'
   return (
     <div data-testid="session-fleet-line" className="min-w-0 space-y-1.5">
-      {machine || stopReason || showThread ? (
+      {(showMachine && machine) || stopReason || showThread ? (
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          {machineId ? <MachineChip machineId={machineId} /> : null}
+          {showMachine && machineId ? (
+            <MachineChip machineId={machineId} />
+          ) : null}
           {stopReason ? <StopCandidateBadge reason={stopReason} /> : null}
           {showThread ? (
             <T3ThreadLink threadRef={threadRef} href={href} />

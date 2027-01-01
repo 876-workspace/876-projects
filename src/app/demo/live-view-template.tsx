@@ -54,6 +54,12 @@ function agent(
     role: 'implementer',
     reasoning: 'Medium',
     currentTask: null,
+    runtime: {
+      provider: 'template',
+      authority: 'projects',
+      accessMode: null,
+      machineId: 'machine',
+    },
     ...overrides,
   }
 }

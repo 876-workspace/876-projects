@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronDown } from '@/components/ui/icons'
+import { ChevronDown, Server } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
 import { useFleetFacts } from '@/features/agents/fleet/fleet-facts'
 import { SessionFleetLine } from '@/features/agents/fleet/session-fleet-line'
@@ -12,7 +12,12 @@ import {
   shownType,
   rowName,
 } from './agent-row'
-import { faceStatusText, faceTime, quotaResetLabel } from './row-face'
+import {
+  faceSentence,
+  faceStatusText,
+  faceTime,
+  quotaResetLabel,
+} from './row-face'
 import {
   countsSummary,
   foldedLabel,
@@ -241,11 +246,23 @@ export function WorkerRow({
   const [open, setOpen] = useState(false)
   const tick = useTickingNow(now, execution.live)
   const status = rowStatus(execution, tick)
-  const face = rowFaceLine(execution, status, tick, useRouteResetAt(execution))
+  const routeResetAt = useRouteResetAt(execution)
+  const { machines } = useFleetFacts()
+  const machine = machines.find(
+    (entry) => entry.id === execution.runtime?.machineId
+  )
+  const sentence = status.stuckTool
+    ? null
+    : faceSentence(
+        execution,
+        status.label,
+        status.face,
+        quotaResetLabel(execution, tick, { routeResetAt }),
+        tick
+      )
   const name = rowName(execution)
   const details = rowDetailLines(execution, status, tick)
   const rawEnd = execution.endReason?.detail?.trim() || null
-  const attempts = (execution.earlierAttempts?.length ?? 0) + 1
   const activity =
     execution.activity && !isFinished(execution)
       ? execution.activity.text
@@ -315,31 +332,36 @@ export function WorkerRow({
                 status.tone === 'muted' && 'text-fg-muted'
               )}
             >
-              {face.status}
+              {status.stuckTool ?? status.label}
             </span>
-            {face.time ? (
+            {sentence ? (
               <time
                 suppressHydrationWarning
                 data-testid="row-elapsed"
                 className="text-fg-muted tabular-nums"
               >
-                {' · '}
-                {face.time}
+                {' '}
+                {sentence.time}
               </time>
             ) : null}
+            {machine ? (
+              <span data-testid="row-machine" className="text-fg-muted">
+                {' on '}
+                <Server
+                  aria-hidden
+                  className="me-1 inline size-3.5 align-[-2px]"
+                />
+                {machine.label}
+              </span>
+            ) : null}
+            {sentence?.reason ? (
+              <span
+                className={status.tone === 'bad' ? 'text-bad' : 'text-fg-muted'}
+              >
+                : {sentence.reason}
+              </span>
+            ) : null}
           </span>
-          {attempts > 1 ? (
-            <button
-              type="button"
-              data-testid="row-attempts"
-              aria-expanded={open}
-              aria-controls={id}
-              onClick={() => setOpen(!open)}
-              className="text-fg-muted hover:text-fg hover:bg-filled focus-visible:outline-info -my-2.5 inline-flex min-h-11 items-center rounded-lg px-2 text-xs tabular-nums focus-visible:outline-2"
-            >
-              {attempts} attempts
-            </button>
-          ) : null}
           {status.label === 'Done' && execution.report && onSelect ? (
             <button
               type="button"
@@ -390,7 +412,11 @@ export function WorkerRow({
               label={`${name} tasks`}
             />
           ) : null}
-          <SessionFleetLine execution={execution} now={now} />
+          <SessionFleetLine
+            execution={execution}
+            now={now}
+            showMachine={false}
+          />
           {execution.todos.length > 0 ? (
             <LiveTodos todos={execution.todos} owner={execution} />
           ) : null}

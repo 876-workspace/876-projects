@@ -241,7 +241,7 @@ describe('launch failures and earlier attempts', () => {
     fireEvent.click(disclosure)
     expect(disclosure).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText('Replaced worker')).toBeInTheDocument()
-    expect(screen.getByText(/Stopped: taken over/)).toBeInTheDocument()
+    expect(screen.getByText(/: taken over/)).toBeInTheDocument()
   })
 })
 
@@ -271,7 +271,7 @@ describe('WorkerRow failure reason tap target', () => {
     expect(whyBtn).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByTestId('failure-reason')).toBeNull()
     expect(screen.getByTestId('row-face')).toHaveTextContent(
-      'Stopped: out of quota · ended 1m ago'
+      'Stopped 1m ago: out of quota'
     )
 
     fireEvent.click(whyBtn)
@@ -422,7 +422,7 @@ describe('display standard (PROJ-214)', () => {
       'Codex'
     )
     expect(screen.getByTestId('row-face')).toHaveTextContent(
-      /^Stopped: out of quota \(resets 9:15 PM\) · ended 21m ago$/
+      /^Stopped 21m ago: out of quota \(resets 9:15 PM\)$/
     )
     const face = container.textContent ?? ''
     for (const banned of [
@@ -462,14 +462,14 @@ describe('display standard (PROJ-214)', () => {
   })
 
   it.each([
-    [{ endReason: { reason: 'crashed' as const, detail: 'Exited with code 1. https://x.io' } }, 'Stopped: crashed · ended 21m ago'],
-    [{ endReason: { reason: 'canceled' as const, detail: null }, outcome: 'cancelled' }, 'Stopped: cancelled · ended 21m ago'],
-    [{ endReason: { reason: 'lost' as const, detail: null }, report: null, taskCounts: { total: 1, completed: 1, inProgress: 0 } }, 'Stopped: lost · ended 21m ago'],
-    [{ endReason: { reason: 'auth' as const, detail: 'Please log in at https://x.io' } }, 'Stopped: never started · ended 21m ago'],
-    [{ supersededBy: 'w-next', endReason: null }, 'Stopped: taken over · ended 21m ago'],
-    [{ outcome: 'completed', endReason: null, report: { title: 'r', status: 'final' } }, 'Done · ended 21m ago'],
-    [{ state: 'live' as const, live: true, finishedAt: null, outcome: null, endReason: null, lastActivityAt: NOW - 5 }, 'Working · running for 21m'],
-    [{ state: 'inactive' as const, queued: true, finishedAt: null, outcome: null, endReason: null }, 'Queued · queued for 21m'],
+    [{ endReason: { reason: 'crashed' as const, detail: 'Exited with code 1. https://x.io' } }, 'Stopped 21m ago: crashed'],
+    [{ endReason: { reason: 'canceled' as const, detail: null }, outcome: 'cancelled' }, 'Stopped 21m ago: cancelled'],
+    [{ endReason: { reason: 'lost' as const, detail: null }, report: null, taskCounts: { total: 1, completed: 1, inProgress: 0 } }, 'Stopped 21m ago: lost'],
+    [{ endReason: { reason: 'auth' as const, detail: 'Please log in at https://x.io' } }, 'Stopped 21m ago: never started'],
+    [{ supersededBy: 'w-next', endReason: null }, 'Stopped 21m ago: taken over'],
+    [{ outcome: 'completed', endReason: null, report: { title: 'r', status: 'final' } }, 'Done 21m ago'],
+    [{ state: 'live' as const, live: true, finishedAt: null, outcome: null, endReason: null, lastActivityAt: NOW - 5 }, 'Working for 21m'],
+    [{ state: 'inactive' as const, queued: true, finishedAt: null, outcome: null, endReason: null }, 'Queued for 21m'],
   ] as const)('face %#: %s', (patch, text) => {
     render(
       <WorkerRow
@@ -512,9 +512,7 @@ describe('WorkerRow attempt history', () => {
         onSelect={(id) => picked.push(id)}
       />
     )
-    const toggle = screen.getByTestId('row-attempts')
-    expect(toggle).toHaveTextContent('2 attempts')
-    fireEvent.click(toggle)
+    fireEvent.click(screen.getByRole('button', { name: /^Show details/ }))
     const list = screen.getByTestId('earlier-attempts')
     expect(list).toHaveTextContent('Attempt 1 · GPT 6.2 Terra')
     expect(list).toHaveTextContent('Stopped: never started')
@@ -673,12 +671,12 @@ describe('failed launches clear once relaunched', () => {
     renderList([...failed, ...[0, 1, 2, 3].map(relaunch)])
     expect(screen.queryByTestId('launch-failures')).toBeNull()
     expect(screen.queryByTestId('finished-agents')).toBeNull()
-    expect(screen.getAllByTestId('row-attempts')).toHaveLength(4)
+    expect(screen.getAllByTestId('row-face')).toHaveLength(4)
   })
 
   it("keeps each failed attempt in its task's history with its end reason", () => {
     renderList([failed[0]!, relaunch(0)])
-    fireEvent.click(screen.getByTestId('row-attempts'))
+    fireEvent.click(screen.getByRole('button', { name: /^Show details/ }))
     const history = screen.getByTestId('earlier-attempts')
     expect(history).toHaveTextContent('Attempt 1 · GPT 6.2 Terra')
     expect(history).toHaveTextContent('Never started: model not available.')
