@@ -10,7 +10,6 @@ import {
   PROVENANCE_LABELS,
   sessionProvenance,
 } from '@/features/fleet/provenance'
-import { T3ThreadLink, t3EnvironmentUrl } from '@/features/fleet/t3-thread-link'
 import type { PresenceExecution } from '@/features/agents/presence/types'
 import { useFleetFacts } from './fleet-facts'
 import { RuntimeActivity } from './runtime-activity'
@@ -103,7 +102,7 @@ export function QuotaEnd({
 }
 
 /**
- * Machine, stop-candidate flag, T3 thread and what the agent is doing, under
+ * Machine, stop-candidate flag and what the agent is doing, under
  * one session. Provenance and data source ride only in the activity tooltip.
  */
 export function SessionFleetLine({
@@ -122,23 +121,16 @@ export function SessionFleetLine({
   const machineId = execution.runtime?.machineId ?? null
   const provenance = sessionProvenance(execution.runtime?.authority)
   const reason = stoppable.get(execution.id)
-  const threadRef = execution.runtime?.threadRef ?? null
-  const hint = execution.runtime?.metadata?.environmentUrl
   const machine = machines.find((entry) => entry.id === machineId)
-  const href = t3EnvironmentUrl(machine, typeof hint === 'string' ? hint : null)
   const stopReason = reason && execution.state !== 'ended' ? reason : null
-  const showThread = Boolean(threadRef) || execution.runtime?.provider === 't3'
   return (
     <div data-testid="session-fleet-line" className="min-w-0 space-y-1.5">
-      {(showMachine && machine) || stopReason || showThread ? (
+      {(showMachine && machine) || stopReason ? (
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           {showMachine && machineId ? (
             <MachineChip machineId={machineId} />
           ) : null}
           {stopReason ? <StopCandidateBadge reason={stopReason} /> : null}
-          {showThread ? (
-            <T3ThreadLink threadRef={threadRef} href={href} />
-          ) : null}
         </div>
       ) : null}
       <RuntimeActivity

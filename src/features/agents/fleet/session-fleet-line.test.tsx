@@ -160,51 +160,19 @@ describe('SessionFleetLine', () => {
     expect(screen.queryByText('Can be stopped')).toBeNull()
   })
 
-  it('links a T3 thread to its environment, and shows the thread name when no address is known', () => {
+  it('never shows the internal thread of a session', () => {
     renderLine(
       execution({
         runtime: {
-          provider: 't3',
-          authority: 'observed',
+          provider: 'rex',
+          authority: 'projects',
           accessMode: null,
           machineId: 'machine_1',
-          threadRef: 'thr_7',
+          threadRef: 'block:1',
         },
       })
     )
-    const link = screen.getByRole('link', { name: 'Open T3 thread thr_7' })
-    expect(link).toHaveAttribute('href', 'https://t3.example.test/env')
-    cleanup()
-    renderLine(
-      execution({
-        runtime: {
-          provider: 't3',
-          authority: 'observed',
-          accessMode: null,
-          machineId: 'machine_1',
-          threadRef: 'thr_7',
-        },
-      }),
-      fleet({ machines: [machine()] })
-    )
-    expect(screen.queryByRole('link')).toBeNull()
-    expect(screen.getByText(/T3 thread thr_7/)).toBeInTheDocument()
-  })
-
-  it('refuses a non-http environment address from a session', () => {
-    renderLine(
-      execution({
-        runtime: {
-          provider: 't3',
-          authority: 'observed',
-          accessMode: null,
-          machineId: 'machine_1',
-          threadRef: 'thr_7',
-          metadata: { environmentUrl: 'javascript:alert(1)' },
-        },
-      }),
-      fleet({ machines: [machine()] })
-    )
+    expect(screen.queryByText(/thread|block:/i)).toBeNull()
     expect(screen.queryByRole('link')).toBeNull()
   })
 

@@ -455,7 +455,7 @@ describe('display standard (PROJ-214)', () => {
       'https://chatgpt.com/explore/pro'
     )
     expect(details).toHaveTextContent('Brief: Phase 2: Session lifetime')
-    expect(details).toHaveTextContent('Runtime: codex (projects)')
+    expect(details).not.toHaveTextContent('Runtime:')
     expect(details).toHaveTextContent('Not observable')
     // Out of quota is said once, not as both an end badge and a quota line.
     expect(details.textContent?.match(/Out of quota/g)?.length ?? 0).toBeLessThanOrEqual(1)

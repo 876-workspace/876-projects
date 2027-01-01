@@ -157,13 +157,6 @@ function rowDetailLines(
     execution.assignment?.brief
       ? `Brief: ${execution.assignment.brief.title}`
       : null,
-    execution.runtime
-      ? `Runtime: ${execution.runtime.provider} (${execution.runtime.authority})${
-          execution.runtime.accessMode
-            ? ` · Access: ${execution.runtime.accessMode}`
-            : ''
-        }`
-      : null,
   ].filter((line): line is string => Boolean(line))
 }
 
