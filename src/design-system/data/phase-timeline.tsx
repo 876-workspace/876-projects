@@ -30,6 +30,8 @@ export type TimelineItem = {
   children?: ReactNode
   /** A person is needed on this item. */
   needsYou?: boolean
+  /** Stays in view although it is completed and before the first open item. */
+  keepVisible?: boolean
   /** Extra data attributes for tests and styling hooks. */
   dataAttributes?: Record<`data-${string}`, string | number | undefined>
 }
@@ -142,7 +144,8 @@ function Row({
 
 /**
  * The shared timeline for phases, plan steps and todos. Consecutive completed
- * items before the first unfinished one fold into "N earlier steps".
+ * items before the first unfinished one fold into "N earlier steps", except the
+ * ones marked `keepVisible`.
  */
 export function PhaseTimeline({
   items,
@@ -159,9 +162,13 @@ export function PhaseTimeline({
 }) {
   const [open, setOpen] = useState(false)
   const firstOpen = items.findIndex((item) => item.state !== 'completed')
-  const folded = collapseCompleted && firstOpen > 0 && !open ? firstOpen : 0
-  const earlier = collapseCompleted && firstOpen > 0 ? firstOpen : 0
-  const visible = items.slice(folded)
+  const foldable = new Set(
+    collapseCompleted && firstOpen > 0
+      ? items.slice(0, firstOpen).filter((item) => !item.keepVisible)
+      : []
+  )
+  const earlier = foldable.size
+  const visible = open ? items : items.filter((item) => !foldable.has(item))
   const text = compact ? 'text-[13px] leading-5' : 'text-sm leading-5'
 
   return (
@@ -185,7 +192,8 @@ export function PhaseTimeline({
             aria-expanded={open}
             onClick={() => setOpen((value) => !value)}
             className={cn(
-              'text-fg-muted hover:text-fg min-h-5 text-start',
+              // The overlay makes a 44px target around the 20px line.
+              'text-fg-muted hover:text-fg relative min-h-5 text-start after:absolute after:inset-x-0 after:-inset-y-3',
               text
             )}
           >
