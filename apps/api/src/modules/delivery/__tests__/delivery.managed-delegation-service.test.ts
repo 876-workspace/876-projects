@@ -805,6 +805,22 @@ describe('delivery.managed-delegation-service', () => {
       expect(repository.createManagedDelegation).not.toHaveBeenCalled()
     })
 
+    it('takes the family of an unknown suffixed name from the name without it', async () => {
+      withPrefs(pref('delegation.models.denied', [{ family: 'claude' }]))
+      aiCatalog.resolveCatalogModel.mockImplementation(async (input) =>
+        input.rawModelIdentifier === 'claude-opus'
+          ? { canonicalModelKey: 'claude-opus', modelFamily: 'claude' }
+          : { canonicalModelKey: null, modelFamily: null }
+      )
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Do something',
+        target: { model: 'claude-opus-high' },
+      })
+      expect(result.error?.code).toBe('projects/model-not-allowed')
+      expect(repository.createManagedDelegation).not.toHaveBeenCalled()
+    })
+
     it('starts when the model itself is allowed and its family is unknown', async () => {
       withPrefs(
         pref('delegation.models.allowed', [{ model: 'gemini-3.8-flash-high' }]),

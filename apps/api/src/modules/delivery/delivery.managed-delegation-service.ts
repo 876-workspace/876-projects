@@ -39,7 +39,10 @@ import {
   UNPLANNED_ACTOR_ID,
 } from './delivery.lifecycle.js'
 import type { RunRow } from './delivery.serializers.js'
-import { readLaunchSettings } from './delivery.launch-settings.js'
+import {
+  readLaunchSettings,
+  resolveRuleModel,
+} from './delivery.launch-settings.js'
 import * as repository from './delivery.repository.js'
 import { resolveBriefIssueId } from './delivery.brief-issue.js'
 import { checkDelegation } from './delivery.execution-policy-service.js'
@@ -779,7 +782,7 @@ async function launchDelegation(
   // Without a model the route is chosen on the daemon, which checks every rule
   // (including model families from the catalog) against the route it picks.
   if (requestedModel) {
-    const catalog = await resolveCatalogModel({
+    const catalog = await resolveRuleModel({
       tenantId,
       rawModelIdentifier: requestedModel,
       harnessKey: requestedHarness,
@@ -788,9 +791,9 @@ async function launchDelegation(
     const verdict = checkModelPolicy(
       {
         harnessKey: requestedHarness,
-        modelKey: catalog.canonicalModelKey,
+        modelKey: catalog.given.canonicalModelKey,
         rawModel: requestedModel,
-        modelFamily: catalog.modelFamily,
+        modelFamily: catalog.family.modelFamily,
       },
       rules,
       briefSize
@@ -801,7 +804,8 @@ async function launchDelegation(
         // A resolved model with no family is an answer. No resolved model means
         // the catalog did not name a family, which is a temporary refusal.
         const catalogKnowsNoFamily =
-          Boolean(catalog.canonicalModelKey) && catalog.modelFamily == null
+          Boolean(catalog.family.canonicalModelKey) &&
+          catalog.family.modelFamily == null
         const message = describeFamilyUnknown({
           model,
           rule: verdict.rule,

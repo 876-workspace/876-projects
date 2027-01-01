@@ -22,8 +22,10 @@ import {
   sanitizeHarnessRefusal,
 } from '@876/projects/agent-activity'
 import type { ExecutionNotice, ListNoticesQuery } from '@876/projects/notices'
-import { resolveCatalogModel } from '../ai-catalog/index.js'
-import { readLaunchSettings } from './delivery.launch-settings.js'
+import {
+  readLaunchSettings,
+  resolveRuleModel,
+} from './delivery.launch-settings.js'
 import type { DelegationCallerPrincipal } from './delivery.managed-delegation-service.js'
 import { UNPLANNED_ACTOR_ID } from './delivery.lifecycle.js'
 import * as repository from './delivery.repository.js'
@@ -182,7 +184,7 @@ export async function producePolicyModelDeniedNotice(params: {
     execution.runtimeBinding?.harness ?? execution.harnessKey ?? null
   const rawModel =
     execution.runtimeBinding?.model ?? execution.rawModelIdentifier ?? null
-  const catalog = await resolveCatalogModel({
+  const catalog = await resolveRuleModel({
     tenantId: params.tenantId,
     modelKey: execution.modelKey,
     rawModelIdentifier: rawModel,
@@ -193,9 +195,9 @@ export async function producePolicyModelDeniedNotice(params: {
     {
       harnessKey,
       modelKey:
-        catalog.canonicalModelKey ?? execution.canonicalModelKey ?? null,
+        catalog.given.canonicalModelKey ?? execution.canonicalModelKey ?? null,
       rawModel,
-      modelFamily: catalog.modelFamily,
+      modelFamily: catalog.family.modelFamily,
     },
     rules,
     null
@@ -209,7 +211,7 @@ export async function producePolicyModelDeniedNotice(params: {
   // knows the model without a family names the rule.
   const familyDetail =
     verdict.code === 'family-unknown'
-      ? catalog.canonicalModelKey && catalog.modelFamily == null
+      ? catalog.family.canonicalModelKey && catalog.family.modelFamily == null
         ? `The catalog has no family for it, so the rule ${formatModelSelector(verdict.rule)} cannot be applied.`
         : `Its family could not be read, so the rule ${formatModelSelector(verdict.rule)} was not checked.`
       : null

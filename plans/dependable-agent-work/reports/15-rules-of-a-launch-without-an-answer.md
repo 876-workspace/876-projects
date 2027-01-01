@@ -75,6 +75,7 @@ No other caller. Grep of `checkModelPolicy(` is those four.
 - A deny or a size limit that names a model also holds for the name with an effort suffix. The allow list is not widened. `modelNameWithoutEffort` in `sdk/src/delegation-policy.ts` is the one place that removes the suffix.
 - The automatic fallback saves the rules it reads.
 - An offline launch checks the size of the Brief when the Brief was read before the outage, and otherwise warns that the size limits were not checked.
+- Later: a launch on a tool's own default names no model, so no family size limit refuses it; deny and allow rules are unchanged. The API takes the family of an unknown suffixed name from the name without the suffix. Each has a test that fails without it; `sdk`, the two API test files, the `cli` launch tests and the `sdk`, `cli` and `apps/api` typechecks pass.
 
 | Command                                                                    | Result                     |
 | -------------------------------------------------------------------------- | -------------------------- |
@@ -89,6 +90,5 @@ No other caller. Grep of `checkModelPolicy(` is those four.
 
 ## Defects noticed
 
-- `cli/src/daemon/launch-target.ts`, the tool default choice. A launch that names a tool and no model has no family to look up. With the stock size limit, a medium or large Brief is refused there. It should be decided what such a launch is checked against. Read, not run.
 - `cli/src/model-catalog.test.ts:239` and `cli/src/model-catalog.ts:227`. `passes a retired id through with one warning` probes a real tool because a retired model is not in `LAUNCHABLE`. On this machine that probe exceeds the 5 second timeout. Ran twice. The diff does not touch `resolveCheckedLaunchModel`. High confidence this change did not cause it. Not confirmed on a machine without that tool.
 - `apps/api/src/modules/work-handoffs/work-handoffs.repository.ts:579`. During the managed-delegation tests, `findExecutionBriefId` threw because `prisma.execution` was undefined (`findFirst`). `settleHandoffsSafely` logs `handoff_settlement_failed` and the test still passes, so a successful create does not settle the handoff under that mock. Ran, saw the log. Not introduced here. Not confirmed as a production bug: the test mock may simply omit `prisma.execution`.

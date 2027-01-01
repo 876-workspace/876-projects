@@ -133,6 +133,37 @@ describe('checkModelPolicy', () => {
       rule: stock,
     })
   })
+  it('holds no family size limit against a launch that names no model', () => {
+    const toolDefault = {
+      harnessKey: 'claude',
+      modelKey: '',
+      rawModel: '',
+      modelFamily: null,
+    }
+    const family = {
+      selector: { family: 'gemini-3.8-flash' },
+      maxSize: 'small' as const,
+    }
+    expect(
+      checkModelPolicy(toolDefault, { ...none, sizeLimits: [family] }, 'large')
+    ).toEqual({ ok: true })
+    // A limit on the tool still matches, and a family deny is still held.
+    const tool = { selector: { harness: 'claude' }, maxSize: 'small' as const }
+    expect(
+      checkModelPolicy(
+        toolDefault,
+        { ...none, sizeLimits: [family, tool] },
+        'large'
+      )
+    ).toEqual({ ok: false, code: 'brief-too-large', maxSize: 'small' })
+    expect(
+      checkModelPolicy(
+        toolDefault,
+        { ...none, denied: [family.selector] },
+        'large'
+      )
+    ).toEqual({ ok: false, code: 'family-unknown', rule: family.selector })
+  })
   it('starts on an allow entry that matches, whatever another family entry says', () => {
     const unknown = { ...id, modelFamily: null }
     const allowed = [{ family: 'gpt-*' }, { harness: 'agy' }]

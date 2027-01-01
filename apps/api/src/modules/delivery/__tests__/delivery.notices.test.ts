@@ -588,6 +588,29 @@ describe('producePolicyModelDeniedNotice', () => {
     expect(summary).not.toContain('no worker was started')
   })
 
+  it('creates nothing for an allowed family behind an unknown suffixed name', async () => {
+    catalog.resolveCatalogModel.mockImplementation(async (input) =>
+      input.rawModelIdentifier === 'gemini-3.8-flash'
+        ? {
+            canonicalModelKey: 'gemini-3.8-flash',
+            modelFamily: 'gemini-3.8-flash',
+          }
+        : { canonicalModelKey: null, modelFamily: null }
+    )
+    prefs.resolveForProject.mockResolvedValue({
+      data: [
+        { key: 'delegation.models.allowed', value: [{ family: 'gemini-*' }] },
+      ],
+      error: null,
+    })
+    await producePolicyModelDeniedNotice({
+      organizationId: 'org_1',
+      tenantId: 'tnt_1',
+      execution,
+    })
+    expect(repository.createExecutionNotice).not.toHaveBeenCalled()
+  })
+
   it('creates nothing for an allowed model', async () => {
     prefs.resolveForProject.mockResolvedValue({
       data: [{ key: 'delegation.models.allowed', value: [{ harness: 'agy' }] }],

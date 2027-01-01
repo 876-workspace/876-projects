@@ -210,14 +210,17 @@ export function checkModelPolicy(
       : { ok: false, code: 'model-not-allowed' }
   }
   if (!briefSize) return { ok: true }
-  const given = checkSize([id], rules.sizeLimits, briefSize, !exactAllow)
+  // A tool's own default names no model, so there is no family to look up: only
+  // a limit that matches as it is can refuse such a launch.
+  const holdUnknown = !exactAllow && Boolean(id.modelKey || id.rawModel)
+  const given = checkSize([id], rules.sizeLimits, briefSize, holdUnknown)
   // A limit that names the model as it is has the last word. Otherwise the name
   // without the suffix is checked too, which can only add a refusal.
   const namedAsGiven = rules.sizeLimits.some(
     ({ selector }) => selector.model && selectorMatches(selector, id)
   )
   if (!given.ok || names.length === 1 || namedAsGiven) return given
-  return checkSize(names, rules.sizeLimits, briefSize, !exactAllow)
+  return checkSize(names, rules.sizeLimits, briefSize, holdUnknown)
 }
 
 export const DELEGATION_RULE_KEYS = [
