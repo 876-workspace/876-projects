@@ -48,9 +48,7 @@ export function rejectReasonForRexError(
   }
 }
 
-export const endReasonFor = (
-  code: PreflightCode | undefined
-): AgentEndReason =>
+export const endReasonFor = (code: PreflightCode | undefined): AgentEndReason =>
   code === 'auth-required'
     ? 'auth'
     : code === 'access-unsupported' || code === 'policy-refused'

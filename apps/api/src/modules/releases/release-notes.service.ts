@@ -1,10 +1,6 @@
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
-import {
-  fromDbUnixSeconds,
-  nowUnixSeconds,
-  toDbUnixSeconds,
-} from '../../platform/timestamps.js'
+import { fromDbUnixSeconds, nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as preferences from '../preferences/index.js'
 import * as projects from '../projects/index.js'
 import type { ProjectActor } from '../projects/project-activity.js'
@@ -27,10 +23,7 @@ import {
   type ReleaseNotesContextQuery,
   type UpdateReleaseNotesInput,
 } from './releases.schemas.js'
-import {
-  serializeRelease,
-  type SerializedRelease,
-} from './releases.serializers.js'
+import { serializeRelease, type SerializedRelease } from './releases.serializers.js'
 
 export const STORE_TEXT_LIMITS = {
   apple: 4000,
@@ -63,12 +56,7 @@ export type ReleaseNotesContextEntry = {
     key: string
     title: string
     summary: string | null
-    goal: {
-      id: string
-      key: string
-      name: string
-      summary: string | null
-    } | null
+    goal: { id: string; key: string; name: string; summary: string | null } | null
   } | null
   executionReport: {
     id: string
@@ -179,9 +167,7 @@ async function resolveNotesSettings(
   return {
     data: {
       style:
-        rawStyle === 'detailed' ||
-        rawStyle === 'technical' ||
-        rawStyle === 'plain'
+        rawStyle === 'detailed' || rawStyle === 'technical' || rawStyle === 'plain'
           ? rawStyle
           : 'plain',
       locales:
@@ -191,9 +177,7 @@ async function resolveNotesSettings(
           ? rawLocales
           : ['en'],
       approval:
-        rawApproval === 'public' ||
-        rawApproval === 'all' ||
-        rawApproval === 'none'
+        rawApproval === 'public' || rawApproval === 'all' || rawApproval === 'none'
           ? rawApproval
           : 'none',
       genericStoreText:
@@ -201,9 +185,7 @@ async function resolveNotesSettings(
           ? rawGeneric.trim()
           : 'Bug fixes and improvements.',
       lintMode:
-        rawLintMode === 'off' ||
-        rawLintMode === 'block' ||
-        rawLintMode === 'warn'
+        rawLintMode === 'off' || rawLintMode === 'block' || rawLintMode === 'warn'
           ? rawLintMode
           : 'warn',
     },
@@ -241,12 +223,7 @@ function buildCapabilityGroups(
   entries: readonly ReleaseNotesContextEntry[]
 ): ReleaseNotesCapabilityGroup[] {
   type GoalBucket = {
-    goal: {
-      id: string
-      key: string
-      name: string
-      summary: string | null
-    } | null
+    goal: { id: string; key: string; name: string; summary: string | null } | null
     entries: ReleaseNotesContextEntry[]
   }
   const byEntity = new Map<
@@ -330,9 +307,7 @@ export async function getNotesContext(
   const settings = resolvedSettings.data
 
   const unitName =
-    (unit
-      ? await intelligence.retrieveUnitName(tenant.id, unit.softwareEntityId)
-      : null) ??
+    (unit ? await intelligence.retrieveUnitName(tenant.id, unit.softwareEntityId) : null) ??
     unit?.packageName ??
     unit?.tagPrefix ??
     release.name
@@ -450,23 +425,17 @@ export async function getNotesContext(
     if (!eventDecisionId && typeof meta.decisionId === 'string') {
       eventDecisionId = meta.decisionId
     }
-    if (
-      !waiverNote &&
-      typeof meta.waiverNote === 'string' &&
-      meta.waiverNote.trim()
-    ) {
+    if (!waiverNote && typeof meta.waiverNote === 'string' && meta.waiverNote.trim()) {
       waiverNote = meta.waiverNote
     }
   }
   const approvalDecision =
     (eventDecisionId
-      ? (relations.eventDecisions.find((d) => d.id === eventDecisionId) ?? null)
+      ? relations.eventDecisions.find((d) => d.id === eventDecisionId) ?? null
       : null) ?? refApprovalDecision
 
   const contextEntries: ReleaseNotesContextEntry[] = entries.map((entry) => {
-    const linkedIssue = entry.issueId
-      ? (issueById.get(entry.issueId) ?? null)
-      : null
+    const linkedIssue = entry.issueId ? issueById.get(entry.issueId) ?? null : null
     const report =
       (entry.executionId ? reportByExecId.get(entry.executionId) : undefined) ??
       (entry.issueId ? reportByIssueId.get(entry.issueId) : undefined) ??
@@ -507,12 +476,8 @@ export async function getNotesContext(
             result: report.result,
           }
         : null,
-      decisions: entry.issueId
-        ? (decisionsByIssueId.get(entry.issueId) ?? [])
-        : [],
-      entities: entry.issueId
-        ? (entitiesByIssueId.get(entry.issueId) ?? [])
-        : [],
+      decisions: entry.issueId ? (decisionsByIssueId.get(entry.issueId) ?? []) : [],
+      entities: entry.issueId ? (entitiesByIssueId.get(entry.issueId) ?? []) : [],
     }
   })
 
@@ -566,8 +531,7 @@ export async function getNotesContext(
         status: v.status,
         result: v.status,
         summary: v.summary,
-        verifiedAt:
-          v.verifiedAt !== null ? fromDbUnixSeconds(v.verifiedAt) : null,
+        verifiedAt: v.verifiedAt !== null ? fromDbUnixSeconds(v.verifiedAt) : null,
       })),
       billOfMaterialsDiff: diffBillOfMaterials(
         previousReleased?.billOfMaterials ?? null,
@@ -593,11 +557,7 @@ function normalizeTextView(
   }
   delete next.approvedBy
   delete next.approvedAt
-  if (
-    typeof incoming.body === 'string' &&
-    view === 'public' &&
-    !incoming.headline
-  ) {
+  if (typeof incoming.body === 'string' && view === 'public' && !incoming.headline) {
     const headingMatch = incoming.body.match(/^\s*#\s+(.+)$/m)
     if (headingMatch?.[1]?.trim()) {
       next.headline = headingMatch[1].trim()
@@ -607,11 +567,7 @@ function normalizeTextView(
 }
 
 function validateStoreCharacterLimits(store: Record<string, unknown>) {
-  const checks: Array<{
-    key: 'apple' | 'google'
-    name: string
-    limit: number
-  }> = [
+  const checks: Array<{ key: 'apple' | 'google'; name: string; limit: number }> = [
     { key: 'apple', name: 'Apple', limit: STORE_TEXT_LIMITS.apple },
     { key: 'google', name: 'Google', limit: STORE_TEXT_LIMITS.google },
   ]
@@ -643,9 +599,7 @@ export async function updateNotes(
   releaseId: string,
   input: UpdateReleaseNotesInput,
   actor: ProjectActor
-): Promise<
-  ServiceResult<SerializedRelease & { warnings: ReleaseNotesWarning[] }>
-> {
+): Promise<ServiceResult<SerializedRelease & { warnings: ReleaseNotesWarning[] }>> {
   const scope = await resolveScope(organizationId, projectId, releaseId)
   if (scope.error) return scope
   const { tenant, project, release } = scope.data
@@ -725,21 +679,13 @@ export async function updateNotes(
     }
     delete nextStore.approvedBy
     delete nextStore.approvedAt
-    if (
-      incomingStore.apple &&
-      existingStore.apple &&
-      typeof existingStore.apple === 'object'
-    ) {
+    if (incomingStore.apple && existingStore.apple && typeof existingStore.apple === 'object') {
       nextStore.apple = {
         ...(existingStore.apple as Record<string, unknown>),
         ...(incomingStore.apple as Record<string, unknown>),
       }
     }
-    if (
-      incomingStore.google &&
-      existingStore.google &&
-      typeof existingStore.google === 'object'
-    ) {
+    if (incomingStore.google && existingStore.google && typeof existingStore.google === 'object') {
       nextStore.google = {
         ...(existingStore.google as Record<string, unknown>),
         ...(incomingStore.google as Record<string, unknown>),
@@ -796,9 +742,7 @@ export async function updateNotes(
   })
 
   const unitName =
-    (unit
-      ? await intelligence.retrieveUnitName(tenant.id, unit.softwareEntityId)
-      : null) ??
+    (unit ? await intelligence.retrieveUnitName(tenant.id, unit.softwareEntityId) : null) ??
     unit?.packageName ??
     unit?.tagPrefix ??
     release.name

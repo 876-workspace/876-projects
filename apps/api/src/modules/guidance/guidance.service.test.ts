@@ -50,7 +50,9 @@ vi.mock('../delivery/index.js', () => ({
   listReportsByExecution: vi.fn(),
 }))
 const agentPreferences = vi.hoisted(() => vi.fn())
-const resolveForProject = vi.hoisted(() => vi.fn().mockResolvedValue([]))
+const resolveForProject = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({ data: [], error: null })
+)
 vi.mock('../preferences/index.js', () => ({
   agentPreferences,
   resolveForProject,
@@ -197,7 +199,7 @@ describe('tenant-aware guidance reads', () => {
       enforced: false,
     }
     repository.published.mockResolvedValue([])
-    agentPreferences.mockResolvedValue([entry])
+    agentPreferences.mockResolvedValue({ data: [entry], error: null })
     const result = await resolveOk(
       'org_a',
       guidanceResolveInputSchema.parse({ projectId: 'prj_1' })
@@ -230,7 +232,7 @@ describe('documentation compliance', () => {
     )
   beforeEach(() => {
     repository.published.mockResolvedValue([])
-    agentPreferences.mockResolvedValue([])
+    agentPreferences.mockResolvedValue({ data: [], error: null })
   })
   it.each([
     ['missing', 'open'],
@@ -561,7 +563,7 @@ describe('tenant-aware guidance creation', () => {
     )
     repository.leadTeamId.mockResolvedValue('team_lead')
     repository.published.mockResolvedValue([])
-    agentPreferences.mockResolvedValue([])
+    agentPreferences.mockResolvedValue({ data: [], error: null })
 
     const scopes = await service.scopesFor('ten_a', 'org_a', {
       projectId: 'PROJ',
@@ -683,7 +685,7 @@ describe('Phase 14a shared rule applicability, promote, snapshot pinning, and D1
     repository.resolveRepositoryId.mockReset().mockResolvedValue(null)
     repository.briefSnapshotForExecution.mockReset().mockResolvedValue(null)
     repository.entriesForRevisionIds.mockReset().mockResolvedValue([])
-    resolveForProject.mockReset().mockResolvedValue([])
+    resolveForProject.mockReset().mockResolvedValue({ data: [], error: null })
     delivery.retrieveExecution.mockReset()
   })
 
@@ -989,9 +991,10 @@ describe('Phase 14a shared rule applicability, promote, snapshot pinning, and D1
       bodyMarkdown: sixLineBody,
     })
     repository.published.mockResolvedValue([rule])
-    resolveForProject.mockResolvedValueOnce([
-      { key: 'guidance.ruleSizeWarning', value: 5 },
-    ])
+    resolveForProject.mockResolvedValueOnce({
+      data: [{ key: 'guidance.ruleSizeWarning', value: 5 }],
+      error: null,
+    })
 
     const warned = await resolveOk(
       'org_a',
@@ -1005,9 +1008,10 @@ describe('Phase 14a shared rule applicability, promote, snapshot pinning, and D1
     })
     expect(warned.stats).toEqual(warned.recommended[0]?.stats)
 
-    resolveForProject.mockResolvedValueOnce([
-      { key: 'guidance.ruleSizeWarning', value: 10 },
-    ])
+    resolveForProject.mockResolvedValueOnce({
+      data: [{ key: 'guidance.ruleSizeWarning', value: 10 }],
+      error: null,
+    })
     const ok = await resolveOk(
       'org_a',
       guidanceResolveInputSchema.parse({ projectId: 'prj_1' })

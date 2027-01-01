@@ -56,7 +56,7 @@ describe('/settings/personal-agents page', () => {
       error: null,
     })
     mocks.list.mockResolvedValue({
-      data: [],
+      data: { preferences: [], unknownKeys: [] },
       error: null,
     })
   })

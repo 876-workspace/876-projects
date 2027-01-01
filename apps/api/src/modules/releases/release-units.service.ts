@@ -92,10 +92,7 @@ export async function create(
   const scope = await resolveScope(organizationId, projectId)
   if (scope.error) return scope
   const tenantId = scope.data.tenant.id
-  if (
-    input.publicChangelog === true &&
-    !(await canSharePublicly(tenantId, scope.data.project.id))
-  )
+  if (input.publicChangelog === true && !(await canSharePublicly(tenantId, scope.data.project.id)))
     return { data: null, error: getError('projects/public-sharing-blocked') }
   if (
     await repository.unitIdentityTaken(tenantId, {
@@ -138,10 +135,7 @@ export async function update(
   const scope = await resolveScope(organizationId, projectId)
   if (scope.error) return scope
   const tenantId = scope.data.tenant.id
-  if (
-    input.publicChangelog === true &&
-    !(await canSharePublicly(tenantId, scope.data.project.id))
-  )
+  if (input.publicChangelog === true && !(await canSharePublicly(tenantId, scope.data.project.id)))
     return { data: null, error: getError('projects/public-sharing-blocked') }
   const existing = await repository.retrieveUnit(
     tenantId,
@@ -261,9 +255,9 @@ export async function consumers(
       const bill = deployment?.release.billOfMaterials
       const installedVersion =
         unit.packageName && Array.isArray(bill)
-          ? (((bill as BillEntry[]).find(
+          ? ((bill as BillEntry[]).find(
               (entry) => entry.package === unit.packageName
-            )?.version as string | undefined) ?? null)
+            )?.version as string | undefined) ?? null
           : null
       return {
         unit: serializeReleaseUnit(consumer),

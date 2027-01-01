@@ -61,6 +61,7 @@ vi.mock('./preferences.repository.js', () => ({
 }))
 
 import * as service from './preferences.service.js'
+import { getLogger } from '../../platform/logger.js'
 import { setProvidersForTest } from '../../providers/index.js'
 
 const defs = [
@@ -393,15 +394,47 @@ describe('preferences service', () => {
     )
     expect(own).toMatchObject({ source: 'user', value: 'b' })
   })
-  it('rejects unknown keys in a keyed list', async () => {
-    const r = await service.list('o1', { keys: ['nope'] }, service_, defs)
-    expect(isError(r) && r.code).toBe('projects/preference-unknown')
+  // Regression: PROJ-1554, one dropped key hid every other setting of the read
+  it('answers the known keys of a list and names the unknown ones', async () => {
+    await service.set('o1', 'test.mode', org('b'), service_, defs)
+    const r = await service.list(
+      'o1',
+      { keys: ['nope', 'test.mode'] },
+      service_,
+      defs
+    )
+    expect(r.data?.preferences).toMatchObject([{ key: 'test.mode', value: 'b' }])
+    expect(r.data?.unknownKeys).toEqual(['nope'])
   })
-  it('returns only agent-visible preferences, and [] on failure', async () => {
+  it('returns only agent-visible preferences', async () => {
     const r = await service.agentPreferences('o1', undefined, defs)
-    expect(r.map((p) => p.key)).toEqual(['test.visible'])
-    listValues.mockRejectedValueOnce(new Error('db'))
-    expect(await service.agentPreferences('o1', undefined, defs)).toEqual([])
+    expect(r.data?.map((p) => p.key)).toEqual(['test.visible'])
+  })
+  // Regression: PROJ-1554, a failed read looked like a project without settings
+  it('answers a failed read as a temporary error, without its values', async () => {
+    const warn = vi.spyOn(getLogger('preferences'), 'warn')
+    const unavailable = { code: 'projects/preferences-unavailable' }
+    listValues.mockRejectedValue(new TypeError('secret value'))
+
+    const project = await service.resolveForProject(
+      'o1',
+      'prj_in',
+      ['test.mode'],
+      defs
+    )
+    expect(project).toMatchObject({ data: null, error: unavailable })
+    expect(
+      await service.agentPreferences('o1', undefined, defs)
+    ).toMatchObject({ data: null, error: unavailable })
+    expect(await service.list('o1', {}, service_, defs)).toMatchObject({
+      data: null,
+      error: unavailable,
+    })
+    expect(warn.mock.calls[0]![0]).toEqual({
+      organizationId: 'o1',
+      keys: ['test.mode'],
+      errorName: 'TypeError',
+    })
   })
 
   describe('applyProfile', () => {
@@ -441,10 +474,7 @@ describe('preferences service', () => {
         },
       })
       const results = await service.list('o1', {}, service_, defs)
-      expect(Array.isArray(results)).toBe(true)
-      const found = (results as Array<Record<string, unknown>>).find(
-        (p) => p.key === 'test.mode'
-      )
+      const found = results.data?.preferences.find((p) => p.key === 'test.mode')
       expect(found).toMatchObject({
         source: 'edition',
         value: 'b',
@@ -495,36 +525,38 @@ describe('preferences service', () => {
       }
     })
 
-    it('a provider error is treated as no locks', async () => {
+    // Regression: PROJ-1555, a failing provider dropped every locked value
+    it('refuses reads and writes while the locks cannot be read', async () => {
       setProvidersForTest({
         preferencePolicy: {
           profileFor: vi.fn().mockResolvedValue('standard'),
           locks: vi.fn().mockRejectedValue(new Error('locks unavailable')),
         },
       })
-      const listRes = await service.list('o1', {}, service_, defs)
-      expect(Array.isArray(listRes)).toBe(true)
-      const found = (listRes as Array<Record<string, unknown>>).find(
-        (p) => p.key === 'test.mode'
-      )
-      expect(found).toMatchObject({
-        source: 'default',
-        value: 'a',
-        lockedBy: null,
+      const unavailable = { code: 'projects/preferences-unavailable' }
+      expect(
+        await service.resolveForProject('o1', 'prj_in', ['test.mode'], defs)
+      ).toMatchObject({ data: null, error: unavailable })
+      expect(await service.list('o1', {}, service_, defs)).toMatchObject({
+        data: null,
+        error: unavailable,
       })
-
-      const setRes = await service.set(
-        'o1',
-        'test.mode',
-        org('b'),
-        service_,
-        defs
-      )
-      expect(isError(setRes)).toBe(false)
-      expect(setRes).toMatchObject({
-        value: 'b',
-        scopeType: 'organization',
-      })
+      expect(
+        await service.retrieve('o1', 'test.mode', {}, service_, defs)
+      ).toMatchObject(unavailable)
+      expect(
+        await service.set('o1', 'test.mode', org('b'), service_, defs)
+      ).toMatchObject(unavailable)
+      expect(
+        await service.clear(
+          'o1',
+          'test.mode',
+          { scopeType: 'organization', scopeId: 'o1' },
+          service_,
+          defs
+        )
+      ).toMatchObject(unavailable)
+      expect(audits).toEqual([])
     })
 
     it('retrieve, agentPreferences and resolveForProject respect edition locks', async () => {
@@ -551,8 +583,8 @@ describe('preferences service', () => {
       })
 
       const agent = await service.agentPreferences('o1', undefined, defs)
-      expect(agent).toHaveLength(1)
-      expect(agent[0]).toMatchObject({
+      expect(agent.data).toHaveLength(1)
+      expect(agent.data?.[0]).toMatchObject({
         key: 'test.visible',
         source: 'edition',
         value: 'edition_visible',
@@ -565,8 +597,8 @@ describe('preferences service', () => {
         ['test.mode'],
         defs
       )
-      expect(proj).toHaveLength(1)
-      expect(proj[0]).toMatchObject({
+      expect(proj.data).toHaveLength(1)
+      expect(proj.data?.[0]).toMatchObject({
         key: 'test.mode',
         source: 'edition',
         value: 'b',

@@ -133,7 +133,10 @@ describe('releases.service', () => {
     vi.clearAllMocks()
     tenantsMock.resolveTenant.mockResolvedValue(TENANT)
     projectsMock.resolveProject.mockResolvedValue(PROJECT)
-    preferencesMock.resolveForProject.mockResolvedValue([])
+    preferencesMock.resolveForProject.mockResolvedValue({
+      data: [],
+      error: null,
+    })
     prismaMock.$transaction.mockImplementation(
       async (cb: (tx: typeof prismaMock) => Promise<unknown>) => cb(prismaMock)
     )
@@ -409,9 +412,10 @@ describe('releases.service', () => {
 
     it('blocks releasing when the organization requires a clean standards check', async () => {
       loadRelease(publishable)
-      preferencesMock.resolveForProject.mockResolvedValueOnce([
-        { key: 'releases.requireStandardsCheck', value: true },
-      ])
+      preferencesMock.resolveForProject.mockResolvedValueOnce({
+        data: [{ key: 'releases.requireStandardsCheck', value: true }],
+        error: null,
+      })
       prismaMock.verification.findFirst.mockResolvedValueOnce(null)
       const res = await releasesService.update(
         'org_1',
@@ -426,9 +430,10 @@ describe('releases.service', () => {
 
     it('blocks releasing when the latest standards-check Verification has findings', async () => {
       loadRelease(publishable)
-      preferencesMock.resolveForProject.mockResolvedValueOnce([
-        { key: 'releases.requireStandardsCheck', value: true },
-      ])
+      preferencesMock.resolveForProject.mockResolvedValueOnce({
+        data: [{ key: 'releases.requireStandardsCheck', value: true }],
+        error: null,
+      })
       prismaMock.verification.findFirst.mockResolvedValueOnce({
         id: 'ver_1',
         status: 'failed',
@@ -448,9 +453,10 @@ describe('releases.service', () => {
 
     it('allows releasing when the latest standards-check Verification passed', async () => {
       loadRelease(publishable)
-      preferencesMock.resolveForProject.mockResolvedValueOnce([
-        { key: 'releases.requireStandardsCheck', value: true },
-      ])
+      preferencesMock.resolveForProject.mockResolvedValueOnce({
+        data: [{ key: 'releases.requireStandardsCheck', value: true }],
+        error: null,
+      })
       prismaMock.verification.findFirst.mockResolvedValueOnce({
         id: 'ver_2',
         status: 'passed',

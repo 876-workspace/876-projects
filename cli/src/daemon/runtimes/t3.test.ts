@@ -130,9 +130,12 @@ function fakeProjects() {
       ) => {
         accessQueries.push(query)
         return {
-          data: query.keys?.includes('delegation.access.organization')
-            ? [{ key: 'delegation.access.organization', value: 'trusted' }]
-            : [],
+          data: {
+            preferences: query.keys?.includes('delegation.access.organization')
+              ? [{ key: 'delegation.access.organization', value: 'trusted' }]
+              : [],
+            unknownKeys: [],
+          },
           error: null,
         }
       },
@@ -498,10 +501,12 @@ describe('startDelegation with a t3 install', () => {
     const full = {
       preferences: {
         list: async (_organizationId: string, query: { keys?: string[] }) => ({
-          data: (query.keys ?? [DELEGATION_ACCESS_ORG_KEY]).map((key) => ({
-            key,
-            value: 'trusted',
-          })),
+          data: {
+            preferences: query.keys?.includes(DELEGATION_ACCESS_ORG_KEY)
+              ? query.keys.map((key) => ({ key, value: 'trusted' }))
+              : [],
+            unknownKeys: [],
+          },
           error: null,
         }),
       },

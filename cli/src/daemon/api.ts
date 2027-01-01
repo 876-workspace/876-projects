@@ -397,8 +397,7 @@ export function withoutUnrecognizedKeys<T>(
   body: T,
   message: string
 ): { body: T; dropped: string[] } | null {
-  const match =
-    /Invalid ([\w.]+): Unrecognized keys?: ((?:"[^"]+"(?:, )?)+)/.exec(message)
+  const match = /Invalid ([\w.]+): Unrecognized keys?: ((?:"[^"]+"(?:, )?)+)/.exec(message)
   if (!match) return null
   const path = match[1]!.split('.')
   const keys = [...match[2]!.matchAll(/"([^"]+)"/g)].map((item) => item[1]!)
@@ -574,8 +573,7 @@ export function createDaemonApi(
         {},
         AbortSignal.timeout(WRITE_TIMEOUT_MS)
       )
-      if (result.error)
-        throw new Error(`Machine retirement: ${result.error.message}`)
+      if (result.error) throw new Error(`Machine retirement: ${result.error.message}`)
       return result.data.retired
     },
     async drainMachine(machine, draining) {

@@ -422,11 +422,14 @@ describe('incident replay', () => {
           },
           preferences: {
             list: async (_organizationId: string, query: { keys?: string[] }) =>
-              ok(
-                (query.keys ?? ['delegation.access.organization']).map(
-                  (key) => ({ key, value: 'trusted' })
+              ok({
+                preferences: query.keys?.includes(
+                  'delegation.access.organization'
                 )
-              ),
+                  ? query.keys.map((key) => ({ key, value: 'trusted' }))
+                  : [],
+                unknownKeys: [],
+              }),
           },
         },
         launch: {

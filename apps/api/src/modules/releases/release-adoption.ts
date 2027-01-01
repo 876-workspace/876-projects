@@ -194,13 +194,7 @@ export async function completeAdopted(
       ? await unitsRepository.retrieveUnitById(tenantId, producerUnitId)
       : null
     if (!producer?.packageName || !item.targetVersion) continue
-    if (
-      !hasAdopted(
-        release.billOfMaterials,
-        producer.packageName,
-        item.targetVersion
-      )
-    )
+    if (!hasAdopted(release.billOfMaterials, producer.packageName, item.targetVersion))
       continue
     await comments.create(
       organizationId,

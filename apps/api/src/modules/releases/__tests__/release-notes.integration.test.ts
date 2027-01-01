@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 const prefs = vi.hoisted(() => ({ values: {} as Record<string, unknown> }))
 
 vi.mock('../../preferences/index.js', () => ({
-  agentPreferences: vi.fn(async () => []),
+  agentPreferences: vi.fn(async () => ({ data: [], error: null })),
   resolveForProject: async (
     _org: string,
     _project: string,

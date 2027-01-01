@@ -125,7 +125,7 @@ describe('preference.get tool', () => {
     ]
 
     const listFn = vi.fn(async () => ({
-      data: mockPreferences,
+      data: { preferences: mockPreferences, unknownKeys: [] },
       error: null,
     }))
 
@@ -201,7 +201,7 @@ describe('preference.get tool', () => {
     }))
 
     const listPreferencesFn = vi.fn(async () => ({
-      data: mockPreferences,
+      data: { preferences: mockPreferences, unknownKeys: [] },
       error: null,
     }))
 
@@ -263,7 +263,7 @@ describe('preference.get tool', () => {
     ]
 
     const listPreferencesFn = vi.fn(async () => ({
-      data: mockPreferences,
+      data: { preferences: mockPreferences, unknownKeys: [] },
       error: null,
     }))
 

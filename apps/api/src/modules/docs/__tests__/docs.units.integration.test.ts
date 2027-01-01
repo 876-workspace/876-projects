@@ -27,7 +27,10 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
     let tenantId: string, projectId: string, organizationId: string
     const now = BigInt(Math.floor(Date.now() / 1000))
     beforeEach(async () => {
-      vi.spyOn(preferences, 'resolveForProject').mockResolvedValue([])
+      vi.spyOn(preferences, 'resolveForProject').mockResolvedValue({
+        data: [],
+        error: null,
+      })
       tenantId = generateId('tenant')
       projectId = generateId('project')
       organizationId = `units-${randomUUID()}`

@@ -87,7 +87,10 @@ beforeEach(() => {
     status: 'running',
   })
   mocks.executionService.resolveDelegationDepth.mockResolvedValue({ depth: 1 })
-  mocks.preferences.resolveForProject.mockResolvedValue([])
+  mocks.preferences.resolveForProject.mockResolvedValue({
+    data: [],
+    error: null,
+  })
   mocks.policyRepository.retrieveExecutionRules.mockResolvedValue(rules)
   mocks.issues.retrieve.mockResolvedValue({
     data: { labels: [], type: null },

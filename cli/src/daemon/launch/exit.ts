@@ -1,4 +1,6 @@
-import { delegationRoleSchema } from '@876/projects'
+import {
+  delegationRoleSchema,
+} from '@876/projects'
 import {
   buildRouteHealthScopeKey,
   sanitizeRouteHealthDetail,
@@ -37,6 +39,7 @@ const nowSeconds = () => Math.floor(Date.now() / 1000)
 /** Marks the single automatic retry so it never falls back again. */
 const FALLBACK_NOTE_PREFIX = 'fallback after'
 
+
 export type ActiveDelegation = {
   routeName: string
   route: InstallRoute
@@ -58,9 +61,7 @@ export type ActiveDelegation = {
 /** Delegations launched by each daemon engine, keyed by Execution id. */
 const activeByEngine = new WeakMap<Engine, Map<string, ActiveDelegation>>()
 
-export function activeDelegations(
-  engine: Engine
-): Map<string, ActiveDelegation> {
+export function activeDelegations(engine: Engine): Map<string, ActiveDelegation> {
   let map = activeByEngine.get(engine)
   if (!map) {
     map = new Map()
@@ -75,9 +76,7 @@ export function activeDelegationsOf(
 ): ReadonlyMap<string, ActiveDelegation> {
   const current = () => {
     const value = engine()
-    return value
-      ? activeDelegations(value)
-      : new Map<string, ActiveDelegation>()
+    return value ? activeDelegations(value) : new Map<string, ActiveDelegation>()
   }
   return {
     get: (executionId) => current().get(executionId),
@@ -93,6 +92,7 @@ export function activeDelegationsOf(
   }
 }
 
+
 export function matchesAttempt(
   candidate: UsageCandidate,
   routes: AgentRouteHealth[],
@@ -106,14 +106,10 @@ export function matchesAttempt(
     routes.map((route) => ({ ...route, observedAt: usage.now, resetAt: null })),
     usage.now,
     usage.buckets,
-    installScope(
-      usage.machineId,
-      harness,
-      candidate.route.env,
-      usage.host.homeDir
-    )
+    installScope(usage.machineId, harness, candidate.route.env, usage.host.homeDir)
   ).suspended
 }
+
 
 /** Stops token renewal and revokes the credentials issued for a launch. */
 export async function settleDelegation(

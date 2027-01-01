@@ -185,10 +185,8 @@ export async function prepare(
 
   const now = toDbUnixSeconds(nowUnixSeconds())
   const displayName =
-    (await units.entityName(
-      scope.data.tenant.id,
-      unit.data.softwareEntityId
-    )) ?? unit.data.tagPrefix
+    (await units.entityName(scope.data.tenant.id, unit.data.softwareEntityId)) ??
+    unit.data.tagPrefix
   const row = await repository.createRelease(
     scope.data.tenant.id,
     scope.data.project.id,
@@ -229,12 +227,8 @@ export async function retrieve(
     releaseId
   )
   if (!row) return { data: null, error: getError('projects/release-not-found') }
-  const unit = await units.retrieveUnitById(
-    scope.data.tenant.id,
-    row.releaseUnitId
-  )
-  if (!unit)
-    return { data: null, error: getError('projects/release-not-found') }
+  const unit = await units.retrieveUnitById(scope.data.tenant.id, row.releaseUnitId)
+  if (!unit) return { data: null, error: getError('projects/release-not-found') }
   const [entries, deploymentRows, readinessResult] = await Promise.all([
     changeEntries.listForRelease(scope.data.tenant.id, row.id),
     deployments.listForRelease(scope.data.tenant.id, row.id),
@@ -495,10 +489,7 @@ export async function update(
           executionId: actor.type === 'agent' ? actor.id : null,
         }
       ).catch((error: unknown) =>
-        log.warn(
-          { error, releaseId: row.id },
-          'release.decision_reference_failed'
-        )
+        log.warn({ error, releaseId: row.id }, 'release.decision_reference_failed')
       )
     // Opening or updating adoption Issues must never fail the release itself.
     await onReleased(organizationId, row, unit, actor).catch((error: unknown) =>

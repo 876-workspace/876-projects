@@ -140,7 +140,7 @@ const all = (r: {
 beforeEach(() => {
   vi.resetAllMocks()
   enable(true)
-  preferences.agentPreferences.mockResolvedValue([])
+  preferences.agentPreferences.mockResolvedValue({ data: [], error: null })
   sources.sourcedGuidance.mockResolvedValue([])
   repository.published.mockResolvedValue(entries)
   repository.publishedVersion.mockResolvedValue(0)

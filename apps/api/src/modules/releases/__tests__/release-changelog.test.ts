@@ -158,7 +158,10 @@ describe('release changelog, feeds, and webhooks', () => {
     tenantsMock.resolveTenantBySlug.mockResolvedValue(TENANT)
     tenantsMock.resolveOrganizationSlug.mockResolvedValue('acme')
     projectsMock.resolveProject.mockResolvedValue(PROJECT)
-    preferencesMock.resolveForProject.mockResolvedValue([])
+    preferencesMock.resolveForProject.mockResolvedValue({
+      data: [],
+      error: null,
+    })
     webhooksMock.enqueueWebhookDeliveries.mockResolvedValue(1)
   })
 

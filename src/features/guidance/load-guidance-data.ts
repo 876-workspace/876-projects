@@ -284,9 +284,7 @@ export async function loadProjectRules(
     }
   )
 
-  const rules = resolved.filter(
-    (item): item is ProjectRuleItem => item !== null
-  )
+  const rules = resolved.filter((item): item is ProjectRuleItem => item !== null)
   return {
     rules,
     repositoryTotals: computeRepositoryTotals(

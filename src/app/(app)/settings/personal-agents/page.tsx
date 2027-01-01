@@ -100,7 +100,7 @@ async function PersonalAgentsSettingsData({
           definition.key !== INTERACTION_PREFERENCES_KEY &&
           definition.key !== ISSUE_FAVORITES_KEY &&
           definition.key !== PERSONAL_THEME_KEY &&
-          definition.group !== 'appearance'
+          definition.group !== 'appearance',
       )}
       values={valsResult.data.preferences}
       scope={{ type: 'user', id: userId }}

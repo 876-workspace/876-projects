@@ -4,8 +4,8 @@ const prefs = vi.hoisted(() => ({ values: {} as Record<string, unknown> }))
 
 vi.mock('../../preferences/index.js', () => ({
   agentPreferences: vi.fn(),
-  resolveForProject: async (_org: string, _project: string, keys: string[]) =>
-    keys.map((key) => ({
+  resolveForProject: async (_org: string, _project: string, keys: string[]) => ({
+    data: keys.map((key) => ({
       key,
       value: prefs.values[key] ?? null,
       source: 'organization',
@@ -14,6 +14,8 @@ vi.mock('../../preferences/index.js', () => ({
       revision: null,
       enforced: true,
     })),
+    error: null,
+  }),
 }))
 
 import { disconnectDb, prisma } from '../../../db/index.js'
