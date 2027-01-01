@@ -24,7 +24,7 @@ Write down every defect and every gap you notice in any code you read, also when
 
 ## Our own workers
 
-Phases 3, 5 and 7 to 13 are done by workers that `eight76` starts, each in its own worktree. For them these points replace the ones above:
+Phases 3, 5 and 7 to 15 are done by workers that `eight76` starts, each in its own worktree. For them these points replace the ones above:
 
 - Edit, check and report. Do not commit, push, switch branches, open a pull request, merge, deploy or start another agent. The orchestrator reads the diff and does the rest.
 - Use 876 Projects as the launch tells you, and end with an execution report. Write the report and the findings files of the phase as well.
