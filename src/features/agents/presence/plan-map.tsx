@@ -1,17 +1,19 @@
+import { useState } from 'react'
 import type { Run } from '@876/projects/contracts'
 import { cn } from '@/lib/utils'
 import {
-  EarlierAgents,
-  EndedRows,
-  splitEnded,
+  AgentFold,
+  foldAgents,
+  LaunchFailures,
   WorkerRow,
+  type FoldState,
 } from './execution-list'
 import {
   PhaseTimeline,
   type TimelineItem,
 } from '@/design-system/data/phase-timeline'
 import { activityVerb, PlanSubsteps, todoTimelineState } from './plan-step'
-import { formatElapsed, groupRows, rowStatus } from './row-status'
+import { formatElapsed, rowStatus } from './row-status'
 import type {
   PresenceAccessRequest,
   PresenceExecution,
@@ -26,6 +28,7 @@ export function PlanMap({
   now,
   onSelect,
   accessRequests = [],
+  fold: foldState,
 }: {
   todos: PresenceTodo[]
   workers: PresenceExecution[]
@@ -34,7 +37,10 @@ export function PlanMap({
   onSelect?: (id: string) => void
   /** Only genuinely pending requests; they mark a step "Needs you". */
   accessRequests?: PresenceAccessRequest[]
+  /** The line below the plan, for agents on no step. */
+  fold?: FoldState
 }) {
+  const [openSteps, setOpenSteps] = useState<Record<string, boolean>>({})
   const handoffs = useNewEvidence(
     workers
       .filter(
@@ -43,11 +49,10 @@ export function PlanMap({
       )
       .map((worker) => worker.id)
   )
-  // Live, then needs attention, then done; quiet and replaced rows collapse
-  // into one disclosure below the plan. Order is stable within a group.
-  const grouped = groupRows(workers, now)
-  const shown = [...grouped.live, ...grouped.attention, ...grouped.done]
-  const rank = new Map(shown.map((worker, index) => [worker.id, index]))
+  // Live, queued, then needs attention. Finished agents sit behind a line on
+  // their step; quiet and replaced rows behind the one below the plan.
+  const fold = foldAgents(workers, now)
+  const rank = new Map(fold.inView.map((worker, index) => [worker.id, index]))
   const byRank = (list: PresenceExecution[]) =>
     list
       .filter((worker) => rank.has(worker.id))
@@ -78,12 +83,7 @@ export function PlanMap({
   const linked = new Set(
     todos.flatMap((task) => stepWorkers(task).map((worker) => worker.id))
   )
-  // Workers on no step keep to live work; ended ones sit behind "Show ended".
-  // Workers on a step stay with it as that step's history.
-  const { active: unlinked, ended: unlinkedEnded } = splitEnded(
-    byRank(workers.filter((worker) => !linked.has(worker.id))),
-    grouped.statuses
-  )
+  const unlinked = byRank(workers.filter((worker) => !linked.has(worker.id)))
   const items: TimelineItem[] = todos.map((task) => {
     const attached = stepWorkers(task)
     const groups = new Map<string, PresenceExecution[]>()
@@ -92,6 +92,7 @@ export function PlanMap({
       const key = attempt?.issueId ?? worker.id
       groups.set(key, [...(groups.get(key) ?? []), worker])
     }
+    const finished = fold.finished.filter((worker) => attached.includes(worker))
     const liveWorker = attached.find((worker) => worker.live)
     const active = task.status === 'in-progress'
     const idle = active && attached.length > 0 && !liveWorker
@@ -116,6 +117,47 @@ export function PlanMap({
               current: todo.status === 'in-progress',
             }))
         : []
+    const stepWorker = (worker: PresenceExecution) => {
+      const attempt = attempts.find((entry) => entry.executionId === worker.id)
+      const latest =
+        attempt &&
+        Math.max(
+          ...attempts
+            .filter((entry) => entry.issueId === attempt.issueId)
+            .map((entry) => entry.number)
+        )
+      return (
+        <div
+          key={worker.id}
+          className={cn(
+            'min-w-0',
+            attempt && latest && attempt.number < latest && 'opacity-60',
+            handoffs.has(worker.id) && 'live-delivery-handoff'
+          )}
+        >
+          {attempt ? (
+            <p className="text-fg-muted mb-1.5 text-xs">
+              {/* The row below carries the one status. */}
+              attempt {attempt.number}
+              {attempt.number === 1 &&
+              latest === 1 &&
+              attempt.outcome === 'completed'
+                ? ' · first try'
+                : ''}
+            </p>
+          ) : task.workerStates?.[worker.id] ? (
+            <p className="sr-only">{task.workerStates[worker.id]}</p>
+          ) : null}
+          <WorkerRow
+            as="div"
+            execution={worker}
+            depth={0}
+            now={now}
+            onSelect={onSelect}
+          />
+        </div>
+      )
+    }
     const last = attached[attached.length - 1]
     const lastStatus = idle && last ? rowStatus(last, now) : null
     const state = todoTimelineState(task.status, idle)
@@ -137,109 +179,66 @@ export function PlanMap({
               ? 'Skipped'
               : undefined,
       children:
-        substeps.length || groups.size ? (
-          <>
+        substeps.length || groups.size || finished.length ? (
+          <AgentFold
+            finished={finished}
+            statuses={fold.statuses}
+            now={now}
+            state={[
+              openSteps[task.id] ?? false,
+              (open) =>
+                setOpenSteps((steps) => ({ ...steps, [task.id]: open })),
+            ]}
+            renderFinished={stepWorker}
+          >
             {substeps.length ? <PlanSubsteps substeps={substeps} /> : null}
             {groups.size ? (
               <div className="mt-3 grid grid-cols-1 gap-4 @min-[40rem]:grid-cols-2">
                 {[...groups.entries()].map(([key, group]) => (
                   <div key={key} className="min-w-0 space-y-4">
-                    {group.map((worker) => {
-                      const attempt = attempts.find(
-                        (entry) => entry.executionId === worker.id
-                      )
-                      const latest =
-                        attempt &&
-                        Math.max(
-                          ...attempts
-                            .filter(
-                              (entry) => entry.issueId === attempt.issueId
-                            )
-                            .map((entry) => entry.number)
-                        )
-                      return (
-                        <div
-                          key={worker.id}
-                          className={cn(
-                            'min-w-0',
-                            attempt &&
-                              latest &&
-                              attempt.number < latest &&
-                              'opacity-60',
-                            handoffs.has(worker.id) && 'live-delivery-handoff'
-                          )}
-                        >
-                          {attempt ? (
-                            <p className="text-fg-muted mb-1.5 text-xs">
-                              {/* The row below carries the one status. */}
-                              attempt {attempt.number}
-                              {attempt.number === 1 &&
-                              latest === 1 &&
-                              attempt.outcome === 'completed'
-                                ? ' · first try'
-                                : ''}
-                            </p>
-                          ) : task.workerStates?.[worker.id] ? (
-                            <p className="sr-only">
-                              {task.workerStates[worker.id]}
-                            </p>
-                          ) : null}
-                          <WorkerRow
-                            as="div"
-                            execution={worker}
-                            depth={0}
-                            now={now}
-                            onSelect={onSelect}
-                          />
-                        </div>
-                      )
-                    })}
+                    {group.map(stepWorker)}
                   </div>
                 ))}
               </div>
             ) : null}
-          </>
+          </AgentFold>
         ) : undefined,
     } satisfies TimelineItem
   })
   return (
     <section aria-label="Plan map">
       <PhaseTimeline items={items} label="Plan steps" />
-      {unlinked.length ? (
-        <div className="mt-5 grid grid-cols-1 gap-4 @min-[40rem]:grid-cols-2">
-          {unlinked.map((worker) => (
-            <WorkerRow
-              key={worker.id}
-              as="div"
-              execution={worker}
-              depth={0}
-              now={now}
-              onSelect={onSelect}
-            />
-          ))}
-        </div>
-      ) : null}
-      {unlinkedEnded.length ? (
-        <div className="mt-4">
-          <EndedRows
-            rows={unlinkedEnded}
-            statuses={grouped.statuses}
-            now={now}
-            render={(worker) => (
+      <AgentFold
+        className="mt-5 space-y-4 empty:hidden"
+        finished={fold.finished.filter((worker) => !linked.has(worker.id))}
+        earlier={fold.earlier}
+        statuses={fold.statuses}
+        now={now}
+        onSelect={onSelect}
+        state={foldState}
+      >
+        {unlinked.length ? (
+          <div className="grid grid-cols-1 gap-4 @min-[40rem]:grid-cols-2">
+            {unlinked.map((worker) => (
               <WorkerRow
+                key={worker.id}
                 as="div"
                 execution={worker}
                 depth={0}
                 now={now}
                 onSelect={onSelect}
               />
-            )}
-          />
-        </div>
-      ) : null}
-      <div className="mt-4 empty:hidden">
-        <EarlierAgents executions={workers} now={now} onSelect={onSelect} />
-      </div>
+            ))}
+          </div>
+        ) : null}
+        <LaunchFailures
+          failures={fold.failures}
+          statuses={fold.statuses}
+          now={now}
+          onSelect={onSelect}
+          pool={workers}
+        />
+      </AgentFold>
     </section>
   )
 }

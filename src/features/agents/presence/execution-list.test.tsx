@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { linkRelaunches } from './attempt-groups'
-import { EarlierAgents, LiveWorkers, WorkerRow } from './execution-list'
+import { LiveWorkers, WorkerRow, WorkerTimeline } from './execution-list'
 import type { PresenceExecution } from './types'
 
 function worker(depth: number): PresenceExecution {
@@ -185,9 +185,9 @@ describe('LiveWorkers grouping, counts and order', () => {
       screen.getByText(/1 running · 1 need attention · 1 done/)
     ).toBeInTheDocument()
 
-    // Live and stopped rows stay; done rows wait behind one button
+    // Live and stopped rows stay; done rows wait behind the line
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
-    fireEvent.click(screen.getByRole('button', { name: 'Show 1 ended' }))
+    fireEvent.click(screen.getByRole('button', { name: '1 finished' }))
 
     // Order check: live, attention, done
     const items = screen.getAllByRole('listitem')
@@ -199,7 +199,7 @@ describe('LiveWorkers grouping, counts and order', () => {
   })
 })
 
-describe('EarlierAgents disclosure and expansion', () => {
+describe('launch failures and earlier attempts', () => {
   it('shows failed launches as a short row and keeps replaced rows in the disclosure', () => {
     const stopped = {
       ...worker(1),
@@ -222,7 +222,7 @@ describe('EarlierAgents disclosure and expansion', () => {
       finishedAt: 95,
     }
 
-    render(<EarlierAgents executions={[stopped, superseded]} now={100} />)
+    render(<LiveWorkers executions={[stopped, superseded]} now={100} />)
 
     // A failed launch is one short row, not a card, and expands in place.
     const failures = screen.getByRole('button', { name: /^1 launch failed$/ })
@@ -550,7 +550,7 @@ describe('launch failure row', () => {
   it('collapses four unavailable-model launches into one row with their tasks', () => {
     const picked: string[] = []
     render(
-      <EarlierAgents
+      <LiveWorkers
         executions={[0, 1, 2, 3].map(unavailable)}
         now={500}
         onSelect={(id) => picked.push(id)}
@@ -577,7 +577,7 @@ describe('launch failure row', () => {
       },
     }
     render(
-      <EarlierAgents executions={[unavailable(1), unavailable(2), auth]} now={500} />
+      <LiveWorkers executions={[unavailable(1), unavailable(2), auth]} now={500} />
     )
     expect(
       screen.getByRole('button', { name: '2 launches failed: model not available' })
@@ -608,7 +608,7 @@ describe('launch failure line for quota', () => {
       startedAt: 10,
       finishedAt: 20,
     }
-    render(<EarlierAgents executions={[quota]} now={100} />)
+    render(<LiveWorkers executions={[quota]} now={100} />)
     fireEvent.click(screen.getByRole('button', { name: /1 launch failed/ }))
     expect(screen.getByTestId('launch-failure')).toHaveTextContent(
       'Stopped: out of quota'
@@ -654,10 +654,7 @@ describe('failed launches clear once relaunched', () => {
   function renderList(executions: PresenceExecution[]) {
     const rows = linkRelaunches(executions)
     return render(
-      <>
-        <LiveWorkers executions={rows} now={600} />
-        <EarlierAgents executions={rows} now={600} />
-      </>
+      <LiveWorkers executions={rows} now={600} />
     )
   }
 
@@ -675,7 +672,7 @@ describe('failed launches clear once relaunched', () => {
   it('leaves no failure row once every task is relaunched', () => {
     renderList([...failed, ...[0, 1, 2, 3].map(relaunch)])
     expect(screen.queryByTestId('launch-failures')).toBeNull()
-    expect(screen.queryByRole('region', { name: 'Earlier agents' })).toBeNull()
+    expect(screen.queryByTestId('finished-agents')).toBeNull()
     expect(screen.getAllByTestId('row-attempts')).toHaveLength(4)
   })
 
@@ -700,11 +697,11 @@ describe('failed launches clear once relaunched', () => {
     expect(screen.getByTestId('launch-failure')).toHaveTextContent(
       '2 attempts'
     )
-    expect(screen.queryByRole('region', { name: 'Earlier agents' })).toBeNull()
+    expect(screen.queryByTestId('finished-agents')).toBeNull()
   })
 })
 
-describe('live work first', () => {
+describe('finished agents behind one line', () => {
   const running = (n: number): PresenceExecution => ({
     ...worker(1),
     id: `run-${n}`,
@@ -718,89 +715,133 @@ describe('live work first', () => {
     live: false,
     outcome: 'completed',
     report: { title: 'Final Report', status: 'final' },
-    taskCounts: { total: 1, completed: 1, inProgress: 0 },
     finishedAt: 50 + n,
   })
-  const stopped = (n: number): PresenceExecution => ({
-    ...worker(1),
-    id: `stop-${n}`,
-    title: `Stopped ${n}`,
-    state: 'ended',
-    live: false,
+  const failed = (patch: Partial<PresenceExecution> = {}) => ({
+    ...finished(99),
+    id: 'failed',
+    title: 'Failed worker',
     outcome: 'failed',
-    endReason: { reason: 'usage-limit', detail: 'Quota hit' },
+    report: null,
     changedPathCount: 2,
-    finishedAt: 60 + n,
+    ...patch,
+  })
+  const many = (count: number) =>
+    Array.from({ length: count }, (_, index) => finished(index + 1))
+  const line = (name: string) => screen.getByRole('button', { name })
+  const titles = () =>
+    screen.getAllByTestId('worker-title').map((node) => node.textContent)
+
+  it.each([
+    ['list', LiveWorkers],
+    ['run timeline', WorkerTimeline],
+  ])('keeps two running rows and one line in the %s', (_, List) => {
+    render(
+      <List executions={[...many(18), running(1), running(2)]} now={100} />
+    )
+    expect(titles()).toEqual(['Running 1', 'Running 2'])
+    expect(line('18 finished')).toHaveAttribute('aria-expanded', 'false')
+    expect(line('18 finished')).toHaveClass('min-h-11')
+    fireEvent.click(line('18 finished'))
+    // Newest on top, after the running rows.
+    expect(titles().slice(0, 4)).toEqual([
+      'Running 1',
+      'Running 2',
+      'Finished 18',
+      'Finished 17',
+    ])
   })
 
-  it('shows four running sessions and one button for seven ended ones', () => {
+  it('stays open and counts up when one more agent finishes', () => {
+    const { rerender } = render(
+      <LiveWorkers executions={[...many(18), running(1)]} now={100} />
+    )
+    fireEvent.click(line('18 finished'))
+    rerender(<LiveWorkers executions={[...many(19), running(1)]} now={100} />)
+    expect(line('19 finished')).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Finished 19')).toBeInTheDocument()
+  })
+
+  it('moves focus from the row of an agent that finishes to the line', () => {
+    const agent = { ...running(1), id: 'done-1' }
+    const { rerender } = render(
+      <LiveWorkers executions={[agent, running(2)]} now={100} />
+    )
+    line('Show details for Running 1').focus()
+    rerender(<LiveWorkers executions={[finished(1), running(2)]} now={100} />)
+    expect(line('1 finished')).toHaveFocus()
+  })
+
+  it('leaves focus alone when another agent finishes', () => {
+    const agent = { ...running(1), id: 'done-1' }
+    const { rerender } = render(
+      <LiveWorkers executions={[agent, running(2)]} now={100} />
+    )
+    line('Show details for Running 2').focus()
+    rerender(<LiveWorkers executions={[finished(1), running(2)]} now={100} />)
+    expect(line('Show details for Running 2')).toHaveFocus()
+  })
+
+  it.each([
+    [
+      'failed and needs a decision',
+      failed({ endReason: { reason: 'usage-limit', detail: 'Quota hit' } }),
+    ],
+    [
+      'failed with its own final report',
+      failed({ report: { title: 'Final Report', status: 'final' } }),
+    ],
+    [
+      'stopped without a report',
+      failed({ outcome: null, startedAt: 1, finishedAt: 400 }),
+    ],
+    [
+      'waits for an answer',
+      { ...running(1), title: 'Failed worker', stage: 'waiting' as const },
+    ],
+  ])('never folds an agent that %s', (_, agent) => {
+    render(<LiveWorkers executions={[finished(1), agent]} now={500} />)
+    expect(titles()).toEqual(['Failed worker'])
+    expect(line('1 finished')).toBeInTheDocument()
+  })
+
+  it('keeps finished parents above their running child', () => {
+    const grandparent = finished(1)
+    const parent = { ...finished(2), parentId: 'done-1', depth: 2 }
+    const child = { ...running(1), parentId: 'done-2', depth: 3 }
     render(
       <LiveWorkers
-        executions={[
-          ...[1, 2, 3, 4].map(running),
-          ...[1, 2, 3, 4, 5, 6, 7].map(finished),
-        ]}
+        executions={[finished(3), parent, child, grandparent]}
         now={100}
       />
     )
-    expect(screen.getByText(/4 running · 7 done/)).toBeInTheDocument()
-    const rows = screen.getAllByRole('listitem')
-    expect(rows).toHaveLength(4)
-    rows.forEach((row) => expect(row).toHaveTextContent(/Running/))
-    const toggle = screen.getByRole('button', { name: 'Show 7 ended' })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-
-    fireEvent.click(toggle)
-    expect(screen.getAllByRole('listitem')).toHaveLength(11)
-    expect(screen.getByText('Finished 7')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Hide ended' })).toHaveAttribute(
-      'aria-expanded',
-      'true'
-    )
+    expect(titles()).toEqual(['Finished 1', 'Finished 2', 'Running 1'])
+    expect(line('1 finished')).toBeInTheDocument()
   })
 
-  it('keeps stopped sessions that need someone in the main list', () => {
-    render(
-      <LiveWorkers
-        executions={[running(1), stopped(1), stopped(2), finished(1)]}
-        now={100}
-      />
-    )
-    expect(
-      screen.getByText(/1 running · 2 need attention · 1 done/)
-    ).toBeInTheDocument()
-    expect(screen.getAllByRole('listitem')).toHaveLength(3)
-    expect(screen.getByText('Stopped 1')).toBeInTheDocument()
-    expect(screen.getByText('Stopped 2')).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Show 1 ended' })
-    ).toBeInTheDocument()
-  })
-
-  it('keeps sessions waiting on you in the main list', () => {
-    render(
-      <LiveWorkers
-        executions={[
-          { ...running(1), stage: 'waiting', title: 'Needs approval' },
-          finished(1),
-        ]}
-        now={100}
-      />
-    )
-    expect(screen.getAllByRole('listitem')).toHaveLength(1)
-    expect(screen.getByText('Needs approval')).toBeInTheDocument()
-    expect(screen.getByText('Waiting on you')).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Show 1 ended' })
-    ).toBeInTheDocument()
-  })
-
-  it('shows only the button when everything has ended', () => {
-    render(<LiveWorkers executions={[finished(1), finished(2)]} now={100} />)
+  it('shows the line alone when every agent has finished', () => {
+    render(<LiveWorkers executions={many(2)} now={100} />)
     expect(screen.queryAllByRole('listitem')).toHaveLength(0)
     expect(screen.getByText(/2 done/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Show 2 ended' }))
-    expect(screen.getByText('Finished 1')).toBeInTheDocument()
-    expect(screen.getByText('Finished 2')).toBeInTheDocument()
+    expect(line('2 finished')).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('counts finished agents and earlier attempts on one line', () => {
+    const earlier = (n: number) =>
+      failed({
+        id: `old-${n}`,
+        title: `Earlier ${n}`,
+        supersededBy: 'elsewhere',
+        finishedAt: 200 + n,
+      })
+    render(
+      <LiveWorkers
+        executions={[earlier(1), earlier(2), ...many(18), running(1)]}
+        now={300}
+      />
+    )
+    expect(screen.getAllByTestId('finished-agents')).toHaveLength(1)
+    fireEvent.click(line('18 finished · 2 earlier attempts'))
+    expect(titles().slice(-3)).toEqual(['Finished 1', 'Earlier 2', 'Earlier 1'])
   })
 })

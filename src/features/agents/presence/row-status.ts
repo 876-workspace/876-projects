@@ -511,6 +511,31 @@ export function quietDisclosureLabel(
     .join(' · ')
 }
 
+/**
+ * Finished with nothing left to do, so it may go behind the line. A failed
+ * agent and one that stopped without a report stay in view.
+ */
+export function isFoldable(execution: PresenceExecution, s: RowStatus) {
+  if (execution.outcome === 'failed') return false
+  return (
+    s.kind === 'done' || (s.kind === 'done-no-report' && s.label === 'Done')
+  )
+}
+
+/** The one line for rows out of view: "18 finished · 2 earlier attempts". */
+export function foldedLabel(
+  finished: number,
+  earlier: PresenceExecution[],
+  statuses: Map<string, RowStatus>
+): string {
+  return [
+    finished ? `${finished} finished` : null,
+    quietDisclosureLabel(earlier, statuses),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 /** Elapsed time that ticks honestly: "12s", "4m 05s", "1h 05m". */
 export function formatElapsed(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds))

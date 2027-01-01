@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { LiveScopeCard } from './live-scope-card'
 import type { PresenceCardModel, PresenceExecution } from './types'
@@ -33,4 +33,31 @@ it('renders a connected unassigned lead as idle without a running timer', () => 
   }} now={900} />)
   expect(screen.getAllByText('Working').length).toBeGreaterThan(0)
   expect(screen.getByTestId('run-duration')).toBeVisible()
+})
+
+it('keeps the finished line open when the card gets a plan map', () => {
+  const agent = (id: string, patch: Partial<PresenceExecution> = {}) => ({
+    ...lead, id, parentId: lead.id, depth: 1, role: 'worker', title: id, ...patch,
+  })
+  const model: PresenceCardModel = {
+    ...card, shape: 'orchestrated',
+    executions: [
+      lead,
+      agent('running'),
+      agent('finished', {
+        state: 'ended', live: false, outcome: 'completed', finishedAt: 700,
+        report: { title: 'Report', status: 'final' },
+      }),
+    ],
+  }
+  const view = render(<LiveScopeCard model={model} now={900} />)
+  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+  fireEvent.click(screen.getByRole('button', { name: '1 finished' }))
+
+  view.rerender(<LiveScopeCard model={{
+    ...model, todos: [{ id: 't', title: 'First step', status: 'pending' }],
+  }} now={900} />)
+  expect(screen.getByRole('region', { name: 'Plan map' })).toBeVisible()
+  expect(screen.getByRole('button', { name: '1 finished' }))
+    .toHaveAttribute('aria-expanded', 'true')
 })
