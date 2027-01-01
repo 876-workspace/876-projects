@@ -1,6 +1,6 @@
 # True answers about sessions and plans
 
-Issues: PROJ-1562, PROJ-1565, PROJ-1569, PROJ-1568, PROJ-1567. Report: `reports/03-true-answers-about-sessions-and-plans.md`.
+Issues: PROJ-1562, PROJ-1565, PROJ-1569, PROJ-1568, PROJ-1567, PROJ-1622, PROJ-1623. Report: `reports/03-true-answers-about-sessions-and-plans.md`.
 
 ## Objective
 
@@ -10,6 +10,7 @@ Reads about sessions, to-dos and plans match the stored records, and an import f
 
 - `apps/api/src/modules/agent-sessions`: `retrieve` in `agent-session.service.ts`, the live list
 - `apps/api/src/modules/work-handoffs`
+- `apps/api/src/modules/delivery/delivery.execution-sweep.ts` and `apps/api/src/modules/execution-requests`, for launches that never started
 - `apps/api/src/modules/run-tasks/run-task.serializers.ts`
 - `apps/api/src/modules/delivery/delivery.plan-import.ts`
 
@@ -22,6 +23,8 @@ Reads about sessions, to-dos and plans match the stored records, and an import f
 | PROJ-1569 | Late report of a cloud agent stored twice | `apps/api/src/modules/work-handoffs`; test `work-handoffs.settlement.integration.test.ts:332` | A report that is sent after its item is finished appears twice in its session. | One report for each item. |
 | PROJ-1568 | To-do shown as completed although its worker was killed | `run-task.serializers.ts:37` | The order of states does not name `killed` and `quota-exhausted`. When neither stands alone, the first row decides. | The state of the worker that failed. |
 | PROJ-1567 | Import of a plan that stops halfway | `delivery.plan-import.ts:2514` with `moveExecution` at 410 | A report that says complete for a killed, interrupted or canceled execution asks for a change that is refused, and the error ends the import. | A conflict entry for that report, and the rest is imported. |
+| PROJ-1622 | Ended orchestrator stays in the live view because of a launch that never started | `delivery.execution-sweep.ts`, `endNeverStartedExecutions`; `live-record.repository.ts`, `queuedLaunches` and `agentCounts` | 15 launches stood as queued for days and weeks, and kept seven ended orchestrators in view. | The launch ends by itself with a reason, and the orchestrator leaves. |
+| PROJ-1623 | Open chat without work stays in the live view for days | `live-record.service.ts`, the choice of roots | A process that is only open keeps an orchestrator in view. | It leaves after some hours and returns with its next activity. |
 
 Confirm each one in the code first. Where an entry is not true any more, write that in the report and change nothing for it.
 
@@ -38,6 +41,8 @@ Three database tests fail on `main` and hide new faults: `session-tree.integrati
 3. Late report: read the two stored rows. If the service writes a second report for the same item, make the write idempotent by item. If the test is out of date, correct the test and say what changed it.
 4. To-do: the state of the worst worker wins. Order: running, queued, then all ended without success (failed, killed, out of quota, interrupted, canceled), then completed. Use the shared list of ended statuses so that a new one cannot be forgotten.
 5. Import: before the first write, each report is held against the present status of its execution with `canTransitionExecution`. A report that cannot be applied becomes a `conflict` entry with the path and both states, and the import goes on. The dry run shows the same entries. A failure after the first write still says what was written.
+6. Launches that never started: `endNeverStartedExecutions` leaves out each execution whose request in `projects_run_dispatch_items` is still open. Nothing in this function ends such a request, so both can wait for each other for ever. Confirm this, and look for the other reasons: the limit of a batch, a Run that is closed, a sweep that no read starts. A launch ends after a day, and after 15 minutes when its orchestrator has ended. Its request, its claim and its command end with it, in one transaction. An orchestrator whose queued launches have all ended leaves the view like any ended one.
+7. Quiet orchestrators: one without a call or turn of its own for 12 hours, and without a running or queued agent below it, is not part of the live list. Its session is not ended, and its next activity brings it back. The list says how many such quiet sessions there are, in one number. A heartbeat of the process is no activity. Use one constant, and the same rule for the web app, the command line and the tools.
 
 ## Tests to write
 
@@ -49,6 +54,11 @@ Three database tests fail on `main` and hide new faults: `session-tree.integrati
 | Import with a complete report for a killed execution | One conflict, all else imported |
 | Dry run of the same import | The same conflict |
 | A late report sent twice | One report |
+| A queued launch whose request is open, its orchestrator ended 20 minutes ago | Both end with a reason, the claim is free, the orchestrator is gone from the list |
+| The same with an orchestrator that still works, after an hour | It stays |
+| A chat without activity for 13 hours and with a fresh heartbeat | Not in the list, one in the number of quiet sessions |
+| The same with a running worker | In the list |
+| Its next call | In the list again, the same session |
 
 ## Constraints
 
