@@ -1,6 +1,7 @@
 import type { DaemonApi } from '../daemon/api.js'
 import { LAUNCH_SETTLE_MS } from '../daemon/exit-reasons.js'
 import { lastToolMessage } from '../daemon/recovery-report.js'
+import { redactSecrets } from '../daemon/redact.js'
 import {
   createLaunchTap,
   type LaunchTap,
@@ -145,15 +146,33 @@ function hasAdmission(
 export type RexTerminal = {
   exitCode: number | null
   signal: string | null
-  /** Rex's exit error, the stop reason or the restart note. */
+  /** Why the worker failed, the stop reason or the restart note. */
   terminationReason: string | null
   stopReason?: 'cancelled' | 'max-runtime'
   /** Rex ended without a status: the worker's end was not observed. */
   lost: boolean
-  /** Rex keeps no output; its exit error is the only text it gives. */
+  /** The end of what a failed worker printed, secrets redacted; else empty. */
   outputTail: string
   durationMs: number
 }
+
+/** Why a worker failed, read from its block before that closes. */
+type WorkerFailure = {
+  /** The last message of its tool, or how it ended when there is none. */
+  detail: string
+  /** How it ended, then that message, so that no output reads as an end reason. */
+  reason: string
+  outputTail: string
+  /** It ended within the launch window: it never started. */
+  startup: boolean
+}
+
+/** Rex's own words for a failed exit; its `exit status <n>` says nothing. */
+const rexError = (exit: RexExit | undefined): string | null =>
+  exit?.error && !/^exit status -?\d+$/.test(exit.error) ? exit.error : null
+
+const exitText = (exit: RexExit): string =>
+  rexError(exit) ?? `Exited with code ${exit.exit_code}`
 
 type Options = {
   /** A recipe block that ends this soon without a report never started; 0 disables. */
@@ -167,6 +186,7 @@ type Options = {
     | 'process'
     | 'events'
     | 'terminalOutput'
+    | 'endedOutput'
     | 'close'
   >
   outbox: Pick<Outbox, 'enqueue'>
@@ -859,43 +879,52 @@ export class RexForwarder {
       : this.options.api
   }
 
-  /** Why a recipe block that ended at once without a report never started. */
-  private async failedLaunch(
+  /** What a recipe worker that failed without a report left behind. */
+  private async readFailure(
     ref: string,
     entry: Tracked,
     exit: RexExit
-  ): Promise<string | null> {
+  ): Promise<WorkerFailure | null> {
+    if (!executionLabel.test(entry.label)) return null
     const window = this.options.failedLaunchMs ?? LAUNCH_SETTLE_MS
     const now = this.options.now?.() ?? Date.now()
     const api = this.resolveApi()
-    if (
-      !api ||
-      !executionLabel.test(entry.label) ||
-      entry.startedAt === undefined ||
-      now - entry.startedAt >= window ||
-      workerReport(await api.reports(entry.executionId))
-    )
-      return null
-    const decoder = new TextDecoder()
-    let tail = ''
-    try {
-      for await (const output of this.options.client.terminalOutput(
-        ref,
-        AbortSignal.timeout(2000)
-      )) {
-        tail = (tail + decoder.decode(output.bytes, { stream: true })).slice(
-          -16_000
-        )
-        if (output.exitCode !== undefined) break
-      }
-    } catch {
-      // The exit status still says what happened.
+    const startup =
+      api !== null &&
+      entry.startedAt !== undefined &&
+      now - entry.startedAt < window
+    if (exit.exit_code === 0 && !startup) return null
+    const reports = api ? await api.reports(entry.executionId) : null
+    if (workerReport(reports)) return null
+
+    const ended = exitText(exit)
+    if (exit.exit_code === 0) {
+      const detail = `${ended} without a report.`
+      return { detail, reason: detail, outputTail: '', startup }
     }
-    return (
-      lastToolMessage(tail) ??
-      exit.error ??
-      `Exited with code ${exit.exit_code}.`
-    )
+    try {
+      const outputTail = redactSecrets(
+        await this.options.client.endedOutput(ref)
+      )
+      const message = lastToolMessage(outputTail)
+      const detail =
+        message ?? rexError(exit) ?? `${ended} without an error message.`
+      return {
+        detail,
+        reason: message ? `${ended}: ${message}` : detail,
+        // A quota or sign-in refusal in it starts a fallback, which a worker
+        // that may have filed its report must not get.
+        outputTail: reports ? outputTail : '',
+        startup,
+      }
+    } catch (error) {
+      const cause = redactSecrets(
+        error instanceof Error ? error.message : String(error)
+      ).slice(0, 200)
+      this.options.log(`Rex output of ${ref} could not be read: ${cause}`)
+      const detail = `${ended}. Its output could not be read: ${cause}`
+      return { detail, reason: detail, outputTail: '', startup }
+    }
   }
 
   private async submitReport(entry: Tracked) {
@@ -1048,22 +1077,26 @@ export class RexForwarder {
           `stopped leftover processes for ${entry.executionId}: ${formatLeftoverProcessesList(leftovers)}`
         )
     }
-    const refusal =
+    const failure =
       exit && !stopReason && !fileReport
-        ? await this.failedLaunch(ref, entry, exit)
+        ? await this.readFailure(ref, entry, exit)
         : null
+    const endDetail = failure?.detail.slice(0, 300)
+    const exitReason =
+      failure?.reason ??
+      (exit?.exit_code === 0 || !exit ? rexError(exit) : exitText(exit))
     await this.send(ref, entry, 'terminal', {
       provider: 'rex',
-      runtimeStatus: refusal
+      runtimeStatus: failure?.startup
         ? 'startup_failed'
         : exit || stopReason
           ? 'exited'
           : 'lost',
-      ...(refusal && exit
+      ...(failure?.startup && exit
         ? {
             exitCode: exit.exit_code,
             endReason: 'startup-failed',
-            endDetail: refusal.slice(0, 300),
+            endDetail,
             endClass: 'crash',
           }
         : stopReason
@@ -1072,7 +1105,8 @@ export class RexForwarder {
             ? {
                 exitedAt: Math.floor(now / 1000),
                 exitCode: exit.exit_code,
-                ...(exit.error ? { terminationReason: exit.error } : {}),
+                ...(exitReason ? { terminationReason: exitReason } : {}),
+                ...(endDetail ? { endDetail } : {}),
                 ...(exit.error?.startsWith('signal: ')
                   ? { signal: exit.error.slice(8) }
                   : {}),
@@ -1097,7 +1131,7 @@ export class RexForwarder {
           admission.key,
           admission.leaseId,
           this.exitClass(exit, stopReason),
-          detail
+          exit ? exitText(exit) : detail
         )
         .catch(() => undefined)
     this.admissions.delete(ref)
@@ -1110,10 +1144,10 @@ export class RexForwarder {
           signal: exit?.error?.startsWith('signal: ')
             ? exit.error.slice(8)
             : null,
-          terminationReason: stopReason ?? exit?.error ?? restartDetail,
+          terminationReason: stopReason ?? exitReason ?? restartDetail,
           ...(stopReason ? { stopReason } : {}),
           lost: !exit && !stopReason,
-          outputTail: exit?.error ?? '',
+          outputTail: failure?.outputTail || (rexError(exit) ?? ''),
           durationMs:
             entry.startedAt === undefined
               ? 0

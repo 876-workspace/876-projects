@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { classifyExit } from './classify.js'
-import { buildRecoveryReport, earlyHarnessError, type RecoveryInput } from './recovery-report.js'
+import { buildRecoveryReport, earlyHarnessError, finalHarnessFailure, type RecoveryInput } from './recovery-report.js'
 
 const exit = {
   at: 1,
@@ -281,6 +281,15 @@ describe('terminal harness diagnostics stay evidence, not instructions', () => {
     expect(diagnostic.length).toBeLessThanOrEqual(500)
     expect(earlyHarnessError('ordinary output\nError: connection failed\n')).toBe('Error: connection failed')
     expect(earlyHarnessError('ordinary output')).toBeNull()
+  })
+
+  it.each([
+    ['{"detail":"Model unavailable."}', 'Model unavailable.'],
+    ['{"type":"error","error":{"message":"Model unavailable."}}', 'Model unavailable.'],
+    ['{"error":{"message":"{\\"message\\":\\"Model unavailable.\\"}"}}', 'Model unavailable.'],
+    ['{"detail":[{"loc":"model"}]}', '{"detail":[{"loc":"model"}]}'],
+  ])('unwraps the error body %s', (message, sentence) => {
+    expect(finalHarnessFailure(JSON.stringify({ type: 'turn.failed', error: { message } }))).toBe(sentence)
   })
 
   it('reports a final structured failure even when trailing events have no error message', () => {

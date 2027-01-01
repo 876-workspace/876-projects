@@ -71,6 +71,7 @@ async function setup(label = 'agex_example') {
     ),
     process: vi.fn(async () => processInfo),
     close: vi.fn(async () => {}),
+    endedOutput: vi.fn(async () => ''),
     terminalOutput: vi.fn(async function* (
       _ref: string,
       signal: AbortSignal
@@ -197,39 +198,158 @@ describe('Rex forwarder', () => {
     )
   })
 
+  // Regression: PROJ-1500, a failed worker was recorded as "exit status 1".
+  const codexRefusal = [
+    '{"type":"thread.started","thread_id":"t"}',
+    JSON.stringify({
+      type: 'error',
+      message:
+        '{"detail":"The \'gpt-6.2-sol\' model is not supported when using Codex with a ChatGPT account."}',
+    }),
+  ].join('\n')
+  const modelMessage =
+    "The 'gpt-6.2-sol' model is not supported when using Codex with a ChatGPT account."
+  const startupFailed = (endDetail: string) => ({
+    runtimeStatus: 'startup_failed',
+    endReason: 'startup-failed',
+    endDetail,
+    exitCode: 1,
+  })
+
   it.each([
     [
-      'without a report',
-      [],
-      {
-        runtimeStatus: 'startup_failed',
-        endReason: 'startup-failed',
-        endDetail: 'Not signed in.',
-        exitCode: 1,
-      },
+      'by the message of its tool',
+      2,
+      async () => codexRefusal,
+      startupFailed(modelMessage),
     ],
     [
-      'after filing its report',
-      [{ kind: 'implementation', status: 'final' }],
-      { runtimeStatus: 'exited', exitCode: 1 },
+      'by its last plain line',
+      2,
+      async () => 'Starting\nNot signed in.\n',
+      startupFailed('Not signed in.'),
     ],
+    [
+      'by why its output could not be read',
+      2,
+      async () => {
+        throw new Error('block not found')
+      },
+      startupFailed(
+        'Exited with code 1. Its output could not be read: block not found'
+      ),
+    ],
+    [
+      'without the key it printed',
+      2,
+      async () => 'Key sk-proj-abcdefghijklmnop was rejected\n',
+      startupFailed('Key [redacted] was rejected'),
+    ],
+    [
+      'by the message of its tool after a minute',
+      60,
+      async () => codexRefusal,
+      {
+        runtimeStatus: 'exited',
+        endDetail: modelMessage,
+        terminationReason: `Exited with code 1: ${modelMessage}`,
+      },
+    ],
+  ])('explains a failed worker %s', async (_case, seconds, output, body) => {
+    const s = await setup()
+    s.client.endedOutput.mockImplementation(async () => {
+      if (s.client.close.mock.calls.length) throw new Error('block closed')
+      return output()
+    })
+    let clock = s.options.now()
+    const forwarder = new RexForwarder({
+      ...s.options,
+      now: () => clock,
+      failedLaunchMs: undefined,
+      api: { reports: async () => [] } as never,
+    })
+    await forwarder.recordLaunch(ref, 'agex_example', 123)
+    clock += seconds * 1000
+    await forwarder.event({
+      type: 'exit',
+      ref,
+      exit: { exit_code: 1, error: 'exit status 1' },
+    })
+    const sent = (await s.queued())[1].body
+    expect(sent).toMatchObject(body)
+    expect(JSON.stringify([sent, s.options.onTerminal.mock.calls])).not.toMatch(
+      /exit status|sk-proj/
+    )
+    if (seconds === 60) {
+      expect(sent).not.toHaveProperty('endReason')
+      expect(s.options.onTerminal).toHaveBeenCalledWith(
+        'agex_example',
+        expect.objectContaining({ outputTail: codexRefusal })
+      )
+    }
+  })
+
+  it.each([
+    ['that filed its report', 1, [{ kind: 'implementation', status: 'final' }]],
+    ['with exit code 0', 0, []],
   ])(
-    'records a recipe block that ended at once %s',
-    async (_case, reports, body) => {
+    'takes no failure text from the output of a worker %s',
+    async (_case, exitCode, reports) => {
       const s = await setup()
-      s.client.terminalOutput.mockImplementation(async function* () {
-        yield { bytes: Buffer.from('Not signed in.\n'), exitCode: 1 }
-      })
+      s.client.endedOutput.mockResolvedValue('error: usage limit reached\n')
       const forwarder = new RexForwarder({
         ...s.options,
-        failedLaunchMs: undefined,
         api: { reports: async () => reports } as never,
       })
       await forwarder.recordLaunch(ref, 'agex_example', 123)
-      await forwarder.event({ type: 'exit', ref, exit: { exit_code: 1 } })
-      expect((await s.queued())[1].body).toMatchObject(body)
+      await forwarder.event({
+        type: 'exit',
+        ref,
+        exit: { exit_code: exitCode },
+      })
+      const sent = (await s.queued())[1].body
+      expect(sent).toMatchObject({ runtimeStatus: 'exited', exitCode })
+      expect(sent).not.toHaveProperty('endDetail')
+      expect(s.options.onTerminal).toHaveBeenCalledWith(
+        'agex_example',
+        expect.objectContaining({ outputTail: '' })
+      )
     }
   )
+
+  it('gives no output as the cause when a worker ends at once with code 0', async () => {
+    const s = await setup()
+    s.client.endedOutput.mockResolvedValue('done\n')
+    const forwarder = new RexForwarder({
+      ...s.options,
+      failedLaunchMs: undefined,
+      api: { reports: async () => [] } as never,
+    })
+    await forwarder.recordLaunch(ref, 'agex_example', 123)
+    await forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+    expect((await s.queued())[1].body).toMatchObject({
+      ...startupFailed('Exited with code 0 without a report.'),
+      exitCode: 0,
+    })
+  })
+
+  it('hands over no output while the reports of a worker cannot be read', async () => {
+    const s = await setup()
+    s.client.endedOutput.mockResolvedValue("You've hit your usage limit.\n")
+    const forwarder = new RexForwarder({
+      ...s.options,
+      api: { reports: async () => null } as never,
+    })
+    await forwarder.recordLaunch(ref, 'agex_example', 123)
+    await forwarder.event({ type: 'exit', ref, exit: { exit_code: 1 } })
+    expect((await s.queued())[1].body).toMatchObject({
+      endDetail: "You've hit your usage limit.",
+    })
+    expect(s.options.onTerminal).toHaveBeenCalledWith(
+      'agex_example',
+      expect.objectContaining({ outputTail: '' })
+    )
+  })
 
   it('omits leftoverProcesses when nothing was left', async () => {
     const s = await setup()
@@ -704,7 +824,7 @@ describe('Rex forwarder', () => {
         runtimeStatus: 'exited',
         exitedAt: 1_800_000_000,
         exitCode: 3,
-        terminationReason: 'exit status 3',
+        terminationReason: 'Exited with code 3 without an error message.',
         metadata: {
           rexRef: ref,
           rexAttempt: 1,
