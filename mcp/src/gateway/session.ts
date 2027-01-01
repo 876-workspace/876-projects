@@ -87,6 +87,7 @@ export const SESSION_TOOL = {
     openWorldHint: false,
   },
   inputSchema: sessionInputSchema,
+  alsoNamed: { name: 'content', field: 'title', in: 'tasks' },
 } as const
 
 export type SessionArgs = z.infer<typeof sessionInputSchema>

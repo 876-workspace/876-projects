@@ -408,6 +408,46 @@ describe('projects_session', () => {
     expect(textOf(result).split('\n')[0]).toBe('session.end: ses_1')
   })
 
+  it('reads content as the title of a task unless both are sent with different text', async () => {
+    const g = await gateway()
+    setCurrentSession('ses_1')
+    const update = vi
+      .spyOn(g.operator.agentSessions, 'update')
+      .mockResolvedValue({ data: sessionData, error: null } as never)
+    const fromContent = await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'update',
+        tasks: [{ content: 'one', status: 'in_progress' }],
+      },
+    })
+    expect(fromContent.isError, textOf(fromContent)).not.toBe(true)
+    expect(update).toHaveBeenCalledWith(
+      g.config.organizationId,
+      'ses_1',
+      expect.objectContaining({
+        tasks: [{ title: 'one', status: 'in_progress' }],
+      })
+    )
+    const sameText = await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'update',
+        tasks: [{ title: 'one', content: 'one', status: 'done' }],
+      },
+    })
+    expect(sameText.isError, textOf(sameText)).not.toBe(true)
+    const differentText = await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'update',
+        tasks: [{ title: 'one', content: 'two', status: 'done' }],
+      },
+    })
+    expect(differentText.isError).toBe(true)
+    expect(textOf(differentText)).toMatch(/content.*title|title.*content/)
+  })
+
   it('rejects a field sent with the wrong action and does not call the operation', async () => {
     const g = await gateway()
     const handlers = ['session.start', 'session.update', 'session.end'].map(
