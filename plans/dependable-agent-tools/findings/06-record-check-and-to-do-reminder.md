@@ -1,6 +1,6 @@
 # Findings beside the record check and the to-do reminder
 
-Line numbers are those of this branch. None of these is repaired here.
+Line numbers are those of this branch. None of these is repaired here. For each: where, what is wrong and who notices, what should happen, whether it was run or read, and how sure it is.
 
 ## Lost data
 
