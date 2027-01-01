@@ -11,7 +11,7 @@ vi.mock('@/lib/client/delivery', () => ({
   deliveryClient: { relaunchExecution },
 }))
 
-import { EarlierAgents } from './execution-list'
+import { LiveWorkers } from './execution-list'
 import {
   defaultRetryModel,
   RetryLaunches,
@@ -146,13 +146,13 @@ describe('retry model options', () => {
 describe('Retry on launch failures', () => {
   it('offers Retry again when a new failure joins the same row', async () => {
     const { rerender } = render(
-      <EarlierAgents executions={[failed('a'), sonnet]} now={500} />
+      <LiveWorkers executions={[failed('a'), sonnet]} now={500} />
     )
     fireEvent.click(screen.getByRole('button', { name: 'Retry this launch' }))
     fireEvent.click(screen.getByRole('button', { name: 'Start retry' }))
     expect(await screen.findByRole('status')).toHaveTextContent('Retrying')
 
-    rerender(<EarlierAgents executions={[failed('a2'), sonnet]} now={500} />)
+    rerender(<LiveWorkers executions={[failed('a2'), sonnet]} now={500} />)
     expect(
       screen.getByRole('button', { name: 'Retry this launch' })
     ).toBeInTheDocument()
@@ -160,10 +160,7 @@ describe('Retry on launch failures', () => {
 
   it('retries every failed task in the row on the picked model', async () => {
     render(
-      <EarlierAgents
-        executions={[failed('a'), failed('b'), sonnet]}
-        now={500}
-      />
+      <LiveWorkers executions={[failed('a'), failed('b'), sonnet]} now={500} />
     )
     fireEvent.click(screen.getByRole('button', { name: 'Retry 2 launches' }))
     const picker = screen.getByRole('combobox', { name: 'Run on' })

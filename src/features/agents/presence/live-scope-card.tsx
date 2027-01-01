@@ -19,9 +19,7 @@ import { AgentAvatar, AgentIdentity, CurrentTaskLine } from './agent-row'
 import {
   Collapse,
   DetailsLink,
-  EarlierAgents,
   executionTree,
-  isFinished,
   launchFailureGroups,
   launchFailureLabel,
   LiveWorkers,
@@ -111,6 +109,8 @@ export function LiveScopeCard({
   onSelect?: (id: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
+  // Held here so the line stays open when the card changes its layout.
+  const fold = useState(false)
   const id = useId()
   const { executions, terminal, title } = model
   const lead =
@@ -152,15 +152,16 @@ export function LiveScopeCard({
   ]
     .filter(Boolean)
     .join(' · ')
-  const isLive = !idleUnplanned && !terminal && executions.some((execution) => execution.live)
+  const isLive =
+    !idleUnplanned &&
+    !terminal &&
+    executions.some((execution) => execution.live)
   const { shape } = model
   const working = grouped.live.filter(
     (execution) => !peerIds.has(execution.id)
   ).length
   const orchestrated = shape !== 'solo' && children.length > 0
   const showPlanMap = orchestrated && model.todos.length > 0
-  // A chain keeps finished steps on its timeline, so Earlier would repeat them.
-  const earlier = shape === 'chain' ? [] : children
   const stuckTool = !terminal && lead ? stuckToolLabel(lead, now) : null
   const stageAttention =
     model.stage === 'waiting' || model.stage === 'blocked'
@@ -176,8 +177,7 @@ export function LiveScopeCard({
     (model.milestones?.length ?? 0) > 0 ||
     Boolean(model.summary?.trim()) ||
     model.todos.length > 0 ||
-    children.length > 0 ||
-    earlier.some(isFinished)
+    children.length > 0
   const runStart = lead?.startedAt ?? model.lastActivityAt
   const runEnd = terminal
     ? (lead?.finishedAt ?? model.lastActivityAt)
@@ -482,13 +482,9 @@ export function LiveScopeCard({
                   now={now}
                   onSelect={onSelect}
                   accessRequests={model.pendingAccessRequests}
+                  fold={fold}
                 />
                 <LiveWorkers
-                  executions={others}
-                  now={now}
-                  onSelect={onSelect}
-                />
-                <EarlierAgents
                   executions={others}
                   now={now}
                   onSelect={onSelect}
@@ -499,19 +495,14 @@ export function LiveScopeCard({
                 executions={children}
                 now={now}
                 onSelect={onSelect}
+                fold={fold}
               />
             ) : orchestrated ? (
               <LiveWorkers
                 executions={children}
                 now={now}
                 onSelect={onSelect}
-              />
-            ) : null}
-            {!showPlanMap ? (
-              <EarlierAgents
-                executions={earlier}
-                now={now}
-                onSelect={onSelect}
+                fold={fold}
               />
             ) : null}
           </div>

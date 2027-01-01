@@ -322,7 +322,7 @@ it('shows an ended worker outcome without an in-flight progress bar', () => {
     />
   )
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  fireEvent.click(screen.getByRole('button', { name: /^Show \d+ ended/ }))
+  fireEvent.click(screen.getByRole('button', { name: '1 finished' }))
   const row = screen.getByText('Stopped worker').closest('li')!
   expect(within(row).getByTestId('row-face')).toHaveTextContent(
     /^Stopped: taken over · ended/
@@ -589,10 +589,10 @@ it('renders workers that ran one after another as a timeline', () => {
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   const steps = screen.getByTestId('worker-timeline').querySelectorAll('li')
-  expect(steps).toHaveLength(2)
-  // Live first, then done.
+  expect(steps).toHaveLength(1)
   expect(steps[0]).toHaveAttribute('data-state', 'live')
-  expect(steps[1]).toHaveAttribute('data-state', 'ended')
+  expect(screen.queryByText('Worker a')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: '1 finished' }))
   expect(screen.getByText('Worker a')).toBeInTheDocument()
   expect(screen.getByText('Worker b')).toBeInTheDocument()
 })
@@ -616,7 +616,7 @@ it('offers Review for a worker with a final report', () => {
     children: [ended('a', { report: report(), ...worked }), worker('b')],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  fireEvent.click(screen.getByRole('button', { name: /^Show \d+ ended/ }))
+  fireEvent.click(screen.getByRole('button', { name: '1 finished' }))
   expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument()
   expect(screen.queryByText(/no final report/i)).toBeNull()
 })

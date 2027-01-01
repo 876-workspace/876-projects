@@ -108,7 +108,7 @@ describe('PlanMap', () => {
     fireEvent.click(screen.getByRole('button', { name: /1 launch failed/ }))
     expect(screen.getByText(/first/)).toBeInTheDocument()
   })
-  it('orders live, attention, done and collapses quiet rows', () => {
+  it('orders live before attention and folds finished and quiet rows', () => {
     render(
       <PlanMap
         now={10_000}
@@ -149,12 +149,14 @@ describe('PlanMap', () => {
       />
     )
     const step = screen.getByText('Repair').closest('li')!
-    const order = ['run', 'bad', 'done'].map((id) => within(step).getByText(id))
-    for (let i = 1; i < order.length; i++)
-      expect(
-        order[i - 1].compareDocumentPosition(order[i]) &
-          Node.DOCUMENT_POSITION_FOLLOWING
-      ).toBeTruthy()
+    const inStep = (id: string) => within(step).getByText(id)
+    expect(
+      inStep('run').compareDocumentPosition(inStep('bad')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(within(step).queryByText('done')).not.toBeInTheDocument()
+    fireEvent.click(within(step).getByRole('button', { name: '1 finished' }))
+    expect(inStep('done')).toBeInTheDocument()
     expect(within(step).queryByText('dead')).not.toBeInTheDocument()
     expect(
       screen.getAllByRole('button', { name: /launch failed/ })
@@ -248,7 +250,29 @@ describe('PlanMap', () => {
     expect(screen.queryByText('(No worker running)')).toBeNull()
   })
 
-  it('keeps ended workers on no step behind Show ended', () => {
+  it('shows a queued worker on its step', () => {
+    render(
+      <PlanMap
+        now={100}
+        todos={[
+          {
+            id: 'task',
+            title: 'Repair',
+            status: 'in-progress',
+            workerIds: ['waits'],
+          },
+        ]}
+        attempts={[]}
+        workers={[
+          worker('waits', { state: 'inactive', live: false, queued: true }),
+        ]}
+      />
+    )
+    const step = screen.getByText('Repair').closest('li')!
+    expect(within(step).getByText('waits')).toBeInTheDocument()
+  })
+
+  it('folds finished workers on no step behind the line', () => {
     render(
       <PlanMap
         now={100}
@@ -270,7 +294,7 @@ describe('PlanMap', () => {
     )
     expect(screen.getByText('Live one')).toBeInTheDocument()
     expect(screen.queryByText('Ended one')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Show 1 ended' }))
+    fireEvent.click(screen.getByRole('button', { name: '1 finished' }))
     expect(screen.getByText('Ended one')).toBeInTheDocument()
   })
 })
