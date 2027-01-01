@@ -513,7 +513,7 @@ describe('re-parent owner check (PROJ-210)', () => {
       { parentId: 'agex_orchestrator' },
       expect.objectContaining({
         canWriteProject: expect.any(Function),
-        refuseSession: expect.any(Function),
+        askSession: expect.any(Function),
       }),
       undefined
     )

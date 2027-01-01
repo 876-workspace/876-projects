@@ -107,7 +107,8 @@ describe('delegations HTTP routes', () => {
       }),
       null,
       null,
-      null
+      null,
+      expect.any(Function)
     )
   })
 
@@ -145,7 +146,8 @@ describe('delegations HTTP routes', () => {
       expect.objectContaining({ after: ['exec_dependency'], briefId: 'brief_recipe' }),
       null,
       null,
-      null
+      null,
+      expect.any(Function)
     )
   })
 
@@ -286,7 +288,8 @@ describe('delegations HTTP routes', () => {
       }),
       null,
       null,
-      null
+      null,
+      expect.any(Function)
     )
   })
 

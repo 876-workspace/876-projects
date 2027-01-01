@@ -168,6 +168,7 @@ import {
   projectWriteCheck,
   resolveProjectActor,
 } from '../software/project-access.js'
+import { parentQuestion } from '../agent-sessions/agent-session.access.js'
 
 export async function applyRunWorkflow(req: Request, res: Response) {
   const params = runParamsSchema.parse(req.params)
@@ -842,7 +843,15 @@ export async function joinBriefAttempt(req: Request, res: Response) {
   const result = await executionService.joinBriefAttempt(
     params.organizationId,
     params.briefId,
-    body
+    {
+      ...body,
+      askParent: parentQuestion(
+        req,
+        res,
+        params.organizationId,
+        params.briefId
+      ),
+    }
   )
   return sendProjectsResult(
     res,
@@ -1815,7 +1824,8 @@ export async function createDelegation(req: Request, res: Response) {
       body,
       callerPrincipal,
       getActorUserId(req, res),
-      await resolveRunCreatorUserId(req, res)
+      await resolveRunCreatorUserId(req, res),
+      parentQuestion(req, res, params.organizationId, body.briefId)
     ),
     201
   )

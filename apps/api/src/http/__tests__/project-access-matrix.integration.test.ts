@@ -1,7 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import express from 'express'
 import request from 'supertest'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { SERVICE_TOKEN_HEADER } from '@876/projects/shared/core/service-auth/claims'
 
 import { disconnectDb, prisma } from '../../db/index.js'
@@ -2520,6 +2528,155 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         expect(member.text).not.toContain(prv.issueIdentifier)
         const admin = await request(app).get(path).set(headersFor('admin'))
         expect(admin.text).toContain(prv.issueId)
+      }
+    }, 60_000)
+
+    it('lets only who may change a session give it a worker', async () => {
+      const delivery = `/v1/organizations/${ORG_ID}/delivery`
+      type Caller = Parameters<typeof headersFor>[0]
+      const claimOf = (executionId: string, ownerUserId: string) => ({
+        id: generateId('issueClaim'),
+        tenantId: TENANT_ID,
+        projectId: pub.id,
+        issueId: pub.issueId,
+        runId: pub.runId,
+        executionId,
+        ownerUserId,
+        ownerName: 'Mara Owner',
+        startedAt: now,
+        lastHeartbeatAt: now,
+        createdAt: now,
+        updatedAt: now,
+      })
+      const session = async (owner: string, more = {}) => {
+        const id = generateId('execution')
+        await prisma.execution.create({
+          data: {
+            id,
+            tenantId: TENANT_ID,
+            runId: pub.runId,
+            assignedIssueId: pub.issueId,
+            role: 'orchestrator',
+            sessionTitle: 'Session of somebody',
+            status: 'running',
+            createdAt: now,
+            updatedAt: now,
+            ...more,
+          },
+        })
+        await prisma.issueClaim.create({ data: claimOf(id, owner) })
+        return id
+      }
+      const attempt = (actor: Caller, parent: object) =>
+        request(app)
+          .post(`${delivery}/briefs/${pub.briefId}/attempts`)
+          .set(headersFor(actor))
+          .send({ parent, join: true, allowOpenDecisions: true })
+      const delegate = (actor: Caller, parentExecutionId: string, more = {}) =>
+        request(app)
+          .post(`${delivery}/delegations`)
+          .set(headersFor(actor))
+          .send({
+            parentExecutionId,
+            briefId: pub.briefId,
+            join: true,
+            allowOpenDecisions: true,
+            ...more,
+          })
+      const workers = (parentExecutionId: string) =>
+        prisma.execution.count({ where: { parentExecutionId } })
+      const nativeRef = `codex:parent-${suffix}`
+      const members = await session(USERS.member.userId, { nativeRef })
+
+      for (const response of [
+        await attempt('viewer', { sessionId: members }),
+        await attempt('viewer', { nativeRef }),
+        await delegate('viewer', members),
+        await delegate('viewer', members, { independent: true }),
+      ]) {
+        expect(response.status).toBe(403)
+        expect(response.body.error?.code).toBe('agent-sessions/not-yours')
+      }
+      expect(await workers(members)).toBe(0)
+      expect((await attempt('member', { sessionId: members })).status).toBe(201)
+      expect((await delegate('member', members)).status).toBe(201)
+      expect(await workers(members)).toBe(2)
+
+      // A parent in a Project that the caller may not open does not exist.
+      const hidden = await attempt('member', { sessionId: prv.liveRootId })
+      expect(hidden.status).toBe(404)
+
+      // The machine that runs a worker of this Brief starts it again.
+      const machineId = `machine-${suffix}`
+      await prisma.machine.create({
+        data: {
+          id: machineId,
+          tenantId: TENANT_ID,
+          label: machineId,
+          ownerUserId: USERS.viewer.userId,
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      const [worker] = await prisma.execution.findMany({
+        where: { parentExecutionId: members },
+      })
+      await prisma.daemonCommand.create({
+        data: {
+          id: `command-${suffix}`,
+          tenantId: TENANT_ID,
+          machineId,
+          kind: 'delegate_start',
+          status: 'finished',
+          executionId: worker!.id,
+          payload: {},
+          createdAt: now,
+          expiresAt: now,
+          updatedAt: now,
+        },
+      })
+      expect((await delegate('viewer', members)).status).toBe(201)
+      expect((await attempt('viewer', { sessionId: members })).status).toBe(201)
+      const otherWork = await delegate('viewer', members, {
+        briefId: undefined,
+        issue: pub.issueIdentifier,
+        task: 'Other work.',
+      })
+      expect(otherWork.status).toBe(403)
+
+      // The parent can get another owner between the question and the write.
+      const transaction = prisma.$transaction.bind(prisma)
+      for (const call of [
+        (id: string) => attempt('viewer', { sessionId: id }),
+        (id: string) => delegate('viewer', id),
+        (id: string) =>
+          request(app)
+            .post(`${delivery}/agent-sessions`)
+            .set(headersFor('viewer'))
+            .send({ title: 'C', projectId: pub.id, parent: { sessionId: id } }),
+        async (id: string) =>
+          request(app)
+            .post(
+              `${delivery}/agent-sessions/${await session(USERS.viewer.userId)}/update`
+            )
+            .set(headersFor('viewer'))
+            .send({ parentId: id }),
+      ]) {
+        const parent = await session(USERS.viewer.userId)
+        const spy = vi
+          .spyOn(prisma, '$transaction')
+          .mockImplementationOnce((async (...args: never[]) => {
+            await prisma.issueClaim.updateMany({
+              where: { executionId: parent },
+              data: { ownerUserId: USERS.member.userId },
+            })
+            return (transaction as (...args: never[]) => unknown)(...args)
+          }) as never)
+        const late = await call(parent)
+        spy.mockRestore()
+        expect(late.status).toBe(403)
+        expect(late.body.error?.code).toBe('agent-sessions/not-yours')
+        expect(await workers(parent)).toBe(0)
       }
     }, 60_000)
 

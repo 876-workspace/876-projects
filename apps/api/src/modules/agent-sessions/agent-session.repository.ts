@@ -1276,12 +1276,24 @@ export async function sessionLine(
   return line
 }
 
-/** The machines a start or a continue of this session was sent to. */
-export async function machinesSentTo(tenantId: string, executionId: string) {
+/** Holds a session, wherever its Run is, until the transaction ends. */
+export async function lockSession(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  id: string
+) {
+  await tx.$queryRaw`SELECT id FROM projects_executions WHERE tenant_id = ${tenantId} AND id = ${id} FOR UPDATE`
+}
+
+/** The machines a start or a continue of one of these sessions was sent to. */
+export async function machinesSentTo(
+  tenantId: string,
+  executionIds: readonly string[]
+) {
   const commands = await prisma.daemonCommand.findMany({
     where: {
       tenantId,
-      executionId,
+      executionId: { in: [...executionIds] },
       kind: { in: ['delegate_start', 'resume'] },
     },
     select: { machineId: true },
@@ -1291,6 +1303,31 @@ export async function machinesSentTo(tenantId: string, executionId: string) {
     where: { tenantId, id: { in: commands.map((item) => item.machineId) } },
     select: { id: true, ownerUserId: true },
   })
+}
+
+/** The machines that run the workers of a session on this Brief. */
+export async function machinesOfWorkers(
+  tenantId: string,
+  parentExecutionId: string,
+  briefId: string
+) {
+  const workers = await prisma.execution.findMany({
+    where: { tenantId, parentExecutionId, briefId },
+    select: {
+      id: true,
+      runtimeBinding: {
+        select: { machine: { select: { id: true, ownerUserId: true } } },
+      },
+    },
+  })
+  if (!workers.length) return []
+  return [
+    ...workers.flatMap(({ runtimeBinding }) => runtimeBinding?.machine ?? []),
+    ...(await machinesSentTo(
+      tenantId,
+      workers.map((worker) => worker.id)
+    )),
+  ]
 }
 
 /** The assigned Issues, among these sessions, of another Project than their Run's. */

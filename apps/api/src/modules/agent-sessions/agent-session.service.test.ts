@@ -1,3 +1,4 @@
+import { inspect } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   resolve: vi.fn(),
@@ -1290,6 +1291,36 @@ Without Projects access, return report for orchestrator to save, then:
     expect(data.terminationReason).toMatch(/^usage-limit: Limit hit/)
     expect(data.terminationReason).not.toContain('sk-abcdefghijklmnop')
   })
+  it('stores what an agent writes in an update without credentials', async () => {
+    rows.push(row())
+    await service.update('org', 'root', {
+      title: 'Use DB_PASSWORD=hunter2',
+      note: 'The login was DB_PASSWORD=hunter2 today.',
+      tasks: [{ title: 'Try DB_PASSWORD=hunter2', status: 'in_progress' }],
+    })
+    expect(tx.execution.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          sessionTitle: 'Use DB_PASSWORD=[redacted]',
+          sessionNote: 'The login was DB_PASSWORD=[redacted] today.',
+        }),
+      })
+    )
+    const stored = inspect(rows, { depth: null })
+    expect(stored).toContain('Try DB_PASSWORD=[redacted]')
+    expect(stored).not.toContain('hunter2')
+  })
+  it('stores what an agent writes at a start without credentials', async () => {
+    const result = await service.start('org', {
+      title: 'Use DB_PASSWORD=hunter2',
+      projectKey: 'PRJ',
+      plan: ['Try DB_PASSWORD=hunter2'],
+      summary: 'With DB_PASSWORD=hunter2.',
+    })
+    expect(result.data?.session.title).toBe('Use DB_PASSWORD=[redacted]')
+    const stored = inspect([rows, mocks.issue.mock.calls], { depth: null })
+    expect(stored).not.toContain('hunter2')
+  })
   it('requires and persists acknowledgement of unfinished children', async () => {
     rows.push(
       row('root', { role: 'orchestrator' }),
@@ -2533,7 +2564,7 @@ describe('session activity', () => {
         })
         const refuse = vi.fn(async () => {
           expect(inTransaction).toBe(false)
-          return getError('agent-sessions/not-yours')
+          return { error: getError('agent-sessions/not-yours') }
         })
 
         const result = await service.start(

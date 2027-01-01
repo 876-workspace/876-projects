@@ -4293,6 +4293,8 @@ export async function createExecution(
       metadata?: Prisma.InputJsonObject | null
       occurredAt: bigint
     } | null
+    /** Runs once the Run is locked; a throw leaves everything as it was (rights over the parent). */
+    beforeCreate?: (tx: Prisma.TransactionClient) => Promise<void>
     /** Runs in the creating transaction once the Execution exists; a throw rolls it back (Issue claims). */
     afterCreate?: (tx: Prisma.TransactionClient) => Promise<void>
   },
@@ -4310,6 +4312,7 @@ export async function createExecution(
         reuseNativeBriefAttempt,
         briefSnapshot,
         placeBrief,
+        beforeCreate,
         afterCreate,
         ...rest
       } = params
@@ -4359,6 +4362,7 @@ export async function createExecution(
         })
         if (existing) return existing
       }
+      await beforeCreate?.(tx)
       if (placeBrief) {
         await placeBriefTreeInRunTx(tx, {
           tenantId: data.tenantId,
@@ -5588,11 +5592,14 @@ export async function createManagedDelegation(params: {
     runtimeUpdatedAt: bigint
   }
   eventId: string
+  /** Runs once the Run is locked; a throw leaves everything as it was (rights over the parent). */
+  beforeCreate?: (tx: Prisma.TransactionClient) => Promise<void>
   /** Runs in the creating transaction once the Execution exists; a throw rolls the delegation back (Issue claims). */
   afterCreate?: (tx: Prisma.TransactionClient) => Promise<void>
 }): Promise<DelegationSnapshotRow | null> {
   const create = async (tx: Prisma.TransactionClient, run: RunRow) => {
     if (isTerminalRunStatus(run.status)) return null
+    await params.beforeCreate?.(tx)
 
     if (params.newBrief) {
       const position = await tx.brief.count({

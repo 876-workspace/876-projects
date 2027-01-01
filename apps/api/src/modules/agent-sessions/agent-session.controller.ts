@@ -27,7 +27,7 @@ import {
 import {
   sessionOwner,
   sessionRights,
-  sessionWriteRefusal,
+  sessionQuestion,
   withoutHiddenIssues,
 } from './agent-session.access.js'
 import * as service from './agent-session.service.js'
@@ -70,7 +70,7 @@ export async function start(req: Request, res: Response) {
     getActorUserId(req, res),
     projectWriteCheck(req, res, organizationId),
     await resolveRunCreatorUserId(req, res),
-    sessionWriteRefusal(req, res, organizationId)
+    sessionQuestion(req, res, organizationId)
   )
   if (started.error !== null) return sendProjectsResult(res, started)
   const [session] = await withoutHiddenIssues(req, res, organizationId, [
@@ -258,11 +258,7 @@ export async function update(req: Request, res: Response) {
               res,
               params.data.organizationId
             ),
-            refuseSession: sessionWriteRefusal(
-              req,
-              res,
-              params.data.organizationId
-            ),
+            askSession: sessionQuestion(req, res, params.data.organizationId),
           },
       sessionRights(res)
     )

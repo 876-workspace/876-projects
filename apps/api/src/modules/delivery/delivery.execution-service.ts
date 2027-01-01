@@ -64,6 +64,11 @@ import { resolveIssue } from '../issues/index.js'
 import { resolveBriefIssueId } from './delivery.brief-issue.js'
 import { resolveWorkerTask } from '../run-tasks/run-task.worker.repository.js'
 import { bindExecutionToCorrection } from '../reviews/reviews.service.js'
+import {
+  withParentRights,
+  type SessionAnswer,
+  type SessionGrant,
+} from '../agent-sessions/agent-session.owner.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import { resolveTenantSession } from '../harness-sessions/index.js'
 import {
@@ -1726,14 +1731,25 @@ export async function updateCheck(
   return { data: serializeVerification(row), error: null }
 }
 
+type BriefAttemptRequest = JoinBriefAttemptBody & {
+  allowOpenDecisions?: boolean
+  /** Whether the caller may put a new attempt under this session. */
+  askParent?: (sessionId: string) => Promise<SessionAnswer>
+}
+
+/** Places the attempt, and asks for the rights once more when the parent's owner changed meanwhile. */
 export async function joinBriefAttempt(
   organizationId: string,
   briefId: string,
-  body: JoinBriefAttemptBody & {
-    allowOpenDecisions?: boolean
-    /** Why the caller may not put a new attempt under this session. */
-    refuseParent?: (sessionId: string) => Promise<ProjectsError | null>
-  }
+  body: BriefAttemptRequest
+): ReturnType<typeof placeBriefAttempt> {
+  return withParentRights(() => placeBriefAttempt(organizationId, briefId, body))
+}
+
+async function placeBriefAttempt(
+  organizationId: string,
+  briefId: string,
+  body: BriefAttemptRequest
 ): Promise<
   ServiceResult<{
     execution: SerializedExecution
@@ -2081,6 +2097,7 @@ export async function joinBriefAttempt(
 
   // Rules 1 & 4: resolve parent and create a new attempt execution atomically with Brief placement.
   let parentExecutionId: string | null = null
+  let confirmParent: SessionGrant['confirm'] | undefined
   if (body.parent) {
     if ('sessionId' in body.parent) {
       const parentExec = await repository.retrieveExecution(
@@ -2092,8 +2109,6 @@ export async function joinBriefAttempt(
           data: null,
           error: getError('projects/execution-parent-not-found'),
         }
-      const refusal = await body.refuseParent?.(parentExec.id)
-      if (refusal) return { data: null, error: refusal }
       parentExecutionId = parentExec.id
     } else {
       const openParent = await repository.findOpenExecutionByNativeRef(
@@ -2101,8 +2116,6 @@ export async function joinBriefAttempt(
         body.parent.nativeRef
       )
       if (openParent) {
-        const refusal = await body.refuseParent?.(openParent.id)
-        if (refusal) return { data: null, error: refusal }
         parentExecutionId = openParent.id
       } else {
         const refHarness = harnessCatalogKey(
@@ -2121,6 +2134,9 @@ export async function joinBriefAttempt(
         parentExecutionId = parentSessionResult.data.session.id
       }
     }
+    const answer = await body.askParent?.(parentExecutionId)
+    if (answer?.error) return { data: null, error: answer.error }
+    confirmParent = answer?.confirm
   } else if (storedBrief.authorExecutionId) {
     parentExecutionId = storedBrief.authorExecutionId
   }
@@ -2208,6 +2224,7 @@ export async function joinBriefAttempt(
         briefStatusUpdate,
         ...(supersedeRoot ? { supersedeRoot } : {}),
       },
+      beforeCreate: async (tx) => confirmParent?.(tx, tenantId),
       afterCreate: async (tx) => {
         await claimForBrief(tx, executionId, parentExecutionId, inferredHarness)
       },

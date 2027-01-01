@@ -1,3 +1,4 @@
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import type { ProjectsError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
 import { LOCAL_OPERATOR_USER_ID } from '../../providers/identity/local-service.js'
@@ -43,6 +44,31 @@ export const ownerOfLine = (line: SessionLine): string | null =>
     (parentOwner, session) => person(ownerOf(session, parentOwner)),
     null
   )
+
+/** A session appeared or got another owner after the rights were asked. */
+export class RightsNotAskedError extends Error {}
+
+/**
+ * Whether the caller may change a session. Asked before a transaction, because
+ * it can reach Core. `confirm` belongs in the transaction: it locks the session
+ * and throws `RightsNotAskedError` when the session works for somebody else by
+ * then, so that the caller asks again.
+ */
+export type SessionAnswer = { error: ProjectsError } | SessionGrant
+export type SessionGrant = {
+  error: null
+  confirm: (tx: Prisma.TransactionClient, tenantId: string) => Promise<void>
+}
+
+/** Writes under a parent, and once more when its owner changed meanwhile. */
+export async function withParentRights<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write()
+  } catch (error) {
+    if (!(error instanceof RightsNotAskedError)) throw error
+    return write()
+  }
+}
 
 /** What a check of rights rested on, for the write that follows it. */
 export type SessionRights = {
