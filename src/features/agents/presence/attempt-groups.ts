@@ -28,7 +28,7 @@ const byStart = (a: PresenceExecution, b: PresenceExecution) =>
  * `earlierAttempts`. A finished attempt and an
  * attempt still running alongside a newer one keep their own card. The Run
  * counts every later worker on an Issue as an attempt, so a link it recorded is
- * kept only between two agents with the same work.
+ * kept only between two agents in the same role with the same work.
  */
 export function linkRelaunches(
   executions: PresenceExecution[]
@@ -46,6 +46,7 @@ export function linkRelaunches(
     if (!execution.supersededBy) continue
     const next = byId.get(execution.supersededBy)
     const work = taskKey(execution)
+    if (next && next.role !== execution.role) continue
     if (next && work && taskKey(next) && taskKey(next) !== work) continue
     supersededBy.set(execution.id, execution.supersededBy)
   }

@@ -175,6 +175,19 @@ describe('only real relaunches fold', () => {
     expect(second!.earlierAttempts).toBeUndefined()
   })
 
+  it('drops a link the Run recorded to an unnamed agent in another role', () => {
+    const [first, second] = linkRelaunches([
+      {
+        ...failed('a', 'Review the launch rules'),
+        role: 'reviewer',
+        supersededBy: 'b',
+      },
+      running('b', 'Untitled work'),
+    ])
+    expect(first!.supersededBy).toBeNull()
+    expect(second!.earlierAttempts).toBeUndefined()
+  })
+
   it('keeps a worker in another role on the same task as its own row', () => {
     const reviewer = { ...failed('rev', 'Review the API'), role: 'reviewer' }
     const implementer = running('impl', 'Review the API')
