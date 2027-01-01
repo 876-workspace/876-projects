@@ -1,6 +1,6 @@
 # True answers about sessions and plans
 
-Issues: PROJ-1562, PROJ-1565, PROJ-1610, PROJ-1568, PROJ-1567. Report: `reports/03-true-answers-about-sessions-and-plans.md`.
+Issues: PROJ-1562, PROJ-1565, PROJ-1569, PROJ-1568, PROJ-1567. Report: `reports/03-true-answers-about-sessions-and-plans.md`.
 
 ## Objective
 
@@ -19,7 +19,7 @@ Reads about sessions, to-dos and plans match the stored records, and an import f
 | --- | --- | --- | --- | --- |
 | PROJ-1562 | Unchanged revision of a session whose activity changed | `agent-session.service.ts:2304`, `retrieve`; test `session-tree.integration.test.ts:258` | Time alone removes `activity` from the answer, and the revision does not cover that. | A new revision, or the same answer. |
 | PROJ-1565 | Live list larger than its limit | `live-records.integration.test.ts:411` | The size test fails on the unchanged branch. | The answer fits within its limit. |
-| PROJ-1610 | Late hook able to restore an ended conversation | `sdk/src/agent-lineage.ts:409`, `updatePidEntry` | It reads the entry, changes it and writes all of it, without a lock and without comparing the conversation. | The entry changes only when it still belongs to the conversation of the hook. |
+| PROJ-1569 | Late report of a cloud agent stored twice | `apps/api/src/modules/work-handoffs`; test `work-handoffs.settlement.integration.test.ts:332` | A report that is sent after its item is finished appears twice in its session. | One report for each item. |
 | PROJ-1568 | To-do shown as completed although its worker was killed | `run-task.serializers.ts:37` | The order of states does not name `killed` and `quota-exhausted`. When neither stands alone, the first row decides. | The state of the worker that failed. |
 | PROJ-1567 | Import of a plan that stops halfway | `delivery.plan-import.ts:2514` with `moveExecution` at 410 | A report that says complete for a killed, interrupted or canceled execution asks for a change that is refused, and the error ends the import. | A conflict entry for that report, and the rest is imported. |
 
