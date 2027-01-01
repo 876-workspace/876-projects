@@ -2,13 +2,16 @@ import type { RunMilestone } from '@876/projects/contracts'
 import { cn } from '@/lib/utils'
 import { useNewEvidence } from './use-new-evidence'
 
-/** Launches and reports come by the dozen, so they never stand for the Run. */
+/**
+ * Short, to fit beside the stage on a phone. Launches and reports come by the dozen, so they
+ * never stand for the Run.
+ */
 const LABELS: Partial<Record<RunMilestone['kind'], string>> = {
-  'plan-posted': 'Plan posted',
-  'verification-passed': 'Verification passed',
-  'verification-failed': 'Verification failed',
-  'pr-opened': 'PR opened',
-  'pr-merged': 'PR merged',
+  'plan-posted': 'Plan ready',
+  'verification-passed': 'Verified',
+  'verification-failed': 'Check failed',
+  'pr-opened': 'PR open',
+  'pr-merged': 'Merged',
   deployed: 'Deployed',
 }
 

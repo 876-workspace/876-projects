@@ -95,7 +95,7 @@ export const PART_GROUPS: PartGroup[] = [
         name: 'Latest result',
         selector: '[data-testid="latest-milestone"]',
         shows:
-          'The newest result: Plan posted, PR opened, Verification passed or failed, PR merged or Deployed.',
+          'The newest result: Plan ready, PR open, Verified, Check failed, Merged or Deployed.',
         source: 'Records in 876, not the agent’s word.',
         why: 'Proof of progress, with a link to it.',
       },

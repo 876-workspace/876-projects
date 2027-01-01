@@ -29,7 +29,7 @@ it('names the newest result, and never a launch or a report', () => {
       ]}
     />
   )
-  expect(screen.getByRole('link')).toHaveTextContent('PR opened')
+  expect(screen.getByRole('link')).toHaveTextContent('PR open')
   expect(screen.getByRole('link')).toHaveAttribute(
     'href',
     'https://example.com/pr-opened'
