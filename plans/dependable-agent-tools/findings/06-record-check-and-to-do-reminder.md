@@ -84,3 +84,10 @@ Line numbers are those of this branch. None of these is repaired here. For each:
 - The first three fail on each run, with and without this phase. At least one compares the address of a Git remote and gets `https://` in place of `git@`, so the Git settings of the machine are the likely cause. The engine test fails on some runs only, and not always the same one.
 - Tests should not read the Git settings of the machine, and the engine test should not depend on time.
 - Run on `310d68bf` and on this branch. Sure that they fail; the causes are not confirmed. A run with an empty Git configuration would settle the first.
+
+### The database schema check fails on the plan branch
+
+- `ReminderOffset.retryAt` in `apps/api/prisma`.
+- It is a `DateTime` without `@db.Timestamptz(3)`, so `check:database` fails and `verify` on GitHub stays red for every pull request of this plan. The tests after that step do not run.
+- The column should get the type, with a migration.
+- Run: `node scripts/check-database-schema.mjs`. Sure.

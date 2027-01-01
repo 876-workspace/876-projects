@@ -59,7 +59,7 @@ The answers for Codex, agy and Gemini CLI follow the pages of their makers, read
 
 ## Not run
 
-- The checks on GitHub did not start. GitHub says that payments of the account failed or its spending limit is reached.
+- `attribution` and `metadata` pass on GitHub. `verify` stops at `check:database`, because `ReminderOffset.retryAt` lacks `@db.Timestamptz(3)`. The plan branch has the same fault and this phase does not touch the schema. The steps of `verify` after it did not run.
 - No check in a real Claude Code, Codex, agy or Gemini CLI session.
 - No database tests: the Brief names none.
 
