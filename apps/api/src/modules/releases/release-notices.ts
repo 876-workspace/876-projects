@@ -145,19 +145,13 @@ export async function missingChangesetNotices(input: {
   )
   if (missingUnits.length === 0) return { notices: [], required: false }
 
-  let required = false
-  try {
-    const settings = await resolveForProject(
-      input.organizationId,
-      input.projectId,
-      [REQUIRE_CHANGESET_ON_EXECUTION_KEY]
-    )
-    required =
-      settings.find((item) => item.key === REQUIRE_CHANGESET_ON_EXECUTION_KEY)
-        ?.value === true
-  } catch {
-    required = false
-  }
+  const settings = await resolveForProject(
+    input.organizationId,
+    input.projectId,
+    [REQUIRE_CHANGESET_ON_EXECUTION_KEY]
+  )
+  // The notice goes out either way; the flag only changes how it is shown.
+  const required = settings.data?.[0]?.value === true
 
   const notices: ReleaseChangesetNotice[] = missingUnits.map(
     ({ unit, paths }) => {
@@ -219,7 +213,10 @@ export async function releaseStateLine(
   }
 
   try {
-    const freeze = await activeFreeze(organizationId, projectId)
+    const active = await activeFreeze(organizationId, projectId)
+    if (active.error !== null)
+      clauses.push('the deploy freeze setting could not be read')
+    const freeze = active.data
     if (freeze) {
       const date = freezeClauseDate(freeze.until)
       clauses.push(

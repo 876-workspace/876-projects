@@ -90,38 +90,35 @@ export type DelegationRules = ModelPolicyRules & {
   autoFallback: 'once' | 'never'
 }
 
-export const EMPTY_DELEGATION_RULES: DelegationRules = {
-  allowed: [],
-  denied: [],
-  sizeLimits: [],
-  maxDepth: 5,
-  autoFallback: 'once',
-}
-
 const selectorList = z.array(modelSelectorSchema)
-const sizeLimitList = z.array(
-  z.object({ selector: modelSelectorSchema, maxSize: briefSizeSchema })
-)
+const delegationRuleSchema = z.object({
+  'delegation.models.allowed': selectorList.default([]),
+  'delegation.models.denied': selectorList.default([]),
+  'delegation.briefSizeLimits': z
+    .array(z.object({ selector: modelSelectorSchema, maxSize: briefSizeSchema }))
+    .default([]),
+  'delegation.maxDepth': z.number().int().default(5),
+  'delegation.autoFallback': z.enum(['once', 'never']).default('once'),
+})
 
-/** Reads resolved preference values; a missing or malformed value is ignored. */
+/**
+ * The rules in the settings of a successful read. A setting that the API does
+ * not define sets no rule. Null when a value has a form this version does not
+ * know: such a rule cannot be applied, so the launch must not go on without it.
+ */
 export function delegationRulesFromPreferences(
   preferences: readonly { key: string; value: unknown }[]
-): DelegationRules {
-  const value = (key: string) => preferences.find((p) => p.key === key)?.value
-  const allowed = selectorList.safeParse(value('delegation.models.allowed'))
-  const denied = selectorList.safeParse(value('delegation.models.denied'))
-  const sizeLimits = sizeLimitList.safeParse(
-    value('delegation.briefSizeLimits')
+): DelegationRules | null {
+  const parsed = delegationRuleSchema.safeParse(
+    Object.fromEntries(preferences.map(({ key, value }) => [key, value]))
   )
-  const maxDepth = z.number().int().safeParse(value('delegation.maxDepth'))
+  if (!parsed.success) return null
+
   return {
-    allowed: allowed.success ? allowed.data : [],
-    denied: denied.success ? denied.data : [],
-    sizeLimits: sizeLimits.success ? sizeLimits.data : [],
-    maxDepth: maxDepth.success
-      ? maxDepth.data
-      : EMPTY_DELEGATION_RULES.maxDepth,
-    autoFallback:
-      value('delegation.autoFallback') === 'never' ? 'never' : 'once',
+    allowed: parsed.data['delegation.models.allowed'],
+    denied: parsed.data['delegation.models.denied'],
+    sizeLimits: parsed.data['delegation.briefSizeLimits'],
+    maxDepth: parsed.data['delegation.maxDepth'],
+    autoFallback: parsed.data['delegation.autoFallback'],
   }
 }

@@ -260,21 +260,15 @@ async function ruleSizeWarningThreshold(
   organizationId: string,
   projectId: string | undefined
 ): Promise<number> {
-  try {
-    const resolved = await preferences.resolveForProject?.(
-      organizationId,
-      projectId,
-      ['guidance.ruleSizeWarning']
-    )
-    const value = resolved?.find(
-      (item) => item.key === 'guidance.ruleSizeWarning'
-    )?.value
-    return typeof value === 'number' && Number.isInteger(value) && value >= 1
-      ? value
-      : DEFAULT_RULE_SIZE_WARNING_LINES
-  } catch {
-    return DEFAULT_RULE_SIZE_WARNING_LINES
-  }
+  const resolved = await preferences.resolveForProject(
+    organizationId,
+    projectId,
+    ['guidance.ruleSizeWarning']
+  )
+  const value = resolved.data?.[0]?.value
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1
+    ? value
+    : DEFAULT_RULE_SIZE_WARNING_LINES
 }
 
 export async function resolve(
@@ -446,10 +440,9 @@ export async function resolve(
     }
   }
   result.version = await repository.publishedVersion(organizationId)
-  result.preferences = await preferences.agentPreferences(
-    organizationId,
-    projectId
-  )
+  const settings = await preferences.agentPreferences(organizationId, projectId)
+  if (settings.error !== null) result.warnings.push({ code: settings.error.code, message: settings.error.message })
+  else result.preferences = settings.data
   if (context) {
     result.compliance.tasks =
       context.data.taskCounts.total > 0 ? 'present' : 'missing'
