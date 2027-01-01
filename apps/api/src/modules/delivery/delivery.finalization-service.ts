@@ -13,7 +13,7 @@ import * as issues from '../issues/index.js'
 import { reconcileAgentNotifications } from './delivery.agent-notifications.js'
 import * as repository from './delivery.repository.js'
 import {
-  isSettledTaskStatus,
+  isSettledTask,
   docsAssessmentWarning,
   resolveFinalizationReadiness,
   resolveResultCompletionBlockers,
@@ -315,10 +315,7 @@ export async function completeRun(
         (humanUserId || systemActor || body.recordOpenTasksUnfinished)
       )
         for (const task of completionState.taskAttempts ?? []) {
-          if (
-            !isSemanticTaskClass(task.taskClass) ||
-            isSettledTaskStatus(task.status)
-          )
+          if (!isSemanticTaskClass(task.taskClass) || isSettledTask(task))
             continue
           unfinishedTasks.push({ ...task })
           task.status = 'canceled'

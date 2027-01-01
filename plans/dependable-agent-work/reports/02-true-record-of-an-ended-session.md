@@ -33,6 +33,8 @@ All five faults were true in the code, and all five are repaired. An ended sessi
 
 A Run was refused because of to-dos that the end of a session had skipped, while its list of requirements showed them as met. `SETTLED_TASK_STATUSES` in `delivery.completion.ts` is now the one list of settled to-dos: completed, canceled and skipped. The refusal, the requirements, the finalization, the preview of the plan repair and the count of lifecycle faults read it. A test ends a session as completed with an open to-do and then completes its Run.
 
+A second review found that this also settled a correction left open, so its Run could complete (PROJ-1698). A skipped task of class `correction` now stays unresolved, in the refusal and in the list of requirements, and finishing the Run by hand or by the server closes it as canceled, like a pending one.
+
 ## What changes for a person
 
 - **Live view:** a completed session with open to-dos ends below 100 percent, and those to-dos read "Skipped". A session that was taken over reads "Stopped: taken over". A worker that never started, ran longer than the startup window and had to-dos from its Brief is no longer folded away as a failed launch, because its to-dos are not pending any more.

@@ -164,6 +164,21 @@ describe('finishing a Run whose workers left tasks open', () => {
     })
   })
 
+  it('closes a skipped correction as canceled, like a pending one', async () => {
+    mocks.tasks = [{ ...open('t1', 'skipped'), taskClass: 'correction' }]
+    const result = await completeRun(
+      'org_1',
+      'run_1',
+      { result: 'completed', completionSummary: 'Done.' },
+      'user_1'
+    )
+    expect(result.error).toBeNull()
+    expect(mocks.complete.mock.calls[0]![1]).toMatchObject({
+      taskResolutions: [{ taskId: 't1', status: 'canceled' }],
+      unresolvedWorkSnapshot: { tasks: [{ id: 't1', status: 'skipped' }] },
+    })
+  })
+
   it('still blocks an agent finalization that did not ask for it', async () => {
     const result = await completeRun('org_1', 'run_1', {
       result: 'completed',

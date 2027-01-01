@@ -77,7 +77,8 @@ export async function lifecycleDiagnostics(
           AND e.parent_execution_id IS NULL AND e.status = 'running') AS running_root,
         EXISTS (SELECT 1 FROM projects_run_task_attempts a JOIN projects_run_tasks t ON t.id = a.task_id AND t.tenant_id = a.tenant_id
           WHERE a.tenant_id = r.tenant_id AND a.run_id = r.id AND COALESCE(t.task_class, 'work') <> 'system'
-            AND a.status NOT IN (${Prisma.join(SETTLED_TASK_STATUSES)})
+            AND (a.status NOT IN (${Prisma.join(SETTLED_TASK_STATUSES)})
+              OR (a.status = 'skipped' AND t.task_class = 'correction'))
             AND NOT EXISTS (SELECT 1 FROM projects_run_task_attempts newer WHERE newer.tenant_id = a.tenant_id
               AND newer.run_id = a.run_id AND newer.task_id = a.task_id AND newer.attempt_number > a.attempt_number)) AS open_tasks,
         EXISTS (SELECT 1 FROM projects_verifications v WHERE v.tenant_id = r.tenant_id AND v.run_id = r.id

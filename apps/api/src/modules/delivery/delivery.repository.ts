@@ -669,7 +669,11 @@ export async function getCompletionRequirements(
         },
         orderBy: [{ taskId: 'asc' }, { attemptNumber: 'desc' }],
         distinct: ['taskId'],
-        select: { taskId: true, status: true },
+        select: {
+          taskId: true,
+          status: true,
+          task: { select: { taskClass: true } },
+        },
       }),
       prisma.projectDevelopmentPolicy.findFirst({
         where: { tenantId, projectId },
@@ -709,6 +713,7 @@ export async function getCompletionRequirements(
     taskAttempts: taskAttempts.map((task) => ({
       id: task.taskId,
       status: task.status,
+      taskClass: task.task.taskClass,
     })),
     policy,
     run,

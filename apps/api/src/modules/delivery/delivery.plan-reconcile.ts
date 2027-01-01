@@ -15,7 +15,7 @@ import {
   SYSTEM_ACTOR,
 } from '../projects/project-activity.js'
 import * as tenants from '../tenants/index.js'
-import { isOpenCompletionBriefStatus, isSettledTaskStatus, resolveResultCompletionBlockers } from './delivery.completion.js'
+import { isOpenCompletionBriefStatus, isSettledTask, resolveResultCompletionBlockers } from './delivery.completion.js'
 import { readRunCompletionState } from './delivery.finalization-repository.js'
 import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
 import {
@@ -1421,7 +1421,7 @@ export async function reconcileProjectPlans(
                 // Apply only the transitions that this dry run already projected.
                 // Real reconciliation records unresolved semantic tasks as unfinished.
                 const unfinished = (state.taskAttempts ?? []).filter((task) =>
-                  isSemanticTaskClass(task.taskClass) && !isSettledTaskStatus(task.status))
+                  isSemanticTaskClass(task.taskClass) && !isSettledTask(task))
                 const unfinishedIds = new Set(unfinished.map((task) => task.id))
                 const blockers = resolveResultCompletionBlockers({
                   ...state,
