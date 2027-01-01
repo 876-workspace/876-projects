@@ -104,6 +104,15 @@ describe('AgentRow', () => {
   })
 })
 
+it('says that a launch without a tool did not start', () => {
+  expect(
+    shownHarness({
+      harnessName: 'Unknown harness',
+      endReason: { reason: 'startup-failed', detail: null },
+    })
+  ).toBe('Not started')
+})
+
 describe('shownType', () => {
   it('shows the stored name of a built-in type where the role was shown', () => {
     expect(shownType({ role: 'documenter', typeName: 'Writer' })).toBe('Writer')

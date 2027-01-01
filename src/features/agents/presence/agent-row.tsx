@@ -152,13 +152,17 @@ function RoleLabel({
  * launch that failed before a tool was chosen did not start.
  */
 export const shownHarness = (
-  execution: Pick<PresenceExecution, 'queued' | 'launchFailed' | 'harnessName'>
+  execution: Pick<
+    PresenceExecution,
+    'queued' | 'launchFailed' | 'harnessName' | 'endReason'
+  >
 ) =>
   execution.harnessName !== UNKNOWN_HARNESS
     ? execution.harnessName
     : execution.queued
       ? null
-      : execution.launchFailed
+      : execution.launchFailed ||
+          execution.endReason?.reason === 'startup-failed'
         ? 'Not started'
         : execution.harnessName
 

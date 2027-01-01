@@ -10,6 +10,7 @@ import {
   agentAccentStyle,
   CurrentTaskLine,
   rowName,
+  shownHarness,
 } from './agent-row'
 import {
   faceSentence,
@@ -727,7 +728,7 @@ function LaunchFailureLine({
   const who =
     [
       isUntitledName(execution.title) ? null : rowName(execution),
-      execution.modelName ?? execution.harnessName,
+      execution.modelName ?? shownHarness(execution),
     ]
       .filter(Boolean)
       .join(' · ') || 'Worker'

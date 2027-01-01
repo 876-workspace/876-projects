@@ -90,6 +90,25 @@ export function cardStatusWord(
   return model.stage ? STAGE_WORDS[model.stage] : 'Working'
 }
 
+/** Activity this soon after the agent stopped still belongs to stopping. */
+const HELD_GRACE_SECONDS = 60
+
+/**
+ * Whether an agent that said it is waiting or blocked still is. The tool's own
+ * question settles it; otherwise it has moved on once it worked again, because
+ * agents often forget to say so.
+ */
+export function isStillHeld(
+  model: Pick<PresenceCardModel, 'stageHistory' | 'lastActivityAt'>,
+  lead: PresenceExecution | undefined
+): boolean {
+  const reason = lead?.runtimeSummary?.waiting?.reason
+  if (reason === 'approval' || reason === 'input') return true
+  const since = Date.parse(model.stageHistory?.at(-1)?.at ?? '') / 1000
+  if (!Number.isFinite(since)) return true
+  return model.lastActivityAt <= since + HELD_GRACE_SECONDS
+}
+
 const ATTENTION = {
   waiting: { label: 'Waiting on you', tone: 'warn' },
   blocked: { label: 'Blocked', tone: 'bad' },
@@ -193,8 +212,10 @@ export function LiveScopeCard({
     shape !== 'solo' && (children.length > 0 || (agentCounts?.total ?? 0) > 0)
   const showPlanMap = orchestrated && model.todos.length > 0
   const stuckTool = !terminal && lead ? stuckToolLabel(lead, now) : null
+  const held = model.stage === 'waiting' || model.stage === 'blocked'
+  const stillHeld = held && isStillHeld(model, lead)
   const stageAttention =
-    model.stage === 'waiting' || model.stage === 'blocked'
+    stillHeld && (model.stage === 'waiting' || model.stage === 'blocked')
       ? ATTENTION[model.stage]
       : null
   const attention = stuckTool
@@ -309,7 +330,10 @@ export function LiveScopeCard({
                   ? attention.label
                   : idleUnplanned
                     ? 'Idle'
-                    : cardStatusWord(model, lead)
+                    : cardStatusWord(
+                        held && !stillHeld ? { ...model, stage: null } : model,
+                        lead
+                      )
               }
             />
           </span>
