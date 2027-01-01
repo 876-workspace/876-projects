@@ -38,7 +38,7 @@ After the review of the pull request:
 | Check | Result |
 | --- | --- |
 | New tests on the old code | fail as expected: sdk 9, mcp 3, cli 1, database 4, access matrix 1 |
-| `sdk`, all tests | 2161 pass |
+| `sdk`, all tests | 2163 pass |
 | `mcp`, all tests, with `gateway/session.test.ts` and `security.test.ts` | 1196 pass, 3 expected failures |
 | `cli`, all tests | 2908 pass, 6 fail, 1 skipped. Three ran into the 5 second limit under load and pass alone. Three depend on the git settings of the machine (finding 9) and also fail without this change |
 | `apps/api`: agent sessions, claims, issues | 794 pass |
@@ -49,7 +49,7 @@ After the review of the pull request:
 
 ## Not run
 
-- A real remote-control server with two chats. The process trees in the tests are those of the Brief, for Linux and macOS.
+- By this task, a real remote-control server with two chats. The review says it tried the walk on one and each chat was found as itself. The process trees in the tests are those of the Brief, for Linux and macOS.
 - The full API suite: stopped after 10 minutes before it gave a result. The other database suites were not started.
 - PostgreSQL 18, which CI uses. The CI job `verify` fails on the plan branch too, on the column type of `ReminderOffset.retryAt`, which this change does not touch.
 
