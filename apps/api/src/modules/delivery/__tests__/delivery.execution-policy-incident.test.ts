@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
     listBriefExecutions: vi.fn(),
     listRunsByIssue: vi.fn(),
     createManagedDelegation: vi.fn(),
-    countOpenChildren: vi.fn(),
   },
   shared: {
     resolveEnabledTenant: vi.fn(),
@@ -88,7 +87,6 @@ beforeEach(() => {
     status: 'running',
   })
   mocks.executionService.resolveDelegationDepth.mockResolvedValue({ depth: 1 })
-  mocks.repository.countOpenChildren.mockResolvedValue(0)
   mocks.preferences.resolveForProject.mockResolvedValue([])
   mocks.policyRepository.retrieveExecutionRules.mockResolvedValue(rules)
   mocks.issues.retrieve.mockResolvedValue({

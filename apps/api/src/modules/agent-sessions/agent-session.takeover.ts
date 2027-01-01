@@ -94,7 +94,7 @@ export async function takeOverIdleSessions(
           parentExecutionId: { in: predecessorIds },
           finishedAt: null,
           sessionOutcome: null,
-          status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST, 'cancelled'] },
+          status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST] },
         },
         select: { id: true, parentExecutionId: true, delegationDepth: true },
       })

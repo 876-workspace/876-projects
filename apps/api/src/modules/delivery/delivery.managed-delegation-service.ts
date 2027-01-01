@@ -39,7 +39,6 @@ import {
   isTerminalRunStatus,
   UNPLANNED_ACTOR_ID,
 } from './delivery.lifecycle.js'
-import { OpenChildLimitReachedError } from './delivery.delegation-errors.js'
 import type { RunRow } from './delivery.serializers.js'
 import * as repository from './delivery.repository.js'
 import { resolveBriefIssueId } from './delivery.brief-issue.js'
@@ -753,19 +752,6 @@ async function launchDelegation(
   ) {
     return { data: null, error: getError('projects/execution-max-depth') }
   }
-  // Slot limits count an independent launch against its launcher, as any other.
-  if (
-    parent &&
-    (await repository.countOpenChildren(tenantId, parent.id)) >=
-      rules.maxConcurrentWorkers
-  ) {
-    return {
-      data: null,
-      error: getError('projects/delegation-limit-reached', {
-        params: { limit: `${rules.maxConcurrentWorkers} workers at once` },
-      }),
-    }
-  }
 
   // Stored as its catalog key (D06), whatever name the launcher used.
   const requestedHarness = body.target?.harness
@@ -866,7 +852,6 @@ async function launchDelegation(
       ...(newBrief ? { newBrief } : {}),
       ...(updateBrief ? { updateBrief } : {}),
       ...(placeBrief ? { placeBrief } : {}),
-      maxOpenChildren: rules.maxConcurrentWorkers,
       execution: {
         id: executionId,
         assignedIssueId: effectiveIssue?.id ?? targetRun.issueId,
@@ -1085,14 +1070,6 @@ async function launchDelegation(
     const placementTxError = mapBriefPlacementTxError(error)
     if (placementTxError !== null) {
       return { data: null, error: placementTxError }
-    }
-    if (error instanceof OpenChildLimitReachedError) {
-      return {
-        data: null,
-        error: getError('projects/delegation-limit-reached', {
-          params: { limit: `${rules.maxConcurrentWorkers} workers at once` },
-        }),
-      }
     }
     if (sourceRef && isSourceRefConflict(error)) {
       const existing = await repository.findDelegationSnapshotBySourceRef(

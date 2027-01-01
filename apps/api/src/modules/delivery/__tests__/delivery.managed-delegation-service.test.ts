@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { OpenChildLimitReachedError } from '../delivery.delegation-errors.js'
 
 const {
   prisma,
@@ -39,7 +38,6 @@ const {
     setOpenRunCreatorIfMissing: vi.fn(),
     createManagedDelegation: vi.fn(),
     listDelegationSnapshotsByParent: vi.fn(),
-    countOpenChildren: vi.fn(),
     retrieveRun: vi.fn(),
   },
   shared: {
@@ -162,7 +160,6 @@ describe('delivery.managed-delegation-service', () => {
       error: null,
     })
     executionService.resolveDelegationDepth.mockResolvedValue({ depth: 1 })
-    repository.countOpenChildren.mockResolvedValue(0)
     preferences.resolveForProject.mockResolvedValue([])
     executionPolicy.checkDelegation.mockResolvedValue({
       data: null,
@@ -854,38 +851,6 @@ describe('delivery.managed-delegation-service', () => {
         task: 'Do something',
       })
       expect(result.error?.code).toBe('projects/execution-max-depth')
-    })
-
-    it('refuses when the parent already has the maximum open workers', async () => {
-      withPrefs(pref('delegation.maxConcurrentWorkers', 2))
-      repository.countOpenChildren.mockResolvedValue(2)
-      const result = await createDelegation('org_1', {
-        parentExecutionId: 'exec_parent',
-        task: 'Do something',
-      })
-      expect(result.error?.code).toBe('projects/delegation-limit-reached')
-      expect(result.error?.message).toBe(
-        'This delegation would exceed the project limit: 2 workers at once. Wait for a worker to finish or ask for a higher limit.'
-      )
-    })
-
-    it('passes the worker limit into the create transaction and maps the race to the limit error', async () => {
-      withPrefs(pref('delegation.maxConcurrentWorkers', 2))
-      repository.countOpenChildren.mockResolvedValue(1)
-      repository.createManagedDelegation.mockRejectedValueOnce(
-        new OpenChildLimitReachedError()
-      )
-      const result = await createDelegation('org_1', {
-        parentExecutionId: 'exec_parent',
-        task: 'Do something',
-      })
-      expect(repository.createManagedDelegation).toHaveBeenCalledWith(
-        expect.objectContaining({ maxOpenChildren: 2 })
-      )
-      expect(result.error?.code).toBe('projects/delegation-limit-reached')
-      expect(result.error?.message).toBe(
-        'This delegation would exceed the project limit: 2 workers at once. Wait for a worker to finish or ask for a higher limit.'
-      )
     })
 
     it('leaves a harness-only target to the daemon instead of matching model rules against no model', async () => {
