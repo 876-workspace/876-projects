@@ -1,0 +1,43 @@
+# Runbook
+
+## Before the start
+
+1. `dependable-agent-tools` is released.
+2. Bring `feature/dependable-agent-work` up to `main`. Add faults that the reviews found since, as Issues and rows of the Briefs.
+3. Import the plan again, then give the owner the prompt in `duet-prompt.txt`.
+
+## Roles
+
+- **Claude Duet** writes the nine phases from Git. It reports nothing to 876 Projects.
+- **The orchestrator** reviews, keeps the records, merges into `feature/dependable-agent-work` and releases once.
+- **A model of another provider** (Grok, Codex or Gemini) reviews the newest commit of every pull request. Without that, no merge.
+
+## Status
+
+| Phase | Issues | Pull request | State |
+| --- | --- | --- | --- |
+| 1 | PROJ-1551, PROJ-1604, PROJ-1556, PROJ-1559, PROJ-1605, PROJ-1606 | | not started |
+| 2 | PROJ-1552, PROJ-1558, PROJ-1560, PROJ-1564, PROJ-1563 | | not started |
+| 3 | PROJ-1562, PROJ-1565, PROJ-1610, PROJ-1568, PROJ-1567 | | not started |
+| 4 | PROJ-1554, PROJ-1555 | | not started |
+| 5 | PROJ-1557, PROJ-1572, PROJ-1566, PROJ-1573, PROJ-1570, PROJ-1571, PROJ-1576, PROJ-1575, PROJ-1607, PROJ-1608, PROJ-1609 | | not started |
+| 6 | PROJ-1553, PROJ-1574, PROJ-1577, PROJ-1580, PROJ-1579, PROJ-1578, PROJ-1581, PROJ-1602, PROJ-1584, PROJ-1613 | | not started |
+| 7 | PROJ-1583, PROJ-1582, PROJ-1585, PROJ-1588, PROJ-1587, PROJ-1586, PROJ-1589, PROJ-1592, PROJ-1610, PROJ-1611, PROJ-1612 | | not started |
+| 8 | PROJ-1591, PROJ-1590, PROJ-1594, PROJ-1596, PROJ-1595, PROJ-1593, PROJ-1603 | | not started |
+| 9 | PROJ-1550, PROJ-1599, PROJ-1600, PROJ-1598, PROJ-1597, PROJ-1601 | | not started |
+
+## Each review
+
+1. When a pull request opens, link it and set its Issues to In review.
+2. Read the whole diff, the report and `findings/`. File each confirmed finding as its own Issue.
+3. Run the checks of the Brief on the test machine, on the newest commit.
+4. Phase 1: two accounts. Phase 2: the migration on a copy of the live rows. Phases 5 and 6: real Rex on both machines. Phase 7: each coding tool. Phase 9: pictures to the owner.
+5. Merge with a real merge, Phases 1, 2 and 4 first. Close the Issues in the same turn.
+
+## Release
+
+1. Ask the other orchestrators who releases 876 Projects.
+2. Back up the database. Apply the migrations.
+3. Deploy the API, then the web app. Rebuild the tools on both machines and restart both daemons when no worker runs.
+4. Do what Verification in the plan lists.
+5. Close the Issues, the Goal and the Run, and remove the branches and folders.
