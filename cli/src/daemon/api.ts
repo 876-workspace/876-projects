@@ -47,6 +47,7 @@ import type {
   PostExecutionRequest,
   ReleaseExecutionRequest,
 } from '@876/projects'
+import type { PreferenceList } from '@876/projects/preferences'
 import type { PathIndex } from '@876/projects/path-claims'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 
@@ -207,6 +208,7 @@ export type DaemonApi = {
     machineId: string,
     credential: string
   ): Promise<MachineOpenSession[] | null>
+  /** Null when the reports cannot be read, which does not mean that there is none. */
   reports(executionId: string): Promise<ExecutionReport[] | null>
   briefScope(briefId: string): Promise<BriefScope | null>
   deliver(op: QueuedOp): Promise<Delivery>
@@ -245,6 +247,12 @@ export type RuntimeDeliveryClient = Pick<
 
 export type CreateDaemonApiOptions = {
   releaseQueueHttp?: DaemonHttpApi
+  /**
+   * The token this machine holds now. Only the daemon passes it: with it, the
+   * server lets the machine handle its own commands and the sessions it runs,
+   * whoever they belong to.
+   */
+  machineToken?: () => Promise<string | null>
   launch?: RuntimeDeliveryClient
   tokens?: ObserverTokens
   /** Unix epoch seconds clock; defaults to current wall time in seconds. */
@@ -426,6 +434,11 @@ export function createDaemonApi(
   const read = () => AbortSignal.timeout(READ_TIMEOUT_MS)
   const tokens = options.tokens ?? new ObserverTokens()
   const nowSeconds = options.nowSeconds ?? (() => Math.floor(Date.now() / 1000))
+  /** Read for each call, because an enrollment can be renewed at any time. */
+  const asMachine = async (): Promise<Record<string, string>> => {
+    const token = await options.machineToken?.()
+    return token ? { 'x-876-machine-token': token } : {}
+  }
   const statuses = createKnownStatuses()
   const readStatus = async (executionId: string) => {
     const result = await http.sessionStatus(
@@ -481,7 +494,8 @@ export function createDaemonApi(
       const result = await http.post<PathCheckResult>(
         `/delivery/agent-sessions/${encodeURIComponent(sessionId)}/path-check`,
         input,
-        AbortSignal.timeout(PATH_CHECK_TIMEOUT_MS)
+        AbortSignal.timeout(PATH_CHECK_TIMEOUT_MS),
+        await asMachine()
       )
       return result.error ? null : result.data
     },
@@ -625,7 +639,8 @@ export function createDaemonApi(
             at: Math.floor(Date.now() / 1000),
           },
         },
-        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+        AbortSignal.timeout(WRITE_TIMEOUT_MS),
+        await asMachine()
       )
     },
     async endUnowned(executionId, summary) {
@@ -637,7 +652,8 @@ export function createDaemonApi(
           summary,
           onlyUnowned: true,
         },
-        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+        AbortSignal.timeout(WRITE_TIMEOUT_MS),
+        await asMachine()
       )
       if (!result.error) return true
       return ['agent-sessions/not-found', 'agent-sessions/ended'].includes(
@@ -650,7 +666,8 @@ export function createDaemonApi(
       const result = await http.post<CancelExecutionResult>(
         DAEMON_ENDPOINTS.cancelExecution(executionId),
         reason !== undefined ? { reason } : {},
-        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+        AbortSignal.timeout(WRITE_TIMEOUT_MS),
+        await asMachine()
       )
       if (!result.error && result.data) return result.data
       return ['projects/not-found', 'agent-sessions/not-found'].includes(
@@ -729,7 +746,8 @@ export function createDaemonApi(
     async commands(machineId, signal) {
       const result = await http.get<DaemonCommandList | DaemonCommand[]>(
         DAEMON_ENDPOINTS.commands(machineId),
-        signal
+        signal,
+        await asMachine()
       )
       if (!result.data) return null
       return Array.isArray(result.data) ? result.data : result.data.data
@@ -738,7 +756,8 @@ export function createDaemonApi(
       const result = await http.post(
         DAEMON_ENDPOINTS.commandAck(commandId),
         {},
-        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+        AbortSignal.timeout(WRITE_TIMEOUT_MS),
+        await asMachine()
       )
       return !result.error
     },
@@ -746,28 +765,31 @@ export function createDaemonApi(
       const result = await http.post<SdkDaemonCommand>(
         DAEMON_ENDPOINTS.commandResult(commandId),
         input,
-        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+        AbortSignal.timeout(WRITE_TIMEOUT_MS),
+        await asMachine()
       )
       return !result.error
     },
     async preferences(projectId, keys) {
       const query = `projectId=${encodeURIComponent(projectId)}&keys=${encodeURIComponent(keys.join(','))}`
-      const result = await http.get<Array<{ key: string; value: unknown }>>(
+      const result = await http.get<PreferenceList>(
         `/preferences?${query}`,
         read()
       )
-      return result.data ?? null
+      return result.data?.preferences ?? null
     },
     async usageTrackingEnabled(projectId) {
       // Without a person the user-scope value cannot be resolved: fail closed.
       if (!userId) return false
       const query = `projectId=${encodeURIComponent(projectId)}&userId=${encodeURIComponent(userId)}&keys=usage.tracking`
-      const result = await http.get<Array<{ key: string; value: unknown }>>(
+      const result = await http.get<PreferenceList>(
         `/preferences?${query}`,
         read()
       )
       if (result.error || !result.data) return false
-      const match = result.data.find((p) => p.key === 'usage.tracking')
+      const match = result.data.preferences.find(
+        (p) => p.key === 'usage.tracking'
+      )
       return match ? match.value === 'on' : false
     },
     async deliver(op) {
@@ -843,7 +865,8 @@ export function createDaemonApi(
       const result = await http.post<{ id?: string }>(
         path,
         payload,
-        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+        AbortSignal.timeout(WRITE_TIMEOUT_MS),
+        op.kind === 'limits' ? {} : await asMachine()
       )
       if (!result.error)
         return {

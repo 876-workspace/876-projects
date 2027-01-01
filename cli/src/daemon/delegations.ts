@@ -1,6 +1,16 @@
+import { reportFileState } from './worker-file-report.js'
 import { createRetryAfterFetch } from './retry-after.js'
 import { retryRejectedServiceToken } from '../integration/service-token-store.js'
-import { resolve } from 'node:path'
+import {
+  chmod,
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  writeFile,
+} from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 
 import {
   createProjectsClient,
@@ -37,7 +47,11 @@ import {
   delegationRulesFromPreferences,
   type DelegationRules,
 } from '@876/projects/delegation-policy'
-import { briefSizeSchema, type BriefSize } from '@876/projects/preferences'
+import {
+  briefSizeSchema,
+  type BriefSize,
+  type ModelSelector,
+} from '@876/projects/preferences'
 import type { DelegationRejectReason } from '@876/projects'
 import type { AgentEndReason } from '@876/projects/agent-end-reason'
 import {
@@ -253,7 +267,7 @@ export type StartDelegationOptions = DelegationContext & {
   freshRefusals?: AgentRouteHealth[]
 }
 
-const parseBriefSize = (size: unknown): BriefSize | null => {
+export const parseBriefSize = (size: unknown): BriefSize | null => {
   const parsed = briefSizeSchema.safeParse(size)
   return parsed.success ? parsed.data : null
 }
@@ -277,67 +291,375 @@ const PREFERENCE_KEYS = [
   ]),
 ]
 
-/** Model and feature rules for the Execution's project; any failure means no rules (fail open). */
-export async function fetchDelegationPreferences(
-  projects: ProjectsClient,
+const SETTINGS_TRIES = 3
+const SETTINGS_TRY_TIMEOUT_MS = 3000
+const SETTINGS_RETRY_DELAY_MS = 500
+
+/** A saved read of the rules may serve an offline launch for this long. */
+export const DELEGATION_RULES_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
+
+const RULES_SEGMENT = /^[\w.-]+$/
+
+type StoredLaunchRules = {
+  organizationId: string
+  projectId: string
+  at: number
+  allowed: ModelSelector[]
+  denied: ModelSelector[]
+  sizeLimits: { selector: ModelSelector; maxSize: BriefSize }[]
+  maxDepth: number
+  autoFallback: 'once' | 'never'
+}
+
+function rulesDirectory(
+  homeDir: string,
+  organizationId: string
+): string | null {
+  if (!RULES_SEGMENT.test(organizationId)) return null
+  return join(homeDir, '.876', 'cache', 'delegation-rules', organizationId)
+}
+
+export function delegationRulesCachePath(
+  homeDir: string,
   organizationId: string,
-  runId: string,
-  keys: readonly string[] = PREFERENCE_KEYS,
-  userId?: string | null
-): Promise<{
-  rules?: DelegationRules
+  projectId: string
+): string | null {
+  const dir = rulesDirectory(homeDir, organizationId)
+  if (!dir || !RULES_SEGMENT.test(projectId)) return null
+  return join(dir, `${projectId}.json`)
+}
+
+/** How old a saved read is, in words a warning can name. */
+export function formatRuleAge(ageMs: number): string {
+  const minute = 60_000
+  const hour = 60 * minute
+  const day = 24 * hour
+  if (ageMs >= day) {
+    const days = Math.floor(ageMs / day)
+    return days === 1 ? '1 day' : `${days} days`
+  }
+  if (ageMs >= hour) {
+    const hours = Math.floor(ageMs / hour)
+    return hours === 1 ? '1 hour' : `${hours} hours`
+  }
+  const minutes = Math.max(0, Math.floor(ageMs / minute))
+  return minutes === 1 ? '1 minute' : `${minutes} minutes`
+}
+
+function storedRules(value: unknown): StoredLaunchRules | null {
+  if (!value || typeof value !== 'object') return null
+  const row = value as Record<string, unknown>
+  if (
+    typeof row.organizationId !== 'string' ||
+    typeof row.projectId !== 'string' ||
+    typeof row.at !== 'number' ||
+    !Number.isFinite(row.at)
+  )
+    return null
+  const rules = delegationRulesFromPreferences([
+    { key: 'delegation.models.allowed', value: row.allowed },
+    { key: 'delegation.models.denied', value: row.denied },
+    { key: 'delegation.briefSizeLimits', value: row.sizeLimits },
+    { key: 'delegation.maxDepth', value: row.maxDepth },
+    { key: 'delegation.autoFallback', value: row.autoFallback },
+  ])
+  // Defaults would turn a broken file into "no rules". Every field must be present.
+  if (
+    !rules ||
+    !Array.isArray(row.allowed) ||
+    !Array.isArray(row.denied) ||
+    !Array.isArray(row.sizeLimits) ||
+    typeof row.maxDepth !== 'number' ||
+    (row.autoFallback !== 'once' && row.autoFallback !== 'never')
+  )
+    return null
+  return {
+    organizationId: row.organizationId,
+    projectId: row.projectId,
+    at: row.at,
+    allowed: rules.allowed as ModelSelector[],
+    denied: rules.denied as ModelSelector[],
+    sizeLimits: rules.sizeLimits as StoredLaunchRules['sizeLimits'],
+    maxDepth: rules.maxDepth,
+    autoFallback: rules.autoFallback,
+  }
+}
+
+/**
+ * Keeps one successful read of the rules, for this organization and Project.
+ * The file is readable by its owner only. A write that fails does not fail the launch.
+ */
+export async function rememberDelegationRules(input: {
+  homeDir: string
+  organizationId: string
+  projectId: string
+  rules: DelegationRules
+  now?: number
+}): Promise<void> {
+  const path = delegationRulesCachePath(
+    input.homeDir,
+    input.organizationId,
+    input.projectId
+  )
+  if (!path) return
+  const body: StoredLaunchRules = {
+    organizationId: input.organizationId,
+    projectId: input.projectId,
+    at: input.now ?? Date.now(),
+    allowed: [...input.rules.allowed],
+    denied: [...input.rules.denied],
+    sizeLimits: input.rules.sizeLimits.map((limit) => ({
+      selector: limit.selector,
+      maxSize: limit.maxSize,
+    })),
+    maxDepth: input.rules.maxDepth,
+    autoFallback: input.rules.autoFallback,
+  }
+  await mkdir(join(path, '..'), { recursive: true, mode: 0o700 })
+  const temp = `${path}.${process.pid}.tmp`
+  await writeFile(temp, JSON.stringify(body), { mode: 0o600 })
+  await chmod(temp, 0o600)
+  await rename(temp, path)
+  await chmod(path, 0o600)
+}
+
+export type KeptLaunchRules =
+  | { ok: true; rules: DelegationRules; projectId: string; ageMs: number }
+  | { ok: false; message: string }
+
+async function readRulesFile(
+  path: string,
+  organizationId: string,
+  projectId: string,
+  now: number
+): Promise<KeptLaunchRules> {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(await readFile(path, 'utf8'))
+  } catch (error) {
+    const missing =
+      error instanceof Error &&
+      'code' in error &&
+      (error as { code?: string }).code === 'ENOENT'
+    return {
+      ok: false,
+      message: missing
+        ? `No saved launch rules for ${organizationId}. An offline launch uses the rules this machine last read from Projects, and there are none.`
+        : `Saved launch rules for ${organizationId} could not be read. An offline launch needs those rules, so it was refused.`,
+    }
+  }
+  const stored = storedRules(parsed)
+  if (!stored) {
+    return {
+      ok: false,
+      message: `Saved launch rules for ${organizationId} could not be read. An offline launch needs those rules, so it was refused.`,
+    }
+  }
+  if (stored.organizationId !== organizationId) {
+    return {
+      ok: false,
+      message: `Saved launch rules belong to ${stored.organizationId}, not ${organizationId}. An offline launch was refused.`,
+    }
+  }
+  if (stored.projectId !== projectId) {
+    return {
+      ok: false,
+      message: `Saved launch rules are for Project ${stored.projectId}, not ${projectId}. An offline launch was refused.`,
+    }
+  }
+  const ageMs = now - stored.at
+  if (ageMs > DELEGATION_RULES_MAX_AGE_MS) {
+    return {
+      ok: false,
+      message: `Saved launch rules for ${organizationId} are ${formatRuleAge(ageMs)} old, which is past 7 days. An offline launch was refused.`,
+    }
+  }
+  return {
+    ok: true,
+    projectId,
+    ageMs,
+    rules: {
+      allowed: stored.allowed,
+      denied: stored.denied,
+      sizeLimits: stored.sizeLimits,
+      maxDepth: stored.maxDepth,
+      autoFallback: stored.autoFallback,
+    },
+  }
+}
+
+/**
+ * The last rules this machine read for the organization and Project.
+ * Without a Project, the only saved Project of that organization is used.
+ * No file, a broken file, a file older than 7 days, or another organization's
+ * file is a refusal, and the message says which.
+ */
+export async function loadOfflineLaunchRules(input: {
+  homeDir: string
+  organizationId: string
+  projectId?: string | null
+  now?: number
+}): Promise<KeptLaunchRules> {
+  const now = input.now ?? Date.now()
+  const dir = rulesDirectory(input.homeDir, input.organizationId)
+  if (!dir) {
+    return {
+      ok: false,
+      message: `No saved launch rules for ${input.organizationId}. An offline launch uses the rules this machine last read from Projects, and there are none.`,
+    }
+  }
+  let projectId = input.projectId?.trim() || ''
+  if (!projectId) {
+    let names: string[] = []
+    try {
+      names = (await readdir(dir)).filter((name) => name.endsWith('.json'))
+    } catch {
+      names = []
+    }
+    if (names.length === 0) {
+      return {
+        ok: false,
+        message: `No saved launch rules for ${input.organizationId}. An offline launch uses the rules this machine last read from Projects, and there are none.`,
+      }
+    }
+    if (names.length > 1) {
+      return {
+        ok: false,
+        message: `Saved launch rules exist for more than one Project of ${input.organizationId}, and this launch does not name one. An offline launch was refused.`,
+      }
+    }
+    projectId = names[0]!.slice(0, -'.json'.length)
+  }
+  const path = delegationRulesCachePath(
+    input.homeDir,
+    input.organizationId,
+    projectId
+  )
+  if (!path) {
+    return {
+      ok: false,
+      message: `No saved launch rules for ${input.organizationId}. An offline launch uses the rules this machine last read from Projects, and there are none.`,
+    }
+  }
+  return readRulesFile(path, input.organizationId, projectId, now)
+}
+
+export const LAUNCH_RULES_UNAVAILABLE = 'launch-rules-unavailable'
+
+export type DelegationPreferences = {
+  rules: DelegationRules
   goal: FeaturePolicy
   allowedFeatures: string[]
   projectId: string | null
   runCreator: string | null
   typeSettings: TypePreferences
-}> {
-  let raw: readonly { key: string; value: unknown }[] | undefined
-  let projectId: string | null = null
-  let runCreator: string | null = null
+}
+
+/** One try: both reads, or why one of them failed. */
+async function readPreferencesOnce(
+  projects: ProjectsClient,
+  organizationId: string,
+  runId: string,
+  userId: string | null | undefined
+) {
+  const signal = AbortSignal.timeout(SETTINGS_TRY_TIMEOUT_MS)
   try {
-    const run = await projects.delivery.runs.retrieve(organizationId, runId)
-    if (!run.error) {
-      projectId = run.data.projectId ?? null
-      runCreator = run.data.createdByUserId ?? null
-      const preferences = await projects.preferences.list(organizationId, {
+    const run = await projects.delivery.runs.retrieve(organizationId, runId, {
+      signal,
+    })
+    if (run.error) return { data: null, error: run.error.message }
+
+    const settings = await projects.preferences.list(
+      organizationId,
+      {
         projectId: run.data.projectId,
-        keys: [...keys],
+        keys: PREFERENCE_KEYS,
         ...(userId ? { userId } : {}),
-      })
-      if (!preferences.error) raw = preferences.data
+      },
+      { signal }
+    )
+    if (settings.error) return { data: null, error: settings.error.message }
+
+    const { preferences } = settings.data
+    const rules = delegationRulesFromPreferences(preferences)
+    return rules
+      ? { data: { run: run.data, preferences, rules }, error: null }
+      : {
+          data: null,
+          error: 'a rule has a form this version does not know; update eight76',
+        }
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error.message : String(error),
     }
-  } catch {
-    raw = undefined
   }
+}
+
+/**
+ * Model and feature rules for the Execution's project. A launch never goes on
+ * without them: after three tries within ten seconds the answer is an error.
+ */
+export async function fetchDelegationPreferences(
+  projects: ProjectsClient,
+  organizationId: string,
+  runId: string,
+  userId?: string | null,
+  remember?: { homeDir: string; now?: number }
+): Promise<
+  { data: DelegationPreferences; error: null } | { data: null; error: string }
+> {
+  let read = await readPreferencesOnce(projects, organizationId, runId, userId)
+  for (let tries = 1; read.error !== null && tries < SETTINGS_TRIES; tries++) {
+    await delay(SETTINGS_RETRY_DELAY_MS)
+    read = await readPreferencesOnce(projects, organizationId, runId, userId)
+  }
+  if (read.error !== null)
+    return {
+      data: null,
+      error: `The launch rules could not be read, so no worker was started. No rule was changed. Try again in a moment. Cause: ${read.error}`,
+    }
+
+  const { run, preferences, rules } = read.data
+  if (remember?.homeDir && run.projectId) {
+    await rememberDelegationRules({
+      homeDir: remember.homeDir,
+      organizationId,
+      projectId: run.projectId,
+      rules,
+      ...(remember.now !== undefined ? { now: remember.now } : {}),
+    }).catch(() => undefined)
+  }
+  const valueOf = (key: string) => preferences.find((p) => p.key === key)?.value
   const policyValue = (key: string, fallback: FeaturePolicy): FeaturePolicy => {
-    const found = raw?.find((p) => p.key === featurePolicyKey(key))?.value
+    const found = valueOf(featurePolicyKey(key))
     return isFeaturePolicy(found) ? found : fallback
   }
   // Without a person the personal value cannot be resolved: it stays `inherit`.
   const personalValue = (key: string): FeaturePersonal => {
     if (!userId) return 'inherit'
-    const found = raw?.find((p) => p.key === featurePersonalKey(key))?.value
+    const found = valueOf(featurePersonalKey(key))
     return isFeaturePersonal(found) ? found : 'inherit'
   }
-  const goal = effectiveFeature(
-    policyValue('codex-goals', 'allow'),
-    personalValue('codex-goals')
-  )
-  const allowedFeatures = AGENT_FEATURES.filter(
-    (f) =>
-      effectiveFeature(
-        policyValue(f.key, f.defaultPolicy),
-        personalValue(f.key)
-      ) === 'allow'
-  ).map((f) => f.key)
   return {
-    rules: raw ? delegationRulesFromPreferences(raw) : undefined,
-    goal,
-    allowedFeatures,
-    projectId,
-    runCreator,
-    typeSettings: typePreferences(raw),
+    data: {
+      rules,
+      goal: effectiveFeature(
+        policyValue('codex-goals', 'allow'),
+        personalValue('codex-goals')
+      ),
+      allowedFeatures: AGENT_FEATURES.filter(
+        (f) =>
+          effectiveFeature(
+            policyValue(f.key, f.defaultPolicy),
+            personalValue(f.key)
+          ) === 'allow'
+      ).map((f) => f.key),
+      projectId: run.projectId ?? null,
+      runCreator: run.createdByUserId ?? null,
+      typeSettings: typePreferences(preferences),
+    },
+    error: null,
   }
 }
 
@@ -511,14 +833,25 @@ export async function startDelegation(
   }
   const hasExplicitTarget = Boolean(target.harness || target.model)
   const routing = await projects.agentConfiguration.routing(organizationId)
-  const { rules, goal, allowedFeatures, projectId, runCreator, typeSettings } =
-    await fetchDelegationPreferences(
-      projects,
-      organizationId,
-      execution.runId,
-      PREFERENCE_KEYS,
-      api.userId
+  const preferences = await fetchDelegationPreferences(
+    projects,
+    organizationId,
+    execution.runId,
+    api.userId,
+    { homeDir: options.homeDir, now: now * 1000 }
+  )
+  if (preferences.error !== null)
+    return await failStartup(
+      {
+        ok: false,
+        executionId,
+        code: LAUNCH_RULES_UNAVAILABLE,
+        error: preferences.error,
+      },
+      'crashed'
     )
+  const { rules, goal, allowedFeatures, projectId, runCreator, typeSettings } =
+    preferences.data
   // One definition decides the instructions, rights and checks (Decision 1).
   const agentType = launchAgentType(execution, typeSettings.types)
   const packages: LaunchPackages = {
@@ -1082,6 +1415,7 @@ export async function startDelegation(
   const rexMetadata: RexLaunchMetadata = {
     cwd,
     reportPath: resolvedReportPath,
+    reportFileBefore: await reportFileState(cwd, resolvedReportPath),
     harness: route.harness,
     accountRef: resolvedAccount.accountRef,
     usageAccount: resolvedAccount.label,

@@ -15,6 +15,7 @@ export function rejectReasonForStartCode(
     case 'access-unverified':
     case 'access-unsupported':
     case 'policy-refused':
+    case 'launch-rules-unavailable':
       return 'unauthorized'
     case 'auth-required':
     case 'auth-check-failed':

@@ -1,15 +1,8 @@
-import {
-  copyFile,
-  mkdir,
-  readdir,
-  readFile,
-  rm,
-  writeFile,
-} from 'node:fs/promises'
+import { readdir, readFile, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
-import { applyEdits, modify, parse } from 'jsonc-parser'
-import { parse as parseToml } from 'smol-toml'
+import { parse } from 'jsonc-parser'
+import { parse as parseToml, TomlError } from 'smol-toml'
 import { Document, parse as parseYaml, parseDocument } from 'yaml'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
@@ -18,6 +11,12 @@ import {
   resolveMcpLaunch,
   type McpLaunch,
 } from '../canonical.js'
+import {
+  ConfigSyntaxError,
+  parseJsonConfig,
+  patchJson,
+  replaceConfigFile,
+} from '../config-file.js'
 import type { HostEnvironment } from '../env.js'
 import { fileExists, findBinary } from '../harnesses/shared.js'
 import { HARNESS_ADAPTERS } from '../harnesses/adapters.js'
@@ -29,11 +28,8 @@ import {
 import type { HarnessId } from '../harness.js'
 import { entryLaunchProblem, mcpKeyPath, readPath } from '../registration.js'
 import {
-  hooksPresent,
-  recordCheckMissing,
-  claudePlanHooksPresent,
-  staleHookMatchers,
   mergeHooks,
+  missingHookParts,
   opencodePluginSource,
   type CliInvocation,
 } from './hook-config.js'
@@ -110,7 +106,8 @@ SETUP_TARGETS.push({
 })
 export async function detectTargets(
   env: HostEnvironment,
-  processEnv: NodeJS.ProcessEnv = process.env
+  /** The harness variables of the caller; never read from the process here. */
+  processEnv: Record<string, string | undefined>
 ): Promise<{ target: SetupTarget; evidence: string }[]> {
   const found: { target: SetupTarget; evidence: string }[] = []
   for (const target of SETUP_TARGETS) {
@@ -180,32 +177,24 @@ export async function resolveCli(
 
 export type FileChange = 'created' | 'updated' | 'unchanged'
 
+/** The text of a config, or null when there is none. Any other fault throws. */
 async function readOptional(path: string): Promise<string | null> {
   try {
     return await readFile(path, 'utf8')
-  } catch {
-    return null
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw error
   }
 }
 
-/** Write only on change; keep the first pre-existing version as `.876-backup`. */
 async function writeIfChanged(
   path: string,
   before: string | null,
   after: string
 ): Promise<FileChange> {
   if (before === after) return 'unchanged'
-  await mkdir(dirname(path), { recursive: true })
-  if (before !== null && !(await fileExists(`${path}.876-backup`)))
-    await copyFile(path, `${path}.876-backup`)
-  await writeFile(path, after, 'utf8')
+  await replaceConfigFile(path, after)
   return before === null ? 'created' : 'updated'
-}
-
-const FORMAT = { formattingOptions: { insertSpaces: true, tabSize: 2 } }
-
-function setJson(text: string, path: (string | number)[], value: unknown) {
-  return applyEdits(text, modify(text, path, value, FORMAT))
 }
 
 function jsonBase(text: string | null): string {
@@ -250,13 +239,20 @@ export function applyMcpEntry(
 ): string {
   if (setupProfile(id).mcp?.format === 'yaml') {
     const doc = before?.trim() ? parseDocument(before) : new Document({})
-    if (doc.errors.length > 0)
-      throw new Error(`${id}: config is not valid YAML; refusing to overwrite`)
+    const [fault] = doc.errors
+    if (fault)
+      throw new ConfigSyntaxError(fault.linePos?.[0].line ?? 1, fault.code)
     doc.setIn([...mcpKeyFor(id), serverName(id)], mcpEntryFor(id, launch))
     return String(doc)
   }
   if (setupProfile(id).mcp?.format === 'toml') {
     const text = before ?? ''
+    try {
+      parseToml(text)
+    } catch (error) {
+      if (!(error instanceof TomlError)) throw error
+      throw new ConfigSyntaxError(error.line, 'not valid TOML')
+    }
     const block = tomlBlock(id, launch)
     const managed = new RegExp(`${TOML_START}[\\s\\S]*?${TOML_END}\\n?`)
     if (managed.test(text)) return text.replace(managed, block)
@@ -265,16 +261,19 @@ export function applyMcpEntry(
   }
   let text = jsonBase(before)
   const profile = setupProfile(id).mcp!
-  const parsed = parse(text) as Record<string, unknown>
+  const parsed = parseJsonConfig(text)
   if (profile.forbiddenKeys?.some((key) => key in parsed))
     throw new Error(`${id}: incompatible legacy MCP key; migrate before setup`)
   for (const [key, value] of Object.entries(profile.rootDefaults ?? {}))
-    if (!(key in parsed)) text = setJson(text, [key], value)
+    if (!(key in parsed)) text = patchJson(text, [key], undefined, value)
   const path = mcpKeyFor(id)
   // opencode v2: drop a flat v1 `mcp.<name>` entry so the server is declared once.
-  if (path.length === 2 && readPath(parsed, [path[0]!, serverName(id)]))
-    text = setJson(text, [path[0]!, serverName(id)], undefined)
-  return setJson(text, [...path, serverName(id)], mcpEntryFor(id, launch))
+  if (path.length === 2) {
+    const flat = [path[0]!, serverName(id)]
+    text = patchJson(text, flat, readPath(parsed, flat), undefined)
+  }
+  const entry = [...path, serverName(id)]
+  return patchJson(text, entry, readPath(parsed, entry), mcpEntryFor(id, launch))
 }
 
 /** Why a present entry cannot launch from any directory, else `null`. */
@@ -336,7 +335,7 @@ export async function managedOpenCodePlugins(home: string): Promise<string[]> {
     for (const name of names) {
       if (!/\.(?:m?js|ts)$/.test(name)) continue
       const path = join(home, dir, name)
-      const text = await readOptional(path)
+      const text = await readOptional(path).catch(() => null)
       if (text !== null && isManagedOpenCodePlugin(text)) found.push(path)
     }
   }
@@ -350,14 +349,26 @@ export function applyHooks(
 ): string {
   if (id === 'opencode') return opencodePluginSource(cli)
   const text = jsonBase(before)
-  const parsed = (parse(text) ?? {}) as Record<string, unknown>
+  const parsed = parseJsonConfig(text)
   if (id === 'agy')
-    return setJson(text, ['eight76'], mergeHooks(id, undefined, cli))
-  let next = setJson(text, ['hooks'], mergeHooks(id, parsed.hooks, cli))
-  if (id === 'claude-code')
-    next = setJson(next, ['env', 'CLAUDE_CODE_ENABLE_TODO_TOOLS'], '1')
+    return patchJson(
+      text,
+      ['eight76'],
+      parsed.eight76,
+      mergeHooks(id, undefined, cli)
+    )
+  let next = patchJson(
+    text,
+    ['hooks'],
+    parsed.hooks,
+    mergeHooks(id, parsed.hooks, cli)
+  )
+  if (id === 'claude-code') {
+    const path = ['env', 'CLAUDE_CODE_ENABLE_TODO_TOOLS']
+    next = patchJson(next, path, readPath(parsed, path), '1')
+  }
   if (id === 'cursor' && parsed.version === undefined)
-    next = setJson(next, ['version'], 1)
+    next = patchJson(next, ['version'], undefined, 1)
   return next
 }
 
@@ -367,29 +378,26 @@ export function claudeTodosEnabled(text: string | null): boolean {
   )
 }
 
-export function hasHooks(id: HookHarness, text: string | null): boolean {
-  if (text === null) return false
-  if (id === 'opencode') return text.includes('hook')
-  const parsed = parse(text) as Record<string, unknown> | undefined
-  if (id === 'claude-code') return claudePlanHooksPresent(parsed?.hooks)
-  return hooksPresent(id, id === 'agy' ? parsed?.eight76 : parsed?.hooks)
-}
+/** The plugin without the line that says how it invokes the CLI. */
+const pluginBody = (source: string) => source.replace(/^const CLI = .*$/m, '')
 
-/** Matchers in our hook entries that name a retired MCP tool (empty when none). */
-export function staleHooks(id: HookHarness, text: string | null): string[] {
-  if (text === null || id === 'opencode') return []
-  const parsed = parse(text) as Record<string, unknown> | undefined
-  return staleHookMatchers(id, id === 'agy' ? parsed?.eight76 : parsed?.hooks)
-}
-
-/** True when setup would install the record check and this file lacks it. */
-export function lacksRecordCheck(id: HookHarness, text: string | null): boolean {
-  if (text === null) return false
-  const parsed =
-    id === 'opencode'
-      ? undefined
-      : (parse(text) as Record<string, unknown> | undefined)
-  return recordCheckMissing(id, id === 'agy' ? parsed?.eight76 : parsed?.hooks)
+/**
+ * What the file lacks of what setup would write, one line for each part. Empty
+ * means the hooks are complete.
+ */
+export function missingHooks(id: HookHarness, text: string | null): string[] {
+  if (id === 'opencode')
+    return text !== null &&
+      pluginBody(text) === pluginBody(opencodePluginSource([]))
+      ? []
+      : ['the current plugin']
+  try {
+    const parsed = parseJsonConfig(jsonBase(text))
+    return missingHookParts(id, id === 'agy' ? parsed.eight76 : parsed.hooks)
+  } catch (error) {
+    if (!(error instanceof ConfigSyntaxError)) throw error
+    return [`a file that parses: ${error.message} at line ${error.line}`]
+  }
 }
 
 export interface SetupResult {
@@ -398,6 +406,18 @@ export interface SetupResult {
   mcp: FileChange | 'n/a'
   hooks: FileChange | 'n/a'
   files: string[]
+}
+
+/** Names the file and the line in the refusal of a config that does not parse. */
+function editing(path: string, edit: () => string): string {
+  try {
+    return edit()
+  } catch (error) {
+    if (!(error instanceof ConfigSyntaxError)) throw error
+    throw new Error(
+      `${path}:${error.line}: ${error.message}; the file is unchanged`
+    )
+  }
 }
 
 export async function setupTarget(
@@ -417,12 +437,16 @@ export async function setupTarget(
   const files = [mcpPath]
   // Apply both changes together when a target shares its config file.
   const sameFile = target.hooksFile?.(env.homeDir) === mcpPath
-  let mcpText = await readOptional(mcpPath)
-  const mcpBefore = mcpText
-  mcpText = applyMcpEntry(target.id, mcpText, options.launch)
+  const mcpBefore = await readOptional(mcpPath)
+  let mcpText = editing(mcpPath, () =>
+    applyMcpEntry(target.id, mcpBefore, options.launch)
+  )
   let hooks: SetupResult['hooks'] = 'n/a'
   if (target.hooks && sameFile) {
-    mcpText = applyHooks(target.id as HookHarness, mcpText, options.cli)
+    const withMcp = mcpText
+    mcpText = editing(mcpPath, () =>
+      applyHooks(target.id as HookHarness, withMcp, options.cli)
+    )
   }
   const mcpChange = await writeIfChanged(mcpPath, mcpBefore, mcpText)
   if (target.hooks && target.hooksFile) {
@@ -435,7 +459,9 @@ export async function setupTarget(
       hooks = await writeIfChanged(
         hooksPath,
         before,
-        applyHooks(target.id as HookHarness, before, options.cli)
+        editing(hooksPath, () =>
+          applyHooks(target.id as HookHarness, before, options.cli)
+        )
       )
       // One managed plugin: older copies in either folder would send every
       // event twice. Files setup did not write are never touched.

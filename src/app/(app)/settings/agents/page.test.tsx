@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -56,7 +56,7 @@ describe('/settings/agents page', () => {
       error: null,
     })
     mocks.list.mockResolvedValue({
-      data: [],
+      data: { preferences: [], unknownKeys: [] },
       error: null,
     })
   })
@@ -89,5 +89,21 @@ describe('/settings/agents page', () => {
       screen.getByText('Preference could not be saved')
     ).toBeInTheDocument()
     expect(screen.getByText('Failed to update setting')).toBeInTheDocument()
+  })
+
+  it('says that the settings could not be read instead of showing defaults', async () => {
+    mocks.list.mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/preferences-unavailable',
+        message: 'The settings could not be read.',
+      },
+    })
+    const page = await AgentsSettingsPage({})
+    await act(async () => void render(page))
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The settings could not be read.'
+    )
   })
 })

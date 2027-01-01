@@ -1,3 +1,5 @@
+import { formatEndReason } from '@876/projects/agent-end-reason'
+import { lastToolMessage } from '../daemon/recovery-report.js'
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import net from 'node:net'
@@ -146,7 +148,12 @@ describe('Rex CLI client', () => {
       )
       const output = await client.endedOutput('block:1111-2222')
       expect(output).toMatch(/^loading .* Model unavailable\.$/)
-      expect(output.length).toBeLessThanOrEqual(300)
+      // Regression: PROJ-1613, only the first part of the kept rest was shown.
+      const message = lastToolMessage(output)!
+      expect(message).toMatch(/^loading .* Model unavailable\.$/)
+      expect(formatEndReason('startup-failed', message)).toBe(
+        `startup-failed: ${message}`
+      )
     }
   )
 
@@ -165,6 +172,116 @@ describe('Rex CLI client', () => {
   })
 
   // Regression: PROJ-1500, a normal Rex server listens on a Unix socket only.
+  it('ends its event stream for a renewal, and throws at any other end', async () => {
+    const consume = async (client: RexClient) => {
+      for await (const event of client.events(new AbortController().signal))
+        void event
+    }
+    const waiting = await executable('setInterval(() => {}, 1000)')
+    await expect(
+      consume(new RexClient(waiting['binary'], 1000, undefined, 50))
+    ).resolves.toBeUndefined()
+    await expect(consume(await executable(''))).rejects.toThrow(
+      'Rex event stream ended (0)'
+    )
+  })
+
+  describe('a server that does not behave', () => {
+    /** Answers each connection with `reply`, which gets the accept header. */
+    async function misbehaving(
+      reply: (socket: net.Socket, accept: string, path: string) => void,
+      endpoint?: string
+    ) {
+      const sockets: net.Socket[] = []
+      const server = net.createServer((socket) => {
+        sockets.push(socket)
+        socket.on('error', () => {})
+        socket.once('data', (chunk) => {
+          const headers = chunk.toString()
+          const key = /^Sec-WebSocket-Key:\s*(.+)$/im.exec(headers)![1]!.trim()
+          const protocol = /^Sec-WebSocket-Protocol:\s*(.+)$/im
+            .exec(headers)![1]!
+            .trim()
+          const accept = createHash('sha1')
+            .update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+            .digest('base64')
+          reply(
+            socket,
+            `HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: ${accept}\r\nSec-WebSocket-Protocol: ${protocol}\r\n\r\n`,
+            headers.split(' ')[1]!
+          )
+        })
+      })
+      dir = await mkdtemp(join(tmpdir(), 'rex-client-'))
+      const path = join(dir, 'server.sock')
+      await new Promise<void>((resolve) => server.listen(path, resolve))
+      const client = new RexClient()
+      vi.spyOn(client, 'server').mockResolvedValue({
+        rex_version: '1.0.1',
+        api_revision: 31,
+        instance_id: 'instance',
+        endpoint: endpoint ?? `unix://${path}`,
+      })
+      vi.spyOn(
+        client as unknown as { json: (args: string[]) => Promise<unknown> },
+        'json'
+      ).mockImplementation(async (args: string[]) =>
+        args[0] === 'list'
+          ? { sessions: [{ session_id: 'session:abcd' }] }
+          : { blocks: [{ block_id: 'block:1111-2222', creator_name: 'test' }] }
+      )
+      const read = async () => {
+        for await (const output of client.terminalOutput(
+          'block:1111-2222',
+          new AbortController().signal
+        ))
+          void output
+      }
+      const close = async () => {
+        for (const socket of sockets) socket.destroy()
+        await new Promise<void>((resolve) => server.close(() => resolve()))
+      }
+      return { read, sockets, close }
+    }
+
+    // Regression: PROJ-1581, a refused handshake left its socket open.
+    it.each([
+      ['HTTP/1.1 403 Forbidden\r\n\r\n', /handshake failed: HTTP\/1.1 403/],
+      [`HTTP/1.1 101 X\r\nA: ${'x'.repeat(20_000)}`, /headers exceeded limit/],
+    ])('closes the connection of a refused handshake', async (reply, error) => {
+      const s = await misbehaving((socket) => socket.write(reply))
+      await expect(s.read()).rejects.toThrow(error)
+      await vi.waitFor(() =>
+        expect(s.sockets.map((socket) => socket.destroyed)).toEqual([true])
+      )
+      await s.close()
+    })
+
+    it('refuses an IPv6 address before it connects', async () => {
+      const s = await misbehaving(() => {}, 'tcp://[::1]:9')
+      await expect(s.read()).rejects.toThrow('IPv6 Rex data endpoints')
+      await s.close()
+    })
+
+    // Regression: PROJ-1602, only the size of each part had a limit.
+    it('ends a message whose parts pass the limit together', async () => {
+      const part = (opcode: number) => {
+        const head = Buffer.alloc(10)
+        head[0] = opcode
+        head[1] = 127
+        head.writeBigUInt64BE(BigInt(40 * 1024 * 1024), 2)
+        return Buffer.concat([head, Buffer.alloc(40 * 1024 * 1024, 0x20)])
+      }
+      const s = await misbehaving((socket, accept) => {
+        socket.write(accept)
+        socket.write(part(1))
+        socket.write(part(0))
+      })
+      await expect(s.read()).rejects.toThrow('message exceeded limit')
+      await s.close()
+    }, 30_000)
+  })
+
   it.each(['TCP', 'Unix'])('streams terminal output over a %s socket', async (transport) => {
     const sockets: net.Socket[] = []
     let hello: Buffer | undefined

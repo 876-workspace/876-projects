@@ -7,6 +7,7 @@ import {
   type PreferenceContext,
   type PreferenceDefinition,
   type PreferenceDeleteInput,
+  type PreferenceList,
   type PreferenceScopeType,
   type PreferenceWriteInput,
   type ResolvedPreference,
@@ -14,12 +15,15 @@ import {
 import { preferenceDefinitionsWithExtensions } from '../../extensions/preference-definitions.js'
 import { retrieveByOrganization } from '../tenants/index.js'
 import { getError } from '../../http/errors.js'
+import type { ServiceResult } from '../../http/result.js'
 import { getLogger } from '../../platform/logger.js'
 import { bumpGuidanceVersion } from '../guidance/index.js'
 import { providers } from '../../providers/index.js'
 import * as repository from './preferences.repository.js'
 
 type Definitions = readonly PreferenceDefinition[]
+
+const log = getLogger('preferences')
 
 export type PreferenceActor = {
   userId: string | null
@@ -69,40 +73,92 @@ async function resolveContext(
   }
 }
 
-async function loadLocks(
-  organizationId: string
-): Promise<readonly { key: string; value: unknown }[]> {
-  try {
-    return await providers.preferencePolicy.locks(organizationId)
-  } catch {
-    return []
+/** A failed read is an answer of its own, never an empty list. Values stay out of the log. */
+function unreadable(
+  organizationId: string,
+  keys: readonly string[],
+  error: unknown
+) {
+  log.warn(
+    {
+      organizationId,
+      keys,
+      errorName: error instanceof Error ? error.name : typeof error,
+    },
+    'settings_read_failed'
+  )
+  return {
+    data: null,
+    error: getError('projects/preferences-unavailable'),
   }
 }
 
+async function loadLocks(
+  organizationId: string,
+  key: string
+): Promise<ServiceResult<readonly { key: string; value: unknown }[]>> {
+  try {
+    return {
+      data: await providers.preferencePolicy.locks(organizationId),
+      error: null,
+    }
+  } catch (error) {
+    return unreadable(organizationId, [key], error)
+  }
+}
+
+/** The effective values of these settings, with the locks of the edition. */
+async function resolveValues(
+  organizationId: string,
+  chosen: Definitions,
+  context: PreferenceContext
+): Promise<ServiceResult<ResolvedPreference[]>> {
+  if (chosen.length === 0) return { data: [], error: null }
+  const keys = chosen.map((d) => d.key)
+  try {
+    const resolved = await resolveContext(organizationId, context)
+    if (resolved.error) return { data: null, error: resolved.error }
+
+    const locks = await providers.preferencePolicy.locks(organizationId)
+    const rows = await repository.listValues(organizationId, keys, {
+      excludeUserIdsOtherThan: context.userId ?? null,
+    })
+    return {
+      data: chosen.map((d) =>
+        resolvePreference(d, rows, resolved.context, locks)
+      ),
+      error: null,
+    }
+  } catch (error) {
+    return unreadable(organizationId, keys, error)
+  }
+}
+
+/** The settings asked for. Keys without a definition are named, not refused. */
 export async function list(
   organizationId: string,
   context: PreferenceContext,
   actor: PreferenceActor,
   definitions: Definitions = preferenceDefinitionsWithExtensions
-) {
+): Promise<ServiceResult<PreferenceList>> {
   if (!mayRead(actor, context.userId))
-    return getError('projects/preference-forbidden')
-  const selected = context.keys
-    ? context.keys.map((key) => findPreferenceDefinition(key, definitions))
-    : definitions
-  if (selected.some((d) => d === undefined))
-    return getError('projects/preference-unknown')
-  const chosen = selected as Definitions
-  const resolved = await resolveContext(organizationId, context)
-  if (resolved.error) return resolved.error
-  if (chosen.length === 0) return []
-  const locks = await loadLocks(organizationId)
-  const rows = await repository.listValues(
+    return { data: null, error: getError('projects/preference-forbidden') }
+  const known = new Map(definitions.map((d) => [d.key, d]))
+  const keys = context.keys ?? [...known.keys()]
+  const resolved = await resolveValues(
     organizationId,
-    chosen.map((d) => d.key),
-    { excludeUserIdsOtherThan: context.userId ?? null }
+    keys.flatMap((key) => known.get(key) ?? []),
+    context
   )
-  return chosen.map((d) => resolvePreference(d, rows, resolved.context, locks))
+  if (resolved.error) return resolved
+
+  return {
+    data: {
+      preferences: resolved.data,
+      unknownKeys: keys.filter((key) => !known.has(key)),
+    },
+    error: null,
+  }
 }
 
 export async function retrieve(
@@ -116,13 +172,8 @@ export async function retrieve(
   if (!definition) return getError('projects/preference-unknown')
   if (!mayRead(actor, context.userId))
     return getError('projects/preference-forbidden')
-  const resolved = await resolveContext(organizationId, context)
-  if (resolved.error) return resolved.error
-  const locks = await loadLocks(organizationId)
-  const rows = await repository.listValues(organizationId, [key], {
-    excludeUserIdsOtherThan: context.userId ?? null,
-  })
-  return resolvePreference(definition, rows, resolved.context, locks)
+  const resolved = await resolveValues(organizationId, [definition], context)
+  return resolved.error ?? resolved.data[0]!
 }
 
 /** A locked row at a broader scope blocks writes at the narrower scope. */
@@ -200,9 +251,10 @@ export async function set(
     return getError('projects/preference-value-invalid', {
       description: parsed.error.message,
     })
-  const locks = await loadLocks(organizationId)
+  const locks = await loadLocks(organizationId, key)
+  if (locks.error) return locks.error
   if (
-    locks.some(
+    locks.data.some(
       (l) => l.key === key && definition.schema.safeParse(l.value).success
     )
   ) {
@@ -246,9 +298,10 @@ export async function clear(
   if (!definition) return getError('projects/preference-unknown')
   if (!mayWrite(actor, input.scopeType, input.scopeId))
     return getError('projects/preference-forbidden')
-  const locks = await loadLocks(organizationId)
+  const locks = await loadLocks(organizationId, key)
+  if (locks.error) return locks.error
   if (
-    locks.some(
+    locks.data.some(
       (l) => l.key === key && definition.schema.safeParse(l.value).success
     )
   ) {
@@ -296,65 +349,35 @@ export function definitions(
   }))
 }
 
-/** Agent-visible settings for `projects_context`; never throws, never includes personal rows. */
-export async function agentPreferences(
+/** Agent-visible settings for `projects_context`; never includes personal rows. */
+export function agentPreferences(
   organizationId: string,
   projectId: string | undefined,
   source: Definitions = preferenceDefinitionsWithExtensions
 ) {
-  try {
-    const visible = source.filter((d) => d.agentVisible)
-    if (visible.length === 0) return []
-    const locks = await loadLocks(organizationId)
-    const teamIds: string[] = []
-    if (projectId) {
-      const tenant = await retrieveByOrganization(organizationId)
-      if (tenant.error) return []
-      const lead = await repository.leadTeamId(tenant.data.id, projectId)
-      if (lead) teamIds.push(lead)
-    }
-    const rows = await repository.listValues(
-      organizationId,
-      visible.map((d) => d.key),
-      { excludeUserIdsOtherThan: null }
-    )
-    return visible.map((d) =>
-      resolvePreference(d, rows, { organizationId, projectId, teamIds }, locks)
-    )
-  } catch {
-    return []
-  }
+  return resolveValues(
+    organizationId,
+    source.filter((d) => d.agentVisible),
+    { projectId }
+  )
 }
 
-export async function resolveForProject(
+/**
+ * Settings for the server's own use. The caller decides what a failed read
+ * means: whoever enforces a rule refuses, whoever only shows a value may keep
+ * its default.
+ */
+export function resolveForProject(
   organizationId: string,
   projectId: string | undefined,
   keys: readonly string[],
   source: Definitions = preferenceDefinitionsWithExtensions
-): Promise<ResolvedPreference[]> {
-  try {
-    const selected = keys
-      .map((k) => findPreferenceDefinition(k, source))
-      .filter((d): d is PreferenceDefinition => d !== undefined)
-    if (selected.length === 0) return []
-    const locks = await loadLocks(organizationId)
-    const tenant = await retrieveByOrganization(organizationId)
-    if (tenant.error) return []
-    const lead = projectId
-      ? await repository.leadTeamId(tenant.data.id, projectId)
-      : null
-    const teamIds = lead ? [lead] : []
-    const rows = await repository.listValues(
-      organizationId,
-      selected.map((d) => d.key),
-      { excludeUserIdsOtherThan: null }
-    )
-    return selected.map((d) =>
-      resolvePreference(d, rows, { organizationId, projectId, teamIds }, locks)
-    )
-  } catch {
-    return []
-  }
+) {
+  return resolveValues(
+    organizationId,
+    keys.flatMap((key) => findPreferenceDefinition(key, source) ?? []),
+    { projectId }
+  )
 }
 
 export const serviceActor: PreferenceActor = {
@@ -382,7 +405,7 @@ export async function applyProfile(
   for (const [key, value] of Object.entries(profile.values)) {
     const definition = findPreferenceDefinition(key, definitions)
     if (!definition) {
-      getLogger('preferences').warn(
+      log.warn(
         { profile: profileKey, key },
         'Unknown preference key in profile'
       )
@@ -427,7 +450,7 @@ export async function applyProfile(
       result !== null &&
       'code' in result
     ) {
-      getLogger('preferences').warn(
+      log.warn(
         { organizationId, key, error: result },
         'Failed to set profile preference'
       )

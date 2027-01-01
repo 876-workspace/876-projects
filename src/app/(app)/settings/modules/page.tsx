@@ -49,7 +49,7 @@ async function ModuleList({ access }: { access: AccessContext }) {
       </Callout>
     )
   const values = new Map(
-    (preferences.data ?? []).map((item) => [item.key, item])
+    (preferences.data?.preferences ?? []).map((item) => [item.key, item])
   )
   return (
     <>

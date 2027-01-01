@@ -2061,7 +2061,8 @@ export async function isAutoAssignAgentWorkEnabled(
     [AUTO_ASSIGN_AGENT_WORK_SETTING_KEY],
     [AUTO_ASSIGN_AGENT_WORK_PREFERENCE]
   )
-  return resolved[0]?.value !== false
+  // Unknown is not on: an organization may have turned this off.
+  return resolved.error === null && resolved.data[0]?.value !== false
 }
 
 /** Adopt the supplied Goal only when this tenant's Issue does not have one. */

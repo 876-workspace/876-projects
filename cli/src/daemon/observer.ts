@@ -7,6 +7,7 @@ import type { ObservedProcess } from '@876/projects'
 import { OBSERVED_HARNESSES, PROTECTED_PROCESS_RULES } from '@876/projects'
 import {
   hasT3Ancestor,
+  harnessRefKey,
   isSharedHost,
   isT3ServeProcess,
   matchHarnessProcess,
@@ -124,10 +125,8 @@ export function isHarnessServiceHost(
   proc: Pick<RawProcess, 'name' | 'args'>
 ): boolean {
   const harness = harnessOf(proc.name, proc.args)
-  if (harness === 'claude') return isSharedHost('claude-code', proc.args)
-  if (harness === 'codex') return proc.args.includes('app-server')
-  if (harness === 'opencode') return proc.args.includes('serve')
-  return false
+  const key = harness && harnessRefKey(harness)
+  return key ? isSharedHost(key, proc.args) : false
 }
 
 const PROTECTED_NAMES: ReadonlyArray<readonly [RegExp, ProtectedRule]> = [

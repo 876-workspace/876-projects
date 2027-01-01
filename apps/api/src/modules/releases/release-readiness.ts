@@ -4,6 +4,7 @@ import { computeDocsGaps } from '../docs/docs.gaps.js'
 import { resolveForProject } from '../preferences/index.js'
 import * as changeEntries from './change-entries.repository.js'
 import * as deployments from './deployments.repository.js'
+import type { ServiceResult } from '../../http/result.js'
 import { activeFreeze } from './release-freeze.js'
 import * as repository from './release-intelligence.repository.js'
 import { latestStandardsCheck } from './release-standards.js'
@@ -147,9 +148,9 @@ export async function readiness(
   organizationId: string,
   release: ReleaseRow,
   unit: ReleaseUnitRow
-): Promise<Readiness> {
+): Promise<ServiceResult<Readiness>> {
   const tenantId = release.tenantId
-  const [entries, unreleased, deploymentRows, prefs, docsPolicy] =
+  const [entries, unreleased, deploymentRows, settings, docsPolicy] =
     await Promise.all([
       changeEntries.listForRelease(tenantId, release.id),
       changeEntries.listUnreleased(tenantId, unit.id),
@@ -160,6 +161,9 @@ export async function readiness(
       ]),
       resolveDocsPolicy(tenantId, release.projectId),
     ])
+  // These settings decide what blocks a release, so there is no default for them.
+  if (settings.error !== null) return settings
+  const prefs = settings.data
   const blocking = (prefs.find((p) => p.key === READINESS_CHECKS_KEY)?.value ??
     []) as string[]
   const approval = prefs.find((p) => p.key === NOTES_APPROVAL_KEY)?.value
@@ -170,7 +174,7 @@ export async function readiness(
       entries.flatMap((entry) => (entry.issueId ? [entry.issueId] : []))
     ),
   ]
-  const [openIssues, verifications, findingCount, docs, standards, freeze] =
+  const [openIssues, verifications, findingCount, docs, standards, active] =
     await Promise.all([
       repository.listOpenIssues(tenantId, issueIds),
       repository.listVerificationsForCommit(
@@ -192,6 +196,9 @@ export async function readiness(
       activeFreeze(organizationId, release.projectId),
     ])
 
+  if (active.error !== null) return active
+  const freeze = active.data
+
   const failed = verifications.filter((row) => row.status === 'failed')
   const gapCount = docs
     ? docs.gaps.filter((gap) => gap.state !== 'ok').length
@@ -206,7 +213,7 @@ export async function readiness(
       ? [...new Set([...blocking, 'notes'])]
       : blocking
 
-  return summarizeReadiness(
+  const data = summarizeReadiness(
     [
       {
         check: 'changes',
@@ -258,4 +265,5 @@ export async function readiness(
     ],
     effectiveBlocking
   )
+  return { data, error: null }
 }

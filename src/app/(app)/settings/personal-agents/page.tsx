@@ -102,7 +102,7 @@ async function PersonalAgentsSettingsData({
           definition.key !== PERSONAL_THEME_KEY &&
           definition.group !== 'appearance',
       )}
-      values={valsResult.data}
+      values={valsResult.data.preferences}
       scope={{ type: 'user', id: userId }}
       canEdit={true}
       returnTo="/settings/personal-agents"

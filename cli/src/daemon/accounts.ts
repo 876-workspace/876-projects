@@ -22,6 +22,7 @@ import {
   type UpsertAccountInput,
   type UpsertAccountInstanceInput,
 } from '@876/projects/accounts'
+import { hasSecretShape } from '@876/projects/secret-shapes'
 import {
   computeAccountRef,
   computeInstallAccountRef,
@@ -50,18 +51,6 @@ import { accountInstance } from './observer.js'
 import type { InstallRoute } from './launch-target.js'
 import { runningAsRoot } from './root-sandbox.js'
 
-const SECRET_VALUE_PATTERNS = [
-  /\b(?:sk|pk|rk)[-_](?:live|test|ant|proj)?[-_]?[A-Za-z0-9_-]{16,}\b/i,
-  /\bgh[pousr]_[A-Za-z0-9]{20,}\b/,
-  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/,
-  /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/,
-  /\bAKIA[0-9A-Z]{16}\b/,
-  /\bAIza[0-9A-Za-z_-]{30,}\b/,
-  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/,
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
-  /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/i,
-]
-
 export function checkSecretLookingEnv(
   envMap: Record<string, string> | undefined
 ): string[] {
@@ -70,7 +59,7 @@ export function checkSecretLookingEnv(
   for (const [key, val] of Object.entries(envMap)) {
     if (!val || typeof val !== 'string') continue
     const looksLikeSecret =
-      SECRET_VALUE_PATTERNS.some((pat) => pat.test(val)) ||
+      hasSecretShape(val) ||
       (/(?:secret|token|password|api[_-]?key|credential)/i.test(key) &&
         val.length >= 8 &&
         !val.startsWith('/') &&
@@ -85,8 +74,6 @@ export function checkSecretLookingEnv(
 }
 
 const SAFE_ENV_VAR_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/
-const RAW_SECRET_TEXT_RE =
-  /(?:^|[\s=:])(?:sk-[A-Za-z0-9_-]{12,}|Bearer\s+[A-Za-z0-9._-]{10,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,}|xox[baprs]-[0-9A-Za-z-]{10,})/i
 
 export const localAccountEntrySchema = z.strictObject({
   accountKey: z.string().min(1).max(200),
@@ -145,7 +132,7 @@ export function accountsConfigPath(homeDir: string): string {
 
 export function assertNoSecretText(field: string, value: string): void {
   const envWarnings = checkSecretLookingEnv({ [field]: value })
-  if (envWarnings.length > 0 || RAW_SECRET_TEXT_RE.test(value)) {
+  if (envWarnings.length > 0) {
     throw new Error(
       `Refusing secret-looking value in ${field}; store only env variable names or non-secret identifiers in ~/.876/accounts.json.`
     )
@@ -153,7 +140,7 @@ export function assertNoSecretText(field: string, value: string): void {
 }
 
 export function assertSafeEnvVarName(field: string, name: string): void {
-  if (!SAFE_ENV_VAR_NAME_RE.test(name) || RAW_SECRET_TEXT_RE.test(name)) {
+  if (!SAFE_ENV_VAR_NAME_RE.test(name) || hasSecretShape(name)) {
     throw new Error(
       `Invalid env variable name in ${field}: pass only an env variable name such as OPENROUTER_API_KEY, never an assignment or secret value.`
     )
@@ -340,7 +327,6 @@ function nonEmptyString(value: unknown): string | null {
 
 function pickSafeId(candidate: string | null, field: string): string | null {
   if (!candidate) return null
-  if (RAW_SECRET_TEXT_RE.test(candidate)) return null
   if (checkSecretLookingEnv({ [field]: candidate }).length > 0) return null
   return candidate
 }

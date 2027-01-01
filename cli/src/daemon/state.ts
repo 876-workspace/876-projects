@@ -1,3 +1,4 @@
+import type { ReportFileState } from './worker-file-report.js'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
@@ -50,7 +51,8 @@ export type Entry = {
   configDir?: string
   registeredAt: number
   spawnedAt: number | null
-  reportStartedAt?: number
+  /** The report file as it was before the worker started, null for none. */
+  reportFileBefore?: ReportFileState | null
   baseline: Baseline | null
   /** Launch request without its environment, which can hold credentials. */
   launch: {
