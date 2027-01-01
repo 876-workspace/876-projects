@@ -47,6 +47,8 @@ function tx(
     execution: { findMany, updateManyAndReturn: update },
     machine: { findMany: findMachines },
     executionRuntimeBinding: { updateMany: binding, findMany: findBindings },
+    runTask: { updateMany: vi.fn(async () => ({ count: 0 })) },
+    runTaskAttempt: { updateMany: vi.fn() },
     delegationAccessRequest: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     workHandoffItem: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
   } as unknown as Prisma.TransactionClient

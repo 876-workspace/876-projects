@@ -80,6 +80,8 @@ describe('agent session activity repository', () => {
         updateMany: update,
         findMany: vi.fn().mockResolvedValue([{ id: 'stale' }]),
       },
+      runTask: { updateMany: vi.fn(async () => ({ count: 0 })) },
+      runTaskAttempt: { updateMany: vi.fn() },
       delegationAccessRequest: {
         updateMany: expireRequests,
       },
@@ -163,6 +165,8 @@ describe('agent session activity repository', () => {
       .mockResolvedValueOnce([{ id: 'stalled-child' }])
     const tx = {
       execution: { updateMany: update, findMany },
+      runTask: { updateMany: vi.fn(async () => ({ count: 0 })) },
+      runTaskAttempt: { updateMany: vi.fn() },
       delegationAccessRequest: {
         updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
@@ -247,6 +251,8 @@ describe('agent session activity repository', () => {
       execution: { updateMany: execUpdateMany, findMany },
       executionRuntimeBinding: { updateMany: bindingUpdateMany },
       executionReport: { upsert: reportUpsert },
+      runTask: { updateMany: vi.fn(async () => ({ count: 0 })) },
+      runTaskAttempt: { updateMany: vi.fn() },
       delegationAccessRequest: { updateMany: expireRequests },
     } as unknown as Prisma.TransactionClient
 
@@ -317,6 +323,8 @@ describe('agent session activity repository', () => {
       execution: { updateMany: execUpdateMany, findMany },
       executionRuntimeBinding: { updateMany: bindingUpdateMany },
       executionReport: { upsert: reportUpsert },
+      runTask: { updateMany: vi.fn(async () => ({ count: 0 })) },
+      runTaskAttempt: { updateMany: vi.fn() },
       delegationAccessRequest: { updateMany: expireRequests },
     } as unknown as Prisma.TransactionClient
 
@@ -487,6 +495,8 @@ describe('agent session activity repository', () => {
         updateMany: partialUpdate,
         findMany: partialFindMany,
       },
+      runTask: { updateMany: vi.fn(async () => ({ count: 0 })) },
+      runTaskAttempt: { updateMany: vi.fn() },
       delegationAccessRequest: {
         updateMany: partialExpire,
       },
@@ -551,6 +561,8 @@ describe('agent session activity repository', () => {
     ])
     const tokenFindMany = vi.fn().mockResolvedValue([{ id: 'tok_live' }])
     const tx = {
+      runTask: { updateMany: vi.fn(async () => ({ count: 0 })) },
+      runTaskAttempt: { updateMany: vi.fn() },
       delegationAccessRequest: { findMany: requestFindMany },
       delegationToken: { findMany: tokenFindMany },
       execution: { findMany: vi.fn() },
@@ -640,6 +652,8 @@ describe('session sweeps and bounded listing', () => {
       executionRuntimeBinding: {
         updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
+      runTask: { updateMany: vi.fn(async () => ({ count: 0 })) },
+      runTaskAttempt: { updateMany: vi.fn() },
       delegationAccessRequest: { updateMany: expire },
       workHandoffItem: { updateMany: release },
     } as unknown as Prisma.TransactionClient

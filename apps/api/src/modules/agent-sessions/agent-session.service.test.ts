@@ -342,7 +342,7 @@ const tx = {
   runTask: {
     createMany: vi.fn(),
     update: vi.fn(),
-    updateMany: vi.fn(),
+    updateMany: vi.fn(async () => ({ count: 0 })),
     deleteMany: vi.fn(),
   },
   runTaskAttempt: { createMany: vi.fn(), updateMany: vi.fn() },
@@ -1221,27 +1221,25 @@ Without Projects access, return report for orchestrator to save, then:
     expect((await retrieve('org', 'root')).data?.report?.id).toBe('partial')
   })
   it.each(['completed', 'failed', 'canceled', 'handed_off'] as const)(
-    'closes open assigned tasks when a session ends %s',
+    'skips open assigned tasks when a session ends %s',
     async (outcome) => {
       rows.push(row('root'))
       await service.end('org', 'root', { outcome, summary: 'Done' })
-      const status = outcome === 'completed' ? 'completed' : 'skipped'
       expect(tx.runTask.updateMany).toHaveBeenCalledWith({
         where: {
           tenantId: 'tenant',
-          assignedExecutionId: 'root',
+          assignedExecutionId: { in: ['root'] },
           status: { in: ['pending', 'in-progress', 'in_progress'] },
         },
-        data: expect.objectContaining({ status }),
+        data: expect.objectContaining({ status: 'skipped' }),
       })
       expect(tx.runTaskAttempt.updateMany).toHaveBeenCalledWith({
         where: {
           tenantId: 'tenant',
-          runId: 'run',
-          executionId: 'root',
+          executionId: { in: ['root'] },
           status: { in: ['pending', 'in-progress', 'in_progress'] },
         },
-        data: expect.objectContaining({ status }),
+        data: expect.objectContaining({ status: 'skipped' }),
       })
     }
   )
@@ -1397,6 +1395,7 @@ Without Projects access, return report for orchestrator to save, then:
     tx.runTask.updateMany.mockImplementation(({ where, data }) => {
       for (const task of tasks)
         if (where.status.in.includes(task.status)) task.status = data.status
+      return { count: 1 }
     })
     await service.end('org', 'root', {
       outcome: 'handed_off',
@@ -4001,7 +4000,7 @@ describe('an orchestrator arriving on an Issue Run', () => {
     expect(find('earlier')).toMatchObject({
       status: 'interrupted',
       finishedAt: timestamp,
-      terminationReason: `Taken over by Execution ${successor}; previous outcome was not recorded.`,
+      terminationReason: `taken-over: Continued by session ${successor}.`,
     })
     expect(find('working')).toMatchObject({
       parentExecutionId: successor,
