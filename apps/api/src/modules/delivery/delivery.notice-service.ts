@@ -267,32 +267,33 @@ export async function produceChildExitedNotice(params: {
     executionId: params.execution.id,
   })
 
+  // Both texts can hold raw harness output. The branches below use only these.
+  const refused = params.endClass === 'quota' || params.endClass === 'auth'
+  const reasonText = refused
+    ? sanitizeHarnessRefusal(params.reasonText ?? '')
+    : sanitizeActivityText(params.reasonText)
+  const causeText = sanitizeActivityText(params.causeText)
+
   let text = ''
   if (params.status === 'startup_failed') {
-    // A runtime update can carry diagnostic detail without a rendered end notice.
-    const diagnostic =
-      params.endClass === 'quota' || params.endClass === 'auth'
-        ? sanitizeHarnessRefusal(params.reasonText ?? '')
-        : sanitizeActivityText(params.reasonText)
-    const cause =
-      diagnostic || sanitizeActivityText(params.causeText) || 'startup error'
+    const cause = reasonText || causeText || 'startup error'
     const fix = params.fixText ? ` ${params.fixText}` : ''
     text = `failed to start (${cause}). Nothing ran.${fix}`
   } else if (params.status === 'cancelled') {
-    const reason = params.reasonText || params.causeText || 'cancelled'
+    const reason = reasonText || causeText || 'canceled'
     text = `was stopped (${reason}).`
   } else if (params.status === 'lost') {
-    const reason = params.reasonText || params.causeText || 'process gone'
+    const reason = reasonText || causeText || 'process gone'
     text = `was lost: ${reason}. No exit status was seen. Inspect the working tree, then restart with eight76 restart --execution ${params.execution.id}.`
   } else if (params.endClass === 'quota') {
-    const limit = params.reasonText ? ` ("${params.reasonText}")` : ''
+    const limit = reasonText ? ` ("${reasonText}")` : ''
     const reset = formatResetTime(params.quotaResetAt)
     text = `hit its usage limit${limit}. ${reset ? `Resets ${reset}.` : 'Reset time unknown.'} Its route is suspended until then; re-delegate on another account or wait.`
   } else if (params.endClass === 'oom') {
     text =
       'was killed by the kernel for running out of memory. Nothing was finished. Retry when this machine has capacity, or use another machine.'
   } else if (params.endClass === 'killed') {
-    const reason = params.reasonText || 'by a signal'
+    const reason = reasonText || 'by a signal'
     text = `was killed (${reason}). Recovery report ${params.report?.id ?? 'pending'}. Inspect the working tree before re-delegating.`
   } else {
     // exited
@@ -305,7 +306,7 @@ export async function produceChildExitedNotice(params: {
       const result = params.report.result || 'completed'
       text = `finished: ${result}. Report ${params.report.id}. Review it and the diff before accepting.`
     } else {
-      const cause = params.causeText || 'exited'
+      const cause = causeText || 'exited'
       const reportPhrase = params.report
         ? `Report ${params.report.id} (${params.report.status}).`
         : 'Recovery report (synthetic; no checks observed).'

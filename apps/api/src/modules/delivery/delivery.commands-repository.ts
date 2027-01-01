@@ -6,6 +6,8 @@ import type {
 } from '@876/projects/contracts'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import { isTerminalExecutionStatus } from './delivery.lifecycle.js'
+import { skipOpenTodos } from './delivery.open-todos.js'
 
 const TERMINAL_STATUSES = new Set([
   'succeeded',
@@ -221,12 +223,6 @@ export async function recordDaemonCommandResult(input: {
   })
 }
 
-const ENDED_EXECUTION_STATUSES = new Set([
-  'completed',
-  'failed',
-  'canceled',
-  'cancelled',
-])
 const TERMINAL_BINDING_STATUSES = new Set([
   'exited',
   'lost',
@@ -294,7 +290,7 @@ export async function cancelExecutionWithCommands(input: {
     if (
       execution.finishedAt !== null ||
       execution.sessionOutcome !== null ||
-      ENDED_EXECUTION_STATUSES.has(execution.status)
+      isTerminalExecutionStatus(execution.status)
     ) {
       return {
         status: 'already-ended' as const,
@@ -328,41 +324,14 @@ export async function cancelExecutionWithCommands(input: {
       data: {
         status: 'canceled',
         finishedAt: input.now,
-        sessionOutcome: 'cancelled',
+        sessionOutcome: 'canceled',
         terminationReason: 'canceled',
         reportSummary: input.reason,
         updatedAt: input.now,
       },
     })
 
-    if (typeof tx.runTask?.updateMany === 'function') {
-      await tx.runTask.updateMany({
-        where: {
-          tenantId: input.tenantId,
-          assignedExecutionId: execution.id,
-          status: { in: ['pending', 'in-progress', 'in_progress'] },
-        },
-        data: {
-          status: 'skipped',
-          updatedAt: input.now,
-          revision: { increment: 1 },
-        },
-      })
-    }
-    if (typeof tx.runTaskAttempt?.updateMany === 'function') {
-      await tx.runTaskAttempt.updateMany({
-        where: {
-          tenantId: input.tenantId,
-          runId: execution.runId,
-          executionId: execution.id,
-          status: { in: ['pending', 'in-progress', 'in_progress'] },
-        },
-        data: {
-          status: 'skipped',
-          updatedAt: input.now,
-        },
-      })
-    }
+    await skipOpenTodos(tx, input.tenantId, [execution.id], input.now)
     if (typeof tx.issueClaim?.updateMany === 'function') {
       await tx.issueClaim.updateMany({
         where: {

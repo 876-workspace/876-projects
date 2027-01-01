@@ -92,7 +92,6 @@ import {
 import * as plans from '../plans/index.js'
 import {
   extractRuntimeConfiguration,
-  normalizeExecutionStatus,
   serializeBrief,
   serializeExecution,
   type BriefRow,
@@ -1065,9 +1064,7 @@ export async function updateExecution(
   const run = await resolveRun(tenantId, existing.runId)
   if (run.error !== null) return run
   const immutable = assertRunMutable(run.data)
-  const existingStatus = executionStatusSchema.parse(
-    normalizeExecutionStatus(existing.status)
-  )
+  const existingStatus = executionStatusSchema.parse(existing.status)
   const status = body.status ?? existingStatus
   if (
     immutable &&
@@ -1276,9 +1273,7 @@ export async function submitExecutionReport(
   if (run.error !== null) return run
   const immutable = assertRunMutable(run.data)
   if (immutable !== null) return { data: null, error: immutable }
-  const before = executionStatusSchema.parse(
-    normalizeExecutionStatus(existing.status)
-  )
+  const before = executionStatusSchema.parse(existing.status)
   const status =
     body.status ??
     (body.reportResult === 'completed'

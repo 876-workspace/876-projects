@@ -66,6 +66,7 @@ import { recordEndCheckpointSafely } from '../plans/index.js'
 import { missingChangesetNotices } from '../releases/index.js'
 import { createRunTaskInTransaction } from '../run-tasks/index.js'
 import { UNPLANNED_ACTOR_ID } from '../delivery/delivery.lifecycle.js'
+import { skipOpenTodos } from '../delivery/delivery.open-todos.js'
 import { OPEN_COMPLETION_BRIEF_STATUSES } from '../delivery/delivery.completion.js'
 import { setOpenRunCreatorIfMissing } from '../delivery/delivery.run-creator-service.js'
 import { deriveRunAttempts } from '../delivery/delivery.attempt-service.js'
@@ -1801,6 +1802,7 @@ export async function start(
             updatedAt: timestamp,
           },
         })
+        await skipOpenTodos(tx, tenantId, [open.id], timestamp)
         return null
       })
     return startOnBrief(organizationId, input.briefId, input, createdByUserId)
@@ -2861,12 +2863,13 @@ export async function end(
 ) {
   let ownerTenantId = ''
   let closedRunExecutions: string[] = []
+  let skippedTodos = 0
   const result = await execute(organizationId, async (tx, tenantId) => {
     ownerTenantId = tenantId
     const row = await lockedSession(tx, tenantId, id)
     const timestamp = now()
     if (input.onlyUnowned) {
-      if (input.outcome !== 'cancelled')
+      if (input.outcome !== 'canceled')
         fail('projects/invalid-request', { param: 'outcome' })
       const cutoff = timestamp - ORPHAN_SILENCE_SECONDS
       const owner = await tx.executionRuntimeBinding.findFirst({
@@ -2968,33 +2971,7 @@ export async function end(
     await expirePendingAccessRequests(tx, tenantId, [id], timestamp)
     // The claim ends with the session; the Issue status follows the report.
     await releaseForExecutions(tx, tenantId, [id], 'ended', timestamp)
-    const taskStatus = outcome === 'completed' ? 'completed' : 'skipped'
-    await tx.runTask.updateMany({
-      where: {
-        tenantId,
-        assignedExecutionId: id,
-        status: { in: ['pending', 'in-progress', 'in_progress'] },
-      },
-      data: {
-        status: taskStatus,
-        ...(taskStatus === 'completed' ? { completedAt: timestamp } : {}),
-        updatedAt: timestamp,
-        revision: { increment: 1 },
-      },
-    })
-    await tx.runTaskAttempt.updateMany({
-      where: {
-        tenantId,
-        runId: row.runId,
-        executionId: id,
-        status: { in: ['pending', 'in-progress', 'in_progress'] },
-      },
-      data: {
-        status: taskStatus,
-        ...(taskStatus === 'completed' ? { completedAt: timestamp } : {}),
-        updatedAt: timestamp,
-      },
-    })
+    skippedTodos = await skipOpenTodos(tx, tenantId, [id], timestamp)
     if (!row.parentExecutionId && !input.onlyUnowned) {
       const handingOff = outcome === 'handed_off'
       const standing = !handingOff && (await onStandingIssue(tx, tenantId, row))
@@ -3075,6 +3052,14 @@ export async function end(
   })
   if (result.error === null) {
     await checkpointEnded(ownerTenantId, [id, ...closedRunExecutions])
+    const warnings: NonNullable<AgentSession['warnings']> = []
+    let releaseNotices: AgentSession['releaseNotices']
+    if (skippedTodos > 0)
+      warnings.push({
+        code: 'TODOS_SKIPPED',
+        message: `${skippedTodos} open to-do${skippedTodos === 1 ? ' was' : 's were'} skipped.`,
+        required: false,
+      })
     const changedPaths = result.data.changedPaths ?? input.changedPaths ?? []
     if (changedPaths.length > 0 && ownerTenantId) {
       const { notices, required } = await missingChangesetNotices({
@@ -3084,27 +3069,27 @@ export async function end(
         executionId: id,
         changedPaths,
       })
-      if (notices.length > 0) {
-        return {
-          error: null,
-          data: {
-            ...result.data,
-            releaseNotices: notices,
-            ...(required
-              ? {
-                  warnings: notices.map((notice) => ({
-                    code: 'RELEASE_CHANGESET_MISSING',
-                    message: notice.message,
-                    required: true,
-                    unit: notice.unit,
-                    fileCount: notice.fileCount,
-                  })),
-                }
-              : {}),
-          },
-        }
-      }
+      if (notices.length > 0) releaseNotices = notices
+      if (required)
+        warnings.push(
+          ...notices.map((notice) => ({
+            code: 'RELEASE_CHANGESET_MISSING',
+            message: notice.message,
+            required: true,
+            unit: notice.unit,
+            fileCount: notice.fileCount,
+          }))
+        )
     }
+    if (warnings.length > 0 || releaseNotices)
+      return {
+        error: null,
+        data: {
+          ...result.data,
+          ...(releaseNotices ? { releaseNotices } : {}),
+          ...(warnings.length > 0 ? { warnings } : {}),
+        },
+      }
   }
   return result
 }

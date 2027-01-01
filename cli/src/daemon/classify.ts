@@ -157,7 +157,7 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
     }
   if (facts.cause === 'cancelled')
     return {
-      outcome: 'cancelled',
+      outcome: 'canceled',
       runtimeStatus: 'cancelled',
       endReason: 'canceled',
       endDetail: `cancelled by orchestrator${facts.detail ? `: ${facts.detail}` : ''}`,

@@ -48,7 +48,6 @@ export type CancelExecutionRunner = (
 
 const ENDED_EXECUTION_STATUSES = new Set([
   'canceled',
-  'cancelled',
   'completed',
   'failed',
 ])

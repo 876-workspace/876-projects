@@ -1,6 +1,7 @@
 import { formatEndReason } from '@876/projects/agent-end-reason'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { TERMINAL_RUN_STATUSES } from './delivery.lifecycle.js'
+import { skipOpenTodos } from './delivery.open-todos.js'
 import { exceptHandoffSessions } from './handoff-runtime.js'
 
 /** Silence after which an execution nothing owns is ended as lost. */
@@ -107,8 +108,8 @@ async function endAll(
   const ended = await tx.execution.updateManyAndReturn({
     where,
     data: {
-      status: 'cancelled',
-      sessionOutcome: 'cancelled',
+      status: 'canceled',
+      sessionOutcome: 'canceled',
       finishedAt: timestamp,
       updatedAt: timestamp,
       reportSummary: summary,
@@ -118,6 +119,7 @@ async function endAll(
   })
   if (ended.length === 0) return []
   const endingIds = ended.map((row) => row.id)
+  await skipOpenTodos(tx, tenantId, endingIds, timestamp)
   await tx.delegationAccessRequest.updateMany({
     where: { tenantId, executionId: { in: endingIds }, status: 'pending' },
     data: { status: 'expired', decidedAt: timestamp },

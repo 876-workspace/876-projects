@@ -3196,7 +3196,7 @@ export class Engine {
     await outbox.enqueue(`end:${executionId}`, executionId, {
       kind: 'end-session',
       body: {
-        outcome: 'cancelled',
+        outcome: 'canceled',
         summary: detail,
         endReason: 'canceled',
         endDetail: detail,
@@ -4422,7 +4422,7 @@ export class Engine {
               exitCode: exit.known ? exit.code : null,
               ...(exit.signal ? { signal: exit.signal } : {}),
               endReason: classification.endReason,
-              endDetail: finalEndDetail,
+              endDetail: classification.endReason ? finalEndDetail : null,
               endClass: classification.endClass,
               endNotice: formatEndNotice({
                 classification,
@@ -4470,7 +4470,7 @@ export class Engine {
           kind: 'end-session',
           body: {
             outcome: cancelledBeforeSpawn
-              ? 'cancelled'
+              ? 'canceled'
               : classification.outcome,
             summary:
               endFace &&
@@ -4481,9 +4481,11 @@ export class Engine {
                   ? formatEndReason(classification.endReason, finalEndDetail)
                   : (finalEndDetail ?? leftoverNote ?? 'Process ended'),
             ...(classification.endReason
-              ? { endReason: classification.endReason }
+              ? {
+                  endReason: classification.endReason,
+                  ...(finalEndDetail ? { endDetail: finalEndDetail } : {}),
+                }
               : {}),
-            ...(finalEndDetail ? { endDetail: finalEndDetail } : {}),
             changedPaths: (changes?.paths ?? []).slice(0, 500),
           },
         })

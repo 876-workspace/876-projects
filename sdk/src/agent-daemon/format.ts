@@ -60,7 +60,7 @@ export function childStatusOf(session: AgentSession): ChildStatus {
     (request) => request.status === 'pending'
   )
   const rawStatus =
-    session.outcome === 'cancelled'
+    session.outcome === 'canceled'
       ? 'cancelled'
       : (session.processStatus ?? session.state)
   const status =

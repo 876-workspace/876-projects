@@ -3,7 +3,6 @@ import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 import { activityFilterShape } from '../../platform/activity-filter.js'
 import { z } from 'zod'
 import {
-  AGENT_SESSION_OUTCOMES,
   RUNTIME_STATUSES,
   RUNTIME_AUTHORITIES,
   upsertRouteHealthInputSchema,
@@ -44,6 +43,10 @@ import {
   STEP_KINDS,
   PHASE_NOTE_KINDS,
 } from '@876/projects/contracts'
+import {
+  endDetailNeedsReason,
+  sessionOutcomeSchema,
+} from './delivery.session-end.schemas.js'
 import { workflowCategorySchema } from '../work-structure/work-structure.schemas.js'
 
 export const RUN_STATUSES = [
@@ -342,7 +345,7 @@ export const updateDelegationRuntimeBodySchema = z.strictObject({
     .array(z.string().trim().min(1).max(500))
     .max(200)
     .optional(),
-})
+}).superRefine(endDetailNeedsReason)
 export type UpdateDelegationRuntimeBody = z.infer<
   typeof updateDelegationRuntimeBodySchema
 >
@@ -1104,7 +1107,7 @@ export const updateExecutionBodySchema = z
     finishedAt: z.number().int().nullable().optional(),
     exitCode: z.number().int().nullable().optional(),
     terminationReason: optionalText(1000),
-    outcome: z.enum(AGENT_SESSION_OUTCOMES).optional(),
+    outcome: sessionOutcomeSchema.optional(),
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one execution field must be provided.',
