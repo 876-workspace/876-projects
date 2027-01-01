@@ -64,3 +64,10 @@ This phase repairs states. It changes no design.
 ## Verification
 
 `vitest run src/features/agents` and the tests of `phase-timeline`, and the typecheck and ESLint of the web app. The orchestrator takes the pictures at 360 and 1280 pixels and shows them to the owner before the merge.
+
+## For the one who carries this out
+
+- Folder `/root/wt/daw-09`, and nothing outside it. The section "Our own workers" of `guidance/01-worker-rules.md` applies. Create or change nothing in 876 Projects.
+- The machine has 8 GB of memory: one test file and one process at a time, and the typecheck of the web app once at the end, through `eight76 heavy --class check`. No dev server and no browser.
+- Phase 2 (`origin/feature/dependable-agent-work-02-session-ends`) also changes `row-status.ts`: the outcome `cancelled` becomes `canceled`, with a new reason `taken-over`. Look at it and write the change so that both merge easily. Do not take it over.
+- Last message: the changes, each check with its real result, what was not run, the states to picture and how to reach them in a fixture, and "Defects noticed".

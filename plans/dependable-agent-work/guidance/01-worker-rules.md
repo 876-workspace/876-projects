@@ -24,11 +24,11 @@ Write down every defect and every gap you notice in any code you read, also when
 
 ## Our own workers
 
-Phases 3, 5 and 7 to 14 are done by workers that `eight76` starts, each in its own worktree. For them these points replace the ones above:
+Phases 3, 5 and 7 to 15 are done by workers that `eight76` starts, each in its own worktree. For them these points replace the ones above:
 
 - Edit, check and report. Do not commit, push, switch branches, open a pull request, merge, deploy or start another agent. The orchestrator reads the diff and does the rest.
 - Use 876 Projects as the launch tells you, and end with an execution report. Write the report and the findings files of the phase as well.
 - Keep a to-do list with your own tool, with one step in progress.
 - Use only a database that you made for this phase on this machine, with a name that ends in `_test` and the number of the phase. Never use an address from a `.env` file. Remove it at the end.
-- Up to four workers share the machine. Run the test files you changed and the suites the Brief names, each through `eight76 heavy`, and not the whole repository.
+- Up to four workers share the machine. Run single test files directly, up to five at a time. Run suites, database suites and typechecks through `eight76 heavy`, where only one runs on a machine at a time, so start each one once, at the end. Never run the whole repository.
 - Carry out the whole phase. Do not stop for a question that the Brief or a Decision answers.

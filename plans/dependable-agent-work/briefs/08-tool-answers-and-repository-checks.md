@@ -64,3 +64,12 @@ Confirm each one in the code first. Where an entry is not true any more, write t
 ## Verification
 
 The tests of `mcp`, `sdk/src/guidance`, `scripts` and the two files of `cli`, and the typecheck of `mcp` and `sdk`.
+
+## For the one who carries this out
+
+- Folder `/root/wt/daw-08`, and nothing outside it. The section "Our own workers" of `guidance/01-worker-rules.md` applies. Create or change nothing in 876 Projects.
+- The machine has 8 GB of memory: one test file and one process at a time, and the typecheck of one package at a time, through `eight76 heavy --class check`.
+- PROJ-1591: find out on the current code first whether the fault is still there. `endedOwnSessions` and `endedBoundSessions` are kept for each conversation by now, `endedBoundSessionOrgs` is not. Repair what is left.
+- PROJ-1593: confirm it with Git settings in the environment of that one command. Never change the global Git settings of the machine.
+- Phase 1 changes the refusal for sessions in `mcp/src/agent-session-tools.ts`. Keep the change there small.
+- Last message: the changes, each check with its real result, what was not run, and "Defects noticed".
