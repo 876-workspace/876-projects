@@ -1,6 +1,7 @@
 import { deployFreezeSchema } from '@876/projects/preferences'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import { resolveForProject } from '../preferences/index.js'
+import type { ServiceResult } from '../../http/result.js'
 
 export const DEPLOY_FREEZE_KEY = 'releases.deployFreeze'
 
@@ -32,11 +33,16 @@ export function freezeFromValue(
 export async function activeFreeze(
   organizationId: string,
   projectId: string
-): Promise<ActiveFreeze | null> {
-  const [resolved] = await resolveForProject(organizationId, projectId, [
+): Promise<ServiceResult<ActiveFreeze | null>> {
+  const settings = await resolveForProject(organizationId, projectId, [
     DEPLOY_FREEZE_KEY,
   ])
-  return resolved ? freezeFromValue(resolved.value, resolved.source) : null
+  if (settings.error !== null) return settings
+  const [resolved] = settings.data
+  return {
+    data: resolved ? freezeFromValue(resolved.value, resolved.source) : null,
+    error: null,
+  }
 }
 
 function untilText(freeze: ActiveFreeze): string {

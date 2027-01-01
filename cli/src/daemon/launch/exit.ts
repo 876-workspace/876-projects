@@ -1,6 +1,4 @@
-import {
-  delegationRoleSchema,
-} from '@876/projects'
+import { delegationRoleSchema } from '@876/projects'
 import {
   buildRouteHealthScopeKey,
   sanitizeRouteHealthDetail,
@@ -28,7 +26,8 @@ import type { Engine } from '../engine.js'
 import type { InstallRoute } from '../launch-target.js'
 import { parseQuotaReset } from '../quota.js'
 import { parseHarnessEnd } from '../quota-parsers.js'
-import { buildRecoveryReport } from '../recovery-report.js'
+import { buildRecoveryReport, lastToolMessage } from '../recovery-report.js'
+import type { LeftReport } from '../report-fallback.js'
 import { isRouteSuspended } from '../route-suspension.js'
 import type { ObserverTokens } from '../taps/observer-tokens.js'
 import type { UsageCandidate, UsageStepDeps } from '../usage-preflight.js'
@@ -38,7 +37,6 @@ const nowSeconds = () => Math.floor(Date.now() / 1000)
 
 /** Marks the single automatic retry so it never falls back again. */
 const FALLBACK_NOTE_PREFIX = 'fallback after'
-
 
 export type ActiveDelegation = {
   routeName: string
@@ -61,7 +59,9 @@ export type ActiveDelegation = {
 /** Delegations launched by each daemon engine, keyed by Execution id. */
 const activeByEngine = new WeakMap<Engine, Map<string, ActiveDelegation>>()
 
-export function activeDelegations(engine: Engine): Map<string, ActiveDelegation> {
+export function activeDelegations(
+  engine: Engine
+): Map<string, ActiveDelegation> {
   let map = activeByEngine.get(engine)
   if (!map) {
     map = new Map()
@@ -76,7 +76,9 @@ export function activeDelegationsOf(
 ): ReadonlyMap<string, ActiveDelegation> {
   const current = () => {
     const value = engine()
-    return value ? activeDelegations(value) : new Map<string, ActiveDelegation>()
+    return value
+      ? activeDelegations(value)
+      : new Map<string, ActiveDelegation>()
   }
   return {
     get: (executionId) => current().get(executionId),
@@ -92,7 +94,6 @@ export function activeDelegationsOf(
   }
 }
 
-
 export function matchesAttempt(
   candidate: UsageCandidate,
   routes: AgentRouteHealth[],
@@ -106,10 +107,14 @@ export function matchesAttempt(
     routes.map((route) => ({ ...route, observedAt: usage.now, resetAt: null })),
     usage.now,
     usage.buckets,
-    installScope(usage.machineId, harness, candidate.route.env, usage.host.homeDir)
+    installScope(
+      usage.machineId,
+      harness,
+      candidate.route.env,
+      usage.host.homeDir
+    )
   ).suspended
 }
-
 
 /** Stops token renewal and revokes the credentials issued for a launch. */
 export async function settleDelegation(
@@ -142,9 +147,19 @@ export type HandleDelegationExitOptions = DelegationContext & {
   executionId: string
   classification: ExitClassification
   outputTail: string
+  /** What its replacement can read. */
+  report?: LeftReport
   startup?: boolean
   evidenceOnly?: boolean
 }
+
+/** Names a report only when there is one. */
+const reportHint = (report: LeftReport | undefined, executionId: string) =>
+  report === 'recovery'
+    ? `read the recovery report for ${executionId} before resuming.`
+    : report === 'worker'
+      ? `read the report of ${executionId} before resuming.`
+      : `${executionId} left no report, so look at the changes there first.`
 
 /**
  * A managed delegation ended. Usage-limit and auth exits suspend the route;
@@ -342,13 +357,23 @@ export async function handleDelegationExit(
     (!options.startup && continuationNote?.startsWith(FALLBACK_NOTE_PREFIX))
   )
     return false
-  const { rules: fallbackRules } = await fetchDelegationPreferences(
+  const preferences = await fetchDelegationPreferences(
     api.projects,
     api.organizationId,
     failed.data.runId,
-    ['delegation.autoFallback']
+    undefined,
+    // Kept for an offline launch, as on the other paths that read the rules.
+    {
+      homeDir: options.homeDir,
+      ...(options.now ? { now: options.now() * 1000 } : {}),
+    }
   )
-  if (fallbackRules?.autoFallback === 'never') return false
+  // Another launch needs the rules as the first one did.
+  if (preferences.error !== null) {
+    options.log?.(`no fallback for ${executionId}: ${preferences.error}`)
+    return false
+  }
+  if (preferences.data.rules.autoFallback === 'never') return false
 
   if (options.startup) {
     // Retry the same Execution: attempts during startup neither notify the
@@ -370,7 +395,7 @@ export async function handleDelegationExit(
       parentExecutionId,
       briefId,
       ...(delegationRole.success ? { role: delegationRole.data } : {}),
-      continuationNote: `${FALLBACK_NOTE_PREFIX} ${reason} on ${routeName}. Continue in ${delegation.cwd}; read the recovery report for ${executionId} before resuming.`,
+      continuationNote: `${FALLBACK_NOTE_PREFIX} ${reason} on ${routeName}. Continue in ${delegation.cwd}; ${reportHint(options.report, executionId)}`,
     }
   )
   if (created.error) throw new Error(created.error.message)
@@ -431,7 +456,8 @@ export function classifyRexExit(
 
 /**
  * A Rex worker ended. It gets the exit classification, route suspension and
- * single fallback a process worker gets, and a recovery report when lost.
+ * single fallback a process worker gets. A recovery report tells what is known
+ * of a lost worker, and of one that its quota or sign-in stopped after the start.
  * Cancelled and maximum-runtime stops are classified as such and never fall back.
  */
 export async function handleRexExit(options: HandleRexExitOptions) {
@@ -454,17 +480,23 @@ export async function handleRexExit(options: HandleRexExitOptions) {
       : undefined,
     now
   )
-  if (classification.endReason === 'lost')
+  const lost = classification.endReason === 'lost'
+  const refused =
+    classification.endReason === 'usage-limit' ||
+    classification.endReason === 'auth'
+  const recovery =
+    terminal.report === 'none' && (lost || (refused && !terminal.startup))
+  if (recovery)
     await options.queueReport(
       buildRecoveryReport({
         executionId,
         classification,
         exit: {
           at: now * 1000,
-          code: null,
-          known: false,
-          signal: null,
-          cause: 'lost',
+          code: terminal.exitCode,
+          known: !terminal.lost,
+          signal: terminal.signal,
+          cause: lost ? 'lost' : 'exit',
           detail: terminal.terminationReason,
         },
         harness: active?.route.harness ?? 'Rex',
@@ -473,12 +505,14 @@ export async function handleRexExit(options: HandleRexExitOptions) {
         changes: null,
         scope: { inScope: [], outsideScope: [], forbidden: [] },
         sharedTree: false,
-        outputTail: null,
+        // The output stays on this machine; only the refusal goes along.
+        outputTail: lost ? null : lastToolMessage(terminal.outputTail),
       })
     )
   await handleDelegationExit({
     ...options,
     classification,
     outputTail: terminal.outputTail,
+    report: recovery ? 'recovery' : terminal.report === 'filed' ? 'worker' : null,
   })
 }

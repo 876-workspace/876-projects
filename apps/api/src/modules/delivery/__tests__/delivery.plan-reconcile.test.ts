@@ -633,6 +633,7 @@ const mocks = vi.hoisted(() => {
         }
       ),
     },
+    deliveryApproval: { findFirst: vi.fn(async () => null) },
     executionNotice: {
       createMany: vi.fn(
         async ({
@@ -934,26 +935,11 @@ vi.mock('../../automation/index.js', () => ({
 }))
 
 const {
-  acceptAgreedDecisionsBatched,
-  reconcileProjectPlans: reconcileProjectPlansForCaller,
+  reconcileProjectPlans,
   detectSuspectedDuplicateIssues,
   DEFAULT_RECONCILE_BATCH_LIMIT,
   DEFAULT_RECONCILE_TIME_BUDGET_MS,
 } = await import('../delivery.plan-reconcile.js')
-
-function reconcileProjectPlans(
-  organizationId: string,
-  projectId: string,
-  input?: Parameters<typeof reconcileProjectPlansForCaller>[2],
-  verifiedPersonId: string | null = 'usr_reviewer'
-) {
-  return reconcileProjectPlansForCaller(
-    organizationId,
-    projectId,
-    input,
-    verifiedPersonId
-  )
-}
 
 function resetStore() {
   const { store } = mocks
@@ -1569,13 +1555,12 @@ describe('plan.reconcile', () => {
         to: 'planned',
       })
     )
-    expect(res.data!.changes).toContainEqual(
-      expect.objectContaining({
-        record: 'decision:impdec_1',
-        from: 'proposed',
-        to: 'accepted',
-      })
-    )
+    // A start accepts no Decision; only an approval does.
+    expect(
+      res.data!.changes.filter((change) =>
+        change.record.startsWith('decision:')
+      )
+    ).toEqual([])
     expect(res.data!.changes).toContainEqual(
       expect.objectContaining({
         record: 'brief:impbrf_1',
@@ -1658,8 +1643,8 @@ describe('plan.reconcile', () => {
     expect(step3).toBeDefined()
     expect(mocks.store.briefs.get('impbrf_3')!.stepId).toBe(step3!.id)
 
-    // Every Brief, Step, PlanPhase, Decision, Run, Plan, and Goal is completed/accepted.
-    expect(mocks.store.decisions.get('impdec_1')!.status).toBe('accepted')
+    // Every Brief, Step, PlanPhase, Run, Plan, and Goal is completed.
+    expect(mocks.store.decisions.get('impdec_1')!.status).toBe('proposed')
     expect(mocks.store.briefs.get('impbrf_1')!.status).toBe('completed')
     expect(mocks.store.briefs.get('impbrf_2')!.status).toBe('completed')
     expect(mocks.store.briefs.get('impbrf_3')!.status).toBe('completed')
@@ -1812,7 +1797,7 @@ describe('plan.reconcile', () => {
     ).toEqual([])
   })
 
-  it('keeps open Decisions proposed with a warning while accepting agreed Decisions', async () => {
+  it('starts Run and Plan, accepts no Decision and warns about the open one', async () => {
     seedIssue({
       id: 'iss_dec',
       identifier: 'PROJ-400',
@@ -1859,7 +1844,7 @@ describe('plan.reconcile', () => {
       dryRun: false,
     })
     expect(res.error).toBeNull()
-    expect(mocks.store.decisions.get('impdec_agreed')!.status).toBe('accepted')
+    expect(mocks.store.decisions.get('impdec_agreed')!.status).toBe('proposed')
     expect(mocks.store.decisions.get('impdec_open')!.status).toBe('proposed')
     expect(res.data!.warnings).toContainEqual(expect.stringContaining('#0002'))
   })
@@ -3111,134 +3096,6 @@ describe('plan.reconcile', () => {
     ])
   })
 
-  it('accepts 13 agreed Decisions in one batched write with per-Decision history events and zero updateDecision round trips', async () => {
-    seedIssue({
-      id: 'iss_13dec',
-      identifier: 'PROJ-780',
-      status: 'in-progress',
-      category: 'started',
-    })
-    seedPlan({
-      id: 'wpg_13dec',
-      key: 'thirteen-decisions',
-      status: 'draft',
-    })
-    seedPhase({
-      id: 'pphase_13dec',
-      planId: 'wpg_13dec',
-      number: 1,
-      title: 'Phase 1',
-      status: 'planned',
-    })
-    seedRun({
-      id: 'imprun_13dec',
-      issueId: 'iss_13dec',
-      planId: 'wpg_13dec',
-      status: 'proposed',
-    })
-    seedBrief({
-      id: 'impbrf_13dec',
-      runId: 'imprun_13dec',
-      phaseId: 'pphase_13dec',
-      status: 'ready',
-    })
-    seedExecution({
-      id: 'agex_13dec',
-      runId: 'imprun_13dec',
-      briefId: 'impbrf_13dec',
-      status: 'running',
-      reportResult: null,
-      reports: [],
-    })
-    for (let i = 1; i <= 13; i += 1) {
-      seedDecision({
-        id: `impdec_agreed_${i}`,
-        runId: i <= 4 ? 'imprun_13dec' : null,
-        planId: 'wpg_13dec',
-        phaseId: i > 10 ? 'pphase_13dec' : null,
-        number: i,
-        title: `Agreed decision ${i}`,
-        kind: 'decision',
-        status: 'proposed',
-      })
-    }
-    seedDecision({
-      id: 'impdec_open_14',
-      runId: null,
-      planId: 'wpg_13dec',
-      number: 14,
-      title: 'OPEN: Needs user confirmation',
-      kind: 'open-question',
-      bodyMarkdown: 'Default: option A.',
-      status: 'proposed',
-    })
-    mocks.store.executionNotices.push({
-      tenantId: TENANT_ID,
-      kind: 'decision.blocked',
-      seenAt: null,
-      dedupeKey: 'decision-blocker:impdec_agreed_1:impbrf_13dec:agex_13dec',
-    })
-
-    const res = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
-      dryRun: false,
-      plan: 'wpg_13dec',
-    })
-
-    expect(res.error).toBeNull()
-    expect(res.data!.nextCursor).toBeNull()
-
-    // Zero per-Decision updateDecision round trips; one batched decision.updateMany + one deliveryEvent.createMany.
-    expect(mocks.updateDecision).not.toHaveBeenCalled()
-    expect(mocks.prisma.decision.updateMany).toHaveBeenCalledTimes(1)
-    expect(mocks.prisma.deliveryEvent.createMany).toHaveBeenCalledTimes(1)
-
-    for (let i = 1; i <= 13; i += 1) {
-      const dec = mocks.store.decisions.get(`impdec_agreed_${i}`)!
-      expect(dec.status).toBe('accepted')
-      expect(dec.decidedAt).toBeTypeOf('bigint')
-    }
-    expect(mocks.store.decisions.get('impdec_open_14')!.status).toBe('proposed')
-
-    const decisionEvents = mocks.store.deliveryEvents.filter(
-      (event) => event.eventType === 'decision.accepted'
-    )
-    expect(decisionEvents).toHaveLength(13)
-    expect(decisionEvents.map((event) => event.subjectId).sort()).toEqual(
-      Array.from({ length: 13 }, (_, idx) => `impdec_agreed_${idx + 1}`).sort()
-    )
-    for (const event of decisionEvents) {
-      expect(event).toMatchObject({
-        tenantId: TENANT_ID,
-        projectId: PROJECT_ID,
-        issueId: 'iss_13dec',
-        runId: 'imprun_13dec',
-        subjectType: 'decision',
-        eventType: 'decision.accepted',
-        actorType: 'user',
-        actorUserId: 'usr_reviewer',
-        metadata: { fromStatus: 'proposed', toStatus: 'accepted' },
-      })
-    }
-
-    // Stale blocker notice on the accepted decision was cleared.
-    expect(mocks.store.executionNotices[0]!.seenAt).toBeTypeOf('bigint')
-    expect(res.data!.warnings).toContainEqual(
-      expect.stringContaining('Open Decision #0014')
-    )
-
-    // Measure per-Run DB write cost on a 13-Decision Run:
-    // 1 decision.updateMany + 1 deliveryEvent.createMany + 1 executionNotice.updateMany (all 13 decisions in 1 tx)
-    // + 1 run.update + 3 run status delivery/activity events + 1 plan.update + 1 step create + 1 brief update + 1 linksUpdate.
-    expect(mocks.prisma.decision.updateMany).toHaveBeenCalledTimes(1)
-    expect(mocks.prisma.deliveryEvent.createMany).toHaveBeenCalledTimes(1)
-    expect(mocks.prisma.executionNotice.updateMany).toHaveBeenCalledTimes(1)
-    expect(mocks.prisma.run.update).toHaveBeenCalledTimes(1)
-    expect(mocks.prisma.plan.update).toHaveBeenCalledTimes(1)
-    expect(mocks.createStep).toHaveBeenCalledTimes(1)
-    expect(mocks.updateBrief).toHaveBeenCalledTimes(1)
-    expect(mocks.linksUpdate).toHaveBeenCalledTimes(1)
-  })
-
   it('performs zero DB writes and skips PR link and cascade queries for an already-completed clean Run', async () => {
     seedGoal({ id: 'ms_clean', key: 'clean-goal', status: 'completed' })
     seedIssue({
@@ -3330,441 +3187,6 @@ describe('plan.reconcile', () => {
     expect(mocks.prisma.$transaction).not.toHaveBeenCalled()
     expect(mocks.linksUpdate).not.toHaveBeenCalled()
     expect(mocks.completeRun).not.toHaveBeenCalled()
-  })
-
-  it('keeps Decisions proposed when reconciliation has no verified person', async () => {
-    seedPolicy({ decisionApproval: 'human' })
-
-    // Run 1: proposed Run + draft Plan + 2 agreed Decisions + 1 open Decision.
-    seedIssue({
-      id: 'iss_human_1',
-      identifier: 'PROJ-810',
-      status: 'in-progress',
-      category: 'started',
-    })
-    seedPlan({
-      id: 'wpg_human_1',
-      key: 'human-policy-plan-1',
-      status: 'draft',
-    })
-    seedRun({
-      id: 'imprun_human_1',
-      issueId: 'iss_human_1',
-      planId: 'wpg_human_1',
-      status: 'proposed',
-    })
-    seedBrief({
-      id: 'impbrf_human_1',
-      runId: 'imprun_human_1',
-      status: 'ready',
-    })
-    seedExecution({
-      id: 'agex_human_1',
-      runId: 'imprun_human_1',
-      briefId: 'impbrf_human_1',
-      status: 'running',
-      reportResult: null,
-      reports: [],
-    })
-    seedDecision({
-      id: 'impdec_human_1',
-      runId: 'imprun_human_1',
-      planId: 'wpg_human_1',
-      number: 1,
-      title: 'Use Postgres advisory locks',
-      kind: 'decision',
-      status: 'proposed',
-    })
-    seedDecision({
-      id: 'impdec_human_2',
-      runId: null,
-      planId: 'wpg_human_1',
-      number: 2,
-      title: 'Store receipts in JSONB',
-      kind: 'decision',
-      status: 'proposed',
-    })
-    seedDecision({
-      id: 'impdec_human_open',
-      runId: null,
-      planId: 'wpg_human_1',
-      number: 3,
-      title: 'OPEN: Retention window',
-      kind: 'open-question',
-      bodyMarkdown: 'Default: 30 days.',
-      status: 'proposed',
-    })
-
-    // Run 2: already implementing with 1 agreed Decision to verify policy is checked once per project.
-    seedIssue({
-      id: 'iss_human_2',
-      identifier: 'PROJ-811',
-      status: 'in-progress',
-      category: 'started',
-    })
-    seedPlan({
-      id: 'wpg_human_2',
-      key: 'human-policy-plan-2',
-      status: 'active',
-    })
-    seedRun({
-      id: 'imprun_human_2',
-      issueId: 'iss_human_2',
-      planId: 'wpg_human_2',
-      status: 'implementing',
-    })
-    seedDecision({
-      id: 'impdec_human_3',
-      runId: 'imprun_human_2',
-      planId: 'wpg_human_2',
-      number: 1,
-      title: 'Reuse cursor pagination',
-      kind: 'decision',
-      status: 'proposed',
-    })
-
-    // Preview (dryRun: true): warns naming policy + decisions, predicts no decision acceptance.
-    const preview = await reconcileProjectPlans(
-      ORG_ID,
-      PROJECT_ID,
-      {
-        dryRun: true,
-      },
-      null
-    )
-    expect(preview.error).toBeNull()
-    expect(
-      mocks.prisma.projectDevelopmentPolicy.findFirst
-    ).not.toHaveBeenCalled()
-    expect(
-      preview.data!.changes.some((c) => c.record.startsWith('decision:'))
-    ).toBe(false)
-    expect(preview.data!.warnings).toContainEqual(
-      'Run imprun_human_1: This project requires a person to approve decisions. Left 2 Decisions proposed: #0001 (impdec_human_1, "Use Postgres advisory locks"), #0002 (impdec_human_2, "Store receipts in JSONB").'
-    )
-    expect(preview.data!.warnings).toContainEqual(
-      'Run imprun_human_2: This project requires a person to approve decisions. Left 1 Decision proposed: #0001 (impdec_human_3, "Reuse cursor pagination").'
-    )
-    expect(preview.data!.warnings).toContainEqual(
-      'Open Decision #0003 ("OPEN: Retention window") left proposed; awaiting user approval.'
-    )
-
-    mocks.prisma.projectDevelopmentPolicy.findFirst.mockClear()
-
-    // Apply (dryRun: false): leaves every Decision proposed, emits the same warnings, checks policy once.
-    const applied = await reconcileProjectPlans(
-      ORG_ID,
-      PROJECT_ID,
-      {
-        dryRun: false,
-      },
-      null
-    )
-    expect(applied.error).toBeNull()
-    expect(
-      mocks.prisma.projectDevelopmentPolicy.findFirst
-    ).not.toHaveBeenCalled()
-    expect(mocks.store.decisions.get('impdec_human_1')!.status).toBe('proposed')
-    expect(mocks.store.decisions.get('impdec_human_2')!.status).toBe('proposed')
-    expect(mocks.store.decisions.get('impdec_human_3')!.status).toBe('proposed')
-    expect(mocks.store.decisions.get('impdec_human_open')!.status).toBe(
-      'proposed'
-    )
-    expect(mocks.prisma.decision.updateMany).not.toHaveBeenCalled()
-    expect(mocks.updateDecision).not.toHaveBeenCalled()
-    expect(
-      mocks.store.deliveryEvents.filter(
-        (event) => event.eventType === 'decision.accepted'
-      )
-    ).toEqual([])
-    expect(
-      applied.data!.changes.some((c) => c.record.startsWith('decision:'))
-    ).toBe(false)
-    // Run and draft Plan still advance cleanly without accepting Decisions.
-    expect(mocks.store.runs.get('imprun_human_1')!.status).toBe('implementing')
-    expect(mocks.store.plans.get('wpg_human_1')!.status).toBe('active')
-    expect(applied.data!.warnings).toEqual(preview.data!.warnings)
-
-    const toSortedTriples = (
-      changes: Array<{ record: string; from: string | null; to: string }>
-    ) =>
-      changes
-        .map(({ record, from, to }) => ({ record, from, to }))
-        .sort((a, b) =>
-          `${a.record}\u0000${a.from ?? ''}\u0000${a.to}`.localeCompare(
-            `${b.record}\u0000${b.from ?? ''}\u0000${b.to}`
-          )
-        )
-    expect(toSortedTriples(applied.data!.changes)).toEqual(
-      toSortedTriples(preview.data!.changes)
-    )
-  })
-
-  it('accepts agreed Decisions across multiple Runs when a person reconciles', async () => {
-    seedPolicy({ decisionApproval: 'agent' })
-
-    for (const idx of [1, 2]) {
-      seedIssue({
-        id: `iss_agent_${idx}`,
-        identifier: `PROJ-${820 + idx}`,
-        status: 'in-progress',
-        category: 'started',
-      })
-      seedPlan({
-        id: `wpg_agent_${idx}`,
-        key: `agent-policy-plan-${idx}`,
-        status: 'draft',
-      })
-      seedRun({
-        id: `imprun_agent_${idx}`,
-        issueId: `iss_agent_${idx}`,
-        planId: `wpg_agent_${idx}`,
-        status: 'proposed',
-      })
-      seedBrief({
-        id: `impbrf_agent_${idx}`,
-        runId: `imprun_agent_${idx}`,
-        status: 'ready',
-      })
-      seedExecution({
-        id: `agex_agent_${idx}`,
-        runId: `imprun_agent_${idx}`,
-        briefId: `impbrf_agent_${idx}`,
-        status: 'running',
-        reportResult: null,
-        reports: [],
-      })
-      seedDecision({
-        id: `impdec_agent_${idx}`,
-        runId: `imprun_agent_${idx}`,
-        planId: `wpg_agent_${idx}`,
-        number: idx,
-        title: `Agent-allowed decision ${idx}`,
-        kind: 'decision',
-        status: 'proposed',
-      })
-    }
-
-    const res = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
-      dryRun: false,
-    })
-    expect(res.error).toBeNull()
-    expect(
-      mocks.prisma.projectDevelopmentPolicy.findFirst
-    ).not.toHaveBeenCalled()
-    expect(mocks.store.decisions.get('impdec_agent_1')!.status).toBe('accepted')
-    expect(mocks.store.decisions.get('impdec_agent_2')!.status).toBe('accepted')
-    expect(res.data!.warnings.some((w) => w.includes('decisionApproval'))).toBe(
-      false
-    )
-    const acceptedEvents = mocks.store.deliveryEvents.filter(
-      (event) => event.eventType === 'decision.accepted'
-    )
-    expect(acceptedEvents.map((event) => event.subjectId).sort()).toEqual([
-      'impdec_agent_1',
-      'impdec_agent_2',
-    ])
-  })
-
-  it('writes decision.accepted events and clears blocker notices only for Decisions that actually moved from proposed to accepted', async () => {
-    seedIssue({
-      id: 'iss_partial_batch',
-      identifier: 'PROJ-830',
-      status: 'in-progress',
-      category: 'started',
-    })
-    seedPlan({
-      id: 'wpg_partial_batch',
-      key: 'partial-batch-plan',
-      status: 'active',
-    })
-    seedRun({
-      id: 'imprun_partial_batch',
-      issueId: 'iss_partial_batch',
-      planId: 'wpg_partial_batch',
-      status: 'implementing',
-    })
-    seedDecision({
-      id: 'impdec_pb_1',
-      runId: 'imprun_partial_batch',
-      planId: 'wpg_partial_batch',
-      stepId: 'impstp_pb_1',
-      number: 1,
-      title: 'Still proposed 1',
-      status: 'proposed',
-    })
-    seedDecision({
-      id: 'impdec_pb_2',
-      runId: 'imprun_partial_batch',
-      planId: 'wpg_partial_batch',
-      stepId: 'impstp_pb_2',
-      number: 2,
-      title: 'Already accepted 2',
-      status: 'accepted',
-      decidedAt: T0,
-    })
-    seedDecision({
-      id: 'impdec_pb_3',
-      runId: 'imprun_partial_batch',
-      planId: 'wpg_partial_batch',
-      stepId: null,
-      number: 3,
-      title: 'Still proposed 3',
-      status: 'proposed',
-    })
-    mocks.store.executionNotices.push(
-      {
-        tenantId: TENANT_ID,
-        kind: 'decision.blocked',
-        seenAt: null,
-        dedupeKey: 'decision-blocker:impdec_pb_1:impbrf_1:agex_1',
-      },
-      {
-        tenantId: TENANT_ID,
-        kind: 'decision.blocked',
-        seenAt: null,
-        dedupeKey: 'decision-blocker:impdec_pb_2:impbrf_1:agex_1',
-      },
-      {
-        tenantId: TENANT_ID,
-        kind: 'decision.blocked',
-        seenAt: null,
-        dedupeKey: 'decision-blocker:impdec_pb_3:impbrf_1:agex_1',
-      }
-    )
-
-    // Direct batch call with 1 already-accepted Decision out of 3 -> 2 events, 2 cleared notices.
-    const acceptedIds = await acceptAgreedDecisionsBatched({
-      tenantId: TENANT_ID,
-      projectId: PROJECT_ID,
-      runId: 'imprun_partial_batch',
-      issueId: 'iss_partial_batch',
-      verifiedPersonId: 'usr_reviewer',
-      decisions: [
-        { id: 'impdec_pb_1', stepId: 'impstp_pb_1' },
-        { id: 'impdec_pb_2', stepId: 'impstp_pb_2' },
-        { id: 'impdec_pb_3', stepId: null },
-      ],
-    })
-
-    expect(acceptedIds.sort()).toEqual(['impdec_pb_1', 'impdec_pb_3'])
-    expect(mocks.store.decisions.get('impdec_pb_1')!.status).toBe('accepted')
-    expect(mocks.store.decisions.get('impdec_pb_2')!.status).toBe('accepted')
-    expect(mocks.store.decisions.get('impdec_pb_2')!.decidedAt).toBe(T0)
-    expect(mocks.store.decisions.get('impdec_pb_3')!.status).toBe('accepted')
-
-    const acceptedEvents = mocks.store.deliveryEvents.filter(
-      (event) => event.eventType === 'decision.accepted'
-    )
-    expect(acceptedEvents).toHaveLength(2)
-    expect(acceptedEvents.map((event) => event.subjectId).sort()).toEqual([
-      'impdec_pb_1',
-      'impdec_pb_3',
-    ])
-
-    // Only notices for the 2 Decisions that actually moved were cleared.
-    expect(mocks.store.executionNotices[0]!.seenAt).toBeTypeOf('bigint')
-    expect(mocks.store.executionNotices[1]!.seenAt).toBeNull()
-    expect(mocks.store.executionNotices[2]!.seenAt).toBeTypeOf('bigint')
-  })
-
-  it('reconcile records one fewer event and change when a Decision is accepted concurrently before the batch transaction runs', async () => {
-    seedIssue({
-      id: 'iss_race',
-      identifier: 'PROJ-831',
-      status: 'in-progress',
-      category: 'started',
-    })
-    seedPlan({
-      id: 'wpg_race',
-      key: 'race-batch-plan',
-      status: 'active',
-    })
-    seedRun({
-      id: 'imprun_race',
-      issueId: 'iss_race',
-      planId: 'wpg_race',
-      status: 'implementing',
-    })
-    seedDecision({
-      id: 'impdec_race_1',
-      runId: 'imprun_race',
-      planId: 'wpg_race',
-      number: 1,
-      title: 'Race decision 1',
-      status: 'proposed',
-    })
-    seedDecision({
-      id: 'impdec_race_2',
-      runId: 'imprun_race',
-      planId: 'wpg_race',
-      number: 2,
-      title: 'Race decision 2',
-      status: 'proposed',
-    })
-    seedDecision({
-      id: 'impdec_race_3',
-      runId: 'imprun_race',
-      planId: 'wpg_race',
-      number: 3,
-      title: 'Race decision 3',
-      status: 'proposed',
-    })
-    mocks.store.executionNotices.push(
-      {
-        tenantId: TENANT_ID,
-        kind: 'decision.blocked',
-        seenAt: null,
-        dedupeKey: 'decision-blocker:impdec_race_1:impbrf_1:agex_1',
-      },
-      {
-        tenantId: TENANT_ID,
-        kind: 'decision.blocked',
-        seenAt: null,
-        dedupeKey: 'decision-blocker:impdec_race_2:impbrf_1:agex_1',
-      },
-      {
-        tenantId: TENANT_ID,
-        kind: 'decision.blocked',
-        seenAt: null,
-        dedupeKey: 'decision-blocker:impdec_race_3:impbrf_1:agex_1',
-      }
-    )
-
-    // Simulate impdec_race_2 being accepted concurrently after the Run read
-    // proposedDecisions and before the batch transaction executes.
-    const defaultTx = mocks.prisma.$transaction.getMockImplementation()!
-    mocks.prisma.$transaction.mockImplementationOnce(async (cb) => {
-      const raced = mocks.store.decisions.get('impdec_race_2')!
-      raced.status = 'accepted'
-      raced.decidedAt = T0
-      return defaultTx(cb)
-    })
-
-    const res = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
-      dryRun: false,
-    })
-    expect(res.error).toBeNull()
-
-    const decisionChanges = res.data!.changes.filter((c) =>
-      c.record.startsWith('decision:')
-    )
-    expect(decisionChanges.map((c) => c.record).sort()).toEqual([
-      'decision:impdec_race_1',
-      'decision:impdec_race_3',
-    ])
-
-    const acceptedEvents = mocks.store.deliveryEvents.filter(
-      (event) => event.eventType === 'decision.accepted'
-    )
-    expect(acceptedEvents).toHaveLength(2)
-    expect(acceptedEvents.map((event) => event.subjectId).sort()).toEqual([
-      'impdec_race_1',
-      'impdec_race_3',
-    ])
-    expect(mocks.store.executionNotices[0]!.seenAt).toBeTypeOf('bigint')
-    expect(mocks.store.executionNotices[1]!.seenAt).toBeNull()
-    expect(mocks.store.executionNotices[2]!.seenAt).toBeTypeOf('bigint')
   })
 
   it('records a warning when completing a Run throws in apply mode, continues to the next Run, and advances the cursor past it', async () => {

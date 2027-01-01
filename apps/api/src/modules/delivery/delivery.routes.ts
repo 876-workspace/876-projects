@@ -1,6 +1,6 @@
 import { requireModules } from '../../http/module-access.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
-import { Router } from 'express'
+import { Router, type Request } from 'express'
 
 import {
   requireInternalKey,
@@ -23,6 +23,8 @@ import {
   guardDelegationToken,
   guardDependency,
   guardExecution,
+  guardGoal,
+  guardApproval,
   guardIssue,
   guardPhase,
   guardPlan,
@@ -37,6 +39,7 @@ import { runList } from './run-view.js'
 import { verificationList } from './verification-view.js'
 import * as controller from './delivery.controller.js'
 import * as accounts from './delivery.accounts-controller.js'
+import { requireSessionWriter } from '../agent-sessions/agent-session.access.js'
 import * as planCatalog from './delivery.plan-catalog-controller.js'
 import * as machines from './delivery.machine-controller.js'
 import * as executionRequests from './delivery.execution-request-controller.js'
@@ -47,6 +50,10 @@ import { createDaemonCommandsRouter } from './delivery.commands-routes.js'
 
 export function createDeliveryRouter(): Router {
   const router = Router({ mergeParams: true })
+  const executionParam = (req: Request) => req.params.executionId
+  const guardWriter = requireSessionWriter(executionParam)
+  /** For what the machine that runs the Execution does for it. */
+  const guardReporter = requireSessionWriter(executionParam, { report: true })
   const machineOperator = [requireInternalKey, requireModules('delivery')]
   router.post('/delivery/machines/enroll', machineOperator, machines.enroll)
   router.post('/delivery/machines/:machineId/heartbeat', machines.heartbeat)
@@ -326,7 +333,12 @@ export function createDeliveryRouter(): Router {
   )
   router.post(
     '/delivery/executions/:executionId/reports',
-    [requireInternalKey, requireModules('delivery'), guardExecution],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      guardExecution,
+      guardReporter,
+    ],
     controller.createExecutionReport
   )
   router.patch(
@@ -637,6 +649,36 @@ export function createDeliveryRouter(): Router {
     controller.retrieveDecisionByNumber
   )
   router.get(
+    '/delivery/plans/:planId/approvals',
+    [requireInternalKey, requireModules('delivery'), guardPlan],
+    controller.listPlanApprovals
+  )
+  router.post(
+    '/delivery/plans/:planId/approvals',
+    [requireInternalKey, requireModules('delivery'), guardPlan],
+    controller.recordPlanApproval
+  )
+  router.get(
+    '/delivery/goals/:goalId/approvals',
+    [requireInternalKey, requireModules('delivery'), guardGoal],
+    controller.listGoalApprovals
+  )
+  router.post(
+    '/delivery/goals/:goalId/approvals',
+    [requireInternalKey, requireModules('delivery'), guardGoal],
+    controller.recordGoalApproval
+  )
+  router.get(
+    '/delivery/approvals/:approvalId',
+    [requireInternalKey, requireModules('delivery'), guardApproval],
+    controller.retrieveApproval
+  )
+  router.post(
+    '/delivery/approvals/:approvalId/withdraw',
+    [requireInternalKey, requireModules('delivery'), guardApproval],
+    controller.withdrawApproval
+  )
+  router.get(
     '/delivery/phases/:phaseId/decisions',
     [requireInternalKey, requireModules('delivery'), guardPhase],
     controller.listPhaseDecisions
@@ -710,7 +752,12 @@ export function createDeliveryRouter(): Router {
   )
   router.post(
     '/delivery/executions/:executionId/usage',
-    [requireInternalKey, requireModules('delivery'), guardExecution],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      guardExecution,
+      guardReporter,
+    ],
     controller.recordUsage
   )
   router.post(
@@ -807,12 +854,22 @@ export function createDeliveryRouter(): Router {
   )
   router.patch(
     '/delivery/executions/:executionId',
-    [requireInternalKey, requireModules('delivery'), guardExecution],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      guardExecution,
+      guardWriter,
+    ],
     controller.updateExecution
   )
   router.post(
     '/delivery/executions/:executionId/report',
-    [requireInternalKey, requireModules('delivery'), guardExecution],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      guardExecution,
+      guardReporter,
+    ],
     controller.submitExecutionReport
   )
   router.post(
@@ -822,23 +879,43 @@ export function createDeliveryRouter(): Router {
   )
   router.post(
     '/delivery/executions/:executionId/accept',
-    [requireInternalKey, requireModules('delivery'), guardExecution],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      guardExecution,
+      guardWriter,
+    ],
     controller.acceptExecution
   )
   router.post(
     '/delivery/executions/:executionId/delegation-tokens',
-    [requireInternalKey, requireModules('delivery'), guardExecution],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      guardExecution,
+      guardReporter,
+    ],
     delegationRateLimit('issue'),
     controller.issueDelegationToken
   )
   router.post(
     '/delivery/executions/:executionId/runtime-binding',
-    [requireInternalKey, requireModules('delivery'), guardExecution],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      guardExecution,
+      guardReporter,
+    ],
     controller.bindDelegationRuntime
   )
   router.post(
     '/delivery/executions/:executionId/runtime-update',
-    [requireInternalKey, requireModules('delivery'), guardExecution],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      guardExecution,
+      guardReporter,
+    ],
     controller.updateDelegationRuntime
   )
   router.post(
@@ -850,12 +927,18 @@ export function createDeliveryRouter(): Router {
       }),
       requireModules('delivery'),
       guardExecution,
+      guardWriter,
     ],
     controller.restartDelegationRuntime
   )
   router.post(
     '/delivery/executions/:executionId/access-requests',
-    [requireInternalKey, requireModules('delivery'), guardExecution],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      guardExecution,
+      guardWriter,
+    ],
     controller.createAccessRequest
   )
   router.post(
@@ -880,7 +963,12 @@ export function createDeliveryRouter(): Router {
   )
   router.post(
     '/delivery/executions/:executionId/notices/seen',
-    [requireInternalKey, requireModules('delivery'), guardExecution],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      guardExecution,
+      guardWriter,
+    ],
     controller.markExecutionNoticesSeen
   )
   router.post(
@@ -983,7 +1071,12 @@ export function createDeliveryRouter(): Router {
 
   router.post(
     '/delivery/executions/:executionId/changes',
-    [requireInternalKey, requireModules('delivery'), guardExecution],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      guardExecution,
+      guardReporter,
+    ],
     controller.recordExecutionChange
   )
   router.post(

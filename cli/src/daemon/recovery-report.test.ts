@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { sanitizeActivityText } from '@876/projects/agent-activity'
 
 import { classifyExit } from './classify.js'
-import { buildRecoveryReport, earlyHarnessError, finalHarnessFailure, type RecoveryInput } from './recovery-report.js'
+import { buildRecoveryReport, earlyHarnessError, finalHarnessFailure, lastToolMessage, type RecoveryInput } from './recovery-report.js'
 
 const exit = {
   at: 1,
@@ -310,4 +311,15 @@ describe('terminal harness diagnostics stay evidence, not instructions', () => {
     expect(result.bodyMarkdown).not.toContain('/private/path')
     expect(result.bodyMarkdown).not.toContain('custom-value')
   })
+})
+
+// Regression: PROJ-1613, the cause at the end of a long line was cut off.
+it.each([
+  [`${'loading '.repeat(200)}Model unavailable.`, /^loading .* Model unavailable\.$/],
+  ['{"type":"item"}\n{ rest of a long line: Model unavailable.', /^\{ rest .* unavailable\.$/],
+  ['Model unavailable.\n{"type":"item","text":"cut of', /^Model unavailable\.$/],
+])('ends with the last words of a tool', (output, expected) => {
+  const message = lastToolMessage(output)!
+  expect(message).toMatch(expected)
+  expect(sanitizeActivityText(message)).toBe(message)
 })

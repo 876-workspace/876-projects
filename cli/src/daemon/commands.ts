@@ -628,7 +628,7 @@ export const terminalLine = (session: AgentSession): DaemonEvent | null => {
       : null
   if (!status && ended) {
     status =
-      session.outcome === 'cancelled' ||
+      session.outcome === 'canceled' ||
       session.endReason?.reason === 'canceled'
         ? 'cancelled'
         : 'exited'

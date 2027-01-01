@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 const prefs = vi.hoisted(() => ({ values: {} as Record<string, unknown> }))
 
 vi.mock('../../preferences/index.js', () => ({
-  agentPreferences: vi.fn(async () => []),
+  agentPreferences: vi.fn(async () => ({ data: [], error: null })),
   resolveForProject: async (
     _org: string,
     _project: string,
@@ -19,15 +19,18 @@ vi.mock('../../preferences/index.js', () => ({
             'releases.notes.genericStoreText',
             'releases.notes.lintMode',
           ]
-    return requested.map((key) => ({
-      key,
-      value: prefs.values[key] ?? null,
-      source: 'organization',
-      sourceScopeId: null,
-      lockedBy: null,
-      revision: null,
-      enforced: true,
-    }))
+    return {
+      data: requested.map((key) => ({
+        key,
+        value: prefs.values[key] ?? null,
+        source: 'organization',
+        sourceScopeId: null,
+        lockedBy: null,
+        revision: null,
+        enforced: true,
+      })),
+      error: null,
+    }
   },
 }))
 

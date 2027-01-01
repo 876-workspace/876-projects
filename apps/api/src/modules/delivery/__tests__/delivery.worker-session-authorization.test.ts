@@ -1143,6 +1143,62 @@ describe('delegated hook session authority', () => {
     }
   })
 
+  it('lets a worker start only its own queued session, with no more rights than it holds', async () => {
+    verify.mockResolvedValue({
+      data: {
+        ...grant,
+        capabilities: ['execution.delegate', 'issue.write', 'run.read'],
+      },
+      error: null,
+    })
+    const start = (
+      child: Record<string, unknown>,
+      body: Record<string, unknown> = {}
+    ) => {
+      vi.mocked(retrieveExecution).mockResolvedValue({
+        data: {
+          id: 'child',
+          role: 'implementer',
+          status: 'queued',
+          assignedIssueId: 'issue',
+          parentExecutionId: 'worker',
+          launchedByExecutionId: null,
+          ...child,
+        },
+        error: null,
+      } as never)
+      return authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_test',
+        method: 'POST',
+        route: '/delivery/daemon/commands',
+        params: {},
+        body: {
+          kind: 'delegate_start',
+          machine: 'hz-1',
+          requestedByExecutionId: 'worker',
+          executionId: 'child',
+          ...body,
+        },
+      })
+    }
+
+    expect(await start({})).toBe(true)
+    expect(
+      await start({
+        parentExecutionId: 'somebody',
+        launchedByExecutionId: 'worker',
+      })
+    ).toBe(true)
+    expect(await start({}, { capabilities: ['run.read'] })).toBe(true)
+
+    expect(await start({ parentExecutionId: 'somebody' })).toBe(false)
+    expect(await start({ status: 'running' })).toBe(false)
+    expect(await start({ role: 'orchestrator' })).toBe(false)
+    expect(await start({}, { capabilities: ['access.decide'] })).toBe(false)
+    expect(await start({}, { grants: ['access.decide'] })).toBe(false)
+  })
+
   it('authorizes self threadRef/runRef attachment on runtime-update while rejecting authority escalation', async () => {
     verify.mockResolvedValueOnce({
       data: {

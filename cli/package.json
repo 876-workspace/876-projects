@@ -7,7 +7,7 @@
   },
   "type": "module",
   "bin": {
-    "eight76": "./dist/cli.js"
+    "eight76": "./bin/eight76.js"
   },
   "exports": {
     ".": {
@@ -43,6 +43,7 @@
   "description": "876 agent harness integration: eight76 login, setup, doctor and hooks.",
   "license": "AGPL-3.0-only",
   "files": [
+    "bin",
     "dist",
     "README.md",
     "LICENSE"

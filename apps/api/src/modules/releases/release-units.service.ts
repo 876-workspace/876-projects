@@ -335,12 +335,14 @@ export async function status(
           entries,
         })
   const openRelease = await releases.retrieveOpenRelease(unit.id)
+  const ready = openRelease
+    ? await readiness(organizationId, openRelease, unit)
+    : null
+  if (ready?.error) return ready
   return {
     data: {
       unit: serializeReleaseUnit(unit),
-      readiness: openRelease
-        ? await readiness(organizationId, openRelease, unit)
-        : null,
+      readiness: ready?.data ?? null,
       pending: entries.map(serializeChangeEntry),
       proposedVersion,
       consumers: consumerResult.data,

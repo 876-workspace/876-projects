@@ -101,6 +101,45 @@ describe('finished agents when a plan arrives', () => {
   })
 })
 
+describe('agent counts on the card', () => {
+  const model = (
+    patch: Partial<PresenceCardModel>
+  ): PresenceCardModel => ({ ...card, shape: 'orchestrated', ...patch })
+  const rollup = () => screen.getByTestId('agent-rollup')
+
+  it('counts a stopped parent that stays in view as stopped', () => {
+    const parent: PresenceExecution = {
+      ...lead, id: 'parent', parentId: lead.id, depth: 1, role: 'worker',
+      state: 'ended', live: false, outcome: 'canceled', finishedAt: 700,
+    }
+    const child: PresenceExecution = {
+      ...lead, id: 'child', parentId: 'parent', depth: 2, role: 'worker',
+    }
+    render(
+      <LiveScopeCard
+        model={model({ executions: [lead, parent, child] })}
+        now={900}
+      />
+    )
+    expect(rollup()).toHaveTextContent('1 running')
+    expect(rollup()).toHaveTextContent('1 stopped')
+  })
+
+  it('names failed agents on a closed card of the first level', () => {
+    render(
+      <LiveScopeCard
+        model={model({
+          agentCounts: {
+            running: 1, queued: 0, finished: 0, failed: 2, total: 3,
+          },
+        })}
+        now={900}
+      />
+    )
+    expect(rollup()).toHaveTextContent('2 failed')
+  })
+})
+
 describe('isStillHeld', () => {
   const since = '2027-01-01T10:00:00.000Z'
   const at = Date.parse(since) / 1000

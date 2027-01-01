@@ -19,6 +19,7 @@ import { AgentAvatar, AgentIdentity, CurrentTaskLine } from './agent-row'
 import {
   Collapse,
   executionTree,
+  foldAgents,
   LiveWorkers,
   WorkerTimeline,
 } from './execution-list'
@@ -29,7 +30,7 @@ import { LatestMilestone } from './latest-milestone'
 import { PlanMap } from './plan-map'
 import { stuckToolLabel } from './row-face'
 import { RunTime } from './run-time'
-import { countsSummary, groupRows } from './row-status'
+import { countsSummary } from './row-status'
 import { SwapText } from './swap-text'
 import { TaskProgress } from './task-blocks'
 import type {
@@ -176,9 +177,11 @@ export function LiveScopeCard({
   )
   const idleUnplanned =
     !countedWork && isIdleUnplannedCard(model, lead, children)
-  const grouped = groupRows(children, now)
+  // The same counts as the list below, so the card and its rows agree.
+  const grouped = foldAgents(children, now)
   // Queued workers and failed launches wait for the details.
-  // Level 1 counts failed launches with the failed agents, so it names neither.
+  // Level 1 `failed` also holds launches that never started, so it is not
+  // called "need attention".
   const counts = agentCounts
     ? {
         live: agentCounts.running,
@@ -186,9 +189,10 @@ export function LiveScopeCard({
         attention: 0,
         done: agentCounts.finished,
         quiet: 0,
+        stopped: 0,
       }
     : grouped.counts
-  const { live, done, attention: troubled } = counts
+  const { live, done, stopped, attention: troubled } = counts
   const shownCounts = [
     { id: 'running', count: live, text: 'running', dot: 'bg-good' },
     { id: 'done', count: done, text: 'done', dot: 'bg-fg-muted' },
@@ -196,6 +200,13 @@ export function LiveScopeCard({
       id: 'attention',
       count: troubled,
       text: troubled === 1 ? 'needs attention' : 'need attention',
+      dot: 'bg-warn',
+    },
+    { id: 'stopped', count: stopped, text: 'stopped', dot: 'bg-fg-muted' },
+    {
+      id: 'failed',
+      count: agentCounts?.failed ?? 0,
+      text: 'failed',
       dot: 'bg-warn',
     },
   ].filter(({ count }) => count > 0)

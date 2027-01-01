@@ -203,6 +203,9 @@ vi.mock('./delivery.repository.js', () => ({
     mocks.repositoryRetrieveRunExecutionBySourceRef,
   listImportedReports: mocks.repositoryListImportedReports,
   listDecisionRevisions: mocks.repositoryListDecisionRevisions,
+  listPhaseReferences: async () => [],
+  listPhaseHeads: async () => [],
+  writeImportedPhaseReferences: async () => {},
 }))
 
 const ok = <T>(data: T) => ({ data, error: null })
@@ -228,7 +231,7 @@ describe('delivery.plan-import', () => {
 
   function setDefaults() {
     vi.resetAllMocks()
-    mocks.resolveForProject.mockResolvedValue([])
+    mocks.resolveForProject.mockResolvedValue({ data: [], error: null })
     mocks.repositoryRetrieveDecisionByNumber.mockResolvedValue(null)
     mocks.documents.clear()
     mocks.documentCreate.mockImplementation(async ({ data }) => {
@@ -515,9 +518,10 @@ describe('delivery.plan-import', () => {
 
   it('saves an incomplete folder under warn and returns its missing sections', async () => {
     mockFresh()
-    mocks.resolveForProject.mockResolvedValue([
-      { key: 'planning.completenessCheck', value: 'warn' },
-    ])
+    mocks.resolveForProject.mockResolvedValue({
+      data: [{ key: 'planning.completenessCheck', value: 'warn' }],
+      error: null,
+    })
     const result = await importPlanningFolder(orgId, projectId, {
       folder: 'test-folder',
       files: minimalFiles,
@@ -541,9 +545,10 @@ describe('delivery.plan-import', () => {
   })
 
   it('blocks every write and names every incomplete file before importing a folder', async () => {
-    mocks.resolveForProject.mockResolvedValue([
-      { key: 'planning.completenessCheck', value: 'block' },
-    ])
+    mocks.resolveForProject.mockResolvedValue({
+      data: [{ key: 'planning.completenessCheck', value: 'block' }],
+      error: null,
+    })
     const result = await importPlanningFolder(orgId, projectId, {
       folder: 'test-folder',
       files: [
@@ -589,9 +594,10 @@ describe('delivery.plan-import', () => {
   })
 
   it('returns completeness warnings in a dry run without treating an index as a full brief', async () => {
-    mocks.resolveForProject.mockResolvedValue([
-      { key: 'planning.completenessCheck', value: 'warn' },
-    ])
+    mocks.resolveForProject.mockResolvedValue({
+      data: [{ key: 'planning.completenessCheck', value: 'warn' }],
+      error: null,
+    })
     const result = await importPlanningFolder(orgId, projectId, {
       folder: 'test-folder',
       dryRun: true,

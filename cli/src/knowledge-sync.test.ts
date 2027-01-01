@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 import type { KnowledgeSyncInput, KnowledgeSyncResult } from '@876/projects'
 
 import type { DelegationApi } from './daemon/delegations.js'
@@ -20,6 +20,14 @@ function makeTempDir(prefix: string): string {
   tempDirs.push(dir)
   return dir
 }
+
+// Git, here and in the code under test, reads no settings of the machine: an
+// address rewrite there changes what the tests read back.
+beforeEach(() => {
+  vi.stubEnv('GIT_CONFIG_GLOBAL', '/dev/null')
+  vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1')
+  vi.stubEnv('GIT_CONFIG_COUNT', undefined)
+})
 
 function git(args: string[], cwd: string): string {
   return execFileSync('git', args, {

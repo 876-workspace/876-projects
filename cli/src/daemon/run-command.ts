@@ -49,7 +49,12 @@ import {
   buildChildEnv,
 } from './child-env.js'
 import { resolveCallingExecutionId } from './commands.js'
-import { resolveDelegationApi, type DelegationApi } from './delegations.js'
+import {
+  parseBriefSize,
+  resolveDelegationApi,
+  type DelegationApi,
+} from './delegations.js'
+import type { BriefSize } from '@876/projects/preferences'
 import { findIssueOrchestrators, placeLaunch } from './independent.js'
 import { resolveLaunchCapabilities } from './launch/access.js'
 import { buildLaunchPreamble } from './launch/worker-prompt.js'
@@ -57,6 +62,7 @@ import {
   checkLaunch,
   CONFIRM_TIMEOUT_USAGE,
   DEFAULT_CONFIRM_TIMEOUT_MS,
+  endNotStoredLine,
   markLaunchFailed,
   parseConfirmTimeout,
   rightsLine,
@@ -75,6 +81,7 @@ import {
   projectsRequestDeadline,
 } from './offline-executions.js'
 import { isValidModelToken, launchModel } from '../model-token.js'
+import { readCredentialsFile } from '../integration/credentials.js'
 import { readProjectManifest } from '../project-manifest.js'
 import {
   checkLocalInstallBeforeLaunch,
@@ -630,6 +637,24 @@ async function killTmuxSession(name: string): Promise<void> {
   )
 }
 
+/** Ends a refused launch; returns what the caller reads. */
+async function endFailedLaunch(
+  api: DelegationApi,
+  executionId: string,
+  parentExecutionId: string | undefined,
+  message: string
+): Promise<string> {
+  const stored = await markLaunchFailed(
+    api,
+    executionId,
+    parentExecutionId,
+    message
+  )
+  return stored.ok
+    ? message
+    : `${message} ${endNotStoredLine(executionId, stored.error)}`
+}
+
 async function cleanupAttachedStart(
   sessionName: string,
   api: DelegationApi,
@@ -637,13 +662,13 @@ async function cleanupAttachedStart(
   parentExecutionId: string | undefined,
   detail: string,
   deps: RunDeps
-): Promise<void> {
+): Promise<string> {
   if (deps.killTmux) {
     await deps.killTmux(sessionName).catch(() => undefined)
   } else if (!deps.startTmux) {
     await killTmuxSession(sessionName)
   }
-  await markLaunchFailed(api, executionId, parentExecutionId, detail)
+  return endFailedLaunch(api, executionId, parentExecutionId, detail)
 }
 
 /** Prints a launch whose worker ended before it got going. */
@@ -717,13 +742,21 @@ async function runDelegated(
     await client
       .call('cancel', { executionId, reason: message })
       .catch(() => undefined)
-    await markLaunchFailed(api, executionId, parentExecutionId, message)
-    logError(out, args.json, executionId, message)
+    logError(
+      out,
+      args.json,
+      executionId,
+      await endFailedLaunch(api, executionId, parentExecutionId, message)
+    )
     return 1
   }
   if (!started.ok) {
-    await markLaunchFailed(api, executionId, parentExecutionId, started.error)
-    logError(out, args.json, executionId, started.error)
+    logError(
+      out,
+      args.json,
+      executionId,
+      await endFailedLaunch(api, executionId, parentExecutionId, started.error)
+    )
     return 1
   }
   const check =
@@ -807,8 +840,12 @@ async function runAttached(
       })
       if (issued.error || !issued.data) {
         const message = `Could not issue delegation token for ${args.name}: ${issued.error || 'unknown error'}`
-        await markLaunchFailed(api, executionId, parentExecutionId, message)
-        logError(out, args.json, executionId, message)
+        logError(
+          out,
+          args.json,
+          executionId,
+          await endFailedLaunch(api, executionId, parentExecutionId, message)
+        )
         return 1
       }
       token = issued.data.token
@@ -819,8 +856,12 @@ async function runAttached(
       }
     } catch (error) {
       const message = `Could not issue delegation token for ${args.name}: ${error instanceof Error ? error.message : String(error)}`
-      await markLaunchFailed(api, executionId, parentExecutionId, message)
-      logError(out, args.json, executionId, message)
+      logError(
+        out,
+        args.json,
+        executionId,
+        await endFailedLaunch(api, executionId, parentExecutionId, message)
+      )
       return 1
     }
   }
@@ -837,8 +878,12 @@ async function runAttached(
       effectiveCwd = prepared.cwd
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      await markLaunchFailed(api, executionId, parentExecutionId, message)
-      logError(out, args.json, executionId, message)
+      logError(
+        out,
+        args.json,
+        executionId,
+        await endFailedLaunch(api, executionId, parentExecutionId, message)
+      )
       return 1
     }
   }
@@ -866,8 +911,12 @@ async function runAttached(
   }
   const childEnv = buildChildEnv(process.env, injection, target.route.env ?? {})
   if (childEnv.error) {
-    await markLaunchFailed(api, executionId, parentExecutionId, childEnv.error)
-    logError(out, args.json, executionId, childEnv.error)
+    logError(
+      out,
+      args.json,
+      executionId,
+      await endFailedLaunch(api, executionId, parentExecutionId, childEnv.error)
+    )
     return 1
   }
   const mcpTools = await checkInstallMcpTools(target.route, effectiveCwd, env)
@@ -937,8 +986,12 @@ async function runAttached(
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    await markLaunchFailed(api, executionId, parentExecutionId, message)
-    logError(out, args.json, executionId, message)
+    logError(
+      out,
+      args.json,
+      executionId,
+      await endFailedLaunch(api, executionId, parentExecutionId, message)
+    )
     return 1
   }
 
@@ -948,7 +1001,7 @@ async function runAttached(
       : await (deps.startTime ?? processStartTime)(launched.pid)
   if (!startTime) {
     const message = `Attached process ${launched.pid} for ${args.name} exited before registration.`
-    await cleanupAttachedStart(
+    const read = await cleanupAttachedStart(
       args.name,
       api,
       executionId,
@@ -956,7 +1009,7 @@ async function runAttached(
       message,
       deps
     )
-    logError(out, args.json, executionId, message)
+    logError(out, args.json, executionId, read)
     return 1
   }
   const resolvedMachineId = await resolveMachineIdentifier(env.homeDir, deps)
@@ -1012,7 +1065,7 @@ async function runAttached(
     })
   } catch (error) {
     const message = `Could not register ${args.name} with local daemon: ${error instanceof Error ? error.message : String(error)}`
-    await cleanupAttachedStart(
+    const read = await cleanupAttachedStart(
       args.name,
       api,
       executionId,
@@ -1020,7 +1073,7 @@ async function runAttached(
       message,
       deps
     )
-    logError(out, args.json, executionId, message)
+    logError(out, args.json, executionId, read)
     return 1
   }
 
@@ -1089,13 +1142,19 @@ export async function createParentOrchestratorExecution(
   args: Pick<RunArgs, 'brief' | 'issue' | 'cwd' | 'name'>,
   title: string | undefined,
   callerNativeRef: string
-): Promise<{ executionId: string | null } | { outage: string }> {
+): Promise<
+  ({ executionId: string | null } | { outage: string }) & {
+    /** Read with the Brief, for the size limits of an offline launch. */
+    briefSize?: BriefSize
+  }
+> {
   const startSession = api.projects?.agentSessions?.start
   if (typeof startSession !== 'function') return { executionId: null }
 
   let projectId: string | undefined
   let projectKey: string | undefined
   let briefTitle: string | undefined
+  let read: { briefSize?: BriefSize } = {}
 
   if (args.brief && api.projects?.delivery?.briefs?.retrieve) {
     const briefRes = await api.projects.delivery.briefs
@@ -1105,13 +1164,15 @@ export async function createParentOrchestratorExecution(
       return { outage: briefRes.error.message }
     }
     briefTitle = briefRes?.data?.title
+    const size = parseBriefSize(briefRes?.data?.size)
+    if (size) read = { briefSize: size }
     const runId = briefRes?.data?.runId
     if (runId && api.projects?.delivery?.runs?.retrieve) {
       const runRes = await api.projects.delivery.runs
         .retrieve(api.organizationId, runId, projectsRequestDeadline())
         .catch(() => null)
       if (runRes?.error && isProjectsApiUnavailable(runRes.error)) {
-        return { outage: runRes.error.message }
+        return { outage: runRes.error.message, ...read }
       }
       if (runRes?.data) {
         projectId = runRes.data.projectId
@@ -1147,14 +1208,14 @@ export async function createParentOrchestratorExecution(
     },
     projectsRequestDeadline()
   ).catch(() => null)
-  if (!started) return { executionId: null }
+  if (!started) return { executionId: null, ...read }
   if (started.error) {
     if (isProjectsApiUnavailable(started.error)) {
-      return { outage: started.error.message }
+      return { outage: started.error.message, ...read }
     }
-    return { executionId: null }
+    return { executionId: null, ...read }
   }
-  return { executionId: started.data.session.id }
+  return { executionId: started.data.session.id, ...read }
 }
 
 /**
@@ -1274,6 +1335,8 @@ export async function commandRun(
     target,
   }
   const id = newOfflineExecutionId()
+  // Known only when the Brief was read before Projects stopped answering.
+  let briefSize: BriefSize | undefined
   const offline = async (outage: string) => {
     if (
       args.grants ||
@@ -1288,9 +1351,13 @@ export async function commandRun(
       )
       return 1
     }
+    const session = await readCredentialsFile(env.homeDir).catch(() => null)
+    const projectId = session?.connect?.projectId
     return launchOffline(env, out, {
       id,
       organizationId: api.organizationId,
+      ...(projectId ? { projectId } : {}),
+      ...(briefSize ? { briefSize } : {}),
       outage,
       parentExecutionId,
       cwd: args.cwd,
@@ -1352,6 +1419,7 @@ export async function commandRun(
         title,
         callerNativeRef
       )
+      briefSize = opened.briefSize
       if ('outage' in opened) return offline(opened.outage)
       if (opened.executionId) {
         callerId = opened.executionId
@@ -1511,8 +1579,7 @@ export async function commandRun(
         })
     if (!client) {
       const message = `No local daemon is running (${daemonPaths(env.homeDir).socket}); nothing was started. Run eight76 daemon start.`
-      await markLaunchFailed(api, executionId, parent, message)
-      out.log(message)
+      out.log(await endFailedLaunch(api, executionId, parent, message))
       return 1
     }
     if (attachTarget) {
@@ -1541,12 +1608,9 @@ export async function commandRun(
       authority.capabilities
     )
   } catch (error) {
-    await markLaunchFailed(
-      api,
-      executionId,
-      parent,
-      error instanceof Error ? error.message : String(error)
-    )
+    const detail = error instanceof Error ? error.message : String(error)
+    const read = await endFailedLaunch(api, executionId, parent, detail)
+    if (read !== detail && error instanceof Error) error.message = read
     throw error
   }
 }

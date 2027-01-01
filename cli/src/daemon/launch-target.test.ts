@@ -204,6 +204,105 @@ describe('resolveLaunchTarget', () => {
       resolveLaunchTarget({ accounts, target: { model: '--bad' } })
     ).toThrowError(/Invalid model/)
   })
+
+  const familyDeny = {
+    allowed: [],
+    denied: [{ family: 'gemini-*' }],
+    sizeLimits: [],
+  }
+  const agyModel = {
+    accounts,
+    target: { harness: 'agy', model: 'gemini-test' },
+  }
+
+  it('refuses a denied family as temporary when the family lookup failed', () => {
+    let caught: LaunchTargetError | undefined
+    try {
+      resolveLaunchTarget({
+        ...agyModel,
+        rules: familyDeny,
+        modelFamilies: { 'gemini-test': { familyKey: null, failed: true } },
+        familyNote: 'Saved model families are older than 7 days.',
+      })
+    } catch (error) {
+      caught = error as LaunchTargetError
+    }
+    expect(caught?.code).toBe('launch-rules-unavailable')
+    expect(caught?.message).toContain('gemini-*')
+    expect(caught?.message).toContain('could not be read')
+    expect(caught?.message).toContain('older than 7 days')
+  })
+
+  it('refuses a denied family and names the rule when the catalog knows no family', () => {
+    expect(() =>
+      resolveLaunchTarget({
+        ...agyModel,
+        rules: familyDeny,
+        modelFamilies: { 'gemini-test': { familyKey: null, failed: false } },
+      })
+    ).toThrowError(
+      expect.objectContaining({
+        code: 'route-unavailable',
+        message: expect.stringMatching(/no family[\s\S]*gemini-\*/),
+      })
+    )
+  })
+
+  it('starts when the model itself is allowed and its family is unknown', () => {
+    const result = resolveLaunchTarget({
+      ...agyModel,
+      rules: {
+        allowed: [{ model: 'gemini-test' }],
+        denied: [{ family: 'gemini-*' }],
+        sizeLimits: [],
+      },
+      modelFamilies: { 'gemini-test': { familyKey: null, failed: true } },
+    })
+    expect(result.route).toMatchObject({ harness: 'agy', model: 'gemini-test' })
+  })
+
+  it('starts when no rule names a family and the lookup would have failed', () => {
+    const result = resolveLaunchTarget({
+      ...agyModel,
+      rules: { allowed: [], denied: [{ harness: 'codex' }], sizeLimits: [] },
+      modelFamilies: { 'gemini-test': { familyKey: null, failed: true } },
+    })
+    expect(result.route).toMatchObject({ harness: 'agy', model: 'gemini-test' })
+  })
+
+  it('refuses an effort suffix of a denied family by the name without the suffix', () => {
+    expect(() =>
+      resolveLaunchTarget({
+        accounts,
+        target: { harness: 'agy', model: 'gemini-3.8-flash-high' },
+        rules: familyDeny,
+        modelFamilies: {
+          'gemini-3.8-flash': { familyKey: 'gemini-3.8-flash', failed: false },
+        },
+      })
+    ).toThrowError(
+      expect.objectContaining({
+        code: 'route-unavailable',
+        message: expect.stringMatching(/No allowed model route/),
+      })
+    )
+  })
+
+  it('applies a size limit only when the Brief size is known', () => {
+    const rules = {
+      allowed: [],
+      denied: [],
+      sizeLimits: [
+        { selector: { model: 'gemini-test' }, maxSize: 'small' as const },
+      ],
+    }
+    expect(() =>
+      resolveLaunchTarget({ ...agyModel, rules, briefSize: 'large' })
+    ).toThrowError(/No allowed model route/)
+    expect(
+      resolveLaunchTarget({ ...agyModel, rules, briefSize: null }).route.model
+    ).toBe('gemini-test')
+  })
 })
 
 describe('resolveLaunchWithSdk', () => {
@@ -306,5 +405,91 @@ describe('resolveLaunchWithSdk', () => {
         'No install for account "missing". Available: codex, agy3, agy2.'
       )
     )
+  })
+
+  it('retries a failed family lookup and refuses the launch as temporary', async () => {
+    const { env, client } = await setup()
+    const resolve = vi.fn(
+      async (
+        _org: string,
+        input: { modelKey?: string | null }
+      ): Promise<{
+        data: { model: { familyKey: string | null } | null } | null
+      }> => {
+        void _org
+        void input
+        return { data: null }
+      }
+    )
+    client.delivery.catalog.resolve =
+      resolve as unknown as typeof client.delivery.catalog.resolve
+    await expect(
+      resolveLaunchWithSdk(env, client, 'org', {
+        target: { harness: 'agy', model: 'gemini-test' },
+        policy,
+        rules: {
+          allowed: [],
+          denied: [{ family: 'gemini-*' }],
+          sizeLimits: [],
+        },
+        familyLookup: { tries: 3, delayMs: 0, timeoutMs: 50 },
+      })
+    ).rejects.toMatchObject({
+      code: 'launch-rules-unavailable',
+      message: expect.stringContaining('gemini-*'),
+    })
+    const asked = resolve.mock.calls.map((call) => call[1]?.modelKey)
+    expect(asked.filter((key) => key === 'gemini-test')).toHaveLength(3)
+    expect(asked).not.toContain('gemini-test-high')
+  })
+
+  it('does not ask the catalog when no rule names a family', async () => {
+    const { env, client } = await setup()
+    const resolve = vi.fn(async () => ({ data: null }))
+    client.delivery.catalog.resolve = resolve
+    const result = await resolveLaunchWithSdk(env, client, 'org', {
+      target: { harness: 'agy', model: 'gemini-test' },
+      policy,
+      rules: { allowed: [], denied: [{ harness: 'codex' }], sizeLimits: [] },
+      familyLookup: { tries: 3, delayMs: 0, timeoutMs: 50 },
+    })
+    expect(result.route).toMatchObject({ harness: 'agy', model: 'gemini-test' })
+    expect(resolve).not.toHaveBeenCalled()
+  })
+
+  it('looks up an effort suffix by the name without it and refuses the denied family', async () => {
+    const { env, client } = await setup()
+    const resolve = vi.fn(
+      async (org: string, input: { modelKey?: string | null }) => ({
+        data: {
+          model: {
+            familyKey:
+              org && input.modelKey === 'gemini-3.8-flash'
+                ? 'gemini-3.8-flash'
+                : 'other',
+          },
+        },
+      })
+    )
+    client.delivery.catalog.resolve =
+      resolve as unknown as typeof client.delivery.catalog.resolve
+    await expect(
+      resolveLaunchWithSdk(env, client, 'org', {
+        target: { harness: 'agy', model: 'gemini-3.8-flash-high' },
+        policy,
+        rules: {
+          allowed: [],
+          denied: [{ family: 'gemini-*' }],
+          sizeLimits: [],
+        },
+        familyLookup: { tries: 3, delayMs: 0, timeoutMs: 50 },
+      })
+    ).rejects.toMatchObject({
+      code: 'route-unavailable',
+      message: expect.stringContaining('No allowed model route'),
+    })
+    const asked = resolve.mock.calls.map((call) => call[1]?.modelKey)
+    expect(asked).toContain('gemini-3.8-flash')
+    expect(asked).not.toContain('gemini-3.8-flash-high')
   })
 })

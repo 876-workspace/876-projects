@@ -3,6 +3,7 @@ import {
   parseEndReason,
   sanitizeTerminationReason,
 } from '@876/projects/agent-end-reason'
+import { redactSecretsIn } from '@876/projects/secret-shapes'
 import { getError } from '../../http/errors.js'
 import { tenantFieldError } from '../../http/result.js'
 import { attributeExecutionRuntime } from '../ai-catalog/index.js'
@@ -496,7 +497,7 @@ export async function updateDelegationRuntime(
       parentExecutionId: input.parentExecutionId,
       status: input.status,
       exitCode: input.exitCode ?? null,
-      terminationReason: input.terminationReason ?? null,
+      terminationReason: redactSecretsIn(input.terminationReason ?? null),
       updatedAt: timestamp,
     })
     if (result === 'not-found')

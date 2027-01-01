@@ -430,7 +430,7 @@ Do not hand-write what a parser can extract. Endpoint pages come from OpenAPI, d
     name: 'Planning folder',
     summary:
       'What to write in plans/<slug>/, when each file is needed, and when to upload it to 876.',
-    changeSummary: 'Add the planning folder standard',
+    changeSummary: 'Explain the phases and status words of a Decision file',
     body: `# Planning folder
 
 This layout is the plan convention in every repository, unless the user says otherwise. Each run writes a new folder on its feature branch and uploads it to 876 as it goes. The folder is where you work; 876 is where the records live afterwards. Never extend an earlier run's plan: write a new one and link the earlier Plan. Repository docs/ folders and old plan folders are not a convention to copy.
@@ -468,6 +468,33 @@ Add another folder only when its condition is true:
 | tools/ | you need a script to run the delivery | scripts only |
 
 Do not create an empty folder. Do not put the same content in two files.
+
+## Decision files
+
+A Decision file can name the phases it applies to, and states its status. For example, \`decisions/D02-upload-limit.md\`:
+
+    ---
+    phases: [2, 5]
+    ---
+    # Upload limit
+
+    Status: agreed
+
+    ## Decision
+
+    An upload is at most 25 MB.
+
+\`phases\` takes one phase number, a list, or \`all\`. Without it, the Decision belongs to each phase whose Brief names it by its file or its number (\`D02\`), and to the whole plan when no Brief does. A list in the file is the only list that counts.
+
+The first word of the status decides:
+
+| Word | Meaning |
+|---|---|
+| proposed, agreed | agreed, and waiting for approval |
+| open | an open question; only its phases wait |
+| accepted, rejected, superseded | as written; an import cannot accept or reject for an agent |
+
+Text after the word that contains \`open\`, such as \`accepted as the default, open to the owner\`, also makes it an open question. Any other word is reported, and the Decision is imported as proposed.
 
 ## What workers read
 
@@ -613,7 +640,8 @@ const cards = [
       'Several Issues toward one result belong under a Goal; create one when none fits.',
     rules: [
       'Write a Plan for non-trivial work and record binding choices as Decisions.',
-      'Starting implementation accepts agreed Decisions; an open Decision blocks only its own part, so propose a default and keep going elsewhere.',
+      'An approval or a delivered phase accepts agreed Decisions; the start of work alone accepts nothing; an open Decision blocks only its own part, so propose a default and keep going elsewhere.',
+      'Record an approval with plan.approve in the same turn, with the exact words; otherwise ask.',
       'To mark a Decision open, create it with kind: "open-question" (or a title starting with OPEN:) and put the recommended default in the decision text.',
       'Import plan folders with the existing Issue and Goal (--issue, --goal).',
       'For Visual Plan representation, see projects/planning-exhibits.',
@@ -861,7 +889,7 @@ translate meaning, not word order.`,
     slug: 'projects/delivery-lifecycle',
     name: 'Delivery lifecycle',
     summary:
-      'Write the whole plan (every Brief and Decision) and import it before the first worker; import plans with the existing Issue and Goal; merging is acceptance, so run eight76 run finalize with --pr right after merge and close by hand what it cannot; starting implementation accepts agreed Decisions; open Decisions block only their own part (propose a default, keep going); run plan.reconcile before removing a plan folder.',
+      'Write the whole plan (every Brief and Decision) and import it before the first worker; import plans with the existing Issue and Goal; merging is acceptance, so run eight76 run finalize with --pr right after merge and close by hand what it cannot; an approval or a delivered phase accepts agreed Decisions, and the start of work alone accepts nothing; record a chat approval with plan.approve in the same turn; open Decisions block only their own part (propose a default, keep going); run plan.reconcile before removing a plan folder.',
     enforcement: 'mandatory',
     scopeType: 'organization',
     workIntents: [],
@@ -877,7 +905,8 @@ translate meaning, not word order.`,
 - **Import plans with the existing Issue and Goal.** Pass \`--issue\` and \`--goal\` (or set \`Goal:\` in \`plan.md\` / \`goal\` in \`manifest.json\`) when running \`plan.import\` or \`eight76 plans import\`, so the Plan, existing Issue, and Goal link together instead of creating duplicates.
 - **Merging is acceptance.** The orchestrator verifies the work before merge. Right after merging, the orchestrator runs \`eight76 run finalize --run <id> --pr <url>\`, which closes the Run Issue, phase Issues and every Issue the pull request delivers (an Issue it names as remaining, deferred, follow-up, related or out of scope stays open), completes the Goal when its Issues are closed, removes worktrees and ends sessions.
 - **In review means a pull request is open.** Never leave an Issue In review as "waiting for the owner". If finalize cannot close an Issue, the orchestrator closes it and its Goal by hand before ending its session.
-- **Starting implementation accepts agreed Decisions.** When implementation of a Run starts, its Plan becomes active and every Decision agreed in discussion (or recorded as the default under delegated authority) becomes accepted.
+- **An approval or a delivered phase accepts agreed Decisions; the start of work alone accepts nothing.** The start of a Run makes its Plan active and changes no Decision. A person approves a Plan or a Goal on its page in the web app, or, for the Decisions of one Plan, in the chat with their orchestrator. A delivered phase (all its Issues closed, at least one done) accepts its agreed Decisions. In a project whose \`decisionApproval\` is \`human\`, only the button counts.
+- **Record a chat approval in the same turn.** The orchestrator records it with \`plan.approve\` (or \`eight76 plans approve\`) after the last import, with the exact words of the person. A question, praise or "continue" is no approval: then it asks. Workers and sub-agents cannot record one.
 - **An open Decision blocks only its own part.** Mark unresolved Decisions open (\`kind: "open-question"\` or a title starting with \`OPEN:\`) and propose a recommended default in the decision text. Only the Briefs or phases referencing that open Decision wait; keep going on every unblocked part. Launching a worker on a blocked Brief is refused with \`projects/brief-blocked-by-decision\` unless \`--allow-open-decisions\` (or \`allowOpenDecisions: true\`) is passed on purpose.
 - **Run \`plan.reconcile\` before removing a plan folder.** After merging, run \`eight76 run finalize\` and run the \`plan.reconcile\` workflow (\`dryRun\`) or \`eight76 plans reconcile\` until nothing remains, then delete \`plans/<slug>/\` in the same pull request.
 `,
@@ -1093,8 +1122,7 @@ Use the left-hand heading. Replace the synonyms on the right.
     enforcement: 'optional',
     scopeType: 'organization',
     workIntents: [],
-    changeSummary:
-      'Require an Issue summary, and a Goal for a long description',
+    changeSummary: 'Name the status and phases of a Decision file',
     body: `# Templates for 876 Projects records
 
 **Read when:** creating a record, planning-folder file or pull request description: Issue, Goal, milestone, Plan, phase, Brief, Report, Run, Decision, Behaviour change, handoff, update, research item, audit or UI specification.
@@ -1110,7 +1138,7 @@ A simple Issue is a sentence or two with no headings. Add sections only as neede
 Two things are required when you create an Issue:
 
 - A \`summary\` in plain language.
-- A \`goal\`, when the description is over 300 characters. An Issue with no Goal keeps its description at 300 characters or fewer.
+- A \`goal\`, when the description is over 300 characters. Without a Goal, add a line \`No Goal: <reason>\` of at least three words.
 
 | Type          | Available sections                                                                        |
 | ------------- | ----------------------------------------------------------------------------------------- |
@@ -1193,6 +1221,8 @@ Title names the deliverable (never "Plan..." or "Orchestrate..."). On completion
 ## Decision
 
 Title and one short paragraph of one to three sentences (context, choice, why). Add Considered options or Consequences only when a close option or concrete cost would not be obvious.
+
+A Decision file in a planning folder also states its status, and its phases when not every Brief that needs it names it. The planning folder standard has the words and an example.
 
 ## Behaviour change
 
@@ -1291,7 +1321,7 @@ Agents never mark something urgent just because they found it. Set a priority on
 ## Backlog hygiene
 
 - Search before creating. Update or link an existing Issue instead of adding a duplicate.
-- Give every new Issue a \`summary\`. Link it to its Goal (\`goal\`) when the description is over 300 characters.
+- Give every new Issue a \`summary\`. Link it to its Goal (\`goal\`) when the description is over 300 characters, or add a line \`No Goal: <reason>\` of at least three words.
 - Link duplicates, blocking and related Issues.
 - Cancel with a reason.
 - Not every observation becomes an Issue. Record what someone needs to act on.

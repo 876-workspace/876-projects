@@ -57,6 +57,13 @@ export const resolvedPreferenceSchema = z.object({
 })
 export type ResolvedPreference = z.infer<typeof resolvedPreferenceSchema>
 
+/** The settings of a read, and the keys it asked for that this API does not define. */
+export const preferenceListSchema = z.object({
+  preferences: z.array(resolvedPreferenceSchema),
+  unknownKeys: z.array(z.string()),
+})
+export type PreferenceList = z.infer<typeof preferenceListSchema>
+
 export const preferenceContextSchema = z.object({
   userId: z.string().min(1).optional(),
   projectId: z.string().min(1).optional(),

@@ -102,13 +102,15 @@ async function AgentsSettingsData({
             definition.group !== 'module-setup' &&
             definition.key !== AGENT_TYPES_KEY
         )}
-        values={valsResult.data}
+        values={valsResult.data.preferences}
         scope={scope}
         canEdit={canEdit}
         returnTo="/settings/agents"
       />
       <AgentTypesSection
-        resolved={valsResult.data.find((value) => value.key === AGENT_TYPES_KEY)}
+        resolved={valsResult.data.preferences.find(
+          (value) => value.key === AGENT_TYPES_KEY
+        )}
         scope={scope}
         canEdit={canEdit}
         returnTo="/settings/agents"

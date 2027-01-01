@@ -91,7 +91,10 @@ describe('eight76 delegate places the launch by its role', () => {
           delegation: { runtimeUpdate: vi.fn(), verify: vi.fn() },
         },
         preferences: {
-          list: vi.fn().mockResolvedValue({ data: [], error: null }),
+          list: vi.fn().mockResolvedValue({
+            data: { preferences: [], unknownKeys: [] },
+            error: null,
+          }),
         },
       },
     })

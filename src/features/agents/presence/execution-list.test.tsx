@@ -457,7 +457,7 @@ describe('display standard (PROJ-214)', () => {
 
   it.each([
     [{ endReason: { reason: 'crashed' as const, detail: 'Exited with code 1. https://x.io' } }, 'Stopped 21m ago: crashed'],
-    [{ endReason: { reason: 'canceled' as const, detail: null }, outcome: 'cancelled' }, 'Stopped 21m ago: cancelled'],
+    [{ endReason: { reason: 'canceled' as const, detail: null }, outcome: 'canceled' }, 'Stopped 21m ago: cancelled'],
     [{ endReason: { reason: 'lost' as const, detail: null }, report: null, taskCounts: { total: 1, completed: 1, inProgress: 0 } }, 'Stopped 21m ago: lost'],
     [{ endReason: { reason: 'auth' as const, detail: 'Please log in at https://x.io' } }, 'Stopped 21m ago: never started'],
     [{ supersededBy: 'w-next', endReason: null }, 'Stopped 21m ago: taken over'],
@@ -812,6 +812,77 @@ describe('finished agents behind one line', () => {
     )
     expect(titles()).toEqual(['Finished 1', 'Finished 2', 'Running 1'])
     expect(line('1 finished')).toBeInTheDocument()
+  })
+
+  const heading = () => screen.getByRole('heading', { level: 4 })
+
+  it.each([
+    ['for lack of memory', { reason: 'oom' as const, detail: null }],
+    ['at its time limit', { reason: 'max-runtime' as const, detail: null }],
+    ['when it was killed', { reason: 'canceled' as const, detail: null }],
+    ['with no recorded reason', null],
+  ])(
+    'reads a failed agent with a final report %s as stopped, report in reach',
+    (_, endReason) => {
+      const picked: string[] = []
+      render(
+        <LiveWorkers
+          executions={[
+            failed({
+              endReason,
+              report: { title: 'Final Report', status: 'final' },
+            }),
+          ]}
+          now={500}
+          onSelect={(id) => picked.push(id)}
+        />
+      )
+      expect(screen.getByTestId('row-status')).toHaveAttribute(
+        'data-status',
+        'attention'
+      )
+      expect(screen.getByTestId('row-face')).toHaveTextContent(/^Stopped/)
+      expect(heading()).toHaveTextContent('Agents · 1 need attention')
+      fireEvent.click(line('Review'))
+      expect(picked).toEqual(['failed'])
+    }
+  )
+
+  it('counts an agent that stopped without a report as needing attention', () => {
+    render(
+      <LiveWorkers
+        executions={[
+          finished(1),
+          failed({ outcome: null, startedAt: 1, finishedAt: 400 }),
+        ]}
+        now={500}
+      />
+    )
+    expect(screen.getByTestId('row-face')).toHaveTextContent(/^Stopped/)
+    expect(heading()).toHaveTextContent('Agents · 1 need attention · 1 done')
+  })
+
+  it.each([
+    [
+      'canceled',
+      { outcome: 'canceled', endReason: null, supersededBy: null },
+      '1 stopped',
+    ],
+    ['replaced', { supersededBy: 'run-2', endReason: null }, '1 stopped'],
+    [
+      'finished, workless',
+      { outcome: 'completed', startedAt: 40, changedPathCount: 0 },
+      '1 done',
+    ],
+  ])('keeps and counts a %s parent before its child', (_, patch, word) => {
+    const parent = failed(patch)
+    const child = { ...running(2), parentId: 'failed', depth: 2 }
+    render(
+      <LiveWorkers executions={[running(1), child, parent]} now={500} />
+    )
+    expect(titles()).toEqual(['Running 1', 'Failed worker', 'Running 2'])
+    expect(heading()).toHaveTextContent(`Agents · 2 running · ${word}`)
+    expect(screen.queryByTestId('finished-agents')).toBeNull()
   })
 
   it('shows the line alone when every agent has finished', () => {

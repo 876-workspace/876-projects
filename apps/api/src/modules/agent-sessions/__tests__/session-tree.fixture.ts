@@ -240,7 +240,7 @@ export async function createSessionTreeFixture(options: {
               : ''
             : 'implementer',
         status: ended
-          ? random.pick(['completed', 'failed', 'cancelled', 'canceled'])
+          ? random.pick(['completed', 'failed', 'canceled'])
           : random.chance(0.1) && !isFixed(node)
             ? 'queued'
             : 'running',
@@ -261,7 +261,7 @@ export async function createSessionTreeFixture(options: {
         sessionActivityAt: activity ? startedAt + 10n : null,
         sessionOutcome:
           ended && random.chance(0.8)
-            ? random.pick(['completed', 'failed', 'cancelled'])
+            ? random.pick(['completed', 'failed', 'canceled'])
             : null,
         identitySources: random.chance(0.5)
           ? { harness: 'observed', model: 'reported' }

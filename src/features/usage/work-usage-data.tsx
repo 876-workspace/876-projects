@@ -17,7 +17,9 @@ export const usageIsTracked = cache(
         ...(projectId ? { projectId } : {}),
       })
       .catch(() => ({ data: null }))
-    const tracking = data?.find((item) => item.key === 'usage.tracking')
+    const tracking = data?.preferences.find(
+      (item) => item.key === 'usage.tracking'
+    )
     return tracking?.value !== 'off'
   }
 )

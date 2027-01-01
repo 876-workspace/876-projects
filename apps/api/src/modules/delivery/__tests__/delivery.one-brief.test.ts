@@ -116,8 +116,8 @@ vi.mock('../delivery.decision-references.js', () => ({
   markDecisionDocsStale: vi.fn(),
 }))
 vi.mock('../../preferences/index.js', () => ({
-  resolveForProject: async () => [],
-  agentPreferences: async () => [],
+  resolveForProject: async () => ({ data: [], error: null }),
+  agentPreferences: async () => ({ data: [], error: null }),
 }))
 vi.mock('../../issues/index.js', () => ({
   retrieve: mocks.issueRetrieve,

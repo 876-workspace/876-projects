@@ -23,6 +23,7 @@ import * as repository from './delivery.repository.js'
 import {
   syncDecisionMentions,
   markDecisionDocsStale,
+  withDecisionPhases,
 } from './delivery.decision-references.js'
 import {
   assertDecisionApprovalAllowed,
@@ -1759,6 +1760,9 @@ export async function createDecision(
     decidedAt,
     decidedByUserId,
     decidedByExecutionId,
+    ...(body.status === 'accepted'
+      ? { acceptedVia: 'person', acceptedRevision: 1 }
+      : {}),
     provenance: body.provenance ?? 'native',
     sourceRef: body.sourceRef ?? null,
     revisionAuthor,
@@ -1798,9 +1802,10 @@ export async function retrieveDecision(
     tenantId,
     row.id
   )
+  const [decision] = await withDecisionPhases(tenantId, [row])
   return {
     data: serializeDecision({
-      ...row,
+      ...decision!,
       ...(knowledgeSource ? { knowledgeSource } : {}),
     }),
     error: null,
@@ -2004,6 +2009,16 @@ export async function updateDecision(
       }
     : undefined
 
+  // Only a verified person reaches this point with `accepted`.
+  const acceptance =
+    body.status === 'accepted' && isTransitionToDecided
+      ? {
+          acceptedVia: 'person',
+          acceptedRevision:
+            (existing.currentRevision ?? 1) + (revision ? 1 : 0),
+        }
+      : {}
+
   const row = await repository.updateDecision(existing.id, {
     ...(body.title !== undefined ? { title: body.title } : {}),
     ...(body.kind !== undefined ? { kind: body.kind } : {}),
@@ -2021,6 +2036,7 @@ export async function updateDecision(
       ? { supersededById: body.supersededById }
       : {}),
     ...decidedFields,
+    ...acceptance,
     ...(revision ? { revision } : {}),
     updatedAt: now(),
   })
@@ -2123,5 +2139,6 @@ export async function retrieveProjectDecisionByNumber(
   )
   if (!row || row.projectId !== project.id) return { data: null, error: getError('projects/decision-not-found') }
   const knowledgeSource = await repository.findDecisionKnowledgeSource(tenant.data.id, row.id)
-  return { data: serializeDecision({ ...row, ...(knowledgeSource ? { knowledgeSource } : {}) }), error: null }
+  const [decision] = await withDecisionPhases(tenant.data.id, [row])
+  return { data: serializeDecision({ ...decision!, ...(knowledgeSource ? { knowledgeSource } : {}) }), error: null }
 }

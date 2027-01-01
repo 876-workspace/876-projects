@@ -490,6 +490,15 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     refParam: 'taskId',
     legacy: 'delegation_status',
   },
+  'delivery_approval.get': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'approvalId',
+  },
+  'delivery_approval.list': {
+    route: 'read',
+    effect: 'read',
+  },
   'delivery_library.generate_discovery': {
     route: 'write',
     effect: 'write',
@@ -1141,6 +1150,10 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
   },
   'phase_note.resolve': {
     route: 'write',
+    effect: 'write',
+  },
+  'plan.approve': {
+    route: 'workflow',
     effect: 'write',
   },
   'plan.coordinator_claim': {

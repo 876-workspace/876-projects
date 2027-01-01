@@ -479,7 +479,7 @@ describe('compact run context over stored executions', () => {
 
   it('loads a Run whose executions hold every stored status', async () => {
     await useRealSerializer()
-    const stored = [...EXECUTION_STATUSES, 'cancelled']
+    const stored = EXECUTION_STATUSES
     mocks.repository.listExecutionsByRun.mockResolvedValue(
       stored.map((status, index) =>
         storedExecution(`agex_${index}`, { status })
@@ -488,10 +488,9 @@ describe('compact run context over stored executions', () => {
 
     const result = await getCompactRunContext('org_1', 'imprun_1')
 
-    expect(result.data?.executions.map((row) => row.status)).toEqual([
-      ...EXECUTION_STATUSES,
-      'canceled',
-    ])
+    expect(result.data?.executions.map((row) => row.status)).toEqual(
+      EXECUTION_STATUSES
+    )
   })
 
   it('answers 500 when the built payload fails its own schema', async () => {

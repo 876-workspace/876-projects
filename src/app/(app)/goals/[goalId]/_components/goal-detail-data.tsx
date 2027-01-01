@@ -10,6 +10,7 @@ import { toActivityEntries } from '@/features/activity/to-activity-entry'
 import { GoalDetailView } from '@/app/(app)/goals/[goalId]/_components/goal-detail'
 import { goalMetricQuery } from '@/app/(app)/goals/[goalId]/_components/goal-insights'
 import { PlansData } from '@/features/collaboration/components/plans-data'
+import { ApprovalData } from '@/features/collaboration/components/approval-data'
 import { loadModelUsage } from '@/features/usage/load-work-usage'
 import { WorkUsageData } from '@/features/usage/work-usage-data'
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
@@ -233,6 +234,16 @@ export async function GoalDetailData({
         fieldValues={values.data?.data ?? []}
         canEdit={canEdit}
       />
+
+      {canViewUsage ? (
+        <Suspense fallback={null}>
+          <ApprovalData
+            orgId={orgId}
+            target={{ goalId: goal.id }}
+            canEdit={canEdit}
+          />
+        </Suspense>
+      ) : null}
 
       <section aria-labelledby="goal-plans">
         <h2 id="goal-plans" className="text-fg text-small mb-2 font-medium">

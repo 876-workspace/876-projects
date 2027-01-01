@@ -287,7 +287,7 @@ describe('supervised launches', () => {
       executionId: 'exe_queued',
       kind: 'end-session',
       body: {
-        outcome: 'cancelled',
+        outcome: 'canceled',
         endReason: 'canceled',
         endDetail: 'cancelled by orchestrator: retargeting',
       },
@@ -842,7 +842,9 @@ describe('report ready', () => {
       runtimeStatus: 'exited',
       endReason: null,
       endClass: 'ok',
-      endDetail: expect.stringContaining('partial handoff'),
+      // The server refuses a detail without a reason; the end of the session
+      // carries the text as its summary.
+      endDetail: null,
     })
     const reports = delivered.filter((op) => op.kind === 'report')
     expect(reports).toHaveLength(1)
@@ -924,6 +926,62 @@ describe('report ready', () => {
     })
     expect(await until(ended)).toMatchObject({ endReason: 'completed' })
     expect(delivered.filter((op) => op.kind === 'report')).toEqual([])
+  })
+
+  // Regression: PROJ-1574, a failed read of the reports counted as no report.
+  it('waits for the reports of a worker that ended while they could not be read', async () => {
+    const filed = {
+      id: 'direct_report',
+      kind: 'implementation',
+      status: 'final',
+      result: 'completed',
+    } as ExecutionReport
+    const reports = vi
+      .fn<() => Promise<ExecutionReport[] | null>>()
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue([filed])
+    const { engine, outbox } = await createEngine({
+      api: () => ({ ...api(), reports }),
+      timing: { ...TIMING, reportWaitMs: 5000, failedLaunchMs: 15_000 },
+    })
+    await launch(engine, outbox, sh('exit 1'))
+    expect(await until(ended)).toMatchObject({
+      runtimeStatus: 'exited',
+      endReason: 'completed',
+    })
+  })
+
+  it('leaves the end of a worker to Projects when its reports stay unreadable', async () => {
+    const onStartupFailure = vi.fn(async () => true)
+    const { engine, outbox } = await createEngine({
+      api: () => ({ ...api(), reports: async () => null }),
+      timing: { ...TIMING, failedLaunchMs: 15_000 },
+      onStartupFailure,
+    })
+    const report = join(cwd, 'partial.md')
+    await launch(
+      engine,
+      outbox,
+      sh(`echo progress > '${report}'; echo "You've hit your usage limit"; exit 1`),
+      { reportPath: report }
+    )
+    expect(await until(ended)).toMatchObject({
+      runtimeStatus: 'exited',
+      exitCode: 1,
+      endReason: null,
+      endDetail: null,
+      terminationReason: expect.stringContaining('Its reports could not be read'),
+    })
+    await until(() =>
+      engine.state.entries['exec:exe_1']?.phase === 'finalized' || undefined
+    )
+    expect(onStartupFailure).not.toHaveBeenCalled()
+    expect(delivered.filter((op) => op.kind === 'end-session')).toEqual([])
+    // A final one would replace the report that the worker may have filed.
+    expect(delivered.filter((op) => op.kind === 'report')).toMatchObject([
+      { body: { kind: 'handoff', status: 'partial', bodyMarkdown: 'progress' } },
+    ])
   })
 
   it('is not sent at exit when no report was written', async () => {
@@ -1166,7 +1224,7 @@ describe('reboot recovery', () => {
       await outbox.flush()
       expect(delivered.at(-1)).toMatchObject({
         kind: 'end-session',
-        body: { outcome: 'cancelled' },
+        body: { outcome: 'canceled' },
       })
       expect(await processStartTime(pid)).toBe(startTime)
 
@@ -1881,7 +1939,7 @@ describe('Engine issue-closure cancellation, lost-execution recovery, and waiter
         state: 'ended',
         endedAt: '2026-11-24T04:00:00Z',
         processStatus: 'running',
-        outcome: 'cancelled',
+        outcome: 'canceled',
         endReason: { reason: 'auto-ended', detail: 'Issue closed' },
       } as unknown as AgentSessionStatus)
     ).toBeNull()
@@ -1899,7 +1957,7 @@ describe('Engine issue-closure cancellation, lost-execution recovery, and waiter
                 state: 'ended',
                 endedAt: '2026-11-24T04:00:00Z',
                 processStatus: 'running',
-                outcome: 'cancelled',
+                outcome: 'canceled',
                 endReason: { reason: 'auto-ended', detail: 'Issue closed' },
                 children: [],
               }
@@ -3312,7 +3370,7 @@ describe('PROJ-244: stalled worker and mid-run quota detection', () => {
               state: firstEnded ? 'ended' : 'active',
               endedAt: firstEnded ? '2026-12-01T22:30:00Z' : null,
               processStatus: null,
-              outcome: firstEnded ? 'cancelled' : null,
+              outcome: firstEnded ? 'canceled' : null,
               endReason: null,
               children: [],
             } as unknown as AgentSessionStatus

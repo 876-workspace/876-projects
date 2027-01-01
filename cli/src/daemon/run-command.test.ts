@@ -92,7 +92,7 @@ function setup(
 ) {
   const lines: string[] = []
   const preferencesList = vi.fn().mockResolvedValue({
-    data: options.preferences ?? [],
+    data: { preferences: options.preferences ?? [], unknownKeys: [] },
     error: null,
   })
   const create = vi.fn().mockResolvedValue(

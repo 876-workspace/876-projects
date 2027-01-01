@@ -1147,7 +1147,11 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(result.data?.finalization?.issueLifecycle).toBe('completed')
       expect(
         await prisma.execution.findUnique({ where: { id: executionId } })
-      ).toMatchObject({ status: 'completed' })
+      ).toMatchObject({
+        status: 'completed',
+        terminationReason:
+          'completed: The delivery closed with the result completed.',
+      })
       expect(
         await prisma.issue.findUnique({ where: { id: issueId } })
       ).toMatchObject({ status: 'done' })

@@ -12,7 +12,7 @@ const ok = <T>(data: T) => ({ data, error: null })
 const route = (access?: string) =>
   ({ harness: 'codex', access }) as unknown as InstallRoute
 const prefs = (rows: { key: string; value: unknown }[]) => ({
-  preferences: { list: async () => ok(rows) },
+  preferences: { list: async () => ok({ preferences: rows, unknownKeys: [] }) },
 })
 
 describe('resolveLaunchAccess', () => {

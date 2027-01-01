@@ -30,7 +30,7 @@ const hook = createHookClient(
     credential: { headersFor: async () => ({ data: {}, error: null }) },
   },
   undefined,
-  { homeDir }
+  { homeDir, env: {} }
 )
 if (call === 'read') await hook.isOpen('agex_1')
 else await hook.update('agex_1', { identity: { model: 'new-model' } })
@@ -124,7 +124,7 @@ const hook = () =>
       credential: { headersFor: async () => ({ data: {}, error: null }) },
     },
     undefined,
-    { homeDir: home }
+    { homeDir: home, env: {} }
   )
 
 /** Runs the hook until its request reaches the server, then kills it. */

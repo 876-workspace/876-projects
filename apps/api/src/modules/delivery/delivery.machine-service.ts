@@ -75,6 +75,17 @@ export function selectMatchingMachines(
 }
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
+
+/** Whether this is a token that the machine holds now. */
+export async function isMachineToken(
+  tenantId: string,
+  machineId: string,
+  token: string
+): Promise<boolean> {
+  return Boolean(
+    await repository.findMachineCredential(tenantId, machineId, hash(token))
+  )
+}
 type ListedMachineRow = Awaited<
   ReturnType<typeof repository.listMachines>
 >[number]

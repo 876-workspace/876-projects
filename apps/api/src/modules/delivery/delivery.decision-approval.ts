@@ -4,6 +4,25 @@ import { retrieveDecisionApproval } from './delivery.policy-repository.js'
 
 const REVIEW_STATUSES = new Set(['accepted', 'rejected'])
 
+type CreatedRecord = { id: string; createdAt: bigint }
+
+/** The part of an id that orders by creation time. */
+export function idTime(id: string): string {
+  return id.slice(id.indexOf('_') + 1)
+}
+
+/** Ids order by creation time, which tells apart two records of one second. */
+export function addedAfter(
+  decision: CreatedRecord,
+  approval: CreatedRecord
+): boolean {
+  return (
+    decision.createdAt > approval.createdAt ||
+    (decision.createdAt === approval.createdAt &&
+      idTime(decision.id) > idTime(approval.id))
+  )
+}
+
 /**
  * Acceptance and supersession require a verified person. Rejection follows
  * the project's decision-approval policy. A caller is non-human when an Execution is named, when the

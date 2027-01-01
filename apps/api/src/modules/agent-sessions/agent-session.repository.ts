@@ -9,6 +9,7 @@ import {
   TERMINAL_RUN_STATUSES,
 } from '../delivery/delivery.lifecycle.js'
 import { expirePendingAccessRequests } from '../delivery/index.js'
+import { skipOpenTodos } from '../delivery/delivery.open-todos.js'
 import { produceChildLostNotice } from '../delivery/delivery.notice-service.js'
 import {
   endClosedRunExecutions,
@@ -52,13 +53,13 @@ export async function projectOfSession(tenantId: string, id: string) {
   return session?.run.projectId ?? null
 }
 
-/** The Project of the open session with this harness reference. */
-export async function projectOfOpenNativeRef(
+/** The open session with this harness reference, and its Project. */
+export async function placeOfOpenNativeRef(
   tenantId: string,
   nativeRef: string
 ) {
   const session = await findOpenByNativeRef(prisma, tenantId, nativeRef)
-  return session?.run.projectId ?? null
+  return session ? { id: session.id, projectId: session.run.projectId } : null
 }
 
 /** Caller holds the Run and execution locks, shared with launcher writes. */
@@ -738,8 +739,8 @@ export async function reconcile(
   const staleEnded = await tx.execution.updateMany({
     where: stale,
     data: {
-      status: 'cancelled',
-      sessionOutcome: 'cancelled',
+      status: 'canceled',
+      sessionOutcome: 'canceled',
       finishedAt: timestamp,
       updatedAt: timestamp,
       reportSummary: 'Auto-ended after one hour without server activity.',
@@ -752,8 +753,8 @@ export async function reconcile(
   const staleChildEnded = await tx.execution.updateMany({
     where: staleChild,
     data: {
-      status: 'cancelled',
-      sessionOutcome: 'cancelled',
+      status: 'canceled',
+      sessionOutcome: 'canceled',
       finishedAt: timestamp,
       updatedAt: timestamp,
       reportSummary: STALLED_CHILD_SUMMARY,
@@ -915,7 +916,7 @@ export async function reconcile(
         (r) => r.kind === 'recovery'
       )
       let nextStatus: 'completed' | 'canceled' | 'failed'
-      let nextOutcome: 'completed' | 'handed_off' | 'cancelled' | 'failed'
+      let nextOutcome: 'completed' | 'handed_off' | 'canceled' | 'failed'
       if (finalReport) {
         if (finalReport.result === 'failed') {
           nextStatus = 'failed'
@@ -929,7 +930,7 @@ export async function reconcile(
         }
       } else if (binding.runtimeStatus === 'cancelled') {
         nextStatus = 'canceled'
-        nextOutcome = 'cancelled'
+        nextOutcome = 'canceled'
       } else if (cleanExit) {
         // The result is not known, so a person or the parent must review it.
         nextStatus = 'completed'
@@ -1042,7 +1043,7 @@ export async function reconcile(
           tenantId,
           id: { in: nonBindingIds },
           finishedAt: timestamp,
-          status: 'cancelled',
+          status: 'canceled',
         },
         select: { id: true },
       })
@@ -1050,6 +1051,7 @@ export async function reconcile(
     }
   }
   if (reconciledIds.size > 0) {
+    await skipOpenTodos(tx, tenantId, [...reconciledIds], timestamp)
     await expirePendingAccessRequests(
       tx,
       tenantId,
@@ -1216,6 +1218,20 @@ export async function startLookups(
   return { project, goal, issue, state, type }
 }
 
+const ownershipSelect = {
+  id: true,
+  runtimeBinding: {
+    select: {
+      account: true,
+      machine: { select: { id: true, ownerUserId: true, visibility: true } },
+    },
+  },
+  issueClaims: {
+    select: { ownerUserId: true, ownerName: true, accountLabel: true },
+    orderBy: { createdAt: 'desc' },
+  },
+} satisfies Prisma.ExecutionSelect
+
 /**
  * The stored facts that say whose each Execution is, and the account it runs
  * on. A session row has no owner of its own.
@@ -1228,18 +1244,75 @@ export function listOwnershipFacts(
 ) {
   return db.execution.findMany({
     where: { tenantId, id: { in: [...ids] } },
+    select: ownershipSelect,
+  })
+}
+
+const sessionLineSelect = {
+  ...ownershipSelect,
+  parentExecutionId: true,
+  runId: true,
+  assignedIssueId: true,
+  run: { select: { projectId: true, issueId: true } },
+} satisfies Prisma.ExecutionSelect
+
+/** A session and its ancestors with their ownership facts, the session first. */
+export async function sessionLine(
+  tenantId: string,
+  id: string,
+  db: Pick<Prisma.TransactionClient, 'execution'> = prisma
+) {
+  const read = (sessionId: string) =>
+    db.execution.findFirst({
+      where: { tenantId, id: sessionId },
+      select: sessionLineSelect,
+    })
+  const line: NonNullable<Awaited<ReturnType<typeof read>>>[] = []
+  let next: string | null = id
+  while (next && !line.some((session) => session.id === next)) {
+    const session = await read(next)
+    if (!session) break
+    line.push(session)
+    next = session.parentExecutionId
+  }
+  return line
+}
+
+/** The machines a start or a continue of this session was sent to. */
+export async function machinesSentTo(tenantId: string, executionId: string) {
+  const commands = await prisma.daemonCommand.findMany({
+    where: {
+      tenantId,
+      executionId,
+      kind: { in: ['delegate_start', 'resume'] },
+    },
+    select: { machineId: true },
+  })
+  if (!commands.length) return []
+  return prisma.machine.findMany({
+    where: { tenantId, id: { in: commands.map((item) => item.machineId) } },
+    select: { id: true, ownerUserId: true },
+  })
+}
+
+/** The assigned Issues, among these sessions, of another Project than their Run's. */
+export async function assignedIssuesElsewhere(
+  tenantId: string,
+  ids: readonly string[]
+) {
+  const sessions = await prisma.execution.findMany({
+    where: { tenantId, id: { in: [...ids] }, assignedIssueId: { not: null } },
     select: {
       id: true,
-      runtimeBinding: {
-        select: {
-          account: true,
-          machine: { select: { ownerUserId: true, visibility: true } },
-        },
-      },
-      issueClaims: {
-        select: { ownerUserId: true, ownerName: true, accountLabel: true },
-        orderBy: { createdAt: 'desc' },
+      run: { select: { projectId: true } },
+      assignedIssue: {
+        select: { projectId: true, creatorActorId: true, title: true },
       },
     },
   })
+  return sessions.flatMap(({ id, run, assignedIssue }) =>
+    assignedIssue && assignedIssue.projectId !== run.projectId
+      ? [{ sessionId: id, issue: assignedIssue }]
+      : []
+  )
 }

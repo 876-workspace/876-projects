@@ -82,16 +82,11 @@ describe('stored execution serialization', () => {
     expect(execution.runtimeConfiguration).toEqual(configuration)
   })
 
-  it.each([...EXECUTION_STATUSES, 'cancelled'])(
-    'reads the stored status %s',
-    (status) => {
-      const execution = serializeExecution(executionRow({ status }))
+  it.each(EXECUTION_STATUSES)('reads the stored status %s', (status) => {
+    const execution = serializeExecution(executionRow({ status }))
 
-      expect(execution.status).toBe(
-        status === 'cancelled' ? 'canceled' : status
-      )
-    }
-  )
+    expect(execution.status).toBe(status)
+  })
 
   it.each([
     { status: 'not-a-status' },

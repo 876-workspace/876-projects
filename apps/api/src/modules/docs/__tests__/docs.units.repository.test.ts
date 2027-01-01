@@ -18,7 +18,9 @@ const tx = vi.hoisted(() => ({
   execution: { findFirst: vi.fn() },
   activityEvent: { count: vi.fn(), create: vi.fn() },
 }))
-const resolveForProject = vi.hoisted(() => vi.fn(async () => []))
+const resolveForProject = vi.hoisted(() =>
+  vi.fn(async () => ({ data: [], error: null }))
+)
 vi.mock('../../../db/index.js', () => ({
   prisma: { $transaction: async (fn: (tx: unknown) => unknown) => fn(tx) },
 }))

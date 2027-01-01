@@ -35,14 +35,9 @@ export function serializeTaskWorkers(
   }))
   const statuses = rows.map((row) => row.status)
   const workerStatus =
-    [
-      'running',
-      'queued',
-      'failed',
-      'interrupted',
-      'cancelled',
-      'canceled',
-    ].find((status) => statuses.includes(status)) ??
+    ['running', 'queued', 'failed', 'interrupted', 'canceled'].find((status) =>
+      statuses.includes(status)
+    ) ??
     (statuses.length && statuses.every((status) => status === 'completed')
       ? 'completed'
       : (statuses[0] ?? null))
