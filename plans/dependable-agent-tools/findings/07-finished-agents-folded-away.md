@@ -57,3 +57,10 @@ Line numbers are those of `main` at `5cfd65ee8`. None is about security, money o
 - What is wrong: `stale` tests `!execution.live` after line 220 has already returned for that case. Nobody notices it in use; it misleads a reader.
 - What should happen: remove the test.
 - Basis: read. Confidence: high.
+
+## CI stops before its tests on every pull request
+
+- Where: `apps/api/prisma/schema/calendar.prisma:32`
+- What is wrong: `ReminderOffset.retryAt` is a `DateTime` without `@db.Timestamptz(3)`, so `check:database` fails. It is the first command of `pnpm typecheck` in the job `verify`, so the typecheck, the Docs tests, the SDK contracts, the MCP tests and the frontend tests of that job never run. All seven pull requests of this plan show a red `verify`, and a real mistake would look the same.
+- What should happen: a migration and the missing attribute, or a baseline entry with a reason.
+- Basis: ran `node scripts/check-database-schema.mjs`, and read the log of the job. This branch changes no schema. Confidence: high for the cause on this pull request. Not confirmed that the other six fail for the same reason; their logs would settle it.
