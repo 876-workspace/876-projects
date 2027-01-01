@@ -53,7 +53,7 @@ As the Brief says: `cli.ts` sent every `delegate` without `--dry-run` to `comman
 | Typecheck of `cli` and of `mcp` | Passed |
 | `eslint` on the changed files | No new error. Three older `prefer-const` errors in `index.ts` stay |
 | `pnpm check:database` | Fails on `ReminderOffset.retryAt`, not part of this change (finding 14) |
-| Checks on GitHub | Did not start: GitHub reports a problem with the billing of the account |
+| Checks on GitHub | `attribution` and `metadata` passed. `verify` runs `pnpm check:database` before the tests and is expected to stop there for the reason above. An earlier run did not start, because GitHub reported a problem with the billing of the account |
 
 The daemon test starts a real daemon, which takes the command from a stand-in for Projects and reports the refusal of a missing folder.
 
