@@ -42,6 +42,7 @@ Phase 14 repairs two urgent faults that Phase 1 found: any member could stop the
 | 12 | State of a plan from its Issues | PROJ-1616 | 10, 11 | briefs/12-state-of-a-plan-from-its-issues.md |
 | 13 | Correction of delivered plans | PROJ-1618, PROJ-1619 | 12 | briefs/13-correction-of-delivered-plans.md |
 | 14 | Rights over machines and worker access | PROJ-1620, PROJ-1621 | 1 | briefs/14-rights-over-machines-and-worker-access.md |
+| 15 | Rules of a launch without an answer | PROJ-1624, PROJ-1625 | 4 | briefs/15-rules-of-a-launch-without-an-answer.md |
 
 Four run at a time, 1, 4, 2 and 6 first, because the credit is $75 for each 24 hours. Phases 10 and 11 come next. Phase 12 starts when 10 and 11 are ready, and Phase 13 when 12 is ready; neither waits for a merge. `guidance/duet-tasks.md` names what two phases touch.
 

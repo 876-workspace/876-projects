@@ -31,6 +31,7 @@
 | 12 | PROJ-1616 | | not started |
 | 13 | PROJ-1618, PROJ-1619 | | not started |
 | 14 | PROJ-1620, PROJ-1621 | | next free place, after Phase 1 is merged |
+| 15 | PROJ-1624, PROJ-1625 | | after Phase 4 is merged |
 
 ## Each review
 
@@ -38,7 +39,8 @@
 2. Read the whole diff, the report and `findings/`. File each confirmed finding as its own Issue.
 3. Run the checks of the Brief on the test machine, on the newest commit.
 4. Phase 1: two accounts. Phase 2: the migration on a copy of the live rows. Phases 5 and 6: real Rex on both machines. Phase 7: each coding tool. Phases 9, 10 and 11: pictures to the owner. Phase 10: try each way to approve with a worker, a delegated credential and a second account. Phase 12: a plan whose Issues are closed by hand. Phase 13: the preview on a copy of the live rows.
-5. Merge with a real merge, Phases 1, 2 and 4 first. Phases 10, 11, 12 and 13 merge in this order. Close the Issues in the same turn.
+5. When Phase 6 merges, one test file conflicts with Phase 2.
+   Merge with a real merge, Phases 1, 2 and 4 first. Phases 10, 11, 12 and 13 merge in this order. Close the Issues in the same turn.
 
 ## Release
 
