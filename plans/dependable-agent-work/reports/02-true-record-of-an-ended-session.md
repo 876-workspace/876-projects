@@ -63,7 +63,22 @@ No list of ended executions holds two spellings.
 
 ## Checks
 
-@@CHECKS@@
+| Check | Result |
+| --- | --- |
+| New tests on the old code | 12 of 13 fail, as they should. The migration test passes there, because it runs the migration file itself |
+| API tests, all | 7,205 passed, 0 failed, 892 skipped (they need a database) |
+| Database tests (`test:delivery-db`, PostgreSQL 16) | 518 passed, 3 failed. The same 3 fail on the plan branch without this change: `live-records` (size 6007 of 6000), `session-tree` (revision), `work-handoffs.settlement` (two reports) |
+| Migration on a copy with 60,000 rows | 20,000 canceled rows in one spelling, 60,000 rows and 50,000 ended ones before and after. A second run changes nothing |
+| All migrations on an empty database | Apply |
+| Command line tests | Full run before the last fix: 2,958 passed, 5 failed. Two came from this change and are fixed: `engine` and `rex-forwarder` pass. The other 3 (`knowledge-sync`, `run-finalize`) fail without this change too, because this machine rewrites `git@github.com` addresses |
+| MCP tests | 1,212 passed, 3 expected failures |
+| SDK tests | 2,191 passed |
+| Web tests of agents, fleet and plans | Passed |
+| Typecheck of API, web, SDK, MCP and CLI | Clean |
+| `pnpm check:database`, `check:architecture` | Pass |
+| ESLint on the changed files | 0 errors |
+
+**Not run:** the other web tests, browser tests, the other database suites, anything on a real machine or a deployed service. The checks on GitHub did not start, because of a billing problem of the account.
 
 ## Known limitations
 

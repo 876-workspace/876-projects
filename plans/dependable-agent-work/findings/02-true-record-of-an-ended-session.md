@@ -1,6 +1,6 @@
 # Findings: True record of an ended session
 
-None is urgent. Each one was read in the code, not run.
+None is urgent. Each one was read in the code, not run, except the tests in the last entry.
 
 ## A worker that Rex cancels keeps an end reason nobody can read
 
@@ -43,3 +43,10 @@ None is urgent. Each one was read in the code, not run.
 - **What is wrong:** the same word has two spellings in one API answer, for example in `GET` of one delegation. Nobody is misled today, but each comparison has to know which part it reads. This is the same fault as PROJ-1563 in parts with a status of their own.
 - **Should be:** `canceled` in all of them. The machines send two of the three, so daemon and API have to change together.
 - **Sure:** yes.
+
+## Three database tests and three command line tests fail without this change
+
+- **Where:** `live-records.integration.test.ts` ("answers level 1 of the example within its size", 6007 of 6000 bytes), `session-tree.integration.test.ts` ("never keeps a revision when time alone changed the answer"), `work-handoffs.settlement.integration.test.ts:332` (two reports where one is expected). In `cli`: two tests of `knowledge-sync.test.ts` and one of `run-finalize.test.ts`.
+- **What is wrong:** the database tests fail on the plan branch, run three times with PostgreSQL 16. The command line tests compare the address of a Git remote with `git@github.com`, which a machine that rewrites such addresses answers in another form.
+- **Should be:** the plan asks that no test is left that fails on `main`.
+- **Sure:** that they fail, yes. The causes of the database tests are not confirmed. A run with PostgreSQL 18, which the checks on GitHub use, would show whether the version matters.
