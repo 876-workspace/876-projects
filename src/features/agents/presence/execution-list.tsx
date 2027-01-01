@@ -304,12 +304,12 @@ export function WorkerRow({
           data-testid="row-status"
           data-status={status.kind}
           data-face={status.face ?? undefined}
-          className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+          className="flex min-w-0 items-start gap-x-2"
         >
           <StatusIcon status={status} />
           <span
             data-testid="row-face"
-            className="text-xs [overflow-wrap:anywhere]"
+            className="min-w-0 text-xs leading-4 [overflow-wrap:anywhere]"
           >
             <span
               className={cn(

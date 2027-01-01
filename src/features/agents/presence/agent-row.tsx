@@ -105,14 +105,18 @@ export function shownType(
   return role ? (builtIn ?? capitalizeRole(role)) : null
 }
 
-const ROLE_ICONS: Record<string, ComponentType<{ className?: string }>> = {
-  orchestrator: Users,
-  planner: ClipboardList,
-  researcher: SearchIcon,
-  implementer: Code,
-  reviewer: Eye,
-  verifier: ShieldCheck,
-  documenter: ReceiptText,
+/** Each role has its own icon and hue; green, amber and red stay for status. */
+const ROLES: Record<
+  string,
+  { icon: ComponentType<{ className?: string }>; className: string }
+> = {
+  orchestrator: { icon: Users, className: 'bg-filled text-fg' },
+  planner: { icon: ClipboardList, className: 'bg-violet-soft text-violet-fg' },
+  researcher: { icon: SearchIcon, className: 'bg-teal-soft text-teal-fg' },
+  implementer: { icon: Code, className: 'bg-blue-soft text-blue-fg' },
+  reviewer: { icon: Eye, className: 'bg-pink-soft text-pink-fg' },
+  verifier: { icon: ShieldCheck, className: 'bg-violet-soft text-violet-fg' },
+  documenter: { icon: ReceiptText, className: 'bg-slate-soft text-slate-fg' },
 }
 
 /** What the agent was launched as, beside its name. Nothing when it says nothing. */
@@ -126,11 +130,17 @@ function RoleBadge({
     shownType(execution) ??
     (role === 'implementer' ? AGENT_TYPES.implementer.name : null)
   if (!label) return null
-  const Icon = ROLE_ICONS[role] ?? Sparkles
+  const { icon: Icon, className } = ROLES[role] ?? {
+    icon: Sparkles,
+    className: 'bg-filled text-fg-muted',
+  }
   return (
     <span
       data-testid="agent-role"
-      className="bg-filled text-fg-muted inline-flex h-5 shrink-0 items-center gap-1 rounded-full ps-1.5 pe-2 text-[11px] font-medium"
+      className={cn(
+        'inline-flex h-5 shrink-0 items-center gap-1 rounded-full ps-1.5 pe-2 text-[11px] font-medium',
+        className
+      )}
     >
       <Icon aria-hidden className="size-3" />
       {label}

@@ -109,6 +109,7 @@ async function readList(
   of: string,
   orchestrator: string | undefined,
   scope: LiveScope | undefined,
+  expand: readonly string[] | undefined,
   held: Snapshot | null,
   signal: AbortSignal
 ): Promise<Snapshot> {
@@ -117,11 +118,44 @@ async function readList(
     ? await readAgents(orchestrator, signal)
     : await readPages<LiveOrchestrator>(
         'orchestrators',
-        new URLSearchParams(scope ? { scope } : {}),
+        new URLSearchParams([
+          ...(scope ? [['scope', scope]] : []),
+          ...(expand ?? []).map((path) => ['expand[]', path]),
+        ]),
         LIVE_LIMITS.orchestrators.max,
         signal
       )
   return { of, ...list, orchestrator: held?.orchestrator ?? null, readAt }
+}
+
+/**
+ * The changes with each Goal as the held list has it, because `changes` cannot
+ * expand one. Null when a record names a Goal that no held record does.
+ */
+function withHeldGoals(
+  held: readonly LiveRecord[],
+  changes: readonly (LiveRecord | LiveDeleted)[]
+) {
+  const goals = new Map<string, LiveOrchestrator['goal']>()
+  for (const record of held)
+    if (record.object === 'live.orchestrator' && record.goal)
+      goals.set(
+        typeof record.goal === 'string' ? record.goal : record.goal.id,
+        record.goal
+      )
+  let unknown = false
+  const named = changes.map((change) => {
+    if (
+      change.object !== 'live.orchestrator' ||
+      'deleted' in change ||
+      typeof change.goal !== 'string'
+    )
+      return change
+    const goal = goals.get(change.goal)
+    if (!goal) unknown = true
+    return goal ? { ...change, goal } : change
+  })
+  return unknown ? null : named
 }
 
 /** The held list brought up to date, or null when it has to be read again. */
@@ -129,6 +163,7 @@ async function readChanges(
   held: Snapshot,
   orchestrator: string | undefined,
   scope: LiveScope | undefined,
+  expand: readonly string[] | undefined,
   signal: AbortSignal
 ): Promise<Snapshot | null> {
   if (!held.cursor || Date.now() - held.readAt >= FULL_READ_AFTER_MS)
@@ -145,9 +180,13 @@ async function readChanges(
   }
   // No cursor means that more changed than one answer holds.
   if (!changes.cursor) return null
+  const data = expand?.includes('data.goal')
+    ? withHeldGoals(held.records, changes.data)
+    : changes.data
+  if (!data) return null
   const records = applyLiveChanges<LiveRecord>(
     held.records,
-    changes.data,
+    data,
     orchestrator ? 'live.agent' : 'live.orchestrator'
   )
   const parent = changes.data.find(
@@ -187,6 +226,7 @@ export function useLiveRecords({
   scope,
   initial,
   enabled,
+  expand,
 }: LiveRecordsOptions<LiveRecord> & {
   orchestrator?: string
 }): LiveRecords<LiveRecord> {
@@ -212,8 +252,8 @@ export function useLiveRecords({
       try {
         const next =
           (before &&
-            (await readChanges(before, orchestrator, scope, signal))) ||
-          (await readList(of, orchestrator, scope, before, signal))
+            (await readChanges(before, orchestrator, scope, expand, signal))) ||
+          (await readList(of, orchestrator, scope, expand, before, signal))
         // The poll drops an aborted answer, so the cursor must not move.
         if (!signal.aborted) held.current = next
         return {
@@ -229,7 +269,7 @@ export function useLiveRecords({
           : { kind: 'error', status: error.status }
       }
     },
-    [of, orchestrator, scope]
+    [of, orchestrator, scope, expand]
   )
   const live = useLiveSnapshot(
     start.snapshot,

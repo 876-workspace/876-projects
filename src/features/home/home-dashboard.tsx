@@ -6,7 +6,6 @@ import Link from 'next/link'
 import { ProjectMark } from '@/design-system/primitives/project-mark'
 import type { ReactNode } from 'react'
 import type {
-  FleetStatus,
   MyWork,
   MyWorkAgentIssue,
   MyWorkIssue,
@@ -30,11 +29,13 @@ import {
 import { issuesHref } from '@/features/projects/issues/issue-links'
 import type { MyWorkResult } from '@/types/issues'
 
+import { HomeAgentCard } from './home-agent-card.js'
 import { useLiveAgents, type AgentsSeed } from './live-agents.js'
-import { FleetFactsProvider } from '@/features/agents/fleet/fleet-facts'
-import { groupSessionsByUser } from '@/features/agents/fleet/group-by-user'
-import { UserAgents } from '@/features/agents/fleet/user-agents'
-import { isLiveSession } from '@/features/agents/presence/adapter'
+import { PersonCards } from '@/features/agents/fleet/person-cards'
+import {
+  groupOrchestratorsByPerson,
+  isLiveOrchestrator,
+} from '@/features/agents/presence/live-adapter'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Section, SectionHeader } from '@/components/patterns/section'
 import {
@@ -62,6 +63,7 @@ function RegionUnavailable({ children }: { children: ReactNode }) {
 
 const ISSUE_LIMIT = 5
 const PROJECT_LIMIT = 5
+const AGENT_CARD_LIMIT = 5
 
 export type HomeHeadlineMetrics = {
   user: HeadlineMetrics
@@ -229,16 +231,18 @@ export function ActiveProjects({
   projects: HomeDashboardProjectSummary[]
   seed: AgentsSeed
 }) {
-  const active = useLiveAgents(seed).data
+  const active = useLiveAgents(seed).data.filter(isLiveOrchestrator)
   const counts = new Map<string, { runs: Set<string>; agents: Set<string> }>()
   for (const work of active) {
-    const entry = counts.get(work.projectId) ?? {
+    const projectId =
+      typeof work.project === 'string' ? work.project : work.project.id
+    const entry = counts.get(projectId) ?? {
       runs: new Set(),
       agents: new Set(),
     }
-    entry.runs.add(work.runId)
+    entry.runs.add(work.run)
     entry.agents.add(work.id)
-    counts.set(work.projectId, entry)
+    counts.set(projectId, entry)
   }
   const rows = projects
     .filter(
@@ -328,23 +332,17 @@ export function AgentsSection({
   seed,
   projects,
   viewer = { id: '' },
-  fleet = null,
 }: {
   canViewDelivery: boolean
   seed: AgentsSeed
   projects: HomeDashboardProjectSummary[]
   viewer?: { id: string; name?: string | null; avatar?: string | null }
-  /** Names the machines; without it the cards show none. */
-  fleet?: FleetStatus | null
 }) {
   const agents = useLiveAgents(seed)
-  const liveAgents = groupSessionsByUser(
-    agents.data.filter((session) => isLiveSession(session, agents.now)),
-    fleet?.machines ?? [],
+  const people = groupOrchestratorsByPerson(
+    agents.data.filter(isLiveOrchestrator),
     viewer,
-    'organization',
-    agents.now,
-    Object.fromEntries(projects.map(({ id, name }) => [id, name]))
+    AGENT_CARD_LIMIT
   )
   return (
     <Section>
@@ -352,7 +350,7 @@ export function AgentsSection({
         title="Agents"
         href={canViewDelivery ? '/agents' : undefined}
       />
-      {canViewDelivery && liveAgents.length ? (
+      {canViewDelivery && people.length ? (
         <div className="space-y-3">
           {agents.failed || agents.authRequired ? (
             <RegionUnavailable>
@@ -360,20 +358,33 @@ export function AgentsSection({
               sessions.
             </RegionUnavailable>
           ) : null}
-          <FleetFactsProvider fleet={fleet}>
-            <div className="space-y-6">
-              {liveAgents.map((user) => (
-                <UserAgents
-                  key={user.userId}
-                  user={user}
-                  now={agents.now}
-                  onSelect={(id) => {
-                    window.location.href = `/agents?session=${encodeURIComponent(id)}`
-                  }}
-                />
-              ))}
-            </div>
-          </FleetFactsProvider>
+          <div className="space-y-6">
+            {people.map((person) => (
+              <PersonCards
+                key={person.id}
+                label={person.label}
+                avatar={person.avatar}
+                running={person.running}
+                stalled={person.stalled}
+                places={person.projects.map(({ id, keyPrefix, runs }) => ({
+                  id,
+                  project:
+                    projects.find((project) => project.id === id)?.name ??
+                    keyPrefix,
+                  cards: runs.map(({ key, orchestrators }) => (
+                    <HomeAgentCard
+                      key={key}
+                      orchestrators={orchestrators}
+                      now={agents.now}
+                      onSelect={(sessionId) => {
+                        window.location.href = `/agents?session=${encodeURIComponent(sessionId)}`
+                      }}
+                    />
+                  )),
+                }))}
+              />
+            ))}
+          </div>
         </div>
       ) : (
         <Card>
