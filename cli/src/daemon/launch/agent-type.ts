@@ -109,7 +109,7 @@ export async function requestedAgentType(
     )
     if (!result.error) {
       read = true
-      types = typePreferences(result.data).types
+      types = typePreferences(result.data.preferences).types
     }
   } catch {
     // Unreadable settings leave the built-in types; the API checks again.

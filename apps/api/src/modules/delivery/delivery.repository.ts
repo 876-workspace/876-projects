@@ -2682,7 +2682,11 @@ export async function listExecutionIdsByRunAndModel(
 export function retrieveExecutionPlace(tenantId: string, id: string) {
   return prisma.execution.findFirst({
     where: { id, tenantId },
-    select: { runId: true, parentExecutionId: true },
+    select: {
+      runId: true,
+      parentExecutionId: true,
+      launchedByExecutionId: true,
+    },
   })
 }
 

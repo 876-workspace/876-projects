@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   endClosedRunExecutions: vi.fn(),
   endSessionDescendants: vi.fn(),
   findOpenByNativeRef: vi.fn(),
+  placeOfOpenNativeRef: vi.fn(),
   replaceWorkers: vi.fn(),
   diagnoseInvalidWorkers: vi.fn(),
   projectOfSession: vi.fn(),
@@ -112,6 +113,7 @@ vi.mock('./agent-session.repository.js', () => ({
   endClosedRunExecutions: mocks.endClosedRunExecutions,
   endSessionDescendants: mocks.endSessionDescendants,
   findOpenByNativeRef: mocks.findOpenByNativeRef,
+  placeOfOpenNativeRef: mocks.placeOfOpenNativeRef,
   replaceTaskWorkers: mocks.replaceWorkers,
   diagnoseInvalidTaskWorkers: mocks.diagnoseInvalidWorkers,
   projectOfSession: mocks.projectOfSession,
@@ -164,6 +166,7 @@ vi.mock('../delivery/delivery.milestone-service.js', () => ({
 vi.mock('../delivery/delivery.attempt-service.js', () => ({
   deriveRunAttempts: (_runs: string[], found: unknown) => found,
 }))
+import { getError } from '../../http/errors.js'
 import * as service from './agent-session.service.js'
 
 /** The session of a read, without its revision. */
@@ -2506,6 +2509,53 @@ describe('session activity', () => {
   })
 
   describe('rebinding and Issue choice', () => {
+    it.each([
+      ['found before the transaction', true],
+      ['registered by a hook in between', false],
+    ])(
+      'asks the rights on a session %s outside the transaction (PROJ-1606)',
+      async (_name, known) => {
+        rows.push(row('theirs', { nativeRef: 'claude-code:theirs' }))
+        const place = { id: 'theirs', projectId: 'project' }
+        mocks.placeOfOpenNativeRef
+          .mockReset()
+          .mockResolvedValueOnce(known ? place : null)
+          .mockResolvedValue(place)
+        let inTransaction = false
+        const run = mocks.transaction.getMockImplementation()!
+        mocks.transaction.mockImplementation(async (operation) => {
+          inTransaction = true
+          try {
+            return await run(operation)
+          } finally {
+            inTransaction = false
+          }
+        })
+        const refuse = vi.fn(async () => {
+          expect(inTransaction).toBe(false)
+          return getError('agent-sessions/not-yours')
+        })
+
+        const result = await service.start(
+          'org',
+          {
+            title: 'Mine',
+            projectKey: 'PRJ',
+            unplanned: true,
+            nativeRef: 'claude-code:theirs',
+          },
+          'usr_2',
+          async () => true,
+          'usr_2',
+          refuse
+        )
+
+        expect(result.error?.code).toBe('agent-sessions/not-yours')
+        expect(refuse).toHaveBeenCalledWith('theirs', 'nativeRef')
+        expect(tx.execution.update).not.toHaveBeenCalled()
+      }
+    )
+
     it('moves an open session to the Issue a later start names, with its title and tasks (defect F)', async () => {
       rows.push(
         row('hooked', {

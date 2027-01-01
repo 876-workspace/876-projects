@@ -24,6 +24,9 @@ vi.mock('../delivery.repository.js', () => ({
   listLiveBriefExecutions: mocks.listLiveBriefExecutions,
   countBriefExecutions: mocks.countBriefExecutions,
 }))
+vi.mock('../../preferences/index.js', () => ({
+  resolveForProject: async () => ({ data: [], error: null }),
+}))
 vi.mock('../delivery.brief-snapshot.js', () => ({
   takeBriefSnapshot: vi.fn().mockResolvedValue({}),
 }))

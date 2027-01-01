@@ -97,7 +97,7 @@ describe('Brief composition (05a)', () => {
 
   beforeEach(() => {
     vi.resetAllMocks()
-    mocks.resolveForProject.mockResolvedValue([])
+    mocks.resolveForProject.mockResolvedValue({ data: [], error: null })
     currentRows = new Map()
     mocks.resolveEnabledTenant.mockResolvedValue({
       data: { id: 'ten_1' },
@@ -149,9 +149,10 @@ describe('Brief composition (05a)', () => {
   })
 
   it('warns on creation and blocks incomplete updates before saving', async () => {
-    mocks.resolveForProject.mockResolvedValue([
-      { key: 'planning.completenessCheck', value: 'warn' },
-    ])
+    mocks.resolveForProject.mockResolvedValue({
+      data: [{ key: 'planning.completenessCheck', value: 'warn' }],
+      error: null,
+    })
     const created = await createBrief('org', 'run_1', {
       key: '01-work',
       title: 'Work',
@@ -161,9 +162,10 @@ describe('Brief composition (05a)', () => {
     expect(created.error).toBeNull()
     expect(created.data?.missingSections).toContain('Scope')
     expect(mocks.createBrief).toHaveBeenCalledOnce()
-    mocks.resolveForProject.mockResolvedValue([
-      { key: 'planning.completenessCheck', value: 'block' },
-    ])
+    mocks.resolveForProject.mockResolvedValue({
+      data: [{ key: 'planning.completenessCheck', value: 'block' }],
+      error: null,
+    })
     mocks.retrieveBrief.mockResolvedValue(row('b_1'))
     const updated = await updateBrief('org', 'b_1', { bodyMarkdown: '## Goal' })
     expect(updated.error).toMatchObject({
@@ -174,9 +176,10 @@ describe('Brief composition (05a)', () => {
   })
 
   it('checks an existing index against Goal and Scope only', async () => {
-    mocks.resolveForProject.mockResolvedValue([
-      { key: 'planning.completenessCheck', value: 'warn' },
-    ])
+    mocks.resolveForProject.mockResolvedValue({
+      data: [{ key: 'planning.completenessCheck', value: 'warn' }],
+      error: null,
+    })
     const index = row('index', { bodyMarkdown: '## Goal\n## Scope' })
     currentRows.set(index.id, index)
     mocks.retrieveBrief.mockResolvedValue(index)

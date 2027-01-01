@@ -928,6 +928,62 @@ describe('report ready', () => {
     expect(delivered.filter((op) => op.kind === 'report')).toEqual([])
   })
 
+  // Regression: PROJ-1574, a failed read of the reports counted as no report.
+  it('waits for the reports of a worker that ended while they could not be read', async () => {
+    const filed = {
+      id: 'direct_report',
+      kind: 'implementation',
+      status: 'final',
+      result: 'completed',
+    } as ExecutionReport
+    const reports = vi
+      .fn<() => Promise<ExecutionReport[] | null>>()
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue([filed])
+    const { engine, outbox } = await createEngine({
+      api: () => ({ ...api(), reports }),
+      timing: { ...TIMING, reportWaitMs: 5000, failedLaunchMs: 15_000 },
+    })
+    await launch(engine, outbox, sh('exit 1'))
+    expect(await until(ended)).toMatchObject({
+      runtimeStatus: 'exited',
+      endReason: 'completed',
+    })
+  })
+
+  it('leaves the end of a worker to Projects when its reports stay unreadable', async () => {
+    const onStartupFailure = vi.fn(async () => true)
+    const { engine, outbox } = await createEngine({
+      api: () => ({ ...api(), reports: async () => null }),
+      timing: { ...TIMING, failedLaunchMs: 15_000 },
+      onStartupFailure,
+    })
+    const report = join(cwd, 'partial.md')
+    await launch(
+      engine,
+      outbox,
+      sh(`echo progress > '${report}'; echo "You've hit your usage limit"; exit 1`),
+      { reportPath: report }
+    )
+    expect(await until(ended)).toMatchObject({
+      runtimeStatus: 'exited',
+      exitCode: 1,
+      endReason: null,
+      endDetail: null,
+      terminationReason: expect.stringContaining('Its reports could not be read'),
+    })
+    await until(() =>
+      engine.state.entries['exec:exe_1']?.phase === 'finalized' || undefined
+    )
+    expect(onStartupFailure).not.toHaveBeenCalled()
+    expect(delivered.filter((op) => op.kind === 'end-session')).toEqual([])
+    // A final one would replace the report that the worker may have filed.
+    expect(delivered.filter((op) => op.kind === 'report')).toMatchObject([
+      { body: { kind: 'handoff', status: 'partial', bodyMarkdown: 'progress' } },
+    ])
+  })
+
   it('is not sent at exit when no report was written', async () => {
     const { engine, outbox } = await createEngine()
     await launch(engine, outbox, sh('exit 0'), {

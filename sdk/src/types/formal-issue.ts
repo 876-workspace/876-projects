@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { findSecretShape } from '../secret-shapes.js'
 
 export const githubIssueTypeSchema = z.enum(['Bug', 'Feature', 'Task'])
 export const githubIssuePublicationPolicySchema = z.enum([
@@ -78,11 +79,7 @@ export const formalIssueDocumentSchema = z
   .superRefine((document, context) => {
     const content = JSON.stringify(document)
     // Known credential formats only; review remains required for private prose.
-    if (
-      /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bsk_live_[A-Za-z0-9]{16,}/.test(
-        content
-      )
-    ) {
+    if (findSecretShape(content)) {
       context.addIssue({
         code: 'custom',
         message: 'Remove credentials from formal publication content',

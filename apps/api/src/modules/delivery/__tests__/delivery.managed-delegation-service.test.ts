@@ -108,6 +108,7 @@ const {
   issueRefInTask,
   firstSentenceOfTask,
 } = await import('../delivery.managed-delegation-service.js')
+const { getError } = await import('../../../http/errors.js')
 
 describe('delivery.managed-delegation-service', () => {
   it('assembles a pending recipe with the canonical Execution label and dependencies', async () => {
@@ -160,7 +161,7 @@ describe('delivery.managed-delegation-service', () => {
       error: null,
     })
     executionService.resolveDelegationDepth.mockResolvedValue({ depth: 1 })
-    preferences.resolveForProject.mockResolvedValue([])
+    preferences.resolveForProject.mockResolvedValue({ data: [], error: null })
     executionPolicy.checkDelegation.mockResolvedValue({
       data: null,
       error: null,
@@ -722,7 +723,10 @@ describe('delivery.managed-delegation-service', () => {
   describe('createDelegation policy enforcement', () => {
     const pref = (key: string, value: unknown) => ({ key, value })
     const withPrefs = (...list: { key: string; value: unknown }[]) =>
-      preferences.resolveForProject.mockResolvedValue(list)
+      preferences.resolveForProject.mockResolvedValue({
+        data: list,
+        error: null,
+      })
 
     it('refuses an explicit denied model with the exact message', async () => {
       withPrefs(pref('delegation.models.denied', [{ family: 'gemini-*' }]))
@@ -738,6 +742,31 @@ describe('delivery.managed-delegation-service', () => {
       expect(aiCatalog.resolveCatalogModel).toHaveBeenCalledWith(
         expect.objectContaining({ recordObservation: false })
       )
+      expect(repository.createManagedDelegation).not.toHaveBeenCalled()
+    })
+
+    // Regression: PROJ-1554, a failed read of the settings dropped every rule
+    it('refuses a launch whose rules cannot be read, before it opens a Run', async () => {
+      preferences.resolveForProject.mockResolvedValue({
+        data: null,
+        error: getError('projects/preferences-unavailable'),
+      })
+      issues.resolveIssue.mockResolvedValue({
+        id: 'iss_named',
+        projectId: 'prj_1',
+        title: 'Named work',
+      })
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Do something',
+        issue: 'PRJ-7',
+        target: { model: 'gemini-3.8-flash-high' },
+      })
+      expect(result.error).toMatchObject({
+        code: 'projects/launch-rules-unavailable',
+        httpStatus: 503,
+      })
+      expect(repository.findOrCreateOpenRunForIssue).not.toHaveBeenCalled()
       expect(repository.createManagedDelegation).not.toHaveBeenCalled()
     })
 

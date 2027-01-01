@@ -352,7 +352,7 @@ export async function getGantt(
       edges: projectEdges.map(serializeGanttEdge),
       criticalIssueIds: scheduling.criticalIssueIds,
       holidayDates: ganttHolidayDates(
-        preferences.find(({ key }) => key === GANTT_HOLIDAYS_KEY)?.value
+        preferences.data?.find(({ key }) => key === GANTT_HOLIDAYS_KEY)?.value
       ),
       range: { start: rangeStart, end: rangeEnd },
     },

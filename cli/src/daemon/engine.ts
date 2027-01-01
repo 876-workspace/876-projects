@@ -71,6 +71,7 @@ import {
   kernelOomKilled,
   type ExitClassification,
   type OomTarget,
+  endedWithReportsUnknown,
 } from './classify.js'
 import {
   NO_ROUND,
@@ -118,8 +119,15 @@ import {
   readWorkerFileReport,
   workerFileReport,
   workerFileSourceRef,
+  reportFileState,
 } from './worker-file-report.js'
-import { workerReport } from './report-fallback.js'
+import {
+  readWorkerReport,
+  REPORT_POLL_MS,
+  REPORT_WAIT_MS,
+  type LeftReport,
+  type WorkerReportRead,
+} from './report-fallback.js'
 import {
   captureUsage as captureUsageFor,
   createUsageCaptureState,
@@ -207,8 +215,8 @@ export const DEFAULT_TIMING: EngineTiming = {
   // A backstop only: a cancel arrives on the command channel and the harness
   // log and tap already show activity and quota refusals.
   sessionPollMs: 120_000,
-  reportWaitMs: 30_000,
-  reportPollMs: 5000,
+  reportWaitMs: REPORT_WAIT_MS,
+  reportPollMs: REPORT_POLL_MS,
   killGraceMs: 10_000,
   leftoverGraceMs: 120_000,
   reportStableMs: 60_000,
@@ -299,7 +307,8 @@ export type EngineOptions = {
   onManagedExit?: (
     entry: Entry,
     classification: ExitClassification,
-    outputTail: string
+    outputTail: string,
+    report: LeftReport
   ) => Promise<void>
   onStartupFailure?: (
     entry: Entry,
@@ -2848,7 +2857,10 @@ export class Engine {
           childEnv.PATH ?? process.env.PATH ?? '',
           this.options.guardBinDir
         )
-      const reportStartedAt = this.now()
+      const reportFileBefore = await reportFileState(
+        entry.cwd,
+        launch.reportPath
+      )
       const child = await spawnManaged({
         command: launch.command,
         cwd: entry.cwd,
@@ -2900,7 +2912,7 @@ export class Engine {
           pid: child.pid,
           startTime: child.startTime,
           spawnedAt,
-          reportStartedAt,
+          reportFileBefore,
           baseline,
           deadlineAt: launch.maxRuntimeMs
             ? spawnedAt + launch.maxRuntimeMs
@@ -4003,14 +4015,24 @@ export class Engine {
     )
   }
 
-  private async awaitWorkerReport(executionId: string) {
+  /**
+   * Waits while the reports cannot be read, and with `mayComeLate` also for a
+   * report that is on its way.
+   */
+  private async awaitWorkerReport(
+    executionId: string,
+    mayComeLate: boolean
+  ): Promise<WorkerReportRead> {
     const deadline = this.now() + this.timing.reportWaitMs
     for (;;) {
-      if (this.stopped) return null
-      const report = workerReport(
-        (await this.options.api()?.reports(executionId)) ?? null
+      if (this.stopped) return { state: 'unreadable' }
+      const read = await readWorkerReport(this.options.api(), executionId)
+      if (
+        read.state === 'filed' ||
+        (read.state === 'none' && !mayComeLate) ||
+        this.now() >= deadline
       )
-      if (report || this.stopped || this.now() >= deadline) return report
+        return read
       await sleep(this.timing.reportPollMs)
     }
   }
@@ -4088,16 +4110,26 @@ export class Engine {
       entry.spawnedAt === null &&
       entry.pid === null
     const owesReport = isWorker(entry) && !cancelledBeforeSpawn
-    const existingReport =
+    const reportRead: WorkerReportRead =
       executionId && owesReport
-        ? earlyFailure ||
-          // It filed its report before it exited, or never.
-          endedAtOnce ||
-          exit.cause === 'lost' ||
-          this.liveEvidence.has(entry.id)
-          ? workerReport((await api?.reports(executionId)) ?? null)
-          : await this.awaitWorkerReport(executionId)
-        : null
+        ? await this.awaitWorkerReport(
+            executionId,
+            !(
+              earlyFailure ||
+              // It filed its report before it exited, or never.
+              endedAtOnce ||
+              exit.cause === 'lost' ||
+              this.liveEvidence.has(entry.id)
+            )
+          )
+        : { state: 'none' }
+    if (this.stopped) return
+    const existingReport =
+      reportRead.state === 'filed' ? reportRead.report : null
+    // A stop that someone asked for needs no report to be understood.
+    const reportsUnknown =
+      reportRead.state === 'unreadable' &&
+      (exit.cause === 'exit' || exit.cause === 'lost')
     const session = executionId
       ? ((await api?.wholeSession(executionId)) ?? null)
       : null
@@ -4111,12 +4143,12 @@ export class Engine {
         ? await readWorkerFileReport({
             cwd: entry.cwd,
             reportPath: entry.launch?.reportPath,
-            startedAt: entry.reportStartedAt ?? entry.spawnedAt,
+            before: entry.reportFileBefore,
           })
         : null
     const fileReport =
       executionId && writtenReport
-        ? workerFileReport(executionId, writtenReport)
+        ? workerFileReport(executionId, writtenReport, { reportsUnknown })
         : null
     const brief: BriefScope | null = entry.briefId
       ? ((await api?.briefScope(entry.briefId)) ?? null)
@@ -4143,7 +4175,7 @@ export class Engine {
       existingReport !== null ||
       session?.processStatus === 'connected' ||
       session?.processStatus === 'running'
-    const classification: ExitClassification = classifyExit({
+    let classification: ExitClassification = classifyExit({
       exitCode: exit.code,
       signal: exit.signal,
       exitKnown: exit.known,
@@ -4263,6 +4295,7 @@ export class Engine {
       classification.outcome = 'handed_off'
       classification.endDetail = CLEAN_EXIT_NOTICE
     }
+    if (reportsUnknown) classification = endedWithReportsUnknown(exit)
     if (classification.endClass === 'ok' && !classification.modelError) {
       await this.recordModelStarted(entry)
     }
@@ -4285,11 +4318,12 @@ export class Engine {
       )
     }
     let reportId = existingReport?.id ?? null
+    let report: LeftReport = existingReport || fileReport ? 'worker' : null
     if (executionId && !ownedElsewhere) {
       const quotaExit = classification.endReason === 'usage-limit'
       const startupFailure = classification.runtimeStatus === 'startup_failed'
       const queueRecoveryReport = async () => {
-        const report = buildRecoveryReport({
+        const recovery = buildRecoveryReport({
           executionId,
           classification,
           exit,
@@ -4328,10 +4362,11 @@ export class Engine {
             ? { quotaAttempt: (entry.startupAttempts ?? []).length }
             : {}),
         })
-        await outbox.enqueue(`report:${report.sourceRef}`, executionId, {
+        await outbox.enqueue(`report:${recovery.sourceRef}`, executionId, {
           kind: 'report',
-          body: report,
+          body: recovery,
         })
+        report = 'recovery'
       }
       // File the worker's own text before the terminal update. Never replace
       // it with a synthetic report or retry the same attempt after a handoff.
@@ -4377,7 +4412,14 @@ export class Engine {
           },
         })
       }
-      if (owesReport && !existingReport && !fileReport && !quotaExit)
+      // While the reports are unknown, one may exist: Projects adds this if none does.
+      if (
+        owesReport &&
+        !reportsUnknown &&
+        !existingReport &&
+        !fileReport &&
+        !quotaExit
+      )
         await queueRecoveryReport()
       const artifacts = await this.options
         .sessionArtifacts?.(entry, session)
@@ -4451,6 +4493,8 @@ export class Engine {
                 attempts: entry.startupAttempts,
                 leftoverProcesses,
               }),
+              // Projects keeps a detail only behind an end reason.
+              ...(reportsUnknown ? { terminationReason: finalEndDetail } : {}),
               ...(classification.quota
                 ? {
                     quotaResetAt: classification.quota.resetAt,
@@ -4465,7 +4509,11 @@ export class Engine {
       await outbox.flush()
       // The server also finalizes; end the session unless the server already
       // confirmed it ended (enqueue even when the read failed so the outbox retries).
-      if (!session || (session.endedAt == null && session.state !== 'ended'))
+      // With unknown reports Projects ends it, because it can read them.
+      if (
+        !reportsUnknown &&
+        (!session || (session.endedAt == null && session.state !== 'ended'))
+      )
         await outbox.enqueue(`end:${executionId}`, executionId, {
           kind: 'end-session',
           body: {
@@ -4540,7 +4588,7 @@ export class Engine {
     void this.admitQueued()
     if (entry.managed && this.options.onManagedExit) {
       await this.options
-        .onManagedExit(entry, classification, outputTail ?? '')
+        .onManagedExit(entry, classification, outputTail ?? '', report)
         .catch((error) => {
           this.options.log(
             `warning: onManagedExit failed for ${entry.id}: ${error instanceof Error ? error.message : String(error)}`

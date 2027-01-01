@@ -4,6 +4,7 @@ import type {
   DelegateStartPayload,
   HeavyJobPayload,
 } from '@876/projects/contracts'
+import { redactSecretsIn } from '@876/projects/secret-shapes'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { isTerminalExecutionStatus } from './delivery.lifecycle.js'
@@ -326,7 +327,7 @@ export async function cancelExecutionWithCommands(input: {
         finishedAt: input.now,
         sessionOutcome: 'canceled',
         terminationReason: 'canceled',
-        reportSummary: input.reason,
+        reportSummary: redactSecretsIn(input.reason),
         updatedAt: input.now,
       },
     })

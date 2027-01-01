@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import {
   DEFAULT_REMOTE_HEAVY_MAX_WAIT_MS,
   DEFAULT_SCRIPT_JOB_CLASS,
@@ -28,14 +27,15 @@ import type { ServiceResult } from '../../http/result.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import { providers } from '../../providers/index.js'
-import { resolveAvailableTargetMachine } from './delivery.machine-service.js'
+import {
+  isMachineToken,
+  resolveAvailableTargetMachine,
+} from './delivery.machine-service.js'
 import * as machineRepository from './delivery.machine-repository.js'
 import { resolveEnabledTenant } from './delivery.service.js'
 import * as repository from './delivery.commands-repository.js'
 
 const COMMAND_PICKUP_GRACE_SECONDS = 120
-
-const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 
 type CommandRow = NonNullable<
   Awaited<ReturnType<typeof repository.retrieveDaemonCommand>>
@@ -100,22 +100,27 @@ export function serializeDaemonCommand(
   }
 }
 
-async function verifyOptionalMachineToken(
+/** Only the machine itself reads, takes and answers its commands. */
+async function verifyMachineToken(
   tenantId: string,
   machineId: string,
   token: string | null
 ): Promise<ProjectsError | null> {
-  if (token === null) return null
-  if (
-    !token ||
-    !(await machineRepository.findMachineCredential(
-      tenantId,
-      machineId,
-      hash(token)
-    ))
-  )
-    return getError('projects/forbidden')
-  return null
+  return token && (await isMachineToken(tenantId, machineId, token))
+    ? null
+    : getError('projects/forbidden')
+}
+
+/** The refusal of a call about a command that its machine does not make. */
+async function verifyCommandMachine(
+  tenantId: string,
+  commandId: string,
+  token: string | null
+): Promise<ProjectsError | null> {
+  const command = await repository.retrieveDaemonCommand(tenantId, commandId)
+  return command
+    ? verifyMachineToken(tenantId, command.machineId, token)
+    : getError('projects/daemon-command-not-found')
 }
 
 function mapTransitionError(
@@ -280,7 +285,7 @@ export async function submitDaemonCommand(
 export async function listMachineCommands(
   organizationId: string,
   machineId: string,
-  machineToken: string | null = null,
+  machineToken: string | null,
   now = nowUnixSeconds()
 ): Promise<ServiceResult<DaemonCommand[]>> {
   const tenant = await resolveEnabledTenant(organizationId)
@@ -290,7 +295,7 @@ export async function listMachineCommands(
     return { data: null, error: getError('projects/machine-not-found') }
   if (!(await machineRepository.hasActiveMachineEnrollment(tenant.data.id, machineId)))
     return { data: null, error: getError('projects/forbidden') }
-  const tokenError = await verifyOptionalMachineToken(
+  const tokenError = await verifyMachineToken(
     tenant.data.id,
     machineId,
     machineToken
@@ -331,25 +336,17 @@ export async function acknowledgeDaemonCommand(
   organizationId: string,
   commandId: string,
   input: AckDaemonCommandInput,
-  machineToken: string | null = null,
+  machineToken: string | null,
   now = nowUnixSeconds()
 ): Promise<ServiceResult<AckDaemonCommandResponse>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
-  if (machineToken !== null) {
-    const existing = await repository.retrieveDaemonCommand(
-      tenant.data.id,
-      commandId
-    )
-    if (!existing)
-      return { data: null, error: getError('projects/daemon-command-not-found') }
-    const tokenError = await verifyOptionalMachineToken(
-      tenant.data.id,
-      existing.machineId,
-      machineToken
-    )
-    if (tokenError) return { data: null, error: tokenError }
-  }
+  const tokenError = await verifyCommandMachine(
+    tenant.data.id,
+    commandId,
+    machineToken
+  )
+  if (tokenError) return { data: null, error: tokenError }
   const capabilities = await providers.runtimeFeatures.getCapabilities(
     organizationId
   )
@@ -375,25 +372,17 @@ export async function reportDaemonCommandResult(
   organizationId: string,
   commandId: string,
   input: ReportDaemonCommandResultInput,
-  machineToken: string | null = null,
+  machineToken: string | null,
   now = nowUnixSeconds()
 ): Promise<ServiceResult<DaemonCommand>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
-  if (machineToken !== null) {
-    const existing = await repository.retrieveDaemonCommand(
-      tenant.data.id,
-      commandId
-    )
-    if (!existing)
-      return { data: null, error: getError('projects/daemon-command-not-found') }
-    const tokenError = await verifyOptionalMachineToken(
-      tenant.data.id,
-      existing.machineId,
-      machineToken
-    )
-    if (tokenError) return { data: null, error: tokenError }
-  }
+  const tokenError = await verifyCommandMachine(
+    tenant.data.id,
+    commandId,
+    machineToken
+  )
+  if (tokenError) return { data: null, error: tokenError }
 
   let result: DaemonCommandResult | null = null
   if (input.status !== 'running') {

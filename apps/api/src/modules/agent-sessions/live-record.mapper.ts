@@ -175,18 +175,22 @@ export type RecordSource = {
   now: number
 }
 
-/** An Issue a record may name: a real one, in a Project the viewer reads. */
+/** A session may name a real Issue, in a Project the viewer reads. */
+export const mayShowIssue = (
+  issue: Pick<RecordIssue, 'creatorActorId' | 'projectId'>,
+  /** Unset when the viewer reads every Project. */
+  readable: ReadonlySet<string> | undefined
+): boolean =>
+  issue.creatorActorId !== UNPLANNED_ACTOR_ID &&
+  (!readable || (issue.projectId !== null && readable.has(issue.projectId)))
+
+/** An Issue a record may name. */
 function shownIssue(
   source: RecordSource,
   id: string | null | undefined
 ): RecordIssue | null {
   const issue = id ? source.issues.get(id) : undefined
-  return issue &&
-    issue.creatorActorId !== UNPLANNED_ACTOR_ID &&
-    (!source.readable ||
-      (issue.projectId !== null && source.readable.has(issue.projectId)))
-    ? issue
-    : null
+  return issue && mayShowIssue(issue, source.readable) ? issue : null
 }
 
 /**

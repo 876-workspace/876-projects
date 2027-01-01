@@ -157,7 +157,7 @@ vi.mock('../delivery.repository.js', () => ({
     store.decisions.find((d) => d.id === id) ?? null,
 }))
 vi.mock('../../preferences/index.js', () => ({
-  agentPreferences: async () => [],
+  agentPreferences: async () => ({ data: [], error: null }),
 }))
 vi.mock('../../releases/release-intelligence.repository.js', () => ({
   findAdoptionUpgradeNotes: async () => [],

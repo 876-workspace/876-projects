@@ -89,10 +89,11 @@ export async function onReleased(
     updated: [] as string[],
     completed: [] as string[],
   }
-  const [setting] = await resolveForProject(organizationId, release.projectId, [
+  const settings = await resolveForProject(organizationId, release.projectId, [
     ADOPTION_ISSUES_KEY,
   ])
-  if (setting?.value !== 'open') return result
+  // The release stands either way. A failed read opens nothing, and is logged.
+  if (settings.data?.[0]?.value !== 'open') return result
   const tenantId = release.tenantId
 
   result.completed.push(
@@ -221,21 +222,22 @@ export async function moveIssuesOnProduction(
   release: ReleaseRow,
   actor: ProjectActor
 ): Promise<string[]> {
-  const [setting] = await resolveForProject(organizationId, release.projectId, [
+  const settings = await resolveForProject(organizationId, release.projectId, [
     ISSUE_STATE_ON_PRODUCTION_KEY,
   ])
-  if (typeof setting?.value !== 'string' || !setting.value) return []
+  const target = settings.data?.[0]?.value
+  if (typeof target !== 'string' || !target) return []
   const completed = await repository.listCompletedIssuesOfRelease(
     release.tenantId,
     release.id
   )
   const moved: string[] = []
   for (const issue of completed) {
-    if (issue.status === setting.value) continue
+    if (issue.status === target) continue
     const result = await issues.update(
       organizationId,
       issue.id,
-      { status: setting.value },
+      { status: target },
       { actor: { type: actor.type, id: actor.id } }
     )
     if (!result.error) moved.push(issue.id)

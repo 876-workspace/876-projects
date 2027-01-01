@@ -20,7 +20,7 @@ import {
 } from '@876/projects/agent-activity'
 import type { ExecutionNotice, ListNoticesQuery } from '@876/projects/notices'
 import { resolveCatalogModel } from '../ai-catalog/index.js'
-import { resolveForProject } from '../preferences/index.js'
+import { readLaunchSettings } from './delivery.launch-settings.js'
 import type { DelegationCallerPrincipal } from './delivery.managed-delegation-service.js'
 import { UNPLANNED_ACTOR_ID } from './delivery.lifecycle.js'
 import * as repository from './delivery.repository.js'
@@ -165,13 +165,14 @@ export async function producePolicyModelDeniedNotice(params: {
 
   const run = await repository.retrieveRun(params.tenantId, execution.runId)
   if (!run) return null
-  const rules = delegationRulesFromPreferences(
-    await resolveForProject(
-      params.organizationId,
-      run.projectId,
-      DELEGATION_RULE_KEYS
-    )
+  // The worker runs already, and a launch has checked the rules: a failed read
+  // is in the log and only costs this notice.
+  const settings = await readLaunchSettings(
+    params.organizationId,
+    run.projectId
   )
+  if (settings.error !== null) return null
+  const { rules } = settings.data
   // Without allow or deny rules nothing can be denied: skip the catalog lookup.
   if (rules.allowed.length === 0 && rules.denied.length === 0) return null
   const harnessKey =

@@ -73,6 +73,7 @@
     "./runtime/tap",
     "./runtime/tool-kinds",
     "./runtime/trust",
+    "./secret-shapes",
     "./service",
     "./session",
     "./settings-catalog",

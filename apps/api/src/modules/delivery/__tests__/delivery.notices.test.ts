@@ -491,9 +491,12 @@ describe('producePolicyModelDeniedNotice', () => {
   })
 
   it('tells the parent once, with the exact text', async () => {
-    prefs.resolveForProject.mockResolvedValue([
-      { key: 'delegation.models.denied', value: [{ family: 'gemini-*' }] },
-    ])
+    prefs.resolveForProject.mockResolvedValue({
+      data: [
+        { key: 'delegation.models.denied', value: [{ family: 'gemini-*' }] },
+      ],
+      error: null,
+    })
     await producePolicyModelDeniedNotice({
       organizationId: 'org_1',
       tenantId: 'tnt_1',
@@ -514,9 +517,12 @@ describe('producePolicyModelDeniedNotice', () => {
   })
 
   it('a repeated connected update writes the same dedupe key and returns no second notice', async () => {
-    prefs.resolveForProject.mockResolvedValue([
-      { key: 'delegation.models.denied', value: [{ family: 'gemini-*' }] },
-    ])
+    prefs.resolveForProject.mockResolvedValue({
+      data: [
+        { key: 'delegation.models.denied', value: [{ family: 'gemini-*' }] },
+      ],
+      error: null,
+    })
     const seen = new Set<string>()
     repository.createExecutionNotice.mockImplementation(async (n) => {
       if (seen.has(n.dedupeKey)) return null
@@ -534,12 +540,15 @@ describe('producePolicyModelDeniedNotice', () => {
   })
 
   it('skips the catalog lookup when the project has no allow or deny rules', async () => {
-    prefs.resolveForProject.mockResolvedValue([
-      {
-        key: 'delegation.briefSizeLimits',
-        value: [{ selector: { family: 'gemini-*' }, maxSize: 'small' }],
-      },
-    ])
+    prefs.resolveForProject.mockResolvedValue({
+      data: [
+        {
+          key: 'delegation.briefSizeLimits',
+          value: [{ selector: { family: 'gemini-*' }, maxSize: 'small' }],
+        },
+      ],
+      error: null,
+    })
     await producePolicyModelDeniedNotice({
       organizationId: 'org_1',
       tenantId: 'tnt_1',
@@ -550,9 +559,10 @@ describe('producePolicyModelDeniedNotice', () => {
   })
 
   it('creates nothing for an allowed model', async () => {
-    prefs.resolveForProject.mockResolvedValue([
-      { key: 'delegation.models.allowed', value: [{ harness: 'agy' }] },
-    ])
+    prefs.resolveForProject.mockResolvedValue({
+      data: [{ key: 'delegation.models.allowed', value: [{ harness: 'agy' }] }],
+      error: null,
+    })
     await producePolicyModelDeniedNotice({
       organizationId: 'org_1',
       tenantId: 'tnt_1',

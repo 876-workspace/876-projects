@@ -86,8 +86,9 @@ export async function checkPlanningCompleteness(
   const preferences = await resolveForProject(organizationId, projectId, [
     'planning.completenessCheck',
   ])
+  if (preferences.error !== null) return preferences
   const mode =
-    preferences.find(
+    preferences.data.find(
       (preference) => preference.key === 'planning.completenessCheck'
     )?.value ?? 'off'
   if (mode !== 'warn' && mode !== 'block') return { data: [], error: null }
