@@ -71,8 +71,7 @@ const ADDRESS_LOGIN =
 /** People leave `/`, `?` and `#` of a database password as they are. */
 const DATABASE_LOGIN =
   /(\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?):\/\/)[^\s/:@"'<>]{0,300}:[^\s"'<>`]{1,1000}@/gi
-const ADDRESS_TOKEN =
-  /(\bhttps?:(?:\\?\/){2})[^\s/:@"'<>?#]{20,1000}@/gi
+const ADDRESS_TOKEN = /(\bhttps?:(?:\\?\/){2})[^\s/:@"'<>?#]{20,1000}@/gi
 const SIGNED_LINK =
   /([?&](?:key|sig|signature|auth|x-amz-(?:signature|credential|security-token))=)[^\s&"'`<>]{16,}/gi
 const SLACK_HOOK =
@@ -150,7 +149,9 @@ function assigned(tokenNames: boolean) {
     if (PLAIN_VALUE.some((plain) => plain.test(value))) return match
     // "Tokens are secrets: store them" is a sentence, no assignment.
     const sentence =
-      !quote && /:[ \t]+$/.test(separator) && /^[a-z]+(?:-[a-z]+)*[.,;:)]*$/.test(value)
+      !quote &&
+      /:[ \t]+$/.test(separator) &&
+      /^[a-z]+(?:-[a-z]+)*[.,;:)]*$/.test(value)
     if (sentence && (tokenNames || name.endsWith('s'))) return match
     if (tokenNames) {
       if (ID_NAME.test(name)) return match

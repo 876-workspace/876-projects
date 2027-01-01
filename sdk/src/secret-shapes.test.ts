@@ -42,21 +42,42 @@ describe('redactSecretShapes', () => {
   it.each(KEYS)('removes a key of %s wherever it stands', (_, key) => {
     for (const [text, expected] of [
       [key, '[redacted]'],
-      [`The call used ${key}, then failed.`, 'The call used [redacted], then failed.'],
-      [JSON.stringify({ log: `first\n${key}\nlast` }), '{"log":"first\\n[redacted]\\nlast"}'],
-      [`https://x.test/cb?key=${key}&page=2`, 'https://x.test/cb?key=[redacted]&page=2'],
+      [
+        `The call used ${key}, then failed.`,
+        'The call used [redacted], then failed.',
+      ],
+      [
+        JSON.stringify({ log: `first\n${key}\nlast` }),
+        '{"log":"first\\n[redacted]\\nlast"}',
+      ],
+      [
+        `https://x.test/cb?key=${key}&page=2`,
+        'https://x.test/cb?key=[redacted]&page=2',
+      ],
     ] as const)
       expect(redactSecretShapes(text)).toBe(expected)
   })
 
   it.each([
-    ['postgres://app:pa:ss@word@db.test:5432/x', 'postgres://[redacted]@db.test:5432/x'],
+    [
+      'postgres://app:pa:ss@word@db.test:5432/x',
+      'postgres://[redacted]@db.test:5432/x',
+    ],
     ['mysql://app:pa/ss?w@db.test/x', 'mysql://[redacted]@db.test/x'],
     ['redis://:hunter2@cache.test', 'redis://[redacted]@cache.test'],
-    [`git clone https://${body(40)}@git.test/a.git`, 'git clone https://[redacted]@git.test/a.git'],
+    [
+      `git clone https://${body(40)}@git.test/a.git`,
+      'git clone https://[redacted]@git.test/a.git',
+    ],
     ['DB_PASSWORD="two words 1" next', 'DB_PASSWORD="[redacted]" next'],
-    [String.raw`{\"api_key\":\"abcd1234\",\"n\":1}`, String.raw`{\"api_key\":\"[redacted]\",\"n\":1}`],
-    [`AWS_SECRET_ACCESS_KEY=${body(20)}/${body(19)}`, 'AWS_SECRET_ACCESS_KEY=[redacted]'],
+    [
+      String.raw`{\"api_key\":\"abcd1234\",\"n\":1}`,
+      String.raw`{\"api_key\":\"[redacted]\",\"n\":1}`,
+    ],
+    [
+      `AWS_SECRET_ACCESS_KEY=${body(20)}/${body(19)}`,
+      'AWS_SECRET_ACCESS_KEY=[redacted]',
+    ],
     ['password: hunter2,x and more', 'password: [redacted] and more'],
     ['Authorization: Token abcdef', 'Authorization: Token [redacted]'],
     ['Cookie: a=1; b="2"\nAccept: */*', 'Cookie: [redacted]\nAccept: */*'],
@@ -93,7 +114,14 @@ describe('redactSecretShapes', () => {
 
   it('stays fast on long text without spaces', () => {
     const started = performance.now()
-    for (const piece of ['a.', 'token', 'http://a:', 'Cookie:', 'A1_-', '-----BEGIN PRIVATE KEY-----'])
+    for (const piece of [
+      'a.',
+      'token',
+      'http://a:',
+      'Cookie:',
+      'A1_-',
+      '-----BEGIN PRIVATE KEY-----',
+    ])
       redactSecretShapes(piece.repeat(Math.ceil(200_000 / piece.length)))
     expect(performance.now() - started).toBeLessThan(5_000)
   })

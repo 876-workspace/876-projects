@@ -1147,7 +1147,7 @@ export class RexForwarder {
       exit && !stopReason && !fileReport
         ? await this.readFailure(ref, entry, exit, now, read.state)
         : null
-    const endDetail = unknown ? undefined : failure?.detail.slice(0, 300)
+    const endDetail = failure?.detail.slice(0, 300)
     // No end reason fits, and Projects keeps a detail only behind a reason.
     const reportsUnknown = unknown
       ? endedWithReportsUnknown({
@@ -1180,8 +1180,9 @@ export class RexForwarder {
                 exitedAt: Math.floor(now / 1000),
                 exitCode: exit.exit_code,
                 ...(exitReason ? { terminationReason: exitReason } : {}),
-                ...(endDetail ? { endDetail } : {}),
-                ...(exitSignal(exit) ? { signal: exitSignal(exit) } : {}),
+                ...(exit.error?.startsWith('signal: ')
+                  ? { signal: exit.error.slice(8) }
+                  : {}),
               }
             : { terminationReason: reportsUnknown ?? restartDetail }),
       metadata: {
