@@ -2032,12 +2032,15 @@ export async function findExecutionRunContext(
   }
 }
 
-/** Sessions still running on an Issue's Runs, oldest first. */
+/** Sessions still running on an Issue, their own or their Run's, oldest first. */
 export async function listRunningSessions(tenantId: string, issueId: string) {
   return prisma.execution.findMany({
     where: {
       tenantId,
-      run: { issueId },
+      OR: [
+        { assignedIssueId: issueId },
+        { assignedIssueId: null, run: { issueId } },
+      ],
       status: 'running',
       finishedAt: null,
       sessionOutcome: null,

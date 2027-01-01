@@ -5,7 +5,12 @@ import { promisify } from 'node:util'
 
 import type { ObservedProcess } from '@876/projects'
 import { OBSERVED_HARNESSES, PROTECTED_PROCESS_RULES } from '@876/projects'
-import { hasT3Ancestor, isT3ServeProcess } from '@876/projects/agent-lineage'
+import {
+  hasT3Ancestor,
+  isSharedHost,
+  isT3ServeProcess,
+  matchHarnessProcess,
+} from '@876/projects/agent-lineage'
 
 type ProtectedRule = (typeof PROTECTED_PROCESS_RULES)[number]
 
@@ -55,8 +60,6 @@ export type ProcessTable = Map<number, RawProcess>
 const INTERPRETERS = new Set(['node', 'bun', 'deno', 'python', 'python3'])
 const HARNESS_NAMES: ReadonlySet<string> = new Set(OBSERVED_HARNESSES)
 const HARNESS_ALIASES: Record<string, string> = {
-  claude2: 'claude',
-  'claude.exe': 'claude',
   agy2: 'agy',
   agy3: 'agy',
   'agy.real': 'agy',
@@ -81,6 +84,7 @@ export function harnessOf(
   name: string,
   args: readonly string[]
 ): string | null {
+  if (matchHarnessProcess(name, args) === 'claude-code') return 'claude'
   const own = basename(args[0] ?? name)
   const direct = resolveHarnessToken(name) ?? resolveHarnessToken(own)
   if (direct) return direct
@@ -120,10 +124,7 @@ export function isHarnessServiceHost(
   proc: Pick<RawProcess, 'name' | 'args'>
 ): boolean {
   const harness = harnessOf(proc.name, proc.args)
-  if (harness === 'claude') {
-    const sub = proc.args[1]
-    return sub === 'remote-control' || sub === 'rc'
-  }
+  if (harness === 'claude') return isSharedHost('claude-code', proc.args)
   if (harness === 'codex') return proc.args.includes('app-server')
   if (harness === 'opencode') return proc.args.includes('serve')
   return false
@@ -270,6 +271,9 @@ export async function readProcfs(root = '/proc'): Promise<ProcessTable> {
       }
       if (
         NEEDS_DETAIL.has(name) ||
+        matchHarnessProcess(name, []) === 'claude-code' ||
+        // Native Claude Code is named after its version; only the path tells.
+        /^\d+\.\d/.test(name) ||
         /^(?:tmux|code|t3|sshd|876-projects-mc)/.test(name) ||
         /mcp/i.test(name)
       ) {

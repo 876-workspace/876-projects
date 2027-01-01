@@ -29,6 +29,7 @@ import {
   resolveLineage,
   isLaunchedEnv,
   matchHarnessProcess,
+  isSharedHost,
   pidRegistryDir,
   type ProcessIO,
   type PidEntry,
@@ -122,6 +123,136 @@ describe('native lineage', () => {
     }
     expect(await findHarnessPid('claude-code', 42, io)).toBe(42)
     expect(await findHarnessPid('claude-code', 43, io)).toBeNull()
+  })
+  describe('two chats of one native remote-control server', () => {
+    const SERVER = 300
+    const CHAT_A = 400
+    const CHAT_B = 410
+    const TOOLS_B = 420
+    const VERSION = '/home/u/.local/share/claude/versions/2.1.358'
+    const tree: Record<number, [number, string, string[]]> = {
+      200: [1, 'tmux: server', ['tmux']],
+      [SERVER]: [
+        200,
+        'claude',
+        ['claude', 'remote-control', '--name', 'box', '--spawn', 'same-dir'],
+      ],
+      [CHAT_A]: [SERVER, '2.1.358', [VERSION, '--print', '--sdk-url', 'a']],
+      [CHAT_B]: [SERVER, '2.1.358', [VERSION, '--print', '--sdk-url', 'b']],
+      [TOOLS_B]: [CHAT_B, 'node', ['node', 'dist/index.js']],
+      // Another tool whose binary is named after its version.
+      500: [1, '2.1.358', ['/opt/other/versions/2.1.358']],
+    }
+    const io = (platform: string): ProcessIO => ({
+      platform,
+      readFile: async (path) => {
+        const [, pid, file] = /^\/proc\/(\d+)\/(stat|cmdline)$/.exec(path)!
+        const [parent, name, args] = tree[Number(pid)]!
+        return file === 'cmdline'
+          ? args.join('\0')
+          : `${pid} (${name}) S ${parent} ${Array(17).fill('0').join(' ')} 9`
+      },
+      exec: async (_, args) => {
+        const [parent, , command] = tree[Number(args.at(-1))]!
+        return {
+          'ppid=': String(parent),
+          'lstart=': 'Thu Dec 31 12:00:00 2026',
+          'comm=': command[0]!,
+          'command=': command.join(' '),
+        }[args[args.indexOf('-o') + 1]!]!
+      },
+    })
+
+    it.each(['linux', 'darwin'])(
+      'finds the own process of each chat on %s, never the server',
+      async (platform) => {
+        const at = (pid: number) =>
+          findHarnessPid('claude-code', pid, io(platform))
+        expect(await at(TOOLS_B)).toBe(CHAT_B)
+        expect(await at(CHAT_A)).toBe(CHAT_A)
+        expect(await at(SERVER)).toBeNull()
+        expect(await at(500)).toBeNull()
+      }
+    )
+
+    it('removes an old entry of the server instead of giving it to a chat', async () => {
+      const dir = await home()
+      await registerPid(dir, {
+        ...entry(),
+        pid: SERVER,
+        startTime: '9',
+        harness: 'claude-code',
+        nativeRef: 'claude-code:a',
+      })
+      expect(
+        await resolveAncestorEntry(dir, { startPid: TOOLS_B }, io('linux'))
+      ).toBeNull()
+      expect(await readdir(pidRegistryDir(dir))).toEqual([])
+    })
+  })
+  describe('a server started inside another chat', () => {
+    const START = '9'
+    /** Outer chat 100, server 300 in it, new chat 400, its tools 420. */
+    const tree: Record<number, [number, string, string[]]> = {
+      100: [1, 'claude', ['claude']],
+      300: [100, 'claude', ['claude', 'remote-control']],
+      400: [300, 'claude', ['claude', '--print', '--sdk-url', 'x']],
+      420: [400, 'node', ['node', 'dist/index.js']],
+    }
+    const io = (unreadable?: number): ProcessIO => ({
+      platform: 'linux',
+      exec: async () => '',
+      readFile: async (path) => {
+        const [, pid, file] = /^\/proc\/(\d+)\/(stat|cmdline)$/.exec(path)!
+        const [parent, name, args] = tree[Number(pid)]!
+        if (file === 'stat')
+          return `${pid} (${name}) S ${parent} ${Array(17).fill('0').join(' ')} ${START}`
+        if (Number(pid) === unreadable) throw new Error('EACCES')
+        return args.join('\0')
+      },
+    })
+    const claudeEntry = (pid: number) => ({
+      ...entry(),
+      pid,
+      startTime: START,
+      harness: 'claude-code' as const,
+      nativeRef: `claude-code:chat-${pid}`,
+    })
+
+    it('never hands out the session of the outer chat', async () => {
+      const dir = await home()
+      await registerPid(dir, claudeEntry(100))
+      const up = (startPid: number, excludePid?: number) =>
+        resolveAncestorEntry(dir, { startPid, excludePid }, io())
+      expect(await up(420)).toBeNull()
+      expect(await up(420, 400)).toBeNull()
+      expect((await up(100))?.pid).toBe(100)
+    })
+
+    it('finds no session where a command line cannot be read, and keeps the entry', async () => {
+      const dir = await home()
+      await registerPid(dir, claudeEntry(100))
+      await registerPid(dir, claudeEntry(400))
+      // The chat itself, or the server, which then looks like a chat.
+      expect(await findHarnessPid('claude-code', 420, io(400))).toBeNull()
+      expect(await findHarnessPid('claude-code', 300, io(300))).toBeNull()
+      expect(
+        await resolveAncestorEntry(dir, { startPid: 420 }, io(400))
+      ).toBeNull()
+      expect(
+        await resolveAncestorEntry(dir, { startPid: 300 }, io(300))
+      ).toBeNull()
+      expect(await readPidEntry(dir, 400, io(400))).toBeNull()
+      expect((await readPidEntry(dir, 400, io()))?.pid).toBe(400)
+    })
+  })
+  it.each([
+    [['claude', 'rc'], true],
+    [['claude', '--model', 'opus', 'remote-control', '--name', 'x'], true],
+    [['claude', 'fix', 'the', 'rc', 'file'], false],
+    [['claude', '-p', 'x', 'rc'], false],
+  ])('takes %j for a shared host: %s', (args, host) => {
+    expect(isSharedHost('claude-code', args)).toBe(host)
   })
   it('writes private atomic entries and removes stale or deleted registrations', async () => {
     const dir = await home()
