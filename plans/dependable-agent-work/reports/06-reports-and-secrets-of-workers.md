@@ -52,6 +52,7 @@ Looked up on 2027-01-01: GitHub's notice on the new installation tokens (October
 | New tests against the old command line | 23 of 252 fail, as they should |
 | Typecheck of `sdk`, `cli`, `mcp`, `apps/api` | No errors |
 | ESLint on the changed files | 3 errors, all there before, see finding 10 |
+| GitHub's own checks on `acee1907` (verify, metadata, attribution) | All three pass |
 | Trial merge with Phases 1, 2 and 4 | One conflict of this branch, in `rex-forwarder.test.ts` with Phase 2. With this branch's side kept, the typecheck of `cli` is clean and 239 tests of the Rex link, the engine and the delegations pass |
 
 Before the change, 2 tests of the engine failed in the first run of `cli` (PROJ-1577).
@@ -59,8 +60,7 @@ Before the change, 2 tests of the engine failed in the first run of `cli` (PROJ-
 ## Not run
 
 - A real Rex, which is not on this machine. Its stand-in on a Unix socket was used.
-- The web app, in tests or in a browser. Nothing in it was changed.
-- The checks on GitHub. Its jobs do not start because of a billing problem of the account.
+- The web app in a browser, and its tests outside Docs. Nothing in it was changed; GitHub ran its typecheck and its Docs tests.
 - The new tests of `sdk` and of the database against the old code.
 
 ## Merging
