@@ -272,9 +272,10 @@ async function authorizeGrantedWorkerRequest(
     const additional = body[additionalKey]
     if (additional !== undefined && !held(additional)) return false
     if (body.capabilities != null) return held(body.capabilities)
-    body.capabilities = ROLE_CAPABILITIES[
-      child.role === 'orchestrator' ? 'orchestrator' : 'worker'
-    ].filter(allowed)
+    body.capabilities =
+      ROLE_CAPABILITIES[
+        child.role === 'orchestrator' ? 'orchestrator' : 'worker'
+      ].filter(allowed)
     return true
   }
   const route = `${input.method} ${input.route}`

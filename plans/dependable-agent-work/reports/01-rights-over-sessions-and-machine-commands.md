@@ -40,6 +40,13 @@ Nobody changes, ends or starts the work of another person, and only a machine ha
 
 Takeover and reparenting have no route of their own: a takeover is a `start`, and a new parent is an `update`. `cancel`, `relaunch` and `delegate_start` had no check of the Project either. They have it now. `launch-recipes` of an Execution is left out because it changes nothing.
 
+### Files outside the Scope of the Brief
+
+- `agent-session.access.ts` is new. `agent-session.service.ts` changed for PROJ-1606 and `live-record.mapper.ts` shares its function.
+- `delivery.routes.ts`, `delivery.access.ts`, `delivery.execution-service.ts`, `delivery.repository.ts` and `delivery.machine-service.ts` hold the routes, the Project and the launcher of an Execution, and the check of a machine token.
+- `mcp/src/agent-session-tools.ts` for PROJ-1604, `cli/src/session-updates.ts` to keep an update after the temporary error, and `sdk/src/resources/machines.ts` for the token.
+- `errors.ts`, `local-service.ts`, the event type in the SDK and its two labels in the web app.
+
 ## Own decisions
 
 - **A service key that names no person** may write as today. The daemon, the cron jobs and the web server use it.
@@ -88,12 +95,12 @@ WHERE e.parent_execution_id IS NULL AND e.session_title IS NOT NULL;
 ## Not run
 
 - Two real accounts, a real daemon and a renewed enrollment on a real machine. The runbook does the first in the review. The renewal is covered by a test of the daemon's client only.
-- The web tests. In the web app only two labels for the new event changed.
+- The web tests, except those of `features/activity` and `features/delivery` (254 passed). In the web app only two labels for the new event changed.
 - The query for sessions without an owner on live data.
 
 ## Known limitations
 
 - A session under the orchestrator of another person belongs to that person. The one who started it can be refused on it unless it runs on their private machine or claims an Issue (see the findings).
 - `restart` or a remote resume of a teammate's session from a shared machine with a personal credential is refused now. The machine itself can still do it.
-- A machine whose daemon is older than this change can no longer read, take or answer commands if it has no token. Both daemons are rebuilt in the release.
+- A daemon from before this change does not send its token with commands. Once the API is deployed, it can take no command until it is rebuilt and restarted, as step 3 of the release does.
 - The record of an administrator's change is written after the change. If that write fails, the change stands and the log says so.
