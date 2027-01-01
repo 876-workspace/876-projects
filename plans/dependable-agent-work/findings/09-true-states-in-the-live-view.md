@@ -13,8 +13,3 @@ All were read in the code, none was run. Line numbers are after this phase.
    but is counted as done in the header and folds with the finished ones. The header should count
    what the row says. Who notices: the owner reading the card header. Sure of the behaviour; whether
    "done" is intended for a handoff is not settled by a Decision that I read.
-3. `src/features/agents/presence/row-status.ts:299`: an agent with outcome `failed` and reason
-   `canceled` (also derived from the end class `killed`) is `quiet` and leaves the view, although it
-   failed. Design point 1 of this Brief asks failed agents to need attention. Who notices: the owner,
-   when a worker is killed from outside. Sure of the behaviour; not confirmed that the server stores
-   `failed` together with a kill.

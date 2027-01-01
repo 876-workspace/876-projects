@@ -283,7 +283,11 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
       'Discontinued after going quiet.',
       'Start it again if the work is still needed.'
     )
-  if (attentionReason(reason)) {
+  // Work that failed and was killed needs a person; it is not a plain cancel.
+  if (
+    attentionReason(reason) ||
+    (reason === 'canceled' && outcome === 'failed')
+  ) {
     const copy = END_REASON_COPY[reason]
     const cause = launchFailed ? launchFailureCause(execution, reason) : null
     return stopped(

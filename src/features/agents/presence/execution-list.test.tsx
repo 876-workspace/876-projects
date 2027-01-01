@@ -824,6 +824,7 @@ describe('finished agents behind one line', () => {
   it.each([
     ['for lack of memory', { reason: 'oom' as const, detail: null }],
     ['at its time limit', { reason: 'max-runtime' as const, detail: null }],
+    ['when it was killed', { reason: 'canceled' as const, detail: null }],
     ['with no recorded reason', null],
   ])(
     'reads a failed agent with a final report %s as stopped, report in reach',

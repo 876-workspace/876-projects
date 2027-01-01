@@ -44,3 +44,31 @@ All six faults of the Brief were confirmed in the code and repaired. Nothing is 
 
 - In the plan map, agents stand on their steps or below the plan, so a parent and its child can be in
   different places. "Right before the child" holds in the agent list and the run timeline.
+
+## Second pass
+
+The first pass is in `c9adfeae4`. A later check of its findings showed one gap in design point 1: an
+agent with outcome `failed` and reason `canceled` (also from the end class `killed`) was `quiet` and
+left the view. It now reads Stopped and needs attention, with or without a final report. The change is
+on the attention condition of `endedStatus`, not on the canceled line that phase 2 edits. Not
+confirmed: that the server stores `failed` together with a kill.
+
+Checks after this change:
+
+- The new case in `execution-list.test.tsx` failed before the change (1 failed, 57 passed).
+- `vitest run src/features/agents`: 35 files, 407 tests passed.
+- `vitest run phase-timeline`: 2 tests passed.
+- ESLint on the two changed files: no output. `tsc --noEmit` of the web app: exit 0.
+- Prettier passes for `row-status.ts`. It flags `execution-list.test.tsx` for formatting that
+  `HEAD` already has; that file was left unformatted to keep the diff to one line.
+
+## States to picture
+
+Render `LiveWorkers` (or a run timeline) with these executions, at 360 and 1280 pixels:
+
+- Ended, outcome `failed`, final report, reason `oom`: Stopped, under need attention, with Review.
+- Ended, outcome `failed`, reason `canceled`: Stopped: cancelled, under need attention.
+- Ended, no outcome, no report, with changed paths: Stopped, under need attention.
+- A canceled parent with a running child: the parent right before the child.
+- A plan map with a completed step that has a crashed agent, before an open step: the step in view,
+  and the button for earlier steps where another completed step has only finished agents.
