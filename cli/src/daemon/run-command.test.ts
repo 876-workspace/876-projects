@@ -762,7 +762,7 @@ describe('commandRun', () => {
     expect(await run(...acct('claude2'), '--name', 'n', '--', 'x')).toBe(2)
     expect(create).not.toHaveBeenCalled()
     expect(lines).toEqual([
-      'No calling session was found, and the launch names no Issue or Brief whose orchestrator could be its parent. Pass --parent <id>, or launch from your home machine with --machine <name>.',
+      'No calling session was found, and the launch names no Issue or Brief whose orchestrator could be its parent. Pass --parent <id>, or run eight76 delegate where your session runs, with --machine <name of this machine>.',
     ])
   })
 

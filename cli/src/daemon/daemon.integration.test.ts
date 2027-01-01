@@ -419,6 +419,45 @@ describe('daemon', () => {
     }
   }, 30_000)
 
+  // Regression: PROJ-1506, a start from another machine never ran the recipe path.
+  it('answers a start from another machine with the refusal of a launch here', async () => {
+    const reportCommandResult = vi.fn(async () => true)
+    let taken = false
+    api.commands = vi.fn<NonNullable<DaemonApi['commands']>>(async () => taken ? [] : [{
+      object: 'daemon-command',
+      id: 'dcmd_start',
+      kind: 'delegate_start',
+      machineId: 'machine',
+      machineLabel: null,
+      status: 'pending',
+      executionId: 'agex_child',
+      runId: 'run_child',
+      requestedByExecutionId: 'agex_parent',
+      payload: { executionId: 'agex_child', cwd: join(home, 'missing') },
+      result: null,
+      createdAt: 100,
+      acknowledgedAt: null,
+      startedAt: null,
+      finishedAt: null,
+      expiresAt: 400,
+    }])
+    api.ackCommand = vi.fn(async () => (taken = true))
+    api.reportCommandResult = reportCommandResult
+    await start({ delegationApi: { organizationId: 'org' } as never })
+    await until(() => reportCommandResult.mock.calls.length > 0, 20_000)
+    expect(reportCommandResult).toHaveBeenCalledExactlyOnceWith(
+      'dcmd_start',
+      expect.objectContaining({
+        status: 'failed',
+        delegation: expect.objectContaining({
+          ok: false,
+          executionId: 'agex_child',
+          kind: 'workspace-missing',
+        }),
+      })
+    )
+  }, 30_000)
+
   it('starts a launch and logs a warning while memory is short', async () => {
     meminfo = 'MemAvailable: 102400 kB'
     const { client } = await start()

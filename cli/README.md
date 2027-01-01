@@ -142,6 +142,7 @@ eight76 delegate --task <text>|--brief <id> \
   [--type implementer|researcher|reviewer|verifier|planner|documenter|writer|orchestrator|<custom>] \
   [--harness <harness>] [--model <model>] [--effort <effort>] [--account <account>] \
   [--access standard|trusted] \
+  [--machine <name|id>] [--dry-run] \
   [--cwd <path>] \
   [--scope <glob>…] [--forbid <glob>…] \
   [--after <id>…] \
@@ -156,6 +157,8 @@ eight76 delegate --task <text>|--brief <id> \
 - `--type`: Agent type. Its definition in `sdk/src/agent-types.ts` decides the instructions, Git rights, package need and parent. Without it the Brief's kind decides; a task is an implementer. `writer` means `documenter`. Custom types come from the `delegation.agentTypes` setting.
 - `--harness`, `--model`, `--effort`, `--account`: Direct route and local install override.
 - `--access`: Worker access when Projects or the daemon cannot be reached and worker preferences cannot be read. Without it the launch uses the `access` set on the install in `~/.876/accounts.json` and prints which one it used. When neither exists the launch fails; it never starts the worker with standard access on its own. Pass `--access standard` to choose standard access.
+- `--machine`: Start the worker on another machine of the fleet. Its daemon runs the launch there, and your session stays the parent. `--cwd` and `--worktree` then name folders of that machine. The answer is `waiting`, with a `commandId`, when that daemon has not answered in time: the worker may still start, so do not launch it again.
+- `--dry-run`: Show the machine, route and admission of a launch, or why it would be refused. Creates nothing.
 - `--cwd`: Working directory (defaults to current directory).
 - `--scope`, `--forbid`: Allowed and forbidden file paths / globs.
 - `--after`: Child task IDs that must complete before this worker starts.
@@ -194,10 +197,7 @@ build messages and never deny a tool call. See
 
 ## Delegation architecture
 
-Delegation in 876 Projects is handled by two first-class paths:
-
-- **Managed delegation** (`eight76 delegate`, `delegate` MCP tool): The 876 daemon validates preflight, selects a healthy route, launches the worker in its own process group, monitors PIDs and heartbeats, and files synthetic recovery reports on abnormal exit.
-- **Observed delegation** (native launches): If the daemon is unreachable, run the shell command printed by `eight76 delegate` from the worker's checkout. The command clears inherited session variables and sets the worker's Brief and intended parent. The worker calls `projects_context` with that Brief to attach to its Run.
+`eight76 delegate` and the `delegate.start` MCP tool build a launch recipe and start the worker in Rex. The 876 daemon follows the Rex block, reports its state and files a recovery report when it ends without one. With `--machine` the daemon of that machine builds the recipe and starts the worker there.
 
 Related commands:
 
