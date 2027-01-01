@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { LiveScopeCard } from './live-scope-card'
 import type { PresenceCardModel, PresenceExecution } from './types'
 
@@ -35,43 +35,68 @@ it('renders a connected unassigned lead as idle without a running timer', () => 
   expect(screen.getByTestId('run-duration')).toBeVisible()
 })
 
-it('keeps the finished line open when the card gets a plan map', () => {
+describe('finished agents when a plan arrives', () => {
   const agent = (id: string, patch: Partial<PresenceExecution> = {}) => ({
     ...lead, id, parentId: lead.id, depth: 1, role: 'worker', title: id, ...patch,
   })
+  const finished = (id: string) => agent(id, {
+    state: 'ended', live: false, outcome: 'completed', finishedAt: 700,
+    report: { title: 'Report', status: 'final' },
+  })
   const model: PresenceCardModel = {
     ...card, shape: 'orchestrated',
-    executions: [
-      lead,
-      agent('running'),
-      agent('finished', {
-        state: 'ended', live: false, outcome: 'completed', finishedAt: 700,
-        report: { title: 'Report', status: 'final' },
-      }),
-    ],
+    executions: [lead, agent('running'), finished('one'), finished('two')],
   }
-  const view = render(<LiveScopeCard model={model} now={900} />)
-  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  fireEvent.click(screen.getByRole('button', { name: '1 finished' }))
-
-  view.rerender(<LiveScopeCard model={{
-    ...model, todos: [{ id: 't', title: 'First step', status: 'pending' }],
-  }} now={900} />)
-  expect(screen.getByRole('region', { name: 'Plan map' })).toBeVisible()
-  expect(screen.getByRole('button', { name: '1 finished' }))
-    .toHaveAttribute('aria-expanded', 'true')
-
-  // The to-do now names the agent, so its row moves to the line of that step.
-  view.rerender(<LiveScopeCard model={{
+  const withStep = (workerIds: string[]): PresenceCardModel => ({
     ...model,
-    todos: [{
-      id: 't', title: 'First step', status: 'pending', workerIds: ['finished'],
-    }],
-  }} now={900} />)
-  const step = screen.getByText('First step').closest('li')!
-  const line = within(step).getByRole('button', { name: '1 finished' })
-  expect(line).toHaveAttribute('aria-expanded', 'true')
-  expect(within(step).getByText('finished')).toBeVisible()
-  fireEvent.click(line)
-  expect(line).toHaveAttribute('aria-expanded', 'false')
+    todos: [{ id: 't', title: 'First step', status: 'pending', workerIds }],
+  })
+  const open = (model: PresenceCardModel) => {
+    const view = render(<LiveScopeCard model={model} now={900} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+    return (next: PresenceCardModel) =>
+      view.rerender(<LiveScopeCard model={next} now={900} />)
+  }
+  const step = () => within(screen.getByText('First step').closest('li')!)
+  const lines = () => screen.getAllByRole('button', { name: /finished$/ })
+  const expanded = (line: HTMLElement) => line.getAttribute('aria-expanded')
+
+  it('leaves the steps alone when the line under the plan is used', () => {
+    open(withStep(['one']))
+    const [stepLine, planLine] = lines()
+    fireEvent.click(planLine!)
+    expect([stepLine!, planLine!].map(expanded)).toEqual(['false', 'true'])
+    fireEvent.click(stepLine!)
+    fireEvent.click(planLine!)
+    expect([stepLine!, planLine!].map(expanded)).toEqual(['true', 'false'])
+  })
+
+  it.each([
+    ['at once', []],
+    ['after a plan without agents', [withStep([])]],
+  ])('keeps rows open that move to a step %s, and then apart', (_, before) => {
+    const refresh = open(model)
+    fireEvent.click(screen.getByRole('button', { name: '2 finished' }))
+    before.forEach(refresh)
+    refresh(withStep(['one']))
+    expect(step().getByText('one')).toBeVisible()
+    const [stepLine, planLine] = lines()
+    expect([stepLine!, planLine!].map(expanded)).toEqual(['true', 'true'])
+    fireEvent.click(planLine!)
+    expect([stepLine!, planLine!].map(expanded)).toEqual(['true', 'false'])
+  })
+
+  it('starts closed on a step whose own agent finishes', () => {
+    const running = {
+      ...withStep(['three']),
+      executions: [...model.executions, agent('three')],
+    }
+    const refresh = open(running)
+    fireEvent.click(screen.getByRole('button', { name: '2 finished' }))
+    refresh({
+      ...running, executions: [...model.executions, finished('three')],
+    })
+    expect(step().getByRole('button', { name: '1 finished' }))
+      .toHaveAttribute('aria-expanded', 'false')
+  })
 })

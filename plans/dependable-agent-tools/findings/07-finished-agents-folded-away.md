@@ -63,4 +63,4 @@ Line numbers are those of `main` at `5cfd65ee8`. None is about security, money o
 - Where: `apps/api/prisma/schema/calendar.prisma:32`
 - What is wrong: `ReminderOffset.retryAt` is a `DateTime` without `@db.Timestamptz(3)`, so `check:database` fails. It is the first command of `pnpm typecheck` in the job `verify`, so the typecheck, the Docs tests, the SDK contracts, the MCP tests and the frontend tests of that job never run. All seven pull requests of this plan show a red `verify`, and a real mistake would look the same.
 - What should happen: a migration and the missing attribute, or a baseline entry with a reason.
-- Basis: ran `node scripts/check-database-schema.mjs`, and read the log of the job. This branch changes no schema. Confidence: high for the cause on this pull request. Not confirmed that the other six fail for the same reason; their logs would settle it.
+- Basis: ran `node scripts/check-database-schema.mjs`, and read the log of the job. This branch changes no schema. Confidence: high for the cause on this pull request. Not confirmed that the other six fail for the same reason; their logs would settle it. Repaired since by #699.

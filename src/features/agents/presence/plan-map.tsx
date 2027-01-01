@@ -40,7 +40,11 @@ export function PlanMap({
   /** The line below the plan, for agents on no step. */
   fold?: FoldState
 }) {
+  const ownFold = useState(false)
+  const lineState = foldState ?? ownFold
   const [openSteps, setOpenSteps] = useState<Record<string, boolean>>({})
+  /** The agents behind the line under the plan in the last render. */
+  const [line, setLine] = useState<string[] | null>(null)
   const handoffs = useNewEvidence(
     workers
       .filter(
@@ -84,6 +88,32 @@ export function PlanMap({
     todos.flatMap((task) => stepWorkers(task).map((worker) => worker.id))
   )
   const unlinked = byRank(workers.filter((worker) => !linked.has(worker.id)))
+  const finishedOn = (task: PresenceTodo) => {
+    const attached = stepWorkers(task)
+    return fold.finished.filter((worker) => attached.includes(worker))
+  }
+  const lineFinished = fold.finished.filter((worker) => !linked.has(worker.id))
+  // A step takes over the line's state once, when its first finished agents
+  // come from there; the first plan takes them from the list it replaces.
+  const fresh = todos.filter(
+    (task) => !(task.id in openSteps) && finishedOn(task).length
+  )
+  if (fresh.length)
+    setOpenSteps({
+      ...openSteps,
+      ...Object.fromEntries(
+        fresh.map((task) => [
+          task.id,
+          lineState[0] &&
+            (!line || finishedOn(task).some(({ id }) => line.includes(id))),
+        ])
+      ),
+    })
+  if (
+    line?.length !== lineFinished.length ||
+    lineFinished.some(({ id }) => !line.includes(id))
+  )
+    setLine(lineFinished.map(({ id }) => id))
   const items: TimelineItem[] = todos.map((task) => {
     const attached = stepWorkers(task)
     const groups = new Map<string, PresenceExecution[]>()
@@ -92,7 +122,7 @@ export function PlanMap({
       const key = attempt?.issueId ?? worker.id
       groups.set(key, [...(groups.get(key) ?? []), worker])
     }
-    const finished = fold.finished.filter((worker) => attached.includes(worker))
+    const finished = finishedOn(task)
     const liveWorker = attached.find((worker) => worker.live)
     const active = task.status === 'in-progress'
     const idle = active && attached.length > 0 && !liveWorker
@@ -185,9 +215,7 @@ export function PlanMap({
             statuses={fold.statuses}
             now={now}
             state={[
-              // Until someone uses it, a step's line follows the card's, so
-              // open rows stay open when a new plan moves them to a step.
-              openSteps[task.id] ?? foldState?.[0] ?? false,
+              openSteps[task.id] ?? false,
               (open) =>
                 setOpenSteps((steps) => ({ ...steps, [task.id]: open })),
             ]}
@@ -212,12 +240,12 @@ export function PlanMap({
       <PhaseTimeline items={items} label="Plan steps" />
       <AgentFold
         className="mt-5 space-y-4 empty:hidden"
-        finished={fold.finished.filter((worker) => !linked.has(worker.id))}
+        finished={lineFinished}
         earlier={fold.earlier}
         statuses={fold.statuses}
         now={now}
         onSelect={onSelect}
-        state={foldState}
+        state={lineState}
       >
         {unlinked.length ? (
           <div className="grid grid-cols-1 gap-4 @min-[40rem]:grid-cols-2">

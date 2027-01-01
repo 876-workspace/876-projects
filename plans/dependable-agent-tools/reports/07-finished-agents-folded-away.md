@@ -34,16 +34,16 @@ Outside the Scope: `live-scope-card.tsx` no longer draws the second line. It als
 
 ## Checks
 
-| Check                                                                 | Result                                                                                                                                                                              |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vitest run src/features/agents`                                      | 396 of 396 passed, 35 files                                                                                                                                                         |
-| The four changed test files with new cases, on the old code           | 24 of 88 failed, among them the cases of the Brief                                                                                                                                  |
-| `pnpm exec tsc --noEmit`                                              | exit 0                                                                                                                                                                              |
-| `eslint` on `src/features/agents/presence` and `agents-page.test.tsx` | exit 0                                                                                                                                                                              |
-| `prettier --check` on changed files                                   | `execution-list.test.tsx` and `live-scope-card.test.tsx` were unformatted before and were left so                                                                                   |
-| Other web tests (`vitest run --exclude 'src/features/agents/**'`)     | 4,554 of 4,554 passed, 847 files                                                                                                                                                    |
-| CI job `verify`                                                       | failed at `check:database`: `ReminderOffset.retryAt` in `calendar.prisma` lacks `@db.Timestamptz(3)`. The schema comes from the base branch. The later steps of the job did not run |
-| CI jobs `metadata` and `attribution`                                  | passed                                                                                                                                                                              |
+| Check                                                                      | Result                                                                                                                                                         |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vitest run src/features/agents`                                           | 399 of 399 passed, 35 files                                                                                                                                    |
+| The changed test files with new cases, on the code before the first review | 24 of 88 failed, among them the cases of the Brief                                                                                                             |
+| `pnpm exec tsc --noEmit`                                                   | exit 0                                                                                                                                                         |
+| `eslint` on `src/features/agents/presence` and `agents-page.test.tsx`      | exit 0                                                                                                                                                         |
+| `prettier --check` on changed files                                        | `execution-list.test.tsx` and `live-scope-card.test.tsx` were unformatted before and were left so                                                              |
+| Other web tests (`vitest run --exclude 'src/features/agents/**'`)          | 4,554 of 4,554 passed, 847 files                                                                                                                               |
+| CI job `verify`                                                            | failed at `check:database` until the plan branch took in #699, which adds the time zone to `ReminderOffset.retryAt`. See the pull request for its result since |
+| CI jobs `metadata` and `attribution`                                       | passed                                                                                                                                                         |
 
 On the old code the failed worker itself was visible already; its case fails there only on the name of the line.
 
@@ -59,5 +59,5 @@ Screens that use these components, checked by following the imports:
 
 ## Known limitations
 
-- The line on a step follows the line under the plan until someone uses it. After that it opens and closes on its own.
+- A step takes over the state of the line under the plan once, when its first finished agents come from there. Agents that move later to a step that is closed are then out of view until it is opened.
 - A completed step that folds into "1 earlier step" still hides its failed agents. See the findings.
