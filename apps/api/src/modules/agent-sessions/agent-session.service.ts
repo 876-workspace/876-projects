@@ -1345,8 +1345,11 @@ async function startOnBrief(
   briefId: string,
   input: StartAgentSessionInput,
   createdByUserId?: string | null,
-  /** Asked only when a new attempt goes under a parent that the call names. */
-  askParent?: (id: string) => Promise<SessionAnswer>
+  /** Asked when the call changes its own session or names a parent. */
+  ask?: {
+    parent: (id: string) => Promise<SessionAnswer>
+    session: (id: string) => Promise<SessionAnswer>
+  }
 ): Promise<ServiceResult<AgentSessionStartResult>> {
   // Dynamic import: the delivery service imports this module for parents.
   const { joinBriefAttempt } =
@@ -1361,7 +1364,8 @@ async function startOnBrief(
     ...(input.repository ? { repository: input.repository } : {}),
     ...(input.branch ? { branch: input.branch } : {}),
     ...(input.join !== undefined ? { join: input.join } : {}),
-    ...(askParent ? { askParent } : {}),
+    ...(ask ? { askParent: ask.parent, askSession: ask.session } : {}),
+    writesSession: hasRuntimeAttachment(input),
   })
   if (joined.error) return { data: null, error: joined.error }
   const { id, runId } = joined.data.execution
@@ -1860,35 +1864,26 @@ export async function start(
       input.nativeRef
     )
     if (!open) return false
-    const writable =
-      !canWriteExistingProject ||
-      context?.project.id === open.projectId ||
-      (await canWriteExistingProject(open.projectId))
     answers.set(
       `${open.id} ${open.projectId}`,
-      writable
-        ? ((await askSession?.(open.id, 'nativeRef')) ?? ALLOWED)
-        : {
-            error: getError('agent-sessions/not-found', { param: 'nativeRef' }),
-          }
+      await askNamedSession(open.id, open.projectId, 'nativeRef')
     )
     return true
   }
-  /** Whether the caller may put a session under this one. */
-  const askParentSession = async (
+  /** Whether the caller may change a session, or put one under it. */
+  const askNamedSession = async (
     id: string,
-    projectId: string
+    projectId: string,
+    param: 'nativeRef' | 'parent'
   ): Promise<SessionAnswer> => {
-    // Without access to its Project a parent reads as one that does not exist.
+    // Without access to its Project it reads as one that does not exist.
     if (
       canWriteExistingProject &&
       projectId !== context?.project.id &&
       !(await canWriteExistingProject(projectId))
     )
-      return {
-        error: getError('agent-sessions/not-found', { param: 'parent' }),
-      }
-    return (await askSession?.(id, 'parent')) ?? ALLOWED
+      return { error: getError('agent-sessions/not-found', { param }) }
+    return (await askSession?.(id, param)) ?? ALLOWED
   }
   const askParent = async () => {
     // A Brief attempt may be there already, which then keeps its parent.
@@ -1907,7 +1902,7 @@ export async function start(
     if (place)
       answers.set(
         `${place.id} ${place.projectId}`,
-        await askParentSession(place.id, place.projectId)
+        await askNamedSession(place.id, place.projectId, 'parent')
       )
   }
   // The same chat keeps its session, and a parent is read for a new one only.
@@ -1943,7 +1938,7 @@ export async function start(
         execute(organizationId, async (tx, tenantId) => {
           const open = await findOpenByNativeRef(tx, tenantId, input.nativeRef!)
           if (!open || !(await onStandingIssue(tx, tenantId, open))) return null
-          checkRights(open)
+          await checkRights(open).confirm(tx, tenantId)
           const timestamp = now()
           await tx.execution.update({
             where: { id: open.id },
@@ -1960,16 +1955,14 @@ export async function start(
       )
       if (retired.error) return { data: null, error: retired.error }
     }
-    return startOnBrief(
-      organizationId,
-      input.briefId,
-      input,
-      createdByUserId,
-      async (id) => {
-        const projectId = await repository.projectOfSession(tenant.data.id, id)
-        return projectId ? askParentSession(id, projectId) : ALLOWED
-      }
-    )
+    const askById = (param: 'nativeRef' | 'parent') => async (id: string) => {
+      const projectId = await repository.projectOfSession(tenant.data.id, id)
+      return projectId ? askNamedSession(id, projectId, param) : ALLOWED
+    }
+    return startOnBrief(organizationId, input.briefId, input, createdByUserId, {
+      parent: askById('parent'),
+      session: askById('nativeRef'),
+    })
   }
   const hasExplicitParentSessionId = Boolean(
     input.parent && 'sessionId' in input.parent

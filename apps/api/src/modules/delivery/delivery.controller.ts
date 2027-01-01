@@ -168,7 +168,10 @@ import {
   projectWriteCheck,
   resolveProjectActor,
 } from '../software/project-access.js'
-import { parentQuestion } from '../agent-sessions/agent-session.access.js'
+import {
+  attemptQuestion,
+  parentQuestion,
+} from '../agent-sessions/agent-session.access.js'
 
 export async function applyRunWorkflow(req: Request, res: Response) {
   const params = runParamsSchema.parse(req.params)
@@ -851,6 +854,7 @@ export async function joinBriefAttempt(req: Request, res: Response) {
         params.organizationId,
         params.briefId
       ),
+      askSession: attemptQuestion(req, res, params.organizationId),
     }
   )
   return sendProjectsResult(
@@ -1320,12 +1324,21 @@ export async function listExecutions(req: Request, res: Response) {
 
 export async function createExecution(req: Request, res: Response) {
   const params = runIssueParamsSchema.parse(req.params)
+  const body = createExecutionBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
     await executionService.createExecution(
       params.organizationId,
       params.runId,
-      createExecutionBodySchema.parse(req.body)
+      body,
+      {
+        askParent: parentQuestion(
+          req,
+          res,
+          params.organizationId,
+          body.briefId ?? undefined
+        ),
+      }
     ),
     201
   )
@@ -1341,6 +1354,7 @@ export async function recordExternalExecution(req: Request, res: Response) {
     params.organizationId, params.runId, input, {
       recordedByUserId: actor.userId ?? actor.attestedUserId ?? null,
       canReadIssue: (id) => canReadIssueForRequest(req, res, id),
+      askParent: parentQuestion(req, res, params.organizationId, input.briefId),
     }
   ), 201)
 }

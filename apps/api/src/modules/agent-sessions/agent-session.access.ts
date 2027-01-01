@@ -289,20 +289,20 @@ export function sessionQuestion(
 }
 
 /**
- * The same for a session that gets a worker. Without access to its Project it
- * reads as one that does not exist.
+ * `sessionQuestion` for a delivery route, which can name a session of any
+ * Project: without access to that one the session reads as one that does not
+ * exist.
  */
-export function parentQuestion(
+function deliveryQuestion(
   req: Request,
   res: Response,
   organizationId: string,
-  briefId: string | undefined
+  missing:
+    'projects/execution-parent-not-found' | 'projects/execution-not-found',
+  options: AskOptions
 ) {
   const canWriteProject = projectWriteCheck(req, res, organizationId)
-  const ask = sessionQuestion(req, res, organizationId, {
-    report: true,
-    briefId,
-  })
+  const ask = sessionQuestion(req, res, organizationId, options)
   return async (sessionId: string): Promise<SessionAnswer> => {
     // The rules of a delegated credential limited its Projects before.
     if (!res.locals.projectsDelegation) {
@@ -310,10 +310,41 @@ export function parentQuestion(
       const projectId =
         tenant && (await repository.projectOfSession(tenant.id, sessionId))
       if (!projectId || !(await canWriteProject(projectId)))
-        return { error: getError('projects/execution-parent-not-found') }
+        return { error: getError(missing) }
     }
     return ask(sessionId)
   }
+}
+
+/** Asks about a session that gets a worker. */
+export function parentQuestion(
+  req: Request,
+  res: Response,
+  organizationId: string,
+  briefId: string | undefined
+) {
+  return deliveryQuestion(
+    req,
+    res,
+    organizationId,
+    'projects/execution-parent-not-found',
+    { report: true, briefId }
+  )
+}
+
+/** Asks about the session that a Brief attempt names as its own. */
+export function attemptQuestion(
+  req: Request,
+  res: Response,
+  organizationId: string
+) {
+  return deliveryQuestion(
+    req,
+    res,
+    organizationId,
+    'projects/execution-not-found',
+    { report: true }
+  )
 }
 
 /** What the guard of this request found out about its session. */

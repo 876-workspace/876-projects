@@ -387,7 +387,9 @@ describe('delegations HTTP routes', () => {
         role: 'implementer',
         briefId: 'impbrf_blocked',
         allowOpenDecisions: true,
-      })
+      }),
+      // The route always asks about a parent that the body names.
+      { askParent: expect.any(Function) }
     )
   })
 })

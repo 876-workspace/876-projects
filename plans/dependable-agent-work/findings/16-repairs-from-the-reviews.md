@@ -4,17 +4,7 @@ Defects and gaps seen while reading. None of them is repaired here. "Read" means
 
 ## Urgent
 
-### The session that an attempt moves
-
-- **Where:** `placeBriefAttempt` in `apps/api/src/modules/delivery/delivery.execution-service.ts`, for the session that the request names as its own, also when `start` with a Brief reaches it.
-- **What should happen:** the same question as for the parent, `sessionQuestion` in `agent-session.access.ts`.
-- **How it was seen:** read. Sure for the route. Not confirmed for `start`: a call with a second account settles it.
-
-### An Execution made directly in a Run
-
-- **Where:** the route that creates an Execution in a Run, `apps/api/src/modules/delivery/delivery.routes.ts`.
-- **What should happen:** it asks for the parent that it names, as the two routes of this phase do now.
-- **How it was seen:** read. Sure. Phase 1 wrote it down too.
+None. The two entries that stood here are repaired. The report of the phase describes them.
 
 ## Others
 

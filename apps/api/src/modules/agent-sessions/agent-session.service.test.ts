@@ -3128,6 +3128,29 @@ describe('an owner that changes twice in one request', () => {
     expect(changed).toHaveBeenCalledTimes(2)
   })
 
+  it('answers busy to a start that moves its own session to a Brief', async () => {
+    const run = {
+      ...row().run,
+      issue: { creatorActorId: 'agent-sessions:standing' },
+    }
+    rows.push(row('standing', { nativeRef: 'claude-code:standing', run }))
+    mocks.placeOfOpenNativeRef.mockResolvedValue({
+      id: 'standing',
+      projectId: 'project',
+    })
+    const result = await service.start(
+      'org',
+      { title: 'Mine', briefId: 'brief', nativeRef: 'claude-code:standing' },
+      'usr_2',
+      async () => true,
+      'usr_2',
+      askParent
+    )
+    expect(result.error?.code).toBe('projects/database-busy')
+    expect(changed).toHaveBeenCalledTimes(2)
+    expect(tx.execution.update).not.toHaveBeenCalled()
+  })
+
   it('answers busy to an update that moves a session under it', async () => {
     const result = await service.update(
       'org',

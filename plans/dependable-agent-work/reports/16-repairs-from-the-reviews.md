@@ -2,17 +2,18 @@
 
 ## Summary
 
-The five faults of the Brief are repaired. A key behind a hyphen is found, notices and process details go through the shared list, a notice gives the whole reason, the texts of a session are stored without credentials, and the two routes that named a parent without a check now ask for the rights over it.
+The five faults of the Brief are repaired. A key behind a hyphen is found, notices and process details go through the shared list, a notice gives the whole reason, the texts of a session are stored without credentials, and the two routes that named a parent without a check now ask for the rights over it. Two related places found while doing that are repaired as well (PROJ-1681): the session that a Brief attempt moves, and an Execution created directly in a Run.
 
 ## Cause
 
-| Issue     | Cause                                                                                                                                                                 |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PROJ-1657 | The mark `sk-` counted only when no hyphen or underscore stood in front of it.                                                                                        |
-| PROJ-1658 | A notice without a rendered end text used the raw detail, and the details that a process reports were stored as sent.                                                 |
-| PROJ-1656 | A reason that was no limit and no sign-in was cut at the default of 120 characters, and the notice at 300.                                                            |
-| PROJ-1629 | The start and the update of a session stored their texts as sent.                                                                                                     |
-| PROJ-1659 | `POST /delivery/delegations` and `POST /delivery/briefs/:briefId/attempts` asked nothing about the parent. `start` and `update` kept the answer from before the lock. |
+| Issue     | Cause                                                                                                                                                                                      |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| PROJ-1657 | The mark `sk-` counted only when no hyphen or underscore stood in front of it.                                                                                                             |
+| PROJ-1658 | A notice without a rendered end text used the raw detail, and the details that a process reports were stored as sent.                                                                      |
+| PROJ-1656 | A reason that was no limit and no sign-in was cut at the default of 120 characters, and the notice at 300.                                                                                 |
+| PROJ-1629 | The start and the update of a session stored their texts as sent.                                                                                                                          |
+| PROJ-1659 | `POST /delivery/delegations` and `POST /delivery/briefs/:briefId/attempts` asked nothing about the parent. `start` and `update` kept the answer from before the lock.                      |
+| PROJ-1681 | A Brief attempt moved the session that the request named, and the routes that create an Execution in a Run took the parent that it named, without asking for the rights over that session. |
 
 ## Changes
 
@@ -21,6 +22,7 @@ The five faults of the Brief are repaired. A key behind a hyphen is found, notic
 - The title, note, plan, summary and to-dos that an agent writes in a session go through it too.
 - The two routes ask for the rights over the parent with the function that `start` and `update` use. All four read its owner again in the transaction, once the parent is locked.
 - When the owner changed, the rights are asked once more. When it changed again, the answer is `projects/database-busy` (503) and the write of that transaction is rolled back. `lastTry` in `agent-session.owner.ts` does this for all three places that write again.
+- A Brief attempt asks for the rights over the session that the request names before it attaches, moves or writes to it, also when `start` with a Brief reaches it. A new Execution in a Run, reported outside work included, asks for the rights over its parent. Both read the owner again in the transaction of the write, and so does the write of `start` that retires an unplanned session.
 
 ## Own decisions
 
@@ -28,6 +30,8 @@ The five faults of the Brief are repaired. A key behind a hyphen is found, notic
 - **The same answer for the session itself.** The update and end of a session whose own owner changes twice also answer busy now. Before, that was an unhandled error.
 - **An attempt that names no parent** goes under the author of the Brief, as before.
 - **A machine that runs a worker of the same Brief** may still start it again.
+- **A session that is on the Brief already** is returned without the question when nothing more is written to it.
+- **A session in a Project that the caller may not open** reads as one that does not exist.
 - **Formatting.** `agent-session.service.ts` is formatted with Prettier. That indents the body of the write in `update` once more: `git diff -w` shows the change itself.
 
 ## Verification
@@ -53,6 +57,21 @@ The four failures of the database run:
 
 The first typecheck of `apps/api` ran out of memory at Node's default heap. The second found a return type in `start` that did not allow the busy answer. The fix removes that annotation and changes no behaviour. The whole suites ran before it.
 
+### The two related places (PROJ-1681)
+
+Run on 2027-01-01 on `1cf75d762` with the changes of this repair, on powerhouse, with PostgreSQL 18 in a cluster of its own.
+
+| Check                                                          | Result                                    |
+| -------------------------------------------------------------- | ----------------------------------------- |
+| `project-access-matrix` with PostgreSQL                        | 13 passed                                 |
+| `agent-session.service` and `delivery.delegations-http` tests  | 155 passed                                |
+| Typecheck of `apps/api`, with `--max-old-space-size=6144`      | No errors                                 |
+| ESLint on the changed files of `apps/api`                      | No errors, 14 warnings about unused names |
+| The two new tests of the matrix without the repair             | Both fail                                 |
+| The same tests with one part of the repair taken out at a time | The test of that part fails               |
+
+The two tests are `asks who may change a session before a Brief attempt moves it` and `asks who may change a parent before an Execution is created in a Run`. The whole suites above ran before this repair and were not run again.
+
 ## Not run
 
 - The database configs other than delivery. Of the knowledge config, only `project-access-matrix` ran.
@@ -62,7 +81,6 @@ The first typecheck of `apps/api` ran out of memory at Node's default heap. The 
 
 ## Known limitations
 
-- Two related places still ask nothing about the parent. They are under "Urgent" in `findings/16-repairs-from-the-reviews.md` and need their own repair.
 - Text that was stored before this change is not cleaned.
 - With #705 there is one conflict, in `delivery.notice-service.ts`. Keep the length of 900 characters and the limit of the summary of this branch.
 - The record of a session still cuts a reason at 140 characters, except for a limit and a sign-in.
