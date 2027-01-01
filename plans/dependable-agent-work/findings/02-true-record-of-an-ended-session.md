@@ -43,3 +43,17 @@ None is urgent. Each one was read in the code, not run, except the tests in the 
 - **What is wrong:** the database tests fail once on the plan branch and twice with this change, always the same three, with PostgreSQL 16. The command line tests compare the address of a Git remote with `git@github.com`, which a machine that rewrites such addresses answers in another form.
 - **Should be:** the plan asks that no test is left that fails on `main`.
 - **Sure:** that they fail, yes. The causes of the database tests are not confirmed. A run with PostgreSQL 18, which the checks on GitHub use, would show whether the version matters.
+
+## Database tests accept one port and one database name
+
+- **Where:** `apps/api/vitest.delivery-db.config.ts:10` and `apps/api/src/modules/module-state/module-state.migration.integration.test.ts:14`.
+- **What is wrong:** both refuse everything but `127.0.0.1:55438/delivery_test`. Workers that share a machine are told to use a database of their own, which these tests then refuse, and two runs on the shared one can disturb each other.
+- **Should be:** any loopback database with a name that ends in `_test` or holds `_test_`.
+- **Sure:** yes, run.
+
+## The report backfill test can run into its time limit
+
+- **Where:** `apps/api/src/modules/delivery/__tests__/delivery.reports.integration.test.ts:169`.
+- **What is wrong:** it ran longer than 30 seconds in one full run of `test:delivery-db` and passed in a run of two files.
+- **Should be:** a run that does not depend on the load or on the rows of other files.
+- **Sure:** that it failed once, yes. The cause is not confirmed. Its duration in several full runs would show it.

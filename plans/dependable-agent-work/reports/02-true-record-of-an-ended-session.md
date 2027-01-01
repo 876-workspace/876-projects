@@ -13,13 +13,13 @@ All five faults were true in the code, and all five are repaired. An ended sessi
 
 ## Causes
 
-| Issue | Cause |
-| --- | --- |
+| Issue     | Cause                                                                                                                                    |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | PROJ-1552 | `end` took the status of the to-dos from the outcome. `updateExecutionIfStatus`, which a final report uses, had a copy of the same rule. |
-| PROJ-1558 | Takeover wrote a sentence. Closing a delivery wrote free text in three places: the root, canceled children and interrupted sessions. |
-| PROJ-1560 | The detail was read only inside the branch for a reason. The end of a session had the same fault as the runtime update. |
-| PROJ-1564 | Only the branch for a failed start filtered its text. The notice also kept the unfiltered cause in its payload. |
-| PROJ-1563 | Two writers used `cancelled`, the others `canceled`, and each reader knew both. |
+| PROJ-1558 | Takeover wrote a sentence. Closing a delivery wrote free text in three places: the root, canceled children and interrupted sessions.     |
+| PROJ-1560 | The detail was read only inside the branch for a reason. The end of a session had the same fault as the runtime update.                  |
+| PROJ-1564 | Only the branch for a failed start filtered its text. The notice also kept the unfiltered cause in its payload.                          |
+| PROJ-1563 | Two writers used `cancelled`, the others `canceled`, and each reader knew both.                                                          |
 
 ## Changes
 
@@ -67,20 +67,20 @@ No list of ended executions holds two spellings.
 
 ## Checks
 
-| Check | Result |
-| --- | --- |
-| New tests on the old code | 12 of 13 fail, as they should. The migration test passes there, because it runs the migration file itself. The tests for the review point fail on the code before it |
-| API tests, all | 7,213 passed, 0 failed, 893 skipped (they need a database) |
-| Database tests (`test:delivery-db`, PostgreSQL 16) | 519 passed, 3 failed. The same 3 fail on the plan branch without this change: `live-records` (size 6007 of 6000), `session-tree` (revision), `work-handoffs.settlement` (two reports) |
-| Migration on a copy with 60,000 rows | 20,000 canceled rows in one spelling, 60,000 rows and 50,000 ended ones before and after. A second run changes nothing |
-| All migrations on an empty database | Apply |
-| Command line tests | Full run before the last fix: 2,958 passed, 5 failed. Two came from this change and are fixed: `engine` and `rex-forwarder` pass. The other 3 (`knowledge-sync`, `run-finalize`) fail without this change too, because this machine rewrites `git@github.com` addresses |
-| MCP tests | 1,212 passed, 3 expected failures |
-| SDK tests | 2,191 passed |
-| Web tests of agents, fleet and plans | Passed |
-| Typecheck of API, web, SDK, MCP and CLI | Clean |
-| `pnpm check:database`, `check:architecture` | Pass |
-| ESLint on the changed files | 0 errors |
+| Check                                              | Result                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New tests on the old code                          | 12 of 13 fail, as they should. The migration test passes there, because it runs the migration file itself. The tests for the review point fail on the code before it                                                                                                    |
+| API tests, all                                     | 7,213 passed, 0 failed, 893 skipped (they need a database)                                                                                                                                                                                                              |
+| Database tests (`test:delivery-db`, PostgreSQL 16) | 519 passed, 3 failed. The same 3 fail on the plan branch without this change: `live-records` (size 6007 of 6000), `session-tree` (revision), `work-handoffs.settlement` (two reports)                                                                                   |
+| Migration on a copy with 60,000 rows               | 20,000 canceled rows in one spelling, 60,000 rows and 50,000 ended ones before and after. A second run changes nothing                                                                                                                                                  |
+| All migrations on an empty database                | Apply                                                                                                                                                                                                                                                                   |
+| Command line tests                                 | Full run before the last fix: 2,958 passed, 5 failed. Two came from this change and are fixed: `engine` and `rex-forwarder` pass. The other 3 (`knowledge-sync`, `run-finalize`) fail without this change too, because this machine rewrites `git@github.com` addresses |
+| MCP tests                                          | 1,212 passed, 3 expected failures                                                                                                                                                                                                                                       |
+| SDK tests                                          | 2,191 passed                                                                                                                                                                                                                                                            |
+| Web tests of agents, fleet and plans               | Passed                                                                                                                                                                                                                                                                  |
+| Typecheck of API, web, SDK, MCP and CLI            | Clean                                                                                                                                                                                                                                                                   |
+| `pnpm check:database`, `check:architecture`        | Pass                                                                                                                                                                                                                                                                    |
+| ESLint on the changed files                        | 0 errors                                                                                                                                                                                                                                                                |
 
 **Not run:** the other web tests, browser tests, the other database suites, anything on a real machine or a deployed service. The command line, MCP, SDK and web tests were not repeated after the review point, which changes only the API.
 
@@ -88,3 +88,37 @@ No list of ended executions holds two spellings.
 
 - Nothing was deployed, and no live database or machine was touched.
 - Calendar events were not looked at. The other parts with the same fault are in the findings.
+
+## After the merge of the plan branch
+
+Checked on `e71f453ec`, which holds the plan branch up to phases 1, 4, 6 and 18. These results replace the ones above where they differ.
+
+**One test was broken by the merge and is repaired.** A test of phase 1 in `mcp/src/agent-session-tools.test.ts` ended a session with `cancelled`, which the tool no longer accepts. One of its four cases failed. The other three expect a refusal, so they passed because of the spelling and not because of the rights check. The test now sends `canceled`, and all 49 tests of the file pass.
+
+No new path was found that ends a session without skipping its to-dos. The senders of an end detail that were read send its reason too.
+
+| Check                                                                  | Result                                                                                               |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Typecheck of SDK, API, MCP, CLI and web (`tsc --noEmit`)               | Clean                                                                                                |
+| API tests of `agent-sessions`, `delivery` and `work-handoffs`          | 1,976 passed, 0 failed, 462 skipped (they need a database)                                           |
+| `test:delivery-db` (PostgreSQL 18, own cluster, `delivery_test_02`)    | 517 passed, 6 failed, see below                                                                      |
+| `module-state` migration and `delivery.reports` files, alone           | 18 passed                                                                                            |
+| All migrations on an empty database, then the spelling migration again | Apply. The second run updates 0 rows                                                                 |
+| Changed test files of `cli` (8)                                        | 363 passed                                                                                           |
+| Changed and related test files of `mcp` (5)                            | 92 passed, 1 failed (the test above), 3 expected failures. The repaired file passed alone afterwards |
+| Changed test files of the web app (3)                                  | 119 passed                                                                                           |
+| Related test files of the SDK (3)                                      | 20 passed                                                                                            |
+| `pnpm check:database`, `pnpm check:architecture`                       | Pass                                                                                                 |
+| Prettier and ESLint on the changed test file                           | Pass                                                                                                 |
+
+The 6 database failures:
+
+- Three are the ones named above: `live-records` (6007 of 6000), `session-tree` (revision) and `work-handoffs.settlement` (two reports). They also fail with PostgreSQL 18.
+- Two come from this run's setup: the `module-state` migration test accepts only port 55438 and the name `delivery_test`. A copy with the port and name of this cluster passed.
+- One, the report backfill in `delivery.reports`, ran into the 30 second limit in the full run and passed alone.
+
+**Not run:** full test suites of `cli`, `mcp`, SDK and web, browser tests, the other database suites, the migration on 60,000 rows, anything on a real machine or a deployed service.
+
+### Before the merge into the plan branch
+
+The plan branch moved on (phases 7, 9 and 17). A trial merge has no conflicts, but one test of phase 9 then fails: in `src/features/agents/presence/execution-list.test.tsx`, the case `canceled` of "keeps and counts a %s parent before its child" passes `outcome: 'cancelled'`. Change it to `canceled`. With that change all 59 tests of the file passed in a temporary copy. The trial copy was made before phases 7 and 17 arrived; their changes do not use either spelling of a session outcome.
