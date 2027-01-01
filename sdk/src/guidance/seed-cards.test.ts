@@ -46,7 +46,8 @@ describe('contextual guidance seed', () => {
 
     const statusSentence =
       'Statuses of Briefs, phases, Runs, Issues, Plans and Goals follow from final reports and Run completion on their own.'
-    const decisionsPrefix = 'Starting implementation accepts agreed Decisions'
+    const decisionsPrefix =
+      'An approval or a delivered phase accepts agreed Decisions; the start of work alone accepts nothing'
 
     expect(planningFolder).toContain('--issue')
     expect(planningFolder).toContain('--goal')

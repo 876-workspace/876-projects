@@ -1760,6 +1760,9 @@ export async function createDecision(
     decidedAt,
     decidedByUserId,
     decidedByExecutionId,
+    ...(body.status === 'accepted'
+      ? { acceptedVia: 'person', acceptedRevision: 1 }
+      : {}),
     provenance: body.provenance ?? 'native',
     sourceRef: body.sourceRef ?? null,
     revisionAuthor,
@@ -2006,6 +2009,16 @@ export async function updateDecision(
       }
     : undefined
 
+  // Only a verified person reaches this point with `accepted`.
+  const acceptance =
+    body.status === 'accepted' && isTransitionToDecided
+      ? {
+          acceptedVia: 'person',
+          acceptedRevision:
+            (existing.currentRevision ?? 1) + (revision ? 1 : 0),
+        }
+      : {}
+
   const row = await repository.updateDecision(existing.id, {
     ...(body.title !== undefined ? { title: body.title } : {}),
     ...(body.kind !== undefined ? { kind: body.kind } : {}),
@@ -2023,6 +2036,7 @@ export async function updateDecision(
       ? { supersededById: body.supersededById }
       : {}),
     ...decidedFields,
+    ...acceptance,
     ...(revision ? { revision } : {}),
     updatedAt: now(),
   })

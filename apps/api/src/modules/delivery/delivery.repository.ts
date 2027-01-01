@@ -2182,6 +2182,8 @@ export async function createDecision(params: {
   decidedAt?: bigint | null
   decidedByUserId?: string | null
   decidedByExecutionId?: string | null
+  acceptedVia?: string | null
+  acceptedRevision?: number | null
   provenance?: string
   sourceRef?: string | null
   revisionAuthor: { userId: string | null; executionId: string | null }
@@ -2233,6 +2235,8 @@ export async function createDecision(params: {
         decidedAt: params.decidedAt ?? null,
         decidedByUserId: params.decidedByUserId ?? null,
         decidedByExecutionId: params.decidedByExecutionId ?? null,
+        acceptedVia: params.acceptedVia ?? null,
+        acceptedRevision: params.acceptedRevision ?? null,
         provenance: params.provenance ?? 'native',
         sourceRef: params.sourceRef ?? null,
         currentRevision: 1,
@@ -2282,6 +2286,8 @@ export async function updateDecision(
     decidedAt?: bigint | null
     decidedByUserId?: string | null
     decidedByExecutionId?: string | null
+    acceptedVia?: string
+    acceptedRevision?: number
     revision?: {
       note: string | null
       userId: string | null

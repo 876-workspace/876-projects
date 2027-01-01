@@ -33,6 +33,7 @@ export const RESOURCE_SUMMARIES: Readonly<Record<string, string>> = {
   decision_impact: 'What a Decision affects',
   decision_reference: 'Links between a Decision and other records',
   delegation: "A delegated worker's state",
+  delivery_approval: "A person's approval of a Plan or Goal",
   delivery_library: 'Delivery Library catalog, templates, selections and pins',
   deployment: 'A recorded deployment',
   development_reconciliation_candidate: 'Code activity not yet linked to work',

@@ -24,6 +24,7 @@ import {
 import { isOpenDecision } from './delivery.status-cascade.js'
 import { phaseRootBrief } from './brief-attempts.js'
 import * as repository from './delivery.repository.js'
+import { approvalLineForPlan } from './delivery.plan-approval.js'
 import {
   buildScopeOverlapWarnings,
   collectBriefFamilyIds,
@@ -380,8 +381,14 @@ export async function getWorkContext(
     coordinator: coordinatorSummary(coordinators),
     verifyNotice: VERIFY_STATE_NOTICE,
   }
+  const approval = await approvalLineForPlan(organizationId, plan.id)
   return {
-    data: { ...payload, markdown: formatWorkContext(payload) },
+    data: {
+      ...payload,
+      markdown: [approval, formatWorkContext(payload)]
+        .filter(Boolean)
+        .join('\n\n'),
+    },
     error: null,
   }
 }

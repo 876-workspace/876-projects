@@ -191,6 +191,7 @@ model Tenant {
   subscriptions                   Subscription[]
   subscriptionHistory             SubscriptionHistory[]
   deliveryEvents                  DeliveryEvent[]
+  deliveryApprovals               DeliveryApproval[]
   verifications                   Verification[]
   runtimeObservers                RuntimeObserverInstance[]
   machines                        Machine[]

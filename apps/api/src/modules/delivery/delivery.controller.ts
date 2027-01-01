@@ -58,6 +58,7 @@ import * as decisionInsightsService from './delivery.decision-insights.js'
 import * as attributionService from './delivery.attribution.js'
 import { importPlanningFolder } from './delivery.plan-import.js'
 import { reconcileProjectPlans } from './delivery.plan-reconcile.js'
+import * as approvalService from './delivery.plan-approval.js'
 import {
   planImportInputSchema,
   planReconcileInputSchema,
@@ -99,6 +100,9 @@ import {
   claimCoordinatorBodySchema,
   phaseParamsSchema,
   planDecisionParamsSchema,
+  goalApprovalParamsSchema,
+  approvalParamsSchema,
+  recordApprovalBodySchema,
   planDecisionNumberParamsSchema,
   projectDecisionNumberParamsSchema,
   projectDecisionNumberQuerySchema,
@@ -365,15 +369,20 @@ export async function createRun(req: Request, res: Response) {
   const parsed = createRunBodySchema.parse(req.body)
   const actorUserId = await resolveRunCreatorUserId(req, res)
   // A delegated caller inherits its recorded Run identity, never a body override.
-  const createdByUserId = actorUserId ?? (
-    res.locals.projectsAuth?.role === 'service' && !res.locals.projectsDelegation
-      ? parsed.createdByUserId ?? null
-      : null
+  const createdByUserId =
+    actorUserId ??
+    (res.locals.projectsAuth?.role === 'service' &&
+    !res.locals.projectsDelegation
+      ? (parsed.createdByUserId ?? null)
+      : null)
+  const result = await service.createRun(
+    params.organizationId,
+    params.issueRef,
+    {
+      ...parsed,
+      createdByUserId,
+    }
   )
-  const result = await service.createRun(params.organizationId, params.issueRef, {
-    ...parsed,
-    createdByUserId,
-  })
   if (result.error !== null) return sendProjectsResult(res, result)
   return sendProjectsResult(
     res,
@@ -1070,6 +1079,99 @@ export async function claimPlanCoordinator(req: Request, res: Response) {
   )
 }
 
+/**
+ * Who asks about an approval, from what the request proves: a verified person,
+ * or the session of an agent. Nothing in the body names either.
+ */
+function approvalCaller(
+  req: Request,
+  res: Response
+): approvalService.ApprovalCaller {
+  if (res.locals.projectsDelegation) return { kind: 'delegated' }
+  const userId = getSessionUserId(res)
+  if (userId && !agentCaller(req, res)) return { kind: 'person', userId }
+  const sessionId = req.header('x-876-agent-session')?.trim()
+  if (!sessionId) return { kind: 'service' }
+  const actor = req.header('x-issue-actor-id')?.trim()
+  return {
+    kind: 'session',
+    sessionId,
+    actorSessionId: actor?.startsWith('agex_') ? actor : null,
+    claimedUserId: getActorUserId(req, res),
+  }
+}
+
+export async function listPlanApprovals(req: Request, res: Response) {
+  const params = planDecisionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await approvalService.approvalState(params.organizationId, {
+      planId: params.planId,
+    })
+  )
+}
+
+export async function recordPlanApproval(req: Request, res: Response) {
+  const params = planDecisionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await approvalService.recordApproval(
+      params.organizationId,
+      { planId: params.planId },
+      approvalCaller(req, res),
+      recordApprovalBodySchema.parse(req.body ?? {})
+    ),
+    201
+  )
+}
+
+export async function listGoalApprovals(req: Request, res: Response) {
+  const params = goalApprovalParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await approvalService.approvalState(params.organizationId, {
+      goalId: params.goalId,
+    })
+  )
+}
+
+export async function recordGoalApproval(req: Request, res: Response) {
+  const params = goalApprovalParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await approvalService.recordApproval(
+      params.organizationId,
+      { goalId: params.goalId },
+      approvalCaller(req, res),
+      recordApprovalBodySchema.parse(req.body ?? {})
+    ),
+    201
+  )
+}
+
+export async function retrieveApproval(req: Request, res: Response) {
+  const params = approvalParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await approvalService.retrieveApproval(
+      params.organizationId,
+      params.approvalId
+    )
+  )
+}
+
+export async function withdrawApproval(req: Request, res: Response) {
+  const params = approvalParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await approvalService.withdrawApproval(
+      params.organizationId,
+      params.approvalId,
+      approvalCaller(req, res)
+    )
+  )
+}
+
 export async function retrieveDecision(req: Request, res: Response) {
   const params = decisionParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -1090,12 +1192,21 @@ export async function retrieveDecisionByNumber(req: Request, res: Response) {
   )
 }
 
-export async function retrieveProjectDecisionByNumber(req: Request, res: Response) {
-  const { organizationId, projectId, number } = projectDecisionNumberParamsSchema.parse(req.params)
+export async function retrieveProjectDecisionByNumber(
+  req: Request,
+  res: Response
+) {
+  const { organizationId, projectId, number } =
+    projectDecisionNumberParamsSchema.parse(req.params)
   const { legacyPlanKey } = projectDecisionNumberQuerySchema.parse(req.query)
   return sendProjectsResult(
     res,
-    await planService.retrieveProjectDecisionByNumber(organizationId, projectId, number, legacyPlanKey)
+    await planService.retrieveProjectDecisionByNumber(
+      organizationId,
+      projectId,
+      number,
+      legacyPlanKey
+    )
   )
 }
 
@@ -1218,14 +1329,28 @@ export async function decisionChecks(req: Request, res: Response) {
 export async function importPlan(req: Request, res: Response) {
   const params = projectDevelopmentPolicyParamsSchema.parse(req.params)
   const body = planImportInputSchema.parse(req.body)
-  return sendProjectsResult(
-    res,
-    await importPlanningFolder(params.organizationId, params.projectId, {
+  const result = await importPlanningFolder(
+    params.organizationId,
+    params.projectId,
+    {
       ...body,
       verifiedPersonId: agentCaller(req, res) ? null : getSessionUserId(res),
       createdByUserId: await resolveRunCreatorUserId(req, res),
       canReadIssue: (id) => canReadIssueForRequest(req, res, id),
-    })
+    }
+  )
+  const approval =
+    result.data?.planId && !body.dryRun
+      ? await approvalService.decisionsAddedSinceApproval(
+          params.organizationId,
+          result.data.planId
+        )
+      : null
+  return sendProjectsResult(
+    res,
+    approval && result.error === null
+      ? { data: { ...result.data, approval }, error: null }
+      : result
   )
 }
 
@@ -1234,12 +1359,7 @@ export async function reconcilePlans(req: Request, res: Response) {
   const body = planReconcileInputSchema.parse(req.body ?? {})
   return sendProjectsResult(
     res,
-    await reconcileProjectPlans(
-      params.organizationId,
-      params.projectId,
-      body,
-      agentCaller(req, res) ? null : getSessionUserId(res)
-    )
+    await reconcileProjectPlans(params.organizationId, params.projectId, body)
   )
 }
 
@@ -1328,12 +1448,19 @@ export async function recordExternalExecution(req: Request, res: Response) {
   const actor = await resolveProjectActor(req, res)
   if (actor.denied || actor.delegatedProjectId)
     return sendProjectsError(res, 'projects/forbidden')
-  return sendProjectsResult(res, await executionService.recordExternalExecution(
-    params.organizationId, params.runId, input, {
-      recordedByUserId: actor.userId ?? actor.attestedUserId ?? null,
-      canReadIssue: (id) => canReadIssueForRequest(req, res, id),
-    }
-  ), 201)
+  return sendProjectsResult(
+    res,
+    await executionService.recordExternalExecution(
+      params.organizationId,
+      params.runId,
+      input,
+      {
+        recordedByUserId: actor.userId ?? actor.attestedUserId ?? null,
+        canReadIssue: (id) => canReadIssueForRequest(req, res, id),
+      }
+    ),
+    201
+  )
 }
 
 export async function retrieveExecution(req: Request, res: Response) {
@@ -1418,7 +1545,10 @@ export async function restartDelegationRuntime(req: Request, res: Response) {
     rootParam: 'params',
   })
   if (params.error !== null) return sendProjectsResult(res, params)
-  const body = parseRequestInput(restartDelegationRuntimeBodySchema, req.body ?? {})
+  const body = parseRequestInput(
+    restartDelegationRuntimeBodySchema,
+    req.body ?? {}
+  )
   if (body.error !== null) return sendProjectsResult(res, body)
   return sendProjectsResult(
     res,
@@ -2060,14 +2190,9 @@ export async function finalizeRun(req: Request, res: Response) {
       : runFinalizeBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
-    await finalizeRunService(
-      params.organizationId,
-      params.runId,
-      body,
-      {
-        verifiedPersonId: agentCaller(req, res) ? null : getSessionUserId(res),
-        canReadIssue: (id) => canReadIssueForRequest(req, res, id),
-      }
-    )
+    await finalizeRunService(params.organizationId, params.runId, body, {
+      verifiedPersonId: agentCaller(req, res) ? null : getSessionUserId(res),
+      canReadIssue: (id) => canReadIssueForRequest(req, res, id),
+    })
   )
 }
