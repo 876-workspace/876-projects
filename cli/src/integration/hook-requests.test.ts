@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -26,6 +26,7 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
   await rm(home, { recursive: true, force: true })
 })
 
@@ -75,7 +76,7 @@ const hook = () =>
       },
     },
     server,
-    { homeDir: home }
+    { homeDir: home, env: {} }
   )
 
 const reads = () => requests.filter((line) => line.startsWith('GET')).length
@@ -127,6 +128,10 @@ describe('requests made by hooks', () => {
   })
 
   it('skips the network for 60 s after a hook could not reach the API, keeping the update', async () => {
+    // Regression: PROJ-1663, the pause was written into the daemon folder of
+    // the process. The folder is a temporary one, inside the temporary home.
+    const outside = join(home, 'process-daemon')
+    vi.stubEnv('PROJECTS_DAEMON_DIR', outside)
     expect(await hook().isOpen('agex_1')).toBe(true)
     offline = true
     clock += 61_000
@@ -139,6 +144,7 @@ describe('requests made by hooks', () => {
     clock += 31_000
     await hook().update('agex_1', {})
     expect(posts('/update')).toBe(1)
+    await expect(readdir(outside)).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
   it('works offline: the last answer is used and the update is kept', async () => {

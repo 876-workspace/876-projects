@@ -106,7 +106,8 @@ SETUP_TARGETS.push({
 })
 export async function detectTargets(
   env: HostEnvironment,
-  processEnv: NodeJS.ProcessEnv = process.env
+  /** The harness variables of the caller; never read from the process here. */
+  processEnv: Record<string, string | undefined>
 ): Promise<{ target: SetupTarget; evidence: string }[]> {
   const found: { target: SetupTarget; evidence: string }[] = []
   for (const target of SETUP_TARGETS) {

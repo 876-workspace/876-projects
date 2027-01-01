@@ -1193,7 +1193,7 @@ describe('setup', () => {
     const h = home()
     mkdirSync(join(h, '.claude'))
     mkdirSync(join(h, '.codex'))
-    const found = await detectTargets(envFor(h))
+    const found = await detectTargets(envFor(h), {})
     expect(found.map((f) => f.target.id)).toEqual(['claude-code', 'codex'])
   })
   it('is idempotent, backs up changed files, preserves foreign config', async () => {
@@ -1492,11 +1492,17 @@ describe('doctor', () => {
       sourceHash: '1a3cfb4661c828d91373ba091761a982016baa9b',
       builtAt: '2026-11-08T19:20:00.000Z',
     }
-    const checks = await runDoctor(envFor(h), fetchMock, undefined, {
-      repoDir: '/repo',
-      cli: { status: 'stale', info },
-      mcp: { status: 'missing' },
-    })
+    const checks = await runDoctor(
+      envFor(h),
+      fetchMock,
+      undefined,
+      {
+        repoDir: '/repo',
+        cli: { status: 'stale', info },
+        mcp: { status: 'missing' },
+      },
+      { env: {} }
+    )
     const build = (name: string) => checks.find((c) => c.name === name)
     expect(build('cli build provenance')).toEqual({
       name: 'cli build provenance',
@@ -1508,11 +1514,17 @@ describe('doctor', () => {
       ok: false,
       detail: 'missing',
     })
-    const current = await runDoctor(envFor(h), fetchMock, undefined, {
-      repoDir: '/repo',
-      cli: { status: 'current', info },
-      mcp: { status: 'unknown' },
-    })
+    const current = await runDoctor(
+      envFor(h),
+      fetchMock,
+      undefined,
+      {
+        repoDir: '/repo',
+        cli: { status: 'current', info },
+        mcp: { status: 'unknown' },
+      },
+      { env: {} }
+    )
     expect(
       current
         .filter((c) => c.name.endsWith('build provenance'))
