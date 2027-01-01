@@ -93,6 +93,9 @@ function orchestratorCard(now: number): PresenceCardModel {
     title: 'Worker name (running)',
     outcome: 'failed',
     supersededBy: 'running',
+    modelName: 'Earlier model',
+    endReason: { reason: 'usage-limit', detail: null },
+    taskCounts: { total: 2, completed: 1, inProgress: 0 },
   })
   return {
     id: 'lead',

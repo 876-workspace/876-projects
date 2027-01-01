@@ -510,6 +510,9 @@ describe('WorkerRow attempt history', () => {
         onSelect={(id) => picked.push(id)}
       />
     )
+    expect(screen.getByTestId('takeover')).toHaveTextContent(
+      'Took over from GPT 6.2 Terra: never connected'
+    )
     fireEvent.click(screen.getByRole('button', { name: /^Show details/ }))
     const list = screen.getByTestId('earlier-attempts')
     expect(list).toHaveTextContent('Attempt 1 · GPT 6.2 Terra')

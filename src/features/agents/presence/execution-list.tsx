@@ -29,6 +29,7 @@ import {
 } from './row-status'
 import { StatusIcon } from './row-status-ui'
 import { RetryLaunches } from './retry-launch'
+import { TakeoverLine } from './takeover-line'
 import { useTickingNow } from './use-ticking-now'
 import { LiveTodos } from './live-todos'
 import { TaskProgress } from './task-blocks'
@@ -359,6 +360,7 @@ export function WorkerRow({
             </button>
           ) : null}
         </div>
+        <TakeoverLine execution={execution} now={tick} />
       </div>
       <Collapse open={open} id={id}>
         <div data-testid="row-details" className="space-y-3 ps-10 pt-3">

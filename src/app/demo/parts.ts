@@ -365,12 +365,13 @@ export const PART_GROUPS: PartGroup[] = [
       {
         id: 'attempts',
         number: 31,
-        name: 'Attempts',
-        selector: '[data-testid="row-attempts"]',
-        removed: true,
-        shows: 'It showed how many times this job was started.',
+        name: 'Takeover',
+        selector: '[data-testid="takeover"]',
+        shows:
+          'Who had this work before, as logos in order, and why the last one stopped. Or which try this is, for the same model.',
         source: 'Earlier sessions on the same Brief, task or Issue.',
-        why: 'Removed from the row. The worker’s details still list earlier attempts.',
+        why: 'The work was not done by one agent from start to finish.',
+        note: 'The worker’s details list every attempt. Takeovers between orchestrators are not shown yet.',
       },
       {
         id: 'worker-details',

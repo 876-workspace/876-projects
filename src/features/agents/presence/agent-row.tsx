@@ -228,7 +228,8 @@ export function AgentAvatar({
   label,
 }: {
   execution: PresenceExecution
-  size?: 'md' | 'sm'
+  /** `xs` is a bare logo without the live dot, for a line of text. */
+  size?: 'md' | 'sm' | 'xs'
   label?: string
 }) {
   const main =
@@ -250,26 +251,32 @@ export function AgentAvatar({
       style={agentAccentStyle(execution)}
       className={cn(
         'agent-tile relative inline-flex shrink-0 items-center justify-center rounded-[10px] border',
-        size === 'md' ? 'size-9' : 'size-7'
+        size === 'md'
+          ? 'size-9'
+          : size === 'sm'
+            ? 'size-7'
+            : 'size-5 rounded-md'
       )}
     >
       <BrandTile
         iconKey={main}
         name={execution.harnessName || execution.modelName || 'Agent'}
-        px={size === 'md' ? 20 : 16}
+        px={size === 'md' ? 20 : size === 'sm' ? 16 : 14}
       />
-      <span
-        aria-hidden
-        className="absolute -top-0.5 -right-0.5 inline-flex size-2.5"
-      >
-        {execution.live ? <span className="live-delivery-ping" /> : null}
+      {size === 'xs' ? null : (
         <span
-          className={cn(
-            'ring-card relative size-2.5 rounded-full ring-2',
-            execution.live ? 'bg-good' : 'bg-fg-muted'
-          )}
-        />
-      </span>
+          aria-hidden
+          className="absolute -top-0.5 -right-0.5 inline-flex size-2.5"
+        >
+          {execution.live ? <span className="live-delivery-ping" /> : null}
+          <span
+            className={cn(
+              'ring-card relative size-2.5 rounded-full ring-2',
+              execution.live ? 'bg-good' : 'bg-fg-muted'
+            )}
+          />
+        </span>
+      )}
     </span>
   )
 }
