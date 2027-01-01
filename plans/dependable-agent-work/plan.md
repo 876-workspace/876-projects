@@ -27,7 +27,7 @@ Phases 10 to 13 came on 2027-01-01. The owner approves a plan and its phases are
 | --- | --- | --- | --- | --- |
 | 1 | Rights over sessions and machine commands | PROJ-1551, PROJ-1604, PROJ-1556, PROJ-1559, PROJ-1605, PROJ-1606 | none | briefs/01-rights-over-sessions-and-machine-commands.md |
 | 2 | True record of an ended session | PROJ-1552, PROJ-1558, PROJ-1560, PROJ-1564, PROJ-1563 | none | briefs/02-true-record-of-an-ended-session.md |
-| 3 | True answers about sessions and plans | PROJ-1562, PROJ-1565, PROJ-1610, PROJ-1568, PROJ-1567 | none | briefs/03-true-answers-about-sessions-and-plans.md |
+| 3 | True answers about sessions and plans | PROJ-1562, PROJ-1565, PROJ-1569, PROJ-1568, PROJ-1567 | none | briefs/03-true-answers-about-sessions-and-plans.md |
 | 4 | Launch rules that hold | PROJ-1554, PROJ-1555 | none | briefs/04-launch-rules-that-hold.md |
 | 5 | Access and time limits of workers | PROJ-1557, PROJ-1572, PROJ-1566, PROJ-1573, PROJ-1570, PROJ-1571, PROJ-1576, PROJ-1575, PROJ-1607, PROJ-1608, PROJ-1609 | none | briefs/05-access-and-time-limits-of-workers.md |
 | 6 | Reports and secrets of workers | PROJ-1553, PROJ-1574, PROJ-1577, PROJ-1580, PROJ-1579, PROJ-1578, PROJ-1581, PROJ-1602, PROJ-1584, PROJ-1613 | none | briefs/06-reports-and-secrets-of-workers.md |
