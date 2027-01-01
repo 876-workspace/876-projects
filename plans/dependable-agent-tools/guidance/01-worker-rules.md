@@ -10,4 +10,14 @@
 - Rights never get wider. A session, record or launch of somebody else stays out of reach.
 - Pull request: into `feature/dependable-agent-tools`, title as a Conventional Commit without an Issue key, body with `## Summary` and `## Verification`. The Summary ends with `Issues: <keys>` and `Plan: plans/dependable-agent-tools`. No AI attribution anywhere.
 - Finish with `reports/<brief file name>`: summary, cause, changes, your own decisions, each check with its real result, what was not run, known limitations.
-- Write every other defect you notice in `findings/<brief file name>`: `file:line`, what is wrong, what should happen, read or run, and how sure you are. Do not repair it. Write "None" when you saw none. Security, wrong money and lost data go to the top of the pull request.
+
+## Defects and gaps you notice
+
+Write down every defect and every gap you notice in any code you read, also when it has nothing to do with your phase and was there long before your change.
+
+- **What counts:** bugs, missing checks of rights, wrong error handling, lost data, race conditions, secrets or personal data in the wrong place, slow or repeated queries, missing tests, wrong documentation, and features that are half built or miss a part. Most of this code was written by AI, so expect some. A comment that calls a gap intended is not proof: write the gap down unless a Decision in the repository confirms it.
+- **Where:** `plans/dependable-agent-tools/findings/<brief file name>` on your own branch. Write each one when you see it, not at the end, and push it with your next commit.
+- **For each one:** `file:line`; what is wrong and who notices it; what should happen; whether you ran it or only read it; how sure you are. Look at the code around it for a check elsewhere first. If you cannot settle it, write "Not confirmed" and what would settle it. Never present a guess as a fact.
+- **Do not repair them.** Repair only what your own change caused or what your phase needs. Do not search code your phase does not touch: this is about what you see on the way.
+- **Urgent ones** (security, wrong money, lost data) also go to the top of the pull request at once. Never paste a real key, token or personal data.
+- Write "None" when you saw none by the end.
