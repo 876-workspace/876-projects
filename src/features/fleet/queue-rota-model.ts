@@ -487,7 +487,7 @@ function sessionBlockStatus(session: AgentSession): {
         live: false,
       }
     }
-    if (session.outcome === 'cancelled') {
+    if (session.outcome === 'canceled') {
       return {
         status: 'finished',
         label: 'Cancelled',

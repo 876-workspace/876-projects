@@ -18,7 +18,12 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
     delivery: { usage: { summary: mocks.summary } },
-    preferences: { list: async () => ({ data: [], error: null }) },
+    preferences: {
+      list: async () => ({
+        data: { preferences: [], unknownKeys: [] },
+        error: null,
+      }),
+    },
     projects: {
       list: async () => ({
         data: { data: [{ id: 'prj_1', name: 'Core Platform' }] },

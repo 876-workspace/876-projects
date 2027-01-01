@@ -855,7 +855,7 @@ describe('mapSession runtimeSummary', () => {
     expect(summary({ lastServerActivityAt: 5_000n })?.endClass).toBeNull()
     expect(summary({ lastServerActivityAt: 510n })?.endClass).toBe('killed')
     expect(
-      summary({ finishedAt: 600n, sessionOutcome: 'cancelled' })
+      summary({ finishedAt: 600n, sessionOutcome: 'canceled' })
     ).toMatchObject({
       currentTool: null,
       filesTouched: { count: 1, recent: [] },
@@ -1176,7 +1176,7 @@ describe('sessionTree on the standing no-Issue Run (PROJ-245)', () => {
         delegationDepth: 0,
         startedAt: 1n,
         finishedAt: 5n,
-        sessionOutcome: 'cancelled',
+        sessionOutcome: 'canceled',
       }),
       row({
         id: 'second',

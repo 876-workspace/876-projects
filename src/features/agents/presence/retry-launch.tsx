@@ -100,7 +100,7 @@ type RetryState =
   | { kind: 'error'; text: string }
 
 const ROW_BUTTON =
-  'text-info hover:bg-filled focus-visible:outline-info -my-2.5 inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 focus-visible:outline-2 disabled:opacity-50'
+  'text-info hover:bg-filled focus-visible:outline-info -my-2.5 inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-xs font-medium focus-visible:outline-2 disabled:opacity-50'
 
 /**
  * Retry for failed launches: one press opens a model picker, a second starts

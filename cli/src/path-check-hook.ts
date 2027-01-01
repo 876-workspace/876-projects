@@ -1,10 +1,14 @@
+// Not the `agent-daemon` barrel: its schemas would double the start of this check.
 import {
   createDaemonClient,
-  daemonPaths,
   type DaemonClient,
-} from '@876/projects/agent-daemon'
+} from '@876/projects/agent-daemon/client'
+import { daemonPaths } from '@876/projects/agent-daemon/protocol'
 import { readState } from '@876/projects/agent-session-state'
+import type { CliOutput } from './cli.js'
 import type { HostEnvironment } from './env.js'
+import { readToolCall, type ToolCall } from './hook-call.js'
+import { readHookStdin } from './hook-stdin.js'
 
 /** The harness waits on this hook; it answers within a second or lets the edit through. */
 export const PATH_CHECK_BUDGET_MS = 1000
@@ -21,6 +25,7 @@ const EDIT_TOOLS = new Set([
   'replace_file_content',
   'multi_replace_file_content',
   'edit_file',
+  'write_file',
   'create_file',
 ])
 
@@ -29,6 +34,7 @@ const PATH_KEYS = [
   'filePath',
   'notebook_path',
   'path',
+  'Path',
   'TargetFile',
   'target_file',
   'targetFile',
@@ -36,17 +42,9 @@ const PATH_KEYS = [
 const PATCH_KEYS = ['command', 'input', 'patch', 'diff']
 const PATCH_FILE = /^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$/gm
 
-const rec = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {}
-
 /** The files an edit tool is about to change; empty for any other tool. */
-export function editedPaths(payload: unknown): string[] {
-  const body = rec(payload)
-  const tool = String(body.tool_name ?? body.toolName ?? '').toLowerCase()
-  if (!EDIT_TOOLS.has(tool.replace(/^.*__/, ''))) return []
-  const input = rec(body.tool_input ?? body.toolInput ?? body.input)
+export function editedPaths({ name, input }: ToolCall): string[] {
+  if (!EDIT_TOOLS.has(name.toLowerCase().replace(/^.*__/, ''))) return []
   const paths = new Set<string>()
   for (const key of PATH_KEYS) {
     const value = input[key]
@@ -70,11 +68,12 @@ export type PathHookDeps = {
   budgetMs?: number
 }
 
-export type PathHookResult = { code: 0 | 2; stderr?: string }
+/** `stdout` is the refusal in the form of the tool; `stderr` a warning. */
+export type PathHookResult = { stdout?: string; stderr?: string }
 
 /**
  * `eight76 hook path-check`: the PreToolUse command for edit tools. Asks the
- * local daemon (a socket call, no API call per edit) and blocks with one line
+ * local daemon (a socket call, no API call per edit) and refuses with one line
  * when the path is claimed. It fails open: a missing, slow or erroring daemon,
  * unreadable input or a tool that is not an edit all let the edit through.
  */
@@ -84,22 +83,16 @@ export async function runPathCheckHook(
   deps: PathHookDeps = {}
 ): Promise<PathHookResult> {
   const budget = deps.budgetMs ?? PATH_CHECK_BUDGET_MS
-  let payload: unknown
+  let call: ToolCall
   try {
-    payload = JSON.parse(stdin)
+    call = readToolCall(JSON.parse(stdin))
   } catch {
-    return { code: 0 }
+    return {}
   }
-  const paths = editedPaths(payload)
-  if (paths.length === 0) return { code: 0 }
-  const body = rec(payload)
-  const cwd = typeof body.cwd === 'string' && body.cwd ? body.cwd : process.cwd()
-  const nativeId =
-    typeof body.session_id === 'string'
-      ? body.session_id
-      : typeof body.sessionId === 'string'
-        ? body.sessionId
-        : undefined
+  const paths = editedPaths(call)
+  if (paths.length === 0) return {}
+  const cwd = call.cwd ?? process.cwd()
+  const { nativeId } = call
   const work = async (): Promise<PathHookResult> => {
     const sessionId =
       (await (deps.sessionId
@@ -116,17 +109,30 @@ export async function runPathCheckHook(
       budget
     )
     if (verdict.decision === 'block' && verdict.line)
-      return { code: 2, stderr: verdict.line }
-    return verdict.line ? { code: 0, stderr: verdict.line } : { code: 0 }
+      return { stdout: JSON.stringify(call.refuse(verdict.line)) }
+    return verdict.line ? { stderr: verdict.line } : {}
   }
   let timer: NodeJS.Timeout | undefined
   const failOpen = new Promise<PathHookResult>((resolve) => {
-    timer = setTimeout(() => resolve({ code: 0 }), budget)
+    timer = setTimeout(() => resolve({}), budget)
     timer.unref?.()
   })
   try {
-    return await Promise.race([work().catch((): PathHookResult => ({ code: 0 })), failOpen])
+    return await Promise.race([
+      work().catch((): PathHookResult => ({})),
+      failOpen,
+    ])
   } finally {
     if (timer) clearTimeout(timer)
   }
+}
+
+export async function commandPathCheck(
+  env: HostEnvironment,
+  out: CliOutput
+): Promise<number> {
+  const result = await runPathCheckHook(env, await readHookStdin())
+  if (result.stderr) out.error?.(result.stderr)
+  if (result.stdout) out.log(result.stdout)
+  return 0
 }

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   extractRuntimeConfiguration,
-  normalizeExecutionStatus,
   serializeExecution,
   type ExecutionRow,
 } from '../delivery.serializers.js'
@@ -115,19 +114,5 @@ describe('delivery execution serializers (PROJ-258 and status mapping)', () => {
     expect(() =>
       extractRuntimeConfiguration({ ...VALID_RUNTIME_CONFIG, options: 'fast' })
     ).toThrow()
-  })
-
-  it('normalizes stored British-spelled cancelled execution status to canceled for GET delivery/executions/:id', () => {
-    expect(normalizeExecutionStatus('cancelled')).toBe('canceled')
-    expect(normalizeExecutionStatus('canceled')).toBe('canceled')
-    expect(normalizeExecutionStatus('quota-exhausted')).toBe('quota-exhausted')
-
-    const serialized = serializeExecution(
-      baseExecutionRow({
-        status: 'cancelled',
-        sessionOutcome: 'cancelled',
-      })
-    )
-    expect(serialized.status).toBe('canceled')
   })
 })

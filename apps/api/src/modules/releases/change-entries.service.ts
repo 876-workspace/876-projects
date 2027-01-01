@@ -42,14 +42,18 @@ async function resolveUnit(
 async function resolveNotesLintMode(
   organizationId: string,
   projectId: string
-): Promise<'off' | 'warn' | 'block'> {
-  const [entry] = await preferences.resolveForProject(
+): Promise<ServiceResult<'off' | 'warn' | 'block'>> {
+  const settings = await preferences.resolveForProject(
     organizationId,
     projectId,
     ['releases.notes.lintMode']
   )
-  const val = entry?.value
-  return val === 'off' || val === 'block' || val === 'warn' ? val : 'warn'
+  if (settings.error !== null) return settings
+  const val = settings.data[0]?.value
+  return {
+    data: val === 'off' || val === 'block' || val === 'warn' ? val : 'warn',
+    error: null,
+  }
 }
 
 export async function create(
@@ -62,10 +66,9 @@ export async function create(
 > {
   const scope = await resolveUnit(organizationId, projectId, input.unit)
   if (scope.error) return scope
-  const lintMode = await resolveNotesLintMode(
-    organizationId,
-    scope.data.projectId
-  )
+  const lint = await resolveNotesLintMode(organizationId, scope.data.projectId)
+  if (lint.error !== null) return lint
+  const lintMode = lint.data
   const warnings =
     lintMode === 'off' ? [] : validateChangeEntrySummary(input.summary)
   if (lintMode === 'block' && warnings.length > 0) {

@@ -15,6 +15,7 @@ export function rejectReasonForStartCode(
     case 'access-unverified':
     case 'access-unsupported':
     case 'policy-refused':
+    case 'launch-rules-unavailable':
       return 'unauthorized'
     case 'auth-required':
     case 'auth-check-failed':
@@ -41,7 +42,6 @@ export function rejectReasonForRexError(
     case 'rex-unavailable':
     case 'rex-incompatible':
     case 'environment-invalid':
-    case 'dependency-failed':
     case 'rex-launch-rejected':
       return 'invalid-config'
   }

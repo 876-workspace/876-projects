@@ -153,9 +153,9 @@ describe('linkRelaunches', () => {
     expect(rows.every((entry) => !entry.supersededBy)).toBe(true)
   })
 
-  it('keeps a link the Run already recorded', () => {
+  it('keeps a link the Run recorded for an attempt without a name', () => {
     const rows = linkRelaunches([
-      { ...failed('a1', 'One name'), supersededBy: 'a2' },
+      { ...failed('a1', 'Untitled work'), supersededBy: 'a2' },
       running('a2', 'Another name'),
     ])
     expect(rows[0]!.supersededBy).toBe('a2')
@@ -166,6 +166,28 @@ describe('linkRelaunches', () => {
 })
 
 describe('only real relaunches fold', () => {
+  it('does not take other work on the same Issue for an attempt', () => {
+    const [first, second] = linkRelaunches([
+      { ...failed('a', 'Review the launch rules'), supersededBy: 'b' },
+      running('b', 'Review the time limits'),
+    ])
+    expect(first!.supersededBy).toBeNull()
+    expect(second!.earlierAttempts).toBeUndefined()
+  })
+
+  it('drops a link the Run recorded to an unnamed agent in another role', () => {
+    const [first, second] = linkRelaunches([
+      {
+        ...failed('a', 'Review the launch rules'),
+        role: 'reviewer',
+        supersededBy: 'b',
+      },
+      running('b', 'Untitled work'),
+    ])
+    expect(first!.supersededBy).toBeNull()
+    expect(second!.earlierAttempts).toBeUndefined()
+  })
+
   it('keeps a worker in another role on the same task as its own row', () => {
     const reviewer = { ...failed('rev', 'Review the API'), role: 'reviewer' }
     const implementer = running('impl', 'Review the API')

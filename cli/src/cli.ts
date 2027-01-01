@@ -11,10 +11,13 @@ import {
   checkLaunch,
   CONFIRM_TIMEOUT_USAGE,
   DEFAULT_CONFIRM_TIMEOUT_MS,
+  endNotStoredLine,
   markLaunchFailed,
   parseConfirmTimeout,
   unconfirmedWarning,
+  type StoredEnd,
 } from './daemon/launch-confirmation.js'
+import { ensureWorkerDaemon } from './daemon/hook.js'
 import { commandUsage, helpRequested } from './help.js'
 import {
   busyAccountWarning,
@@ -99,8 +102,6 @@ import { describeApiError } from './api-error.js'
 import { claimContext } from './claim-context.js'
 import { commandClaim, commandWaitIssue } from './claim-command.js'
 import { commandWaitFleet } from './fleet-wait.js'
-import { readHookStdin } from './hook-stdin.js'
-import { runPathCheckHook } from './path-check-hook.js'
 import { daemonHeadroom, formatHeadroomLine } from './integration/headroom.js'
 import { commandRunFinalize } from './run-finalize.js'
 import { readSessionState } from './session-state.js'
@@ -134,6 +135,7 @@ import {
   plansExportCommand,
   plansImportCommand,
   plansReconcileCommand,
+  plansApproveCommand,
 } from './plans.js'
 import { commandFleet } from './daemon/fleet-command.js'
 import { commandHeavy, HEAVY_USAGE } from './heavy.js'
@@ -620,6 +622,9 @@ function usage(out: CliOutput): number {
     '       plans reconcile --project <id|key> [--plan <id|key>] [--goal <key|name>] [--apply]   Reconcile Plan, Run, Brief, Decision and Goal records'
   )
   out.log(
+    '       plans approve <plan> --said "<words>" [--except <number>…]   Record that the person approved a Plan in this chat'
+  )
+  out.log(
     '       release status [unit]                  Show unreleased changes, proposed versions and who is behind'
   )
   out.log(
@@ -680,7 +685,7 @@ function flagValue(args: string[], flag: string): string | undefined {
 }
 
 const DELEGATE_USAGE =
-  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--runtime rex|t3] [--dry-run] [--type <type>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access standard|trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--no-confirm] [--wait [--timeout <ms>]] [--install | --no-install] [--usage] [--json]'
+  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--runtime rex|t3] [--dry-run] [--type <type>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--no-confirm] [--wait [--timeout <ms>]] [--install | --no-install] [--usage] [--json]'
 
 /** Commands `usage` describes nowhere else. */
 const MORE_USAGE = [
@@ -913,7 +918,7 @@ function parseDelegateArgs(
       case '--access': {
         const value = takeValue(i)
         if (value !== 'standard' && value !== 'trusted')
-          return fail('--access takes standard or trusted.')
+          return fail('--access takes trusted.')
         access = value
         i++
         break
@@ -1262,7 +1267,8 @@ async function commandRecipeInner(
     return 0
   }
   // Ends the execution once one exists, whatever refuses the launch after it.
-  let endRefused: ((detail: string) => Promise<void>) | null = null
+  let endRefused: ((detail: string) => Promise<StoredEnd>) | null = null
+  let createdId = ''
   try {
     if (options.access === 'standard')
       throw new DelegationRejectedError(
@@ -1421,6 +1427,7 @@ async function commandRecipeInner(
       )
         ? new DelegationRejectedError('unauthorized', created.error.message)
         : new Error(created.error.message)
+    createdId = created.data.executionId
     endRefused = (detail) =>
       markLaunchFailed(api, created.data.executionId, null, detail)
     // What the launch says about where it sits, beside the recipe's own warnings.
@@ -1531,6 +1538,7 @@ async function commandRecipeInner(
           ...(options.maxRuntimeMs
             ? { maxRuntimeMs: options.maxRuntimeMs }
             : {}),
+          ...(options.maxWaitMs ? { maxWaitMs: options.maxWaitMs } : {}),
           ...(options.grants ? { grants: options.grants } : {}),
           ...(authority.capabilities
             ? { capabilities: authority.capabilities }
@@ -1601,6 +1609,9 @@ async function commandRecipeInner(
       worktree: options.worktree,
       worktreeSetup: options.worktreeSetup,
       maxRuntimeMs: options.maxRuntimeMs,
+      // A printed recipe starts nothing here, so it waits for nobody.
+      waitForAfter: launch,
+      maxWaitMs: options.maxWaitMs,
       grants: options.grants,
       capabilities: authority.capabilities,
       ...(options.install !== undefined ? { install: options.install } : {}),
@@ -1625,14 +1636,30 @@ async function commandRecipeInner(
     }
     endRefused = recordRefusal
     const started = await startRecipe(api, env.homeDir, recipe)
+    const noDaemon = await ensureWorkerDaemon(
+      env.homeDir,
+      process.argv[1] ?? ''
+    )
+    if (noDaemon) recipe.warnings.push(noDaemon)
     return await finish(
       delegateLaunchResult(recipe, started, options.usage),
       true
     )
   } catch (error) {
-    await endRefused?.(error instanceof Error ? error.message : String(error))
+    const stored = await endRefused?.(
+      error instanceof Error ? error.message : String(error)
+    )
     const { launchRefusal } = await import('./daemon/recipe-launch.js')
-    return failRecipe(out, launchRefusal(error))
+    const refusal = launchRefusal(error)
+    return failRecipe(
+      out,
+      stored && !stored.ok
+        ? {
+            ...refusal,
+            error: `${refusal.error} ${endNotStoredLine(createdId, stored.error)}`,
+          }
+        : refusal
+    )
   }
 }
 
@@ -2295,12 +2322,6 @@ export async function runCli(
       ? 0
       : 1
   }
-  if (group === 'hook' && command === 'path-check') {
-    // The PreToolUse edit check: a local socket call that fails open.
-    const result = await runPathCheckHook(env, await readHookStdin())
-    if (result.stderr) out.error?.(result.stderr)
-    return result.code
-  }
   if (group === 'claim')
     return commandClaim(
       env,
@@ -2547,6 +2568,16 @@ export async function runCli(
     }
     if (command === 'export') {
       return plansExportCommand(
+        rest.filter((a): a is string => a !== undefined),
+        {
+          cwd: process.cwd(),
+          homeDir: env.homeDir,
+          print: (line: string) => out.log(line),
+        }
+      )
+    }
+    if (command === 'approve') {
+      return plansApproveCommand(
         rest.filter((a): a is string => a !== undefined),
         {
           cwd: process.cwd(),

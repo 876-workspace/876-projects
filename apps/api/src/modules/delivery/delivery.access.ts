@@ -68,6 +68,32 @@ export async function projectIdForPhase(
   return phase?.projectId ?? null
 }
 
+export async function projectIdForGoal(
+  req: Request,
+  organizationId: string
+): Promise<string | null> {
+  const tenantId = await tenantIdFor(organizationId)
+  if (!tenantId) return null
+  const goal = await prisma.goal.findFirst({
+    where: { tenantId, id: param(req, 'goalId') },
+    select: { projectId: true },
+  })
+  return goal?.projectId ?? null
+}
+
+export async function projectIdForApproval(
+  req: Request,
+  organizationId: string
+): Promise<string | null> {
+  const tenantId = await tenantIdFor(organizationId)
+  if (!tenantId) return null
+  const approval = await prisma.deliveryApproval.findFirst({
+    where: { tenantId, id: param(req, 'approvalId') },
+    select: { projectId: true },
+  })
+  return approval?.projectId ?? null
+}
+
 export async function projectIdForPlan(
   req: Request,
   organizationId: string
@@ -77,19 +103,22 @@ export async function projectIdForPlan(
   return findPlanProjectId(tenantId, param(req, 'planId'))
 }
 
-export async function projectIdForExecution(
-  req: Request,
-  organizationId: string
+export async function projectIdOfExecution(
+  organizationId: string,
+  executionId: unknown
 ): Promise<string | null> {
   const tenantId = await tenantIdFor(organizationId)
-  if (!tenantId) return null
+  if (!tenantId || typeof executionId !== 'string') return null
   // Through the Run, which takes one statement where the relation takes two.
   const run = await prisma.run.findFirst({
-    where: { tenantId, executions: { some: { id: param(req, 'executionId') } } },
+    where: { tenantId, executions: { some: { id: executionId } } },
     select: { projectId: true },
   })
   return run?.projectId ?? null
 }
+
+export const projectIdForExecution = (req: Request, organizationId: string) =>
+  projectIdOfExecution(organizationId, param(req, 'executionId'))
 
 export async function projectIdForReport(
   req: Request,
@@ -230,10 +259,7 @@ export async function projectIdForDelegationBody(
 }
 
 function lazyGuard(
-  projectIdFor: (
-    req: Request,
-    organizationId: string
-  ) => Promise<string | null>
+  projectIdFor: (req: Request, organizationId: string) => Promise<string | null>
 ): RequestHandler {
   return (req, res, next) =>
     requireProjectAccessVia(projectIdFor)(req, res, next)
@@ -291,6 +317,8 @@ export const guardRun = lazyGuard(projectIdForRun)
 export const guardBrief = lazyGuard(projectIdForBrief)
 export const guardPhase = lazyGuard(projectIdForPhase)
 export const guardPlan = lazyGuard(projectIdForPlan)
+export const guardGoal = lazyGuard(projectIdForGoal)
+export const guardApproval = lazyGuard(projectIdForApproval)
 export const guardExecution = lazyGuard(projectIdForExecution)
 export const guardReport = lazyGuard(projectIdForReport)
 export const guardStep = lazyGuard(projectIdForStep)
@@ -315,7 +343,8 @@ export const guardDelegationBody: RequestHandler = async (
     }
     const actor = await resolveProjectActor(req, res)
     if (isPlainService(actor)) {
-      if (actor.operatorRead) return sendProjectsError(res, 'projects/forbidden')
+      if (actor.operatorRead)
+        return sendProjectsError(res, 'projects/forbidden')
       return next()
     }
     const projectIds = await projectIdsForDelegationBody(req, organizationId)

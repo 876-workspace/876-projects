@@ -234,10 +234,11 @@ export async function retrieve(
     deployments.listForRelease(scope.data.tenant.id, row.id),
     readiness(organizationId, row, unit),
   ])
+  if (readinessResult.error !== null) return readinessResult
   return {
     data: {
       ...serializeRelease(row),
-      readiness: readinessResult,
+      readiness: readinessResult.data,
       changeEntries: entries.map(serializeChangeEntry),
       deployments: deploymentRows.map(serializeDeployment),
     },
@@ -284,13 +285,14 @@ async function standardsCheckBlocks(
   tenantId: string,
   projectId: string,
   unit: ReleaseUnitRow
-): Promise<boolean> {
-  const [resolved] = await resolveForProject(organizationId, projectId, [
+): Promise<ServiceResult<boolean>> {
+  const settings = await resolveForProject(organizationId, projectId, [
     REQUIRE_STANDARDS_CHECK_KEY,
   ])
-  if (resolved?.value !== true) return false
+  if (settings.error !== null) return settings
+  if (settings.data[0]?.value !== true) return { data: false, error: null }
   const check = await latestStandardsCheck(tenantId, unit.repositoryId)
-  return !check?.clean
+  return { data: !check?.clean, error: null }
 }
 
 export async function update(
@@ -416,14 +418,14 @@ export async function update(
             },
           }),
         }
-      if (
-        await standardsCheckBlocks(
-          organizationId,
-          tenantId,
-          scope.data.project.id,
-          unit
-        )
+      const standards = await standardsCheckBlocks(
+        organizationId,
+        tenantId,
+        scope.data.project.id,
+        unit
       )
+      if (standards.error !== null) return standards
+      if (standards.data)
         return {
           data: null,
           error: getError('projects/release-standards-check-required', {
@@ -431,7 +433,8 @@ export async function update(
           }),
         }
       const current = await readiness(organizationId, existing, unit)
-      const blocked = blockingLabels(current)
+      if (current.error !== null) return current
+      const blocked = blockingLabels(current.data)
       if (blocked.length > 0)
         return {
           data: null,

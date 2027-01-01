@@ -244,7 +244,10 @@ beforeEach(() => {
   }))
   mocks.prismaDecisionFindMany.mockImplementation(async () => [])
   mocks.prismaDecisionReferenceFindMany.mockImplementation(async () => [])
-  mocks.agentPreferences.mockImplementation(async () => [])
+  mocks.agentPreferences.mockImplementation(async () => ({
+    data: [],
+    error: null,
+  }))
   mocks.softwareEnabled.mockResolvedValue(false)
   mocks.known.mockResolvedValue({ entities: [], truncated: false })
   mocks.findAdoptionUpgradeNotes.mockResolvedValue([])

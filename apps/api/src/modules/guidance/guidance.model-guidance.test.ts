@@ -43,7 +43,10 @@ vi.mock('../delivery/index.js', () => ({
   getCompactRunContext: vi.fn(),
   listReportsByExecution: vi.fn(),
 }))
-const preferences = vi.hoisted(() => ({ agentPreferences: vi.fn() }))
+const preferences = vi.hoisted(() => ({
+  agentPreferences: vi.fn(),
+  resolveForProject: vi.fn(async () => ({ data: [], error: null })),
+}))
 vi.mock('../preferences/index.js', () => preferences)
 vi.mock('../harness-sessions/index.js', () => ({ retrieveSession: vi.fn() }))
 const sources = vi.hoisted(() => ({ sourcedGuidance: vi.fn() }))
@@ -140,7 +143,7 @@ const all = (r: {
 beforeEach(() => {
   vi.resetAllMocks()
   enable(true)
-  preferences.agentPreferences.mockResolvedValue([])
+  preferences.agentPreferences.mockResolvedValue({ data: [], error: null })
   sources.sourcedGuidance.mockResolvedValue([])
   repository.published.mockResolvedValue(entries)
   repository.publishedVersion.mockResolvedValue(0)

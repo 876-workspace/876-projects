@@ -53,6 +53,9 @@ export function PlanMap({
       )
       .map((worker) => worker.id)
   )
+  const arrived = useNewEvidence(
+    workers.filter((worker) => worker.live).map((worker) => worker.id)
+  )
   // Live, queued, then needs attention. Finished agents sit behind a line on
   // their step; quiet and replaced rows behind the one below the plan.
   const fold = foldAgents(workers, now)
@@ -162,7 +165,8 @@ export function PlanMap({
           className={cn(
             'min-w-0',
             attempt && latest && attempt.number < latest && 'opacity-60',
-            handoffs.has(worker.id) && 'live-delivery-handoff'
+            handoffs.has(worker.id) && 'live-delivery-handoff',
+            arrived.has(worker.id) && 'live-delivery-arrive'
           )}
         >
           {attempt ? (
@@ -195,6 +199,8 @@ export function PlanMap({
       id: task.id,
       state,
       needsYou,
+      // `rank` holds the agents in view, so a completed step never folds one.
+      keepVisible: needsYou || attached.some((worker) => rank.has(worker.id)),
       title: <span className="[overflow-wrap:anywhere]">{task.title}</span>,
       summary: liveWorker?.activity?.text,
       reason: lastStatus

@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  dropOtherSessionVariables,
   findHarnessPid,
   findLiveSessionByNativeRef,
   resolveParentSessionExecution,
@@ -31,6 +32,7 @@ import {
   matchHarnessProcess,
   isSharedHost,
   pidRegistryDir,
+  updatePidEntry,
   type ProcessIO,
   type PidEntry,
 } from './agent-lineage.js'
@@ -72,6 +74,53 @@ function entry(): PidEntry {
     registeredAt: 1,
   }
 }
+describe('session variables of several tools', () => {
+  const variables = () => ({
+    CLAUDE_CODE_SESSION_ID: 'chat',
+    CLAUDECODE: '1',
+    CODEX_THREAD_ID: 'thread',
+    CODEX_SESSION_ID: 'thread',
+    PATH: '/bin',
+  })
+  /** A shell 30 under the tools 20 and 10; 10 is the outer one. */
+  const io = (outer: string[], inner: string[]): ProcessIO => {
+    const tree: Record<number, [number, string[]]> = {
+      10: [1, outer],
+      20: [10, inner],
+      30: [20, ['bash']],
+    }
+    return {
+      platform: 'linux',
+      exec: async () => '',
+      readFile: async (path) => {
+        const [, pid, file] = /^\/proc\/(\d+)\/(stat|cmdline)$/.exec(path)!
+        const [parent, args] = tree[Number(pid)]!
+        return file === 'stat'
+          ? `${pid} (${args[0]}) S ${parent} ${Array(17).fill('0').join(' ')} 9`
+          : args.join('\0')
+      },
+    }
+  }
+
+  it.each([
+    ['codex', 'claude', ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'PATH']],
+    ['claude', 'codex', ['CODEX_SESSION_ID', 'CODEX_THREAD_ID', 'PATH']],
+  ])('keeps those of the inner tool: %s around %s', async (outer, inner, kept) => {
+    const env = variables()
+    await dropOtherSessionVariables(env, 30, io([outer], [inner]))
+    expect(Object.keys(env).sort()).toEqual(kept)
+  })
+
+  it('removes nothing when no tool is found or only one left its mark', async () => {
+    const env = variables()
+    await dropOtherSessionVariables(env, 30, io(['sshd'], ['tmux']))
+    expect(env).toEqual(variables())
+    const codexOnly = { CODEX_THREAD_ID: 'thread' }
+    await dropOtherSessionVariables(codexOnly, 30, io(['claude'], ['claude']))
+    expect(codexOnly).toEqual({ CODEX_THREAD_ID: 'thread' })
+  })
+})
+
 describe('native lineage', () => {
   it('round trips references and rejects malformed identities', () => {
     const ref = {
@@ -251,8 +300,38 @@ describe('native lineage', () => {
     [['claude', '--model', 'opus', 'remote-control', '--name', 'x'], true],
     [['claude', 'fix', 'the', 'rc', 'file'], false],
     [['claude', '-p', 'x', 'rc'], false],
+    // Regression: PROJ-1611, a chat named rc was taken for a server.
+    [['claude', '--name', 'rc'], false],
+    [['claude', '--add-dir', 'x', 'rc'], false],
+    [['claude', '--verbose', 'rc'], true],
   ])('takes %j for a shared host: %s', (args, host) => {
     expect(isSharedHost('claude-code', args)).toBe(host)
+  })
+  // Regression: PROJ-1612, the threads of a server shared one entry.
+  it.each([
+    ['codex', ['codex', 'app-server', '--listen', 'stdio://'], true],
+    ['codex', ['codex', 'exec', 'work'], false],
+    ['opencode', ['opencode', 'serve'], true],
+  ] as const)('takes %s %j for a shared host: %s', (harness, args, host) => {
+    expect(isSharedHost(harness, args)).toBe(host)
+  })
+  // Regression: PROJ-1610, a late hook restored an ended conversation.
+  it('changes an entry only while it names the conversation of the caller', async () => {
+    const dir = await home()
+    const pid = process.pid
+    const current = {
+      ...entry(),
+      pid,
+      startTime: (await processStartTime(pid))!,
+      harness: 'gemini' as const,
+      nativeSessionId: 'second',
+      nativeRef: 'gemini:second',
+    }
+    await registerPid(dir, current)
+    await updatePidEntry(dir, pid, 'first', { executionId: 'agex_late' })
+    expect(await readPidEntry(dir, pid)).toEqual(current)
+    await updatePidEntry(dir, pid, 'second', { executionId: 'agex_mine' })
+    expect((await readPidEntry(dir, pid))?.executionId).toBe('agex_mine')
   })
   it('writes private atomic entries and removes stale or deleted registrations', async () => {
     const dir = await home()

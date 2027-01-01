@@ -31,8 +31,9 @@ import type { MyWorkResult } from '@/types/issues'
 
 import { HomeAgentCard } from './home-agent-card.js'
 import { useLiveAgents, type AgentsSeed } from './live-agents.js'
+import { PersonCards } from '@/features/agents/fleet/person-cards'
 import {
-  groupOrchestratorsByRun,
+  groupOrchestratorsByPerson,
   isLiveOrchestrator,
 } from '@/features/agents/presence/live-adapter'
 import { Card, CardContent } from '@/design-system/data/card'
@@ -330,22 +331,26 @@ export function AgentsSection({
   canViewDelivery,
   seed,
   projects,
+  viewer = { id: '' },
 }: {
   canViewDelivery: boolean
   seed: AgentsSeed
   projects: HomeDashboardProjectSummary[]
+  viewer?: { id: string; name?: string | null; avatar?: string | null }
 }) {
   const agents = useLiveAgents(seed)
-  const liveAgents = groupOrchestratorsByRun(
-    agents.data.filter(isLiveOrchestrator)
-  ).slice(0, AGENT_CARD_LIMIT)
+  const people = groupOrchestratorsByPerson(
+    agents.data.filter(isLiveOrchestrator),
+    viewer,
+    AGENT_CARD_LIMIT
+  )
   return (
     <Section>
       <SectionHeader
         title="Agents"
         href={canViewDelivery ? '/agents' : undefined}
       />
-      {canViewDelivery && liveAgents.length ? (
+      {canViewDelivery && people.length ? (
         <div className="space-y-3">
           {agents.failed || agents.authRequired ? (
             <RegionUnavailable>
@@ -353,23 +358,33 @@ export function AgentsSection({
               sessions.
             </RegionUnavailable>
           ) : null}
-          <ul className="space-y-1">
-            {liveAgents.map(({ key, orchestrators }) => (
-              <HomeAgentCard
-                key={key}
-                orchestrators={orchestrators}
-                now={agents.now}
-                projectName={
-                  projects.find(
-                    (project) => project.id === orchestrators[0]!.project
-                  )?.name
-                }
-                onSelect={(id) => {
-                  window.location.href = `/agents?session=${encodeURIComponent(id)}`
-                }}
+          <div className="space-y-6">
+            {people.map((person) => (
+              <PersonCards
+                key={person.id}
+                label={person.label}
+                avatar={person.avatar}
+                running={person.running}
+                stalled={person.stalled}
+                places={person.projects.map(({ id, keyPrefix, runs }) => ({
+                  id,
+                  project:
+                    projects.find((project) => project.id === id)?.name ??
+                    keyPrefix,
+                  cards: runs.map(({ key, orchestrators }) => (
+                    <HomeAgentCard
+                      key={key}
+                      orchestrators={orchestrators}
+                      now={agents.now}
+                      onSelect={(sessionId) => {
+                        window.location.href = `/agents?session=${encodeURIComponent(sessionId)}`
+                      }}
+                    />
+                  )),
+                }))}
               />
             ))}
-          </ul>
+          </div>
         </div>
       ) : (
         <Card>

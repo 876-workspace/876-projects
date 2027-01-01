@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 import {
+  acceptedDecisionsProblem,
   checkPlanningFolderWriting,
+  decisionPhaseNumbers,
   isPlanPhaseName,
   parsePlanningFolder,
   planImportGoal,
@@ -42,6 +44,7 @@ import {
 import { cascadePhaseIssuesClosedSafely } from './delivery.status-cascade.js'
 import * as planService from './delivery.plan-service.js'
 import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
+import { syncImportedPhaseReferences } from './delivery.decision-references.js'
 import * as phaseService from './delivery.phase-service.js'
 import * as executionService from './delivery.execution-service.js'
 import * as reportService from './delivery.report-service.js'
@@ -2169,6 +2172,8 @@ export async function importPlanningFolder(
     (a, b) => a.number - b.number
   )
   const decisionsByNumber = new Map<number, string>()
+  const ownPhaseByNumber = new Map<number, string>()
+  let heldAccepted = 0
   let decisionApprovalBlocked: boolean | undefined
   const isDecisionApprovalBlocked = async (): Promise<boolean> => {
     if (decisionApprovalBlocked === undefined) {
@@ -2224,6 +2229,13 @@ export async function importPlanningFolder(
         ? numberMatchedDecision
         : null)
 
+    if (
+      d.status === 'accepted' &&
+      existingDecision?.status !== 'accepted' &&
+      (await isDecisionApprovalBlocked())
+    )
+      heldAccepted++
+
     if (!existingDecision) {
       sync[d.path] = { base: decisionContent }
       if (input.dryRun || !planId) {
@@ -2250,7 +2262,7 @@ export async function importPlanningFolder(
               organizationId,
               { planId },
               {
-                kind: 'decision',
+                kind: d.kind ?? 'decision',
                 title: d.title,
                 bodyMarkdown: decisionContent.body,
                 consequencesMarkdown: d.sections.consequences || undefined,
@@ -2275,6 +2287,8 @@ export async function importPlanningFolder(
       }
     } else {
       decisionsByNumber.set(d.number, existingDecision.id)
+      if (existingDecision.phaseId)
+        ownPhaseByNumber.set(d.number, existingDecision.phaseId)
       const resolved = await reconcileContent(
         d.path,
         decisionContent,
@@ -2350,8 +2364,29 @@ export async function importPlanningFolder(
           decisionNumber: existingDecision.number ?? undefined,
         })
       }
+      // A file that now says open holds its phases back. An import never lifts that hold.
+      if (
+        d.kind === 'open-question' &&
+        existingDecision.kind === 'decision' &&
+        existingDecision.status === 'proposed'
+      ) {
+        const item = items.at(-1)!
+        if (item.action === 'unchanged') item.action = 'updated'
+        if (!input.dryRun) {
+          const openRes = await writePlanningFile(
+            d.path,
+            'decision-update',
+            () =>
+              planService.updateDecision(organizationId, existingDecision.id, {
+                kind: 'open-question',
+              })
+          )
+          if (openRes.error) return { data: null, error: openRes.error }
+        }
+      }
     }
   }
+  if (heldAccepted > 0) problems.push(acceptedDecisionsProblem(heldAccepted))
 
   // Supersedes
   if (!input.dryRun) {
@@ -2391,6 +2426,66 @@ export async function importPlanningFolder(
           }
         }
       }
+    }
+  }
+
+  // The phases each Decision applies to, now that both exist.
+  if (sortedDecisions.length > 0) {
+    const phaseIdsByNumber = new Map<number, string | null>([
+      ...phaseBriefs.map((b) => [b.number, null] as const),
+      ...existingPhases.map((p) => [p.number, p.id] as const),
+      ...phasesByNumber,
+    ])
+    const namingBriefs = parsed.briefs
+      .filter((b) => !b.isSharedRules)
+      .map(({ number, body }) => ({ number, body }))
+    // A large folder is sent in groups, so Decisions can arrive without their
+    // Briefs: the stored Briefs of the other phases name them then.
+    const sentNumbers = new Set(namingBriefs.map((b) => b.number))
+    const unsent = new Map(
+      existingPhases
+        .filter((p) => !sentNumbers.has(p.number))
+        .map((p) => [p.id, p.number])
+    )
+    if (unsent.size && sortedDecisions.some((d) => d.phases === null)) {
+      const stored = await planService.listBriefsForImport(
+        organizationId,
+        null,
+        [...unsent.keys()]
+      )
+      if (stored.error) return { data: null, error: stored.error }
+      for (const brief of stored.data) {
+        const number = brief.phaseId ? unsent.get(brief.phaseId) : undefined
+        if (number) namingBriefs.push({ number, body: brief.bodyMarkdown })
+      }
+    }
+    const changes = await syncImportedPhaseReferences(tenantId, {
+      decisions: sortedDecisions.map((d) => ({
+        path: d.path,
+        decisionId: decisionsByNumber.get(d.number) ?? null,
+        ownPhaseId: ownPhaseByNumber.get(d.number) ?? null,
+        phases: decisionPhaseNumbers(d, namingBriefs, input.folder).flatMap(
+          (number) => {
+            const id = phaseIdsByNumber.get(number)
+            if (id !== undefined) return [{ number, id }]
+            problems.push({
+              path: d.path,
+              message: `The plan has no Phase ${number}, so the Decision is not linked to it.`,
+            })
+            return []
+          }
+        ),
+      })),
+      planPhases: existingPhases,
+      createdByUserId: input.createdByUserId ?? null,
+      dryRun: input.dryRun === true,
+    })
+    for (const item of items) {
+      const phases =
+        item.kind === 'decision' ? changes.get(item.path) : undefined
+      if (!phases) continue
+      item.phases = phases
+      if (item.action === 'unchanged') item.action = 'updated'
     }
   }
 

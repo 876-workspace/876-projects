@@ -158,3 +158,67 @@ export function toLivePresenceCard(
     taskCounts: { ...execution.taskCounts, blocked: 0, failed: 0 },
   }
 }
+
+export type LivePerson = {
+  id: string
+  label: string
+  avatar: string | null
+  /** Orchestrators at work, and the agents that run under them. */
+  running: number
+  stalled: number
+  projects: {
+    id: string
+    /** From an Issue key (`PROJ`), for a project whose name is not known. */
+    keyPrefix: string | null
+    runs: LiveRunGroup[]
+  }[]
+}
+
+/**
+ * The cards by person, the viewer first, then by project. A record without a
+ * user is the viewer's, as on the Agents page. At most `limit` cards in all.
+ */
+export function groupOrchestratorsByPerson(
+  records: readonly LiveOrchestrator[],
+  viewer: { id: string; name?: string | null; avatar?: string | null },
+  limit: number
+): LivePerson[] {
+  const people = new Map<string, LivePerson>()
+  for (const run of groupOrchestratorsByRun(records).slice(0, limit)) {
+    const lead = run.orchestrators[0]!
+    const user = lead.user
+    const id = (typeof user === 'string' ? user : user?.id) ?? viewer.id
+    const isViewer = id === viewer.id
+    const person = people.get(id) ?? {
+      id,
+      label: isViewer
+        ? (viewer.name ?? 'Me')
+        : ((typeof user === 'object' ? user?.name : null) ?? 'Teammate'),
+      avatar: isViewer ? (viewer.avatar ?? null) : null,
+      running: 0,
+      stalled: 0,
+      projects: [],
+    }
+    people.set(id, person)
+    for (const record of run.orchestrators) {
+      person.running += Number(isWorking(record)) + record.agent_counts.running
+      person.stalled += Number(
+        record.state === 'running' && record.health === 'stalled'
+      )
+    }
+    const projectId =
+      typeof lead.project === 'string' ? lead.project : lead.project.id
+    const keyPrefix =
+      run.orchestrators
+        .flatMap((record) => record.issue_keys)[0]
+        ?.replace(/-\d+$/, '') ?? null
+    const project = person.projects.find((entry) => entry.id === projectId)
+    if (project) {
+      project.runs.push(run)
+      project.keyPrefix ??= keyPrefix
+    } else person.projects.push({ id: projectId, keyPrefix, runs: [run] })
+  }
+  return [...people.values()].sort(
+    (a, b) => Number(b.id === viewer.id) - Number(a.id === viewer.id)
+  )
+}

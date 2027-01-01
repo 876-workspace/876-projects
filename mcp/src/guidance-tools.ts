@@ -236,7 +236,12 @@ export function registerGuidanceTools(
             : base
         })
         .join('\n')
-      const line = settingsLine(result.preferences ?? [], getFeatures())
+      const unread = result.warnings.find(
+        (warning) => warning.code === 'projects/preferences-unavailable'
+      )
+      const line = unread
+        ? `Project settings: ${unread.message}`
+        : settingsLine(result.preferences ?? [], getFeatures())
       const releaseLine = result.releaseState ?? ''
       return toolSuccess(
         [line, releaseLine, cardLines, ...targetLines(result.targets)]

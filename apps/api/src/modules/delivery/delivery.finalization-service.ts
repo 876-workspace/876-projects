@@ -4,6 +4,7 @@ import {
   isSemanticTaskClass,
   runStatusSchema,
 } from '@876/projects/contracts'
+import { redactSecretsIn } from '@876/projects/secret-shapes'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -12,6 +13,7 @@ import * as issues from '../issues/index.js'
 import { reconcileAgentNotifications } from './delivery.agent-notifications.js'
 import * as repository from './delivery.repository.js'
 import {
+  isSettledTask,
   docsAssessmentWarning,
   resolveFinalizationReadiness,
   resolveResultCompletionBlockers,
@@ -43,7 +45,7 @@ const log = getLogger('delivery-finalization')
 export async function completeRun(
   organizationId: string,
   runId: string,
-  body: CompleteRunBody = {},
+  submitted: CompleteRunBody = {},
   humanUserId: string | null = null,
   systemInterruption = false,
   transaction?: Prisma.TransactionClient,
@@ -55,6 +57,10 @@ export async function completeRun(
   // PR finalize handles Issue transitions from the explicit delivery list.
   pullRequest?: { preserveRoot: boolean }
 ): Promise<ServiceResult<SerializedRun>> {
+  const body: CompleteRunBody = {
+    ...submitted,
+    completionSummary: redactSecretsIn(submitted.completionSummary),
+  }
   if (body.result === 'interrupted' && !humanUserId && !systemInterruption)
     return {
       data: null,
@@ -309,10 +315,7 @@ export async function completeRun(
         (humanUserId || systemActor || body.recordOpenTasksUnfinished)
       )
         for (const task of completionState.taskAttempts ?? []) {
-          if (
-            !isSemanticTaskClass(task.taskClass) ||
-            ['completed', 'canceled'].includes(task.status)
-          )
+          if (!isSemanticTaskClass(task.taskClass) || isSettledTask(task))
             continue
           unfinishedTasks.push({ ...task })
           task.status = 'canceled'
@@ -483,6 +486,7 @@ export async function completeRun(
         unresolvedWorkSnapshot: {
           tasks: [
             ...unfinishedTasks,
+            // A skipped to-do holds nothing, but its work was not done.
             ...(completionState.taskAttempts ?? []).filter(
               (task) => !['completed', 'canceled'].includes(task.status)
             ),

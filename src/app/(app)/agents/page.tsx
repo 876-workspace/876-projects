@@ -4,6 +4,7 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { viewerProfile } from '@/lib/auth/viewer-profile'
 import { canAccess } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
 import { Page as PageContainer } from '@/design-system/layout/page'
@@ -34,6 +35,7 @@ export default async function Page({
     fleetResult,
     handoffsResult,
     outsideResult,
+    projectsResult,
   ] = await Promise.all([
     projects.agentSessions.list(orgId, {
       state: 'live',
@@ -50,8 +52,9 @@ export default async function Page({
       limit: WORK_HANDOFF_LIST_MAX,
     }),
     projects.delivery.workHandoffs.listOutside(orgId),
+    projects.projects.list(orgId, { limit: 100 }),
   ])
-  const liveViewPref = preferencesResult.data?.find(
+  const liveViewPref = preferencesResult.data?.preferences.find(
     (item) => item.key === 'liveView.include'
   )
   const liveViewInclude = Array.isArray(liveViewPref?.value)
@@ -68,7 +71,10 @@ export default async function Page({
         generatedAt={generatedAt}
         liveViewInclude={liveViewInclude}
         initialFleet={fleetResult.data ?? null}
-        viewer={{ id: userId }}
+        viewer={await viewerProfile(userId)}
+        projectNames={Object.fromEntries(
+          (projectsResult.data?.data ?? []).map(({ id, name }) => [id, name])
+        )}
         initialHandoffs={{
           handoffs: handoffsResult.data?.data ?? [],
           error: Boolean(handoffsResult.error),

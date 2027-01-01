@@ -1,8 +1,8 @@
 import { AGENT_TYPES, type AgentTypeKey } from '@876/projects/agent-types'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { ModelName } from '@/ai/catalog/model-name'
-import { Terminal } from '@/components/ui/icons'
-import type { CSSProperties, ReactNode } from 'react'
+import { Eye, SearchIcon, Terminal, Users } from '@/components/ui/icons'
+import type { ComponentType, CSSProperties, ReactNode } from 'react'
 import { resolveBrandAccent } from '@876/projects/shared/ai-branding/accent'
 import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/identity'
 import { cn } from '@/lib/utils'
@@ -10,6 +10,7 @@ import { formatCompactRelativeTime } from '@/features/agents/polling/relative-ti
 import { UNKNOWN_HARNESS } from './identity'
 import { HarnessMark } from './harness-mark'
 import { identityLine, shortName } from './row-face'
+import { SwapText } from './swap-text'
 import type { PresenceExecution } from './types'
 import {
   formatReasoningEffortLabel,
@@ -96,17 +97,56 @@ export function shownType(
 }
 
 /**
+ * The roles worth naming. Most workers implement, so that one goes without
+ * saying. Green, amber and red stay for status.
+ */
+const ROLES: Record<
+  string,
+  { icon: ComponentType<{ className?: string }>; hue: string }
+> = {
+  orchestrator: { icon: Users, hue: 'text-fg' },
+  researcher: { icon: SearchIcon, hue: 'text-teal' },
+  reviewer: { icon: Eye, hue: 'text-pink' },
+}
+
+/** A reviewer or researcher, named in its model line. */
+function RoleLabel({
+  execution,
+}: {
+  execution: Pick<PresenceExecution, 'role' | 'typeName'>
+}) {
+  const shown = ROLES[execution.role?.trim().toLowerCase() ?? '']
+  const label = shownType(execution)
+  if (!shown || !label) return null
+  const { icon: Icon, hue } = shown
+  return (
+    <span className="whitespace-nowrap">
+      {' · '}
+      <Icon
+        aria-hidden
+        className={cn('me-1 inline size-3.5 align-[-2.5px]', hue)}
+      />
+      <span data-testid="agent-role">{label}</span>
+    </span>
+  )
+}
+
+/**
  * A queued worker has no harness yet; saying "Unknown harness" is noise. A
  * launch that failed before a tool was chosen did not start.
  */
 export const shownHarness = (
-  execution: Pick<PresenceExecution, 'queued' | 'launchFailed' | 'harnessName'>
+  execution: Pick<
+    PresenceExecution,
+    'queued' | 'launchFailed' | 'harnessName' | 'endReason'
+  >
 ) =>
   execution.harnessName !== UNKNOWN_HARNESS
     ? execution.harnessName
     : execution.queued
       ? null
-      : execution.launchFailed
+      : execution.launchFailed ||
+          execution.endReason?.reason === 'startup-failed'
         ? 'Not started'
         : execution.harnessName
 
@@ -165,25 +205,32 @@ export function agentAccentStyle(
 }
 
 /**
- * Harness mark in a brand-tinted tile plus a live dot. The harness is who
- * runs the work, so it wins over the model mark; the model is named in the
- * text. Unknown harnesses fall back to the model, then a generic mark.
+ * The model's logo in a brand-tinted tile plus a live dot. The tool is named
+ * beside the model in the text. Without a known model the tool's mark stands
+ * in, then a generic one.
  */
 export function AgentAvatar({
   execution,
   size = 'md',
+  showState = true,
   label,
 }: {
   execution: PresenceExecution
-  size?: 'md' | 'sm'
+  /** `xs` is a bare logo without the live dot, for a line of text. */
+  size?: 'md' | 'sm' | 'xs'
+  /** Off where a status beside it already says whether the agent is live. */
+  showState?: boolean
   label?: string
 }) {
   const main =
-    execution.harnessIconKey ??
     resolveModelLogoKey({
       model: execution.modelKey ?? execution.modelName,
       iconKey: execution.modelIconKey,
-    })
+    }) ??
+    // Claude Code runs Claude only, so its model is known even when unnamed.
+    (execution.harnessIconKey === 'harnesses/claude-code'
+      ? 'models/claude'
+      : execution.harnessIconKey)
   const text =
     label ??
     ([execution.modelName, shownHarness(execution)]
@@ -198,26 +245,32 @@ export function AgentAvatar({
       style={agentAccentStyle(execution)}
       className={cn(
         'agent-tile relative inline-flex shrink-0 items-center justify-center rounded-[10px] border',
-        size === 'md' ? 'size-9' : 'size-7'
+        size === 'md'
+          ? 'size-9'
+          : size === 'sm'
+            ? 'size-7'
+            : 'size-5 rounded-md'
       )}
     >
       <BrandTile
         iconKey={main}
         name={execution.harnessName || execution.modelName || 'Agent'}
-        px={size === 'md' ? 20 : 16}
+        px={size === 'md' ? 20 : size === 'sm' ? 16 : 14}
       />
-      <span
-        aria-hidden
-        className="absolute -top-0.5 -right-0.5 inline-flex size-2.5"
-      >
-        {execution.live ? <span className="live-delivery-ping" /> : null}
+      {size === 'xs' || !showState ? null : (
         <span
-          className={cn(
-            'ring-card relative size-2.5 rounded-full ring-2',
-            execution.live ? 'bg-good' : 'bg-fg-muted'
-          )}
-        />
-      </span>
+          aria-hidden
+          className="absolute -top-0.5 -right-0.5 inline-flex size-2.5"
+        >
+          {execution.live ? <span className="live-delivery-ping" /> : null}
+          <span
+            className={cn(
+              'ring-card relative size-2.5 rounded-full ring-2',
+              execution.live ? 'bg-good' : 'bg-fg-muted'
+            )}
+          />
+        </span>
+      )}
     </span>
   )
 }
@@ -348,10 +401,6 @@ export function AgentRow({
   const meta = identityLine(execution)
   const harness = shownHarness(execution)
   const name = rowName(execution)
-  // An orchestrator under another one is not read as one of its plain workers.
-  const nestedOrchestrator =
-    execution.depth > 0 &&
-    execution.role?.trim().toLowerCase() === 'orchestrator'
   return (
     <div
       data-testid="agent-identity"
@@ -359,64 +408,56 @@ export function AgentRow({
       aria-label={agentChipLabel(execution, now)}
       className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3"
     >
-      <AgentAvatar execution={execution} size={size} />
+      <span className="row-span-2 flex">
+        <AgentAvatar execution={execution} size={size} showState={false} />
+      </span>
       <div className="min-w-0 space-y-1">
         <p
           data-testid="worker-title"
           title={execution.stableTitle ?? execution.title}
           className={cn(
             'text-fg line-clamp-2 min-w-0 font-medium [overflow-wrap:anywhere]',
-            execution.live && 'live-delivery-text-pulse',
             size === 'md' ? 'text-base leading-6' : 'text-sm leading-[18px]'
           )}
         >
           {titleNode ?? name}
         </p>
-        {harness || meta || nestedOrchestrator ? (
-          <p
-            data-testid="worker-meta"
-            title={meta || undefined}
-            className="text-fg-muted flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs [overflow-wrap:anywhere]"
-          >
-            {harness ? (
-              <HarnessMark iconKey={execution.harnessIconKey} name={harness} />
-            ) : null}
-            {execution.modelName ? (
-              <>
-                <ModelName
-                  modelKey={execution.modelKey ?? null}
-                  inCatalog={execution.inCatalog}
-                  rawModelIdentifier={
-                    execution.rawModelIdentifier ?? execution.modelName
-                  }
-                  name={execution.modelName}
-                  iconKey={execution.modelIconKey}
-                  showEffort={false}
-                  size={14}
-                  className="text-fg-muted"
-                />
-                {execution.reasoning ? (
-                  <span>
-                    {' · '}
-                    {execution.reasoning}
-                  </span>
-                ) : null}
-              </>
-            ) : meta ? (
-              <span>{meta}</span>
-            ) : null}
-            {nestedOrchestrator ? (
-              <span
-                data-testid="agent-role"
-                className="bg-filled text-fg-muted inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[11px] font-medium"
-              >
-                Orchestrator
-              </span>
-            ) : null}
-          </p>
-        ) : null}
       </div>
       {trailing}
+      {harness || meta ? (
+        <p
+          data-testid="worker-meta"
+          title={meta || undefined}
+          className="text-fg-muted col-span-2 col-start-2 mt-1 min-w-0 text-xs leading-4 [overflow-wrap:anywhere]"
+        >
+          {execution.modelName ? (
+            <>
+              <ModelName
+                modelKey={execution.modelKey ?? null}
+                inCatalog={execution.inCatalog}
+                rawModelIdentifier={
+                  execution.rawModelIdentifier ?? execution.modelName
+                }
+                name={execution.modelName}
+                iconKey={execution.modelIconKey}
+                showEffort={false}
+                showIcon={false}
+                className="text-fg-muted align-baseline"
+              />
+              {execution.reasoning ? (
+                // On a phone it is in the details, so the line stays whole.
+                <span className="hidden @min-[26rem]:inline">
+                  {' · '}
+                  {execution.reasoning}
+                </span>
+              ) : null}
+            </>
+          ) : (
+            <span>{[harness, meta].filter(Boolean).join(' · ')}</span>
+          )}
+          <RoleLabel execution={execution} />
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -448,10 +489,8 @@ export function CurrentTaskLine({
           live ? 'bg-good live-delivery-breathe' : 'bg-fg-muted'
         )}
       />
-      <span
-        className={cn('min-w-0 truncate', live && 'live-delivery-text-pulse')}
-      >
-        {text}
+      <span className="min-w-0 truncate">
+        <SwapText value={text} className="inline" />
       </span>
       {at !== undefined && now !== undefined ? (
         <time

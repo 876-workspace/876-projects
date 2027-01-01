@@ -35,10 +35,13 @@ and link it. Brief size follows the model: one full Brief per phase for Claude a
 Codex, small step-by-step child Briefs for Gemini.
 
 **Delivery lifecycle.** Statuses of Briefs, phases, Runs, Plans, Run-linked Issues and
-Goals flow on their own from final Execution Reports and Run completion. Starting
-implementation accepts agreed Decisions; an open Decision (\`kind: "open-question"\` or
-\`OPEN:\` title) blocks only its own part — propose a recommended default and keep going
-elsewhere. Full shared rule: [.agents/rules/projects/index.md](.agents/rules/projects/index.md).
+Goals flow on their own from final Execution Reports and Run completion. An approval or
+a delivered phase accepts agreed Decisions; the start of work alone accepts nothing. An
+orchestrator records an approval with \`plan.approve\` in the turn in which the person gives
+it, after the last import, with their exact words. A question, praise or "continue" is no
+approval: then it asks. An open Decision (\`kind: "open-question"\` or \`OPEN:\` title)
+blocks only its own part — propose a recommended default and keep going elsewhere. Full
+shared rule: [.agents/rules/projects/index.md](.agents/rules/projects/index.md).
 
 **Record writing.** Write and title every record (Issue, Goal, Plan, Brief, Report, Decision,
 pull request, handoff) by the 876 engineering handbook: open

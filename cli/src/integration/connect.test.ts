@@ -9,6 +9,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   statSync,
 } from 'node:fs'
@@ -216,6 +217,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
 })
 
 describe('authorization server discovery', () => {
@@ -276,6 +278,11 @@ describe('browser PKCE connect', () => {
     const as = await startFakeAs()
     const dir = home()
     mkdirSync(join(dir, '.claude'))
+    // Regression: PROJ-1663, connect wrote hooks into the configuration folder
+    // of the process, not of the environment it was given. The folder is a
+    // temporary one, so the case stays harmless when it fails.
+    const outside = home()
+    vi.stubEnv('CLAUDE_CONFIG_DIR', outside)
     const tokenVerifiers: string[] = []
     serveAs(as, {
       onToken: (call) => {
@@ -289,7 +296,9 @@ describe('browser PKCE connect', () => {
       await fetch(
         `${redirectUri}?code=auth_code&state=${browserUrl.searchParams.get('state')}`
       )
-      expect(await pending).toBe(0)
+      const code = await pending
+      expect(readdirSync(outside)).toEqual([])
+      expect(code).toBe(0)
       // PKCE: challenge in the browser URL is S256(exchange verifier).
       const verifier = tokenVerifiers[0] ?? ''
       expect(verifier.length).toBeGreaterThanOrEqual(43)
@@ -787,7 +796,9 @@ describe('doctor', () => {
         },
       })
       mkdirSync(join(dir, '.codex'))
-      const checks = await runDoctor(envFor(dir), fetch)
+      const checks = await runDoctor(envFor(dir), fetch, undefined, null, {
+        env: {},
+      })
       const names = checks.map((check) => check.name)
       expect(names).toEqual(
         expect.arrayContaining(['credentials', 'connect tokens', 'codex mcp'])
@@ -799,7 +810,9 @@ describe('doctor', () => {
       // An expired token still passes the check while a refresh token exists;
       // refresh heals it at use time.
       const fakeNow = () => epoch + 3600
-      const after = await runDoctor(envFor(dir), fetch, fakeNow)
+      const after = await runDoctor(envFor(dir), fetch, fakeNow, null, {
+        env: {},
+      })
       const tokensCheck = after.find((check) => check.name === 'connect tokens')
       expect(tokensCheck?.detail).toMatch(/refreshable/)
       expect(tokensCheck?.ok).toBe(true)

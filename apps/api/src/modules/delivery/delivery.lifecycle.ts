@@ -117,12 +117,11 @@ const EXECUTION_TRANSITIONS: Partial<
   ]),
 }
 
-/** Every status of an ended Execution. Sessions that end are stored as `cancelled`. */
+/** Every status of an ended Execution. */
 export const TERMINAL_EXECUTION_STATUS_LIST = [
   'completed',
   'failed',
   'canceled',
-  'cancelled',
   'quota-exhausted',
   'killed',
   'interrupted',

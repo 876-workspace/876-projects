@@ -33,7 +33,7 @@ vi.mock('../docs.policy.js', () => ({
   resolveDocsPolicy: mocks.preferences,
 }))
 vi.mock('../../preferences/index.js', () => ({
-  resolveForProject: vi.fn(async () => []),
+  resolveForProject: vi.fn(async () => ({ data: [], error: null })),
 }))
 vi.mock('../../../platform/team-identity.js', () => ({
   loadCoreTeamPeople: mocks.people,

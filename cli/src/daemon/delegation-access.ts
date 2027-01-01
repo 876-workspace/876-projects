@@ -36,7 +36,7 @@ export async function readDelegationAccess(
     if (!result.error) {
       const replies = keys.map((key) =>
         delegatedHarnessAccessSchema.safeParse(
-          result.data.find((row) => row.key === key)?.value
+          result.data.preferences.find((row) => row.key === key)?.value
         )
       )
       if (replies.every((reply) => reply.success))

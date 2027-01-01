@@ -1,6 +1,7 @@
 import { LAUNCH_CAUSES, type LaunchCause } from '@876/projects/agent-end-reason'
 import { DEFAULT_TOOL_TIMEOUT_MS } from '@876/projects/agent-tools/tool-timeout'
 import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
+import { formatRunDuration } from './run-duration'
 import type { PresenceExecution } from './types'
 
 /**
@@ -157,6 +158,45 @@ export function faceTime(
     )}`
   const verb = status === 'Queued' ? 'queued for' : 'running for'
   return `${verb} ${shortDuration(now - execution.startedAt)}`
+}
+
+/**
+ * A worker's status as the parts of one sentence, with the machine between
+ * them: "Working for 25m" on hz-main, "Stopped 21m ago" on hz-main
+ * "out of quota (resets 9:15 PM)".
+ */
+export function faceSentence(
+  execution: Pick<
+    PresenceExecution,
+    'startedAt' | 'finishedAt' | 'lastActivityAt'
+  >,
+  status: FaceStatus,
+  reason: FaceReason | null,
+  resetsAt: string | null,
+  now: number
+): { time: string; reason: string | null } {
+  const why =
+    reason === 'out of quota' && resetsAt
+      ? `${reason} (resets ${resetsAt})`
+      : reason
+  if (status === 'Done' || status === 'Stopped')
+    return {
+      time: formatCompactRelativeTime(
+        execution.finishedAt ?? execution.lastActivityAt,
+        now
+      ),
+      reason: status === 'Stopped' ? why : null,
+    }
+  const length = formatRunDuration(
+    now - execution.startedAt,
+    status === 'Working'
+  )
+  return status === 'Working' || status === 'Queued'
+    ? { time: `for ${length}`, reason: null }
+    : {
+        time: `after ${length}`,
+        reason: status === 'Waiting on you' ? why : null,
+      }
 }
 
 /** "Stopped: out of quota (resets 9:15 PM)". */

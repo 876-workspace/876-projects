@@ -69,14 +69,26 @@ const final = { executionId: 'worker', kind: 'implementation', status: 'final' }
 
 describe('result-aware semantic completion', () => {
   it('blocks success while an assigned Brief is ready, dispatched, or running', () => {
-    const briefs = ['draft', 'ready', 'dispatched', 'running', 'completed', 'failed'].map(
-      (status) => ({ id: status, status })
-    )
+    const briefs = [
+      'draft',
+      'ready',
+      'dispatched',
+      'running',
+      'completed',
+      'failed',
+    ].map((status) => ({ id: status, status }))
     const snapshot = state({ briefs })
-    expect(resolveResultCompletionBlockers(snapshot, 'completed')).toContainEqual({
-      kind: 'briefs', ids: ['ready', 'dispatched', 'running'],
+    expect(
+      resolveResultCompletionBlockers(snapshot, 'completed')
+    ).toContainEqual({
+      kind: 'briefs',
+      ids: ['ready', 'dispatched', 'running'],
     })
-    expect(resolveResultCompletionBlockers(snapshot, 'failed').some((blocker) => blocker.kind === 'briefs')).toBe(false)
+    expect(
+      resolveResultCompletionBlockers(snapshot, 'failed').some(
+        (blocker) => blocker.kind === 'briefs'
+      )
+    ).toBe(false)
   })
   it.each(['off', 'recommended', 'required'] as const)(
     'applies the %s verification policy matrix',
@@ -172,6 +184,32 @@ describe('result-aware semantic completion', () => {
       checks: [{ id: 'check', status: 'pending' }],
       criteria: [{ id: 'criterion', status: 'pending' }],
     })
+  it.each(['completed', 'canceled', 'skipped'])(
+    'counts a %s to-do as settled for the Run and for its requirements',
+    (status) => {
+      const settled = state({ taskAttempts: [{ id: 'task', status }] })
+      expect(
+        resolveResultCompletionBlockers(settled, 'completed').map(
+          (blocker) => blocker.kind
+        )
+      ).not.toContain('tasks')
+      expect(resolveTrackingRequirements(settled)).toContainEqual(
+        expect.objectContaining({ kind: 'tasks', state: 'satisfied' })
+      )
+    }
+  )
+  it.each(['pending', 'in-progress', 'blocked', 'failed'])(
+    'counts a %s to-do as open for the Run and for its requirements',
+    (status) => {
+      const open = state({ taskAttempts: [{ id: 'task', status }] })
+      expect(resolveResultCompletionBlockers(open, 'completed')).toContainEqual(
+        { kind: 'tasks', ids: ['task'] }
+      )
+      expect(resolveTrackingRequirements(open)).toContainEqual(
+        expect.objectContaining({ kind: 'tasks', state: 'pending' })
+      )
+    }
+  )
   it('blocks success on unresolved semantic work', () => {
     expect(resolveResultCompletionBlockers(unfinished(), 'completed')).toEqual([
       { kind: 'tasks', ids: ['task'] },
@@ -407,7 +445,10 @@ describe('tracking v2 non-blocking completion', () => {
     expect(resolveResultCompletionBlockers(advisory, 'completed')).toEqual([])
     const docsOff = state({
       docsEnabled: false,
-      run: { ...run, docsDebt: { ...run.docsDebt, gate: 'contracts' as const } },
+      run: {
+        ...run,
+        docsDebt: { ...run.docsDebt, gate: 'contracts' as const },
+      },
     })
     expect(resolveHardCompletionBlockers(docsOff)).toEqual([])
   })

@@ -4,7 +4,10 @@ import type {
   McpServer,
   ServerContext,
 } from '@modelcontextprotocol/server'
-import { AGENT_SESSION_STAGES } from '@876/projects/contracts'
+import {
+  AGENT_SESSION_OUTCOMES,
+  AGENT_SESSION_STAGES,
+} from '@876/projects/contracts'
 import { z } from 'zod'
 
 import { getRequestSession } from '../agent-session-tools.js'
@@ -60,7 +63,7 @@ export const sessionInputSchema = z.strictObject({
     .describe('Work state only; never quota or provider notices.')
     .optional(),
   outcome: z
-    .enum(['completed', 'failed', 'cancelled', 'handed_off'])
+    .enum(AGENT_SESSION_OUTCOMES)
     .describe('On end.')
     .optional(),
   summary: z.string().describe('On end.').optional(),
@@ -84,6 +87,7 @@ export const SESSION_TOOL = {
     openWorldHint: false,
   },
   inputSchema: sessionInputSchema,
+  alsoNamed: { name: 'content', field: 'title', in: 'tasks' },
 } as const
 
 export type SessionArgs = z.infer<typeof sessionInputSchema>
@@ -202,7 +206,7 @@ export async function handleSession(
     reportedRole = undefined
   if (!result.isError && args.action !== 'end' && args.view !== 'detail')
     return withFirstLine(shortSession(result), first(sessionTitleOf(result, args)))
-  if (!result.isError && args.action !== 'update') {
+  if (!result.isError && args.action === 'start') {
     const fleetContext = await deps.readFleetContext?.().catch(() => buildFleetContext(null)) ?? buildFleetContext(null)
     result.structuredContent = { ...(result.structuredContent as Record<string, unknown> | undefined), fleetContext }
     result.content = [...(result.content ?? []), { type: 'text', text: formatFleetContext(fleetContext) }]

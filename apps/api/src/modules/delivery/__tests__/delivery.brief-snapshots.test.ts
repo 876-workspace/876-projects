@@ -103,7 +103,7 @@ vi.mock('../../tenants/index.js', () => ({
 
 vi.mock('../../preferences/index.js', () => ({
   resolveForProject: mocks.resolveForProject,
-  agentPreferences: async () => [],
+  agentPreferences: async () => ({ data: [], error: null }),
 }))
 
 vi.mock('../../docs/docs.policy.js', () => ({
@@ -325,12 +325,15 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
       } as never,
     })
 
-    mocks.resolveForProject.mockResolvedValue([
-      makeResolvedPref('writing.style', 'concise'),
-      makeResolvedPref('briefs.detailLevel', 'standard'),
-      makeResolvedPref('reports.style', 'bulleted'),
-      makeResolvedPref('delegation.briefSizeLimits', { small: 100 }),
-    ])
+    mocks.resolveForProject.mockResolvedValue({
+      data: [
+        makeResolvedPref('writing.style', 'concise'),
+        makeResolvedPref('briefs.detailLevel', 'standard'),
+        makeResolvedPref('reports.style', 'bulleted'),
+        makeResolvedPref('delegation.briefSizeLimits', { small: 100 }),
+      ],
+      error: null,
+    })
 
     mocks.listBriefsByRun.mockResolvedValue([])
     mocks.countBriefExecutions.mockResolvedValue(0)

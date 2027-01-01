@@ -1,3 +1,4 @@
+import { inspect } from 'node:util'
 import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -37,7 +38,21 @@ vi.mock('../../tenants/index.js', () => ({
   })),
 }))
 
-import { formatResetTime, listExecutionNotices, markExecutionNoticesSeen, produceBudgetWarningNotice, produceChildConnectedNotice, produceChildExitedNotice, produceChildLostNotice, produceChildQuestionNotice, produceChildReportNotice, produceChildUnconfirmedNotice, producePolicyModelDeniedNotice, produceRouteHealthNotices, produceScopeViolationNotice } from '../delivery.notice-service.js'
+import {
+  formatResetTime,
+  listExecutionNotices,
+  markExecutionNoticesSeen,
+  produceBudgetWarningNotice,
+  produceChildConnectedNotice,
+  produceChildExitedNotice,
+  produceChildLostNotice,
+  produceChildQuestionNotice,
+  produceChildReportNotice,
+  produceChildUnconfirmedNotice,
+  producePolicyModelDeniedNotice,
+  produceRouteHealthNotices,
+  produceScopeViolationNotice,
+} from '../delivery.notice-service.js'
 
 describe('ExecutionNotice producers and endpoints', () => {
   beforeEach(() => {
@@ -60,7 +75,6 @@ describe('ExecutionNotice producers and endpoints', () => {
   })
 
   describe('subject formatting and helpers', () => {
-
     it('formats reset time as UTC string', () => {
       // 1700087700 seconds = 2023-11-15T22:35:00.000Z
       expect(formatResetTime(1700087700n)).toBe('22:35 UTC')
@@ -176,11 +190,34 @@ describe('ExecutionNotice producers and endpoints', () => {
           'Exited 0 without binding a session.\nhttps://name:private-password@example.test',
       })
 
-      const [notice] = vi.mocked(repository.createExecutionNotice).mock.calls[0]!
+      const [notice] = vi.mocked(repository.createExecutionNotice).mock
+        .calls[0]!
       expect(notice.summary).toContain('Exited 0 without binding a session.')
       expect(notice.summary).not.toContain('private-password')
       expect(notice.summary).not.toContain('\n')
       expect(notice.payload).toMatchObject({ causeText: 'no-work' })
+    })
+
+    // Regression: PROJ-1658 and PROJ-1656.
+    it.each([
+      { status: 'cancelled' },
+      { status: 'lost' },
+      { status: 'startup_failed' },
+      { status: 'exited', endClass: 'quota' },
+      { status: 'exited', endClass: 'killed' },
+    ] as const)('gives the whole reason without credentials: %j', async (end) => {
+      const reason = `${'The launcher said no. '.repeat(20)}DB_PASSWORD=hunter2 was used.`
+      await produceChildExitedNotice({
+        tenantId: 'tnt_1',
+        execution: childExecution,
+        ...end,
+        causeText: 'canceled: DB_PASSWORD=hunter2',
+        reasonText: reason,
+      })
+
+      const [notice] = vi.mocked(repository.createExecutionNotice).mock.calls[0]!
+      expect(notice.summary).toContain(reason.replace('hunter2', '[redacted]'))
+      expect(inspect(notice, { depth: null })).not.toContain('hunter2')
     })
 
     it('preserves the rendered startup notice when the launcher supplies one', async () => {
@@ -193,9 +230,39 @@ describe('ExecutionNotice producers and endpoints', () => {
         endNotice: 'crash on worker 1\nNo work was started.',
       })
 
-      const [notice] = vi.mocked(repository.createExecutionNotice).mock.calls[0]!
+      const [notice] = vi.mocked(repository.createExecutionNotice).mock
+        .calls[0]!
       expect(notice.summary).toBe('crash on worker 1\nNo work was started.')
     })
+
+    it.each([
+      ['lost', { status: 'lost' }],
+      ['canceled', { status: 'cancelled' }],
+      ['killed', { status: 'exited', endClass: 'killed' }],
+      ['out of quota', { status: 'exited', endClass: 'quota' }],
+      ['crashed', { status: 'exited', endClass: 'crash' }],
+    ] as const)(
+      'keeps a key out of the notice about a worker that was %s',
+      async (_case, ended) => {
+        const key = `sk-ant-${'a1B2'.repeat(6)}`
+        const text = `Refused for ${key} by the provider`
+
+        await produceChildExitedNotice({
+          tenantId: 'tnt_1',
+          execution: childExecution,
+          ...ended,
+          reasonText: text,
+          causeText: text,
+          timestamp: 1700000000n,
+        })
+
+        const notice = repository.createExecutionNotice.mock.lastCall![0]
+        expect(notice.summary).toContain(
+          'Refused for [redacted] by the provider'
+        )
+        expect(JSON.stringify(notice.payload)).not.toContain(key)
+      }
+    )
 
     it('produces child.lost notice with dedupeKey terminal:<child>', async () => {
       await produceChildLostNotice({
@@ -390,7 +457,6 @@ describe('ExecutionNotice producers and endpoints', () => {
   })
 
   describe('HTTP endpoints and authorization', () => {
-
     it('forbids worker credential from accessing another execution notices', async () => {
       const result = await listExecutionNotices(
         'org_1',
@@ -462,9 +528,12 @@ describe('producePolicyModelDeniedNotice', () => {
   })
 
   it('tells the parent once, with the exact text', async () => {
-    prefs.resolveForProject.mockResolvedValue([
-      { key: 'delegation.models.denied', value: [{ family: 'gemini-*' }] },
-    ])
+    prefs.resolveForProject.mockResolvedValue({
+      data: [
+        { key: 'delegation.models.denied', value: [{ family: 'gemini-*' }] },
+      ],
+      error: null,
+    })
     await producePolicyModelDeniedNotice({
       organizationId: 'org_1',
       tenantId: 'tnt_1',
@@ -485,9 +554,12 @@ describe('producePolicyModelDeniedNotice', () => {
   })
 
   it('a repeated connected update writes the same dedupe key and returns no second notice', async () => {
-    prefs.resolveForProject.mockResolvedValue([
-      { key: 'delegation.models.denied', value: [{ family: 'gemini-*' }] },
-    ])
+    prefs.resolveForProject.mockResolvedValue({
+      data: [
+        { key: 'delegation.models.denied', value: [{ family: 'gemini-*' }] },
+      ],
+      error: null,
+    })
     const seen = new Set<string>()
     repository.createExecutionNotice.mockImplementation(async (n) => {
       if (seen.has(n.dedupeKey)) return null
@@ -505,12 +577,15 @@ describe('producePolicyModelDeniedNotice', () => {
   })
 
   it('skips the catalog lookup when the project has no allow or deny rules', async () => {
-    prefs.resolveForProject.mockResolvedValue([
-      {
-        key: 'delegation.briefSizeLimits',
-        value: [{ selector: { family: 'gemini-*' }, maxSize: 'small' }],
-      },
-    ])
+    prefs.resolveForProject.mockResolvedValue({
+      data: [
+        {
+          key: 'delegation.briefSizeLimits',
+          value: [{ selector: { family: 'gemini-*' }, maxSize: 'small' }],
+        },
+      ],
+      error: null,
+    })
     await producePolicyModelDeniedNotice({
       organizationId: 'org_1',
       tenantId: 'tnt_1',
@@ -520,10 +595,79 @@ describe('producePolicyModelDeniedNotice', () => {
     expect(repository.createExecutionNotice).not.toHaveBeenCalled()
   })
 
+  it('tells the parent when the catalog has no family for a rule that names one', async () => {
+    catalog.resolveCatalogModel.mockResolvedValue({
+      canonicalModelKey: 'gemini-3.8-flash-high',
+      modelFamily: null,
+    })
+    prefs.resolveForProject.mockResolvedValue({
+      data: [
+        { key: 'delegation.models.denied', value: [{ family: 'gemini-*' }] },
+      ],
+      error: null,
+    })
+    await producePolicyModelDeniedNotice({
+      organizationId: 'org_1',
+      tenantId: 'tnt_1',
+      execution,
+    })
+    const summary = repository.createExecutionNotice.mock.calls[0]?.[0].summary
+    expect(summary).toContain('gemini-*')
+    expect(summary).toContain('no family')
+    expect(summary).toContain('was not stopped')
+  })
+
+  it('tells the parent when the family could not be read', async () => {
+    catalog.resolveCatalogModel.mockResolvedValue({
+      canonicalModelKey: null,
+      modelFamily: null,
+    })
+    prefs.resolveForProject.mockResolvedValue({
+      data: [
+        { key: 'delegation.models.denied', value: [{ family: 'gemini-*' }] },
+      ],
+      error: null,
+    })
+    await producePolicyModelDeniedNotice({
+      organizationId: 'org_1',
+      tenantId: 'tnt_1',
+      execution,
+    })
+    const summary = repository.createExecutionNotice.mock.calls[0]?.[0].summary
+    expect(summary).toContain('gemini-*')
+    expect(summary).toContain('could not be read')
+    expect(summary).toContain('was not stopped')
+    expect(summary).not.toContain('no worker was started')
+  })
+
+  it('creates nothing for an allowed family behind an unknown suffixed name', async () => {
+    catalog.resolveCatalogModel.mockImplementation(async (input) =>
+      input.rawModelIdentifier === 'gemini-3.8-flash'
+        ? {
+            canonicalModelKey: 'gemini-3.8-flash',
+            modelFamily: 'gemini-3.8-flash',
+          }
+        : { canonicalModelKey: null, modelFamily: null }
+    )
+    prefs.resolveForProject.mockResolvedValue({
+      data: [
+        { key: 'delegation.models.allowed', value: [{ family: 'gemini-*' }] },
+      ],
+      error: null,
+    })
+    await producePolicyModelDeniedNotice({
+      organizationId: 'org_1',
+      tenantId: 'tnt_1',
+      execution,
+    })
+    expect(repository.createExecutionNotice).not.toHaveBeenCalled()
+  })
+
   it('creates nothing for an allowed model', async () => {
-    prefs.resolveForProject.mockResolvedValue([
-      { key: 'delegation.models.allowed', value: [{ harness: 'agy' }] },
-    ])
+    prefs.resolveForProject.mockResolvedValue({
+      data: [{ key: 'delegation.models.allowed', value: [{ harness: 'agy' }] }],
+      error: null,
+    })
     await producePolicyModelDeniedNotice({
       organizationId: 'org_1',
       tenantId: 'tnt_1',

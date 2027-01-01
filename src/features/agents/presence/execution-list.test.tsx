@@ -46,7 +46,7 @@ describe('WorkerRow nesting', () => {
     )
   })
 
-  it('prefers the harness mark over the model mark and tints with the brand', () => {
+  it('shows the logo of the model, not of the harness, and tints with the brand', () => {
     render(
       <WorkerRow
         execution={{
@@ -60,9 +60,8 @@ describe('WorkerRow nesting', () => {
       />
     )
     const avatar = screen.getByRole('img', { name: 'GPT 6.1 Terra · Codex' })
-    expect(avatar.querySelector('img')).toHaveAttribute(
-      'src',
-      '/harnesses/codex-cli.svg'
+    expect(avatar.querySelector('img')?.getAttribute('src')).toMatch(
+      /openai|gpt/
     )
     expect(avatar.style.getPropertyValue('--agent-accent')).toBe('#3b6cff')
   })
@@ -241,7 +240,7 @@ describe('launch failures and earlier attempts', () => {
     fireEvent.click(disclosure)
     expect(disclosure).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText('Replaced worker')).toBeInTheDocument()
-    expect(screen.getByText(/Stopped: taken over/)).toBeInTheDocument()
+    expect(screen.getByText(/: taken over/)).toBeInTheDocument()
   })
 })
 
@@ -271,7 +270,7 @@ describe('WorkerRow failure reason tap target', () => {
     expect(whyBtn).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByTestId('failure-reason')).toBeNull()
     expect(screen.getByTestId('row-face')).toHaveTextContent(
-      'Stopped: out of quota · ended 1m ago'
+      'Stopped 1m ago: out of quota'
     )
 
     fireEvent.click(whyBtn)
@@ -417,12 +416,8 @@ describe('display standard (PROJ-214)', () => {
     const meta = screen.getByTestId('worker-meta')
     expect(meta).toHaveTextContent(/^GPT 6\.2 Sol · Low$/)
     expect(meta).not.toHaveTextContent('Codex')
-    expect(meta.querySelector('[data-testid="harness-mark"]')).toHaveAttribute(
-      'aria-label',
-      'Codex'
-    )
     expect(screen.getByTestId('row-face')).toHaveTextContent(
-      /^Stopped: out of quota \(resets 9:15 PM\) · ended 21m ago$/
+      /^Stopped 21m ago: out of quota \(resets 9:15 PM\)$/
     )
     const face = container.textContent ?? ''
     for (const banned of [
@@ -437,7 +432,6 @@ describe('display standard (PROJ-214)', () => {
       '0 min',
       'Brief:',
       'Runtime:',
-      'Implementer',
       'in ·',
     ])
       expect(face).not.toContain(banned)
@@ -454,22 +448,22 @@ describe('display standard (PROJ-214)', () => {
     expect(screen.getByTestId('raw-end-text')).toHaveTextContent(
       'https://chatgpt.com/explore/pro'
     )
-    expect(details).toHaveTextContent('Brief: Phase 2: Session lifetime')
-    expect(details).toHaveTextContent('Runtime: codex (projects)')
+    expect(details).not.toHaveTextContent('Brief:')
+    expect(details).not.toHaveTextContent('Runtime:')
     expect(details).toHaveTextContent('Not observable')
     // Out of quota is said once, not as both an end badge and a quota line.
     expect(details.textContent?.match(/Out of quota/g)?.length ?? 0).toBeLessThanOrEqual(1)
   })
 
   it.each([
-    [{ endReason: { reason: 'crashed' as const, detail: 'Exited with code 1. https://x.io' } }, 'Stopped: crashed · ended 21m ago'],
-    [{ endReason: { reason: 'canceled' as const, detail: null }, outcome: 'cancelled' }, 'Stopped: cancelled · ended 21m ago'],
-    [{ endReason: { reason: 'lost' as const, detail: null }, report: null, taskCounts: { total: 1, completed: 1, inProgress: 0 } }, 'Stopped: lost · ended 21m ago'],
-    [{ endReason: { reason: 'auth' as const, detail: 'Please log in at https://x.io' } }, 'Stopped: never started · ended 21m ago'],
-    [{ supersededBy: 'w-next', endReason: null }, 'Stopped: taken over · ended 21m ago'],
-    [{ outcome: 'completed', endReason: null, report: { title: 'r', status: 'final' } }, 'Done · ended 21m ago'],
-    [{ state: 'live' as const, live: true, finishedAt: null, outcome: null, endReason: null, lastActivityAt: NOW - 5 }, 'Working · running for 21m'],
-    [{ state: 'inactive' as const, queued: true, finishedAt: null, outcome: null, endReason: null }, 'Queued · queued for 21m'],
+    [{ endReason: { reason: 'crashed' as const, detail: 'Exited with code 1. https://x.io' } }, 'Stopped 21m ago: crashed'],
+    [{ endReason: { reason: 'canceled' as const, detail: null }, outcome: 'canceled' }, 'Stopped 21m ago: cancelled'],
+    [{ endReason: { reason: 'lost' as const, detail: null }, report: null, taskCounts: { total: 1, completed: 1, inProgress: 0 } }, 'Stopped 21m ago: lost'],
+    [{ endReason: { reason: 'auth' as const, detail: 'Please log in at https://x.io' } }, 'Stopped 21m ago: never started'],
+    [{ supersededBy: 'w-next', endReason: null }, 'Stopped 21m ago: taken over'],
+    [{ outcome: 'completed', endReason: null, report: { title: 'r', status: 'final' } }, 'Done 21m ago'],
+    [{ state: 'live' as const, live: true, finishedAt: null, outcome: null, endReason: null, lastActivityAt: NOW - 5 }, 'Working for 21m'],
+    [{ state: 'inactive' as const, queued: true, finishedAt: null, outcome: null, endReason: null }, 'Queued for 21m'],
   ] as const)('face %#: %s', (patch, text) => {
     render(
       <WorkerRow
@@ -512,9 +506,10 @@ describe('WorkerRow attempt history', () => {
         onSelect={(id) => picked.push(id)}
       />
     )
-    const toggle = screen.getByTestId('row-attempts')
-    expect(toggle).toHaveTextContent('2 attempts')
-    fireEvent.click(toggle)
+    expect(screen.getByTestId('takeover')).toHaveTextContent(
+      /^GPT 6\.2 Terra never connected.* (took over|tried again) /
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Show details/ }))
     const list = screen.getByTestId('earlier-attempts')
     expect(list).toHaveTextContent('Attempt 1 · GPT 6.2 Terra')
     expect(list).toHaveTextContent('Stopped: never started')
@@ -673,12 +668,12 @@ describe('failed launches clear once relaunched', () => {
     renderList([...failed, ...[0, 1, 2, 3].map(relaunch)])
     expect(screen.queryByTestId('launch-failures')).toBeNull()
     expect(screen.queryByTestId('finished-agents')).toBeNull()
-    expect(screen.getAllByTestId('row-attempts')).toHaveLength(4)
+    expect(screen.getAllByTestId('row-face')).toHaveLength(4)
   })
 
   it("keeps each failed attempt in its task's history with its end reason", () => {
     renderList([failed[0]!, relaunch(0)])
-    fireEvent.click(screen.getByTestId('row-attempts'))
+    fireEvent.click(screen.getByRole('button', { name: /^Show details/ }))
     const history = screen.getByTestId('earlier-attempts')
     expect(history).toHaveTextContent('Attempt 1 · GPT 6.2 Terra')
     expect(history).toHaveTextContent('Never started: model not available.')
@@ -817,6 +812,77 @@ describe('finished agents behind one line', () => {
     )
     expect(titles()).toEqual(['Finished 1', 'Finished 2', 'Running 1'])
     expect(line('1 finished')).toBeInTheDocument()
+  })
+
+  const heading = () => screen.getByRole('heading', { level: 4 })
+
+  it.each([
+    ['for lack of memory', { reason: 'oom' as const, detail: null }],
+    ['at its time limit', { reason: 'max-runtime' as const, detail: null }],
+    ['when it was killed', { reason: 'canceled' as const, detail: null }],
+    ['with no recorded reason', null],
+  ])(
+    'reads a failed agent with a final report %s as stopped, report in reach',
+    (_, endReason) => {
+      const picked: string[] = []
+      render(
+        <LiveWorkers
+          executions={[
+            failed({
+              endReason,
+              report: { title: 'Final Report', status: 'final' },
+            }),
+          ]}
+          now={500}
+          onSelect={(id) => picked.push(id)}
+        />
+      )
+      expect(screen.getByTestId('row-status')).toHaveAttribute(
+        'data-status',
+        'attention'
+      )
+      expect(screen.getByTestId('row-face')).toHaveTextContent(/^Stopped/)
+      expect(heading()).toHaveTextContent('Agents · 1 need attention')
+      fireEvent.click(line('Review'))
+      expect(picked).toEqual(['failed'])
+    }
+  )
+
+  it('counts an agent that stopped without a report as needing attention', () => {
+    render(
+      <LiveWorkers
+        executions={[
+          finished(1),
+          failed({ outcome: null, startedAt: 1, finishedAt: 400 }),
+        ]}
+        now={500}
+      />
+    )
+    expect(screen.getByTestId('row-face')).toHaveTextContent(/^Stopped/)
+    expect(heading()).toHaveTextContent('Agents · 1 need attention · 1 done')
+  })
+
+  it.each([
+    [
+      'canceled',
+      { outcome: 'canceled', endReason: null, supersededBy: null },
+      '1 stopped',
+    ],
+    ['replaced', { supersededBy: 'run-2', endReason: null }, '1 stopped'],
+    [
+      'finished, workless',
+      { outcome: 'completed', startedAt: 40, changedPathCount: 0 },
+      '1 done',
+    ],
+  ])('keeps and counts a %s parent before its child', (_, patch, word) => {
+    const parent = failed(patch)
+    const child = { ...running(2), parentId: 'failed', depth: 2 }
+    render(
+      <LiveWorkers executions={[running(1), child, parent]} now={500} />
+    )
+    expect(titles()).toEqual(['Running 1', 'Failed worker', 'Running 2'])
+    expect(heading()).toHaveTextContent(`Agents · 2 running · ${word}`)
+    expect(screen.queryByTestId('finished-agents')).toBeNull()
   })
 
   it('shows the line alone when every agent has finished', () => {

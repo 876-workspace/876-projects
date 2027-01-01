@@ -121,10 +121,12 @@ beforeEach(() => {
     scopePaths: [],
   })
   resolveForProject.mockImplementation(
-    async (_org: string, _project: string, keys: string[]) =>
-      keys.includes('delegation.agentTypes')
+    async (_org: string, _project: string, keys: string[]) => ({
+      data: keys.includes('delegation.agentTypes')
         ? [{ key: 'delegation.agentTypes', value: { custom } }]
-        : []
+        : [],
+      error: null,
+    })
   )
   shared.resolveRun.mockImplementation(async (_tenant: string, id: string) =>
     run(id)

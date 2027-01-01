@@ -1194,6 +1194,29 @@ describe('runPreflight', () => {
       expect(outcome.ok).toBe(true)
     })
 
+    it('kills the install of a canceled launch and answers at once', async () => {
+      const kill = vi.fn()
+      const mockSpawn = (() => ({
+        on: () => {},
+        stdout: { on: () => {} },
+        stderr: { on: () => {} },
+        kill,
+      })) as unknown as typeof import('node:child_process').spawn
+      const cancel = new AbortController()
+
+      await writeFile(join(tempDir, 'pnpm-lock.yaml'), '')
+      const installed = runWorkspaceInstall(tempDir, {
+        spawn: mockSpawn,
+        signal: cancel.signal,
+      })
+      cancel.abort()
+      await expect(installed).resolves.toMatchObject({
+        ok: false,
+        error: 'the launch was canceled',
+      })
+      expect(kill).toHaveBeenCalledWith('SIGKILL')
+    })
+
     it('resolves ok: false when pnpm install exits with non-zero code', async () => {
       const mockSpawn = (() => {
         return {

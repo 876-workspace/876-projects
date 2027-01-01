@@ -14,16 +14,19 @@ import { generateId } from '../../platform/ids.js'
 import { getLogger } from '../../platform/logger.js'
 import {
   checkModelPolicy,
-  DELEGATION_RULE_KEYS,
-  delegationRulesFromPreferences,
+  describeFamilyUnknown,
 } from '@876/projects/delegation-policy'
 import { formatModelSelector, type BriefSize } from '@876/projects/preferences'
 import type { DataLevel } from '@876/projects/contracts'
+import { redactSecretsIn } from '@876/projects/secret-shapes'
 import {
   attributeExecutionRuntime,
   resolveCatalogModel,
 } from '../ai-catalog/index.js'
-import { resolveForProject } from '../preferences/index.js'
+import {
+  withParentRights,
+  type SessionAnswer,
+} from '../agent-sessions/agent-session.owner.js'
 import {
   briefKindForRole,
   isBriefClosedForAttempts,
@@ -40,6 +43,10 @@ import {
   UNPLANNED_ACTOR_ID,
 } from './delivery.lifecycle.js'
 import type { RunRow } from './delivery.serializers.js'
+import {
+  readLaunchSettings,
+  resolveRuleModel,
+} from './delivery.launch-settings.js'
 import * as repository from './delivery.repository.js'
 import { resolveBriefIssueId } from './delivery.brief-issue.js'
 import { checkDelegation } from './delivery.execution-policy-service.js'
@@ -350,7 +357,7 @@ export async function createDelegation(
   ...args: Parameters<typeof launchDelegation>
 ): Promise<ServiceResult<DelegationStatus>> {
   try {
-    return await launchDelegation(...args)
+    return await withParentRights(() => launchDelegation(...args))
   } catch (error) {
     if (!isAbortedTransaction(error)) throw error
     log.warn({ err: error }, 'delegation_transaction_aborted')
@@ -363,7 +370,9 @@ async function launchDelegation(
   body: CreateDelegationBody & { allowOpenDecisions?: boolean },
   callerPrincipal?: DelegationCallerPrincipal | null,
   actorUserId?: string | null,
-  createdByUserId = actorUserId
+  createdByUserId = actorUserId,
+  /** Whether the caller may launch a worker for this session. */
+  askParent?: (sessionId: string) => Promise<SessionAnswer>
 ): Promise<ServiceResult<DelegationStatus>> {
   const independent = body.independent === true
   // An independent launch escapes its launcher, so a delegated worker token
@@ -390,6 +399,9 @@ async function launchDelegation(
       error: getError('projects/execution-parent-not-found'),
     }
   }
+
+  const answer = parent && (await askParent?.(parent.id))
+  if (answer?.error) return { data: null, error: answer.error }
 
   // The launcher of an independent one is recorded, not its parent: nothing
   // about its Run, its end or its lineage applies to the launch.
@@ -457,6 +469,35 @@ async function launchDelegation(
   }
 
   const timestamp = now()
+  const settingsByProject = new Map<
+    string | null,
+    ReturnType<typeof readLaunchSettings>
+  >()
+  const settingsFor = (projectId: string | null) => {
+    const read =
+      settingsByProject.get(projectId) ??
+      readLaunchSettings(organizationId, projectId ?? undefined)
+    settingsByProject.set(projectId, read)
+    return read
+  }
+  // Opening a Run is the first write of a launch, so the rules come before it.
+  const runForIssue = async (
+    issue: NonNullable<typeof effectiveIssue>,
+    title: string
+  ): Promise<ServiceResult<RunRow | null>> => {
+    const settings = await settingsFor(issue.projectId)
+    if (settings.error !== null) return settings
+    return {
+      data: await openOrFindRunForIssue(
+        tenantId,
+        issue,
+        title,
+        createdByUserId,
+        timestamp
+      ),
+      error: null,
+    }
+  }
   let targetRun: RunRow
   let briefId: string
   let briefTitle: string
@@ -537,13 +578,9 @@ async function launchDelegation(
         targetRun = run.data
       }
     } else if (effectiveIssue) {
-      const issueRun = await openOrFindRunForIssue(
-        tenantId,
-        effectiveIssue,
-        brief.title,
-        createdByUserId,
-        timestamp
-      )
+      const opened = await runForIssue(effectiveIssue, brief.title)
+      if (opened.error !== null) return opened
+      const issueRun = opened.data
       if (issueRun) {
         targetRun = issueRun
       } else {
@@ -570,13 +607,9 @@ async function launchDelegation(
             !body.runId &&
             (!brief.runId || Boolean(brief.phaseId))
           ) {
-            const issueRun = await openOrFindRunForIssue(
-              tenantId,
-              effectiveIssue,
-              brief.title,
-              createdByUserId,
-              timestamp
-            )
+            const opened = await runForIssue(effectiveIssue, brief.title)
+            if (opened.error !== null) return opened
+            const issueRun = opened.data
             if (issueRun) targetRun = issueRun
           }
         }
@@ -609,11 +642,13 @@ async function launchDelegation(
     briefStepId = attempt.data.stepId
     briefScopePaths = brief.scopePaths
     briefDataLevel = (brief.dataLevel as DataLevel | null) ?? null
-    const typed = await resolveDelegationType(
-      organizationId,
-      targetRun.projectId,
-      { name: body.role, briefKind: brief.kind, independent }
-    )
+    const settings = await settingsFor(targetRun.projectId)
+    if (settings.error !== null) return settings
+    const typed = resolveDelegationType(settings.data.agentTypes, {
+      name: body.role,
+      briefKind: brief.kind,
+      independent,
+    })
     if (typed.error !== null) return typed
     agentType = typed.data
     role = agentType.base
@@ -644,14 +679,13 @@ async function launchDelegation(
       if (run.error !== null) return run
       targetRun = run.data
     } else if (effectiveIssue) {
-      const issueRun = await openOrFindRunForIssue(
-        tenantId,
+      const opened = await runForIssue(
         effectiveIssue,
         // A Run is named after its Issue; only the Brief is named by task.
-        body.title?.trim() || effectiveIssue.title.slice(0, 120),
-        createdByUserId,
-        timestamp
+        body.title?.trim() || effectiveIssue.title.slice(0, 120)
       )
+      if (opened.error !== null) return opened
+      const issueRun = opened.data
       if (issueRun) {
         targetRun = issueRun
       } else {
@@ -669,13 +703,12 @@ async function launchDelegation(
           const taskIssue = await resolveTaskIssue(tenantId, taskText)
           if (taskIssue) {
             effectiveIssue = taskIssue
-            const issueRun = await openOrFindRunForIssue(
-              tenantId,
+            const opened = await runForIssue(
               taskIssue,
-              body.title?.trim() || taskIssue.title.slice(0, 120),
-              createdByUserId,
-              timestamp
+              body.title?.trim() || taskIssue.title.slice(0, 120)
             )
+            if (opened.error !== null) return opened
+            const issueRun = opened.data
             if (issueRun) resolvedTargetRun = issueRun
           }
         }
@@ -694,11 +727,12 @@ async function launchDelegation(
       titleIssue = ref ? await resolveIssue(tenantId, ref) : null
     }
     briefTitle = taskTitle || deriveTaskBriefTitle(taskText, titleIssue?.title)
-    const typed = await resolveDelegationType(
-      organizationId,
-      targetRun.projectId,
-      { name: body.role ?? 'implementer', independent }
-    )
+    const settings = await settingsFor(targetRun.projectId)
+    if (settings.error !== null) return settings
+    const typed = resolveDelegationType(settings.data.agentTypes, {
+      name: body.role ?? 'implementer',
+      independent,
+    })
     if (typed.error !== null) return typed
     agentType = typed.data
     role = agentType.base
@@ -740,13 +774,9 @@ async function launchDelegation(
     lineage?.id ?? null
   )
   if ('error' in ancestry) return { data: null, error: ancestry.error }
-  const rules = delegationRulesFromPreferences(
-    await resolveForProject(
-      organizationId,
-      targetRun.projectId,
-      DELEGATION_RULE_KEYS
-    )
-  )
+  const settings = await settingsFor(targetRun.projectId)
+  if (settings.error !== null) return settings
+  const { rules } = settings.data
   if (
     ancestry.depth > Math.min(targetRun.delegationMaxDepth ?? 2, rules.maxDepth)
   ) {
@@ -761,7 +791,7 @@ async function launchDelegation(
   // Without a model the route is chosen on the daemon, which checks every rule
   // (including model families from the catalog) against the route it picks.
   if (requestedModel) {
-    const catalog = await resolveCatalogModel({
+    const catalog = await resolveRuleModel({
       tenantId,
       rawModelIdentifier: requestedModel,
       harnessKey: requestedHarness,
@@ -770,15 +800,33 @@ async function launchDelegation(
     const verdict = checkModelPolicy(
       {
         harnessKey: requestedHarness,
-        modelKey: catalog.canonicalModelKey,
+        modelKey: catalog.given.canonicalModelKey,
         rawModel: requestedModel,
-        modelFamily: catalog.modelFamily,
+        modelFamily: catalog.family.modelFamily,
       },
       rules,
       briefSize
     )
     if (!verdict.ok) {
       const model = requestedModel ?? requestedHarness ?? ''
+      if (verdict.code === 'family-unknown') {
+        // A resolved model with no family is an answer. No resolved model means
+        // the catalog did not name a family, which is a temporary refusal.
+        const catalogKnowsNoFamily =
+          Boolean(catalog.family.canonicalModelKey) &&
+          catalog.family.modelFamily == null
+        const message = describeFamilyUnknown({
+          model,
+          rule: verdict.rule,
+          reason: catalogKnowsNoFamily ? 'no-family' : 'lookup-failed',
+        })
+        return {
+          data: null,
+          error: catalogKnowsNoFamily
+            ? getError('projects/model-not-allowed', { message })
+            : getError('projects/launch-rules-unavailable', { message }),
+        }
+      }
       return {
         data: null,
         error:
@@ -868,7 +916,7 @@ async function launchDelegation(
             : null),
         sessionTitle: briefTitle,
         continuationOfExecutionId,
-        continuationNote: body.continuationNote ?? null,
+        continuationNote: redactSecretsIn(body.continuationNote ?? null),
         role,
         harnessKey: attribution.harnessKey ?? requestedHarness,
         modelKey: attribution.modelKey,
@@ -910,6 +958,7 @@ async function launchDelegation(
         runtimeUpdatedAt: timestamp,
       },
       eventId: generateId('deliveryEvent'),
+      beforeCreate: async (tx) => answer?.confirm(tx, tenantId),
       // The Issue claim, its conflict checks and the status move share the
       // delegation's transaction: a refused claim creates no worker.
       afterCreate: async (tx) => {
@@ -1091,9 +1140,7 @@ async function launchDelegation(
     return { data: null, error: getError('projects/run-immutable') }
   }
 
-  await cascadeBriefExecutionBoundSafely(tenantId, targetRun.id, executionId, {
-    organizationId,
-  })
+  await cascadeBriefExecutionBoundSafely(tenantId, targetRun.id, executionId)
 
   // A started worker moves its unstarted Issues to In progress (forward only).
   if (!targetIsStanding) {

@@ -35,7 +35,6 @@ function makeExecution(
 }
 
 describe('AgentIdentity', () => {
-
   it('falls back to harness icon and name as the title when there is no model', () => {
     render(
       <AgentIdentity
@@ -85,8 +84,7 @@ describe('AgentIdentity', () => {
 })
 
 describe('AgentRow', () => {
-
-  it('shows the Gemini model logo beside Gemini 4 Neon in worker-meta instead of Google logo', () => {
+  it('shows the Gemini model logo, not the Google logo, and names the model beside it', () => {
     const execution = makeExecution({
       harnessName: 'Antigravity',
       harnessIconKey: 'harnesses/antigravity',
@@ -98,11 +96,21 @@ describe('AgentRow', () => {
     render(<AgentRow execution={execution} now={NOW} />)
 
     const meta = screen.getByTestId('worker-meta')
-    expect(meta).toHaveTextContent(/^Gemini 4 Neon · High$/)
-    expect(
-      meta.querySelector('[data-slot="model-name"] img')
-    ).toHaveAttribute('src', '/models/gemini.svg')
+    expect(meta).toHaveTextContent(/^Gemini 4 Neon · High/)
+    expect(document.querySelector('.agent-tile img')).toHaveAttribute(
+      'src',
+      '/models/gemini.svg'
+    )
   })
+})
+
+it('says that a launch without a tool did not start', () => {
+  expect(
+    shownHarness({
+      harnessName: 'Unknown harness',
+      endReason: { reason: 'startup-failed', detail: null },
+    })
+  ).toBe('Not started')
 })
 
 describe('shownType', () => {
@@ -112,14 +120,16 @@ describe('shownType', () => {
   })
 
   it('keeps a type every worker shares hidden, as its role was', () => {
-    expect(shownType({ role: 'implementer', typeName: 'Implementer' })).toBeNull()
+    expect(
+      shownType({ role: 'implementer', typeName: 'Implementer' })
+    ).toBeNull()
     expect(shownType({ role: 'worker', typeName: null })).toBeNull()
   })
 
   it('shows a custom type by its own name, even on a shared base', () => {
-    expect(shownType({ role: 'implementer', typeName: 'Migration author' })).toBe(
-      'Migration author'
-    )
+    expect(
+      shownType({ role: 'implementer', typeName: 'Migration author' })
+    ).toBe('Migration author')
     expect(shownType({ role: 'reviewer', typeName: 'Security reviewer' })).toBe(
       'Security reviewer'
     )

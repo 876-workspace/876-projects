@@ -18,6 +18,10 @@ vi.mock('@/lib/clients/projects', () => ({
     metrics: { query: mocks.metrics },
   },
 }))
+vi.mock('@/lib/auth/session', () => ({
+  getAuthSession: async () => null,
+  isSignedSession: () => false,
+}))
 
 import {
   createHomeReads,

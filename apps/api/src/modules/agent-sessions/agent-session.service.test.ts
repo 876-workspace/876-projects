@@ -1,3 +1,4 @@
+import { inspect } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   resolve: vi.fn(),
@@ -22,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   endClosedRunExecutions: vi.fn(),
   endSessionDescendants: vi.fn(),
   findOpenByNativeRef: vi.fn(),
+  placeOfOpenNativeRef: vi.fn(),
   replaceWorkers: vi.fn(),
   diagnoseInvalidWorkers: vi.fn(),
   projectOfSession: vi.fn(),
@@ -112,9 +114,11 @@ vi.mock('./agent-session.repository.js', () => ({
   endClosedRunExecutions: mocks.endClosedRunExecutions,
   endSessionDescendants: mocks.endSessionDescendants,
   findOpenByNativeRef: mocks.findOpenByNativeRef,
+  placeOfOpenNativeRef: mocks.placeOfOpenNativeRef,
   replaceTaskWorkers: mocks.replaceWorkers,
   diagnoseInvalidTaskWorkers: mocks.diagnoseInvalidWorkers,
   projectOfSession: mocks.projectOfSession,
+  sessionLine: async () => [],
   listOwnershipFacts: mocks.ownershipFacts,
 }))
 // The queries themselves run against Postgres in session-tree.integration.test.ts.
@@ -164,6 +168,8 @@ vi.mock('../delivery/delivery.milestone-service.js', () => ({
 vi.mock('../delivery/delivery.attempt-service.js', () => ({
   deriveRunAttempts: (_runs: string[], found: unknown) => found,
 }))
+import { getError } from '../../http/errors.js'
+import { RightsNotAskedError, withParentRights } from './agent-session.owner.js'
 import * as service from './agent-session.service.js'
 
 /** The session of a read, without its revision. */
@@ -355,6 +361,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   service.resetReconcileThrottle()
   tx.$queryRaw.mockResolvedValue([{ locked: true }])
+  tx.runTask.updateMany.mockResolvedValue({ count: 0 })
   vi.spyOn(Date, 'now').mockReturnValue(Number(timestamp) * 1000)
   rows = []
   mocks.reconcile.mockResolvedValue([])
@@ -374,7 +381,7 @@ beforeEach(() => {
             row.nativeRef === nativeRef &&
             row.finishedAt === null &&
             row.sessionOutcome === null &&
-            !['completed', 'failed', 'cancelled', 'canceled'].includes(
+            !['completed', 'failed', 'canceled'].includes(
               row.status
             )
         )
@@ -1220,28 +1227,26 @@ Without Projects access, return report for orchestrator to save, then:
     expect(result.data?.sessions[0]?.children?.[0]?.report).toBeNull()
     expect((await retrieve('org', 'root')).data?.report?.id).toBe('partial')
   })
-  it.each(['completed', 'failed', 'cancelled', 'handed_off'] as const)(
-    'closes open assigned tasks when a session ends %s',
+  it.each(['completed', 'failed', 'canceled', 'handed_off'] as const)(
+    'skips open assigned tasks when a session ends %s',
     async (outcome) => {
       rows.push(row('root'))
       await service.end('org', 'root', { outcome, summary: 'Done' })
-      const status = outcome === 'completed' ? 'completed' : 'skipped'
       expect(tx.runTask.updateMany).toHaveBeenCalledWith({
         where: {
           tenantId: 'tenant',
-          assignedExecutionId: 'root',
+          assignedExecutionId: { in: ['root'] },
           status: { in: ['pending', 'in-progress', 'in_progress'] },
         },
-        data: expect.objectContaining({ status }),
+        data: expect.objectContaining({ status: 'skipped' }),
       })
       expect(tx.runTaskAttempt.updateMany).toHaveBeenCalledWith({
         where: {
           tenantId: 'tenant',
-          runId: 'run',
-          executionId: 'root',
+          executionId: { in: ['root'] },
           status: { in: ['pending', 'in-progress', 'in_progress'] },
         },
-        data: expect.objectContaining({ status }),
+        data: expect.objectContaining({ status: 'skipped' }),
       })
     }
   )
@@ -1286,6 +1291,36 @@ Without Projects access, return report for orchestrator to save, then:
     const data = tx.execution.update.mock.calls.at(-1)![0].data
     expect(data.terminationReason).toMatch(/^usage-limit: Limit hit/)
     expect(data.terminationReason).not.toContain('sk-abcdefghijklmnop')
+  })
+  it('stores what an agent writes in an update without credentials', async () => {
+    rows.push(row())
+    await service.update('org', 'root', {
+      title: 'Use DB_PASSWORD=hunter2',
+      note: 'The login was DB_PASSWORD=hunter2 today.',
+      tasks: [{ title: 'Try DB_PASSWORD=hunter2', status: 'in_progress' }],
+    })
+    expect(tx.execution.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          sessionTitle: 'Use DB_PASSWORD=[redacted]',
+          sessionNote: 'The login was DB_PASSWORD=[redacted] today.',
+        }),
+      })
+    )
+    const stored = inspect(rows, { depth: null })
+    expect(stored).toContain('Try DB_PASSWORD=[redacted]')
+    expect(stored).not.toContain('hunter2')
+  })
+  it('stores what an agent writes at a start without credentials', async () => {
+    const result = await service.start('org', {
+      title: 'Use DB_PASSWORD=hunter2',
+      projectKey: 'PRJ',
+      plan: ['Try DB_PASSWORD=hunter2'],
+      summary: 'With DB_PASSWORD=hunter2.',
+    })
+    expect(result.data?.session.title).toBe('Use DB_PASSWORD=[redacted]')
+    const stored = inspect([rows, mocks.issue.mock.calls], { depth: null })
+    expect(stored).not.toContain('hunter2')
   })
   it('requires and persists acknowledgement of unfinished children', async () => {
     rows.push(
@@ -1397,6 +1432,7 @@ Without Projects access, return report for orchestrator to save, then:
     tx.runTask.updateMany.mockImplementation(({ where, data }) => {
       for (const task of tasks)
         if (where.status.in.includes(task.status)) task.status = data.status
+      return { count: 1 }
     })
     await service.end('org', 'root', {
       outcome: 'handed_off',
@@ -1590,7 +1626,7 @@ Without Projects access, return report for orchestrator to save, then:
     expect(mocks.run).not.toHaveBeenCalled()
     expect(mocks.issue).not.toHaveBeenCalled()
   })
-  it.each(['completed', 'failed', 'cancelled'] as const)(
+  it.each(['completed', 'failed', 'canceled'] as const)(
     'ends with outcome %s and closes all executions on the root run',
     async (outcome) => {
       rows.push(
@@ -1662,7 +1698,7 @@ Without Projects access, return report for orchestrator to save, then:
       executionId: 'root',
     })
     const input = {
-      outcome: 'cancelled',
+      outcome: 'canceled',
       summary: 'Cancel',
       onlyUnowned: true,
     } as const
@@ -1673,7 +1709,7 @@ Without Projects access, return report for orchestrator to save, then:
 
     tx.executionRuntimeBinding.findFirst.mockResolvedValueOnce(null)
     expect((await service.end('org', 'root', input)).data?.outcome).toBe(
-      'cancelled'
+      'canceled'
     )
     expect(tx.run.update).not.toHaveBeenCalled()
   })
@@ -1685,7 +1721,7 @@ Without Projects access, return report for orchestrator to save, then:
     ])
 
     const result = await service.end('org', 'root', {
-      outcome: 'cancelled',
+      outcome: 'canceled',
       summary: 'Cancel',
       onlyUnowned: true,
     })
@@ -1834,7 +1870,7 @@ Without Projects access, return report for orchestrator to save, then:
       row('dead-oldest', {
         startedAt: 1n,
         finishedAt: timestamp,
-        sessionOutcome: 'cancelled',
+        sessionOutcome: 'canceled',
       }),
       row('live-a', { startedAt: 2n }),
       row('live-b', { startedAt: 3n }),
@@ -2506,6 +2542,53 @@ describe('session activity', () => {
   })
 
   describe('rebinding and Issue choice', () => {
+    it.each([
+      ['found before the transaction', true],
+      ['registered by a hook in between', false],
+    ])(
+      'asks the rights on a session %s outside the transaction (PROJ-1606)',
+      async (_name, known) => {
+        rows.push(row('theirs', { nativeRef: 'claude-code:theirs' }))
+        const place = { id: 'theirs', projectId: 'project' }
+        mocks.placeOfOpenNativeRef
+          .mockReset()
+          .mockResolvedValueOnce(known ? place : null)
+          .mockResolvedValue(place)
+        let inTransaction = false
+        const run = mocks.transaction.getMockImplementation()!
+        mocks.transaction.mockImplementation(async (operation) => {
+          inTransaction = true
+          try {
+            return await run(operation)
+          } finally {
+            inTransaction = false
+          }
+        })
+        const refuse = vi.fn(async () => {
+          expect(inTransaction).toBe(false)
+          return { error: getError('agent-sessions/not-yours') }
+        })
+
+        const result = await service.start(
+          'org',
+          {
+            title: 'Mine',
+            projectKey: 'PRJ',
+            unplanned: true,
+            nativeRef: 'claude-code:theirs',
+          },
+          'usr_2',
+          async () => true,
+          'usr_2',
+          refuse
+        )
+
+        expect(result.error?.code).toBe('agent-sessions/not-yours')
+        expect(refuse).toHaveBeenCalledWith('theirs', 'nativeRef')
+        expect(tx.execution.update).not.toHaveBeenCalled()
+      }
+    )
+
     it('moves an open session to the Issue a later start names, with its title and tasks (defect F)', async () => {
       rows.push(
         row('hooked', {
@@ -2901,7 +2984,7 @@ describe('session activity', () => {
       }),
       row('child-cancelled', {
         parentExecutionId: 'root',
-        status: 'cancelled',
+        status: 'canceled',
       }),
       row('child-exited-runtime', {
         parentExecutionId: 'root',
@@ -3017,6 +3100,74 @@ describe('session activity', () => {
       (child) => child.id === 'child-exited-runtime'
     )
     expect(exitedChild?.accessRequests).toEqual([])
+  })
+})
+
+describe('an owner that changes twice in one request', () => {
+  /** A parent that works for somebody else each time its owner is read again. */
+  const changed = vi.fn(async () => {
+    throw new RightsNotAskedError()
+  })
+  const askParent = async () => ({ error: null, confirm: changed })
+  beforeEach(() => {
+    changed.mockClear()
+    rows.push(row(), row('theirs', { role: 'orchestrator' }))
+    mocks.projectOfSession.mockResolvedValue('project')
+  })
+
+  it('answers busy to a start under that parent', async () => {
+    const result = await service.start(
+      'org',
+      { title: 'Mine', projectKey: 'PRJ', parent: { sessionId: 'theirs' } },
+      'usr_2',
+      async () => true,
+      'usr_2',
+      askParent
+    )
+    expect(result.error?.code).toBe('projects/database-busy')
+    expect(changed).toHaveBeenCalledTimes(2)
+  })
+
+  it('answers busy to a start that moves its own session to a Brief', async () => {
+    const run = {
+      ...row().run,
+      issue: { creatorActorId: 'agent-sessions:standing' },
+    }
+    rows.push(row('standing', { nativeRef: 'claude-code:standing', run }))
+    mocks.placeOfOpenNativeRef.mockResolvedValue({
+      id: 'standing',
+      projectId: 'project',
+    })
+    const result = await service.start(
+      'org',
+      { title: 'Mine', briefId: 'brief', nativeRef: 'claude-code:standing' },
+      'usr_2',
+      async () => true,
+      'usr_2',
+      askParent
+    )
+    expect(result.error?.code).toBe('projects/database-busy')
+    expect(changed).toHaveBeenCalledTimes(2)
+    expect(tx.execution.update).not.toHaveBeenCalled()
+  })
+
+  it('answers busy to an update that moves a session under it', async () => {
+    const result = await service.update(
+      'org',
+      'root',
+      { parentId: 'theirs' },
+      { askSession: askParent, canWriteProject: async () => true },
+      { ownerUserId: null, askAgain: async () => null }
+    )
+    expect(result.error?.code).toBe('projects/database-busy')
+    expect(changed).toHaveBeenCalledTimes(2)
+  })
+
+  it('answers busy to a new worker under it', async () => {
+    await expect(withParentRights(changed)).resolves.toMatchObject({
+      error: { code: 'projects/database-busy' },
+    })
+    expect(changed).toHaveBeenCalledTimes(2)
   })
 })
 
@@ -3841,7 +3992,21 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
       status: 'implementing',
       startedAt: timestamp,
     })
-    const findMany = vi.fn().mockResolvedValueOnce([{ id: 'sub-open' }])
+    // A sub-agent of a sub-agent moves too, also under one that has ended.
+    const open = { finishedAt: null, sessionOutcome: null }
+    const tree: Record<string, object[]> = {
+      'root-standing': [
+        { id: 'sub-open', ...open },
+        { id: 'sub-ended', finishedAt: timestamp, sessionOutcome: 'completed' },
+      ],
+      'sub-open': [{ id: 'sub-of-open', ...open }],
+      'sub-ended': [{ id: 'sub-of-ended', ...open }],
+    }
+    const findMany = vi.fn(
+      async ({ where }: { where: { parentExecutionId: { in: string[] } } }) =>
+        where.parentExecutionId.in.flatMap((id) => tree[id] ?? [])
+    )
+    const moved = ['sub-open', 'sub-of-open', 'sub-of-ended']
     const sharedUpdateMany = tx.execution.updateMany
     const updateMany = vi.fn().mockResolvedValue({ count: 1 })
     ;(
@@ -3893,14 +4058,14 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
       expect(updated.data?.runId).toBe('run-proj-252')
       expect(updated.data?.issueKey).toBe('PROJ-252')
       expect(updateMany).toHaveBeenCalledWith({
-        where: { tenantId: 'tenant', id: { in: ['sub-open'] } },
+        where: { tenantId: 'tenant', id: { in: moved } },
         data: { runId: 'run-proj-252', updatedAt: timestamp },
       })
       const claims = await import('../issue-claims/index.js')
       expect(claims.releaseForExecutions).toHaveBeenCalledWith(
         tx,
         'tenant',
-        ['root-standing', 'sub-open'],
+        ['root-standing', ...moved],
         'moved',
         timestamp,
         'iss_real_252'
@@ -4001,7 +4166,7 @@ describe('an orchestrator arriving on an Issue Run', () => {
     expect(find('earlier')).toMatchObject({
       status: 'interrupted',
       finishedAt: timestamp,
-      terminationReason: `Taken over by Execution ${successor}; previous outcome was not recorded.`,
+      terminationReason: `taken-over: Continued by session ${successor}.`,
     })
     expect(find('working')).toMatchObject({
       parentExecutionId: successor,

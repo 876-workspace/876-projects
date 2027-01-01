@@ -9,6 +9,7 @@ export {
   findPlanSummary,
   findPlanTitle,
   listPlanAssociationsForTarget,
+  listPlanGoalLinks,
   listPlanIdsByRef,
   listPlanPhaseIdsForPlans,
   listPlanPhaseSummaries,

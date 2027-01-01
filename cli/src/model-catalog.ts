@@ -5,6 +5,7 @@ import {
   findCatalogModel,
   parseModelId,
 } from '@876/projects/shared/ai-branding/index'
+import { modelNameWithoutEffort } from '@876/projects/delegation-policy'
 import { describeApiError, type ApiErrorBody } from './api-error.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from './env.js'
 import { harnessDisplayName } from './harness.js'
@@ -13,6 +14,14 @@ import { isValidModelToken } from './model-token.js'
 
 /** How long a fetched catalog is trusted before the next launch refreshes it. */
 export const CATALOG_CACHE_TTL_MS = 24 * 60 * 60 * 1000
+/** How long a saved family answer may serve a launch that cannot ask Projects. */
+export const KEPT_FAMILY_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
+/** One model's family, and whether the catalog actually answered. */
+export type ModelFamilyStatus = {
+  familyKey: string | null
+  /** True when the lookup did not answer. A catalog that knows no family sets this false. */
+  failed: boolean
+}
 const PAGE_LIMIT = 100
 const MAX_PAGES = 20
 
@@ -718,7 +727,7 @@ export async function resolveModelFamilies(input: {
   /** `undefined` means the lookup failed; the answer is used once and not stored. */
   lookup: (model: string) => Promise<string | null | undefined>
   now?: number
-}): Promise<Record<string, string | null>> {
+}): Promise<Record<string, ModelFamilyStatus>> {
   const now = input.now ?? Date.now()
   const path = modelFamilyCachePath(input.homeDir)
   let cache: FamilyCache = {
@@ -736,17 +745,20 @@ export async function resolveModelFamilies(input: {
   } catch {
     // No usable cache: every model is looked up.
   }
-  const result: Record<string, string | null> = {}
+  const result: Record<string, ModelFamilyStatus> = {}
   let changed = false
   for (const model of input.models) {
     const hit = cache.families[model]
     if (hit && now - hit.at <= CATALOG_CACHE_TTL_MS) {
-      result[model] = hit.familyKey
+      result[model] = { familyKey: hit.familyKey, failed: false }
       continue
     }
     const familyKey = await input.lookup(model)
-    result[model] = familyKey ?? null
-    if (familyKey === undefined) continue
+    if (familyKey === undefined) {
+      result[model] = { familyKey: null, failed: true }
+      continue
+    }
+    result[model] = { familyKey, failed: false }
     cache.families[model] = { familyKey, at: now }
     changed = true
   }
@@ -761,4 +773,68 @@ export async function resolveModelFamilies(input: {
     }
   }
   return result
+}
+
+/**
+ * Families kept from a successful catalog read, for a launch that cannot ask
+ * Projects. A fresh answer is at most 7 days old. A broken file, a file of
+ * another organization, or a file whose answers are all older than that is
+ * none: `problem` says which.
+ */
+export async function readKeptModelFamilies(input: {
+  homeDir: string
+  organizationId: string
+  now?: number
+  maxAgeMs?: number
+}): Promise<{
+  families: Record<string, ModelFamilyStatus>
+  problem: string | null
+}> {
+  const now = input.now ?? Date.now()
+  const maxAge = input.maxAgeMs ?? KEPT_FAMILY_MAX_AGE_MS
+  const path = modelFamilyCachePath(input.homeDir)
+  let stored: FamilyCache
+  try {
+    stored = JSON.parse(await readFile(path, 'utf8')) as FamilyCache
+  } catch (error) {
+    const missing =
+      error instanceof Error &&
+      'code' in error &&
+      (error as { code?: string }).code === 'ENOENT'
+    return {
+      families: {},
+      problem: missing ? null : 'Saved model families could not be read.',
+    }
+  }
+  if (
+    !stored ||
+    typeof stored !== 'object' ||
+    typeof stored.organizationId !== 'string' ||
+    !stored.families ||
+    typeof stored.families !== 'object'
+  ) {
+    return { families: {}, problem: 'Saved model families could not be read.' }
+  }
+  if (stored.organizationId !== input.organizationId) {
+    return {
+      families: {},
+      problem: `Saved model families belong to ${stored.organizationId}, not ${input.organizationId}.`,
+    }
+  }
+  const families: Record<string, ModelFamilyStatus> = {}
+  let seen = 0
+  for (const [model, hit] of Object.entries(stored.families)) {
+    if (!hit || typeof hit.at !== 'number') continue
+    seen += 1
+    if (now - hit.at > maxAge) continue
+    if (typeof hit.familyKey !== 'string' && hit.familyKey !== null) continue
+    families[model] = { familyKey: hit.familyKey, failed: false }
+  }
+  if (seen > 0 && Object.keys(families).length === 0) {
+    return {
+      families: {},
+      problem: 'Saved model families are older than 7 days.',
+    }
+  }
+  return { families, problem: null }
 }

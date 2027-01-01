@@ -1,5 +1,6 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import { skipOpenTodos } from '../delivery/delivery.open-todos.js'
 
 /** What the key check reads. The hash is unique across organizations. */
 export function findHandoffByKeyHash(keyHash: string) {
@@ -170,6 +171,7 @@ export async function endExecution(
     where: { tenantId, id: executionId },
     data: { ...outcome, terminationReason: null, updatedAt: timestamp },
   })
+  await skipOpenTodos(tx, tenantId, [executionId], timestamp)
   await tx.executionRuntimeBinding.updateMany({
     where: { tenantId, executionId },
     data: {

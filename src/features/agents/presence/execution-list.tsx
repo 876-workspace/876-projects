@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight } from '@/components/ui/icons'
+import { ChevronDown, Server } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
 import { useFleetFacts } from '@/features/agents/fleet/fleet-facts'
 import { SessionFleetLine } from '@/features/agents/fleet/session-fleet-line'
@@ -9,15 +9,19 @@ import {
   AgentRow,
   agentAccentStyle,
   CurrentTaskLine,
-  shownType,
   rowName,
+  shownHarness,
 } from './agent-row'
-import { faceStatusText, faceTime, quotaResetLabel } from './row-face'
+import {
+  faceSentence,
+  faceStatusText,
+  faceTime,
+  quotaResetLabel,
+} from './row-face'
 import {
   countsSummary,
   foldedLabel,
   groupRows,
-  isFoldable,
   isUntitledName,
   rowStatus,
   staleLabel,
@@ -25,7 +29,10 @@ import {
 } from './row-status'
 import { StatusIcon } from './row-status-ui'
 import { RetryLaunches } from './retry-launch'
+import { TakeoverTrail } from './takeover-trail'
+import { useNewEvidence } from './use-new-evidence'
 import { useTickingNow } from './use-ticking-now'
+import { UNKNOWN_HARNESS } from './identity'
 import { LiveTodos } from './live-todos'
 import { TaskProgress } from './task-blocks'
 import type { PresenceExecution, PresenceState } from './types'
@@ -86,27 +93,6 @@ export function Collapse({
   )
 }
 
-export function DetailsLink({
-  execution,
-  onSelect,
-}: {
-  execution: PresenceExecution
-  onSelect?: (id: string) => void
-}) {
-  if (!onSelect) return null
-  return (
-    <button
-      type="button"
-      onClick={() => onSelect(execution.id)}
-      className="text-fg-muted hover:text-fg hover:bg-filled focus-visible:outline-info inline-flex size-11 shrink-0 items-center justify-center rounded-xl focus-visible:outline-2"
-      aria-label={`Open ${execution.role ?? 'agent'} session`}
-      title="Open session"
-    >
-      <ChevronRight aria-hidden className="size-4" />
-    </button>
-  )
-}
-
 function Chevron({ open }: { open: boolean }) {
   return (
     <ChevronDown
@@ -158,7 +144,6 @@ function rowDetailLines(
   status: RowStatus,
   tick: number
 ): string[] {
-  const type = shownType(execution)
   return [
     status.kind === 'working' && status.stale
       ? staleLabel(tick - (execution.activity?.at ?? execution.lastActivityAt))
@@ -166,19 +151,12 @@ function rowDetailLines(
     status.reason,
     status.hint,
     execution.summary?.trim() || null,
-    type ? `Role: ${type}` : null,
+    execution.harnessName !== UNKNOWN_HARNESS
+      ? `Tool: ${execution.harnessName}`
+      : null,
+    execution.reasoning ? `Reasoning effort: ${execution.reasoning}` : null,
     execution.assignment?.task
       ? `Task: ${execution.assignment.task.title}`
-      : null,
-    execution.assignment?.brief
-      ? `Brief: ${execution.assignment.brief.title}`
-      : null,
-    execution.runtime
-      ? `Runtime: ${execution.runtime.provider} (${execution.runtime.authority})${
-          execution.runtime.accessMode
-            ? ` · Access: ${execution.runtime.accessMode}`
-            : ''
-        }`
       : null,
   ].filter((line): line is string => Boolean(line))
 }
@@ -262,11 +240,23 @@ export function WorkerRow({
   const [open, setOpen] = useState(false)
   const tick = useTickingNow(now, execution.live)
   const status = rowStatus(execution, tick)
-  const face = rowFaceLine(execution, status, tick, useRouteResetAt(execution))
+  const routeResetAt = useRouteResetAt(execution)
+  const { machines } = useFleetFacts()
+  const machine = machines.find(
+    (entry) => entry.id === execution.runtime?.machineId
+  )
+  const sentence = status.stuckTool
+    ? null
+    : faceSentence(
+        execution,
+        status.label,
+        status.face,
+        quotaResetLabel(execution, tick, { routeResetAt }),
+        tick
+      )
   const name = rowName(execution)
   const details = rowDetailLines(execution, status, tick)
   const rawEnd = execution.endReason?.detail?.trim() || null
-  const attempts = (execution.earlierAttempts?.length ?? 0) + 1
   const activity =
     execution.activity && !isFinished(execution)
       ? execution.activity.text
@@ -302,7 +292,7 @@ export function WorkerRow({
           ) : undefined
         }
         trailing={
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-1">
+          <div className="flex h-[18px] shrink-0 items-center justify-end">
             <button
               type="button"
               aria-expanded={open}
@@ -321,12 +311,12 @@ export function WorkerRow({
           data-testid="row-status"
           data-status={status.kind}
           data-face={status.face ?? undefined}
-          className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+          className="flex min-w-0 items-start gap-x-2"
         >
           <StatusIcon status={status} />
           <span
             data-testid="row-face"
-            className="text-xs [overflow-wrap:anywhere]"
+            className="min-w-0 text-xs leading-4 [overflow-wrap:anywhere]"
           >
             <span
               className={cn(
@@ -336,41 +326,49 @@ export function WorkerRow({
                 status.tone === 'muted' && 'text-fg-muted'
               )}
             >
-              {face.status}
+              {status.stuckTool ?? status.label}
             </span>
-            {face.time ? (
+            {sentence ? (
               <time
                 suppressHydrationWarning
                 data-testid="row-elapsed"
                 className="text-fg-muted tabular-nums"
               >
-                {' · '}
-                {face.time}
+                {' '}
+                {sentence.time}
               </time>
             ) : null}
+            {machine ? (
+              <span data-testid="row-machine" className="text-fg-muted">
+                {' on '}
+                <Server
+                  aria-hidden
+                  className="me-1 inline size-3.5 align-[-2px]"
+                />
+                {machine.label}
+              </span>
+            ) : null}
+            {sentence?.reason ? (
+              <span
+                className={status.tone === 'bad' ? 'text-bad' : 'text-fg-muted'}
+              >
+                : {sentence.reason}
+              </span>
+            ) : null}
           </span>
-          {attempts > 1 ? (
-            <button
-              type="button"
-              data-testid="row-attempts"
-              aria-expanded={open}
-              aria-controls={id}
-              onClick={() => setOpen(!open)}
-              className="text-fg-muted hover:text-fg hover:bg-filled focus-visible:outline-info -my-2.5 inline-flex min-h-11 items-center rounded-lg px-2 text-xs tabular-nums focus-visible:outline-2"
-            >
-              {attempts} attempts
-            </button>
-          ) : null}
-          {status.label === 'Done' && execution.report && onSelect ? (
+          {(status.label === 'Done' || execution.outcome === 'failed') &&
+          execution.report &&
+          onSelect ? (
             <button
               type="button"
               onClick={() => onSelect(execution.id)}
-              className="text-info hover:bg-filled focus-visible:outline-info -my-2.5 inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium focus-visible:outline-2"
+              className="text-info hover:bg-filled focus-visible:outline-info -my-3.5 inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium focus-visible:outline-2"
             >
               Review
             </button>
           ) : null}
         </div>
+        <TakeoverTrail execution={execution} now={tick} />
       </div>
       <Collapse open={open} id={id}>
         <div data-testid="row-details" className="space-y-3 ps-10 pt-3">
@@ -411,7 +409,11 @@ export function WorkerRow({
               label={`${name} tasks`}
             />
           ) : null}
-          <SessionFleetLine execution={execution} now={now} />
+          <SessionFleetLine
+            execution={execution}
+            now={now}
+            showMachine={false}
+          />
           {execution.todos.length > 0 ? (
             <LiveTodos todos={execution.todos} owner={execution} />
           ) : null}
@@ -441,46 +443,49 @@ const newestFirst = (a: PresenceExecution, b: PresenceExecution) =>
   (b.finishedAt ?? -1) - (a.finishedAt ?? -1) || a.id.localeCompare(b.id)
 
 /**
- * Splits agents into the rows that stay in view (running, queued, needing
- * attention, and stopped without a report) and the ones behind the one line
- * of `AgentFold`. A finished agent stays, right before its first child, while
- * an agent under it is in view, so no child loses its parent.
+ * Splits agents into the rows that stay in view (running, queued and needing
+ * attention) and the ones behind the one line of `AgentFold`. A finished or
+ * quiet agent stays, right before its first child, while an agent under it is
+ * in view, so no child loses its parent.
  */
 export function foldAgents(executions: PresenceExecution[], now: number) {
   const { live, queued, attention, done, quiet, statuses, counts } = groupRows(
     executions,
     now
   )
-  const foldable = new Map(
-    done
-      .filter((row) => isFoldable(row, statuses.get(row.id)!))
-      .map((row) => [row.id, row])
-  )
+  const hidden = new Map([...done, ...quiet].map((row) => [row.id, row]))
   const inView: PresenceExecution[] = []
-  for (const row of [
-    ...live,
-    ...queued,
-    ...attention,
-    ...done.filter((row) => !foldable.has(row.id)),
-  ]) {
+  for (const row of [...live, ...queued, ...attention]) {
     const parents: PresenceExecution[] = []
-    let parent = row.parentId ? foldable.get(row.parentId) : undefined
+    let parent = row.parentId ? hidden.get(row.parentId) : undefined
     while (parent) {
-      foldable.delete(parent.id)
+      hidden.delete(parent.id)
       parents.unshift(parent)
-      parent = parent.parentId ? foldable.get(parent.parentId) : undefined
+      parent = parent.parentId ? hidden.get(parent.parentId) : undefined
     }
     inView.push(...parents, row)
   }
-  const sortedQuiet = [...quiet].sort(newestFirst)
+  // A quiet row pulled into view is counted by the word on its face.
+  const shown = { ...counts, stopped: 0 }
+  for (const row of quiet) {
+    if (hidden.has(row.id)) continue
+    const { label } = statuses.get(row.id)!
+    if (label === 'Done') shown.done += 1
+    else if (label === 'Inactive') shown.attention += 1
+    else shown.stopped += 1
+  }
+  const sortedQuiet = quiet
+    .filter((row) => hidden.has(row.id))
+    .sort(newestFirst)
   // An attempt replaced by one in this list is in that row's attempt
   // history, so it leaves the live view once the relaunch is under way.
   const ids = new Set(executions.map((execution) => execution.id))
   return {
     statuses,
-    counts,
+    counts: shown,
+    live,
     inView,
-    finished: [...foldable.values()].sort(newestFirst),
+    finished: done.filter((row) => hidden.has(row.id)).sort(newestFirst),
     failures: launchFailureGroups(sortedQuiet, statuses),
     earlier: sortedQuiet.filter(
       (execution) =>
@@ -549,7 +554,7 @@ export function AgentFold({
     >
       {children}
       {finished.length || earlier.length ? (
-        <div data-testid="finished-agents" className="mt-3 first:mt-0">
+        <div data-testid="finished-agents">
           <button
             ref={line}
             type="button"
@@ -629,6 +634,9 @@ export function LiveWorkers({
     executions,
     now
   )
+  const arrived = useNewEvidence(
+    executions.filter((entry) => entry.live).map((entry) => entry.id)
+  )
   if (![inView, finished, earlier, failures].some((rows) => rows.length))
     return null
   const summary = countsSummary(counts)
@@ -663,6 +671,9 @@ export function LiveWorkers({
                   depth={Math.max(0, execution.depth - 1)}
                   now={now}
                   onSelect={onSelect}
+                  className={cn(
+                    arrived.has(execution.id) && 'live-delivery-arrive'
+                  )}
                 />
               ))}
             </ol>
@@ -721,7 +732,7 @@ function LaunchFailureLine({
   const who =
     [
       isUntitledName(execution.title) ? null : rowName(execution),
-      execution.modelName ?? execution.harnessName,
+      execution.modelName ?? shownHarness(execution),
     ]
       .filter(Boolean)
       .join(' · ') || 'Worker'
@@ -765,7 +776,7 @@ function LaunchFailureLine({
 }
 
 /** "4 launches failed: model not available". */
-export function launchFailureLabel(count: number, cause: string | null) {
+function launchFailureLabel(count: number, cause: string | null) {
   const head = `${count} ${count === 1 ? 'launch' : 'launches'} failed`
   return cause && cause !== 'never started' ? `${head}: ${cause}` : head
 }

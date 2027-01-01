@@ -3,6 +3,7 @@ import {
   parseEndReason,
   sanitizeTerminationReason,
 } from '@876/projects/agent-end-reason'
+import { redactSecretsIn } from '@876/projects/secret-shapes'
 import { getError } from '../../http/errors.js'
 import { tenantFieldError } from '../../http/result.js'
 import { attributeExecutionRuntime } from '../ai-catalog/index.js'
@@ -170,7 +171,7 @@ export async function restartDelegationRuntime(
     tenantId: tenant.data.id,
     runId: execution.runId,
     executionId,
-    reason: input.reason ?? 'restart requested',
+    reason: redactSecretsIn(input.reason ?? 'restart requested'),
     updatedAt: timestamp,
   })
   if (result.kind === 'not-found')
@@ -266,7 +267,7 @@ export async function bindDelegationRuntime(
       model: input.model ?? null,
       reasoningEffort: input.reasoningEffort ?? null,
       accessMode: input.accessMode ?? null,
-      metadata: (input.metadata ?? null) as Parameters<
+      metadata: redactSecretsIn(input.metadata ?? null) as Parameters<
         typeof repository.bindExecutionRuntime
       >[0]['binding']['metadata'],
     },
@@ -496,7 +497,7 @@ export async function updateDelegationRuntime(
       parentExecutionId: input.parentExecutionId,
       status: input.status,
       exitCode: input.exitCode ?? null,
-      terminationReason: input.terminationReason ?? null,
+      terminationReason: redactSecretsIn(input.terminationReason ?? null),
       updatedAt: timestamp,
     })
     if (result === 'not-found')
@@ -568,7 +569,7 @@ export async function updateDelegationRuntime(
     ...(input.heartbeat !== undefined ? { heartbeat: input.heartbeat } : {}),
     ...(input.metadata !== undefined
       ? {
-          metadata: (input.metadata ?? null) as Parameters<
+          metadata: redactSecretsIn(input.metadata ?? null) as Parameters<
             typeof repository.updateProcessRuntime
           >[0]['metadata'],
         }

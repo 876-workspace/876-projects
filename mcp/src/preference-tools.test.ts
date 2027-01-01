@@ -125,7 +125,7 @@ describe('preference.get tool', () => {
     ]
 
     const listFn = vi.fn(async () => ({
-      data: mockPreferences,
+      data: { preferences: mockPreferences, unknownKeys: [] },
       error: null,
     }))
 
@@ -168,6 +168,7 @@ describe('preference.get tool', () => {
       expect((result.content[0] as { text: string }).text).toBe(expectedText)
       expect(result.structuredContent).toEqual({
         preferences: mockPreferences,
+        unknownKeys: [],
       })
     } finally {
       await mcpClient.close()
@@ -201,7 +202,7 @@ describe('preference.get tool', () => {
     }))
 
     const listPreferencesFn = vi.fn(async () => ({
-      data: mockPreferences,
+      data: { preferences: mockPreferences, unknownKeys: [] },
       error: null,
     }))
 
@@ -263,7 +264,7 @@ describe('preference.get tool', () => {
     ]
 
     const listPreferencesFn = vi.fn(async () => ({
-      data: mockPreferences,
+      data: { preferences: mockPreferences, unknownKeys: [] },
       error: null,
     }))
 

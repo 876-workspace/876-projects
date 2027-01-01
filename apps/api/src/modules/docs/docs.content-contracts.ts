@@ -17,6 +17,7 @@ import {
   type DocsUnitKind,
   type SoftwareProfile,
 } from '@876/projects/contracts'
+import { findSecretShape } from '@876/projects/secret-shapes'
 
 export function requiresEntityBinding(mode: string, ancestorTitles: string[]) {
   return (
@@ -941,14 +942,6 @@ const CODE_VALUED_KEYS = new Set([
   'value',
 ])
 
-const SECRET_PATTERNS: RegExp[] = [
-  /\b(?:sk|rk|pk)_live_[A-Za-z0-9]*/,
-  /\bghp_[A-Za-z0-9]{20,}/,
-  /\bAKIA[0-9A-Z]{16}\b/,
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
-  /\bBearer\s+(?!<|YOUR_|EXAMPLE)[A-Za-z0-9._-]{20,}/i,
-]
-
 /** Acronym-number names that are not ticket references (DW-05). */
 const NOT_TICKETS =
   /^(?:UTF|SHA|ISO|RFC|HTTP|TLS|AES|RSA|MD|ES|HS|RS|PS|IPV|ECMA|COVID)-/i
@@ -1149,7 +1142,7 @@ export function lintDocsUnit(
   ]
   const dw02FlaggedSections = new Set<string>()
   for (const { section, text } of secretTexts) {
-    const found = firstMatch(SECRET_PATTERNS, text)
+    const found = findSecretShape(text)
     if (!found) continue
     const prefix = found.slice(0, 8)
     dw02FlaggedSections.add(section)
@@ -1189,7 +1182,7 @@ export function lintDocsUnit(
         continue
       }
       if (dw02FlaggedSections.has(heading)) continue
-      const found = firstMatch(SECRET_PATTERNS, signal.value)
+      const found = findSecretShape(signal.value)
       if (!found) continue
       dw02FlaggedSections.add(heading)
       const prefix = found.slice(0, 8)

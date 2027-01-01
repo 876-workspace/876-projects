@@ -28,6 +28,7 @@ import {
   sanitizeTerminationReason,
 } from '@876/projects/agent-end-reason'
 import { normalizeExecutionRole } from '@876/projects/contracts'
+import { redactSecretShapes, redactSecretsIn } from '@876/projects/secret-shapes'
 import {
   isBriefClosedForAttempts,
   resolveLatestBriefAttemptId,
@@ -63,6 +64,11 @@ import { resolveIssue } from '../issues/index.js'
 import { resolveBriefIssueId } from './delivery.brief-issue.js'
 import { resolveWorkerTask } from '../run-tasks/run-task.worker.repository.js'
 import { bindExecutionToCorrection } from '../reviews/reviews.service.js'
+import {
+  withParentRights,
+  type SessionAnswer,
+  type SessionGrant,
+} from '../agent-sessions/agent-session.owner.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import { resolveTenantSession } from '../harness-sessions/index.js'
 import {
@@ -92,7 +98,6 @@ import {
 import * as plans from '../plans/index.js'
 import {
   extractRuntimeConfiguration,
-  normalizeExecutionStatus,
   serializeBrief,
   serializeExecution,
   type BriefRow,
@@ -495,6 +500,7 @@ export async function recordExternalExecution(
   options: {
     recordedByUserId: string | null
     canReadIssue: (id: string) => Promise<boolean>
+    askParent?: (sessionId: string) => Promise<SessionAnswer>
   }
 ) {
   const pullRequestUrl = canonicalExternalPullRequest(input.pullRequestUrl)
@@ -513,6 +519,7 @@ export async function recordExternalExecution(
       rawModelIdentifier: input.model,
     },
     {
+      ...(options.askParent ? { askParent: options.askParent } : {}),
       externalWork: {
         evidence: {
           harness: input.harness,
@@ -520,31 +527,47 @@ export async function recordExternalExecution(
           model: input.model,
           recordedByUserId: options.recordedByUserId,
         },
-        reportMarkdown: input.reportMarkdown,
+        reportMarkdown: redactSecretShapes(input.reportMarkdown),
         canReadIssue: options.canReadIssue,
       },
     }
   )
 }
 
+/** Creates the Execution, and asks for the rights once more when the parent's owner changed meanwhile. */
 export async function createExecution(
   organizationId: string,
   runId: string | null | undefined,
   body: CreateExecutionBody & { allowOpenDecisions?: boolean },
-  options: {
-    exclusiveTask?: boolean
-    externalWork?: {
-      evidence: ExternalExecutionEvidence
-      reportMarkdown: string
-      canReadIssue: (id: string) => Promise<boolean>
-    }
-    launchProvenance?: Parameters<
-      typeof repository.createExecution
-    >[0]['launchProvenance']
-    identitySources?: Parameters<
-      typeof repository.createExecution
-    >[0]['identitySources']
-  } = {}
+  options: CreateExecutionOptions = {}
+): ReturnType<typeof writeExecution> {
+  return withParentRights(() =>
+    writeExecution(organizationId, runId, body, options)
+  )
+}
+
+type CreateExecutionOptions = {
+  /** Whether the caller may put an Execution under this session. */
+  askParent?: (sessionId: string) => Promise<SessionAnswer>
+  exclusiveTask?: boolean
+  externalWork?: {
+    evidence: ExternalExecutionEvidence
+    reportMarkdown: string
+    canReadIssue: (id: string) => Promise<boolean>
+  }
+  launchProvenance?: Parameters<
+    typeof repository.createExecution
+  >[0]['launchProvenance']
+  identitySources?: Parameters<
+    typeof repository.createExecution
+  >[0]['identitySources']
+}
+
+async function writeExecution(
+  organizationId: string,
+  runId: string | null | undefined,
+  body: CreateExecutionBody & { allowOpenDecisions?: boolean },
+  options: CreateExecutionOptions
 ): Promise<ServiceResult<SerializedExecution>> {
   const external = options.externalWork
   if (body.sourceRef?.startsWith(EXTERNAL_WORK_SOURCE_PREFIX) && !external)
@@ -594,6 +617,12 @@ export async function createExecution(
   }
   if (external && body.issueId && !(await external.canReadIssue(body.issueId)))
     return { data: null, error: getError('projects/issue-not-found') }
+
+  const answer = body.parentExecutionId
+    ? await options.askParent?.(body.parentExecutionId)
+    : undefined
+  if (answer?.error) return { data: null, error: answer.error }
+  const confirmParent = answer?.confirm
 
   const assignedIssue = body.issueId
     ? await resolveIssue(tenantId, body.issueId)
@@ -799,6 +828,7 @@ export async function createExecution(
           }
         : {}),
       event: creationEvent,
+      beforeCreate: async (tx) => confirmParent?.(tx, tenantId),
       role: body.role,
       harnessKey: external?.evidence.harness ?? attribution.harnessKey,
       harnessVersion: attribution.harnessVersion,
@@ -929,9 +959,7 @@ export async function createExecution(
     })
   }
   if (row.briefId) {
-    await cascadeBriefExecutionBoundSafely(tenantId, run.data.id, row.id, {
-      organizationId,
-    })
+    await cascadeBriefExecutionBoundSafely(tenantId, run.data.id, row.id)
   }
   return { data: serializeExecution(row), error: null }
 }
@@ -1019,7 +1047,11 @@ export async function retrieveExecution(
 export async function retrieveExecutionPlace(
   organizationId: string,
   executionId: string
-): Promise<{ runId: string; parentExecutionId: string | null } | null> {
+): Promise<{
+  runId: string
+  parentExecutionId: string | null
+  launchedByExecutionId: string | null
+} | null> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return null
   return repository.retrieveExecutionPlace(tenant.data.id, executionId)
@@ -1065,9 +1097,7 @@ export async function updateExecution(
   const run = await resolveRun(tenantId, existing.runId)
   if (run.error !== null) return run
   const immutable = assertRunMutable(run.data)
-  const existingStatus = executionStatusSchema.parse(
-    normalizeExecutionStatus(existing.status)
-  )
+  const existingStatus = executionStatusSchema.parse(existing.status)
   const status = body.status ?? existingStatus
   if (
     immutable &&
@@ -1276,9 +1306,7 @@ export async function submitExecutionReport(
   if (run.error !== null) return run
   const immutable = assertRunMutable(run.data)
   if (immutable !== null) return { data: null, error: immutable }
-  const before = executionStatusSchema.parse(
-    normalizeExecutionStatus(existing.status)
-  )
+  const before = executionStatusSchema.parse(existing.status)
   const status =
     body.status ??
     (body.reportResult === 'completed'
@@ -1310,10 +1338,10 @@ export async function submitExecutionReport(
     {
       status,
       ...(body.reportMarkdown !== undefined
-        ? { reportMarkdown: body.reportMarkdown }
+        ? { reportMarkdown: redactSecretsIn(body.reportMarkdown) }
         : {}),
       ...(body.reportSummary !== undefined
-        ? { reportSummary: body.reportSummary }
+        ? { reportSummary: redactSecretsIn(body.reportSummary) }
         : {}),
       ...(body.reportResult !== undefined
         ? { reportResult: body.reportResult }
@@ -1721,10 +1749,29 @@ export async function updateCheck(
   return { data: serializeVerification(row), error: null }
 }
 
+type BriefAttemptRequest = JoinBriefAttemptBody & {
+  allowOpenDecisions?: boolean
+  /** Whether the caller may put a new attempt under this session. */
+  askParent?: (sessionId: string) => Promise<SessionAnswer>
+  /** Whether the caller may change the session that it names as its own. */
+  askSession?: (sessionId: string) => Promise<SessionAnswer>
+  /** The caller writes to that session after the attempt is placed. */
+  writesSession?: boolean
+}
+
+/** Places the attempt, and asks for the rights once more when a session's owner changed meanwhile. */
 export async function joinBriefAttempt(
   organizationId: string,
   briefId: string,
-  body: JoinBriefAttemptBody & { allowOpenDecisions?: boolean }
+  body: BriefAttemptRequest
+): ReturnType<typeof placeBriefAttempt> {
+  return withParentRights(() => placeBriefAttempt(organizationId, briefId, body))
+}
+
+async function placeBriefAttempt(
+  organizationId: string,
+  briefId: string,
+  body: BriefAttemptRequest
 ): Promise<
   ServiceResult<{
     execution: SerializedExecution
@@ -1751,6 +1798,20 @@ export async function joinBriefAttempt(
       tenantId,
       body.nativeRef
     )
+  }
+
+  // A session that is on this Brief already stays as it is, unless more is
+  // written to it. Every other one is attached, moved or refused.
+  let confirmCaller: SessionGrant['confirm'] | undefined
+  if (
+    caller &&
+    (caller.briefId !== storedBrief.id ||
+      body.correction ||
+      body.writesSession)
+  ) {
+    const answer = await body.askSession?.(caller.id)
+    if (answer?.error) return { data: null, error: answer.error }
+    confirmCaller = answer?.confirm
   }
 
   if (
@@ -1999,7 +2060,7 @@ export async function joinBriefAttempt(
         continuationOfExecutionId,
         continuationNote:
           body.continuationNote !== undefined
-            ? body.continuationNote
+            ? redactSecretsIn(body.continuationNote)
             : (caller.continuationNote ?? null),
         sessionTitle: caller.sessionTitle ?? storedBrief.title,
         ...(body.nativeRef !== undefined ? { nativeRef: body.nativeRef } : {}),
@@ -2020,6 +2081,8 @@ export async function joinBriefAttempt(
         ...(body.requireBriefRun ? { requireBriefRun: true } : {}),
         updatedAt: timestamp,
         afterAttach: async (tx) => {
+          // Before the claim, which names an owner of its own.
+          await confirmCaller?.(tx, tenantId)
           await claimForBrief(tx, caller!.id)
         },
       })
@@ -2046,8 +2109,7 @@ export async function joinBriefAttempt(
     await cascadeBriefExecutionBoundSafely(
       tenantId,
       run.data.id,
-      finalCaller.id,
-      { organizationId }
+      finalCaller.id
     )
     const updatedBrief =
       (await repository.retrieveBrief(tenantId, storedBrief.id)) ?? storedBrief
@@ -2072,6 +2134,7 @@ export async function joinBriefAttempt(
 
   // Rules 1 & 4: resolve parent and create a new attempt execution atomically with Brief placement.
   let parentExecutionId: string | null = null
+  let confirmParent: SessionGrant['confirm'] | undefined
   if (body.parent) {
     if ('sessionId' in body.parent) {
       const parentExec = await repository.retrieveExecution(
@@ -2108,6 +2171,9 @@ export async function joinBriefAttempt(
         parentExecutionId = parentSessionResult.data.session.id
       }
     }
+    const answer = await body.askParent?.(parentExecutionId)
+    if (answer?.error) return { data: null, error: answer.error }
+    confirmParent = answer?.confirm
   } else if (storedBrief.authorExecutionId) {
     parentExecutionId = storedBrief.authorExecutionId
   }
@@ -2166,7 +2232,7 @@ export async function joinBriefAttempt(
       nativeRef: movedNativeRef,
       ...(movedNativeRef ? { reuseNativeBriefAttempt: true } : {}),
       continuationOfExecutionId,
-      continuationNote: body.continuationNote ?? null,
+      continuationNote: redactSecretsIn(body.continuationNote ?? null),
       sourceRef: null,
       sessionTitle: storedBrief.title,
       sessionStage: 'implementing',
@@ -2194,6 +2260,10 @@ export async function joinBriefAttempt(
         excludeExecutionId: caller?.id,
         briefStatusUpdate,
         ...(supersedeRoot ? { supersedeRoot } : {}),
+      },
+      beforeCreate: async (tx) => {
+        await confirmParent?.(tx, tenantId)
+        await confirmCaller?.(tx, tenantId)
       },
       afterCreate: async (tx) => {
         await claimForBrief(tx, executionId, parentExecutionId, inferredHarness)
@@ -2262,12 +2332,7 @@ export async function joinBriefAttempt(
   }
 
   if (created)
-    await cascadeBriefExecutionBoundSafely(
-      tenantId,
-      run.data.id,
-      createdRow.id,
-      { organizationId }
-    )
+    await cascadeBriefExecutionBoundSafely(tenantId, run.data.id, createdRow.id)
   const updatedBrief =
     (await repository.retrieveBrief(tenantId, storedBrief.id)) ?? storedBrief
   const allAttempts = await repository.listBriefExecutions(

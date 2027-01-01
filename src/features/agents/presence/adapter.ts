@@ -391,7 +391,7 @@ export function toPresenceExecution(
 const OUTCOME_LABEL = {
   completed: 'Completed',
   failed: 'Failed',
-  cancelled: 'Cancelled',
+  canceled: 'Cancelled',
   handed_off: 'Handed off',
 } as const
 
@@ -496,7 +496,8 @@ export function toPresenceCard(
   return {
     id: session.id,
     title: cardTitle,
-    sessionTitle: goalName ? sessionTitle : null,
+    sessionTitle: goalName && goalName !== sessionTitle ? sessionTitle : null,
+    goalId: goalName ? session.goalId : null,
     ...(session.launchedBy
       ? {
           launchedBy: session.launchedBy.title ?? session.launchedBy.sessionId,

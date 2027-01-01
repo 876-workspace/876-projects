@@ -133,7 +133,7 @@ describe('Engine finalization after cancellation', () => {
       'agex_1',
       expect.objectContaining({
         kind: 'end-session',
-        body: expect.objectContaining({ outcome: 'cancelled' }),
+        body: expect.objectContaining({ outcome: 'canceled' }),
       })
     )
     expect(engine.state.entries[entry.id]).toMatchObject({
@@ -145,7 +145,7 @@ describe('Engine finalization after cancellation', () => {
     const child = childStatusOf({
       id: 'agex_1',
       state: 'ended',
-      outcome: 'cancelled',
+      outcome: 'canceled',
       processStatus: 'pending',
       startedAt: new Date(1000).toISOString(),
       identity: { harness: { value: null }, model: { value: null } },
@@ -210,7 +210,7 @@ describe('Engine finalization after cancellation', () => {
       'agex_1',
       expect.objectContaining({
         kind: 'end-session',
-        body: expect.objectContaining({ outcome: 'cancelled' }),
+        body: expect.objectContaining({ outcome: 'canceled' }),
       })
     )
   })
@@ -327,7 +327,12 @@ describe('Engine finalize for a worker that did no work (PROJ-226)', () => {
         diffStat: '',
       })
       vi.mocked(remoteUrl).mockResolvedValueOnce(null)
-      const { engine, enqueue } = createDummyEngine({})
+      const { engine, enqueue } = createDummyEngine({
+        api: {
+          reports: vi.fn().mockResolvedValue([]),
+          wholeSession: vi.fn().mockResolvedValue(null),
+        },
+      })
       ;(
         engine as unknown as { options: { paths: { runs: string } } }
       ).options.paths.runs = join(dir, 'runs')

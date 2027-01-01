@@ -1,4 +1,7 @@
-import type { UsageBudget } from '@876/projects/preferences'
+import {
+  formatModelSelector,
+  type UsageBudget,
+} from '@876/projects/preferences'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
@@ -15,16 +18,22 @@ import {
 } from '@876/projects/delegation-policy'
 import type { EndClass } from '@876/projects/agent-end-reason'
 import {
+  HARNESS_REFUSAL_MAX_CHARS,
   sanitizeActivityText,
   sanitizeHarnessRefusal,
 } from '@876/projects/agent-activity'
 import type { ExecutionNotice, ListNoticesQuery } from '@876/projects/notices'
-import { resolveCatalogModel } from '../ai-catalog/index.js'
-import { resolveForProject } from '../preferences/index.js'
+import {
+  readLaunchSettings,
+  resolveRuleModel,
+} from './delivery.launch-settings.js'
 import type { DelegationCallerPrincipal } from './delivery.managed-delegation-service.js'
 import { UNPLANNED_ACTOR_ID } from './delivery.lifecycle.js'
 import * as repository from './delivery.repository.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
+
+/** Room for a whole refusal and what to do next. */
+const END_NOTICE_MAX_CHARS = 2000
 
 export function formatResetTime(
   resetAt: bigint | number | null | undefined
@@ -165,20 +174,21 @@ export async function producePolicyModelDeniedNotice(params: {
 
   const run = await repository.retrieveRun(params.tenantId, execution.runId)
   if (!run) return null
-  const rules = delegationRulesFromPreferences(
-    await resolveForProject(
-      params.organizationId,
-      run.projectId,
-      DELEGATION_RULE_KEYS
-    )
+  // The worker runs already, and a launch has checked the rules: a failed read
+  // is in the log and only costs this notice.
+  const settings = await readLaunchSettings(
+    params.organizationId,
+    run.projectId
   )
+  if (settings.error !== null) return null
+  const { rules } = settings.data
   // Without allow or deny rules nothing can be denied: skip the catalog lookup.
   if (rules.allowed.length === 0 && rules.denied.length === 0) return null
   const harnessKey =
     execution.runtimeBinding?.harness ?? execution.harnessKey ?? null
   const rawModel =
     execution.runtimeBinding?.model ?? execution.rawModelIdentifier ?? null
-  const catalog = await resolveCatalogModel({
+  const catalog = await resolveRuleModel({
     tenantId: params.tenantId,
     modelKey: execution.modelKey,
     rawModelIdentifier: rawModel,
@@ -189,9 +199,9 @@ export async function producePolicyModelDeniedNotice(params: {
     {
       harnessKey,
       modelKey:
-        catalog.canonicalModelKey ?? execution.canonicalModelKey ?? null,
+        catalog.given.canonicalModelKey ?? execution.canonicalModelKey ?? null,
       rawModel,
-      modelFamily: catalog.modelFamily,
+      modelFamily: catalog.family.modelFamily,
     },
     rules,
     null
@@ -201,17 +211,26 @@ export async function producePolicyModelDeniedNotice(params: {
   const child = execution.brief?.key ?? execution.id
   const model =
     rawModel ?? execution.canonicalModelKey ?? execution.modelKey ?? ''
+  // An unknown family is not a yes: the parent is told, and a catalog that
+  // knows the model without a family names the rule.
+  const familyDetail =
+    verdict.code === 'family-unknown'
+      ? catalog.family.canonicalModelKey && catalog.family.modelFamily == null
+        ? `The catalog has no family for it, so the rule ${formatModelSelector(verdict.rule)} cannot be applied.`
+        : `Its family could not be read, so the rule ${formatModelSelector(verdict.rule)} was not checked.`
+      : null
+  const summary = (
+    familyDetail
+      ? `${child} runs on ${model}. ${familyDetail} It was not stopped; review its work.`
+      : `${child} runs on ${model}, which this project does not allow. It was not stopped; review its work.`
+  ).slice(0, 300)
   return repository.createExecutionNotice({
     id: generateId('executionNotice'),
     tenantId: params.tenantId,
     recipientExecutionId: parentExecutionId,
     subjectExecutionId: execution.id,
     kind: 'policy.model-denied',
-    summary:
-      `${child} runs on ${model}, which this project does not allow. It was not stopped; review its work.`.slice(
-        0,
-        300
-      ),
+    summary,
     payload: { childExecutionId: execution.id, model },
     dedupeKey: `model-denied:${execution.id}`,
     createdAt: params.timestamp ?? toDbUnixSeconds(nowUnixSeconds()),
@@ -267,32 +286,36 @@ export async function produceChildExitedNotice(params: {
     executionId: params.execution.id,
   })
 
+  // Both texts can hold raw harness output. The branches below use only these.
+  const refused = params.endClass === 'quota' || params.endClass === 'auth'
+  const reasonText = refused
+    ? sanitizeHarnessRefusal(params.reasonText ?? '')
+    : sanitizeActivityText(params.reasonText, HARNESS_REFUSAL_MAX_CHARS)
+  const causeText = sanitizeActivityText(
+    params.causeText,
+    HARNESS_REFUSAL_MAX_CHARS
+  )
+
   let text = ''
   if (params.status === 'startup_failed') {
-    // A runtime update can carry diagnostic detail without a rendered end notice.
-    const diagnostic =
-      params.endClass === 'quota' || params.endClass === 'auth'
-        ? sanitizeHarnessRefusal(params.reasonText ?? '')
-        : sanitizeActivityText(params.reasonText)
-    const cause =
-      diagnostic || sanitizeActivityText(params.causeText) || 'startup error'
+    const cause = reasonText || causeText || 'startup error'
     const fix = params.fixText ? ` ${params.fixText}` : ''
     text = `failed to start (${cause}). Nothing ran.${fix}`
   } else if (params.status === 'cancelled') {
-    const reason = params.reasonText || params.causeText || 'cancelled'
+    const reason = reasonText || causeText || 'canceled'
     text = `was stopped (${reason}).`
   } else if (params.status === 'lost') {
-    const reason = params.reasonText || params.causeText || 'process gone'
+    const reason = reasonText || causeText || 'process gone'
     text = `was lost: ${reason}. No exit status was seen. Inspect the working tree, then restart with eight76 restart --execution ${params.execution.id}.`
   } else if (params.endClass === 'quota') {
-    const limit = params.reasonText ? ` ("${params.reasonText}")` : ''
+    const limit = reasonText ? ` ("${reasonText}")` : ''
     const reset = formatResetTime(params.quotaResetAt)
     text = `hit its usage limit${limit}. ${reset ? `Resets ${reset}.` : 'Reset time unknown.'} Its route is suspended until then; re-delegate on another account or wait.`
   } else if (params.endClass === 'oom') {
     text =
       'was killed by the kernel for running out of memory. Nothing was finished. Retry when this machine has capacity, or use another machine.'
   } else if (params.endClass === 'killed') {
-    const reason = params.reasonText || 'by a signal'
+    const reason = reasonText || 'by a signal'
     text = `was killed (${reason}). Recovery report ${params.report?.id ?? 'pending'}. Inspect the working tree before re-delegating.`
   } else {
     // exited
@@ -305,7 +328,7 @@ export async function produceChildExitedNotice(params: {
       const result = params.report.result || 'completed'
       text = `finished: ${result}. Report ${params.report.id}. Review it and the diff before accepting.`
     } else {
-      const cause = params.causeText || 'exited'
+      const cause = causeText || 'exited'
       const reportPhrase = params.report
         ? `Report ${params.report.id} (${params.report.status}).`
         : 'Recovery report (synthetic; no checks observed).'
@@ -335,10 +358,10 @@ export async function produceChildExitedNotice(params: {
   const summary = params.endNotice
     ? [head, ...(work && head?.startsWith('876-ended:') ? [work] : []), ...rest]
         .join('\n')
-        .slice(0, 2000)
+        .slice(0, END_NOTICE_MAX_CHARS)
     : `${subject}${issueKey ? `, Issue ${issueKey}` : ''}: ${text}`.slice(
         0,
-        300
+        END_NOTICE_MAX_CHARS
       )
   const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
 
@@ -354,7 +377,7 @@ export async function produceChildExitedNotice(params: {
       status: params.status,
       endClass: params.endClass ?? null,
       quotaResetAt: params.quotaResetAt ?? null,
-      causeText: params.causeText ?? null,
+      causeText,
       reportId: params.report?.id ?? null,
     },
     dedupeKey: `terminal:${params.execution.id}`,

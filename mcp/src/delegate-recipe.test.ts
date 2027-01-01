@@ -55,6 +55,11 @@ describe('delegate.start recipe', () => {
   const server = () => {
     const { client } = createClient()
     process.env.PROJECTS_CALLER_EXECUTION_ID = 'exec_parent'
+    // A launch that fails writes the end of its execution.
+    vi.spyOn(client.delivery.delegation, 'runtimeUpdate').mockResolvedValue({
+      data: {},
+      error: null,
+    } as never)
     vi.spyOn(client.delivery.delegations, 'create').mockResolvedValue({
       data: {
         executionId: recipe.executionId,
@@ -148,7 +153,8 @@ describe('delegate.start recipe', () => {
       config.organizationId,
       expect.objectContaining({ briefId: 'brief_fixture', after: recipe.after })
     )
-    expect(getDaemonClient).not.toHaveBeenCalled()
+    // The daemon is only made sure of: it looks after the worker from here on.
+    expect(getDaemonClient).toHaveBeenCalledOnce()
   })
   it('says prepared, and starts nothing, for T3', async () => {
     vi.mocked(buildLaunchRecipe).mockResolvedValueOnce({ ...recipe, runtime: 't3', after: [] } as never)
@@ -172,6 +178,29 @@ describe('delegate.start recipe', () => {
     })
     expect(result.isError).toBe(true)
     expect(buildLaunchRecipe).not.toHaveBeenCalled()
+  })
+
+  // The command line ended such an execution; the tool left it open.
+  it('ends the execution it created when the launch cannot be prepared', async () => {
+    vi.mocked(buildLaunchRecipe).mockRejectedValueOnce(
+      new LaunchRecipeError('harness-unavailable', 'codex is not installed.')
+    )
+    const { client, registry } = server()
+    const runtimeUpdate = vi
+      .spyOn(client.delivery.delegation, 'runtimeUpdate')
+      .mockResolvedValue({ data: {}, error: null } as never)
+    const result = await callOperation(registry, 'delegate.start', {
+      brief: 'brief_fixture',
+    })
+    expect(result.isError).toBe(true)
+    expect(runtimeUpdate).toHaveBeenCalledWith(
+      config.organizationId,
+      recipe.executionId,
+      expect.objectContaining({
+        runtimeStatus: 'startup_failed',
+        endDetail: 'codex is not installed.',
+      })
+    )
   })
 
   it('reports a pending binding for a running Rex worker', async () => {

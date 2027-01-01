@@ -2,8 +2,7 @@
 
 import Link from 'next/link'
 import { useId, useState, type ReactNode } from 'react'
-import type { LiveAgentCounts } from '@876/projects/contracts'
-import { AlertCircle, ChevronDown } from '@/components/ui/icons'
+import { ChevronDown } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
 import {
   formatCompactRelativeTime,
@@ -19,22 +18,26 @@ import {
 import { AgentAvatar, AgentIdentity, CurrentTaskLine } from './agent-row'
 import {
   Collapse,
-  DetailsLink,
   executionTree,
-  launchFailureGroups,
-  launchFailureLabel,
+  foldAgents,
   LiveWorkers,
   WorkerTimeline,
 } from './execution-list'
 import { isIdleUnplannedCard } from './idle-card'
+import { GoalSummary } from './goal-summary'
 import { LiveTodos } from './live-todos'
-import { StageTrack } from './stage-track'
-import { MilestoneBadges } from './milestone-badges'
+import { LatestMilestone } from './latest-milestone'
 import { PlanMap } from './plan-map'
 import { stuckToolLabel } from './row-face'
-import { countsSummary, groupRows } from './row-status'
+import { RunTime } from './run-time'
+import { countsSummary } from './row-status'
+import { SwapText } from './swap-text'
 import { TaskProgress } from './task-blocks'
-import type { PresenceCardModel, PresenceExecution } from './types'
+import type {
+  PresenceCardModel,
+  PresenceExecution,
+  PresenceStage,
+} from './types'
 import './live-delivery.css'
 
 function Dot({ live }: { live: boolean }) {
@@ -49,15 +52,6 @@ function Dot({ live }: { live: boolean }) {
       />
     </span>
   )
-}
-
-/** Run length at a glance: "45m", "3h 25m", "2d 4h". */
-export function formatRunDuration(seconds: number): string {
-  const minutes = Math.floor(Math.max(0, seconds) / 60)
-  if (minutes < 60) return `${minutes}m`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h ${minutes % 60}m`
-  return `${Math.floor(hours / 24)}d ${hours % 24}h`
 }
 
 /** Where the lead's data comes from; kept to a tooltip so the card stays short. */
@@ -75,31 +69,45 @@ function provenanceHint(lead: PresenceExecution | undefined): string | null {
     .join(' · ')
 }
 
-/**
- * The card's basic lifecycle status. The stage and tool watchdog can override
- * it while the card is open.
- */
-export function cardStatusWord(
-  model: Pick<PresenceCardModel, 'terminal' | 'status'>,
-  lead: PresenceExecution | undefined
-): string {
-  if (!model.terminal) return lead?.queued ? 'Queued' : 'Working'
-  return model.status === 'Completed' ? 'Done' : 'Stopped'
+const STAGE_WORDS: Record<PresenceStage, string> = {
+  planning: 'Planning',
+  implementing: 'Implementing',
+  verifying: 'Verifying',
+  reviewing: 'Reviewing',
+  blocked: 'Blocked',
+  waiting: 'Waiting on you',
 }
 
 /**
- * Level 1 counts in words. Its `failed` also holds launches that never
- * started, so it is not called "need attention".
+ * The card's status: the stage of the work while it is open. A stuck tool or
+ * an idle card says so instead.
  */
-function recordedCounts(counts: LiveAgentCounts): string {
-  return [
-    counts.running ? `${counts.running} running` : null,
-    counts.queued ? `${counts.queued} queued` : null,
-    counts.finished ? `${counts.finished} done` : null,
-    counts.failed ? `${counts.failed} failed` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+export function cardStatusWord(
+  model: Pick<PresenceCardModel, 'terminal' | 'status' | 'stage'>,
+  lead: PresenceExecution | undefined
+): string {
+  if (model.terminal) return model.status === 'Completed' ? 'Done' : 'Stopped'
+  if (lead?.queued) return 'Queued'
+  return model.stage ? STAGE_WORDS[model.stage] : 'Working'
+}
+
+/** Activity this soon after the agent stopped still belongs to stopping. */
+const HELD_GRACE_SECONDS = 60
+
+/**
+ * Whether an agent that said it is waiting or blocked still is. The tool's own
+ * question settles it; otherwise it has moved on once it worked again, because
+ * agents often forget to say so.
+ */
+export function isStillHeld(
+  model: Pick<PresenceCardModel, 'stageHistory' | 'lastActivityAt'>,
+  lead: PresenceExecution | undefined
+): boolean {
+  const reason = lead?.runtimeSummary?.waiting?.reason
+  if (reason === 'approval' || reason === 'input') return true
+  const since = Date.parse(model.stageHistory?.at(-1)?.at ?? '') / 1000
+  if (!Number.isFinite(since)) return true
+  return model.lastActivityAt <= since + HELD_GRACE_SECONDS
 }
 
 const ATTENTION = {
@@ -110,8 +118,8 @@ const ATTENTION = {
 /**
  * One Run on Live, kept short: the Goal or work it serves, how long it has
  * run, who leads it, its workers as an avatar strip, and a footer with what
- * it is doing and when it last synced. Stage, milestones, machine, telemetry
- * and tokens sit in the expanded details.
+ * it is doing and when it last synced. Machine, telemetry and tokens sit in
+ * the expanded details.
  */
 export function LiveScopeCard({
   model,
@@ -154,10 +162,13 @@ export function LiveScopeCard({
   // A replaced attempt is part of its task's row, not an agent of its own,
   // when that row is on this card.
   const childIds = new Set(children.map((execution) => execution.id))
-  const current = children.filter(
-    (execution) =>
-      !execution.supersededBy || !childIds.has(execution.supersededBy)
-  )
+  // The ones at work come first, so their logos are always among those shown.
+  const current = children
+    .filter(
+      (execution) =>
+        !execution.supersededBy || !childIds.has(execution.supersededBy)
+    )
+    .sort((a, b) => Number(b.live) - Number(a.live))
   // Level 1 names no worker or tool: counts and activity are the sign of work.
   const countedWork = Boolean(
     agentCounts &&
@@ -166,21 +177,39 @@ export function LiveScopeCard({
   )
   const idleUnplanned =
     !countedWork && isIdleUnplannedCard(model, lead, children)
-  const grouped = groupRows(children, now)
-  // Failed launches are named once on the card, not as an agent each.
-  const failures = launchFailureGroups(grouped.quiet, grouped.statuses)
-  const failedCount = failures.reduce((sum, [, rows]) => sum + rows.length, 0)
-  const rollup = [
-    agentCounts ? recordedCounts(agentCounts) : countsSummary(grouped.counts),
-    failedCount
-      ? launchFailureLabel(
-          failedCount,
-          failures.length === 1 ? failures[0]![0] : null
-        )
-      : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  // The same counts as the list below, so the card and its rows agree.
+  const grouped = foldAgents(children, now)
+  // Queued workers and failed launches wait for the details.
+  // Level 1 `failed` also holds launches that never started, so it is not
+  // called "need attention".
+  const counts = agentCounts
+    ? {
+        live: agentCounts.running,
+        queued: agentCounts.queued,
+        attention: 0,
+        done: agentCounts.finished,
+        quiet: 0,
+        stopped: 0,
+      }
+    : grouped.counts
+  const { live, done, stopped, attention: troubled } = counts
+  const shownCounts = [
+    { id: 'running', count: live, text: 'running', dot: 'bg-good' },
+    { id: 'done', count: done, text: 'done', dot: 'bg-fg-muted' },
+    {
+      id: 'attention',
+      count: troubled,
+      text: troubled === 1 ? 'needs attention' : 'need attention',
+      dot: 'bg-warn',
+    },
+    { id: 'stopped', count: stopped, text: 'stopped', dot: 'bg-fg-muted' },
+    {
+      id: 'failed',
+      count: agentCounts?.failed ?? 0,
+      text: 'failed',
+      dot: 'bg-warn',
+    },
+  ].filter(({ count }) => count > 0)
   const isLive =
     !idleUnplanned &&
     !terminal &&
@@ -194,8 +223,10 @@ export function LiveScopeCard({
     shape !== 'solo' && (children.length > 0 || (agentCounts?.total ?? 0) > 0)
   const showPlanMap = orchestrated && model.todos.length > 0
   const stuckTool = !terminal && lead ? stuckToolLabel(lead, now) : null
+  const held = model.stage === 'waiting' || model.stage === 'blocked'
+  const stillHeld = held && isStillHeld(model, lead)
   const stageAttention =
-    model.stage === 'waiting' || model.stage === 'blocked'
+    stillHeld && (model.stage === 'waiting' || model.stage === 'blocked')
       ? ATTENTION[model.stage]
       : null
   const attention = stuckTool
@@ -203,18 +234,13 @@ export function LiveScopeCard({
     : stageAttention
   const hasDetails =
     Boolean(onExpandedChange) ||
-    Boolean(model.sessionTitle) ||
+    Boolean(model.sessionTitle || model.goalId) ||
     Boolean(lead?.runtimeSummary || lead?.runtime) ||
-    (model.stageHistory?.length ?? 0) > 0 ||
-    (model.milestones?.length ?? 0) > 0 ||
     Boolean(model.summary?.trim()) ||
     model.todos.length > 0 ||
     children.length > 0
   const runStart = lead?.startedAt ?? model.lastActivityAt
-  const runEnd = terminal
-    ? (lead?.finishedAt ?? model.lastActivityAt)
-    : Math.max(now, runStart)
-  const duration = formatRunDuration(runEnd - runStart)
+  const runEnd = terminal ? (lead?.finishedAt ?? model.lastActivityAt) : null
   const syncHint = [
     `Last synced ${formatRelativeTime(model.lastActivityAt, now)}`,
     provenanceHint(lead),
@@ -225,18 +251,16 @@ export function LiveScopeCard({
     (text) => text && text !== title && text !== 'Working'
   )
 
-  const titleNode = model.destination ? (
-    <Link href={model.destination} className="hover:underline">
-      {title}
-    </Link>
-  ) : (
+  const titleNode = onSelect ? (
     <button
       type="button"
-      className="max-w-full text-left break-words hover:underline"
-      onClick={() => onSelect?.(model.id)}
+      className="focus-visible:outline-info max-w-full rounded-sm text-left break-words hover:underline focus-visible:outline-2"
+      onClick={() => onSelect(model.id)}
     >
       {title}
     </button>
+  ) : (
+    title
   )
   return (
     <article
@@ -256,17 +280,26 @@ export function LiveScopeCard({
       )}
     >
       <header className="flex min-w-0 items-center gap-2 text-xs">
-        <span className="flex min-w-0 items-center gap-2">
+        <span className="flex shrink-0 items-center gap-2">
           {model.issueKey ? (
             <span className="text-fg shrink-0 font-mono font-medium">
-              {model.issueKey}
+              {model.destination ? (
+                <Link
+                  href={model.destination}
+                  className="focus-visible:outline-info rounded-sm hover:underline focus-visible:outline-2"
+                >
+                  {model.issueKey}
+                </Link>
+              ) : (
+                model.issueKey
+              )}
             </span>
           ) : model.unplanned ? (
             <span className="text-fg-muted shrink-0">No Issue yet</span>
           ) : null}
           {model.projectName ? (
             <span
-              className="text-fg-muted min-w-0 truncate"
+              className="text-fg-muted max-w-40 truncate"
               title={model.projectName}
             >
               {model.projectName}
@@ -275,8 +308,8 @@ export function LiveScopeCard({
         </span>
         <span
           className={cn(
-            'ml-auto inline-flex items-center gap-1.5',
-            stuckTool ? 'min-w-0 [overflow-wrap:anywhere]' : 'shrink-0'
+            'ml-auto flex min-w-0 items-center justify-end gap-x-1 gap-y-0.5',
+            stuckTool ? '[overflow-wrap:anywhere]' : 'flex-wrap'
           )}
         >
           {attention ? (
@@ -300,26 +333,34 @@ export function LiveScopeCard({
                   ? 'text-good'
                   : 'text-fg-muted'
             )}
+            data-testid="card-status"
           >
-            {attention && !terminal
-              ? attention.label
-              : idleUnplanned
-                ? 'Idle'
-                : cardStatusWord(model, lead)}
+            <SwapText
+              value={
+                attention && !terminal
+                  ? attention.label
+                  : idleUnplanned
+                    ? 'Idle'
+                    : cardStatusWord(
+                        held && !stillHeld ? { ...model, stage: null } : model,
+                        lead
+                      )
+              }
+            />
           </span>
           {stuckTool || idleUnplanned ? null : (
-            <span
-              suppressHydrationWarning
-              data-testid="run-duration"
-              className="text-fg-muted tabular-nums"
-              title={`${terminal ? 'Ran for' : 'Running for'} ${duration}`}
-            >
-              <span aria-hidden>· </span>
-              <span className="sr-only">
-                {terminal ? 'Ran for ' : 'Running for '}
-              </span>
-              {duration}
-            </span>
+            <LatestMilestone
+              milestones={model.milestones ?? []}
+              runId={model.runId}
+            />
+          )}
+          {stuckTool || idleUnplanned ? null : (
+            <RunTime
+              startedAt={runStart}
+              endedAt={runEnd}
+              now={now}
+              live={isLive}
+            />
           )}
         </span>
         {hasDetails ? (
@@ -362,12 +403,7 @@ export function LiveScopeCard({
 
       <div className="mt-3.5 space-y-3.5">
         {lead ? (
-          <div className="flex min-w-0 items-center gap-1">
-            <div className="min-w-0 flex-1">
-              <AgentIdentity execution={lead} now={now} solo={!orchestrated} />
-            </div>
-            <DetailsLink execution={lead} onSelect={onSelect} />
-          </div>
+          <AgentIdentity execution={lead} now={now} solo={!orchestrated} />
         ) : null}
         {orchestrated ? (
           <div className="border-line flex min-w-0 items-center gap-3 border-y py-3">
@@ -392,59 +428,36 @@ export function LiveScopeCard({
               data-testid="agent-rollup"
               className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs tabular-nums"
             >
-              <span className="text-fg text-[13px] font-medium">
-                {rollup ||
-                  `${current.length} ${current.length === 1 ? 'agent' : 'agents'}, none active`}
-              </span>
+              {shownCounts.map(({ id, count, text, dot }) => (
+                <span
+                  key={id}
+                  className="text-fg inline-flex items-center gap-1.5 text-[13px] font-medium"
+                >
+                  <span
+                    aria-hidden
+                    className={cn('size-2 shrink-0 rounded-full', dot)}
+                  />
+                  <span>
+                    <SwapText value={count} className="tabular-nums" /> {text}
+                  </span>
+                </span>
+              ))}
+              {shownCounts.length ? null : (
+                <span className="text-fg text-[13px] font-medium">
+                  {countsSummary(counts) ||
+                    `${current.length} ${current.length === 1 ? 'agent' : 'agents'}, none active`}
+                </span>
+              )}
             </span>
           </div>
         ) : null}
 
-        {stageAttention && !stuckTool ? (
-          <p
-            role="status"
-            className={cn(
-              'flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-[13px] leading-[18px]',
-              stageAttention.tone === 'warn' ? 'bg-warn-soft' : 'bg-bad-soft'
-            )}
-          >
-            <AlertCircle
-              aria-hidden
-              className={cn(
-                'mt-px size-4 shrink-0',
-                stageAttention.tone === 'warn' ? 'text-warn' : 'text-bad'
-              )}
-            />
-            <span className="text-fg min-w-0 break-words">
-              {activity ?? stageAttention.label}
-            </span>
-          </p>
-        ) : null}
-
-        {model.pendingAccessRequests?.length ? (
-          <section
-            aria-label="Pending access requests"
-            className="bg-warn-soft text-fg rounded-xl px-3 py-2.5 text-[13px] leading-[18px]"
-          >
-            <p className="font-medium">
-              {model.pendingAccessRequests.length === 1
-                ? '1 access request waiting on the orchestrator'
-                : `${model.pendingAccessRequests.length} access requests waiting on the orchestrator`}
-            </p>
-            <ul className="text-fg-muted mt-1 space-y-0.5 text-xs">
-              {model.pendingAccessRequests.map((request) => (
-                <li key={request.id} className="break-words">
-                  {request.capability}
-                  {request.reason ? `: ${request.reason}` : ''}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
         {!model.terminal && model.taskCounts.total > 0 ? (
           <section aria-label="Implementation tasks">
-            <TaskProgress counts={model.taskCounts} />
+            <TaskProgress
+              counts={model.taskCounts}
+              live={Boolean(lead?.live)}
+            />
           </section>
         ) : null}
 
@@ -454,10 +467,10 @@ export function LiveScopeCard({
             className="flex min-w-0 items-center gap-3"
           >
             <div className="min-w-0 flex-1">
-              {attention || idleUnplanned ? null : (
+              {idleUnplanned ? null : (
                 <CurrentTaskLine
                   text={
-                    lead?.activity?.text ??
+                    // Never the raw tool activity: it can be hours old.
                     activity ??
                     (orchestrated && !terminal
                       ? working > 0
@@ -486,23 +499,22 @@ export function LiveScopeCard({
         <Collapse open={expanded} id={id}>
           <div className="live-delivery-expand border-line -mx-4 mt-4 space-y-5 border-t px-4 pt-4 @min-[30rem]:-mx-5 @min-[30rem]:px-5">
             {detailsStatus}
-            {model.sessionTitle ? (
-              <p
-                data-testid="session-title"
-                className="text-fg text-[13px] leading-5 font-medium [overflow-wrap:anywhere]"
-              >
-                {model.sessionTitle}
-              </p>
+            {model.sessionTitle || model.goalId ? (
+              <div className="space-y-1">
+                {model.sessionTitle ? (
+                  <p
+                    data-testid="session-title"
+                    className="text-fg text-[13px] leading-5 font-medium [overflow-wrap:anywhere]"
+                  >
+                    {model.sessionTitle}
+                  </p>
+                ) : null}
+                <GoalSummary
+                  goalId={model.goalId ?? null}
+                  summary={model.goalSummary}
+                />
+              </div>
             ) : null}
-            {lead ? <SessionFleetLine execution={lead} now={now} /> : null}
-            <StageTrack
-              history={model.stageHistory ?? []}
-              terminal={terminal}
-            />
-            <MilestoneBadges
-              milestones={model.milestones ?? []}
-              runId={model.runId}
-            />
             {model.summary?.trim() ? (
               <p className="text-fg-muted text-[13px] leading-5 [overflow-wrap:anywhere]">
                 {model.summary}
@@ -541,6 +553,13 @@ export function LiveScopeCard({
                 now={now}
                 onSelect={onSelect}
                 fold={fold}
+              />
+            ) : null}
+            {lead ? (
+              <SessionFleetLine
+                execution={lead}
+                now={now}
+                showMachine={false}
               />
             ) : null}
           </div>

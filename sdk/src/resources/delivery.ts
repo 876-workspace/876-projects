@@ -157,6 +157,9 @@ import {
   decisionListSchema,
   decisionInboxListSchema,
   decisionSchema,
+  deliveryApprovalSchema,
+  deliveryApprovalResultSchema,
+  deliveryApprovalStateSchema,
   decisionReferencesSchema,
   appliedDecisionSchema,
   decisionHistorySchema,
@@ -212,6 +215,7 @@ import {
   type UpdateExecutionInput,
   type UpdateBriefInput,
   type UpdateDecisionInput,
+  type RecordDeliveryApprovalInput,
   type UpdateRunInput,
   type UpdateRunStepInput,
   type UpdateRunTaskInput,
@@ -1859,7 +1863,81 @@ export function createDeliveryResource(
     },
   }
 
+  const approvalsPath = (
+    organizationId: string,
+    target: { planId: string } | { goalId: string }
+  ) =>
+    'planId' in target
+      ? `${base(organizationId)}/plans/${encodeURIComponent(target.planId)}/approvals`
+      : `${base(organizationId)}/goals/${encodeURIComponent(target.goalId)}/approvals`
+
+  const approvals = {
+    state(
+      organizationId: string,
+      target: { planId: string } | { goalId: string },
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: approvalsPath(organizationId, target),
+          signal: options.signal,
+        },
+        deliveryApprovalStateSchema
+      )
+    },
+    record(
+      organizationId: string,
+      target: { planId: string } | { goalId: string },
+      input: RecordDeliveryApprovalInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: approvalsPath(organizationId, target),
+          body: input,
+          signal: options.signal,
+        },
+        deliveryApprovalResultSchema
+      )
+    },
+    retrieve(
+      organizationId: string,
+      approvalId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/approvals/${encodeURIComponent(approvalId)}`,
+          signal: options.signal,
+        },
+        deliveryApprovalSchema
+      )
+    },
+    withdraw(
+      organizationId: string,
+      approvalId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/approvals/${encodeURIComponent(approvalId)}/withdraw`,
+          signal: options.signal,
+        },
+        deliveryApprovalSchema
+      )
+    },
+  }
+
   return {
+    approvals,
     runtimeCapabilities: Object.assign(
       (organizationId: string, options: RequestOptions = {}) => {
         return request(

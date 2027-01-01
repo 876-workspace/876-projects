@@ -96,7 +96,7 @@ vi.mock('../delivery/index.js', () => ({
 }))
 vi.mock('../harness-sessions/index.js', () => ({ retrieveSession: vi.fn() }))
 vi.mock('../preferences/index.js', () => ({
-  agentPreferences: vi.fn().mockResolvedValue([]),
+  agentPreferences: vi.fn().mockResolvedValue({ data: [], error: null }),
 }))
 
 const { createGuidanceRouter } = await import('./guidance.routes.js')

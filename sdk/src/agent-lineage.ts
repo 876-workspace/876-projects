@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
-import { readState } from './agent-session-state.js'
+import { readState, withSessionStateLock } from './agent-session-state.js'
 import {
   HARNESS_LAUNCH_PROFILES,
   type LaunchHarnessId,
@@ -84,29 +84,59 @@ export function harnessRefKey(name: string): HarnessKey | undefined {
   )
 }
 /**
- * The harness a child process runs under, from the variables it inherits.
- * A variable belongs here only when its tool's documentation or source shows
- * that the tool sets it.
+ * The variables by which a tool marks its child processes. A variable belongs
+ * here only when its tool's documentation or source shows that the tool sets it.
  */
+const SESSION_VARIABLES: readonly (readonly [HarnessKey, readonly string[]])[] =
+  [
+    [
+      'claude-code',
+      [
+        'CLAUDE_CODE_SESSION_ID',
+        'CLAUDE_SESSION_ID',
+        'CLAUDECODE',
+        'CLAUDE_CODE_ENTRYPOINT',
+        'CLAUDE_CODE_EXECPATH',
+        'CLAUDE_PID',
+      ],
+    ],
+    ['codex', ['CODEX_THREAD_ID', 'CODEX_SESSION_ID']],
+    ['muse', ['MUSE_SESSION_ID']],
+    ['opencode', ['OPENCODE_SESSION_ID', 'OPENCODE']],
+    ['cursor', ['CURSOR_TRACE_ID']],
+    ['gemini', ['GEMINI_SESSION_ID']],
+  ]
+
+/** The harness a child process runs under, from the variables it inherits. */
 export function harnessFromEnv(
   env: Record<string, string | undefined> = process.env
 ): HarnessKey | undefined {
-  if (
-    env.CLAUDE_CODE_SESSION_ID ||
-    env.CLAUDE_SESSION_ID ||
-    env.CLAUDECODE ||
-    env.CLAUDE_CODE_ENTRYPOINT ||
-    env.CLAUDE_CODE_EXECPATH ||
-    env.CLAUDE_PID
-  ) {
-    return 'claude-code'
-  }
-  if (env.CODEX_THREAD_ID || env.CODEX_SESSION_ID) return 'codex'
-  if (env.MUSE_SESSION_ID) return 'muse'
-  if (env.OPENCODE_SESSION_ID || env.OPENCODE) return 'opencode'
-  if (env.CURSOR_TRACE_ID) return 'cursor'
-  if (env.GEMINI_SESSION_ID) return 'gemini'
-  return undefined
+  return SESSION_VARIABLES.find(([, names]) =>
+    names.some((name) => env[name])
+  )?.[0]
+}
+
+/**
+ * Removes the session variables of other tools when those of several are set.
+ * A tool started inside another one inherits them, so a chat could act as the
+ * session of the tool around it. The nearest tool above the process decides;
+ * without an answer nothing is removed. Call it once, when a program starts.
+ */
+export async function dropOtherSessionVariables(
+  env: Record<string, string | undefined> = process.env,
+  startPid = process.ppid,
+  io = processIO
+): Promise<void> {
+  const present = SESSION_VARIABLES.filter(([, names]) =>
+    names.some((name) => env[name])
+  )
+  if (present.length < 2) return
+
+  const own = await findHarnessProcess(undefined, startPid, io)
+  if (!present.some(([harness]) => harness === own?.harness)) return
+
+  for (const [harness, names] of present)
+    if (harness !== own?.harness) for (const name of names) delete env[name]
 }
 /**
  * The harness ref of the conversation running this process, from its own
@@ -280,27 +310,99 @@ export function matchHarnessProcess(
 
 const HOST_SUBCOMMANDS = new Set(['rc', 'remote-control'])
 const CHAT_FLAGS = new Set(['-p', '--print', '--sdk-url'])
+/** Servers of other tools that hold many sessions in one process. */
+const SERVER_SUBCOMMANDS: Partial<Record<HarnessKey, string>> = {
+  codex: 'app-server',
+  opencode: 'serve',
+}
+/**
+ * Flags of Claude Code that take a value (`claude --help`, 2.1.358, and
+ * code.claude.com/docs/en/cli-reference). The word after one of them is never
+ * a subcommand, also where the value is optional.
+ */
+const VALUE_FLAGS = new Set([
+  '--agent',
+  '--agents',
+  '--append-system-prompt',
+  '--append-system-prompt-file',
+  '--autocompact',
+  '--cloud',
+  '-d',
+  '--debug',
+  '--debug-file',
+  '--effort',
+  '--environment',
+  '--fallback-model',
+  '--from-pr',
+  '--input-format',
+  '--json-schema',
+  '--max-budget-usd',
+  '--max-turns',
+  '--model',
+  '-n',
+  '--name',
+  '--output-format',
+  '--permission-mode',
+  '--permission-prompt-tool',
+  '--permission-prompts',
+  '--plugin-url',
+  '--prompt-suggestions',
+  '--remote-control',
+  '--remote-control-session-name-prefix',
+  '-r',
+  '--resume',
+  '--session-id',
+  '--setting-sources',
+  '--settings',
+  '--system-prompt',
+  '--system-prompt-file',
+  '--system-prompt-snapshot',
+  '--teleport',
+  '-w',
+  '--worktree',
+])
+/** Flags that take every word up to the next flag. */
+const LIST_FLAGS = new Set([
+  '--add-dir',
+  '--allowedTools',
+  '--allowed-tools',
+  '--betas',
+  '--disallowedTools',
+  '--disallowed-tools',
+  '--file',
+  '--mcp-config',
+  '--plugin-dir',
+  '--tools',
+])
+
+/** True when the first word that is no flag and no flag's value names the host. */
+function runsRemoteControl(args: readonly string[]): boolean {
+  let values = 0
+  for (const arg of args.slice(1)) {
+    if (arg.startsWith('-'))
+      values = LIST_FLAGS.has(arg) ? Infinity : VALUE_FLAGS.has(arg) ? 1 : 0
+    else if (values > 0) values--
+    // Any other word is a prompt, which can hold these names too.
+    else return HOST_SUBCOMMANDS.has(arg)
+  }
+  return false
+}
 
 /**
- * True for a Claude Code process that serves many chats as its children
- * (`claude remote-control`). It is never the process of one session.
+ * True for a process that serves many sessions (`claude remote-control`,
+ * `codex app-server`, `opencode serve`). It is never the process of one
+ * session.
  */
 export function isSharedHost(
   harness: HarnessKey,
   args: readonly string[]
 ): boolean {
-  if (harness !== 'claude-code' || args.some((arg) => CHAT_FLAGS.has(arg)))
-    return false
-  const command = args.findIndex((arg) => HOST_SUBCOMMANDS.has(arg))
-  // Before a subcommand stand only flags and their values. Any other word is
-  // a prompt, which can hold these names too.
+  const server = SERVER_SUBCOMMANDS[harness]
+  if (server) return args.includes(server)
   return (
-    command > 0 &&
-    args
-      .slice(1, command)
-      .every(
-        (arg, index) => arg.startsWith('-') || args[index]!.startsWith('-')
-      )
+    harness === 'claude-code' &&
+    !args.some((arg) => CHAT_FLAGS.has(arg)) &&
+    runsRemoteControl(args)
   )
 }
 
@@ -330,8 +432,10 @@ function endsSearch(name: string, args: string[] | null): boolean {
     const harness = matchHarnessProcess(name, args)
     return harness !== null && isSharedHost(harness, args)
   }
+  const tool = processHarness(name)
   return (
-    processHarness(name) === 'claude-code' ||
+    tool === 'claude-code' ||
+    (tool !== undefined && tool in SERVER_SUBCOMMANDS) ||
     // The native installer names the process after its version, npm after node.
     /^\d+\.\d/.test(name) ||
     INTERPRETER.test(basename(name))
@@ -378,10 +482,17 @@ export async function findHarnessPid(
 ): Promise<number | null> {
   return (await findHarnessProcess(harness, startPid, io))?.pid ?? null
 }
-export async function registerPid(
+/**
+ * One writer of a process's entry at a time. A hook of a conversation that has
+ * ended can run while the next one registers under the same process.
+ */
+const withPidLock = <T>(
   homeDir: string,
-  entry: PidEntry
-): Promise<void> {
+  pid: number,
+  work: () => Promise<T>
+): Promise<T> => withSessionStateLock(homeDir, `pid-${pid}`, work)
+
+async function writePidEntry(homeDir: string, entry: PidEntry): Promise<void> {
   await mkdir(pidRegistryDir(homeDir), { recursive: true, mode: 0o700 })
   const file = join(pidRegistryDir(homeDir), `${entry.pid}.json`)
   const tmp = `${file}.${randomUUID()}.tmp`
@@ -392,11 +503,19 @@ export async function registerPid(
     await rm(tmp, { force: true })
   }
 }
+export async function registerPid(
+  homeDir: string,
+  entry: PidEntry
+): Promise<void> {
+  await withPidLock(homeDir, entry.pid, () => writePidEntry(homeDir, entry))
+}
+const deletePidEntry = (homeDir: string, pid: number) =>
+  rm(join(pidRegistryDir(homeDir), `${pid}.json`), { force: true })
 export async function removePidEntry(
   homeDir: string,
   pid: number
 ): Promise<void> {
-  await rm(join(pidRegistryDir(homeDir), `${pid}.json`), { force: true })
+  await withPidLock(homeDir, pid, () => deletePidEntry(homeDir, pid))
 }
 export async function readPidEntry(
   homeDir: string,
@@ -413,37 +532,48 @@ export async function readPidEntry(
       entry.startTime === (await processStartTime(pid, io)) &&
       parseNativeRef(entry.nativeRef)
     ) {
-      if (entry.harness !== 'claude-code') return entry
+      if (
+        entry.harness !== 'claude-code' &&
+        !(entry.harness in SERVER_SUBCOMMANDS)
+      )
+        return entry
       const args = await processArgs(pid, io)
       // Nobody can tell now whose process this is; a later read may.
       if (!args) return null
-      // Older versions registered the shared host as one of its chats.
+      // Older versions registered a shared host as one of its sessions.
       if (!isSharedHost(entry.harness, args)) return entry
     }
-    await removePidEntry(homeDir, pid)
+    await deletePidEntry(homeDir, pid)
   } catch (error) {
     if (
       (error as NodeJS.ErrnoException).code !== 'ENOENT' &&
       !(error instanceof SyntaxError)
     )
       throw error
-    if (error instanceof SyntaxError) await removePidEntry(homeDir, pid)
+    if (error instanceof SyntaxError) await deletePidEntry(homeDir, pid)
   }
   return null
 }
+/**
+ * Changes the entry of a process only while it still names `nativeSessionId`,
+ * so that a late caller never brings an ended conversation back.
+ */
 export async function updatePidEntry(
   homeDir: string,
   pid: number,
+  nativeSessionId: string,
   change: Partial<PidEntry>
 ): Promise<void> {
-  const entry = await readPidEntry(homeDir, pid)
-  if (entry)
-    await registerPid(homeDir, {
-      ...entry,
-      ...change,
-      pid: entry.pid,
-      startTime: entry.startTime,
-    })
+  await withPidLock(homeDir, pid, async () => {
+    const entry = await readPidEntry(homeDir, pid)
+    if (entry?.nativeSessionId === nativeSessionId)
+      await writePidEntry(homeDir, {
+        ...entry,
+        ...change,
+        pid: entry.pid,
+        startTime: entry.startTime,
+      })
+  })
 }
 /**
  * The entry of the nearest registered session above a process. A shared host

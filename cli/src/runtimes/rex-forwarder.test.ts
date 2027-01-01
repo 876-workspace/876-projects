@@ -1,11 +1,4 @@
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  utimes,
-  writeFile,
-} from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -251,7 +244,6 @@ describe('Rex forwarder', () => {
       async () => codexRefusal,
       {
         runtimeStatus: 'exited',
-        endDetail: modelMessage,
         terminationReason: `Exited with code 1: ${modelMessage}`,
       },
     ],
@@ -282,6 +274,8 @@ describe('Rex forwarder', () => {
     )
     if (seconds === 60) {
       expect(sent).not.toHaveProperty('endReason')
+      // The server refuses a detail without a reason.
+      expect(sent).not.toHaveProperty('endDetail')
       expect(s.options.onTerminal).toHaveBeenCalledWith(
         'agex_example',
         expect.objectContaining({ outputTail: codexRefusal })
@@ -333,22 +327,116 @@ describe('Rex forwarder', () => {
     })
   })
 
-  it('hands over no output while the reports of a worker cannot be read', async () => {
+  // Regression: PROJ-1574, a failed read of the reports counted as no report.
+  describe('while the reports of a worker cannot be read', () => {
+    async function endedWorker(reports: () => Promise<unknown>) {
+      const s = await setup()
+      s.client.endedOutput.mockResolvedValue("You've hit your usage limit.\n")
+      let clock = s.options.now()
+      const forwarder = new RexForwarder({
+        ...s.options,
+        now: () => clock,
+        failedLaunchMs: undefined,
+        reportPollMs: 5,
+        api: { reports } as never,
+      })
+      await forwarder.recordLaunch(ref, 'agex_example', 123)
+      await forwarder.event({ type: 'exit', ref, exit: { exit_code: 1 } })
+      return { s, forwarder, pass: (ms: number) => (clock += ms) }
+    }
+
+    it('decides the end once they can be read', async () => {
+      const reports = vi
+        .fn<() => Promise<unknown>>()
+        .mockResolvedValueOnce(null)
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue([{ kind: 'implementation', status: 'final' }])
+      const { s, forwarder } = await endedWorker(reports)
+      expect(await s.queued()).toHaveLength(1)
+      expect(s.client.close).not.toHaveBeenCalled()
+      await vi.waitFor(() => expect(s.options.onTerminal).toHaveBeenCalled())
+      expect((await s.queued())[1].body).toMatchObject({
+        runtimeStatus: 'exited',
+        exitCode: 1,
+      })
+      expect(s.options.onTerminal).toHaveBeenCalledExactlyOnceWith(
+        'agex_example',
+        expect.objectContaining({ outputTail: '', report: 'filed' })
+      )
+      await forwarder.stop()
+    })
+
+    it('records the end as unknown after the wait, also of a block that is gone', async () => {
+      const { s, forwarder, pass } = await endedWorker(async () => null)
+      s.setBlocks([])
+      await forwarder.reconcile()
+      expect(await s.queued()).toHaveLength(1)
+      pass(30_000)
+      await vi.waitFor(() => expect(s.options.onTerminal).toHaveBeenCalled())
+      expect((await s.queued())[1].body).toMatchObject({
+        runtimeStatus: 'exited',
+        exitCode: 1,
+        terminationReason:
+          'Exited with code 1. Its reports could not be read, so whether it filed one is unknown.',
+      })
+      // Projects refuses a detail without a reason.
+      expect((await s.queued())[1].body).not.toHaveProperty('endDetail')
+      expect((await s.queued())[1].body).not.toHaveProperty('endReason')
+      expect(s.options.onTerminal).toHaveBeenCalledExactlyOnceWith(
+        'agex_example',
+        expect.objectContaining({
+          outputTail: '',
+          report: 'unreadable',
+          startup: false,
+          lost: false,
+        })
+      )
+      await forwarder.stop()
+    })
+  })
+
+  // Regression: PROJ-1579, each renewal of the stream showed Rex as unhealthy.
+  it('stays healthy and connects at once when the event stream is renewed', async () => {
     const s = await setup()
-    s.client.endedOutput.mockResolvedValue("You've hit your usage limit.\n")
-    const forwarder = new RexForwarder({
-      ...s.options,
-      api: { reports: async () => null } as never,
+    s.options.retryMs = 60_000
+    const waiting = s.client.events.getMockImplementation()!
+    s.client.events.mockImplementationOnce(async function* () {})
+    const health: Array<boolean | undefined> = []
+    s.client.version.mockImplementation(async () => {
+      health.push(s.forwarder.facts?.healthy)
+      return { rex_version: '1.0.1', api_revision: 31 }
     })
-    await forwarder.recordLaunch(ref, 'agex_example', 123)
-    await forwarder.event({ type: 'exit', ref, exit: { exit_code: 1 } })
-    expect((await s.queued())[1].body).toMatchObject({
-      endDetail: "You've hit your usage limit.",
+    void s.forwarder.start()
+    await vi.waitFor(() => expect(s.client.events).toHaveBeenCalledTimes(2))
+    expect(health).toEqual([undefined, true])
+    expect(s.forwarder.facts?.healthy).toBe(true)
+    expect(waiting).toBeDefined()
+    await s.forwarder.stop()
+  })
+
+  // Regression: PROJ-1578, a full disk was taken for a block that had closed.
+  it('logs a fault of an event once, and none of a block that is gone', async () => {
+    const s = await setup()
+    const gone = Object.assign(new Error('rex failed'), { code: 1, cmd: 'rex' })
+    const full = Object.assign(new Error('no space left'), { code: 'ENOSPC' })
+    s.client.inspect
+      .mockRejectedValueOnce(gone)
+      .mockRejectedValueOnce(full)
+      .mockRejectedValueOnce(full)
+    s.client.events.mockImplementationOnce(async function* (signal) {
+      yield { type: 'created', ref: other }
+      yield { type: 'created', ref }
+      yield { type: 'created', ref }
+      await new Promise<void>((resolve) =>
+        signal.addEventListener('abort', () => resolve(), { once: true })
+      )
     })
-    expect(s.options.onTerminal).toHaveBeenCalledWith(
-      'agex_example',
-      expect.objectContaining({ outputTail: '' })
-    )
+    void s.forwarder.start()
+    await vi.waitFor(() => expect(s.client.inspect).toHaveBeenCalledTimes(3))
+    await s.forwarder.stop()
+    expect(s.options.log.mock.calls.flat()).toEqual([
+      `Rex event created of ${ref} failed: Error: no space left`,
+    ])
   })
 
   it('omits leftoverProcesses when nothing was left', async () => {
@@ -1063,9 +1151,6 @@ describe('Rex forwarder', () => {
     await mkdir(cwd)
     const reportPath = join(cwd, 'report.md')
     await writeFile(reportPath, 'Implemented and checked the change.')
-    const now = Date.now()
-    await utimes(reportPath, now / 1000, now / 1000)
-    s.options.now = () => now - 1000
     const reports = vi.fn(async () => [
       {
         id: 'recovery_1',
@@ -1081,6 +1166,7 @@ describe('Rex forwarder', () => {
     await forwarder.recordLaunch(ref, 'agex_example', 123, undefined, {
       cwd,
       reportPath,
+      reportFileBefore: null,
     })
     await forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
     expect(reports).toHaveBeenCalledOnce()
@@ -1104,9 +1190,6 @@ describe('Rex forwarder', () => {
     await mkdir(cwd)
     const reportPath = join(cwd, 'report.md')
     await writeFile(reportPath, 'duplicate file report')
-    const now = Date.now()
-    await utimes(reportPath, now / 1000, now / 1000)
-    s.options.now = () => now - 1000
     const reports = vi.fn(async () => [
       {
         id: 'report_1',
@@ -1122,6 +1205,7 @@ describe('Rex forwarder', () => {
     await forwarder.recordLaunch(ref, 'agex_example', 123, undefined, {
       cwd,
       reportPath,
+      reportFileBefore: null,
     })
     await forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
     expect(reports).toHaveBeenCalledOnce()
@@ -1218,7 +1302,7 @@ describe('Rex forwarder', () => {
       ...s.options,
       homeDir: s.dir,
       api: {
-        reports: vi.fn(async () => null),
+        reports: vi.fn(async () => []),
         session: vi.fn(
           async (id: string) =>
             ({
@@ -1293,7 +1377,7 @@ describe('Rex forwarder', () => {
     const forwarder = new RexForwarder({
       ...s.options,
       api: {
-        reports: vi.fn(async () => null),
+        reports: vi.fn(async () => []),
         session: sessionLookup,
         usageTrackingEnabled,
       },
@@ -1386,7 +1470,7 @@ describe('Rex forwarder', () => {
         homeDir: s.dir,
         revokeObserverCredential: revoke,
         api: {
-          reports: vi.fn(async () => null),
+          reports: vi.fn(async () => []),
           session: vi.fn(
             async () =>
               ({
@@ -1429,5 +1513,170 @@ describe('rexBlockRef', () => {
     expect(rexBlockRef('AB12-CD34')).toBe('block:ab12-cd34')
     expect(rexBlockRef('not a block')).toBeNull()
     expect(rexBlockRef('---')).toBeNull()
+  })
+})
+
+describe('access and longest runtime of a recipe worker', () => {
+  const started = 1_800_000_000_000
+  const seconds = (ms: number) => Math.floor(ms / 1000)
+
+  afterEach(() => vi.useRealTimers())
+
+  async function recipeWorker(record: {
+    ttlSeconds: number
+    maxRuntimeMs?: number
+  }) {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    vi.setSystemTime(started)
+    const s = await setup()
+    await writeLaunchRecord(s.dir, 'agex_example', {
+      cwd: s.dir,
+      harness: 'claude',
+      accountRef: null,
+      usageAccount: null,
+      nativeRef: null,
+      installEnv: {},
+      credential: {
+        tokenId: 'token_1',
+        createdByExecutionId: 'agex_parent',
+        ttlSeconds: record.ttlSeconds,
+        expiresAt: seconds(started) + record.ttlSeconds,
+      },
+      ...(record.maxRuntimeMs
+        ? { deadlineAt: started + record.maxRuntimeMs }
+        : {}),
+    })
+    const expiries = [seconds(started) + record.ttlSeconds]
+    const lateRenewals: number[] = []
+    const refresh = vi.fn(
+      async (_id: string, _parent: unknown, ttl: number) => {
+        // Projects refuses to renew a token that has run out.
+        if (seconds(Date.now()) >= expiries.at(-1)!)
+          lateRenewals.push(Date.now())
+        expiries.push(seconds(Date.now()) + ttl)
+        return { data: { expiresAt: expiries.at(-1)! }, error: null }
+      }
+    )
+    const options = {
+      ...s.options,
+      homeDir: s.dir,
+      now: () => Date.now(),
+      refreshDelegationToken: refresh,
+    }
+    return { ...s, options, refresh, lateRenewals }
+  }
+
+  const terminalOp = async (s: Awaited<ReturnType<typeof recipeWorker>>) =>
+    (await s.queued()).find(
+      (op) => op.kind === 'runtime-update' && 'terminationReason' in op.body
+    )
+
+  it('keeps the access past its first credential and over a daemon restart, then stops at the longest runtime', async () => {
+    const s = await recipeWorker({
+      ttlSeconds: 3600,
+      maxRuntimeMs: 3 * 3_600_000,
+    })
+    const first = new RexForwarder(s.options)
+    await first.reconcile()
+
+    await vi.advanceTimersByTimeAsync(3_300_000)
+    expect(s.refresh).toHaveBeenCalledWith('token_1', 'agex_parent', 3600)
+    await first.stop()
+    expect(s.client.close).not.toHaveBeenCalled()
+
+    // The launch record is not read again: the state of the daemon holds both.
+    const restarted = new RexForwarder(s.options)
+    await restarted.reconcile()
+    await vi.advanceTimersByTimeAsync(3_300_000)
+    await vi.advanceTimersByTimeAsync(3_300_000)
+    expect(s.refresh).toHaveBeenCalledTimes(3)
+    expect(s.lateRenewals).toEqual([])
+
+    await vi.advanceTimersByTimeAsync(900_000)
+    await vi.waitFor(async () =>
+      expect((await terminalOp(s))?.body).toMatchObject({
+        terminationReason: 'max-runtime',
+      })
+    )
+    expect(s.client.close).toHaveBeenCalledWith(ref)
+    await vi.advanceTimersByTimeAsync(7_200_000)
+    expect(s.refresh).toHaveBeenCalledTimes(3)
+    await restarted.stop()
+  })
+
+  it('stops a worker whose longest runtime is one minute', async () => {
+    const s = await recipeWorker({ ttlSeconds: 60, maxRuntimeMs: 60_000 })
+    const forwarder = new RexForwarder(s.options)
+    await forwarder.reconcile()
+
+    await vi.advanceTimersByTimeAsync(59_000)
+    expect(s.client.close).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1_000)
+    await vi.waitFor(async () =>
+      expect((await terminalOp(s))?.body).toMatchObject({
+        terminationReason: 'max-runtime',
+      })
+    )
+    await forwarder.stop()
+  })
+
+  it('neither renews nor stops a worker that has ended and waits for its reports', async () => {
+    const s = await recipeWorker({ ttlSeconds: 60, maxRuntimeMs: 60_000 })
+    const options = {
+      ...s.options,
+      reportPollMs: 3_600_000,
+      api: {
+        reports: async () => null,
+        session: async () => null,
+        usageTrackingEnabled: async () => false,
+      } as never,
+    }
+    const first = new RexForwarder(options)
+    await first.reconcile()
+    await first.event({ type: 'exit', ref, exit: { exit_code: 1 } })
+    await vi.advanceTimersByTimeAsync(120_000)
+    await first.stop()
+
+    // A restarted daemon reads the waiting end, while Rex is away.
+    s.client.list.mockRejectedValue(new Error('Rex is away'))
+    const restarted = new RexForwarder(options)
+    await expect(restarted.reconcile()).rejects.toThrow('Rex is away')
+    await vi.advanceTimersByTimeAsync(120_000)
+
+    expect(s.refresh).not.toHaveBeenCalled()
+    expect(s.client.close).not.toHaveBeenCalled()
+    await restarted.stop()
+  })
+
+  it('says on the session when the access ends if it cannot be renewed', async () => {
+    const s = await recipeWorker({ ttlSeconds: 3600 })
+    s.refresh.mockResolvedValue({
+      data: null,
+      error: 'The delegation token is invalid, expired, or revoked.',
+      code: 'projects/delegation-token-invalid',
+    } as never)
+    const activity = vi.fn(async () => {})
+    const forwarder = new RexForwarder({
+      ...s.options,
+      api: {
+        activity,
+        session: async () => null,
+        reports: async () => [],
+        usageTrackingEnabled: async () => false,
+      },
+    })
+    await forwarder.reconcile()
+
+    await vi.advanceTimersByTimeAsync(3_300_000)
+    await vi.waitFor(() =>
+      expect(activity).toHaveBeenCalledWith(
+        'agex_example',
+        expect.stringContaining(new Date(started + 3_600_000).toISOString()),
+        false
+      )
+    )
+    await vi.advanceTimersByTimeAsync(3_600_000)
+    expect(s.refresh).toHaveBeenCalledTimes(1)
+    await forwarder.stop()
   })
 })

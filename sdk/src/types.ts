@@ -6212,6 +6212,15 @@ export const decisionSchema = z.object({
   runId: z.string().nullable(),
   planId: z.string().nullable().optional(),
   phaseId: z.string().nullable().optional(),
+  /**
+   * The phases it applies to, by `phaseId` and by reference; empty means the
+   * whole Plan. Absent where the read does not look them up.
+   */
+  phases: z
+    .array(
+      z.object({ id: z.string(), number: z.number().int(), title: z.string() })
+    )
+    .optional(),
   stepId: z.string().nullable(),
   title: z.string(),
   kind: z.enum([
@@ -6249,12 +6258,112 @@ export const decisionSchema = z.object({
     .nullable()
     .optional(),
   currentRevision: z.number().int(),
+  /** What an acceptance rests on. Null when not accepted, and for older rows. */
+  acceptedVia: z
+    .enum(['person', 'approval', 'delivered'])
+    .nullable()
+    .optional(),
+  approvalId: z.string().nullable().optional(),
+  acceptedPhaseId: z.string().nullable().optional(),
+  acceptedRevision: z.number().int().nullable().optional(),
+  /** True when the text changed after it was accepted. */
+  changedSinceAccepted: z.boolean().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
 export type Decision = z.infer<typeof decisionSchema>
 export const decisionListSchema = createListSchema(decisionSchema)
 export type DecisionList = z.infer<typeof decisionListSchema>
+
+const approvalDecisionSchema = z.object({
+  id: z.string(),
+  displayId: z.string().nullable(),
+  title: z.string(),
+})
+const approvedDecisionSchema = approvalDecisionSchema.extend({
+  /** The revision of the Decision that was approved. */
+  revision: z.number().int().nullable(),
+})
+
+export const deliveryApprovalCoversSchema = z.strictObject({
+  decisions: z.boolean().optional(),
+  merges: z.boolean().optional(),
+  deploy: z.boolean().optional(),
+})
+
+export const deliveryApprovalSchema = z.object({
+  object: z.literal('projects.delivery-approval'),
+  id: z.string(),
+  projectId: z.string(),
+  goalId: z.string().nullable(),
+  planId: z.string().nullable(),
+  planRevisionId: z.string().nullable(),
+  covers: z.object({
+    decisions: z.boolean(),
+    merges: z.boolean(),
+    deploy: z.boolean(),
+  }),
+  /** `chat`: words passed on by an agent session, which 876 cannot prove. */
+  via: z.enum(['web', 'chat']),
+  approvedByUserId: z.string(),
+  approvedByName: z.string().nullable(),
+  recordedByExecutionId: z.string().nullable(),
+  statement: z.string().nullable(),
+  decisions: z.array(approvedDecisionSchema),
+  createdAt: z.number(),
+  endedAt: z.number().nullable(),
+  endedByUserId: z.string().nullable(),
+  endReason: z
+    .enum(['withdrawn', 'replaced', 'delivered', 'canceled'])
+    .nullable(),
+})
+export type DeliveryApproval = z.infer<typeof deliveryApprovalSchema>
+
+/** No field names a person: the server takes it from the caller. */
+export const recordDeliveryApprovalInputSchema = z.strictObject({
+  covers: deliveryApprovalCoversSchema.optional(),
+  /** The words of the person for a chat approval; an optional note in the web app. */
+  statement: z.string().trim().min(1).max(500).optional(),
+  /** Decision ids or numbers to leave proposed. */
+  except: z
+    .array(z.union([z.string().trim().min(1).max(200), z.number().int()]))
+    .max(100)
+    .optional(),
+})
+export type RecordDeliveryApprovalInput = z.infer<
+  typeof recordDeliveryApprovalInputSchema
+>
+
+export const deliveryApprovalResultSchema = z.object({
+  object: z.literal('projects.delivery-approval-result'),
+  approval: deliveryApprovalSchema,
+  accepted: z.array(approvedDecisionSchema),
+  stayed: z.array(
+    approvalDecisionSchema.extend({
+      reason: z.enum(['open-question', 'excepted', 'git-owned', 'not-covered']),
+    })
+  ),
+  /** True when the same approval was already in force. */
+  unchanged: z.boolean(),
+})
+export type DeliveryApprovalResult = z.infer<
+  typeof deliveryApprovalResultSchema
+>
+
+export const deliveryApprovalStateSchema = z.object({
+  object: z.literal('projects.delivery-approval-state'),
+  active: deliveryApprovalSchema.nullable(),
+  /** Newest first. */
+  approvals: z.array(deliveryApprovalSchema),
+  /** What approving now would accept. */
+  pending: z.array(approvalDecisionSchema),
+  /** Open questions, which no approval accepts. */
+  open: z.array(approvalDecisionSchema),
+  newSinceApproval: z.number().int(),
+  /** The Goal or Plan has ended; it takes no approval. */
+  ended: z.boolean(),
+})
+export type DeliveryApprovalState = z.infer<typeof deliveryApprovalStateSchema>
 export const decisionInboxItemSchema = decisionSchema.extend({
   scope: z.object({
     kind: z.enum(['plan', 'phase', 'run', 'repository']),
@@ -7742,6 +7851,13 @@ export const planImportItemSchema = z.object({
   id: z.string().nullable(),
   reason: z.string().optional(),
   decisionNumber: z.number().int().positive().optional(),
+  /** Phase numbers a Decision was, or in a dry run would be, linked to or from. */
+  phases: z
+    .object({
+      added: z.array(z.number().int()),
+      removed: z.array(z.number().int()),
+    })
+    .optional(),
 })
 export type PlanImportItem = z.infer<typeof planImportItemSchema>
 
@@ -7789,6 +7905,8 @@ export const planImportResultSchema = z.object({
       })
     )
     .optional(),
+  /** Set when Decisions were added after the approval of this Plan. */
+  approval: z.string().optional(),
 })
 export type PlanImportResult = z.infer<typeof planImportResultSchema>
 

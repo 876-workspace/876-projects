@@ -60,7 +60,7 @@ const fullBody = requiredPlanHeadings
 
 beforeEach(() => {
   vi.resetAllMocks()
-  mocks.resolveForProject.mockResolvedValue([])
+  mocks.resolveForProject.mockResolvedValue({ data: [], error: null })
   mocks.createPlan.mockResolvedValue({ planId: 'plan' })
   mocks.updatePlan.mockResolvedValue({ status: 'written' })
   mocks.resolvePlanId.mockResolvedValue({
@@ -108,9 +108,10 @@ describe('planning completeness at the persistence boundary', () => {
   it.each(['', '# Plan'])(
     'warns and saves an incomplete plan with body %j',
     async (body) => {
-      mocks.resolveForProject.mockResolvedValue([
-        { key: 'planning.completenessCheck', value: 'warn' },
-      ])
+      mocks.resolveForProject.mockResolvedValue({
+        data: [{ key: 'planning.completenessCheck', value: 'warn' }],
+        error: null,
+      })
       const result = await create('org', 'project', {
         title: 'Plan',
         body,
@@ -127,9 +128,10 @@ describe('planning completeness at the persistence boundary', () => {
   it.each(['', '# Plan'])(
     'blocks creation with body %j and a 422 response, leaving persistence untouched',
     async (body) => {
-      mocks.resolveForProject.mockResolvedValue([
-        { key: 'planning.completenessCheck', value: 'block' },
-      ])
+      mocks.resolveForProject.mockResolvedValue({
+        data: [{ key: 'planning.completenessCheck', value: 'block' }],
+        error: null,
+      })
       const result = await create('org', 'project', {
         title: 'Plan',
         body,
@@ -157,9 +159,10 @@ describe('planning completeness at the persistence boundary', () => {
   )
 
   it('checks the resulting body on updates, including metadata-only updates', async () => {
-    mocks.resolveForProject.mockResolvedValue([
-      { key: 'planning.completenessCheck', value: 'block' },
-    ])
+    mocks.resolveForProject.mockResolvedValue({
+      data: [{ key: 'planning.completenessCheck', value: 'block' }],
+      error: null,
+    })
     const result = await update('org', 'project', 'plan', {
       title: 'Plan',
       expectedRevisionId: 'revision',
@@ -176,9 +179,10 @@ describe('planning completeness at the persistence boundary', () => {
   })
 
   it('includes warnings for saved updates and omits them for complete documents', async () => {
-    mocks.resolveForProject.mockResolvedValue([
-      { key: 'planning.completenessCheck', value: 'warn' },
-    ])
+    mocks.resolveForProject.mockResolvedValue({
+      data: [{ key: 'planning.completenessCheck', value: 'warn' }],
+      error: null,
+    })
     const result = await update('org', 'project', 'plan', {
       body: '# Plan',
       expectedRevisionId: 'revision',

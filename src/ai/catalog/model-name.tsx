@@ -23,6 +23,8 @@ export type ModelNameProps = {
   developerLogoKey?: string | null
   size?: 14 | 16 | 20
   showEffort?: boolean
+  /** Off where the logo is already beside the name. */
+  showIcon?: boolean
   /** Optional mark rendered immediately after the model icon and before the model name. */
   afterIcon?: ReactNode
   className?: string
@@ -38,6 +40,7 @@ export function ModelName({
   developerLogoKey = null,
   size = 16,
   showEffort = true,
+  showIcon = true,
   afterIcon = null,
   className,
 }: ModelNameProps) {
@@ -53,7 +56,7 @@ export function ModelName({
   const explicitModelIconKey = iconKey?.trim().startsWith('models/')
     ? iconKey
     : null
-  const resolvedIconKey =
+  const logoKey =
     resolveModelLogoKey({
       model: trimmedKey ?? trimmedRaw ?? name,
       iconKey: explicitModelIconKey,
@@ -61,6 +64,7 @@ export function ModelName({
     resolveModelLogoKey({ model: trimmedRaw }) ??
     resolveModelLogoKey({ model: name }) ??
     resolveModelLogoKey({ developerLogoKey, iconKey })
+  const resolvedIconKey = showIcon ? logoKey : null
 
   const effortSuffix =
     showEffort && trimmedEffort ? (
