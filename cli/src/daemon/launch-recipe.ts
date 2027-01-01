@@ -78,7 +78,23 @@ import { scopedWorkerCommand } from './processes.js'
 import { createUsageDependencies } from './usage-preflight.js'
 import { spawnRunner } from './usage-collector.js'
 import { prepareIsolatedWorktree } from './worktree.js'
-import { ensureEnvFileDir, sweepEnvFiles } from '../runtimes/env-files.js'
+import {
+  credentialEnvFileName,
+  ensureEnvFileDir,
+  sweepEnvFiles,
+} from '../runtimes/env-files.js'
+import {
+  DependencyWaitError,
+  waitForWorkers,
+  type WaitClock,
+} from './dependency-wait.js'
+import { delegationTtlSeconds } from './launch/token.js'
+
+/**
+ * The longest one credential of a Rex worker lasts. The daemon renews it until
+ * the worker ends.
+ */
+const RENEWED_TTL_SECONDS = 7200
 
 /**
  * A refusal on the recipe path. `reason` accepts only the three
@@ -195,19 +211,23 @@ export async function buildLaunchRecipe(input: {
   capabilities?: string[]
   /** Install packages first (true) or never (false); else the setting decides. */
   install?: boolean
+  /** False for a recipe that is only printed: nothing starts from it here. */
+  waitForAfter?: boolean
+  /** How long `--after` may take before the launch gives up. */
+  maxWaitMs?: number
+  /** Stops a launch that is still waiting or installing. */
+  signal?: AbortSignal
+  waitClock?: WaitClock
 }): Promise<PreparedLaunchRecipe> {
-  const { api, executionId } = input
+  const { api, executionId, signal } = input
   const { projects, organizationId } = api
   const host = input.host ?? hostEnvironmentFromProcess()
-  const ttlSeconds = input.maxRuntimeMs
-    ? Math.min(86400, Math.max(60, Math.ceil(input.maxRuntimeMs / 1000)))
-    : 7200
-  // Env files of abandoned recipes outlive their credential by nothing.
-  await sweepEnvFiles(
-    await ensureEnvFileDir(host.homeDir),
-    Date.now(),
-    ttlSeconds * 1000
-  )
+  const stopIfCancelled = () => {
+    if (signal?.aborted)
+      throw new DependencyWaitError('cancelled', 'The launch was canceled.')
+  }
+  // Env files of abandoned recipes go when their own credential expires.
+  await sweepEnvFiles(await ensureEnvFileDir(host.homeDir))
   let cwd = resolve(input.cwd ?? process.cwd())
   const executionResult = await projects.delivery.executions.retrieve(
     organizationId,
@@ -469,9 +489,11 @@ export async function buildLaunchRecipe(input: {
         : 'invalid-config'
     )
   }
+  stopIfCancelled()
   if (input.worktree || input.worktreeSetup) {
     cwd = (
       await prepareIsolatedWorktree({
+        ...(signal ? { signal } : {}),
         repoCwd: cwd,
         ...input.worktreeSetup,
         executionId,
@@ -501,7 +523,9 @@ export async function buildLaunchRecipe(input: {
       const installed = await runWorkspaceInstall(cwd, {
         lockDir: daemonPaths(host.homeDir).dir,
         executionId,
+        ...(signal ? { signal } : {}),
       })
+      stopIfCancelled()
       if (!installed.ok)
         throw new LaunchRecipeError(
           'workspace-not-installed',
@@ -599,6 +623,29 @@ export async function buildLaunchRecipe(input: {
   const suggestion = exhausted
     ? `${selectedAccount} is exhausted (${exhausted.windowKind}, ${resetTime})${otherAccount}.`
     : null
+  // Wait first: the credential and the longest runtime count from the start.
+  const runtime =
+    route.runtime === 't3' ? 't3' : (input.runtime ?? ('rex' as const))
+  if (input.waitForAfter !== false && runtime === 'rex')
+    await waitForWorkers({
+      ...input.waitClock,
+      api,
+      after: snapshot.after ?? [],
+      ...(input.maxWaitMs !== undefined ? { maxWaitMs: input.maxWaitMs } : {}),
+      ...(signal ? { signal } : {}),
+      cancelled: async () => {
+        const own = await projects.delivery.executions
+          .retrieve(organizationId, executionId)
+          .catch(() => null)
+        return Boolean(own?.data?.finishedAt)
+      },
+    })
+  stopIfCancelled()
+  // Only a Rex worker is followed by the daemon, which renews its credential.
+  const ttlSeconds =
+    runtime === 'rex'
+      ? Math.min(RENEWED_TTL_SECONDS, delegationTtlSeconds(input.maxRuntimeMs))
+      : delegationTtlSeconds(input.maxRuntimeMs)
   const issued = await api.launch.issueDelegationToken(executionId, {
     ttlSeconds,
     createdByExecutionId: execution.parentExecutionId ?? undefined,
@@ -613,8 +660,6 @@ export async function buildLaunchRecipe(input: {
     )
   const rights = rightsLine(issued.data.extraCapabilities)
   if (rights) warnings.push(rights)
-  const runtime =
-    route.runtime === 't3' ? 't3' : (input.runtime ?? ('rex' as const))
   let envFile: string | undefined
   let command: string[] | undefined
   try {
@@ -684,6 +729,17 @@ export async function buildLaunchRecipe(input: {
         nativeRef: launchNativeRef(route.harness, nativeSessionId),
         installEnv: configFolderEnv(child.env),
         ...(telemetryCredentialId ? { telemetryCredentialId } : {}),
+        credential: {
+          tokenId: issued.data.id,
+          ...(execution.parentExecutionId
+            ? { createdByExecutionId: execution.parentExecutionId }
+            : {}),
+          ttlSeconds,
+          expiresAt: issued.data.expiresAt,
+        },
+        ...(input.maxRuntimeMs
+          ? { deadlineAt: Date.now() + input.maxRuntimeMs }
+          : {}),
       })
     command = scopedWorkerCommand(
       await workerPromptInput(
@@ -719,7 +775,7 @@ export async function buildLaunchRecipe(input: {
     )
     const recipeEnvFile = join(
       await ensureEnvFileDir(host.homeDir),
-      `recipe-${randomUUID()}.env.json`
+      credentialEnvFileName('recipe', issued.data.expiresAt, randomUUID())
     )
     envFile = recipeEnvFile
     await writeFile(recipeEnvFile, JSON.stringify(child.env), {
@@ -773,6 +829,7 @@ export async function buildLaunchRecipe(input: {
       throw new Error(
         `Projects could not build recipe: ${recipe.error.message}`
       )
+    stopIfCancelled()
     return { ...recipe.data, expiresAt: issued.data.expiresAt }
   } catch (error) {
     if (envFile) await rm(envFile, { force: true }).catch(() => undefined)

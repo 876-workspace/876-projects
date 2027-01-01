@@ -559,20 +559,6 @@ export class RexClient {
     return creation.parse(JSON.parse(stdout)).block_ids[0]
   }
 
-  async wait(blockRef: string) {
-    const target = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$/).parse(blockRef)
-    const args = ['wait', target, '--json', '--for', '24h']
-    let stdout: string
-    try {
-      stdout = await this.call(args, 24 * 60 * 60_000 + this.timeoutMs)
-    } catch (error) {
-      const result = error as { code?: unknown; stdout?: unknown }
-      if (typeof result.code !== 'number' || typeof result.stdout !== 'string' || !result.stdout.trim()) throw error
-      stdout = result.stdout
-    }
-    return exit.parse(JSON.parse(stdout))
-  }
-
   async copyFile(source: string, destination: string) {
     await this.call(['cp', source, `:${destination}`])
   }

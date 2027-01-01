@@ -274,7 +274,6 @@ describe('eight76 delegate launch recipe', () => {
         cwd: home,
         command: ['codex', 'exec'],
         envFile: recipeFixture(home).envFile,
-        after: ['agex_dependency'],
       })
     )
     expect(out.lines).toHaveLength(1)

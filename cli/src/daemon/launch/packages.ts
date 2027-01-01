@@ -90,6 +90,34 @@ export function installingPackages(): {
 }
 
 /**
+ * Kills an install when its launch is canceled, with the processes it started
+ * when it leads a group of its own. Returns what removes the listener.
+ */
+export function killInstallOnAbort(
+  child: { pid?: number; kill(signal: NodeJS.Signals): unknown },
+  signal: AbortSignal | undefined,
+  ownGroup: boolean,
+  onAbort: () => void
+): () => void {
+  if (!signal) return () => undefined
+  const abort = () => {
+    try {
+      if (ownGroup && child.pid) process.kill(-child.pid, 'SIGKILL')
+      else child.kill('SIGKILL')
+    } catch {
+      // It has already exited.
+    }
+    onAbort()
+  }
+  signal.addEventListener('abort', abort, { once: true })
+  return () => signal.removeEventListener('abort', abort)
+}
+
+/** A group of its own, so that a cancel reaches what the installer started. */
+export const installsInOwnGroup = (signal: AbortSignal | undefined) =>
+  Boolean(signal) && process.platform !== 'win32'
+
+/**
  * Runs one folder's install under the daemon's lock for that folder. A
  * launch that waited finds the packages there and does not install again.
  */

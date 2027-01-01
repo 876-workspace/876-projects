@@ -748,7 +748,10 @@ export function createDaemonApi(
         input,
         AbortSignal.timeout(WRITE_TIMEOUT_MS)
       )
-      return !result.error
+      // A repeat of a report that did arrive is refused as finished: done.
+      return (
+        !result.error || result.error.code === 'projects/daemon-command-terminal'
+      )
     },
     async preferences(projectId, keys) {
       const query = `projectId=${encodeURIComponent(projectId)}&keys=${encodeURIComponent(keys.join(','))}`

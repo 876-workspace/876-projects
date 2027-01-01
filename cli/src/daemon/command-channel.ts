@@ -9,6 +9,7 @@ import type {
 import type { MachineCommand } from '@876/projects'
 
 import { resumeEnv } from './child-env.js'
+import { abortableSleep } from './dependency-wait.js'
 import type { DaemonApi, DaemonCommand } from './api.js'
 import type { DelegateStartAnswer } from './delegate-start.js'
 import type { RemoteHeavyJobOutcome } from './remote-job.js'
@@ -110,10 +111,20 @@ async function skipEndedCommand(
   }
 }
 
+/** Between polls while a start is in hand, so that its cancel arrives at once. */
+export const STARTING_POLL_MS = 1_500
+const RESULT_RETRY_MIN_MS = 1_000
+const RESULT_RETRY_MAX_MS = 60_000
+/** A start can outlast its command; its result is still tried for this long. */
+const RESULT_RETRY_FLOOR_MS = 60_000
+
+type WorkCommand = HeavyJobDaemonCommand | DelegateStartDaemonCommand
+
 /**
  * Command channel polling `GET /delivery/daemon/commands?machineId=…`.
  * `resume` commands execute only when `remoteContinue` is enabled; `heavy_job`,
  * `delegate_start` and `cancel` commands execute whenever their runner is configured.
+ * Starts and heavy jobs run one after another; a cancel never waits for them.
  */
 export function startCommandChannel(options: {
   api: () => DaemonApi | null
@@ -175,13 +186,187 @@ export function startCommandChannel(options: {
     }
     return dropped
   }
-  async function tick() {
-    if (running) return
+  /** Starts and heavy jobs, in the order they arrived. */
+  let work: Promise<void> = Promise.resolve()
+  const inHand = new Set<string>()
+  let starting = 0
+
+  /**
+   * Reports a command's result. A report that fails is tried again with growing
+   * pauses, apart from the other commands, until the command expires.
+   */
+  async function reportResult(
+    api: DaemonApi,
+    command: { id: string; expiresAt?: number },
+    input: Parameters<NonNullable<DaemonApi['reportCommandResult']>>[1]
+  ): Promise<void> {
+    const send = async (target: DaemonApi) =>
+      (await target
+        .reportCommandResult?.(command.id, input)
+        .catch(() => false)) !== false
+    if (await send(api)) return
+    options.log(`command ${command.id} result could not be reported`)
+    const until = Math.max(
+      (command.expiresAt ?? 0) * 1000,
+      nowMs() + RESULT_RETRY_FLOOR_MS
+    )
+    void (async () => {
+      let pause = RESULT_RETRY_MIN_MS
+      while (nowMs() < until) {
+        await abortableSleep(
+          Math.min(pause, until - nowMs()),
+          controller.signal
+        )
+        if (controller.signal.aborted) return
+        const current = options.api()
+        if (current && (await send(current))) return
+        pause = Math.min(pause * 2, RESULT_RETRY_MAX_MS)
+      }
+      options.log(
+        `command ${command.id} expired before its result was reported`
+      )
+    })().catch((error: unknown) =>
+      options.log(`command ${command.id}: ${String(error)}`)
+    )
+  }
+
+  async function acknowledge(api: DaemonApi, commandId: string) {
+    const acked = await api.ackCommand!(commandId)
+    if (!acked) options.log(`command ${commandId} could not be acknowledged`)
+    return acked
+  }
+
+  async function runCancel(api: DaemonApi, command: CancelDaemonCommand) {
+    if (!options.cancelExecution) return
+    if (!(await acknowledge(api, command.id))) return
+    let cancelled = false
+    let cancelError: string | undefined
+    try {
+      cancelled = await options.cancelExecution(command)
+    } catch (error) {
+      cancelError = error instanceof Error ? error.message : String(error)
+    }
+    await reportResult(api, command, {
+      machineId: options.machineId,
+      status: cancelError ? 'failed' : 'succeeded',
+      exitCode: cancelError ? 1 : 0,
+      busy: false,
+      ...(cancelError ? { error: cancelError.slice(0, 1_000) } : {}),
+      delegation: {
+        cancelled,
+        executionId: command.payload.executionId,
+      },
+    })
+  }
+
+  async function runStart(api: DaemonApi, command: DelegateStartDaemonCommand) {
+    if (!options.startDelegation) return
+    const executionId = command.payload.executionId || command.executionId
+    if (executionId && (await isExecutionEndedOrCancelled(api, executionId))) {
+      await skipEndedCommand(
+        api,
+        options.machineId,
+        command,
+        executionId,
+        options.log
+      )
+      return
+    }
+    if (!(await acknowledge(api, command.id))) return
+    let started: DelegateStartAnswer
+    try {
+      started = await options.startDelegation(command)
+    } catch (error) {
+      started = {
+        ok: false,
+        executionId: command.payload.executionId,
+        kind: 'recipe-failed',
+        error: error instanceof Error ? error.message : String(error),
+      }
+    }
+    await reportResult(api, command, {
+      machineId: options.machineId,
+      status: started.ok ? 'succeeded' : 'failed',
+      exitCode: started.ok ? 0 : 1,
+      busy: started.ok && started.state === 'queued',
+      ...(started.ok ? {} : { error: started.error.slice(0, 1_000) }),
+      delegation: started as unknown as Record<string, unknown>,
+    })
+  }
+
+  async function runJob(api: DaemonApi, command: HeavyJobDaemonCommand) {
+    if (!options.runHeavyJob) return
+    if (!(await acknowledge(api, command.id))) return
+    let outcome: RemoteHeavyJobOutcome
+    try {
+      outcome = await options.runHeavyJob(
+        command,
+        controller.signal,
+        async () => {
+          await api
+            .reportCommandResult?.(command.id, {
+              machineId: options.machineId,
+              status: 'running',
+            })
+            .catch(() => false)
+        }
+      )
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      outcome = {
+        status: 'failed',
+        exitCode: 1,
+        busy: false,
+        outputTail: '',
+        worktreeRemoved: false,
+        error: message.slice(0, 1_000),
+      }
+    }
+    await reportResult(api, command, {
+      machineId: options.machineId,
+      status: outcome.status,
+      exitCode: outcome.exitCode,
+      busy: outcome.busy,
+      outputTail: outcome.outputTail,
+      worktreeRemoved: outcome.worktreeRemoved,
+      ...(outcome.error ? { error: outcome.error } : {}),
+    })
+  }
+
+  /** Queues a start or a job behind the ones in hand; a repeat is ignored. */
+  function enqueue(api: DaemonApi, command: WorkCommand): Promise<void> | null {
+    if (inHand.has(command.id)) return null
+    inHand.add(command.id)
+    const isStart = command.kind === 'delegate_start'
+    if (isStart) starting++
+    work = work
+      .then(async () => {
+        if (controller.signal.aborted) return
+        if (command.kind === 'delegate_start') await runStart(api, command)
+        else await runJob(api, command)
+      })
+      .catch((error: unknown) =>
+        options.log(
+          `command channel: ${error instanceof Error ? error.message : String(error)}`
+        )
+      )
+      .finally(() => {
+        inHand.delete(command.id)
+        if (isStart) starting--
+      })
+    return work
+  }
+
+  /** One poll. It returns when the commands are handed over, not done. */
+  async function poll(): Promise<Promise<void>[]> {
+    const jobs: Promise<void>[] = []
+    if (running) return jobs
     running = true
     const run = (async () => {
       try {
         if (options.ownsLock && !(await options.ownsLock())) return
-        await options.prepare?.()
+        // The quick polls during a start only look for its cancel.
+        if (!starting) await options.prepare?.()
         if (controller.signal.aborted) return
         const api = options.api()
         if (options.isDraining?.()) return
@@ -211,40 +396,12 @@ export function startCommandChannel(options: {
         )
         if (commands?.length && options.ownsLock && !(await options.ownsLock()))
           return
-        if (commands?.length) backoff.reset()
+        if (commands?.some((command) => !inHand.has(command.id)))
+          backoff.reset()
         for (const command of commands ?? []) {
           if (controller.signal.aborted) break
           if (command.kind === 'cancel') {
-            if (!options.cancelExecution) continue
-            const acked = await api.ackCommand(command.id)
-            if (!acked) {
-              options.log(`command ${command.id} could not be acknowledged`)
-              continue
-            }
-            let cancelled = false
-            let cancelError: string | undefined
-            try {
-              cancelled = await options.cancelExecution(command)
-            } catch (error) {
-              cancelError =
-                error instanceof Error ? error.message : String(error)
-            }
-            const reported = await api
-              .reportCommandResult?.(command.id, {
-                machineId: options.machineId,
-                status: cancelError ? 'failed' : 'succeeded',
-                exitCode: cancelError ? 1 : 0,
-                busy: false,
-                ...(cancelError ? { error: cancelError.slice(0, 1_000) } : {}),
-                delegation: {
-                  cancelled,
-                  executionId: command.payload.executionId,
-                },
-              })
-              .catch(() => false)
-            if (reported === false) {
-              options.log(`command ${command.id} result could not be reported`)
-            }
+            await runCancel(api, command)
             continue
           }
           if (command.kind === 'resume') {
@@ -264,101 +421,12 @@ export function startCommandChannel(options: {
             else options.log(`command ${command.id} could not be started`)
             continue
           }
-          if (command.kind === 'delegate_start') {
-            if (!options.startDelegation) continue
-            const executionId =
-              command.payload.executionId || command.executionId
-            if (
-              executionId &&
-              (await isExecutionEndedOrCancelled(api, executionId))
-            ) {
-              await skipEndedCommand(
-                api,
-                options.machineId,
-                command,
-                executionId,
-                options.log
-              )
-              continue
-            }
-            const acked = await api.ackCommand(command.id)
-            if (!acked) {
-              options.log(`command ${command.id} could not be acknowledged`)
-              continue
-            }
-            let started: DelegateStartAnswer
-            try {
-              started = await options.startDelegation(command)
-            } catch (error) {
-              started = {
-                ok: false,
-                executionId: command.payload.executionId,
-                kind: 'recipe-failed',
-                error: error instanceof Error ? error.message : String(error),
-              }
-            }
-            const reported = await api
-              .reportCommandResult?.(command.id, {
-                machineId: options.machineId,
-                status: started.ok ? 'succeeded' : 'failed',
-                exitCode: started.ok ? 0 : 1,
-                busy: started.ok && started.state === 'queued',
-                ...(started.ok ? {} : { error: started.error.slice(0, 1_000) }),
-                delegation: started as unknown as Record<string, unknown>,
-              })
-              .catch(() => false)
-            if (reported === false) {
-              options.log(`command ${command.id} result could not be reported`)
-            }
-            continue
-          }
-          if (command.kind === 'heavy_job') {
-            if (!options.runHeavyJob) continue
-            const acked = await api.ackCommand(command.id)
-            if (!acked) {
-              options.log(`command ${command.id} could not be acknowledged`)
-              continue
-            }
-            let outcome: RemoteHeavyJobOutcome
-            try {
-              outcome = await options.runHeavyJob(
-                command,
-                controller.signal,
-                async () => {
-                  await api
-                    .reportCommandResult?.(command.id, {
-                      machineId: options.machineId,
-                      status: 'running',
-                    })
-                    .catch(() => false)
-                }
-              )
-            } catch (error) {
-              const message =
-                error instanceof Error ? error.message : String(error)
-              outcome = {
-                status: 'failed',
-                exitCode: 1,
-                busy: false,
-                outputTail: '',
-                worktreeRemoved: false,
-                error: message.slice(0, 1_000),
-              }
-            }
-            const reported = await api
-              .reportCommandResult?.(command.id, {
-                machineId: options.machineId,
-                status: outcome.status,
-                exitCode: outcome.exitCode,
-                busy: outcome.busy,
-                outputTail: outcome.outputTail,
-                worktreeRemoved: outcome.worktreeRemoved,
-                ...(outcome.error ? { error: outcome.error } : {}),
-              })
-              .catch(() => false)
-            if (reported === false) {
-              options.log(`command ${command.id} result could not be reported`)
-            }
+          if (
+            (command.kind === 'delegate_start' && options.startDelegation) ||
+            (command.kind === 'heavy_job' && options.runHeavyJob)
+          ) {
+            const job = enqueue(api, command)
+            if (job) jobs.push(job)
           }
         }
       } catch (error) {
@@ -372,6 +440,11 @@ export function startCommandChannel(options: {
     })()
     inFlight = run
     await run
+    return jobs
+  }
+  /** Polls, and resolves when what this poll handed over is done. */
+  async function tick() {
+    await Promise.all(await poll())
   }
   let timer: ReturnType<typeof setTimeout> | undefined
   const schedule = () => {
@@ -383,8 +456,8 @@ export function startCommandChannel(options: {
       lastActivity = signature
     }
     timer = setTimeout(
-      () => void tick().finally(schedule),
-      options.intervalMs ?? backoff.next()
+      () => void poll().finally(schedule),
+      options.intervalMs ?? (starting ? STARTING_POLL_MS : backoff.next())
     )
     timer.unref?.()
   }
@@ -403,6 +476,7 @@ export function startCommandChannel(options: {
     },
     async settle() {
       await inFlight
+      await work
     },
   }
 }

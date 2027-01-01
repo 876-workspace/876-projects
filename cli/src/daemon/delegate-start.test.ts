@@ -147,10 +147,7 @@ describe('a launch sent by another machine', () => {
 
     finished.add('agex_first')
     await vi.waitFor(() => expect(starter.waiting).toBe(0))
-    // The finished workers have no block here to wait for.
-    expect(rexMock.launchRexRecipe).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ after: [] })
-    )
+    expect(rexMock.launchRexRecipe).toHaveBeenCalledOnce()
   })
 
   it('starts nothing when the launch was canceled while it waited', async () => {
@@ -159,6 +156,27 @@ describe('a launch sent by another machine', () => {
     finished.add('agex_child')
     await vi.waitFor(() => expect(starter.waiting).toBe(0))
     expect(recipeMock.buildLaunchRecipe).not.toHaveBeenCalled()
+  })
+
+  it('stops a start that still installs when it is canceled', async () => {
+    recipeMock.buildLaunchRecipe.mockImplementationOnce(
+      ({ signal }: { signal: AbortSignal }) =>
+        new Promise<never>((_resolve, reject) =>
+          signal.addEventListener('abort', () =>
+            reject(new Error('The launch was canceled.'))
+          )
+        )
+    )
+    const answer = start()
+    await vi.waitFor(() =>
+      expect(recipeMock.buildLaunchRecipe).toHaveBeenCalled()
+    )
+
+    await expect(starter.cancel('agex_child')).resolves.toBe(true)
+    await expect(answer).resolves.toMatchObject({ ok: false })
+    expect(rexMock.launchRexRecipe).not.toHaveBeenCalled()
+    // A worker that runs is for Rex to stop.
+    await expect(starter.cancel('agex_child')).resolves.toBe(false)
   })
 
   it('ends a waiting launch when the daemon stops', async () => {

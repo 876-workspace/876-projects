@@ -2,10 +2,12 @@ import { z } from 'zod'
 import type { StoredEndReason } from '../agent-end-reason.js'
 import { request } from '../request.js'
 import {
+  claimLocationResultSchema,
   claimOrCreateResultSchema,
   issueClaimLineSchema,
   pathCheckResultSchema,
   pathIndexSchema,
+  type ClaimLocationInput,
   type ClaimOrCreateInput,
   type PathCheckInput,
 } from '../types/issue-claims.js'
@@ -467,6 +469,27 @@ export function createAgentSessionsResource(runtime: Runtime) {
           ...options,
         },
         claimOrCreateResultSchema
+      )
+    },
+    /**
+     * Adds repository, branch and machine to a session's claims; refused with
+     * SCOPE_CONFLICT when its scope is held there.
+     */
+    claimLocation(
+      organizationId: string,
+      sessionId: string,
+      input: ClaimLocationInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `/v1/organizations/${encodeURIComponent(organizationId)}/delivery/agent-sessions/${encodeURIComponent(sessionId)}/claim-location`,
+          body: input,
+          ...options,
+        },
+        claimLocationResultSchema
       )
     },
     /** The server's verdict for one edit: allow, extend (the path joins the session's claim) or block. */

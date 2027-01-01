@@ -584,3 +584,134 @@ describe('daemon command-channel idle backoff', () => {
     channel.stop()
   })
 })
+
+const remoteCommand = {
+  object: 'daemon-command' as const,
+  machineId: 'machine-uuid',
+  machineLabel: 'foxy-boxy',
+  status: 'pending' as const,
+  executionId: 'agex_remote_1',
+  runId: 'imprun_1',
+  requestedByExecutionId: 'agex_parent',
+  result: null,
+  createdAt: 100,
+  acknowledgedAt: null,
+  startedAt: null,
+  finishedAt: null,
+}
+const startCommand = {
+  ...remoteCommand,
+  id: 'dcmd_start',
+  kind: 'delegate_start' as const,
+  payload: { executionId: 'agex_remote_1', cwd: '/remote' },
+}
+
+describe('daemon command-channel during a slow start', () => {
+  afterEach(() => vi.useRealTimers())
+
+  // One loop awaited each command, so a cancel waited behind a start that
+  // installed packages for ten minutes.
+  it('carries out a cancel within two seconds of the next command', async () => {
+    vi.useFakeTimers()
+    const cancel = {
+      ...remoteCommand,
+      id: 'dcmd_cancel',
+      kind: 'cancel' as const,
+      payload: { executionId: 'agex_remote_1' },
+      expiresAt: 10_000,
+    }
+    let pending: unknown[] = [{ ...startCommand, expiresAt: 10_000 }]
+    let abort!: () => void
+    const startDelegation = vi.fn(
+      () =>
+        new Promise<never>((_resolve, reject) => {
+          abort = () => reject(new Error('The launch was canceled.'))
+        })
+    )
+    const cancelExecution = vi.fn(async () => {
+      abort()
+      return true
+    })
+    const reportCommandResult = vi.fn(async () => true)
+    const prepare = vi.fn(async () => {})
+    const channel = startCommandChannel({
+      machineId: 'machine-uuid',
+      api: () =>
+        ({
+          commands: vi.fn(async () => pending),
+          ackCommand: vi.fn(async () => true),
+          reportCommandResult,
+        }) as unknown as DaemonApi,
+      prepare,
+      launchResume: vi.fn(),
+      startDelegation,
+      cancelExecution,
+      log: vi.fn(),
+    })
+    try {
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect(startDelegation).toHaveBeenCalledTimes(1)
+      pending = [cancel]
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(cancelExecution).toHaveBeenCalledTimes(1)
+      // The quick polls do not send a heartbeat each.
+      expect(prepare).toHaveBeenCalledTimes(1)
+      expect(reportCommandResult).toHaveBeenCalledWith(
+        'dcmd_start',
+        expect.objectContaining({ status: 'failed' })
+      )
+    } finally {
+      channel.stop()
+    }
+  })
+
+  it('repeats a result that could not be reported until the caller can read it', async () => {
+    vi.useFakeTimers()
+    const reportCommandResult = vi
+      .fn()
+      .mockResolvedValueOnce(false)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(true)
+    const refusal = {
+      ok: false as const,
+      executionId: 'agex_remote_1',
+      kind: 'auth-required',
+      error: 'codex is signed out.',
+    }
+    let pending: unknown[] = [
+      { ...startCommand, expiresAt: Date.now() / 1000 + 300 },
+    ]
+    const channel = startCommandChannel({
+      machineId: 'machine-uuid',
+      api: () =>
+        ({
+          commands: vi.fn(async () => pending),
+          ackCommand: vi.fn(async () => true),
+          reportCommandResult,
+        }) as unknown as DaemonApi,
+      launchResume: vi.fn(),
+      startDelegation: vi.fn(async () => refusal),
+      log: vi.fn(),
+      intervalMs: 1_000_000,
+    })
+    try {
+      await channel.tick()
+      pending = []
+      expect(reportCommandResult).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(1_000)
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(reportCommandResult).toHaveBeenCalledTimes(3)
+      expect(reportCommandResult).toHaveBeenLastCalledWith(
+        'dcmd_start',
+        expect.objectContaining({
+          status: 'failed',
+          error: 'codex is signed out.',
+        })
+      )
+      await vi.advanceTimersByTimeAsync(600_000)
+      expect(reportCommandResult).toHaveBeenCalledTimes(3)
+    } finally {
+      channel.stop()
+    }
+  })
+})

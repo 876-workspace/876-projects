@@ -33,9 +33,6 @@ switch (command[0]) {
   case 'whoami': console.log(JSON.stringify({rex_version: '1.0.1', api_revision: 31, instance_id: 'server'})); break
   case 'list': console.log(JSON.stringify({sessions: has('listed') ? [{session_id: 'session:123'}] : []})); break
   case 'new': console.log(JSON.stringify({session_id: 'session:123'})); break
-  case 'wait':
-    if (has('waitfail')) { process.exitCode = 1; break }
-    console.log(JSON.stringify({exit_code: 2})); process.exitCode = 2; break
   case 'cp': {
     const target = expand(command[2].slice(1))
     fs.mkdirSync(require('node:path').dirname(target), {recursive: true})
@@ -83,7 +80,6 @@ describe('Rex runner', () => {
           cwd: dir,
           command: ['sh', '-c', 'printf %s "$DELEGATION_TOKEN"'],
           env: { DELEGATION_TOKEN: secret },
-          after: ['block:123', 'block:456'],
           machine,
           homeDir: dir,
         },
@@ -101,8 +97,6 @@ describe('Rex runner', () => {
         'whoami',
         'list',
         'new',
-        'wait',
-        'wait',
         ...(machine ? ['run', 'cp'] : []),
         'run',
         'block',
@@ -283,13 +277,6 @@ describe('Rex runner', () => {
       const error = await runInRex(launch({ env: { 'bad-key': '1' } }), client).catch((e) => e)
       expect(error).toMatchObject({ kind: 'environment-invalid', message: 'Invalid Rex environment entry' })
       expect(await envFiles()).toEqual([])
-    })
-
-    it('reports a failed dependency wait as dependency-failed', async () => {
-      const client = await fakeRex()
-      await writeFile(join(dir, 'waitfail'), '')
-      const error = await runInRex(launch({ after: ['block:123'] }), client).catch((e) => e)
-      expect(error).toMatchObject({ kind: 'dependency-failed' })
     })
 
     it('treats a failed run as created when Rex lists a block with the label', async () => {

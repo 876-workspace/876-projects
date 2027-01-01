@@ -3841,7 +3841,21 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
       status: 'implementing',
       startedAt: timestamp,
     })
-    const findMany = vi.fn().mockResolvedValueOnce([{ id: 'sub-open' }])
+    // A sub-agent of a sub-agent moves too, also under one that has ended.
+    const open = { finishedAt: null, sessionOutcome: null }
+    const tree: Record<string, object[]> = {
+      'root-standing': [
+        { id: 'sub-open', ...open },
+        { id: 'sub-ended', finishedAt: timestamp, sessionOutcome: 'completed' },
+      ],
+      'sub-open': [{ id: 'sub-of-open', ...open }],
+      'sub-ended': [{ id: 'sub-of-ended', ...open }],
+    }
+    const findMany = vi.fn(
+      async ({ where }: { where: { parentExecutionId: { in: string[] } } }) =>
+        where.parentExecutionId.in.flatMap((id) => tree[id] ?? [])
+    )
+    const moved = ['sub-open', 'sub-of-open', 'sub-of-ended']
     const sharedUpdateMany = tx.execution.updateMany
     const updateMany = vi.fn().mockResolvedValue({ count: 1 })
     ;(
@@ -3893,14 +3907,14 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
       expect(updated.data?.runId).toBe('run-proj-252')
       expect(updated.data?.issueKey).toBe('PROJ-252')
       expect(updateMany).toHaveBeenCalledWith({
-        where: { tenantId: 'tenant', id: { in: ['sub-open'] } },
+        where: { tenantId: 'tenant', id: { in: moved } },
         data: { runId: 'run-proj-252', updatedAt: timestamp },
       })
       const claims = await import('../issue-claims/index.js')
       expect(claims.releaseForExecutions).toHaveBeenCalledWith(
         tx,
         'tenant',
-        ['root-standing', 'sub-open'],
+        ['root-standing', ...moved],
         'moved',
         timestamp,
         'iss_real_252'

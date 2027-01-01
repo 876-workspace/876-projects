@@ -12,7 +12,6 @@ export type RexLaunch = {
   cwd: string
   command: string[]
   env: Record<string, string>
-  after?: string[]
   machine?: string
   /** Home directory that owns `.876/run/env`, where the private env file is written. */
   homeDir: string
@@ -22,7 +21,6 @@ export type RexLaunchErrorKind =
   | 'rex-unavailable'
   | 'rex-incompatible'
   | 'environment-invalid'
-  | 'dependency-failed'
   | 'rex-launch-rejected'
 
 export const REX_UNAVAILABLE_HINT =
@@ -106,18 +104,6 @@ async function startBlock(launch: RexLaunch, client: RexClient) {
       { cause: error }
     )
   }
-  for (const dependency of launch.after ?? []) {
-    try {
-      await rex.wait(dependency)
-    } catch (error) {
-      throw new RexLaunchError(
-        'dependency-failed',
-        `Waiting for ${dependency} failed: ${describe(error)}`,
-        { cause: error }
-      )
-    }
-  }
-
   const name = `eight76-${randomUUID()}.env`
   const file = join(dir, name)
   const remoteFile = `~/.876/run/env/${name}`

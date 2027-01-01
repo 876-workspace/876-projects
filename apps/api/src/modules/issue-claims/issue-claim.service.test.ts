@@ -15,6 +15,7 @@ import {
   ClaimRefusedError,
   claimIssue,
   claimRefusal,
+  locateClaims,
   releaseForExecutions,
   releaseLapsed,
   type ClaimRequest,
@@ -410,6 +411,41 @@ describe('claimIssue', () => {
       expect(refusal).toBeInstanceOf(ClaimRefusedError)
       expect(refusal.code).toBe('SCOPE_CONFLICT')
       expect(refusal.options.params.holder).toContain('ex_a')
+    })
+
+    // A claim made for a launch on another machine has no repository, so two
+    // overlapping scopes passed until the daemon there named it.
+    it('refuses the second launch once its machine names repository and branch', async () => {
+      const store = createStore()
+      store.addExecution('ex_a')
+      store.addExecution('ex_b')
+      await claimIssue(store.tx, scoped({ scopePaths: ['apps/api/src/**'] }))
+      await claimIssue(
+        store.tx,
+        base({
+          issueId: 'i_2',
+          runId: 'run_b',
+          executionId: 'ex_b',
+          scopePaths: ['apps/api/src/modules/**'],
+        })
+      )
+      const locate = (branch: string) =>
+        locateClaims(store.tx, {
+          tenantId: 't_1',
+          executionId: 'ex_b',
+          repository: 'git@github.com:Acme/repo.git',
+          branch,
+          timestamp: 1100n,
+        })
+      const refusal = await locate('feature/x').catch((error) => error)
+      expect(refusal).toMatchObject({ code: 'SCOPE_CONFLICT' })
+      expect(store.claims[1]!.repository).toBeNull()
+
+      await expect(locate('feature/other')).resolves.toBe(1)
+      expect(store.claims[1]).toMatchObject({
+        repository: 'github.com/acme/repo',
+        branch: 'feature/other',
+      })
     })
 
     it('conflicts across raw remote URL forms of the same repository', async () => {

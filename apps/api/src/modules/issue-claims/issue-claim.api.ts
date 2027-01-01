@@ -13,7 +13,11 @@ import {
   claimsVersion,
   loadPathHolders,
 } from './issue-claim.pathcheck.js'
-import { claimRefusal, ClaimRefusedError } from './issue-claim.service.js'
+import {
+  claimRefusal,
+  ClaimRefusedError,
+  locateClaims,
+} from './issue-claim.service.js'
 import {
   redactHolder,
   type PathIndex,
@@ -54,6 +58,13 @@ export const pathCheckSchema = z.strictObject({
   checkout: text(200).optional(),
 })
 export type PathCheckInput = z.infer<typeof pathCheckSchema>
+
+export const claimLocationSchema = z.strictObject({
+  repository: text(300),
+  branch: text(300).optional(),
+  machineId: text(200).optional(),
+})
+export type ClaimLocationInput = z.infer<typeof claimLocationSchema>
 
 export type ClaimOrCreateResult =
   | {
@@ -169,6 +180,34 @@ export async function claimOrCreate(
       },
       error: null,
     }
+  } catch (error) {
+    const refusal = claimRefusal(error)
+    if (refusal) return { data: null, error: refusal }
+    throw error
+  }
+}
+
+/** Adds repository, branch and machine to the claims a session holds. */
+export async function claimLocation(
+  organizationId: string,
+  sessionId: string,
+  input: ClaimLocationInput
+): Promise<ServiceResult<{ claims: number }>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error)
+    return { data: null, error: withErrorField(tenant.error, 'organizationId') }
+  try {
+    const claims = await transaction((tx) =>
+      locateClaims(tx, {
+        tenantId: tenant.data.id,
+        executionId: sessionId,
+        repository: input.repository,
+        branch: input.branch ?? null,
+        machineId: input.machineId ?? null,
+        timestamp: now(),
+      })
+    )
+    return { data: { claims }, error: null }
   } catch (error) {
     const refusal = claimRefusal(error)
     if (refusal) return { data: null, error: refusal }

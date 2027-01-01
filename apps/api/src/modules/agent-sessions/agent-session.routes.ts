@@ -122,6 +122,11 @@ export function createAgentSessionRouter(): Router {
     [...auth, orgScope, guardSessionWrite],
     controller.checkPath
   )
+  router.post(
+    '/delivery/agent-sessions/:sessionId/claim-location',
+    [...auth, orgScope, guardSessionWrite],
+    controller.locateClaim
+  )
   router.get(
     '/delivery/issue-claims/index',
     [...auth, orgScope],

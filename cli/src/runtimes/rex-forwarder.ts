@@ -19,7 +19,11 @@ import {
 import {
   readLaunchRecord,
   removeLaunchRecord,
+  workerCredentialSchema,
+  type WorkerCredential,
 } from '../daemon/launch/launch-record.js'
+import { startDelegationRefresh } from '../daemon/credential-refresh.js'
+import type { LaunchProjectsClient } from '../projects.js'
 import { createCodexStreamParser } from '../daemon/taps/codex-stream.js'
 import { USAGE_READ_MS } from '../daemon/heartbeat.js'
 import { configFolderEnv } from '../daemon/session-artifacts.js'
@@ -88,6 +92,8 @@ const trackedSchema = z.object({
   configDir: z.string().optional(),
   /** Of a recipe launch; revoked when its worker ends. */
   telemetryCredentialId: z.string().optional(),
+  /** The worker's delegation token, renewed here until the worker ends. */
+  credential: workerCredentialSchema.optional(),
   tap: z
     .object({
       harness: z.string(),
@@ -128,6 +134,7 @@ export type RexLaunchMetadata = Partial<RexAdmissionMetadata> & {
   nativeRef?: string | null
   tap?: LaunchTapParams
   tapRuntime?: LaunchTapRuntime
+  credential?: WorkerCredential
 }
 export type RexFacts = {
   kind: 'rex'
@@ -174,6 +181,11 @@ const rexError = (exit: RexExit | undefined): string | null =>
 const exitText = (exit: RexExit): string =>
   rexError(exit) ?? `Exited with code ${exit.exit_code}`
 
+type ForwarderApi = Pick<
+  DaemonApi,
+  'reports' | 'session' | 'usageTrackingEnabled' | 'activity'
+>
+
 type Options = {
   /** A recipe block that ends this soon without a report never started; 0 disables. */
   failedLaunchMs?: number
@@ -190,13 +202,9 @@ type Options = {
     | 'close'
   >
   outbox: Pick<Outbox, 'enqueue'>
-  api?:
-    | (() => Pick<
-        DaemonApi,
-        'reports' | 'session' | 'usageTrackingEnabled'
-      > | null)
-    | null
-    | Pick<DaemonApi, 'reports' | 'session' | 'usageTrackingEnabled'>
+  api?: (() => ForwarderApi | null) | null | ForwarderApi
+  /** Renews a worker's delegation token with the daemon's own credential. */
+  refreshDelegationToken?: LaunchProjectsClient['refreshDelegationToken']
   machineId: string
   homeDir?: string
   launchTap?: typeof createLaunchTap
@@ -230,6 +238,9 @@ async function hostBootTimeMs(): Promise<number | null> {
   return match ? Number(match[1]) * 1000 : null
 }
 
+/** The longest delay that a timer takes. */
+const MAX_TIMER_MS = 2 ** 31 - 1
+
 /** Observes Rex-owned processes. All Projects mutations are queued durably. */
 export class RexForwarder {
   private tracked = new Map<string, Tracked>()
@@ -257,6 +268,12 @@ export class RexForwarder {
   private readonly launchTaps = new Map<string, LaunchTapRuntime>()
   private readonly observersByRef = new Map<string, string>()
   private readonly usageCaptures = new Map<string, UsageCaptureState>()
+  /** By block: what stops the renewal of its worker's access. */
+  private readonly renewals = new Map<string, () => Promise<void>>()
+  private readonly deadlineTimers = new Map<
+    string,
+    ReturnType<typeof setTimeout>
+  >()
 
   constructor(private readonly options: Options) {}
   get facts() {
@@ -308,6 +325,100 @@ export class RexForwarder {
       }
     }
     this.initialized = true
+    // Renewals and deadlines go on after a restart, also while Rex is away.
+    for (const [ref, entry] of this.tracked) this.watch(ref, entry)
+  }
+
+  private now() {
+    return this.options.now?.() ?? Date.now()
+  }
+
+  /** Keeps a worker's access and holds it to its longest runtime. */
+  private watch(ref: string, entry: Tracked) {
+    if (entry.terminal || this.controller.signal.aborted) return
+    this.watchDeadline(ref, entry)
+    this.renewAccess(ref, entry)
+  }
+
+  private watchDeadline(ref: string, entry: Tracked) {
+    if (entry.deadlineAt === undefined || this.deadlineTimers.has(ref)) return
+    const timer = setTimeout(
+      () => {
+        this.deadlineTimers.delete(ref)
+        void this.queue(async () => {
+          const current = this.tracked.get(ref)
+          if (!current || current.terminal) return
+          // A wait longer than one timer is taken up again.
+          if ((current.deadlineAt ?? 0) > this.now())
+            return this.watchDeadline(ref, current)
+          await this.stopWorker(ref, current, 'max-runtime')
+        }).catch((error) =>
+          this.options.log(`Rex deadline stop failed: ${String(error)}`)
+        )
+      },
+      Math.min(MAX_TIMER_MS, Math.max(0, entry.deadlineAt - this.now()))
+    )
+    timer.unref?.()
+    this.deadlineTimers.set(ref, timer)
+  }
+
+  private renewAccess(ref: string, entry: Tracked) {
+    const { credential, executionId, deadlineAt } = entry
+    const refreshDelegationToken = this.options.refreshDelegationToken
+    if (!credential || !refreshDelegationToken || this.renewals.has(ref)) return
+    if (deadlineAt !== undefined && deadlineAt <= this.now()) return
+    this.renewals.set(
+      ref,
+      startDelegationRefresh(
+        { refreshDelegationToken },
+        credential.tokenId,
+        credential.createdByExecutionId,
+        credential.ttlSeconds,
+        credential.expiresAt,
+        {
+          push: (message) => {
+            this.options.log(`${executionId}: ${message}`)
+            return 0
+          },
+        },
+        {
+          onRenewed: (expiresAt) => {
+            credential.expiresAt = expiresAt
+            void this.queue(() => this.save()).catch((error) =>
+              this.options.log(`Rex state save failed: ${String(error)}`)
+            )
+          },
+          onEnding: (expiresAt) => {
+            void this.reportAccessEnding(executionId, expiresAt).catch(
+              (error) =>
+                this.options.log(
+                  `Access notice of ${executionId} failed: ${String(error)}`
+                )
+            )
+          },
+        }
+      )
+    )
+  }
+
+  /** Puts on the session when the access of its worker ends. */
+  private async reportAccessEnding(executionId: string, expiresAt: number) {
+    const at = new Date(expiresAt * 1000).toISOString()
+    const text = `Access of this worker ends at ${at}: it could not be renewed.`
+    this.options.log(`${executionId}: ${text}`)
+    if (await this.hasEnded(executionId)) return
+    await this.resolveApi()?.activity?.(executionId, text, false)
+  }
+
+  private stopRenewal(ref: string) {
+    void this.renewals.get(ref)?.()
+    this.renewals.delete(ref)
+  }
+
+  private unwatch(ref: string) {
+    clearTimeout(this.deadlineTimers.get(ref))
+    this.deadlineTimers.delete(ref)
+    this.stopRenewal(ref)
   }
 
   private async save() {
@@ -404,10 +515,14 @@ export class RexForwarder {
   ) {
     entry.stopReason = reason
     entry.cancelReason = detail
+    if (reason === 'max-runtime') this.stopRenewal(ref)
     try {
       await this.options.client.close(ref)
     } catch (error) {
       this.options.log(`Rex block close failed: ${String(error)}`)
+      // A worker past its runtime may still run: the next pass tries again,
+      // and it is not reported as stopped before that.
+      if (reason === 'max-runtime') return
     }
     await this.terminal(ref, entry)
   }
@@ -481,6 +596,10 @@ export class RexForwarder {
             entry.nativeRef = metadata.nativeRef
             changed = true
           }
+          if (metadata.credential && !entry.credential) {
+            entry.credential = metadata.credential
+            changed = true
+          }
           if (
             metadata.tap &&
             JSON.stringify(entry.tap) !== JSON.stringify(metadata.tap)
@@ -505,6 +624,7 @@ export class RexForwarder {
         if (!entry.terminal && entry.tap && !this.taps.has(blockRef))
           this.startLaunchTap(blockRef, entry)
         if (changed) await this.save()
+        this.watch(blockRef, entry)
         if (entry.terminal || !pid) return
         if (entry.pid && entry.pid !== pid) {
           await this.terminal(
@@ -563,6 +683,7 @@ export class RexForwarder {
         : {}),
       ...(metadata?.nativeRef ? { nativeRef: metadata.nativeRef } : {}),
       ...(metadata?.tap ? { tap: metadata.tap } : {}),
+      ...(metadata?.credential ? { credential: metadata.credential } : {}),
       ...(this.registrations.get(ref) === baseExecutionId(executionId)
         ? this.sessions.get(ref)
         : {}),
@@ -573,7 +694,14 @@ export class RexForwarder {
       entry.installEnv = configFolderEnv(metadata.tapRuntime.installEnv)
     }
     this.tracked.set(ref, entry)
+    // A later attempt of the same execution keeps the first deadline.
+    if (
+      entry.deadlineAt !== undefined &&
+      !this.deadlines.has(entry.executionId)
+    )
+      this.deadlines.set(entry.executionId, entry.deadlineAt)
     await this.save()
+    this.watch(ref, entry)
     if (hasAdmission(metadata)) await this.claimAdmission(metadata, ref, pid)
     await this.sendStarted(ref, entry)
     this.startLaunchTap(ref, entry)
@@ -868,8 +996,14 @@ export class RexForwarder {
             `Rex telemetry credential revoke failed for ${entry.executionId}: ${String(error)}`
           )
         )
-    if (this.options.homeDir && executionLabel.test(entry.label))
-      await removeLaunchRecord(this.options.homeDir, entry.executionId)
+    const { homeDir } = this.options
+    if (!homeDir || !executionLabel.test(entry.label)) return
+    // A restart leaves the record of the next attempt, with a token of its
+    // own, before it closes this block.
+    const record = await readLaunchRecord(homeDir, entry.executionId)
+    const next = record?.credential?.tokenId
+    if (next && next !== entry.credential?.tokenId) return
+    await removeLaunchRecord(homeDir, entry.executionId)
   }
 
   private resolveApi() {
@@ -1046,6 +1180,7 @@ export class RexForwarder {
     detail = 'Rex server restarted'
   ) {
     if (entry.terminal) return
+    this.unwatch(ref)
     await this.stopLaunchTap(ref, entry, exit)
     await this.endLaunchRecord(entry)
     const fileReport = await this.submitReport(entry)
@@ -1201,7 +1336,10 @@ export class RexForwarder {
     if (entry?.terminal) return
     if (!entry && this.waitsForLaunchMetadata(id)) return
     // A block that an earlier daemon version tracked has no record yet.
-    if (entry) await this.applyLaunchRecord(entry)
+    if (entry) {
+      await this.applyLaunchRecord(entry)
+      this.watch(ref, entry)
+    }
     const process = await this.options.client.process(ref)
     const pid = process.child?.pid ?? null
     if (!entry) entry = await this.recordStarted(ref, id, label, pid)
@@ -1370,6 +1508,13 @@ export class RexForwarder {
 
   async stop() {
     this.controller.abort()
+    for (const timer of this.deadlineTimers.values()) clearTimeout(timer)
+    this.deadlineTimers.clear()
+    const renewals = [...this.renewals.values()]
+    this.renewals.clear()
+    await Promise.all(renewals.map((stopRenewal) => stopRenewal()))
+    // A renewed expiry is saved behind the queue: it must reach the disk.
+    await this.serial
     await this.task
   }
 

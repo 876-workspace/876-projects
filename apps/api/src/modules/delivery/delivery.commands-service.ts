@@ -170,6 +170,7 @@ export async function submitDaemonCommand(
       ...(input.maxRuntimeMs !== undefined
         ? { maxRuntimeMs: input.maxRuntimeMs }
         : {}),
+      ...(input.maxWaitMs !== undefined ? { maxWaitMs: input.maxWaitMs } : {}),
       ...(input.reportPath !== undefined
         ? { reportPath: input.reportPath }
         : {}),

@@ -16,7 +16,6 @@ export type StartRexRecipeInput = {
   command: string[]
   envFile?: string
   env?: Record<string, string>
-  after?: string[]
   client?: RexClient
 }
 
@@ -66,7 +65,7 @@ const BINDING_RETRY_DELAYS_MS = [500, 2000, 5000] as const
 export async function startRexRecipe(
   input: StartRexRecipeInput
 ): Promise<StartRexRecipeResult> {
-  const { executionId, label, cwd, command, after } = input
+  const { executionId, label, cwd, command } = input
   try {
     let environment: Record<string, string>
     if (input.envFile) {
@@ -89,7 +88,6 @@ export async function startRexRecipe(
         cwd,
         command,
         env: environment,
-        after,
         homeDir: input.homeDir,
       },
       input.client ?? new RexClient()

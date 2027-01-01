@@ -207,6 +207,10 @@ describe('MCP delegate tools', () => {
 
   it('reports how to start Rex when Rex is unavailable', async () => {
     const { client: operator } = createClient()
+    vi.spyOn(operator.delivery.delegation, 'runtimeUpdate').mockResolvedValue({
+      data: {},
+      error: null,
+    } as never)
     process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
     vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
       data: { status: 'running' },
@@ -616,6 +620,10 @@ describe('MCP delegate tools', () => {
 
   it('maps recipe preflight error codes to projects/ codes with verbatim guidance text', async () => {
     const { client: operator } = createClient()
+    vi.spyOn(operator.delivery.delegation, 'runtimeUpdate').mockResolvedValue({
+      data: {},
+      error: null,
+    } as never)
 
     process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
 
@@ -1180,6 +1188,10 @@ describe('MCP delegate tools', () => {
 
   it('delegate reports a missing install when the recipe cannot resolve a harness', async () => {
     const { client: operator } = createClient()
+    vi.spyOn(operator.delivery.delegation, 'runtimeUpdate').mockResolvedValue({
+      data: {},
+      error: null,
+    } as never)
     vi.mocked(buildLaunchRecipe).mockRejectedValueOnce(
       new LaunchRecipeError('no-install', 'No install on this machine.')
     )

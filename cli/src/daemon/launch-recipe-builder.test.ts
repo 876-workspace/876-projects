@@ -24,6 +24,7 @@ import { readLaunchRecord } from './launch/launch-record.js'
 import { getHarnessAuthCheckCommand, runPreflight } from './preflight.js'
 import type { DelegationRejectReason, LaunchRecipeInput } from '@876/projects'
 import type { DelegationApi } from './delegations.js'
+import { prepareRecipe } from './recipe-launch.js'
 
 const fixture = vi.hoisted(() => ({
   harness: 'codex',
@@ -99,12 +100,15 @@ vi.mock('./processes.js', async (importOriginal) => {
   }
 })
 const response = <T>(data: T) => ({ data, error: null })
+/** The worker that the fixture launch follows with `--after`. */
+const dependency: { finishedAt: number | null } = { finishedAt: 1 }
 
 describe('build launch recipe', () => {
   let home: string
   let api: DelegationApi
   beforeEach(async () => {
     vi.clearAllMocks()
+    dependency.finishedAt = 1
     home = await mkdtemp(join(tmpdir(), 'recipe-test-'))
     Object.assign(fixture, {
       harness: 'codex',
@@ -121,8 +125,11 @@ describe('build launch recipe', () => {
       projects: {
         delivery: {
           executions: {
-            retrieve: async () =>
+            retrieve: async (_org: string, id: string) =>
               response({
+                ...(id === 'exec_dependency'
+                  ? { finishedAt: dependency.finishedAt, status: 'completed' }
+                  : {}),
                 runId: 'run_fixture',
                 briefId: 'brief_fixture',
                 parentExecutionId: 'exec_parent',
@@ -275,18 +282,85 @@ describe('build launch recipe', () => {
     expect((await stat(dir)).mode & 0o777).toBe(0o700)
     expect(recipe.expiresAt).toBe(1_800_000_000)
   })
-  it('sweeps abandoned environment files older than the credential lifetime', async () => {
+  // The age that decided was the lifetime of the new credential, so a short
+  // launch removed the file of a recipe that was still waiting to be started.
+  it('keeps the file of a prepared recipe beside a short launch, and removes a spent one', async () => {
     const dir = join(home, '.876', 'run', 'env')
     await mkdir(dir, { recursive: true })
-    const old = join(dir, 'recipe-abandoned.env.json')
-    const fresh = join(dir, 'recipe-fresh.env.json')
-    await writeFile(old, '{}')
-    await writeFile(fresh, '{}')
+    const now = Math.floor(Date.now() / 1000)
+    const spent = join(dir, `recipe-exp${now - 1}-a.env.json`)
+    const prepared = join(dir, `recipe-exp${now + 3600}-b.env.json`)
+    await writeFile(spent, '{}')
+    await writeFile(prepared, '{}')
     const past = new Date(Date.now() - 3 * 3_600_000)
-    await utimes(old, past, past)
-    await build(home, api)
-    await expect(stat(old)).rejects.toMatchObject({ code: 'ENOENT' })
-    await expect(stat(fresh)).resolves.toBeDefined()
+    await utimes(prepared, past, past)
+    await buildLaunchRecipe({
+      api,
+      executionId: 'exec_fixture',
+      host: { ...hostEnvironmentFromProcess(), homeDir: home },
+      cwd: home,
+      maxRuntimeMs: 60_000,
+    })
+    await expect(stat(spent)).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(stat(prepared)).resolves.toBeDefined()
+  })
+  it('issues the credential only after the workers of --after ended, and leaves the daemon what it needs', async () => {
+    dependency.finishedAt = null
+    const sleep = vi.fn(async () => {
+      expect(api.launch.issueDelegationToken).not.toHaveBeenCalled()
+      dependency.finishedAt = 2
+    })
+    const before = Date.now()
+    await buildLaunchRecipe({
+      api,
+      executionId: 'exec_fixture',
+      host: { ...hostEnvironmentFromProcess(), homeDir: home },
+      cwd: home,
+      maxRuntimeMs: 3 * 3_600_000,
+      waitClock: { sleep },
+    })
+    expect(sleep).toHaveBeenCalledTimes(1)
+    // One credential lasts two hours; the daemon renews it for the third.
+    expect(api.launch.issueDelegationToken).toHaveBeenCalledWith(
+      'exec_fixture',
+      expect.objectContaining({ ttlSeconds: 7200 })
+    )
+    const record = await readLaunchRecord(home, 'exec_fixture')
+    expect(record?.credential).toEqual({
+      tokenId: 'token_fixture',
+      createdByExecutionId: 'exec_parent',
+      ttlSeconds: 7200,
+      expiresAt: 1_800_000_000,
+    })
+    expect(record?.deadlineAt).toBeGreaterThanOrEqual(before + 3 * 3_600_000)
+    expect(JSON.stringify(record)).not.toContain('fixture-secret')
+  })
+  it('refuses the launch when --max-wait runs out, and ends its execution', async () => {
+    dependency.finishedAt = null
+    let at = 0
+    const runtimeUpdate = vi.fn(async () => response({}))
+    Object.assign(api.projects.delivery, { delegation: { runtimeUpdate } })
+    await expect(
+      prepareRecipe({
+        api,
+        executionId: 'exec_fixture',
+        host: { ...hostEnvironmentFromProcess(), homeDir: home },
+        cwd: home,
+        maxWaitMs: 90_000,
+        waitClock: {
+          now: () => at,
+          sleep: async (ms) => {
+            at += ms
+          },
+        },
+      })
+    ).rejects.toThrow('Gave up after waiting 90s for exec_dependency.')
+    expect(api.launch.issueDelegationToken).not.toHaveBeenCalled()
+    expect(runtimeUpdate).toHaveBeenCalledWith(
+      'org_fixture',
+      'exec_fixture',
+      expect.objectContaining({ runtimeStatus: 'startup_failed' })
+    )
   })
   it('launches an unknown model with one warning and still issues a credential', async () => {
     fixture.catalog = false

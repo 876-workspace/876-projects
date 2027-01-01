@@ -71,7 +71,7 @@ import {
   type DelegationApi,
   type DelegationContext,
 } from './delegations.js'
-import { markLaunchFailed } from './launch-confirmation.js'
+import { endNotStoredLine, markLaunchFailed } from './launch-confirmation.js'
 import {
   machineCommandHandler,
   startCommandChannel,
@@ -653,6 +653,12 @@ export async function runDaemon(
         await resolved?.launch.revokeObserverCredential(credentialId)
       if (revoked?.error) throw new Error(revoked.error)
     },
+    refreshDelegationToken: async (...args) => {
+      const resolved = await delegationApi()
+      return resolved
+        ? resolved.launch.refreshDelegationToken(...args)
+        : { data: null, error: 'No Projects credentials.' }
+    },
     delegations: activeDelegationsOf(() => running),
     stateFile: join(paths.dir, 'rex-forwarder.json'),
     registrations: async () =>
@@ -895,12 +901,14 @@ export async function runDaemon(
       return await startDelegation(context)
     } catch (error) {
       // A start that throws is a refused launch too; its execution must end.
-      await markLaunchFailed(
+      const stored = await markLaunchFailed(
         context.api,
         context.executionId,
         null,
         error instanceof Error ? error.message : String(error)
       )
+      if (!stored.ok && error instanceof Error)
+        error.message = `${error.message} ${endNotStoredLine(context.executionId, stored.error)}`
       throw error
     } finally {
       startingDelegations -= 1
@@ -913,6 +921,8 @@ export async function runDaemon(
     },
     machineLabel: async () => (await machineConfig(options.homeDir)).label,
     log: (message) => void log(message),
+    onStarted: (blockRef, executionId, pid) =>
+      rex.recordLaunch(blockRef, executionId, pid),
   })
   let finish!: () => void
   const commandChannel = startCommandChannel({
@@ -979,6 +989,8 @@ export async function runDaemon(
       }
     },
     cancelExecution: async (command) =>
+      // A start that still waits or installs has no process to stop yet.
+      (await delegateStarter.cancel(command.payload.executionId)) ||
       (await running.cancel(
         command.payload.executionId,
         command.payload.reason
@@ -1230,6 +1242,7 @@ export async function runDaemon(
     },
     cancel: async (params) => ({
       cancelled:
+        (await delegateStarter.cancel(params.executionId)) ||
         (await running.cancel(params.executionId, params.reason)) ||
         (await rex.cancel(params.executionId, params.reason)) ||
         (await cancelT3Delegation(params.executionId, {

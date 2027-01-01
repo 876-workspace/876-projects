@@ -1431,3 +1431,140 @@ describe('rexBlockRef', () => {
     expect(rexBlockRef('---')).toBeNull()
   })
 })
+
+describe('access and longest runtime of a recipe worker', () => {
+  const started = 1_800_000_000_000
+  const seconds = (ms: number) => Math.floor(ms / 1000)
+
+  afterEach(() => vi.useRealTimers())
+
+  async function recipeWorker(record: {
+    ttlSeconds: number
+    maxRuntimeMs?: number
+  }) {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    vi.setSystemTime(started)
+    const s = await setup()
+    await writeLaunchRecord(s.dir, 'agex_example', {
+      cwd: s.dir,
+      harness: 'claude',
+      accountRef: null,
+      usageAccount: null,
+      nativeRef: null,
+      installEnv: {},
+      credential: {
+        tokenId: 'token_1',
+        createdByExecutionId: 'agex_parent',
+        ttlSeconds: record.ttlSeconds,
+        expiresAt: seconds(started) + record.ttlSeconds,
+      },
+      ...(record.maxRuntimeMs
+        ? { deadlineAt: started + record.maxRuntimeMs }
+        : {}),
+    })
+    const expiries = [seconds(started) + record.ttlSeconds]
+    const lateRenewals: number[] = []
+    const refresh = vi.fn(
+      async (_id: string, _parent: unknown, ttl: number) => {
+        // Projects refuses to renew a token that has run out.
+        if (seconds(Date.now()) >= expiries.at(-1)!)
+          lateRenewals.push(Date.now())
+        expiries.push(seconds(Date.now()) + ttl)
+        return { data: { expiresAt: expiries.at(-1)! }, error: null }
+      }
+    )
+    const options = {
+      ...s.options,
+      homeDir: s.dir,
+      now: () => Date.now(),
+      refreshDelegationToken: refresh,
+    }
+    return { ...s, options, refresh, lateRenewals }
+  }
+
+  const terminalOp = async (s: Awaited<ReturnType<typeof recipeWorker>>) =>
+    (await s.queued()).find(
+      (op) => op.kind === 'runtime-update' && 'terminationReason' in op.body
+    )
+
+  it('keeps the access past its first credential and over a daemon restart, then stops at the longest runtime', async () => {
+    const s = await recipeWorker({
+      ttlSeconds: 3600,
+      maxRuntimeMs: 3 * 3_600_000,
+    })
+    const first = new RexForwarder(s.options)
+    await first.reconcile()
+
+    await vi.advanceTimersByTimeAsync(3_300_000)
+    expect(s.refresh).toHaveBeenCalledWith('token_1', 'agex_parent', 3600)
+    await first.stop()
+    expect(s.client.close).not.toHaveBeenCalled()
+
+    // The launch record is not read again: the state of the daemon holds both.
+    const restarted = new RexForwarder(s.options)
+    await restarted.reconcile()
+    await vi.advanceTimersByTimeAsync(3_300_000)
+    await vi.advanceTimersByTimeAsync(3_300_000)
+    expect(s.refresh).toHaveBeenCalledTimes(3)
+    expect(s.lateRenewals).toEqual([])
+
+    await vi.advanceTimersByTimeAsync(900_000)
+    await vi.waitFor(async () =>
+      expect((await terminalOp(s))?.body).toMatchObject({
+        terminationReason: 'max-runtime',
+      })
+    )
+    expect(s.client.close).toHaveBeenCalledWith(ref)
+    await vi.advanceTimersByTimeAsync(7_200_000)
+    expect(s.refresh).toHaveBeenCalledTimes(3)
+    await restarted.stop()
+  })
+
+  it('stops a worker whose longest runtime is one minute', async () => {
+    const s = await recipeWorker({ ttlSeconds: 60, maxRuntimeMs: 60_000 })
+    const forwarder = new RexForwarder(s.options)
+    await forwarder.reconcile()
+
+    await vi.advanceTimersByTimeAsync(59_000)
+    expect(s.client.close).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1_000)
+    await vi.waitFor(async () =>
+      expect((await terminalOp(s))?.body).toMatchObject({
+        terminationReason: 'max-runtime',
+      })
+    )
+    await forwarder.stop()
+  })
+
+  it('says on the session when the access ends if it cannot be renewed', async () => {
+    const s = await recipeWorker({ ttlSeconds: 3600 })
+    s.refresh.mockResolvedValue({
+      data: null,
+      error: 'The delegation token is invalid, expired, or revoked.',
+      code: 'projects/delegation-token-invalid',
+    } as never)
+    const activity = vi.fn(async () => {})
+    const forwarder = new RexForwarder({
+      ...s.options,
+      api: {
+        activity,
+        session: async () => null,
+        reports: async () => [],
+        usageTrackingEnabled: async () => false,
+      },
+    })
+    await forwarder.reconcile()
+
+    await vi.advanceTimersByTimeAsync(3_300_000)
+    await vi.waitFor(() =>
+      expect(activity).toHaveBeenCalledWith(
+        'agex_example',
+        expect.stringContaining(new Date(started + 3_600_000).toISOString()),
+        false
+      )
+    )
+    await vi.advanceTimersByTimeAsync(3_600_000)
+    expect(s.refresh).toHaveBeenCalledTimes(1)
+    await forwarder.stop()
+  })
+})

@@ -85,6 +85,15 @@ export const claimOrCreateResultSchema = z.discriminatedUnion('outcome', [
 ])
 export type ClaimOrCreateResult = z.infer<typeof claimOrCreateResultSchema>
 
+/** Where a session works, added to the claims it already holds. */
+export interface ClaimLocationInput {
+  repository: string
+  branch?: string
+  machineId?: string
+}
+export const claimLocationResultSchema = z.object({ claims: z.number() })
+export type ClaimLocationResult = z.infer<typeof claimLocationResultSchema>
+
 export interface PathCheckInput {
   /** Repository-relative path being edited. */
   path: string

@@ -5,6 +5,10 @@ import { basename, join, relative, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
 import { liveCwds, OwnedWorktrees } from './cleanup.js'
+import {
+  installsInOwnGroup,
+  killInstallOnAbort,
+} from './launch/packages.js'
 import { nonInteractiveGitEnv } from './git-env.js'
 import { readProcfs } from './observer.js'
 
@@ -40,12 +44,15 @@ export type IsolatedWorktreeOptions = {
   installDeps?: boolean
   /** Timeout for dependency installation in ms. */
   installTimeoutMs?: number
+  /** Stops an installation when the launch is canceled. */
+  signal?: AbortSignal
   /** Injectable install runner (for tests). */
   runInstall?: (
     cmd: DependencyInstallCommand,
     cwd: string,
     env: NodeJS.ProcessEnv,
-    timeoutMs: number
+    timeoutMs: number,
+    signal?: AbortSignal
   ) => Promise<{ ok: boolean; error?: string }>
 }
 
@@ -165,16 +172,21 @@ async function defaultRunInstall(
   cmd: DependencyInstallCommand,
   cwd: string,
   env: NodeJS.ProcessEnv,
-  timeoutMs: number
+  timeoutMs: number,
+  signal?: AbortSignal
 ): Promise<{ ok: boolean; error?: string }> {
   return new Promise((resolvePromise) => {
+    if (signal?.aborted)
+      return resolvePromise({ ok: false, error: 'the launch was canceled' })
     let child: ReturnType<typeof nodeSpawn>
     let settled = false
     let stderr = ''
+    let unlisten = () => {}
     const done = (ok: boolean, error?: string) => {
       if (settled) return
       settled = true
       clearTimeout(timer)
+      unlisten()
       resolvePromise({ ok, ...(error ? { error } : {}) })
     }
     const timer = setTimeout(() => {
@@ -188,11 +200,16 @@ async function defaultRunInstall(
     timer.unref?.()
 
     try {
+      const ownGroup = installsInOwnGroup(signal)
       child = nodeSpawn(cmd.command, cmd.args, {
         cwd,
         env,
         stdio: ['ignore', 'ignore', 'pipe'],
+        ...(ownGroup ? { detached: true } : {}),
       })
+      unlisten = killInstallOnAbort(child, signal, ownGroup, () =>
+        done(false, 'the launch was canceled')
+      )
       child.stderr?.on('data', (chunk) => {
         stderr = (stderr + String(chunk)).slice(-2000)
       })
@@ -433,13 +450,16 @@ export async function prepareIsolatedWorktree(
           installCmd,
           worktreePath,
           nonInteractiveGitEnv(options.env),
-          options.installTimeoutMs ?? DEFAULT_INSTALL_TIMEOUT_MS
+          options.installTimeoutMs ?? DEFAULT_INSTALL_TIMEOUT_MS,
+          options.signal
         )
         if (!outcome.ok)
           throw new Error(`Isolated worktree dependency setup failed: ${outcome.error ?? 'unknown error'}`)
         installedDeps = true
       }
     }
+    // A canceled launch takes its checkout with it.
+    options.signal?.throwIfAborted()
   } catch (error) {
     await rollbackWorktree(repoRoot, worktreePath, branch, owned, options.env)
     throw error

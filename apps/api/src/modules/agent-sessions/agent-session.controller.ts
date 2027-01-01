@@ -12,6 +12,8 @@ import {
 } from '../software/project-access.js'
 import { listClaims } from '../issue-claims/issue-claim.list.js'
 import {
+  claimLocation,
+  claimLocationSchema,
   claimOrCreate,
   claimOrCreateSchema,
   pathCheck,
@@ -255,6 +257,23 @@ export async function claimOrCreateIssue(req: Request, res: Response) {
       await resolveRunCreatorUserId(req, res)
     )
   return sendProjectsResult(res, result)
+}
+
+export async function locateClaim(req: Request, res: Response) {
+  const params = parseRequestInput(paramsSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const body = parseRequestInput(claimLocationSchema, req.body)
+  if (body.error !== null) return sendProjectsResult(res, body)
+  return sendProjectsResult(
+    res,
+    await claimLocation(
+      params.data.organizationId,
+      params.data.sessionId,
+      body.data
+    )
+  )
 }
 
 export async function checkPath(req: Request, res: Response) {

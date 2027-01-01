@@ -20,6 +20,9 @@ import {
   LaunchRecipeError,
   createLaunchProjectsClient,
   daemonEntryOf,
+  DependencyWaitError,
+  endNotStoredLine,
+  markLaunchFailed,
   hostEnvironmentFromProcess,
   launchRexRecipe,
   RexLaunchError,
@@ -48,6 +51,9 @@ const annotations = {
   idempotentHint: false,
   openWorldHint: false,
 }
+
+const NO_DAEMON_WARNING =
+  'No eight76 daemon runs here, so nothing renews the access of this worker or stops it at its longest runtime. Run eight76 daemon start.'
 
 /** Daemon preflight codes, each an agent-visible code of `guidance/errors.md`. */
 export const DAEMON_PREFLIGHT_TO_PROJECTS_CODE: Record<string, string> = {
@@ -658,18 +664,19 @@ export function registerDelegateTools(
         if (briefRecord?.key) briefKey = briefRecord.key
       }
 
+      const api = {
+        projects: client,
+        organizationId: config.organizationId,
+        baseUrl: config.apiUrl,
+        userId: config.defaultUserId,
+        launch: createLaunchProjectsClient(
+          { baseUrl: config.apiUrl, organizationId: config.organizationId },
+          { credential: serviceCredential(config) }
+        ),
+      }
       try {
         const recipe = await buildLaunchRecipe({
-          api: {
-            projects: client,
-            organizationId: config.organizationId,
-            baseUrl: config.apiUrl,
-            userId: config.defaultUserId,
-            launch: createLaunchProjectsClient(
-              { baseUrl: config.apiUrl, organizationId: config.organizationId },
-              { credential: serviceCredential(config) }
-            ),
-          },
+          api,
           executionId: created.executionId,
           host,
           cwd: input.cwd,
@@ -688,8 +695,13 @@ export function registerDelegateTools(
             cwd: recipe.cwd,
             command: recipe.command,
             envFile: recipe.envFile,
-            after: recipe.after,
           })
+          // The daemon renews the worker's access and holds its longest runtime.
+          const daemon = await getDaemonClient().catch(() => null)
+          const warnings =
+            daemon || isDaemonAutoStartBlocked()
+              ? recipe.warnings
+              : [...recipe.warnings, NO_DAEMON_WARNING]
           const { machines, quota, fleetContext } = await fleetCheckIn(
             client,
             config.organizationId
@@ -699,7 +711,7 @@ export function registerDelegateTools(
           return toolSuccess(
             [
               summary,
-              ...recipe.warnings.map((warning) => `Warning: ${warning}`),
+              ...warnings.map((warning) => `Warning: ${warning}`),
               JSON.stringify(recipe, null, 2),
               machines,
               quota.text,
@@ -709,6 +721,7 @@ export function registerDelegateTools(
               .join('\n'),
             {
               ...recipe,
+              warnings,
               state: 'running',
               bindingPending,
               runtimeBinding: {
@@ -741,19 +754,36 @@ export function registerDelegateTools(
           { ...recipe, state: 'prepared', fleetContext }
         )
       } catch (error) {
+        // A launch that did not happen leaves no open execution behind.
+        const detail = error instanceof Error ? error.message : String(error)
+        const stored = await markLaunchFailed(
+          api,
+          created.executionId,
+          null,
+          detail
+        )
+        const unstored = stored.ok
+          ? ''
+          : ` ${endNotStoredLine(created.executionId, stored.error)}`
         if (error instanceof LaunchRecipeError)
           return toolError({
             code: mapDaemonPreflightCode(error.code),
-            message: error.message,
+            message: `${error.message}${unstored}`,
             details: { reason: error.reason },
           })
+        if (error instanceof DependencyWaitError)
+          return toolError(
+            `projects/${error.kind}`,
+            `${error.message}${unstored}`
+          )
         if (error instanceof RexLaunchError)
           return toolError(
             `projects/${error.kind}`,
             error.kind === 'rex-unavailable'
-              ? `${error.message} ${REX_UNAVAILABLE_HINT}`
-              : error.message
+              ? `${error.message} ${REX_UNAVAILABLE_HINT}${unstored}`
+              : `${error.message}${unstored}`
           )
+        if (unstored && error instanceof Error) error.message += unstored
         throw error
       }
     })

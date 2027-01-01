@@ -1689,8 +1689,9 @@ async function moveSessionTasks(
 }
 
 /**
- * Moves open in-process sub-agents along with their parent when it moves off
- * the standing bucket. A child with a Brief or an Issue of its own stays.
+ * Moves open in-process sub-agents, and theirs, along with their parent when it
+ * moves off the standing bucket. One with a Brief or an Issue of its own stays,
+ * with everything under it.
  */
 async function moveInProcessSubagents(
   tx: Prisma.TransactionClient,
@@ -1701,20 +1702,31 @@ async function moveInProcessSubagents(
   timestamp: bigint
 ): Promise<string[]> {
   if (typeof tx.execution?.findMany !== 'function') return []
-  const openChildren = await tx.execution.findMany({
-    where: {
-      tenantId,
-      parentExecutionId: parentId,
-      runId: previous.runId,
-      briefId: null,
-      assignedIssueId: null,
-      finishedAt: null,
-      sessionOutcome: null,
-    },
-    select: { id: true },
-  })
-  if (openChildren.length === 0) return []
-  const childIds = openChildren.map((child) => child.id)
+  const childIds: string[] = []
+  const seen = new Set([parentId])
+  let parents = [parentId]
+  while (parents.length) {
+    const children = await tx.execution.findMany({
+      where: {
+        tenantId,
+        parentExecutionId: { in: parents },
+        runId: previous.runId,
+        briefId: null,
+        assignedIssueId: null,
+      },
+      select: { id: true, finishedAt: true, sessionOutcome: true },
+    })
+    parents = []
+    for (const child of children) {
+      if (seen.has(child.id)) continue
+      seen.add(child.id)
+      // An ended sub-agent can still have open ones under it.
+      parents.push(child.id)
+      if (child.finishedAt == null && child.sessionOutcome == null)
+        childIds.push(child.id)
+    }
+  }
+  if (childIds.length === 0) return []
   if (typeof tx.execution?.updateMany === 'function') {
     await tx.execution.updateMany({
       where: { tenantId, id: { in: childIds } },
