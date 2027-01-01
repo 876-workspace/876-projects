@@ -2332,6 +2332,122 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       expect(changed.text).toContain(prv.liveRootId)
     })
 
+    it('lets only its own people and an administrator change a session', async () => {
+      const sessions = `/v1/organizations/${ORG_ID}/delivery/agent-sessions`
+      const session = async (owner: string | null, issueId = pub.issueId) => {
+        const id = generateId('execution')
+        await prisma.execution.create({
+          data: {
+            id,
+            tenantId: TENANT_ID,
+            runId: pub.runId,
+            assignedIssueId: issueId,
+            role: 'orchestrator',
+            sessionTitle: 'Session of somebody',
+            status: 'running',
+            createdAt: now,
+            updatedAt: now,
+          },
+        })
+        if (owner)
+          await prisma.issueClaim.create({
+            data: {
+              id: generateId('issueClaim'),
+              tenantId: TENANT_ID,
+              projectId: pub.id,
+              issueId: pub.issueId,
+              runId: pub.runId,
+              executionId: id,
+              ownerUserId: owner,
+              ownerName: 'Mara Owner',
+              startedAt: now,
+              lastHeartbeatAt: now,
+              createdAt: now,
+              updatedAt: now,
+            },
+          })
+        return id
+      }
+      type Caller = Parameters<typeof headersFor>[0]
+      const update = (id: string, actor: Caller) =>
+        request(app)
+          .post(`${sessions}/${id}/update`)
+          .set(headersFor(actor))
+          .send({ stage: 'implementing' })
+      const end = (id: string, actor: Caller) =>
+        request(app)
+          .post(`${sessions}/${id}/end`)
+          .set(headersFor(actor))
+          .send({ outcome: 'completed', summary: 'Done.' })
+      const cancel = (id: string, actor: Caller) =>
+        request(app)
+          .post(`/v1/organizations/${ORG_ID}/delivery/executions/${id}/cancel`)
+          .set(headersFor(actor))
+          .send({ reason: 'Stop.' })
+      const adminChanges = (executionId: string) =>
+        prisma.deliveryEvent.findMany({
+          where: {
+            tenantId: TENANT_ID,
+            executionId,
+            eventType: 'execution.changed-by-admin',
+          },
+        })
+
+      const owned = await session(USERS.member.userId)
+      for (const call of [update, end, cancel]) {
+        const other = await call(owned, 'viewer')
+        expect(other.status).toBe(403)
+        expect(other.body.error).toMatchObject({
+          code: 'agent-sessions/not-yours',
+          details: {
+            owner: { userId: USERS.member.userId, userName: 'Mara Owner' },
+          },
+        })
+        expect((await call(owned, 'workerToken')).status).toBe(403)
+        expect((await call(owned, 'guest')).status).toBe(404)
+      }
+      // Both the person and an agent with the credential of that person.
+      expect((await update(owned, 'member')).status).toBe(200)
+      expect((await update(owned, 'agentMember')).status).toBe(200)
+      expect(await adminChanges(owned)).toEqual([])
+
+      expect((await end(owned, 'admin')).status).toBe(200)
+      expect(await adminChanges(owned)).toMatchObject([
+        { actorUserId: USERS.admin.userId },
+      ])
+
+      const own = await session(USERS.member.userId)
+      expect((await end(own, 'member')).status).toBe(200)
+
+      const nobodys = await session(null)
+      expect((await update(nobodys, 'viewer')).status).toBe(200)
+      const read = await request(app)
+        .get(`${sessions}/${nobodys}`)
+        .set(headersFor('viewer'))
+      expect(read.body.data).toMatchObject({ userId: null })
+
+      await prisma.execution.update({
+        where: { id: pub.executionId },
+        data: { sessionTitle: 'Session of the worker' },
+      })
+      expect((await update(pub.executionId, 'workerToken')).status).toBe(200)
+
+      // Its Run is open to everybody, the Issue it works on is not.
+      const hidden = await session(USERS.member.userId, prv.issueId)
+      for (const path of [
+        `${sessions}/${hidden}`,
+        `${sessions}?projectId=${pub.id}&state=all`,
+      ]) {
+        const member = await request(app).get(path).set(headersFor('member'))
+        expect(member.status).toBe(200)
+        expect(member.text).toContain(hidden)
+        expect(member.text).not.toContain(prv.issueId)
+        expect(member.text).not.toContain(prv.issueIdentifier)
+        const admin = await request(app).get(path).set(headersFor('admin'))
+        expect(admin.text).toContain(prv.issueId)
+      }
+    }, 60_000)
+
     it('hides individual updates outside the reader’s project scope', async () => {
       for (const [actor, target] of [
         ['member', prv],
