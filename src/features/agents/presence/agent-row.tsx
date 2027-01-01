@@ -108,19 +108,19 @@ export function shownType(
 /** Each role has its own icon and hue; green, amber and red stay for status. */
 const ROLES: Record<
   string,
-  { icon: ComponentType<{ className?: string }>; className: string }
+  { icon: ComponentType<{ className?: string }>; hue: string }
 > = {
-  orchestrator: { icon: Users, className: 'bg-filled text-fg' },
-  planner: { icon: ClipboardList, className: 'bg-violet-soft text-violet-fg' },
-  researcher: { icon: SearchIcon, className: 'bg-teal-soft text-teal-fg' },
-  implementer: { icon: Code, className: 'bg-blue-soft text-blue-fg' },
-  reviewer: { icon: Eye, className: 'bg-pink-soft text-pink-fg' },
-  verifier: { icon: ShieldCheck, className: 'bg-violet-soft text-violet-fg' },
-  documenter: { icon: ReceiptText, className: 'bg-slate-soft text-slate-fg' },
+  orchestrator: { icon: Users, hue: 'text-fg' },
+  planner: { icon: ClipboardList, hue: 'text-violet' },
+  researcher: { icon: SearchIcon, hue: 'text-teal' },
+  implementer: { icon: Code, hue: 'text-blue' },
+  reviewer: { icon: Eye, hue: 'text-pink' },
+  verifier: { icon: ShieldCheck, hue: 'text-violet' },
+  documenter: { icon: ReceiptText, hue: 'text-slate' },
 }
 
-/** What the agent was launched as, beside its name. Nothing when it says nothing. */
-function RoleBadge({
+/** What the agent was launched as, in its model line. Nothing when it says nothing. */
+function RoleLabel({
   execution,
 }: {
   execution: Pick<PresenceExecution, 'role' | 'typeName'>
@@ -130,20 +130,18 @@ function RoleBadge({
     shownType(execution) ??
     (role === 'implementer' ? AGENT_TYPES.implementer.name : null)
   if (!label) return null
-  const { icon: Icon, className } = ROLES[role] ?? {
+  const { icon: Icon, hue } = ROLES[role] ?? {
     icon: Sparkles,
-    className: 'bg-filled text-fg-muted',
+    hue: 'text-fg-muted',
   }
   return (
-    <span
-      data-testid="agent-role"
-      className={cn(
-        'inline-flex h-5 shrink-0 items-center gap-1 rounded-full ps-1.5 pe-2 text-[11px] font-medium',
-        className
-      )}
-    >
-      <Icon aria-hidden className="size-3" />
-      {label}
+    <span className="whitespace-nowrap">
+      <Icon
+        aria-hidden
+        className={cn('me-1 inline size-3.5 align-[-2.5px]', hue)}
+      />
+      <span data-testid="agent-role">{label}</span>
+      {' · '}
     </span>
   )
 }
@@ -225,11 +223,14 @@ export function agentAccentStyle(
 export function AgentAvatar({
   execution,
   size = 'md',
+  showState = true,
   label,
 }: {
   execution: PresenceExecution
   /** `xs` is a bare logo without the live dot, for a line of text. */
   size?: 'md' | 'sm' | 'xs'
+  /** Off where a status beside it already says whether the agent is live. */
+  showState?: boolean
   label?: string
 }) {
   const main =
@@ -263,7 +264,7 @@ export function AgentAvatar({
         name={execution.harnessName || execution.modelName || 'Agent'}
         px={size === 'md' ? 20 : size === 'sm' ? 16 : 14}
       />
-      {size === 'xs' ? null : (
+      {size === 'xs' || !showState ? null : (
         <span
           aria-hidden
           className="absolute -top-0.5 -right-0.5 inline-flex size-2.5"
@@ -414,31 +415,25 @@ export function AgentRow({
       aria-label={agentChipLabel(execution, now)}
       className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3"
     >
-      <AgentAvatar execution={execution} size={size} />
+      <AgentAvatar execution={execution} size={size} showState={false} />
       <div className="min-w-0 space-y-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <p
-            data-testid="worker-title"
-            title={execution.stableTitle ?? execution.title}
-            className={cn(
-              'text-fg line-clamp-2 min-w-0 font-medium [overflow-wrap:anywhere]',
-              execution.live && 'live-delivery-text-pulse',
-              size === 'md' ? 'text-base leading-6' : 'text-sm leading-[18px]'
-            )}
-          >
-            {titleNode ?? name}
-          </p>
-          <RoleBadge execution={execution} />
-        </div>
+        <p
+          data-testid="worker-title"
+          title={execution.stableTitle ?? execution.title}
+          className={cn(
+            'text-fg line-clamp-2 min-w-0 font-medium [overflow-wrap:anywhere]',
+            size === 'md' ? 'text-base leading-6' : 'text-sm leading-[18px]'
+          )}
+        >
+          {titleNode ?? name}
+        </p>
         {harness || meta ? (
           <p
             data-testid="worker-meta"
             title={meta || undefined}
-            className="text-fg-muted flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs [overflow-wrap:anywhere]"
+            className="text-fg-muted min-w-0 text-xs leading-4 [overflow-wrap:anywhere]"
           >
-            {harness ? (
-              <HarnessMark iconKey={execution.harnessIconKey} name={harness} />
-            ) : null}
+            <RoleLabel execution={execution} />
             {execution.modelName ? (
               <>
                 <ModelName
@@ -450,7 +445,7 @@ export function AgentRow({
                   name={execution.modelName}
                   iconKey={execution.modelIconKey}
                   showEffort={false}
-                  size={14}
+                  showIcon={false}
                   className="text-fg-muted"
                 />
                 {execution.reasoning ? (
@@ -460,9 +455,9 @@ export function AgentRow({
                   </span>
                 ) : null}
               </>
-            ) : meta ? (
-              <span>{meta}</span>
-            ) : null}
+            ) : (
+              <span>{[harness, meta].filter(Boolean).join(' · ')}</span>
+            )}
           </p>
         ) : null}
       </div>
@@ -498,11 +493,7 @@ export function CurrentTaskLine({
           live ? 'bg-good live-delivery-breathe' : 'bg-fg-muted'
         )}
       />
-      <span
-        className={cn('min-w-0 truncate', live && 'live-delivery-text-pulse')}
-      >
-        {text}
-      </span>
+      <span className="min-w-0 truncate">{text}</span>
       {at !== undefined && now !== undefined ? (
         <time
           suppressHydrationWarning

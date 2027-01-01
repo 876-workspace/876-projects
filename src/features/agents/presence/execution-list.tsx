@@ -31,6 +31,7 @@ import { StatusIcon } from './row-status-ui'
 import { RetryLaunches } from './retry-launch'
 import { TakeoverLine } from './takeover-line'
 import { useTickingNow } from './use-ticking-now'
+import { UNKNOWN_HARNESS } from './identity'
 import { LiveTodos } from './live-todos'
 import { TaskProgress } from './task-blocks'
 import type { PresenceExecution, PresenceState } from './types'
@@ -149,6 +150,9 @@ function rowDetailLines(
     status.reason,
     status.hint,
     execution.summary?.trim() || null,
+    execution.harnessName !== UNKNOWN_HARNESS
+      ? `Tool: ${execution.harnessName}`
+      : null,
     execution.assignment?.task
       ? `Task: ${execution.assignment.task.title}`
       : null,
@@ -543,7 +547,7 @@ export function AgentFold({
     >
       {children}
       {finished.length || earlier.length ? (
-        <div data-testid="finished-agents" className="mt-3 first:mt-0">
+        <div data-testid="finished-agents">
           <button
             ref={line}
             type="button"

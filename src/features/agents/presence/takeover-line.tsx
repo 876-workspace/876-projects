@@ -29,7 +29,7 @@ export function TakeoverLine({
   const text = sameAgent
     ? `Try ${earlier.length + 1}, after the last one stopped`
     : `Took over from ${whoOf(previous)}`
-  const chain = [...earlier, execution].slice(-MOST_LOGOS)
+  const chain = earlier.slice(-MOST_LOGOS)
   return (
     <div
       data-testid="takeover"
@@ -40,9 +40,7 @@ export function TakeoverLine({
           {chain.map((attempt, index) => (
             <span key={attempt.id} className="flex items-center gap-0.5">
               {index > 0 ? <ChevronRight className="size-3" /> : null}
-              <span className={index < chain.length - 1 ? 'opacity-55' : ''}>
-                <AgentAvatar execution={attempt} size="xs" />
-              </span>
+              <AgentAvatar execution={attempt} size="xs" />
             </span>
           ))}
         </span>

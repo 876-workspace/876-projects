@@ -59,7 +59,7 @@ export function RuntimeActivity({
           </span>
         ) : null}
       </div>
-      <p className="flex min-w-0 flex-wrap gap-x-3 gap-y-0.5">
+      <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
         {view.lastActivity ? (
           <span
             data-testid="last-activity"
@@ -80,7 +80,7 @@ export function RuntimeActivity({
             aria-expanded={showFiles}
             aria-controls={filesId}
             onClick={() => setShowFiles((value) => !value)}
-            className="hover:text-fg focus-visible:outline-info -my-2.5 min-h-11 rounded py-2.5 underline-offset-2 hover:underline focus-visible:outline-2"
+            className="hover:text-fg focus-visible:outline-info -my-3.5 inline-flex min-h-11 items-center rounded underline-offset-2 hover:underline focus-visible:outline-2"
           >
             Files touched {view.files.count}
           </button>
