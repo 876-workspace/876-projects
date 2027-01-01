@@ -5,6 +5,7 @@ import { defaultLayout } from '@876/projects/contracts'
 const mocks = vi.hoisted(() => ({
   dashboard: vi.fn(),
   sessions: vi.fn(),
+  orchestrators: vi.fn(),
   myWork: vi.fn(),
   metrics: vi.fn(),
 }))
@@ -12,6 +13,7 @@ vi.mock('@/lib/clients/projects', () => ({
   projects: {
     homeDashboard: { retrieve: mocks.dashboard },
     agentSessions: { list: mocks.sessions },
+    live: { orchestrators: { list: mocks.orchestrators } },
     myWork: { retrieve: mocks.myWork },
     metrics: { query: mocks.metrics },
   },
@@ -58,27 +60,31 @@ beforeEach(() => {
     data: null,
     error: { code: 'x', message: 'down' },
   })
-  mocks.sessions.mockResolvedValue({ data: { sessions: [] }, error: null })
+  mocks.orchestrators.mockResolvedValue({
+    data: { object: 'list', url: '', has_more: false, data: [], cursor: 'lc' },
+    error: null,
+  })
 })
 
 it('reads each source of the default Home once, however many tiles use it', async () => {
   await drawDefaultHome(true)
 
   expect(mocks.dashboard).toHaveBeenCalledTimes(1)
-  expect(mocks.sessions).toHaveBeenCalledTimes(1)
+  expect(mocks.orchestrators).toHaveBeenCalledTimes(1)
+  expect(mocks.sessions).not.toHaveBeenCalled()
   expect(mocks.myWork).toHaveBeenCalledTimes(1)
   expect(mocks.metrics.mock.calls.map(([, query]) => query.scope.type)).toEqual(
     ['user', 'organization']
   )
 })
 
-it('reads no agent sessions without delivery access', async () => {
+it('reads no live records without delivery access', async () => {
   await drawDefaultHome(false)
 
-  expect(mocks.sessions).not.toHaveBeenCalled()
+  expect(mocks.orchestrators).not.toHaveBeenCalled()
 })
 
-it('starts the session list before the other reads have ended', () => {
+it('starts the live list before the other reads have ended', () => {
   const pending = new Promise<never>(() => {})
   mocks.dashboard.mockReturnValue(pending)
   mocks.myWork.mockReturnValue(pending)
@@ -86,5 +92,5 @@ it('starts the session list before the other reads have ended', () => {
 
   void drawDefaultHome(true)
 
-  expect(mocks.sessions).toHaveBeenCalledTimes(1)
+  expect(mocks.orchestrators).toHaveBeenCalledTimes(1)
 })

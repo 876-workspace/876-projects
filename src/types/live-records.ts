@@ -10,6 +10,11 @@ export interface LiveRecordsOptions<T extends LiveOrchestrator | LiveAgent> {
   /** What the server read, or null when it read nothing. Read once. */
   initial: LiveCursorList<T> | null
   enabled: boolean
+  /**
+   * `expand[]` of the reads of the whole list, such as `data.goal`. A stable
+   * array. `changes` cannot expand, so the list is read again for a new Goal.
+   */
+  expand?: readonly string[]
 }
 
 export interface LiveRecords<T extends LiveOrchestrator | LiveAgent> {

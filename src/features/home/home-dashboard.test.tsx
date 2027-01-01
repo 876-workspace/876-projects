@@ -2,11 +2,12 @@ import { render, screen } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import type { MetricResult } from '@876/projects/metrics'
 import type {
-  AgentSession,
   HomeDashboardProjectSummary,
+  LiveOrchestrator,
   MyWork,
 } from '@876/projects/contracts'
 import type { MyWorkResult } from '@/types/issues'
+import { liveList, liveOrchestrator } from '@/test/live-records'
 import type { HeadlineMetrics } from '@/features/projects/headline-metrics'
 import {
   ActiveProjects,
@@ -101,7 +102,7 @@ function work(overrides: Partial<MyWork> = {}): MyWorkResult {
   }
 }
 const base = {
-  initialSessions: [] as AgentSession[],
+  initialOrchestrators: [] as LiveOrchestrator[],
   initialStatus: 'ok' as 'ok' | 'error',
   metrics,
   myWork: work(),
@@ -118,7 +119,7 @@ const base = {
 /** The default Home's sections, wired the way the tiles wire them. */
 function HomeDashboard(props: typeof base) {
   const seed: AgentsSeed = {
-    sessions: props.initialSessions,
+    orchestrators: liveList(props.initialOrchestrators),
     generatedAt: 1000,
     status: props.initialStatus,
   }
@@ -166,7 +167,7 @@ describe('Home dashboard', () => {
       vi.fn().mockResolvedValue({
         ok: true,
         status: 200,
-        json: async () => ({ data: { sessions: [] } }),
+        json: async () => ({ data: liveList([]) }),
       })
     )
     render(<HomeDashboard {...base} />)
@@ -276,43 +277,8 @@ describe('Home dashboard', () => {
       targetDate: null,
       updatedAt,
     })
-    const emptyIdentityField = { value: null, source: null } as const
-    const liveSession = (
-      id: string,
-      projectId: string,
-      runId: string
-    ): AgentSession => ({
-      id,
-      rootId: id,
-      parentId: null,
-      depth: 0,
-      projectId,
-      issueId: 'iss_1',
-      issueKey: 'PROJ-1',
-      runId,
-      goalId: null,
-      title: `Run ${runId}`,
-      stage: 'implementing',
-      executionStatus: 'running',
-      state: 'active',
-      outcome: null,
-      summary: null,
-      note: null,
-      identity: {
-        harness: { value: 'codex-cli', source: 'observed' },
-        harnessVersion: emptyIdentityField,
-        model: { value: 'gpt-6-sol', source: 'reported' },
-        reasoningEffort: emptyIdentityField,
-        role: 'implementer',
-        typeName: null,
-      },
-      taskCounts: { total: 0, done: 0 },
-      currentTask: null,
-      tasks: [],
-      startedAt: new Date(900 * 1000).toISOString(),
-      lastActivityAt: new Date(990 * 1000).toISOString(),
-      endedAt: null,
-    })
+    const working = (id: string, project: string, run: string) =>
+      liveOrchestrator(id, { project, run })
 
     render(
       <HomeDashboard
@@ -325,13 +291,13 @@ describe('Home dashboard', () => {
           projectSummary('p5', 'Epsilon', 500),
           projectSummary('p6', 'Zeta', 600),
         ]}
-        initialSessions={[
-          liveSession('s1', 'p_non_member', 'r1'),
-          liveSession('s2', 'p_non_member', 'r2'),
-          liveSession('s3', 'p_non_member', 'r3'),
-          liveSession('s4', 'p1', 'r4'),
-          liveSession('s5', 'p1', 'r5'),
-          liveSession('s6', 'p3', 'r6'),
+        initialOrchestrators={[
+          working('s1', 'p_non_member', 'r1'),
+          working('s2', 'p_non_member', 'r2'),
+          working('s3', 'p_non_member', 'r3'),
+          working('s4', 'p1', 'r4'),
+          working('s5', 'p1', 'r5'),
+          working('s6', 'p3', 'r6'),
         ]}
       />
     )

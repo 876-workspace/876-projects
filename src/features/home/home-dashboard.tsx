@@ -29,12 +29,12 @@ import {
 import { issuesHref } from '@/features/projects/issues/issue-links'
 import type { MyWorkResult } from '@/types/issues'
 
+import { HomeAgentCard } from './home-agent-card.js'
 import { useLiveAgents, type AgentsSeed } from './live-agents.js'
-import { AgentSessionRow } from '@/features/agents/agents-page'
 import {
-  groupSessionsByRun,
-  isLiveSession,
-} from '@/features/agents/presence/adapter'
+  groupOrchestratorsByRun,
+  isLiveOrchestrator,
+} from '@/features/agents/presence/live-adapter'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Section, SectionHeader } from '@/components/patterns/section'
 import {
@@ -62,6 +62,7 @@ function RegionUnavailable({ children }: { children: ReactNode }) {
 
 const ISSUE_LIMIT = 5
 const PROJECT_LIMIT = 5
+const AGENT_CARD_LIMIT = 5
 
 export type HomeHeadlineMetrics = {
   user: HeadlineMetrics
@@ -229,16 +230,18 @@ export function ActiveProjects({
   projects: HomeDashboardProjectSummary[]
   seed: AgentsSeed
 }) {
-  const active = useLiveAgents(seed).data
+  const active = useLiveAgents(seed).data.filter(isLiveOrchestrator)
   const counts = new Map<string, { runs: Set<string>; agents: Set<string> }>()
   for (const work of active) {
-    const entry = counts.get(work.projectId) ?? {
+    const projectId =
+      typeof work.project === 'string' ? work.project : work.project.id
+    const entry = counts.get(projectId) ?? {
       runs: new Set(),
       agents: new Set(),
     }
-    entry.runs.add(work.runId)
+    entry.runs.add(work.run)
     entry.agents.add(work.id)
-    counts.set(work.projectId, entry)
+    counts.set(projectId, entry)
   }
   const rows = projects
     .filter(
@@ -333,10 +336,9 @@ export function AgentsSection({
   projects: HomeDashboardProjectSummary[]
 }) {
   const agents = useLiveAgents(seed)
-  const liveAgents = groupSessionsByRun(
-    agents.data.filter((session) => isLiveSession(session, agents.now)),
-    agents.now
-  )
+  const liveAgents = groupOrchestratorsByRun(
+    agents.data.filter(isLiveOrchestrator)
+  ).slice(0, AGENT_CARD_LIMIT)
   return (
     <Section>
       <SectionHeader
@@ -352,14 +354,15 @@ export function AgentsSection({
             </RegionUnavailable>
           ) : null}
           <ul className="space-y-1">
-            {liveAgents.map((session) => (
-              <AgentSessionRow
-                key={session.id}
-                session={session}
+            {liveAgents.map(({ key, orchestrators }) => (
+              <HomeAgentCard
+                key={key}
+                orchestrators={orchestrators}
                 now={agents.now}
                 projectName={
-                  projects.find((project) => project.id === session.projectId)
-                    ?.name
+                  projects.find(
+                    (project) => project.id === orchestrators[0]!.project
+                  )?.name
                 }
                 onSelect={(id) => {
                   window.location.href = `/agents?session=${encodeURIComponent(id)}`

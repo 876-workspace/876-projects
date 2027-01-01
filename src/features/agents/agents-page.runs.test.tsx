@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { AgentSession } from '@876/projects/contracts'
 import { AgentsSection } from '@/features/home/home-dashboard'
 import { AgentsPage } from './agents-page'
+import { liveList, liveOrchestrator } from '@/test/live-records'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
@@ -219,10 +220,23 @@ it('keeps the lead plan map and lists the other orchestrator below it', () => {
 })
 
 it('draws the Run once on Home', () => {
+  const working = (id: string, heard: number) =>
+    liveOrchestrator(id, {
+      title: `Session ${id}`,
+      last_active_at: GENERATED_AT - heard,
+    })
   render(
     <AgentsSection
       canViewDelivery
-      seed={{ sessions: three(), generatedAt: GENERATED_AT, status: 'ok' }}
+      seed={{
+        orchestrators: liveList([
+          working('first', 300),
+          working('lead', 5),
+          working('second', 100),
+        ]),
+        generatedAt: GENERATED_AT,
+        status: 'ok',
+      }}
       projects={[]}
     />
   )
