@@ -908,7 +908,7 @@ export async function runDaemon(
   }
   const delegateStarter = createDelegateStarter({
     host: {
-      ...hostEnvironmentFromProcess(options.env ?? process.env),
+      ...hostEnvironmentFromProcess({ ...process.env, ...options.env }),
       homeDir: options.homeDir,
     },
     machineLabel: async () => (await machineConfig(options.homeDir)).label,
