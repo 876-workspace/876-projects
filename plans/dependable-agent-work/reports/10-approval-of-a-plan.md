@@ -33,6 +33,7 @@ Both faults of PROJ-1615 were confirmed in the code. `cascadeImplementationStart
 - The goal page shows the approval to people with `delivery.view`.
 - One size limit of the MCP went from 6000 to 6100 characters (`describeAll`): the answer was full, and it holds only operation names.
 - `eight76 plans approve` refuses a shell with a delegation token, a Brief or a parent execution before it looks for a session.
+- The notice at the start of a Run says that Decisions were added after the approval only when at least one proposed Decision, not owned by Git, was created after the latest approval that covers Decisions. Otherwise it says that some Decisions are still proposed. With the setting `human` it points at the page of the Plan instead of `plan.approve`.
 - The line about new Decisions is added to the answer of an import in the controller. The import itself is unchanged, as Phase 11 owns it.
 
 ## Files outside the scope

@@ -25,6 +25,7 @@ import { effectivePlanStatus } from '../plans/plan-status.js'
 import { evaluateLauncherProjectCeiling } from '../software/project-access.js'
 import * as tenants from '../tenants/index.js'
 import { reconcileAgentNotifications } from './delivery.agent-notifications.js'
+import { addedAfter, idTime } from './delivery.decision-approval.js'
 import { isTerminalExecutionStatus } from './delivery.lifecycle.js'
 import * as repository from './delivery.plan-approval.repository.js'
 import type {
@@ -252,22 +253,6 @@ function namesDecision(
   const text = entry.trim()
   if (decision.id === text || displayId(decision.number) === text) return true
   return /^\d+$/.test(text) && decision.number === Number(text)
-}
-
-function idTime(id: string): string {
-  return id.slice(id.indexOf('_') + 1)
-}
-
-/** Ids order by creation time, which tells apart two records of one second. */
-function addedAfter(
-  decision: ApprovalDecisionRow,
-  approval: Pick<ApprovalRow, 'id' | 'createdAt'>
-): boolean {
-  return (
-    decision.createdAt > approval.createdAt ||
-    (decision.createdAt === approval.createdAt &&
-      idTime(decision.id) > idTime(approval.id))
-  )
 }
 
 /**

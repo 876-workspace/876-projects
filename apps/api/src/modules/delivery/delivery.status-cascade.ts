@@ -25,6 +25,9 @@ import {
   isTerminalRunStatus,
   TERMINAL_EXECUTION_STATUS_LIST,
 } from './delivery.lifecycle.js'
+import { addedAfter } from './delivery.decision-approval.js'
+import { listGitOwnedDecisionIds } from './delivery.plan-approval.repository.js'
+import { retrieveDecisionApproval } from './delivery.policy-repository.js'
 
 export { effectivePlanStatus, planCompletionHops }
 
@@ -710,18 +713,37 @@ function formatUnapprovedDecisionLabel(decision: {
   return title ? `${idLabel} "${title}"` : idLabel
 }
 
+/**
+ * How the proposed Decisions stand to the approval in force. `added-since` means
+ * that at least one of them was created after it and is not owned by Git.
+ */
+type ApprovalOfProposed = 'none' | 'added-since' | 'left-proposed'
+
 function buildUnapprovedDecisionsSummary(
   decisions: ReadonlyArray<{
     id: string
     number: number | null
     title: string | null
   }>,
-  planHasApproval: boolean
+  approval: ApprovalOfProposed,
+  personOnly: boolean
 ): string {
   const noun = decisions.length === 1 ? 'Decision' : 'Decisions'
-  const why = planHasApproval
-    ? 'Decisions were added after the approval of this plan. When the person approves again, record it with plan.approve.'
-    : 'This plan has no approval yet. When the person approves it, record it with plan.approve.'
+  const planHasApproval = approval !== 'none'
+  const state = {
+    none: 'This plan has no approval yet.',
+    'added-since': 'Decisions were added after the approval of this plan.',
+    'left-proposed': 'Some Decisions of this plan are still proposed.',
+  }[approval]
+  // A project that takes approvals only from a person refuses plan.approve.
+  const remedy = personOnly
+    ? planHasApproval
+      ? 'This project takes approvals only from a signed-in person: ask them to approve again on its page.'
+      : 'This project takes approvals only from a signed-in person: ask them to use "Approve plan" on its page.'
+    : planHasApproval
+      ? 'When the person approves again, record it with plan.approve.'
+      : 'When the person approves it, record it with plan.approve.'
+  const why = `${state} ${remedy}`
   const prefix = `${why} ${decisions.length} ${noun} stayed proposed`
   const labels = decisions.map(formatUnapprovedDecisionLabel)
   const kept: string[] = []
@@ -972,7 +994,8 @@ async function emitUnapprovedDecisionsNotice(
     tenantId: string
     projectId: string
     runId: string
-    planHasApproval: boolean
+    approval: ApprovalOfProposed
+    personOnly: boolean
     decisions: ReadonlyArray<{
       id: string
       number: number | null
@@ -996,7 +1019,8 @@ async function emitUnapprovedDecisionsNotice(
   })
   const summary = buildUnapprovedDecisionsSummary(
     sortedDecisions,
-    params.planHasApproval
+    params.approval,
+    params.personOnly
   )
   const payload = {
     runId: params.runId,
@@ -1301,6 +1325,8 @@ export async function cascadeImplementationStart(
         kind: true,
         status: true,
         bodyMarkdown: true,
+        provenance: true,
+        createdAt: true,
       },
     })
 
@@ -1492,13 +1518,33 @@ export async function cascadeImplementationStart(
             { goalId: { in: goalLinks.map((link) => link.targetId) } },
           ],
         },
-        select: { id: true },
+        select: { id: true, createdAt: true },
+        // A Decision older than the latest approval was proposed at that time.
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       })
+      let approvalOfProposed: ApprovalOfProposed = 'none'
+      if (approval) {
+        const later = txResult.agreedDecisions.filter(
+          (decision) =>
+            decision.provenance !== 'git' && addedAfter(decision, approval)
+        )
+        const gitOwned = await listGitOwnedDecisionIds(
+          tenantId,
+          later.map((decision) => decision.id)
+        )
+        approvalOfProposed = later.some(
+          (decision) => !gitOwned.has(decision.id)
+        )
+          ? 'added-since'
+          : 'left-proposed'
+      }
+      const setting = await retrieveDecisionApproval(txResult.run.projectId)
       await emitUnapprovedDecisionsNotice(prisma, {
         tenantId,
         projectId: txResult.run.projectId,
         runId: txResult.run.id,
-        planHasApproval: approval !== null,
+        approval: approvalOfProposed,
+        personOnly: setting === 'human',
         decisions: txResult.agreedDecisions,
         recipientExecutionIds: orchestratorRecipients,
         timestamp,

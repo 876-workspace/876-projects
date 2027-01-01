@@ -463,7 +463,7 @@ describe('display standard (PROJ-214)', () => {
 
   it.each([
     [{ endReason: { reason: 'crashed' as const, detail: 'Exited with code 1. https://x.io' } }, 'Stopped: crashed · ended 21m ago'],
-    [{ endReason: { reason: 'canceled' as const, detail: null }, outcome: 'cancelled' }, 'Stopped: cancelled · ended 21m ago'],
+    [{ endReason: { reason: 'canceled' as const, detail: null }, outcome: 'canceled' }, 'Stopped: cancelled · ended 21m ago'],
     [{ endReason: { reason: 'lost' as const, detail: null }, report: null, taskCounts: { total: 1, completed: 1, inProgress: 0 } }, 'Stopped: lost · ended 21m ago'],
     [{ endReason: { reason: 'auth' as const, detail: 'Please log in at https://x.io' } }, 'Stopped: never started · ended 21m ago'],
     [{ supersededBy: 'w-next', endReason: null }, 'Stopped: taken over · ended 21m ago'],

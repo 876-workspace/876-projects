@@ -110,7 +110,7 @@ describe('liveState', () => {
   it.each([
     ['a failed outcome', { sessionOutcome: 'failed' }, 'failed'],
     ['a handed off outcome', { sessionOutcome: 'handed_off' }, 'finished'],
-    ['a cancelled status', { status: 'cancelled' }, 'finished'],
+    ['a cancelled status', { status: 'canceled' }, 'finished'],
     ['a completed status', { status: 'completed' }, 'finished'],
     ['another ended status', { status: 'killed' }, 'failed'],
     ['an end time without an outcome', { finishedAt: 1 }, 'failed'],

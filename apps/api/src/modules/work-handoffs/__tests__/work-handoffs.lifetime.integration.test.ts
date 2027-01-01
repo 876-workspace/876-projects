@@ -277,7 +277,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           )
           const after = await sessionOf(handoff.id, 1)
           expect(after.status).toBe('released')
-          expect(after.session.sessionOutcome).toBe('cancelled')
+          expect(after.session.sessionOutcome).toBe('canceled')
           const refused = await agent('post', '/handoff/items/1/finish', {
             key,
           })

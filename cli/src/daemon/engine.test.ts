@@ -287,7 +287,7 @@ describe('supervised launches', () => {
       executionId: 'exe_queued',
       kind: 'end-session',
       body: {
-        outcome: 'cancelled',
+        outcome: 'canceled',
         endReason: 'canceled',
         endDetail: 'cancelled by orchestrator: retargeting',
       },
@@ -1224,7 +1224,7 @@ describe('reboot recovery', () => {
       await outbox.flush()
       expect(delivered.at(-1)).toMatchObject({
         kind: 'end-session',
-        body: { outcome: 'cancelled' },
+        body: { outcome: 'canceled' },
       })
       expect(await processStartTime(pid)).toBe(startTime)
 
@@ -1939,7 +1939,7 @@ describe('Engine issue-closure cancellation, lost-execution recovery, and waiter
         state: 'ended',
         endedAt: '2026-11-24T04:00:00Z',
         processStatus: 'running',
-        outcome: 'cancelled',
+        outcome: 'canceled',
         endReason: { reason: 'auto-ended', detail: 'Issue closed' },
       } as unknown as AgentSessionStatus)
     ).toBeNull()
@@ -1957,7 +1957,7 @@ describe('Engine issue-closure cancellation, lost-execution recovery, and waiter
                 state: 'ended',
                 endedAt: '2026-11-24T04:00:00Z',
                 processStatus: 'running',
-                outcome: 'cancelled',
+                outcome: 'canceled',
                 endReason: { reason: 'auto-ended', detail: 'Issue closed' },
                 children: [],
               }
@@ -3370,7 +3370,7 @@ describe('PROJ-244: stalled worker and mid-run quota detection', () => {
               state: firstEnded ? 'ended' : 'active',
               endedAt: firstEnded ? '2026-12-01T22:30:00Z' : null,
               processStatus: null,
-              outcome: firstEnded ? 'cancelled' : null,
+              outcome: firstEnded ? 'canceled' : null,
               endReason: null,
               children: [],
             } as unknown as AgentSessionStatus

@@ -647,7 +647,7 @@ export function createDaemonApi(
       const result = await http.post(
         DAEMON_ENDPOINTS.endSession(executionId),
         {
-          outcome: 'cancelled',
+          outcome: 'canceled',
           endReason: 'canceled',
           summary,
           onlyUnowned: true,

@@ -181,12 +181,12 @@ describe('presence card rows', () => {
   })
   it('reads auto-end from the recorded reason, not worker-written summary text', () => {
     const spoof = worker({
-      outcome: 'cancelled',
+      outcome: 'canceled',
       summary: 'Auto-ended after one hour without server activity.',
     })
     expect(toPresenceExecution(spoof, NOW).endReason).toBeNull()
     const real = worker({
-      outcome: 'cancelled',
+      outcome: 'canceled',
       endReason: { reason: 'auto-ended', detail: 'No server activity.' },
     })
     expect(toPresenceExecution(real, NOW).endReason?.reason).toBe('auto-ended')

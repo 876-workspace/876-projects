@@ -15,6 +15,7 @@ import * as plans from '../plans/index.js'
 import * as tenants from '../tenants/index.js'
 import {
   isOpenCompletionBriefStatus,
+  isSettledTask,
   resolveResultCompletionBlockers,
 } from './delivery.completion.js'
 import { readRunCompletionState } from './delivery.finalization-repository.js'
@@ -1074,8 +1075,7 @@ export async function reconcileProjectPlans(
                 // Real reconciliation records unresolved semantic tasks as unfinished.
                 const unfinished = (state.taskAttempts ?? []).filter(
                   (task) =>
-                    isSemanticTaskClass(task.taskClass) &&
-                    !['completed', 'canceled'].includes(task.status)
+                    isSemanticTaskClass(task.taskClass) && !isSettledTask(task)
                 )
                 const unfinishedIds = new Set(unfinished.map((task) => task.id))
                 const blockers = resolveResultCompletionBlockers(

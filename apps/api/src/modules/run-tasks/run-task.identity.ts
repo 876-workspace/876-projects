@@ -4,11 +4,17 @@ export function canonicalTaskAttempts(
     taskId: string
     status: string
     updatedAt: bigint | number
+    task?: { taskClass?: string | null }
   }[]
 ) {
   const groups = new Map<
     string,
-    { id: string; status: string; aliases: string[] }
+    {
+      id: string
+      status: string
+      aliases: string[]
+      taskClass?: string | null
+    }
   >()
   for (const attempt of [...attempts].sort(
     (a, b) =>
@@ -20,6 +26,7 @@ export function canonicalTaskAttempts(
         id: attempt.taskId,
         status: attempt.status,
         aliases: [attempt.taskId],
+        taskClass: attempt.task?.taskClass,
       })
   return [...groups.values()]
 }

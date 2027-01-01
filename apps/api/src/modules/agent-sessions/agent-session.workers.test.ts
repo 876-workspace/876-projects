@@ -98,7 +98,6 @@ it.each([
   [['completed', 'queued'], 'queued'],
   [['completed', 'failed'], 'failed'],
   [['completed', 'interrupted'], 'interrupted'],
-  [['completed', 'cancelled'], 'cancelled'],
   [['completed', 'canceled'], 'canceled'],
   [['queued', 'failed'], 'queued'],
 ] as const)('rolls up %j as %s', (statuses, expected) => {

@@ -4,7 +4,10 @@ import type {
   McpServer,
   ServerContext,
 } from '@modelcontextprotocol/server'
-import { AGENT_SESSION_STAGES } from '@876/projects/contracts'
+import {
+  AGENT_SESSION_OUTCOMES,
+  AGENT_SESSION_STAGES,
+} from '@876/projects/contracts'
 import { z } from 'zod'
 
 import { getRequestSession } from '../agent-session-tools.js'
@@ -60,7 +63,7 @@ export const sessionInputSchema = z.strictObject({
     .describe('Work state only; never quota or provider notices.')
     .optional(),
   outcome: z
-    .enum(['completed', 'failed', 'cancelled', 'handed_off'])
+    .enum(AGENT_SESSION_OUTCOMES)
     .describe('On end.')
     .optional(),
   summary: z.string().describe('On end.').optional(),

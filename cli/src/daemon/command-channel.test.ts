@@ -326,7 +326,7 @@ describe('daemon command-channel', () => {
               id: executionId,
               state: 'ended',
               endedAt: '2026-12-07T12:00:00.000Z',
-              outcome: 'cancelled',
+              outcome: 'canceled',
             }
           : {
               id: executionId,
@@ -410,7 +410,7 @@ describe('daemon command-channel', () => {
                   id,
                   state: 'ended',
                   endedAt: '2026-12-07T12:00:00.000Z',
-                  outcome: 'cancelled',
+                  outcome: 'canceled',
                 }
               : { id, state: 'active', endedAt: null, outcome: null }
           ),
@@ -467,7 +467,7 @@ describe('daemon command-channel', () => {
             id: 'agex_running_1',
             state: 'ended',
             endedAt: '2026-12-07T12:00:00.000Z',
-            outcome: 'cancelled',
+            outcome: 'canceled',
           })),
         }) as unknown as DaemonApi,
       launchResume: vi.fn(),

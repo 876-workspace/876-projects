@@ -20,7 +20,7 @@ export type AgentSessionStage = (typeof AGENT_SESSION_STAGES)[number]
 export const AGENT_SESSION_OUTCOMES = [
   'completed',
   'failed',
-  'cancelled',
+  'canceled',
   'handed_off',
 ] as const
 export type AgentSessionOutcome = (typeof AGENT_SESSION_OUTCOMES)[number]
@@ -487,7 +487,7 @@ export function unfinishedChildren(session: AgentSession): AgentSession[] {
       child.stage === 'blocked' ||
       child.outcome === 'failed' ||
       child.outcome === 'handed_off' ||
-      child.outcome === 'cancelled' ||
+      child.outcome === 'canceled' ||
       child.report?.status !== 'final' ||
       child.report.result !== 'completed'
   )

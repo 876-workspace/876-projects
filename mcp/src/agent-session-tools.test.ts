@@ -885,7 +885,7 @@ describe('agent sessions', () => {
       try {
         const result = await callOperation(s.registry, 'session.end', {
           session: 'agex_named',
-          outcome: 'cancelled',
+          outcome: 'canceled',
           summary: 'Done',
         })
         expect(Boolean(result.isError)).toBe(!allowed)
@@ -918,7 +918,7 @@ describe('agent sessions', () => {
       )
       const rejected = await callOperation(s.registry, 'session.end', {
         session: 'child',
-        outcome: 'cancelled',
+        outcome: 'canceled',
         summary: 'x',
         endReason: 'auto-ended',
       })

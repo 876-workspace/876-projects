@@ -13,6 +13,7 @@ import * as issues from '../issues/index.js'
 import { reconcileAgentNotifications } from './delivery.agent-notifications.js'
 import * as repository from './delivery.repository.js'
 import {
+  isSettledTask,
   docsAssessmentWarning,
   resolveFinalizationReadiness,
   resolveResultCompletionBlockers,
@@ -314,10 +315,7 @@ export async function completeRun(
         (humanUserId || systemActor || body.recordOpenTasksUnfinished)
       )
         for (const task of completionState.taskAttempts ?? []) {
-          if (
-            !isSemanticTaskClass(task.taskClass) ||
-            ['completed', 'canceled'].includes(task.status)
-          )
+          if (!isSemanticTaskClass(task.taskClass) || isSettledTask(task))
             continue
           unfinishedTasks.push({ ...task })
           task.status = 'canceled'
@@ -488,6 +486,7 @@ export async function completeRun(
         unresolvedWorkSnapshot: {
           tasks: [
             ...unfinishedTasks,
+            // A skipped to-do holds nothing, but its work was not done.
             ...(completionState.taskAttempts ?? []).filter(
               (task) => !['completed', 'canceled'].includes(task.status)
             ),

@@ -144,6 +144,7 @@ type MockStore = {
   decisionReferences: MockDecisionReference[]
   executionNotices: MockExecutionNotice[]
   approvedPlanIds: string[]
+  gitOwnedDecisionIds: string[]
   goals: Map<string, MockGoal>
   issues: Map<string, MockIssue>
   deliveryEvents: Array<Record<string, unknown>>
@@ -166,6 +167,7 @@ const mocks = vi.hoisted(() => {
     decisionReferences: [],
     executionNotices: [],
     approvedPlanIds: [],
+    gitOwnedDecisionIds: [],
     goals: new Map(),
     issues: new Map(),
     deliveryEvents: [],
@@ -582,7 +584,7 @@ const mocks = vi.hoisted(() => {
           where: { OR: [{ planId: { in: string[] } }, unknown] }
         }) =>
           store.approvedPlanIds.some((id) => where.OR[0].planId.in.includes(id))
-            ? { id: 'dlapr_1' }
+            ? { id: 'dlapr_1', createdAt: 1700000010n }
             : null
       ),
     },
@@ -736,6 +738,12 @@ const mocks = vi.hoisted(() => {
     },
     knowledgeSource: {
       findFirst: vi.fn(async () => null),
+      findMany: vi.fn(
+        async ({ where }: { where: { recordId: { in: string[] } } }) =>
+          store.gitOwnedDecisionIds
+            .filter((id) => where.recordId.in.includes(id))
+            .map((recordId) => ({ recordId }))
+      ),
     },
     $transaction: vi.fn(async <T>(cb: (tx: unknown) => Promise<T>) =>
       cb(client)
@@ -789,6 +797,7 @@ function resetStore() {
   mocks.store.decisionReferences.length = 0
   mocks.store.executionNotices.length = 0
   mocks.store.approvedPlanIds.length = 0
+  mocks.store.gitOwnedDecisionIds.length = 0
   mocks.store.goals.clear()
   mocks.store.issues.clear()
   mocks.store.deliveryEvents.length = 0
@@ -2835,6 +2844,7 @@ describe('Decisions that no approval accepted, as implementation starts', () => 
       runId: null,
       planId: 'wpg_start',
       status: 'proposed',
+      createdAt: T0 + 20n,
     })
 
     await cascade.cascadeImplementationStart(TENANT_ID, 'imprun_some')
@@ -2843,6 +2853,49 @@ describe('Decisions that no approval accepted, as implementation starts', () => 
       'Decisions were added after the approval of this plan.'
     )
     expect(mocks.store.decisions.get('impdec_later')!.status).toBe('proposed')
+  })
+
+  it('does not call a Decision new that the approval left proposed or that Git owns', async () => {
+    seedStart('imprun_left')
+    mocks.store.approvedPlanIds.push('wpg_start')
+    mocks.store.gitOwnedDecisionIds.push('impdec_from_git')
+    const propose = (id: string, createdAt: bigint) =>
+      seedDecision({
+        id,
+        projectId: PROJECT_ID,
+        runId: null,
+        planId: 'wpg_start',
+        status: 'proposed',
+        createdAt,
+      })
+    propose('impdec_excepted', T0)
+    propose('impdec_from_git', T0 + 20n)
+
+    await cascade.cascadeImplementationStart(TENANT_ID, 'imprun_left')
+
+    const { summary } = mocks.store.executionNotices[0]!
+    expect(summary).toContain('Some Decisions of this plan are still proposed.')
+    expect(summary).not.toContain('added after')
+    expect(summary).toContain('record it with plan.approve')
+  })
+
+  it('names the page, not plan.approve, when only a person may approve', async () => {
+    mocks.store.decisionApprovalPolicies.set(PROJECT_ID, 'human')
+    seedStart('imprun_person')
+    seedDecision({
+      id: 'impdec_person',
+      projectId: PROJECT_ID,
+      runId: null,
+      planId: 'wpg_start',
+      status: 'proposed',
+    })
+
+    await cascade.cascadeImplementationStart(TENANT_ID, 'imprun_person')
+
+    const { summary } = mocks.store.executionNotices[0]!
+    expect(summary).toContain('"Approve plan" on its page')
+    expect(summary).not.toContain('plan.approve')
+    expect(summary).toContain('impdec_person')
   })
 
   it('keeps that notice apart from open-Decision blockers and within 300 characters', async () => {
