@@ -180,6 +180,16 @@ export function redactSecretShapes(text: string): string {
     .replace(TOKEN_ASSIGNMENT, assigned(true))
 }
 
+/** The same for every text inside a JSON value. */
+export function redactSecretsIn<T>(value: T): T {
+  if (typeof value === 'string') return redactSecretShapes(value) as T
+  if (Array.isArray(value)) return value.map(redactSecretsIn) as T
+  if (!value || typeof value !== 'object') return value
+  return Object.fromEntries(
+    Object.entries(value).map(([key, entry]) => [key, redactSecretsIn(entry)])
+  ) as T
+}
+
 /** Whether a text holds a credential that the list knows. */
 export const hasSecretShape = (text: string): boolean =>
   redactSecretShapes(text) !== text

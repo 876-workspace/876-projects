@@ -20,6 +20,7 @@ import {
 import { formatEndReason } from '@876/projects/agent-end-reason'
 import { parseNativeRef } from '@876/projects/agent-lineage'
 import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
+import { redactSecretShapes, redactSecretsIn } from '@876/projects/secret-shapes'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { digestedSections, type SectionReader } from '../../db/json-sections.js'
 import {
@@ -2918,7 +2919,7 @@ export async function end(
         })
     }
     let outcome = input.outcome
-    let summary = input.summary
+    let summary = redactSecretShapes(input.summary)
     if (row.parentExecutionId && outcome === 'completed') {
       const reports = await repository.reports(tx, tenantId, [id])
       const report = reports.find((item) => item.kind !== 'recovery')
@@ -2957,7 +2958,7 @@ export async function end(
                   ? { changedPaths: [...new Set(input.changedPaths)] }
                   : {}),
                 ...(input.acknowledgements !== undefined
-                  ? { acknowledgements: input.acknowledgements }
+                  ? { acknowledgements: redactSecretsIn(input.acknowledgements) }
                   : {}),
               },
             }
