@@ -190,6 +190,62 @@ describe('native lineage', () => {
       expect(await readdir(pidRegistryDir(dir))).toEqual([])
     })
   })
+  describe('a server started inside another chat', () => {
+    const START = '9'
+    /** Outer chat 100, server 300 in it, new chat 400, its tools 420. */
+    const tree: Record<number, [number, string, string[]]> = {
+      100: [1, 'claude', ['claude']],
+      300: [100, 'claude', ['claude', 'remote-control']],
+      400: [300, 'claude', ['claude', '--print', '--sdk-url', 'x']],
+      420: [400, 'node', ['node', 'dist/index.js']],
+    }
+    const io = (unreadable?: number): ProcessIO => ({
+      platform: 'linux',
+      exec: async () => '',
+      readFile: async (path) => {
+        const [, pid, file] = /^\/proc\/(\d+)\/(stat|cmdline)$/.exec(path)!
+        const [parent, name, args] = tree[Number(pid)]!
+        if (file === 'stat')
+          return `${pid} (${name}) S ${parent} ${Array(17).fill('0').join(' ')} ${START}`
+        if (Number(pid) === unreadable) throw new Error('EACCES')
+        return args.join('\0')
+      },
+    })
+    const claudeEntry = (pid: number) => ({
+      ...entry(),
+      pid,
+      startTime: START,
+      harness: 'claude-code' as const,
+      nativeRef: `claude-code:chat-${pid}`,
+    })
+
+    it('never hands out the session of the outer chat', async () => {
+      const dir = await home()
+      await registerPid(dir, claudeEntry(100))
+      const up = (startPid: number, excludePid?: number) =>
+        resolveAncestorEntry(dir, { startPid, excludePid }, io())
+      expect(await up(420)).toBeNull()
+      expect(await up(420, 400)).toBeNull()
+      expect((await up(100))?.pid).toBe(100)
+    })
+
+    it('finds no session where a command line cannot be read, and keeps the entry', async () => {
+      const dir = await home()
+      await registerPid(dir, claudeEntry(100))
+      await registerPid(dir, claudeEntry(400))
+      // The chat itself, or the server, which then looks like a chat.
+      expect(await findHarnessPid('claude-code', 420, io(400))).toBeNull()
+      expect(await findHarnessPid('claude-code', 300, io(300))).toBeNull()
+      expect(
+        await resolveAncestorEntry(dir, { startPid: 420 }, io(400))
+      ).toBeNull()
+      expect(
+        await resolveAncestorEntry(dir, { startPid: 300 }, io(300))
+      ).toBeNull()
+      expect(await readPidEntry(dir, 400, io(400))).toBeNull()
+      expect((await readPidEntry(dir, 400, io()))?.pid).toBe(400)
+    })
+  })
   it.each([
     [['claude', 'rc'], true],
     [['claude', '--model', 'opus', 'remote-control', '--name', 'x'], true],

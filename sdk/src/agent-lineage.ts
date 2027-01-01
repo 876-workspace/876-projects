@@ -304,7 +304,11 @@ export function isSharedHost(
   )
 }
 
-async function processArgs(pid: number, io: ProcessIO): Promise<string[]> {
+/** The command line of a process, or null when it cannot be read. */
+async function processArgs(
+  pid: number,
+  io: ProcessIO
+): Promise<string[] | null> {
   try {
     return io.platform === 'linux'
       ? (await io.readFile(`/proc/${pid}/cmdline`)).split('\0').filter(Boolean)
@@ -312,9 +316,26 @@ async function processArgs(pid: number, io: ProcessIO): Promise<string[]> {
           .split(/\s+/)
           .filter(Boolean)
   } catch {
-    // The process may exit meanwhile; its name can still tell the tool.
-    return []
+    return null
   }
+}
+
+/**
+ * True for a process that no search for a session may pass or return: a
+ * shared host, or one that could be a shared host because only its command
+ * line tells and that cannot be read.
+ */
+function endsSearch(name: string, args: string[] | null): boolean {
+  if (args) {
+    const harness = matchHarnessProcess(name, args)
+    return harness !== null && isSharedHost(harness, args)
+  }
+  return (
+    processHarness(name) === 'claude-code' ||
+    // The native installer names the process after its version, npm after node.
+    /^\d+\.\d/.test(name) ||
+    INTERPRETER.test(basename(name))
+  )
 }
 
 export type HarnessProcess = {
@@ -341,10 +362,10 @@ export async function findHarnessProcess(
     const info = await processInfo(pid, io)
     if (!info) break
     const args = await processArgs(pid, io)
-    const matched = matchHarnessProcess(info.name, args)
-    if (matched && isSharedHost(matched, args)) return null
+    if (endsSearch(info.name, args)) return null
+    const matched = matchHarnessProcess(info.name, args ?? [])
     if (matched && (!harness || matched === harness))
-      return { pid, harness: matched, args }
+      return { pid, harness: matched, args: args ?? [] }
     pid = info.parent
   }
   return null
@@ -390,11 +411,15 @@ export async function readPidEntry(
       entry.pid === pid &&
       entry.startTime &&
       entry.startTime === (await processStartTime(pid, io)) &&
-      parseNativeRef(entry.nativeRef) &&
+      parseNativeRef(entry.nativeRef)
+    ) {
+      if (entry.harness !== 'claude-code') return entry
+      const args = await processArgs(pid, io)
+      // Nobody can tell now whose process this is; a later read may.
+      if (!args) return null
       // Older versions registered the shared host as one of its chats.
-      !isSharedHost(entry.harness, await processArgs(pid, io))
-    )
-      return entry
+      if (!isSharedHost(entry.harness, args)) return entry
+    }
     await removePidEntry(homeDir, pid)
   } catch (error) {
     if (
@@ -420,6 +445,11 @@ export async function updatePidEntry(
       startTime: entry.startTime,
     })
 }
+/**
+ * The entry of the nearest registered session above a process. A shared host
+ * ends the search, as in `findHarnessProcess`: a chat under it is no part of
+ * the chat that started the host.
+ */
 export async function resolveAncestorEntry(
   homeDir: string,
   opts: { startPid?: number; excludePid?: number } = {},
@@ -429,11 +459,14 @@ export async function resolveAncestorEntry(
   const seen = new Set<number>()
   for (let depth = 0; pid && depth < 20 && !seen.has(pid); depth++) {
     seen.add(pid)
+    const info = await processInfo(pid, io)
+    if (!info) break
     if (pid !== opts.excludePid) {
       const entry = await readPidEntry(homeDir, pid, io)
       if (entry) return entry
+      if (endsSearch(info.name, await processArgs(pid, io))) return null
     }
-    pid = await parentPid(pid, io)
+    pid = info.parent
   }
   return null
 }

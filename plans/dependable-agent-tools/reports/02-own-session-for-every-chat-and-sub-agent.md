@@ -19,6 +19,11 @@ As the Brief says. The native installer names the process after its version, so 
 - `apps/api/src/modules/issues/issues.repository.ts` (outside the Scope): closing an Issue lists the sessions still running on it. It now goes by the Issue of the session itself.
 - `.changeset/own-chat-sessions.md`.
 
+After the review of the pull request:
+
+- `resolveAncestorEntry` stops at a server too. A chat under a server that was started inside another chat no longer gets the session of that outer chat.
+- A command line that cannot be read is told apart from an empty one. A process that could be Claude Code then gives no session, in both walks and in `readPidEntry`, and its entry stays for a later read. That covers a process named `claude`, after a version, or after an interpreter such as `node`.
+
 ## Own decisions
 
 - **Issue of a child.** The live view, the session tree and the claims already prefer `Execution.assignedIssueId`, so a child stays in the Run of its parent and carries its Issue there.
@@ -32,7 +37,7 @@ As the Brief says. The native installer names the process after its version, so 
 
 | Check | Result |
 | --- | --- |
-| New tests on the old code | fail as expected: sdk 7, mcp 3, cli 1, database 4, access matrix 1 |
+| New tests on the old code | fail as expected: sdk 9, mcp 3, cli 1, database 4, access matrix 1 |
 | `sdk`, all tests | 2161 pass |
 | `mcp`, all tests, with `gateway/session.test.ts` and `security.test.ts` | 1196 pass, 3 expected failures |
 | `cli`, all tests | 2908 pass, 6 fail, 1 skipped. Three ran into the 5 second limit under load and pass alone. Three depend on the git settings of the machine (finding 9) and also fail without this change |
