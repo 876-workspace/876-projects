@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { LiveScopeCard } from './live-scope-card'
+import { isStillHeld, LiveScopeCard } from './live-scope-card'
 import type { PresenceCardModel, PresenceExecution } from './types'
 
 const lead: PresenceExecution = {
@@ -98,5 +98,26 @@ describe('finished agents when a plan arrives', () => {
     })
     expect(step().getByRole('button', { name: '1 finished' }))
       .toHaveAttribute('aria-expanded', 'false')
+  })
+})
+
+describe('isStillHeld', () => {
+  const since = '2027-01-01T10:00:00.000Z'
+  const at = Date.parse(since) / 1000
+  const held = (lastActivityAt: number) => ({
+    stageHistory: [{ stage: 'waiting' as const, at: since }],
+    lastActivityAt,
+  })
+
+  it('believes an agent that stopped working, and not one that went on', () => {
+    expect(isStillHeld(held(at + 20), undefined)).toBe(true)
+    expect(isStillHeld(held(at + 600), undefined)).toBe(false)
+  })
+
+  it('believes a question that the tool reports, whatever came after', () => {
+    const lead = {
+      runtimeSummary: { waiting: { reason: 'input' } },
+    } as unknown as Parameters<typeof isStillHeld>[1]
+    expect(isStillHeld(held(at + 600), lead)).toBe(true)
   })
 })

@@ -26,8 +26,9 @@ const byStart = (a: PresenceExecution, b: PresenceExecution) =>
  * next attempt in the same role that started after it ended, and the newest
  * of such a chain carries the earlier ones, oldest first, in
  * `earlierAttempts`. A finished attempt and an
- * attempt still running alongside a newer one keep their own card. A link the
- * Run already recorded is kept as it is.
+ * attempt still running alongside a newer one keep their own card. The Run
+ * counts every later worker on an Issue as an attempt, so a link it recorded is
+ * kept only between two agents with the same work.
  */
 export function linkRelaunches(
   executions: PresenceExecution[]
@@ -40,9 +41,14 @@ export function linkRelaunches(
     groups.set(key, [...(groups.get(key) ?? []), execution])
   }
   const supersededBy = new Map<string, string>()
-  for (const execution of executions)
-    if (execution.supersededBy)
-      supersededBy.set(execution.id, execution.supersededBy)
+  const byId = new Map(executions.map((execution) => [execution.id, execution]))
+  for (const execution of executions) {
+    if (!execution.supersededBy) continue
+    const next = byId.get(execution.supersededBy)
+    const work = taskKey(execution)
+    if (next && work && taskKey(next) && taskKey(next) !== work) continue
+    supersededBy.set(execution.id, execution.supersededBy)
+  }
   for (const group of groups.values()) {
     if (group.length < 2) continue
     const ordered = [...group].sort(byStart)
@@ -62,7 +68,8 @@ export function linkRelaunches(
       if (next) supersededBy.set(earlier.id, next.id)
     })
   }
-  if (!supersededBy.size) return executions
+  if (!supersededBy.size && !executions.some((entry) => entry.supersededBy))
+    return executions
 
   // Follow each chain to the attempt that is still the card.
   const ids = new Set(executions.map((execution) => execution.id))

@@ -1,6 +1,7 @@
 import { LAUNCH_CAUSES, type LaunchCause } from '@876/projects/agent-end-reason'
 import { DEFAULT_TOOL_TIMEOUT_MS } from '@876/projects/agent-tools/tool-timeout'
 import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
+import { formatRunDuration } from './run-duration'
 import type { PresenceExecution } from './types'
 
 /**
@@ -186,7 +187,10 @@ export function faceSentence(
       ),
       reason: status === 'Stopped' ? why : null,
     }
-  const length = shortDuration(now - execution.startedAt)
+  const length = formatRunDuration(
+    now - execution.startedAt,
+    status === 'Working'
+  )
   return status === 'Working' || status === 'Queued'
     ? { time: `for ${length}`, reason: null }
     : {
