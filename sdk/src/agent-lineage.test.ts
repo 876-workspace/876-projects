@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  dropOtherSessionVariables,
   findHarnessPid,
   findLiveSessionByNativeRef,
   resolveParentSessionExecution,
@@ -72,6 +73,53 @@ function entry(): PidEntry {
     registeredAt: 1,
   }
 }
+describe('session variables of several tools', () => {
+  const variables = () => ({
+    CLAUDE_CODE_SESSION_ID: 'chat',
+    CLAUDECODE: '1',
+    CODEX_THREAD_ID: 'thread',
+    CODEX_SESSION_ID: 'thread',
+    PATH: '/bin',
+  })
+  /** A shell 30 under the tools 20 and 10; 10 is the outer one. */
+  const io = (outer: string[], inner: string[]): ProcessIO => {
+    const tree: Record<number, [number, string[]]> = {
+      10: [1, outer],
+      20: [10, inner],
+      30: [20, ['bash']],
+    }
+    return {
+      platform: 'linux',
+      exec: async () => '',
+      readFile: async (path) => {
+        const [, pid, file] = /^\/proc\/(\d+)\/(stat|cmdline)$/.exec(path)!
+        const [parent, args] = tree[Number(pid)]!
+        return file === 'stat'
+          ? `${pid} (${args[0]}) S ${parent} ${Array(17).fill('0').join(' ')} 9`
+          : args.join('\0')
+      },
+    }
+  }
+
+  it.each([
+    ['codex', 'claude', ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'PATH']],
+    ['claude', 'codex', ['CODEX_SESSION_ID', 'CODEX_THREAD_ID', 'PATH']],
+  ])('keeps those of the inner tool: %s around %s', async (outer, inner, kept) => {
+    const env = variables()
+    await dropOtherSessionVariables(env, 30, io([outer], [inner]))
+    expect(Object.keys(env).sort()).toEqual(kept)
+  })
+
+  it('removes nothing when no tool is found or only one left its mark', async () => {
+    const env = variables()
+    await dropOtherSessionVariables(env, 30, io(['sshd'], ['tmux']))
+    expect(env).toEqual(variables())
+    const codexOnly = { CODEX_THREAD_ID: 'thread' }
+    await dropOtherSessionVariables(codexOnly, 30, io(['claude'], ['claude']))
+    expect(codexOnly).toEqual({ CODEX_THREAD_ID: 'thread' })
+  })
+})
+
 describe('native lineage', () => {
   it('round trips references and rejects malformed identities', () => {
     const ref = {

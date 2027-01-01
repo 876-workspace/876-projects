@@ -1,5 +1,6 @@
 import { homedir } from 'node:os'
 
+import { dropOtherSessionVariables } from '@876/projects/agent-lineage'
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
 
 import { mcpClientIdentity, mcpStaleBuildWarning } from './build-info.js'
@@ -23,6 +24,7 @@ async function main() {
     console.log(JSON.stringify(mcpClientIdentity()))
     return
   }
+  await dropOtherSessionVariables()
   const config = await loadConfig()
   enableSharedLocalState(homedir())
   const client = buildProjectsOperatorClient(config)

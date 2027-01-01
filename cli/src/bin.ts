@@ -7,6 +7,8 @@
  */
 import { homedir } from 'node:os'
 
+import { dropOtherSessionVariables } from '@876/projects/agent-lineage'
+
 import { staleCliBuildWarning } from './build-currency.js'
 import type { CliOutput } from './cli.js'
 import { hostEnvironmentFromProcess } from './env.js'
@@ -28,6 +30,9 @@ const out: CliOutput = {
 }
 
 async function run(): Promise<number> {
+  // The record check asks for no session.
+  if (!(group === 'hook' && command === 'record-check'))
+    await dropOtherSessionVariables()
   const env = hostEnvironmentFromProcess()
   if (group === 'heavy') {
     const { commandHeavy } = await import('./heavy.js')
