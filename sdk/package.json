@@ -34,6 +34,18 @@
       "import": "./dist/agent-daemon/index.js",
       "default": "./dist/agent-daemon/index.js"
     },
+    "./agent-daemon/client": {
+      "projects-source": "./src/agent-daemon/client.ts",
+      "types": "./dist/agent-daemon/client.d.ts",
+      "import": "./dist/agent-daemon/client.js",
+      "default": "./dist/agent-daemon/client.js"
+    },
+    "./agent-daemon/protocol": {
+      "projects-source": "./src/agent-daemon/protocol.ts",
+      "types": "./dist/agent-daemon/protocol.d.ts",
+      "import": "./dist/agent-daemon/protocol.js",
+      "default": "./dist/agent-daemon/protocol.js"
+    },
     "./agent-lineage": {
       "projects-source": "./src/agent-lineage.ts",
       "types": "./dist/agent-lineage.d.ts",

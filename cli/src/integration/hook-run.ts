@@ -859,7 +859,7 @@ async function handle(
           (latest as unknown as Record<string, unknown>)[key] = state[key]
     })
     if (harnessPid && state.sessionId && !deps.env.PROJECTS_DELEGATION_TOKEN)
-      await updatePidEntry(homeDir, harnessPid, {
+      await updatePidEntry(homeDir, harnessPid, event.nativeId, {
         executionId: state.sessionId,
       })
   }
@@ -888,10 +888,11 @@ async function handle(
   }> => {
     const threadRef = readT3EnvThreadRef(deps.env)
     if (threadRef) return { t3Thread: true, threadRef }
-    if (!harnessPid) return { t3Thread: false }
-    const isT3 = await (deps.hasT3Ancestor ?? hasT3Ancestor)(harnessPid).catch(
-      () => false
-    )
+    // A shared server such as `codex app-server` is no session's process; the
+    // walk then starts at the hook itself.
+    const isT3 = await (deps.hasT3Ancestor ?? hasT3Ancestor)(
+      harnessPid ?? process.pid
+    ).catch(() => false)
     return { t3Thread: isT3 }
   }
   // A client that combines updates times every send itself. Otherwise repeats

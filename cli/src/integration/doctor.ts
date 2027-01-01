@@ -53,9 +53,7 @@ import { strayMcpWrappers } from './mcp-wrapper.js'
 import {
   detectTargets,
   claudeTodosEnabled,
-  hasHooks,
-  lacksRecordCheck,
-  staleHooks,
+  missingHooks,
   hasMcpEntry,
   managedOpenCodePlugins,
   mcpEntryProblem,
@@ -430,7 +428,8 @@ export async function runDoctor(
     }
     if (target.hooks && target.hooksFile) {
       const hooks = await readOptional(target.hooksFile(env.homeDir))
-      const ok = hasHooks(target.id as HookHarness, hooks)
+      const missing = missingHooks(target.id as HookHarness, hooks)
+      const ok = missing.length === 0
       if (target.id === 'claude-code')
         checks.push({
           name: `${target.name} CLAUDE_CODE_ENABLE_TODO_TOOLS`,
@@ -447,24 +446,11 @@ export async function runDoctor(
         name: `${target.id === 'claude-code' ? target.name : target.id} hooks`,
         ok: ok && copies.length <= 1,
         detail: !ok
-          ? 'missing; run eight76 setup'
+          ? `missing${hooks === null ? '' : ` ${missing.join(', ')}`}; run eight76 setup`
           : copies.length > 1
             ? `${copies.length} managed plugin files (${copies.join(', ')}); run eight76 setup to keep one`
             : 'present',
       })
-      if (ok && lacksRecordCheck(target.id as HookHarness, hooks))
-        checks.push({
-          name: `${target.id === 'claude-code' ? target.name : target.id} record check`,
-          ok: false,
-          detail: 'missing; run eight76 setup',
-        })
-      const stale = staleHooks(target.id as HookHarness, hooks)
-      if (stale.length)
-        checks.push({
-          name: `${target.id} hook matchers`,
-          ok: false,
-          detail: `matcher names a retired tool (${stale.join(', ')}); run eight76 setup to rewrite it`,
-        })
     }
   }
   if (options?.cwd) {
