@@ -1019,7 +1019,11 @@ export async function retrieveExecution(
 export async function retrieveExecutionPlace(
   organizationId: string,
   executionId: string
-): Promise<{ runId: string; parentExecutionId: string | null } | null> {
+): Promise<{
+  runId: string
+  parentExecutionId: string | null
+  launchedByExecutionId: string | null
+} | null> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return null
   return repository.retrieveExecutionPlace(tenant.data.id, executionId)
@@ -1724,7 +1728,11 @@ export async function updateCheck(
 export async function joinBriefAttempt(
   organizationId: string,
   briefId: string,
-  body: JoinBriefAttemptBody & { allowOpenDecisions?: boolean }
+  body: JoinBriefAttemptBody & {
+    allowOpenDecisions?: boolean
+    /** Why the caller may not put a new attempt under this session. */
+    refuseParent?: (sessionId: string) => Promise<ProjectsError | null>
+  }
 ): Promise<
   ServiceResult<{
     execution: SerializedExecution
@@ -2083,6 +2091,8 @@ export async function joinBriefAttempt(
           data: null,
           error: getError('projects/execution-parent-not-found'),
         }
+      const refusal = await body.refuseParent?.(parentExec.id)
+      if (refusal) return { data: null, error: refusal }
       parentExecutionId = parentExec.id
     } else {
       const openParent = await repository.findOpenExecutionByNativeRef(
@@ -2090,6 +2100,8 @@ export async function joinBriefAttempt(
         body.parent.nativeRef
       )
       if (openParent) {
+        const refusal = await body.refuseParent?.(openParent.id)
+        if (refusal) return { data: null, error: refusal }
         parentExecutionId = openParent.id
       } else {
         const refHarness = harnessCatalogKey(

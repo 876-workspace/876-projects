@@ -1,6 +1,11 @@
+import type { ProjectsError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
+import { LOCAL_OPERATOR_USER_ID } from '../../providers/identity/local-service.js'
 import { providers } from '../../providers/index.js'
-import type { listOwnershipFacts } from './agent-session.repository.js'
+import type {
+  listOwnershipFacts,
+  sessionLine,
+} from './agent-session.repository.js'
 
 const log = getLogger('agent-sessions')
 
@@ -24,6 +29,80 @@ export function ownerOf(
     parentOwner ??
     (machine?.visibility === 'private' ? machine.ownerUserId : null)
   )
+}
+
+/** The installation's own key owns what it enrolled for everybody. */
+export const person = (userId: string | null | undefined): string | null =>
+  userId && userId !== LOCAL_OPERATOR_USER_ID ? userId : null
+
+export type SessionLine = Awaited<ReturnType<typeof sessionLine>>
+
+/** Whose the first session of a line is. */
+export const ownerOfLine = (line: SessionLine): string | null =>
+  line.reduceRight<string | null>(
+    (parentOwner, session) => person(ownerOf(session, parentOwner)),
+    null
+  )
+
+/** What a check of rights rested on, for the write that follows it. */
+export type SessionRights = {
+  ownerUserId: string | null
+  /** Asks again and keeps the new owner. Answers why the caller may not. */
+  askAgain: () => Promise<ProjectsError | null>
+}
+
+/** Who asks to change a session. */
+export type SessionWriter =
+  /** A delegated credential, which its own rules limited before. */
+  | { kind: 'worker'; executionId: string }
+  | { kind: 'person'; userId: string }
+  /** A service key that names no person. */
+  | { kind: 'service' }
+
+export type SessionToWrite = {
+  id: string
+  parentId: string | null
+  /** From `ownerOf`; null when nothing records whose it is. */
+  ownerUserId: string | null
+  /** The person whose private machine it runs on. */
+  privateHostUserId: string | null
+}
+
+export type WriteAnswer = 'yes' | 'yes-as-admin' | 'no' | 'unknown'
+
+/**
+ * Whether a caller may change or end a session, live or ended: its own agent,
+ * another session of the same person, the machine that runs it, and an
+ * administrator. Two chats of one person share a credential, so the tools keep
+ * their own check between those. What costs a read is asked last.
+ */
+export async function mayWriteSession(
+  writer: SessionWriter,
+  session: SessionToWrite,
+  ask: {
+    /** Whether the machine that runs the session makes this call. */
+    isHost: () => Promise<boolean>
+    /** Null when it cannot be read. */
+    isAdmin: (userId: string) => Promise<boolean | null>
+  }
+): Promise<WriteAnswer> {
+  if (writer.kind === 'service') return 'yes'
+  if (writer.kind === 'worker')
+    return [session.id, session.parentId].includes(writer.executionId)
+      ? 'yes'
+      : 'no'
+  const { userId } = writer
+  if (
+    session.ownerUserId === null ||
+    session.ownerUserId === userId ||
+    // Its agent can work under the orchestrator of somebody else.
+    session.privateHostUserId === userId ||
+    (await ask.isHost())
+  )
+    return 'yes'
+  const admin = await ask.isAdmin(userId)
+  if (admin === null) return 'unknown'
+  return admin ? 'yes-as-admin' : 'no'
 }
 
 /** Names the owners no claim named. The read still answers when Core does not. */

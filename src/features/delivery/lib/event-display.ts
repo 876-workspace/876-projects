@@ -32,6 +32,7 @@ const DELIVERY_EVENT_LABELS: Record<DeliveryEventType, string> = {
   'execution.quota-exhausted': 'Execution quota exhausted',
   'execution.killed': 'Execution killed',
   'execution.accepted': 'Execution accepted',
+  'execution.changed-by-admin': 'Execution changed by an administrator',
   'report.submitted': 'Report submitted',
   'report.finalized': 'Report finalized',
   'report.superseded': 'Report superseded',

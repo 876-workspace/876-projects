@@ -53,7 +53,7 @@ import { supersedeSessionUpdate } from '../session-updates.js'
 import type { DetectedPlan } from './plan-label.js'
 import { importProfiles, legacyProfilesPath } from './import-profiles.js'
 import { machineConfig, machineId } from './machine.js'
-import { MachineMonitor } from './machine-monitor.js'
+import { MachineMonitor, readMachineCredential } from './machine-monitor.js'
 import { RexClient } from '../runtimes/rex-client.js'
 import { RexForwarder } from '../runtimes/rex-forwarder.js'
 import { scanPidRegistry } from './watcher.js'
@@ -254,6 +254,10 @@ export async function runDaemon(
               { credential: credentials.credential, fetch: fetcher }
             ),
             tokens: observerTokens,
+            machineToken: async () => {
+              const held = await readMachineCredential(options.homeDir)
+              return held?.machineId === id ? held.credential : null
+            },
             onHeartbeatDowngrade: (dropped, refusal) =>
               void log(
                 `machine heartbeat: the server does not accept ${dropped.join(', ')} yet, so the heartbeat was sent without it (${refusal}). Update Projects to restore these facts.`
