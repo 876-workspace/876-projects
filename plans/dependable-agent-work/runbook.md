@@ -9,7 +9,7 @@
 ## Roles
 
 - **Claude Duet** writes Phases 1, 2, 4 and 6 from Git. It reports nothing to 876 Projects.
-- **Our own workers** write the others. Claude Sonnet at high effort, on `claude` and `claude2`, at most four at a time, in the order 10, 11, 5, 7, 14, 3, 12, 13. Grok, on its two accounts: 8, 9 and 15. Claude reviews what Grok writes, and Grok reviews what Claude writes. The owner decided this on 2027-01-01. They do not commit.
+- **Our own workers** write the others. Claude Sonnet at high effort, on `claude` and `claude2`, at most four at a time, in the order 10, 11, 5, 7, 14, 3, 12, 13. Sub-agents of the orchestrator, Sonnet at medium effort: 8 and 9. Grok: 15, on the branch of Phase 4. Claude reviews what Grok writes, and Grok reviews what Claude writes. The owner decided this on 2027-01-01. They do not commit.
 - **The orchestrator** reviews, keeps the records, merges into `feature/dependable-agent-work` and releases once.
 - **A model of another provider** (Grok, Codex or Gemini) reviews the newest commit of every pull request. Without that, no merge.
 
