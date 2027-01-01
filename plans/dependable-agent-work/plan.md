@@ -30,7 +30,7 @@ While cloud agents repaired the agent tools, they wrote down 63 faults that were
 | 8 | Tool answers and repository checks | PROJ-1591, PROJ-1590, PROJ-1594, PROJ-1596, PROJ-1595, PROJ-1593, PROJ-1603 | none | briefs/08-tool-answers-and-repository-checks.md |
 | 9 | True states in the live view | PROJ-1550, PROJ-1599, PROJ-1600, PROJ-1598, PROJ-1597, PROJ-1601 | none | briefs/09-true-states-in-the-live-view.md |
 
-Four run at a time, 1, 4, 2 and 6 first, because the credit is limited. `guidance/duet-tasks.md` names what two phases touch.
+Four run at a time, 1, 4, 2 and 6 first, because the credit is $75 for each 24 hours. `guidance/duet-tasks.md` names what two phases touch.
 
 ## Out of scope
 

@@ -14,7 +14,7 @@ One chat starts these as separate tasks, four at a time: 1, 4, 2 and 6 first. Ea
 | 8 | Tool answers and repository checks | When a place is free | `feature/dependable-agent-work-08-answers-and-checks` | `08-tool-answers-and-repository-checks.md` |
 | 9 | True states in the live view | When a place is free | `feature/dependable-agent-work-09-live-view` | `09-true-states-in-the-live-view.md` |
 
-Each time one is marked ready, start the next of 5, 7, 3, 8, 9. The credit is limited, so a finished phase is worth more than two half-finished ones.
+Each time one is marked ready, start the next of 5, 7, 3, 8, 9. The credit is $75 for each 24 hours, so a finished phase is worth more than two half-finished ones.
 
 ## What several tasks touch
 
