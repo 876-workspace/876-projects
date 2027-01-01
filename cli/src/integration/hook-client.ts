@@ -43,7 +43,7 @@ export interface HookTask {
   status: 'pending' | 'in_progress' | 'done' | 'skipped'
 }
 export interface HookEndInput {
-  outcome: 'completed' | 'failed' | 'cancelled'
+  outcome: 'completed' | 'failed' | 'canceled'
   summary: string
   endReason?: AgentEndReason
   endDetail?: string

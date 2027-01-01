@@ -5,6 +5,8 @@ const { tx, database } = vi.hoisted(() => {
     $queryRaw: vi.fn(),
     execution: { findFirst: vi.fn(), findMany: vi.fn(), updateManyAndReturn: vi.fn() },
     executionRuntimeBinding: { findMany: vi.fn(), updateMany: vi.fn() },
+    runTask: { updateMany: vi.fn(async () => ({ count: 0 })) },
+    runTaskAttempt: { updateMany: vi.fn() },
     delegationAccessRequest: { updateMany: vi.fn() },
     workHandoffItem: { updateMany: vi.fn() },
     machine: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn(), updateMany: vi.fn() },

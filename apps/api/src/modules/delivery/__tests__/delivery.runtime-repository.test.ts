@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => {
     executionLaunchProvenance: { updateMany: vi.fn(), upsert: vi.fn() },
     runDispatchItem: { findMany: vi.fn(), updateMany: vi.fn() },
     runDispatchAttempt: { updateMany: vi.fn() },
+    runTask: { updateMany: vi.fn(async () => ({ count: 0 })) },
+    runTaskAttempt: { updateMany: vi.fn() },
     delegationAccessRequest: {
       updateMany: vi.fn(async () => ({ count: 0 })),
     },
@@ -463,7 +465,7 @@ describe('updateProcessRuntime', () => {
       where: { id: 'agex_queued' },
       data: {
         status: 'canceled',
-        sessionOutcome: 'cancelled',
+        sessionOutcome: 'canceled',
         terminationReason: 'canceled: cancelled by orchestrator',
         finishedAt: 200n,
         updatedAt: 200n,
@@ -506,7 +508,7 @@ describe('updateProcessRuntime', () => {
     if (status === 'running') {
       expect(mocks.tx.execution.update).toHaveBeenCalledWith({
         where: { id: 'agex_rex' },
-        data: expect.objectContaining({ status: 'canceled', sessionOutcome: 'cancelled' }),
+        data: expect.objectContaining({ status: 'canceled', sessionOutcome: 'canceled' }),
       })
       expect(mocks.tx.issueClaim.updateMany).toHaveBeenCalledOnce()
     } else {

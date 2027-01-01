@@ -690,7 +690,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       await finish(deep, at)
       await prisma.execution.update({
         where: { id: canceled },
-        data: { status: 'cancelled', finishedAt: at, updatedAt: at },
+        data: { status: 'canceled', finishedAt: at, updatedAt: at },
       })
       const changed = await changesSince(of, cursor!)
 
@@ -744,7 +744,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         root,
         of.issues[0]!,
         of.id('agex', 900),
-        'cancelled'
+        'canceled'
       )
       await prisma.runDispatchItem.updateMany({
         where: { tenantId: of.tenantId, taskId: of.id('agex', 900) },
@@ -797,7 +797,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           )
           await stamp(launched, at, 'running')
         },
-        (at) => stamp(cancelled, at, 'cancelled'),
+        (at) => stamp(cancelled, at, 'canceled'),
         (at) =>
           prisma.runTask.updateMany({
             where: { tenantId: of.tenantId, assignedExecutionId: root },

@@ -34,7 +34,7 @@ describe('classifyEndFace', () => {
     [
       {
         endReason: 'canceled',
-        outcome: 'cancelled',
+        outcome: 'canceled',
         runtimeStatus: 'cancelled',
       },
       'cancelled',

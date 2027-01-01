@@ -144,10 +144,22 @@ describe('end reason input', () => {
   it('does not let a worker claim the server-only auto-ended reason', () => {
     expect(
       endSchema.safeParse({
-        outcome: 'cancelled',
+        outcome: 'canceled',
         summary: 'x',
         endReason: 'auto-ended',
       }).success
     ).toBe(false)
+  })
+
+  it('refuses a detail without a reason and names the missing field', () => {
+    const result = endSchema.safeParse({
+      outcome: 'failed',
+      summary: 'x',
+      endDetail: 'The tool stopped answering.',
+    })
+
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([
+      ['endReason'],
+    ])
   })
 })

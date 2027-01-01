@@ -66,7 +66,7 @@ export function classifyEndFace(
     endReason === 'max-runtime' ||
     endReason === 'timed-out' ||
     runtimeStatus === 'cancelled' ||
-    outcome === 'cancelled'
+    outcome === 'canceled'
   )
     return face('cancelled')
   if (outcome === 'handed_off') return face('taken over')

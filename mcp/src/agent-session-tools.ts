@@ -31,6 +31,7 @@ import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
+  AGENT_SESSION_OUTCOMES,
   AGENT_SESSION_STAGES,
   unfinishedChildren,
   type AgentSession,
@@ -657,7 +658,7 @@ export const sessionSchemas = {
   }),
   'session.end': z.object({
     session: text.optional(),
-    outcome: z.enum(['completed', 'failed', 'cancelled', 'handed_off']),
+    outcome: z.enum(AGENT_SESSION_OUTCOMES),
     summary: text.max(2000),
     endReason: z.enum(AGENT_END_REASONS).optional(),
     endDetail: text.max(900).optional(),

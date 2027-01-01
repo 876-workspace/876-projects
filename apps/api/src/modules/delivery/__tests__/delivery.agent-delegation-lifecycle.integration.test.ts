@@ -377,7 +377,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         where: { id: preStartedRootId },
       })
       expect(supersededRoot.nativeRef).toBeNull()
-      expect(supersededRoot.sessionOutcome).toBe('cancelled')
+      expect(supersededRoot.sessionOutcome).toBe('canceled')
 
       // projects_context returns all 3 attempts ordered 1..3
       const ctx = await getBriefContext(organizationId, briefId)

@@ -600,7 +600,7 @@ export function classifyWorkerEnd(input: WorkerEndInput): WorkerEnd {
   }
   if (input.signal)
     return STOP_SIGNALS.has(input.signal)
-      ? { outcome: 'cancelled', reason: 'canceled', detail: null }
+      ? { outcome: 'canceled', reason: 'canceled', detail: null }
       : {
           outcome: 'failed',
           reason: 'crashed',

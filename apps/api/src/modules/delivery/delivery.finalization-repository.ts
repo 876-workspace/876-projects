@@ -27,12 +27,21 @@ import {
 } from './delivery.repository.js'
 import type { RunCompletionState } from './delivery.completion.js'
 import { EXTERNAL_EVIDENCE_PROVENANCE } from '@876/projects/runtime/trust'
+import { formatEndReason } from '@876/projects/agent-end-reason'
+import { skipOpenTodos } from './delivery.open-todos.js'
 import { serializeRun, type RunRow } from './delivery.serializers.js'
 import {
   EXECUTION_STATUS_EVENTS,
   isTerminalExecutionStatus,
   runtimeRecoveryClock,
 } from './delivery.lifecycle.js'
+
+/** Why closing a delivery ended a session that was still open. */
+const closingReason = (status: string, result: string) =>
+  formatEndReason(
+    status === 'completed' || status === 'canceled' ? status : 'auto-ended',
+    `The delivery closed with the result ${result}.`
+  )
 
 async function lockedIssue(
   tx: Prisma.TransactionClient,
@@ -344,11 +353,19 @@ export function withRunCompletionWrite<T>(
                 status: 'canceled',
                 finishedAt: timestamp,
                 updatedAt: timestamp,
-                terminationReason:
-                  'Child cancellation explicitly requested at Run finalization.',
+                terminationReason: formatEndReason(
+                  'canceled',
+                  'Child cancellation explicitly requested at Run finalization.'
+                ),
               },
               select: { id: true },
             })
+            await skipOpenTodos(
+              tx,
+              tenantId,
+              canceledChildren.map((child) => child.id),
+              timestamp
+            )
             await expirePendingAccessRequests(
               tx,
               tenantId,
@@ -389,13 +406,21 @@ export function withRunCompletionWrite<T>(
                 },
                 data: {
                   status: 'interrupted',
-                  terminationReason:
-                    'Delivery ended without a trustworthy recorded outcome.',
+                  terminationReason: formatEndReason(
+                    'auto-ended',
+                    'Delivery ended without a trustworthy recorded outcome.'
+                  ),
                   finishedAt: timestamp,
                   updatedAt: timestamp,
                 },
                 select: { id: true },
               })
+            await skipOpenTodos(
+              tx,
+              tenantId,
+              interruptedExecutions.map((execution) => execution.id),
+              timestamp
+            )
             await expirePendingAccessRequests(
               tx,
               tenantId,
@@ -504,10 +529,9 @@ export function withRunCompletionWrite<T>(
                   )
                 ? patch!.result!
                 : 'completed'
-            const eventStatus = status === 'cancelled' ? 'canceled' : status
             rootEvent =
               EXECUTION_STATUS_EVENTS[
-                eventStatus as keyof typeof EXECUTION_STATUS_EVENTS
+                status as keyof typeof EXECUTION_STATUS_EVENTS
               ]
             if (!rootEvent)
               throw new Error(
@@ -523,9 +547,13 @@ export function withRunCompletionWrite<T>(
                   finishedAt: timestamp,
                   updatedAt: timestamp,
                   reportSummary: patch?.completionSummary,
-                  terminationReason: `delivery-finalization:${patch?.result ?? 'completed'}`,
+                  terminationReason: closingReason(
+                    status,
+                    patch?.result ?? 'completed'
+                  ),
                 },
               })
+              await skipOpenTodos(tx, tenantId, [root.id], timestamp)
               await expirePendingAccessRequests(
                 tx,
                 tenantId,

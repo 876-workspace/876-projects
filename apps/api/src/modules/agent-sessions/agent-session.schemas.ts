@@ -4,9 +4,12 @@ import {
   AGENT_ACTIVITY_KINDS,
   AGENT_ACTIVITY_SOURCES,
   AGENT_SESSION_STAGES,
-  AGENT_SESSION_OUTCOMES,
 } from '@876/projects/contracts'
 import { AGENT_END_REASONS } from '@876/projects/agent-end-reason'
+import {
+  endDetailNeedsReason,
+  sessionOutcomeSchema,
+} from '../delivery/delivery.session-end.schemas.js'
 
 // Canonical keys win when both spellings are supplied.
 const aliases = (value: unknown) => {
@@ -149,7 +152,7 @@ export const updateSchema = object({
   join: z.boolean().optional(),
 })
 export const endSchema = object({
-  outcome: enumValue('outcome', AGENT_SESSION_OUTCOMES),
+  outcome: sessionOutcomeSchema,
   summary: z.string().max(2000),
   endReason: enumValue('endReason', AGENT_END_REASONS).optional(),
   endDetail: z.string().max(900).optional(),
@@ -174,7 +177,7 @@ export const endSchema = object({
         .transform((paths) => [...new Set(paths)])
     )
     .optional(),
-})
+}).superRefine(endDetailNeedsReason)
 export const listSchema = object({
   rootId: z.string().min(1).optional(),
   parentId: z.string().min(1).optional(),

@@ -19,7 +19,7 @@ const { daemonCommand, transaction, tx } = vi.hoisted(() => {
       findFirst: vi.fn(),
     },
     runTask: {
-      updateMany: vi.fn(),
+      updateMany: vi.fn(async () => ({ count: 0 })),
     },
     runTaskAttempt: {
       updateMany: vi.fn(),
@@ -270,7 +270,7 @@ describe('delivery.commands-repository', () => {
       where: { id: 'agex_pending' },
       data: expect.objectContaining({
         status: 'canceled',
-        sessionOutcome: 'cancelled',
+        sessionOutcome: 'canceled',
         finishedAt: 200n,
       }),
     })

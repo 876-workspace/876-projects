@@ -261,6 +261,11 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
       face: 'taken over',
       reason: 'Handed off to another worker.',
     })
+  if (reason === 'taken-over')
+    return status('superseded', 'Stopped', 'muted', {
+      face: 'taken over',
+      reason: 'Another session took this work over.',
+    })
   const launchFailed = isLaunchFailure(execution, reason, now)
   const stopped = (
     kind: RowStatusKind,
@@ -300,7 +305,7 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
       launchFailed ? 'muted' : 'bad'
     )
   }
-  if (outcome === 'cancelled' || reason === 'canceled')
+  if (outcome === 'canceled' || reason === 'canceled')
     return stopped(
       'quiet',
       'cancelled',

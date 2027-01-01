@@ -221,7 +221,6 @@ const TERMINAL_EXECUTION_STATUSES: ReadonlySet<string> = new Set([
   'completed',
   'failed',
   'canceled',
-  'cancelled',
   'quota-exhausted',
   'killed',
   'interrupted',
@@ -302,9 +301,8 @@ function resolveDelegationStatusValue(
   if (
     runtimeStatus === 'cancelled' ||
     execStatus === 'canceled' ||
-    execStatus === 'cancelled' ||
     execStatus === 'killed' ||
-    outcome === 'cancelled'
+    outcome === 'canceled'
   ) {
     return 'cancelled'
   }

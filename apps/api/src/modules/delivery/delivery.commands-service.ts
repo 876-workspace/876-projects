@@ -456,10 +456,7 @@ export async function cancelExecution(
     return {
       data: {
         executionId: outcome.executionId,
-        status:
-          outcome.executionStatus === 'cancelled'
-            ? 'canceled'
-            : outcome.executionStatus,
+        status: outcome.executionStatus,
         alreadyEnded: true,
         cancelledCommands: outcome.cancelledCommands,
         cancelCommand: null,

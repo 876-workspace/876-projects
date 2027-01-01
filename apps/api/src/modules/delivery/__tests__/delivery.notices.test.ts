@@ -212,6 +212,35 @@ describe('ExecutionNotice producers and endpoints', () => {
       expect(notice.summary).toBe('crash on worker 1\nNo work was started.')
     })
 
+    it.each([
+      ['lost', { status: 'lost' }],
+      ['canceled', { status: 'cancelled' }],
+      ['killed', { status: 'exited', endClass: 'killed' }],
+      ['out of quota', { status: 'exited', endClass: 'quota' }],
+      ['crashed', { status: 'exited', endClass: 'crash' }],
+    ] as const)(
+      'keeps a key out of the notice about a worker that was %s',
+      async (_case, ended) => {
+        const key = `sk-ant-${'a1B2'.repeat(6)}`
+        const text = `Refused for ${key} by the provider`
+
+        await produceChildExitedNotice({
+          tenantId: 'tnt_1',
+          execution: childExecution,
+          ...ended,
+          reasonText: text,
+          causeText: text,
+          timestamp: 1700000000n,
+        })
+
+        const notice = repository.createExecutionNotice.mock.lastCall![0]
+        expect(notice.summary).toContain(
+          'Refused for [redacted] by the provider'
+        )
+        expect(JSON.stringify(notice.payload)).not.toContain(key)
+      }
+    )
+
     it('produces child.lost notice with dedupeKey terminal:<child>', async () => {
       await produceChildLostNotice({
         tenantId: 'tnt_1',

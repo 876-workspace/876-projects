@@ -365,7 +365,7 @@ export function toPresenceExecution(
 const OUTCOME_LABEL = {
   completed: 'Completed',
   failed: 'Failed',
-  cancelled: 'Cancelled',
+  canceled: 'Cancelled',
   handed_off: 'Handed off',
 } as const
 

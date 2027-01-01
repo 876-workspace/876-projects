@@ -23,6 +23,7 @@ export const AGENT_END_REASONS = [
   'canceled',
   'exited-without-report',
   'no-work',
+  'taken-over',
   'completed',
 ] as const
 export type AgentEndReason = (typeof AGENT_END_REASONS)[number]
@@ -177,6 +178,10 @@ export const END_REASON_COPY: Record<
   'no-work': {
     label: 'Stopped: did no work',
     hint: 'The worker exited without connecting to 876, changing files or filing a report. Check the harness output, then retry.',
+  },
+  'taken-over': {
+    label: 'Stopped: taken over',
+    hint: 'Another session took this work over. Follow that session instead.',
   },
   completed: { label: 'Completed', hint: '' },
 }

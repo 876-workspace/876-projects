@@ -358,6 +358,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   service.resetReconcileThrottle()
   tx.$queryRaw.mockResolvedValue([{ locked: true }])
+  tx.runTask.updateMany.mockResolvedValue({ count: 0 })
   vi.spyOn(Date, 'now').mockReturnValue(Number(timestamp) * 1000)
   rows = []
   mocks.reconcile.mockResolvedValue([])
@@ -377,7 +378,7 @@ beforeEach(() => {
             row.nativeRef === nativeRef &&
             row.finishedAt === null &&
             row.sessionOutcome === null &&
-            !['completed', 'failed', 'cancelled', 'canceled'].includes(
+            !['completed', 'failed', 'canceled'].includes(
               row.status
             )
         )
@@ -1223,28 +1224,26 @@ Without Projects access, return report for orchestrator to save, then:
     expect(result.data?.sessions[0]?.children?.[0]?.report).toBeNull()
     expect((await retrieve('org', 'root')).data?.report?.id).toBe('partial')
   })
-  it.each(['completed', 'failed', 'cancelled', 'handed_off'] as const)(
-    'closes open assigned tasks when a session ends %s',
+  it.each(['completed', 'failed', 'canceled', 'handed_off'] as const)(
+    'skips open assigned tasks when a session ends %s',
     async (outcome) => {
       rows.push(row('root'))
       await service.end('org', 'root', { outcome, summary: 'Done' })
-      const status = outcome === 'completed' ? 'completed' : 'skipped'
       expect(tx.runTask.updateMany).toHaveBeenCalledWith({
         where: {
           tenantId: 'tenant',
-          assignedExecutionId: 'root',
+          assignedExecutionId: { in: ['root'] },
           status: { in: ['pending', 'in-progress', 'in_progress'] },
         },
-        data: expect.objectContaining({ status }),
+        data: expect.objectContaining({ status: 'skipped' }),
       })
       expect(tx.runTaskAttempt.updateMany).toHaveBeenCalledWith({
         where: {
           tenantId: 'tenant',
-          runId: 'run',
-          executionId: 'root',
+          executionId: { in: ['root'] },
           status: { in: ['pending', 'in-progress', 'in_progress'] },
         },
-        data: expect.objectContaining({ status }),
+        data: expect.objectContaining({ status: 'skipped' }),
       })
     }
   )
@@ -1400,6 +1399,7 @@ Without Projects access, return report for orchestrator to save, then:
     tx.runTask.updateMany.mockImplementation(({ where, data }) => {
       for (const task of tasks)
         if (where.status.in.includes(task.status)) task.status = data.status
+      return { count: 1 }
     })
     await service.end('org', 'root', {
       outcome: 'handed_off',
@@ -1593,7 +1593,7 @@ Without Projects access, return report for orchestrator to save, then:
     expect(mocks.run).not.toHaveBeenCalled()
     expect(mocks.issue).not.toHaveBeenCalled()
   })
-  it.each(['completed', 'failed', 'cancelled'] as const)(
+  it.each(['completed', 'failed', 'canceled'] as const)(
     'ends with outcome %s and closes all executions on the root run',
     async (outcome) => {
       rows.push(
@@ -1665,7 +1665,7 @@ Without Projects access, return report for orchestrator to save, then:
       executionId: 'root',
     })
     const input = {
-      outcome: 'cancelled',
+      outcome: 'canceled',
       summary: 'Cancel',
       onlyUnowned: true,
     } as const
@@ -1676,7 +1676,7 @@ Without Projects access, return report for orchestrator to save, then:
 
     tx.executionRuntimeBinding.findFirst.mockResolvedValueOnce(null)
     expect((await service.end('org', 'root', input)).data?.outcome).toBe(
-      'cancelled'
+      'canceled'
     )
     expect(tx.run.update).not.toHaveBeenCalled()
   })
@@ -1688,7 +1688,7 @@ Without Projects access, return report for orchestrator to save, then:
     ])
 
     const result = await service.end('org', 'root', {
-      outcome: 'cancelled',
+      outcome: 'canceled',
       summary: 'Cancel',
       onlyUnowned: true,
     })
@@ -1837,7 +1837,7 @@ Without Projects access, return report for orchestrator to save, then:
       row('dead-oldest', {
         startedAt: 1n,
         finishedAt: timestamp,
-        sessionOutcome: 'cancelled',
+        sessionOutcome: 'canceled',
       }),
       row('live-a', { startedAt: 2n }),
       row('live-b', { startedAt: 3n }),
@@ -2951,7 +2951,7 @@ describe('session activity', () => {
       }),
       row('child-cancelled', {
         parentExecutionId: 'root',
-        status: 'cancelled',
+        status: 'canceled',
       }),
       row('child-exited-runtime', {
         parentExecutionId: 'root',
@@ -4051,7 +4051,7 @@ describe('an orchestrator arriving on an Issue Run', () => {
     expect(find('earlier')).toMatchObject({
       status: 'interrupted',
       finishedAt: timestamp,
-      terminationReason: `Taken over by Execution ${successor}; previous outcome was not recorded.`,
+      terminationReason: `taken-over: Continued by session ${successor}.`,
     })
     expect(find('working')).toMatchObject({
       parentExecutionId: successor,

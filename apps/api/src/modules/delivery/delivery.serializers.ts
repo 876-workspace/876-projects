@@ -916,15 +916,6 @@ export function serializeBriefRevision(
 }
 
 /**
- * Normalizes stored execution status values to the API contract enum.
- * Session-end and sweep paths store British-spelled `'cancelled'` alongside
- * `sessionOutcome: 'cancelled'`; the delivery execution contract uses `'canceled'`.
- */
-export function normalizeExecutionStatus(status: string): string {
-  return status === 'cancelled' ? 'canceled' : status
-}
-
-/**
  * Extracts the AI runtime configuration snapshot from `Execution.runtimeConfiguration`.
  * Keys this reader does not know (session-end metadata, fields of older or newer
  * writers) are ignored. Returns `null` when the column holds only such keys.
@@ -962,7 +953,7 @@ export function serializeExecution(row: ExecutionRow): SerializedExecution {
   try {
     return executionSchema.parse({
       ...row,
-      status: normalizeExecutionStatus(row.status),
+      status: row.status,
       runtimeConfiguration: extractRuntimeConfiguration(
         row.runtimeConfiguration
       ),

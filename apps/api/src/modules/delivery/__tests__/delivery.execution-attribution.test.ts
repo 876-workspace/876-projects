@@ -210,7 +210,7 @@ describe('listRunAssignedIssueIds (PROJ-132)', () => {
 describe('updates over stored executions', () => {
   it('updates an execution stored as cancelled with its changed paths', async () => {
     const stored = executionRow({
-      status: 'cancelled',
+      status: 'canceled',
       finishedAt: CREATED_AT,
       runtimeConfiguration: { changedPaths: ['src/a.ts'] },
     })

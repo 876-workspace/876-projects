@@ -128,7 +128,7 @@ export async function agentCounts(
         CASE
           WHEN e.session_outcome = 'failed' THEN 'failed'
           WHEN e.session_outcome IS NOT NULL THEN 'finished'
-          WHEN e.status IN ('completed', 'canceled', 'cancelled') THEN 'finished'
+          WHEN e.status IN ('completed', 'canceled') THEN 'finished'
           WHEN e.status = ANY(${[...TERMINAL_EXECUTION_STATUS_LIST]}::text[])
             OR e.finished_at IS NOT NULL THEN 'failed'
           WHEN r.status = 'failed' THEN 'failed'
