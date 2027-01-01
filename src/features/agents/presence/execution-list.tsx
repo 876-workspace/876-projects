@@ -17,7 +17,6 @@ import {
   countsSummary,
   foldedLabel,
   groupRows,
-  isFoldable,
   isUntitledName,
   rowStatus,
   staleLabel,
@@ -361,7 +360,9 @@ export function WorkerRow({
               {attempts} attempts
             </button>
           ) : null}
-          {status.label === 'Done' && execution.report && onSelect ? (
+          {(status.label === 'Done' || execution.outcome === 'failed') &&
+          execution.report &&
+          onSelect ? (
             <button
               type="button"
               onClick={() => onSelect(execution.id)}
@@ -441,38 +442,31 @@ const newestFirst = (a: PresenceExecution, b: PresenceExecution) =>
   (b.finishedAt ?? -1) - (a.finishedAt ?? -1) || a.id.localeCompare(b.id)
 
 /**
- * Splits agents into the rows that stay in view (running, queued, needing
- * attention, and stopped without a report) and the ones behind the one line
- * of `AgentFold`. A finished agent stays, right before its first child, while
- * an agent under it is in view, so no child loses its parent.
+ * Splits agents into the rows that stay in view (running, queued and needing
+ * attention) and the ones behind the one line of `AgentFold`. A finished or
+ * quiet agent stays, right before its first child, while an agent under it is
+ * in view, so no child loses its parent.
  */
 export function foldAgents(executions: PresenceExecution[], now: number) {
   const { live, queued, attention, done, quiet, statuses, counts } = groupRows(
     executions,
     now
   )
-  const foldable = new Map(
-    done
-      .filter((row) => isFoldable(row, statuses.get(row.id)!))
-      .map((row) => [row.id, row])
-  )
+  const hidden = new Map([...done, ...quiet].map((row) => [row.id, row]))
   const inView: PresenceExecution[] = []
-  for (const row of [
-    ...live,
-    ...queued,
-    ...attention,
-    ...done.filter((row) => !foldable.has(row.id)),
-  ]) {
+  for (const row of [...live, ...queued, ...attention]) {
     const parents: PresenceExecution[] = []
-    let parent = row.parentId ? foldable.get(row.parentId) : undefined
+    let parent = row.parentId ? hidden.get(row.parentId) : undefined
     while (parent) {
-      foldable.delete(parent.id)
+      hidden.delete(parent.id)
       parents.unshift(parent)
-      parent = parent.parentId ? foldable.get(parent.parentId) : undefined
+      parent = parent.parentId ? hidden.get(parent.parentId) : undefined
     }
     inView.push(...parents, row)
   }
-  const sortedQuiet = [...quiet].sort(newestFirst)
+  const sortedQuiet = quiet
+    .filter((row) => hidden.has(row.id))
+    .sort(newestFirst)
   // An attempt replaced by one in this list is in that row's attempt
   // history, so it leaves the live view once the relaunch is under way.
   const ids = new Set(executions.map((execution) => execution.id))
@@ -480,7 +474,7 @@ export function foldAgents(executions: PresenceExecution[], now: number) {
     statuses,
     counts,
     inView,
-    finished: [...foldable.values()].sort(newestFirst),
+    finished: done.filter((row) => hidden.has(row.id)).sort(newestFirst),
     failures: launchFailureGroups(sortedQuiet, statuses),
     earlier: sortedQuiet.filter(
       (execution) =>

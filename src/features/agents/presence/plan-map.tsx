@@ -195,6 +195,8 @@ export function PlanMap({
       id: task.id,
       state,
       needsYou,
+      // `rank` holds the agents in view, so a completed step never folds one.
+      keepVisible: needsYou || attached.some((worker) => rank.has(worker.id)),
       title: <span className="[overflow-wrap:anywhere]">{task.title}</span>,
       summary: liveWorker?.activity?.text,
       reason: lastStatus

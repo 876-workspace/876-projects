@@ -221,9 +221,8 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
     const stuckTool = stuckToolLabel(execution, now)
     if (stuckTool) return status('working', 'Stuck', 'bad', { stuckTool })
     const stale =
-      !execution.live ||
       now - (execution.activity?.at ?? execution.lastActivityAt) >
-        STALE_AFTER_SECONDS
+      STALE_AFTER_SECONDS
     const waiting = execution.runtimeSummary?.waiting?.reason
     if (
       waiting === 'quota' ||
@@ -317,7 +316,9 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
       'Start it again if the work is still needed.'
     )
   }
-  if (report && report.status === 'final') return status('done', 'Done', 'good')
+  // A report on failed work says what happened, not that the work is done.
+  if (report?.status === 'final' && outcome !== 'failed')
+    return status('done', 'Done', 'good')
   if (reason === 'lost')
     return stopped(
       'attention',
@@ -416,6 +417,12 @@ const GROUP: Record<RowStatusKind, RowGroup> = {
   superseded: 'quiet',
 }
 
+/** Stopped without a report is not done, whatever its kind: a person looks. */
+const groupOf = (s: RowStatus): RowGroup =>
+  s.kind === 'done-no-report' && s.label === 'Stopped'
+    ? 'attention'
+    : GROUP[s.kind]
+
 export type GroupedRows = {
   live: PresenceExecution[]
   queued: PresenceExecution[]
@@ -449,7 +456,7 @@ export function groupRows(
   for (const execution of executions) {
     const s = rowStatus(execution, now)
     grouped.statuses.set(execution.id, s)
-    const group = GROUP[s.kind]
+    const group = groupOf(s)
     grouped[group].push(execution)
     grouped.counts[group] += 1
   }
@@ -509,17 +516,6 @@ export function quietDisclosureLabel(
   ]
     .filter(Boolean)
     .join(' · ')
-}
-
-/**
- * Finished with nothing left to do, so it may go behind the line. A failed
- * agent and one that stopped without a report stay in view.
- */
-export function isFoldable(execution: PresenceExecution, s: RowStatus) {
-  if (execution.outcome === 'failed') return false
-  return (
-    s.kind === 'done' || (s.kind === 'done-no-report' && s.label === 'Done')
-  )
 }
 
 /** The one line for rows out of view: "18 finished · 2 earlier attempts". */
