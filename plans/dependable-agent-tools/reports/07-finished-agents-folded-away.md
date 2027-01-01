@@ -59,5 +59,5 @@ Screens that use these components, checked by following the imports:
 
 ## Known limitations
 
-- The line on a step and the line under the plan open separately.
+- The line on a step follows the line under the plan until someone uses it. After that it opens and closes on its own.
 - A completed step that folds into "1 earlier step" still hides its failed agents. See the findings.

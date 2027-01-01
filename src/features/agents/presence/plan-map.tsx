@@ -185,7 +185,9 @@ export function PlanMap({
             statuses={fold.statuses}
             now={now}
             state={[
-              openSteps[task.id] ?? false,
+              // Until someone uses it, a step's line follows the card's, so
+              // open rows stay open when a new plan moves them to a step.
+              openSteps[task.id] ?? foldState?.[0] ?? false,
               (open) =>
                 setOpenSteps((steps) => ({ ...steps, [task.id]: open })),
             ]}

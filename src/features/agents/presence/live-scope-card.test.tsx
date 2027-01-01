@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { LiveScopeCard } from './live-scope-card'
 import type { PresenceCardModel, PresenceExecution } from './types'
@@ -60,4 +60,18 @@ it('keeps the finished line open when the card gets a plan map', () => {
   expect(screen.getByRole('region', { name: 'Plan map' })).toBeVisible()
   expect(screen.getByRole('button', { name: '1 finished' }))
     .toHaveAttribute('aria-expanded', 'true')
+
+  // The to-do now names the agent, so its row moves to the line of that step.
+  view.rerender(<LiveScopeCard model={{
+    ...model,
+    todos: [{
+      id: 't', title: 'First step', status: 'pending', workerIds: ['finished'],
+    }],
+  }} now={900} />)
+  const step = screen.getByText('First step').closest('li')!
+  const line = within(step).getByRole('button', { name: '1 finished' })
+  expect(line).toHaveAttribute('aria-expanded', 'true')
+  expect(within(step).getByText('finished')).toBeVisible()
+  fireEvent.click(line)
+  expect(line).toHaveAttribute('aria-expanded', 'false')
 })
