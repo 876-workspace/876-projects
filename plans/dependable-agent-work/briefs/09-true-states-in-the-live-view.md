@@ -64,3 +64,23 @@ This phase repairs states. It changes no design.
 ## Verification
 
 `vitest run src/features/agents` and the tests of `phase-timeline`, and the typecheck and ESLint of the web app. The orchestrator takes the pictures at 360 and 1280 pixels and shows them to the owner before the merge.
+
+## For the one who carries this out
+
+- Folder `/root/wt/daw-09`, and nothing outside it. The section "Our own workers" of `guidance/01-worker-rules.md` applies. Create or change nothing in 876 Projects.
+- The machine has 8 GB of memory: one test file and one process at a time, and the typecheck of the web app once at the end, through `eight76 heavy --class check`. No dev server and no browser.
+- Phase 2 (`origin/feature/dependable-agent-work-02-session-ends`) also changes `row-status.ts`: the outcome `cancelled` becomes `canceled`, with a new reason `taken-over`. Look at it and write the change so that both merge easily. Do not take it over.
+- Last message: the changes, each check with its real result, what was not run, the states to picture and how to reach them in a fixture, and "Defects noticed".
+
+## State on 2027-01-01, 15:35 UTC
+
+The phase is committed on its branch (`c9adfeae4`, pull request 706). A review by another provider says it needs rework. Repair on top of that commit, in `/root/wt/daw-09`, and do not commit.
+
+Confirm each finding in the code first.
+
+1. `execution-list.tsx`, `foldAgents`, and `row-status.ts`, `countsSummary`: a canceled or replaced parent stands in view before its running child and is not in the header. The header reads "2 running" over three rows. Count the quiet rows that are in view as "N stopped", with the word the rows already use. Add no other word and change no look. Write a test that fails on `c9adfeae4`.
+2. `row-status.ts:259`: a handed-off agent reads "Stopped" and counts as done. It is not failed work. Change nothing and name it under "Defects noticed".
+3. `row-status.ts:299` and `:366`: outcome `failed` with reason `canceled`, or with end class `killed` and no reason, is quiet. Find out whether anything stores such a pair. Repair it only if something does, else say so.
+4. `row-status.ts:192`: an ended row without a title is quiet, also when it failed. Find out whether such a row reaches the list after `adapter.ts`. Repair it if it does.
+
+Add what you did to `reports/09-true-states-in-the-live-view.md`. The repository is public. A finding about security goes into your last message only.

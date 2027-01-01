@@ -127,6 +127,8 @@ export async function takeBriefSnapshot(
       'reports.style',
       'delegation.briefSizeLimits',
     ])
+    // The read has logged why; the context builder reads the live settings.
+    if (preferences.error !== null) return null
     const docsPolicy = await resolveDocsPolicy(tenantId, projectId)
 
     const decisions = await gatherBriefDecisions(tenantId, brief)
@@ -162,7 +164,7 @@ export async function takeBriefSnapshot(
 
     return {
       takenAt,
-      preferences,
+      preferences: preferences.data,
       docsDepth: docsPolicy.depth,
       docsGate: docsPolicy.gate,
       decisions,

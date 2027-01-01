@@ -327,7 +327,12 @@ describe('Engine finalize for a worker that did no work (PROJ-226)', () => {
         diffStat: '',
       })
       vi.mocked(remoteUrl).mockResolvedValueOnce(null)
-      const { engine, enqueue } = createDummyEngine({})
+      const { engine, enqueue } = createDummyEngine({
+        api: {
+          reports: vi.fn().mockResolvedValue([]),
+          wholeSession: vi.fn().mockResolvedValue(null),
+        },
+      })
       ;(
         engine as unknown as { options: { paths: { runs: string } } }
       ).options.paths.runs = join(dir, 'runs')

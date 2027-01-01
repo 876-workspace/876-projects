@@ -19,6 +19,8 @@ One chat starts these as separate tasks, four at a time: 1, 4, 2 and 6 first. Ea
 | 11 | Phases of a Decision | Taken by our own workers. Do not start | `feature/dependable-agent-work-11-decision-phases` | `11-phases-of-a-decision.md` |
 | 12 | State of a plan from its Issues | Taken by our own workers. Do not start | `feature/dependable-agent-work-12-plan-state` | `12-state-of-a-plan-from-its-issues.md` |
 | 13 | Correction of delivered plans | Taken by our own workers. Do not start | `feature/dependable-agent-work-13-delivered-plans` | `13-correction-of-delivered-plans.md` |
+| 14 | Rights over machines and worker access | Taken by our own workers. Do not start | `feature/dependable-agent-work-14-machine-rights` | `14-rights-over-machines-and-worker-access.md` |
+| 15 | Rules of a launch without an answer | Taken by our own workers. Do not start | `feature/dependable-agent-work-15-rules-without-answer` | `15-rules-of-a-launch-without-an-answer.md` |
 
 Each time one is marked ready, start the next of 5, 7, 3, 8, 9. The credit is $75 for each 24 hours, so a finished phase is worth more than two half-finished ones.
 
@@ -45,3 +47,9 @@ Phase 12 makes its branch from the branch of Phase 10 and merges the branch of P
 - `cli/src/plans.ts`: Phase 10 adds `approve`, Phase 11 changes the file of a Decision, Phase 13 `reconcile`.
 - `agent-session.service.ts`: Phase 12 adds one call where a session moves its Issue.
 - Before you mark a pull request ready, take in the newest `feature/dependable-agent-work`.
+
+## Added on 2027-01-01, 16:15 UTC
+
+| Phase | Work | Start | Branch | Brief |
+| --- | --- | --- | --- | --- |
+| 16 | Repairs from the reviews | When phases 1 and 6 are in `feature/dependable-agent-work` | `feature/dependable-agent-work-16-review-repairs` | `16-repairs-from-the-reviews.md` |

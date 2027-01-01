@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +7,7 @@ import {
   loadCatalog,
   parseModelKey,
   resolveLaunchModel,
+  readKeptModelFamilies,
   resolveModelFamilies,
   type CatalogApi,
   type CatalogModel,
@@ -95,13 +96,71 @@ describe('model catalog', () => {
         lookup,
         now,
       })
-    expect(await ask(1_000)).toEqual({ a: 'a-family', broken: null })
+    expect(await ask(1_000)).toEqual({
+      a: { familyKey: 'a-family', failed: false },
+      broken: { familyKey: null, failed: true },
+    })
     expect(lookup).toHaveBeenCalledTimes(2)
     await ask(2_000)
     // `a` is cached; the failed `broken` lookup is retried.
     expect(lookup).toHaveBeenCalledTimes(3)
     await ask(1_000 + 24 * 60 * 60 * 1000 + 1)
     expect(lookup).toHaveBeenCalledTimes(5)
+  })
+
+  it('keeps a family answer for 7 days and drops a broken or foreign file', async () => {
+    const day = 24 * 60 * 60 * 1000
+    const now = 10 * day
+    const { mkdir } = await import('node:fs/promises')
+    const { dirname } = await import('node:path')
+    const path = `${home}/.876/cache/model-families.json`
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(
+      path,
+      JSON.stringify({
+        organizationId: 'org_1',
+        families: {
+          fresh: { familyKey: 'gemini', at: now - day },
+          old: { familyKey: 'gpt', at: now - 8 * day },
+        },
+      })
+    )
+    expect(
+      await readKeptModelFamilies({
+        homeDir: home,
+        organizationId: 'org_1',
+        now,
+      })
+    ).toEqual({
+      families: { fresh: { familyKey: 'gemini', failed: false } },
+      problem: null,
+    })
+    await writeFile(path, '{')
+    expect(
+      (
+        await readKeptModelFamilies({
+          homeDir: home,
+          organizationId: 'org_1',
+          now,
+        })
+      ).problem
+    ).toContain('could not be read')
+    await writeFile(
+      path,
+      JSON.stringify({
+        organizationId: 'org_other',
+        families: { fresh: { familyKey: 'gemini', at: now } },
+      })
+    )
+    expect(
+      (
+        await readKeptModelFamilies({
+          homeDir: home,
+          organizationId: 'org_1',
+          now,
+        })
+      ).problem
+    ).toContain('org_other')
   })
 
   it('resolves an alias to the newest active model', async () => {

@@ -8,7 +8,10 @@ import type { ExitClassification } from './classify.js'
  * output of a killed worker can still quote an earlier limit message.
  */
 export function requestExitClass(input: {
-  classification: Pick<ExitClassification, 'endClass' | 'runtimeStatus'>
+  classification: Pick<
+    ExitClassification,
+    'endClass' | 'runtimeStatus' | 'reportsUnknown'
+  >
   cause: 'exit' | 'max-runtime' | 'cancelled' | 'lost' | 'dependency-failed'
   /** A signal ended the process and nothing here sent it. */
   signal: string | null
@@ -16,6 +19,7 @@ export function requestExitClass(input: {
   oomKilled: boolean
 }): ExecutionExitClass {
   const { classification, cause } = input
+  if (classification.reportsUnknown) return 'unknown'
   if (input.oomKilled || classification.endClass === 'oom') return 'oom'
   if (cause === 'cancelled') return 'cancelled'
   if (cause === 'lost' || classification.runtimeStatus === 'lost')

@@ -1,3 +1,5 @@
+import { redactSecretShapes } from './secret-shapes.js'
+
 /**
  * Harness-neutral "what is this agent doing now" signal. One current value per
  * Execution, overwritten in place (no row per event). Only derived, short,
@@ -40,32 +42,17 @@ export interface AgentActivity {
   title?: string | null
 }
 
-const SECRET_PATTERNS: RegExp[] = [
-  // URL credentials and query strings (tokens often travel in them).
-  /\b[a-z][a-z0-9+.-]*:\/\/[^\s/@]+@[^\s]*/gi,
-  /\bhttps?:\/\/[^\s]*[?&](?:token|key|secret|sig|signature|password|auth|access_token)=[^\s]*/gi,
-  // Well-known token shapes.
-  /\b(?:sk|pk|rk)[-_](?:live|test|ant|proj)?[-_]?[A-Za-z0-9_-]{16,}\b/g,
-  /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g,
-  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
-  /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g,
-  /\bAKIA[0-9A-Z]{16}\b/g,
-  /\bAIza[0-9A-Za-z_-]{30,}\b/g,
-  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/g,
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*/g,
-  /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,
-  // key=value / key: value assignments of sensitive names.
-  /\b[\w.-]*(?:secret|token|password|passwd|api[_-]?key|credential|authorization)[\w.-]*\s*[:=]\s*\S+/gi,
-  // Long opaque strings (hex or base64-ish) are never a useful label.
-  /\b[A-Za-z0-9+/_-]{40,}={0,2}/g,
-]
+// Long opaque strings (hex or base64-ish) are never a useful label. Reports keep
+// them, because commit ids and paths look the same.
+const OPAQUE_TEXT = /\b[A-Za-z0-9+/_-]{40,}={0,2}/g
+
+const redactLabel = (text: string): string =>
+  redactSecretShapes(text).replace(OPAQUE_TEXT, '[redacted]')
 
 /** Preserve the harness's error text while removing credentials and terminal controls. */
 export function sanitizeHarnessRefusal(value: string): string {
-  let text = value
-  for (const pattern of SECRET_PATTERNS) text = text.replace(pattern, '[redacted]')
   // eslint-disable-next-line no-control-regex
-  return text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, '').trim().slice(0, 900)
+  return redactLabel(value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, '').trim().slice(0, 900)
 }
 
 /**
@@ -77,11 +64,8 @@ export function sanitizeActivityText(
   max = AGENT_ACTIVITY_MAX_CHARS
 ): string | null {
   if (typeof value !== 'string') return null
-  let text = value
-  for (const pattern of SECRET_PATTERNS)
-    text = text.replace(pattern, '[redacted]')
   // eslint-disable-next-line no-control-regex
-  text = text
+  const text = redactLabel(value)
     .replace(/[\u0000-\u001f\u007f]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()

@@ -206,7 +206,10 @@ describe('projects_session', () => {
       close = g.close
       g.fetchMock.mockImplementation(async () =>
         Response.json(
-          { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+          {
+            data: null,
+            error: { code: 'projects/not-found', message: 'Not found' },
+          },
           { status: 404 }
         )
       )
@@ -260,7 +263,9 @@ describe('projects_session', () => {
       try {
         const missing = await delegate()
         expect(missing.structuredContent).toMatchObject(refusal)
-        expect(textOf(missing)).toMatch(/Call projects_session start and retry\.$/)
+        expect(textOf(missing)).toMatch(
+          /Call projects_session start and retry\.$/
+        )
         const started = await g.client.callTool({
           name: 'projects_session',
           arguments: { action: 'start', title: 'Delegating', project: 'PRJ' },
@@ -347,7 +352,10 @@ describe('projects_session', () => {
       arguments: { action: 'start', title: 'Gateway work', view: 'detail' },
     })
     expect(detail.structuredContent).toMatchObject({
-      fleetContext: { accounts: expect.any(Array), machines: expect.any(Array) },
+      fleetContext: {
+        accounts: expect.any(Array),
+        machines: expect.any(Array),
+      },
     })
   })
 
@@ -400,6 +408,46 @@ describe('projects_session', () => {
     expect(textOf(result).split('\n')[0]).toBe('session.end: ses_1')
   })
 
+  it('reads content as the title of a task unless both are sent with different text', async () => {
+    const g = await gateway()
+    setCurrentSession('ses_1')
+    const update = vi
+      .spyOn(g.operator.agentSessions, 'update')
+      .mockResolvedValue({ data: sessionData, error: null } as never)
+    const fromContent = await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'update',
+        tasks: [{ content: 'one', status: 'in_progress' }],
+      },
+    })
+    expect(fromContent.isError, textOf(fromContent)).not.toBe(true)
+    expect(update).toHaveBeenCalledWith(
+      g.config.organizationId,
+      'ses_1',
+      expect.objectContaining({
+        tasks: [{ title: 'one', status: 'in_progress' }],
+      })
+    )
+    const sameText = await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'update',
+        tasks: [{ title: 'one', content: 'one', status: 'done' }],
+      },
+    })
+    expect(sameText.isError, textOf(sameText)).not.toBe(true)
+    const differentText = await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'update',
+        tasks: [{ title: 'one', content: 'two', status: 'done' }],
+      },
+    })
+    expect(differentText.isError).toBe(true)
+    expect(textOf(differentText)).toMatch(/content.*title|title.*content/)
+  })
+
   it('rejects a field sent with the wrong action and does not call the operation', async () => {
     const g = await gateway()
     const handlers = ['session.start', 'session.update', 'session.end'].map(
@@ -446,7 +494,13 @@ describe('projects_session', () => {
         .join('\n')
     expect(viaGateway.isError).toBe(direct.isError)
     expect(body(viaGateway)).toBe(textOf(direct))
-    expect(viaGateway.structuredContent).toMatchObject({ ...(direct.structuredContent as Record<string, unknown>), fleetContext: { accounts: expect.any(Array), machines: expect.any(Array) } })
+    expect(viaGateway.structuredContent).toMatchObject({
+      ...(direct.structuredContent as Record<string, unknown>),
+      fleetContext: {
+        accounts: expect.any(Array),
+        machines: expect.any(Array),
+      },
+    })
   })
 
   it('passes tasks with workerExecutionIds cleanly through session.update and surfaces API 4xx param and description errors', async () => {
@@ -536,7 +590,10 @@ describe('projects_session', () => {
     const g = await gateway()
     g.fetchMock.mockImplementation(async () =>
       Response.json(
-        { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+        {
+          data: null,
+          error: { code: 'projects/not-found', message: 'Not found' },
+        },
         { status: 404 }
       )
     )
@@ -724,7 +781,9 @@ describe('projects_session', () => {
         },
       })
       expect(spoofedUpdate.isError).toBe(true)
-      expect(textOf(spoofedUpdate)).toContain('does not match the bound session')
+      expect(textOf(spoofedUpdate)).toContain(
+        'does not match the bound session'
+      )
       expect(updateSpy).not.toHaveBeenCalled()
 
       const spoofedEnd = await g.client.callTool({
@@ -764,7 +823,9 @@ describe('projects_session', () => {
           },
         })
         expect(crossTenant.isError).toBe(true)
-        expect(textOf(crossTenant)).toContain('does not match the bound session')
+        expect(textOf(crossTenant)).toContain(
+          'does not match the bound session'
+        )
         expect(otherUpdate).not.toHaveBeenCalled()
       } finally {
         await otherOrg.close()
@@ -803,7 +864,11 @@ describe('projects_session', () => {
         .spyOn(g.operator.agentSessions, 'start')
         .mockResolvedValueOnce({
           data: {
-            session: { ...sessionData, id: 'agex_p2', identity: { role: 'orchestrator' } },
+            session: {
+              ...sessionData,
+              id: 'agex_p2',
+              identity: { role: 'orchestrator' },
+            },
             url: 'https://example.test/agents',
           },
           error: null,
@@ -824,21 +889,36 @@ describe('projects_session', () => {
         } as never)
       const p2 = await g.client.callTool({
         name: 'projects_session',
-        arguments: { action: 'start', title: 'P2', project: 'PRJ', role: 'orchestrator' },
+        arguments: {
+          action: 'start',
+          title: 'P2',
+          project: 'PRJ',
+          role: 'orchestrator',
+        },
       })
       expect(p2.isError).not.toBe(true)
       expect(getReportedSessionRole()).toBe('orchestrator')
 
       const c1 = await g.client.callTool({
         name: 'projects_session',
-        arguments: { action: 'start', title: 'C1', parent: 'agex_p2', role: 'agent' },
+        arguments: {
+          action: 'start',
+          title: 'C1',
+          parent: 'agex_p2',
+          role: 'agent',
+        },
       })
       expect(c1.isError).not.toBe(true)
       expect(getReportedSessionRole()).toBe('orchestrator')
 
       const c2 = await g.client.callTool({
         name: 'projects_session',
-        arguments: { action: 'start', title: 'C2', parent: 'agex_p2', role: 'agent' },
+        arguments: {
+          action: 'start',
+          title: 'C2',
+          parent: 'agex_p2',
+          role: 'agent',
+        },
       })
       expect(c2.isError).not.toBe(true)
       expect(getReportedSessionRole()).toBe('orchestrator')
@@ -882,7 +962,11 @@ describe('projects_session', () => {
       updateSpy.mockClear()
       const strangerAfterEnd = await g.client.callTool({
         name: 'projects_session',
-        arguments: { action: 'update', session: 'agex_stranger', stage: 'blocked' },
+        arguments: {
+          action: 'update',
+          session: 'agex_stranger',
+          stage: 'blocked',
+        },
       })
       expect(strangerAfterEnd.isError).toBe(true)
       expect(updateSpy).not.toHaveBeenCalled()
@@ -897,18 +981,19 @@ describe('projects_session', () => {
     const g = await gateway()
     g.fetchMock.mockImplementation(async () =>
       Response.json(
-        { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+        {
+          data: null,
+          error: { code: 'projects/not-found', message: 'Not found' },
+        },
         { status: 404 }
       )
     )
     vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_parent')
     const retrieve = vi.spyOn(g.operator.agentSessions, 'retrieveStatus')
-    const endSpy = vi
-      .spyOn(g.operator.agentSessions, 'end')
-      .mockResolvedValue({
-        data: { ...sessionData, id: 'agex_sub', state: 'ended' },
-        error: null,
-      } as never)
+    const endSpy = vi.spyOn(g.operator.agentSessions, 'end').mockResolvedValue({
+      data: { ...sessionData, id: 'agex_sub', state: 'ended' },
+      error: null,
+    } as never)
     const childSession = (data: Record<string, unknown>) =>
       retrieve.mockResolvedValue({
         data: {
@@ -1000,7 +1085,11 @@ describe('projects_session', () => {
 
       const res = await g.client.callTool({
         name: 'projects_session',
-        arguments: { action: 'update', stage: 'verifying', note: 'Worker step' },
+        arguments: {
+          action: 'update',
+          stage: 'verifying',
+          note: 'Worker step',
+        },
       })
       expect(res.isError).not.toBe(true)
       expect(updateSpy).toHaveBeenCalledWith(
@@ -1020,7 +1109,10 @@ describe('projects_session', () => {
     const g = await gateway()
     g.fetchMock.mockImplementation(async () =>
       Response.json(
-        { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+        {
+          data: null,
+          error: { code: 'projects/not-found', message: 'Not found' },
+        },
         { status: 404 }
       )
     )
@@ -1157,7 +1249,9 @@ describe('projects_session', () => {
     expect(refusedAfterMove.structuredContent).toMatchObject({
       error: { code: 'auth/forbidden-capability' },
     })
-    expect(JSON.stringify(refusedAfterMove.structuredContent).length).toBeLessThan(600)
+    expect(
+      JSON.stringify(refusedAfterMove.structuredContent).length
+    ).toBeLessThan(600)
     expect(startSpy.mock.calls.length).toBe(startCount)
 
     // 3. Env-bound session on the no-Issue bucket WITHOUT nativeRef moves in place via update (no duplicate start).
@@ -1202,7 +1296,10 @@ describe('projects_session', () => {
         role: 'orchestrator',
       },
     })
-    expect(movedWithoutNativeRef.isError, textOf(movedWithoutNativeRef)).not.toBe(true)
+    expect(
+      movedWithoutNativeRef.isError,
+      textOf(movedWithoutNativeRef)
+    ).not.toBe(true)
     expect(startSpy.mock.calls.length).toBe(startCount)
     expect(updateSpy).toHaveBeenCalledWith(
       'org_test_123',
@@ -1264,7 +1361,11 @@ describe('projects_session', () => {
       principal: {
         role: 'worker',
         grant: { executionId: 'agex_worker_1' },
-        capabilities: ['execution.self.read', 'execution.self.write', 'session.start'],
+        capabilities: [
+          'execution.self.read',
+          'execution.self.write',
+          'session.start',
+        ],
         expiresAt: 2_000_000_000,
       },
     })
@@ -1317,19 +1418,28 @@ describe('projects_session after the end of a session', () => {
   })
   const alreadyEnded = {
     data: null,
-    error: { code: 'agent-sessions/ended', message: 'This agent session has ended.' },
+    error: {
+      code: 'agent-sessions/ended',
+      message: 'This agent session has ended.',
+    },
   }
   const finalReport = { report: { status: 'final', result: 'completed' } }
   const autoEnded = {
     outcome: 'cancelled',
-    endReason: { reason: 'auto-ended', detail: 'No server activity for one hour.' },
+    endReason: {
+      reason: 'auto-ended',
+      detail: 'No server activity for one hour.',
+    },
   }
 
   async function setup(session: Record<string, unknown> = {}) {
     const g = await gateway()
     g.fetchMock.mockImplementation(async () =>
       Response.json(
-        { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+        {
+          data: null,
+          error: { code: 'projects/not-found', message: 'Not found' },
+        },
         { status: 404 }
       )
     )
@@ -1377,7 +1487,12 @@ describe('projects_session after the end of a session', () => {
   })
 
   it('saves and ends nothing while a child has no acknowledgement', async () => {
-    const child = { id: 'agex_child', issueId: 'iss_1', outcome: null, report: null }
+    const child = {
+      id: 'agex_child',
+      issueId: 'iss_1',
+      outcome: null,
+      report: null,
+    }
     const s = await setup({
       state: 'active',
       identity: { role: 'orchestrator' },
@@ -1434,7 +1549,9 @@ describe('projects_session after the end of a session', () => {
     s.end.mockResolvedValueOnce(alreadyEnded as never)
     const late = await s.call({ ...finish, tasks })
     expect(late.isError).not.toBe(true)
-    expect(textOf(late)).toContain('Only the to-do list from this end was saved.')
+    expect(textOf(late)).toContain(
+      'Only the to-do list from this end was saved.'
+    )
   })
 
   it.each(['iss_open', 'proj-1'])(
@@ -1472,7 +1589,11 @@ describe('projects_session after the end of a session', () => {
     const s = await setup({ ...finalReport, outcome: null })
     vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_own')
     s.update.mockResolvedValue(alreadyEnded as never)
-    const late = await s.call({ action: 'update', note: 'Last', role: 'orchestrator' })
+    const late = await s.call({
+      action: 'update',
+      note: 'Last',
+      role: 'orchestrator',
+    })
     expect(late.isError, textOf(late)).not.toBe(true)
     expect(textOf(late)).toContain('Nothing from this update was saved')
     expect(late.structuredContent).toMatchObject({
@@ -1496,7 +1617,10 @@ describe('projects_session after the end of a session', () => {
     const start = vi
       .spyOn(s.g.operator.agentSessions, 'start')
       .mockResolvedValue({
-        data: { session: { ...sessionData, id: 'agex_new' }, url: 'https://x.test' },
+        data: {
+          session: { ...sessionData, id: 'agex_new' },
+          url: 'https://x.test',
+        },
         error: null,
       } as never)
     const started = await s.call({
@@ -1519,13 +1643,17 @@ describe('projects_session after the end of a session', () => {
   })
 
   it('does not tell a caller the outcome of an ended session of somebody else', async () => {
-    const s = await setup({ ...finalReport, id: 'agex_other', outcome: 'failed' })
+    const s = await setup({
+      ...finalReport,
+      id: 'agex_other',
+      outcome: 'failed',
+    })
     s.update.mockResolvedValue(alreadyEnded as never)
     s.end.mockResolvedValue(alreadyEnded as never)
     for (const args of [{ action: 'update', note: 'n' }, finish]) {
       const unbound = await s.call({ ...args, session: 'agex_other' })
       expect(unbound.isError).toBe(true)
-      expect(textOf(unbound)).toContain('This agent session has ended.')
+      expect(textOf(unbound)).toContain('is not an owned session')
       expect(JSON.stringify(unbound)).not.toContain('failed')
     }
     expect(s.retrieve).not.toHaveBeenCalled()
@@ -1546,7 +1674,10 @@ describe('projects_session after the end of a session', () => {
     const start = vi
       .spyOn(s.g.operator.agentSessions, 'start')
       .mockResolvedValue({
-        data: { session: { ...sessionData, id: 'agex_new' }, url: 'https://x.test' },
+        data: {
+          session: { ...sessionData, id: 'agex_new' },
+          url: 'https://x.test',
+        },
         error: null,
       } as never)
     const result = await s.call({

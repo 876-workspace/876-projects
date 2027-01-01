@@ -73,6 +73,32 @@ export type ExitClassification = {
     windowKind?: string
     windowInferred?: boolean
   } | null
+  /** The worker's reports could not be read, so whether it finished is unknown. */
+  reportsUnknown?: true
+}
+
+/**
+ * The end of a worker whose reports could not be read. Neither failed nor never
+ * started: it may have filed its report, and Projects decides from what it has.
+ */
+export function endedWithReportsUnknown(exit: {
+  code: number | null
+  signal: string | null
+}): ExitClassification {
+  const ended = exit.signal
+    ? `Ended by ${exit.signal}.`
+    : exit.code === null
+      ? 'The process ended and nothing saw how.'
+      : `Exited with code ${exit.code}.`
+  return {
+    outcome: 'handed_off',
+    runtimeStatus: 'exited',
+    endReason: null,
+    endDetail: `${ended} Its reports could not be read, so whether it filed one is unknown.`,
+    endClass: exit.code === 0 ? 'ok' : 'killed',
+    quota: null,
+    reportsUnknown: true,
+  }
 }
 
 /** What an out-of-memory kill may name for one worker: its pids and its scope unit. */

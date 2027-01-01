@@ -11,6 +11,8 @@ While cloud agents repaired the agent tools, they wrote down 63 faults that were
 
 Phases 10 to 13 came on 2027-01-01. The owner approves a plan and its phases are delivered, and 876 still shows a draft plan with proposed Decisions. Projects must know this by itself, for an orchestrator with workers, for one agent alone and for a cloud agent. An approval becomes a record, a Decision knows its phases, the Issues drive the state of the plan, and plans that were delivered before are corrected once.
 
+Phase 14 repairs two urgent faults that Phase 1 found: any member could stop the machine of another person, and change the access of their worker. The release waits for it.
+
 ## Decisions
 
 - [Who may change a session](decisions/D01-who-may-change-a-session.md)
@@ -20,6 +22,7 @@ Phases 10 to 13 came on 2027-01-01. The owner approves a plan and its phases are
 - [Approval of a plan](decisions/D05-approval-of-a-plan.md)
 - [Decisions of delivered phases](decisions/D06-decisions-of-delivered-phases.md)
 - [Issues drive the state of a plan](decisions/D07-issues-drive-the-state-of-a-plan.md)
+- [Who may control a machine](decisions/D08-who-may-control-a-machine.md)
 
 ## Phases
 
@@ -27,7 +30,7 @@ Phases 10 to 13 came on 2027-01-01. The owner approves a plan and its phases are
 | --- | --- | --- | --- | --- |
 | 1 | Rights over sessions and machine commands | PROJ-1551, PROJ-1604, PROJ-1556, PROJ-1559, PROJ-1605, PROJ-1606 | none | briefs/01-rights-over-sessions-and-machine-commands.md |
 | 2 | True record of an ended session | PROJ-1552, PROJ-1558, PROJ-1560, PROJ-1564, PROJ-1563 | none | briefs/02-true-record-of-an-ended-session.md |
-| 3 | True answers about sessions and plans | PROJ-1562, PROJ-1565, PROJ-1569, PROJ-1568, PROJ-1567 | none | briefs/03-true-answers-about-sessions-and-plans.md |
+| 3 | True answers about sessions and plans | PROJ-1562, PROJ-1565, PROJ-1569, PROJ-1568, PROJ-1567, PROJ-1622, PROJ-1623, PROJ-1626 | none | briefs/03-true-answers-about-sessions-and-plans.md |
 | 4 | Launch rules that hold | PROJ-1554, PROJ-1555 | none | briefs/04-launch-rules-that-hold.md |
 | 5 | Access and time limits of workers | PROJ-1557, PROJ-1572, PROJ-1566, PROJ-1573, PROJ-1570, PROJ-1571, PROJ-1576, PROJ-1575, PROJ-1607, PROJ-1608, PROJ-1609 | none | briefs/05-access-and-time-limits-of-workers.md |
 | 6 | Reports and secrets of workers | PROJ-1553, PROJ-1574, PROJ-1577, PROJ-1580, PROJ-1579, PROJ-1578, PROJ-1581, PROJ-1602, PROJ-1584, PROJ-1613 | none | briefs/06-reports-and-secrets-of-workers.md |
@@ -38,6 +41,8 @@ Phases 10 to 13 came on 2027-01-01. The owner approves a plan and its phases are
 | 11 | Phases of a Decision | PROJ-1617 | none | briefs/11-phases-of-a-decision.md |
 | 12 | State of a plan from its Issues | PROJ-1616 | 10, 11 | briefs/12-state-of-a-plan-from-its-issues.md |
 | 13 | Correction of delivered plans | PROJ-1618, PROJ-1619 | 12 | briefs/13-correction-of-delivered-plans.md |
+| 14 | Rights over machines and worker access | PROJ-1620, PROJ-1621 | 1 | briefs/14-rights-over-machines-and-worker-access.md |
+| 15 | Rules of a launch without an answer | PROJ-1624, PROJ-1625 | 4 | briefs/15-rules-of-a-launch-without-an-answer.md |
 
 Four run at a time, 1, 4, 2 and 6 first, because the credit is $75 for each 24 hours. Phases 10 and 11 come next. Phase 12 starts when 10 and 11 are ready, and Phase 13 when 12 is ready; neither waits for a merge. `guidance/duet-tasks.md` names what two phases touch.
 
@@ -62,7 +67,7 @@ Four run at a time, 1, 4, 2 and 6 first, because the credit is $75 for each 24 h
 
 1. The changed tests, the database tests and the typecheck of each changed package pass, and no test is left that fails on `main`.
 2. On both machines, after the release: a worker of three hours files its report, `--max-runtime` stops one, and a cancel takes effect within seconds.
-3. With two accounts: a member cannot end the session of the other.
+3. With two accounts: a member cannot end the session of the other, control their private machine or revoke the access of their worker.
 4. With the settings read blocked on a test copy, no worker starts.
 5. A small test plan on live: import, approve in chat, close its Issues by hand without any worker. Its Decisions, phases, Plan and Run follow without another step.
 6. A worker that tries to record an approval is refused.

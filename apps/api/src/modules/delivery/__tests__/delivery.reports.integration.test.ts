@@ -383,6 +383,53 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(await prisma.docsSection.count({ where: { tenantId } })).toBe(0)
     })
 
+    // Regression: PROJ-1553, only the daemon removed secrets from a report.
+    it('stores a report and its projection without the keys in it, and takes a retry for the same one', async () => {
+      const id = 'delivery_db_secrets'
+      await prisma.execution.create({
+        data: {
+          id,
+          tenantId,
+          runId,
+          role: 'implementer',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      // Built from parts, so that no scanner takes it for a real key.
+      const key = ['xai', 'a1B2c3D4'.repeat(10)].join('-')
+      const body = {
+        status: 'final' as const,
+        result: 'completed' as const,
+        title: 'Report',
+        summary: `Called with ${key}`,
+        bodyMarkdown: `Merged 2953b028d76ed0c4f6c0093366fecc2fe97fef88 with ${key}.`,
+        artifactMetadata: { log: [`key ${key}`] },
+        sourceRef: 'delivery-db-secrets',
+      }
+      const first = await createExecutionReport(organizationId, id, body)
+      expect(first.data).toMatchObject({
+        summary: 'Called with [redacted]',
+        bodyMarkdown: expect.stringContaining(
+          'Merged 2953b028d76ed0c4f6c0093366fecc2fe97fef88 with [redacted].'
+        ),
+        artifactMetadata: { log: ['key [redacted]'] },
+      })
+      const again = await createExecutionReport(organizationId, id, body)
+      expect(again.data?.id).toBe(first.data?.id)
+      const stored = await prisma.execution.findUniqueOrThrow({
+        where: { id },
+        include: { reports: true },
+      })
+      expect(stored.reports).toHaveLength(1)
+      expect(stored.reportMarkdown).toContain('[redacted]')
+      expect(
+        JSON.stringify(stored, (_, value) =>
+          typeof value === 'bigint' ? String(value) : value
+        )
+      ).not.toContain(key)
+    })
+
     it('submits the failed worker report while admitted and completes the run with the report gap closed', async () => {
       await prisma.run.update({
         where: { id: runId },

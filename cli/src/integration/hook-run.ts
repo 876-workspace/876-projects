@@ -433,12 +433,12 @@ async function resolveApi(deps: HookDeps): Promise<HookSessionApi | null> {
             delegationToken: PROJECTS_DELEGATION_TOKEN,
           },
           undefined,
-          deps.homeDir
+          deps
         )
       : null
   }
   const legacy = await readCredentials(deps.homeDir)
-  if (legacy) return createHookSessionApi(legacy, undefined, deps.homeDir)
+  if (legacy) return createHookSessionApi(legacy, undefined, deps)
   // No platform key on this machine: fall back to the OAuth connect session,
   // whose per-read access token helper refreshes and persists on expiry.
   try {
@@ -457,7 +457,7 @@ async function resolveApi(deps: HookDeps): Promise<HookSessionApi | null> {
         ),
       },
       undefined,
-      { homeDir: deps.homeDir }
+      { homeDir: deps.homeDir, env: deps.env }
     )
   } catch {
     return null
@@ -859,7 +859,7 @@ async function handle(
           (latest as unknown as Record<string, unknown>)[key] = state[key]
     })
     if (harnessPid && state.sessionId && !deps.env.PROJECTS_DELEGATION_TOKEN)
-      await updatePidEntry(homeDir, harnessPid, {
+      await updatePidEntry(homeDir, harnessPid, event.nativeId, {
         executionId: state.sessionId,
       })
   }
@@ -888,10 +888,11 @@ async function handle(
   }> => {
     const threadRef = readT3EnvThreadRef(deps.env)
     if (threadRef) return { t3Thread: true, threadRef }
-    if (!harnessPid) return { t3Thread: false }
-    const isT3 = await (deps.hasT3Ancestor ?? hasT3Ancestor)(harnessPid).catch(
-      () => false
-    )
+    // A shared server such as `codex app-server` is no session's process; the
+    // walk then starts at the hook itself.
+    const isT3 = await (deps.hasT3Ancestor ?? hasT3Ancestor)(
+      harnessPid ?? process.pid
+    ).catch(() => false)
     return { t3Thread: isT3 }
   }
   // A client that combines updates times every send itself. Otherwise repeats

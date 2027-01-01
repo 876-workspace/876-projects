@@ -28,6 +28,21 @@ describe('recordCheckAnswer', () => {
     })
   })
 
+  // Regression: a call in camel case passed unchecked.
+  it('reads a call in camel case', () => {
+    const payload = {
+      toolName: 'mcp__876-projects__projects_write',
+      toolInput: write([bad]),
+    }
+    expect(JSON.parse(recordCheckAnswer(JSON.stringify(payload))!)).toEqual({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'deny',
+        permissionDecisionReason: `876 record standard not met.\n${problem}`,
+      },
+    })
+  })
+
   it.each([
     ['Gemini CLI', { tool_name: 'mcp_876-projects_projects_write', tool_input: write([bad]) }],
     [

@@ -4,6 +4,7 @@ import {
   lastErrorLines,
   type FailureCause,
 } from '@876/projects/agent-daemon'
+import { AGENT_ACTIVITY_MAX_CHARS } from '@876/projects/agent-activity'
 import type { CreateExecutionReportInput } from '@876/projects'
 
 import type { Changes, ScopeCheck } from './baseline.js'
@@ -99,10 +100,30 @@ export function lastToolMessage(output: string | null): string | null {
   if (terminal) return terminal
   const plain = (output ?? '')
     .split(/\r?\n/u)
-    .filter((line) => line.trim() && !line.trimStart().startsWith('{'))
+    .filter((line) => line.trim() && !isJson(line))
     .join('\n')
-  const last = redactSecrets(plain).split('\n').at(-1)?.trim()
-  return last ? last.slice(0, 300) : null
+  const lines = redactSecrets(plain).split('\n')
+  // A line that only begins like JSON is the rest of a long one, or was cut off.
+  const last = (
+    lines.filter((line) => !line.trimStart().startsWith('{')).at(-1) ??
+    lines.at(-1)
+  )?.trim()
+  if (!last) return null
+  if (last.length <= MAX_LINE_CHARS) return last
+  // The cause stands at the end of such a line, and only this much is stored.
+  return last.slice(-AGENT_ACTIVITY_MAX_CHARS + 1).replace(/^\S*\s+/, '')
+}
+
+const MAX_LINE_CHARS = 300
+
+function isJson(line: string): boolean {
+  if (!line.trimStart().startsWith('{')) return false
+  try {
+    JSON.parse(line)
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** Limit early streamed failures to diagnostics, leaving ordinary output local. */
@@ -254,8 +275,12 @@ export function buildRecoveryReport(
     '## Changes',
     changed.length
       ? input.changes?.diffStat || changed.join('\n')
-      : 'No changes in the working tree since the worker started.',
-    'Changes that existed before the worker started are excluded.',
+      : input.changes
+        ? 'No changes in the working tree since the worker started.'
+        : 'Not observed. Look at the working tree.',
+    ...(input.changes
+      ? ['Changes that existed before the worker started are excluded.']
+      : []),
     '',
     '## Scope',
     `- Inside scope: ${input.scope.inScope.length} paths`,
@@ -312,7 +337,7 @@ export function buildRecoveryReport(
       ? { status: 'partial' as const }
       : { status: 'final' as const, result: 'failed' as const }),
     title: `Recovery report (synthetic): ${cause}`,
-    summary: `${cleanExit ? CLEAN_EXIT_NOTICE : '876 wrote this report because the worker ended without one.'} ${changed.length} changed paths; ${flagged.size} outside scope; no checks observed.${input.exit.leftoverProcessesStopped?.length ? ` ${input.exit.leftoverProcessesStopped.length} leftover process(es) stopped.` : ''}`,
+    summary: `${cleanExit ? CLEAN_EXIT_NOTICE : '876 wrote this report because the worker ended without one.'} ${input.changes ? `${changed.length} changed paths; ${flagged.size} outside scope` : 'Changes not observed'}; no checks observed.${input.exit.leftoverProcessesStopped?.length ? ` ${input.exit.leftoverProcessesStopped.length} leftover process(es) stopped.` : ''}`,
     bodyMarkdown: body,
     sourceRef: recoverySourceRef(input.executionId, input.quotaAttempt),
   }

@@ -596,6 +596,7 @@ export function createDaemonCommandsResource(
     listForMachine(
       organizationId: string,
       machineId: string,
+      credential: string,
       options: RequestOptions = {}
     ) {
       return request(
@@ -605,6 +606,7 @@ export function createDaemonCommandsResource(
           path: `${base(organizationId)}/daemon/commands`,
           query: { machineId },
           signal: options.signal,
+          headers: { 'x-876-machine-token': credential },
         },
         daemonCommandListSchema
       )
@@ -612,6 +614,7 @@ export function createDaemonCommandsResource(
     ack(
       organizationId: string,
       commandId: string,
+      credential: string,
       input: AckDaemonCommandInput = {},
       options: RequestOptions = {}
     ) {
@@ -622,6 +625,7 @@ export function createDaemonCommandsResource(
           path: `${base(organizationId)}/daemon/commands/${encodeURIComponent(commandId)}/ack`,
           body: input,
           signal: options.signal,
+          headers: { 'x-876-machine-token': credential },
         },
         ackDaemonCommandResponseSchema
       )
@@ -629,6 +633,7 @@ export function createDaemonCommandsResource(
     reportResult(
       organizationId: string,
       commandId: string,
+      credential: string,
       input: ReportDaemonCommandResultInput,
       options: RequestOptions = {}
     ) {
@@ -639,6 +644,7 @@ export function createDaemonCommandsResource(
           path: `${base(organizationId)}/daemon/commands/${encodeURIComponent(commandId)}/result`,
           body: input,
           signal: options.signal,
+          headers: { 'x-876-machine-token': credential },
         },
         daemonCommandSchema
       )

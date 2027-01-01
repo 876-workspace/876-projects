@@ -1,4 +1,7 @@
-import type { UsageBudget } from '@876/projects/preferences'
+import {
+  formatModelSelector,
+  type UsageBudget,
+} from '@876/projects/preferences'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
@@ -19,8 +22,10 @@ import {
   sanitizeHarnessRefusal,
 } from '@876/projects/agent-activity'
 import type { ExecutionNotice, ListNoticesQuery } from '@876/projects/notices'
-import { resolveCatalogModel } from '../ai-catalog/index.js'
-import { resolveForProject } from '../preferences/index.js'
+import {
+  readLaunchSettings,
+  resolveRuleModel,
+} from './delivery.launch-settings.js'
 import type { DelegationCallerPrincipal } from './delivery.managed-delegation-service.js'
 import { UNPLANNED_ACTOR_ID } from './delivery.lifecycle.js'
 import * as repository from './delivery.repository.js'
@@ -165,20 +170,21 @@ export async function producePolicyModelDeniedNotice(params: {
 
   const run = await repository.retrieveRun(params.tenantId, execution.runId)
   if (!run) return null
-  const rules = delegationRulesFromPreferences(
-    await resolveForProject(
-      params.organizationId,
-      run.projectId,
-      DELEGATION_RULE_KEYS
-    )
+  // The worker runs already, and a launch has checked the rules: a failed read
+  // is in the log and only costs this notice.
+  const settings = await readLaunchSettings(
+    params.organizationId,
+    run.projectId
   )
+  if (settings.error !== null) return null
+  const { rules } = settings.data
   // Without allow or deny rules nothing can be denied: skip the catalog lookup.
   if (rules.allowed.length === 0 && rules.denied.length === 0) return null
   const harnessKey =
     execution.runtimeBinding?.harness ?? execution.harnessKey ?? null
   const rawModel =
     execution.runtimeBinding?.model ?? execution.rawModelIdentifier ?? null
-  const catalog = await resolveCatalogModel({
+  const catalog = await resolveRuleModel({
     tenantId: params.tenantId,
     modelKey: execution.modelKey,
     rawModelIdentifier: rawModel,
@@ -189,9 +195,9 @@ export async function producePolicyModelDeniedNotice(params: {
     {
       harnessKey,
       modelKey:
-        catalog.canonicalModelKey ?? execution.canonicalModelKey ?? null,
+        catalog.given.canonicalModelKey ?? execution.canonicalModelKey ?? null,
       rawModel,
-      modelFamily: catalog.modelFamily,
+      modelFamily: catalog.family.modelFamily,
     },
     rules,
     null
@@ -201,17 +207,26 @@ export async function producePolicyModelDeniedNotice(params: {
   const child = execution.brief?.key ?? execution.id
   const model =
     rawModel ?? execution.canonicalModelKey ?? execution.modelKey ?? ''
+  // An unknown family is not a yes: the parent is told, and a catalog that
+  // knows the model without a family names the rule.
+  const familyDetail =
+    verdict.code === 'family-unknown'
+      ? catalog.family.canonicalModelKey && catalog.family.modelFamily == null
+        ? `The catalog has no family for it, so the rule ${formatModelSelector(verdict.rule)} cannot be applied.`
+        : `Its family could not be read, so the rule ${formatModelSelector(verdict.rule)} was not checked.`
+      : null
+  const summary = (
+    familyDetail
+      ? `${child} runs on ${model}. ${familyDetail} It was not stopped; review its work.`
+      : `${child} runs on ${model}, which this project does not allow. It was not stopped; review its work.`
+  ).slice(0, 300)
   return repository.createExecutionNotice({
     id: generateId('executionNotice'),
     tenantId: params.tenantId,
     recipientExecutionId: parentExecutionId,
     subjectExecutionId: execution.id,
     kind: 'policy.model-denied',
-    summary:
-      `${child} runs on ${model}, which this project does not allow. It was not stopped; review its work.`.slice(
-        0,
-        300
-      ),
+    summary,
     payload: { childExecutionId: execution.id, model },
     dedupeKey: `model-denied:${execution.id}`,
     createdAt: params.timestamp ?? toDbUnixSeconds(nowUnixSeconds()),

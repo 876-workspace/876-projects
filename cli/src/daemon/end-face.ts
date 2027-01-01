@@ -35,7 +35,12 @@ export type EndFace = {
 export function classifyEndFace(
   classification: Pick<
     ExitClassification,
-    'outcome' | 'runtimeStatus' | 'endReason' | 'modelError' | 'quota'
+    | 'outcome'
+    | 'runtimeStatus'
+    | 'endReason'
+    | 'modelError'
+    | 'quota'
+    | 'reportsUnknown'
   >
 ): EndFace | null {
   const face = (
@@ -47,6 +52,7 @@ export function classifyEndFace(
     cause,
   })
   const { endReason, outcome, runtimeStatus } = classification
+  if (classification.reportsUnknown) return null
   if (endReason === 'usage-limit')
     return face('out of quota', classification.quota?.resetAt ?? null)
   if (classification.modelError) return neverStarted('model')

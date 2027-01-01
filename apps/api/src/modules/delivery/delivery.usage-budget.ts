@@ -34,11 +34,13 @@ async function budgetFor(
   organizationId: string,
   projectId: string | null
 ): Promise<BudgetScope | null> {
-  const [resolved] = await resolveForProject(
+  const settings = await resolveForProject(
     organizationId,
     projectId ?? undefined,
     [USAGE_BUDGET_KEY]
   )
+  // A budget only warns: the next upload of usage checks it again.
+  const resolved = settings.data?.[0]
   const budget = usageBudgetSchema.safeParse(resolved?.value)
   if (!budget.success) return null
   return {

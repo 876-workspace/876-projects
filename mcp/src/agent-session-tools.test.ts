@@ -265,6 +265,7 @@ describe('agent sessions', () => {
       error: null,
     } as never)
     try {
+      setCurrentSession('root')
       const updated = await callOperation(s.registry, 'session.update', {
         session: 'root',
       })
@@ -312,6 +313,7 @@ describe('agent sessions', () => {
       },
     } as never)
     try {
+      setCurrentSession('root')
       const result = await callOperation(s.registry, 'session.end', {
         session: 'root',
         outcome: 'completed',
@@ -357,6 +359,7 @@ describe('agent sessions', () => {
       },
     } as never)
     try {
+      setCurrentSession('root')
       const result = await callOperation(s.registry, 'session.end', {
         session: 'root',
         outcome: 'completed',
@@ -371,9 +374,7 @@ describe('agent sessions', () => {
         .split('\n')
         .filter((line) => line.startsWith('agex_worker_'))
       expect(workerLines).toHaveLength(20)
-      expect(workerLines[19]).toBe(
-        'agex_worker_20 completed Worker 20 report'
-      )
+      expect(workerLines[19]).toBe('agex_worker_20 completed Worker 20 report')
       expect(workerSection).not.toContain('agex_worker_21')
       expect(workerSection!.trimEnd().endsWith('and 5 more')).toBe(true)
       expect(result.structuredContent).toMatchObject({
@@ -390,12 +391,14 @@ describe('agent sessions', () => {
     const s = await setup()
     const error = {
       code: 'agent-sessions/runtime-owned',
-      message: 'A runtime still owns this execution. Cancel it through its daemon.',
+      message:
+        'A runtime still owns this execution. Cancel it through its daemon.',
       param: 'sessionId',
       details: { runtime: 'daemon' },
     }
     s.end.mockResolvedValueOnce({ data: null, error } as never)
     try {
+      setCurrentSession('root')
       const result = await callOperation(s.registry, 'session.end', {
         session: 'root',
         outcome: 'completed',
@@ -425,6 +428,7 @@ describe('agent sessions', () => {
       },
     } as never)
     try {
+      setCurrentSession('root')
       const result = await callOperation(s.registry, 'session.end', {
         session: 'root',
         outcome: 'completed',
@@ -456,6 +460,7 @@ describe('agent sessions', () => {
       },
     ]
     try {
+      setCurrentSession('root')
       const result = await callOperation(s.registry, 'session.update', {
         session: 'root',
         title: 'Coordinate delivery',
@@ -835,6 +840,7 @@ describe('agent sessions', () => {
   it('ends session.end with the Documentation requirement line, and with nothing when the module is off', async () => {
     const s = await setup()
     try {
+      setCurrentSession('root')
       const open = await callOperation(s.registry, 'session.end', {
         session: 'root',
         outcome: 'completed',
@@ -855,9 +861,45 @@ describe('agent sessions', () => {
       await s.close()
     }
   })
+  // Regression: PROJ-1604, a chat without a session could end any session.
+  it.each([
+    ['a top-level session', { parentId: null }, false],
+    ['a worker of another conversation', { nativeRef: 'claude:own' }, false],
+    ['a worker with a process', { processStatus: 'running' }, false],
+    ['a worker session that only has its id', {}, true],
+  ])(
+    'asks, for a chat without a session, whether it may end %s',
+    async (_which, session, allowed) => {
+      const s = await setup()
+      vi.spyOn(s.operator.agentSessions, 'retrieveStatus').mockResolvedValue({
+        data: {
+          id: 'agex_named',
+          revision: 'rev_1',
+          parentId: 'agex_root',
+          nativeRef: null,
+          processStatus: null,
+          ...session,
+        },
+        error: null,
+      } as never)
+      try {
+        const result = await callOperation(s.registry, 'session.end', {
+          session: 'agex_named',
+          outcome: 'cancelled',
+          summary: 'Done',
+        })
+        expect(Boolean(result.isError)).toBe(!allowed)
+        expect(s.end).toHaveBeenCalledTimes(allowed ? 1 : 0)
+      } finally {
+        await s.close()
+      }
+    }
+  )
+
   it('passes endReason and endDetail through session.end', async () => {
     const s = await setup()
     try {
+      setCurrentSession('child')
       await callOperation(s.registry, 'session.end', {
         session: 'child',
         outcome: 'failed',
@@ -1206,6 +1248,7 @@ describe('bundled role defaults', () => {
     }
     const s = await setup()
     try {
+      setCurrentSession('root')
       s.end.mockResolvedValueOnce({
         data: {
           ...baseEnded,
@@ -1342,6 +1385,7 @@ describe('bundled role defaults', () => {
       error: null,
     })
     try {
+      setCurrentSession('root')
       const updated = await callOperation(s.registry, 'session.update', {
         session: 'root',
         stage: 'implementing',

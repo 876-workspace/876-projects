@@ -33,7 +33,7 @@ describe('missingChangesetNotices (I41)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.changeEntries.mockResolvedValue([])
-    mocks.resolveForProject.mockResolvedValue([])
+    mocks.resolveForProject.mockResolvedValue({ data: [], error: null })
   })
 
   it('matches changed paths by longest sourcePath prefix and repositoryId and emits verbatim notice', async () => {
@@ -123,9 +123,16 @@ describe('missingChangesetNotices (I41)', () => {
         repositoryId: null,
       },
     ])
-    mocks.resolveForProject.mockResolvedValue([
-      { key: 'releases.requireChangesetOnExecution', value: true, source: 'project' },
-    ])
+    mocks.resolveForProject.mockResolvedValue({
+      data: [
+        {
+          key: 'releases.requireChangesetOnExecution',
+          value: true,
+          source: 'project',
+        },
+      ],
+      error: null,
+    })
 
     const result = await missingChangesetNotices({
       organizationId: 'org_1',
@@ -142,7 +149,7 @@ describe('releaseStateLine (I42)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.candidates.mockResolvedValue([])
-    mocks.activeFreeze.mockResolvedValue(null)
+    mocks.activeFreeze.mockResolvedValue({ data: null, error: null })
     mocks.devLinks.mockResolvedValue([])
     mocks.releaseUnits.mockResolvedValue([])
   })
@@ -155,10 +162,13 @@ describe('releaseStateLine (I42)', () => {
       },
     ])
     mocks.activeFreeze.mockResolvedValue({
-      mode: 'block',
-      until: Date.parse('2026-11-20T00:00:00Z') / 1000,
-      reason: 'holiday blackout',
-      scope: 'project',
+      data: {
+        mode: 'block',
+        until: Date.parse('2026-11-20T00:00:00Z') / 1000,
+        reason: 'holiday blackout',
+        scope: 'project',
+      },
+      error: null,
     })
     mocks.devLinks.mockResolvedValue([
       {

@@ -76,7 +76,9 @@ export async function record(
   let warning: string | undefined
   let overridden = false
   if (input.environment === 'production') {
-    const freeze = await activeFreeze(organizationId, project.id)
+    const active = await activeFreeze(organizationId, project.id)
+    if (active.error !== null) return active
+    const freeze = active.data
     if (freeze?.mode === 'warn') warning = freezeWarning(freeze, project.name)
     if (freeze?.mode === 'block') {
       if (!input.overrideReason || !canPromote)

@@ -63,6 +63,9 @@ export const preferencesResolveInputSchema = z.strictObject({
 
 export const preferencesResolveOutputSchema = z.object({
   preferences: z.array(resolvedPreferenceSchema),
+  unknownKeys: z
+    .array(z.string())
+    .describe('Requested keys that are not settings.'),
 })
 
 export function registerPreferenceTools(
@@ -98,14 +101,18 @@ export function registerPreferenceTools(
       })
       if (response.error) return toolError(response.error)
 
-      const text = response.data
-        .map(
+      const { preferences, unknownKeys } = response.data
+      const text = [
+        ...preferences.map(
           (p) =>
             `${p.key} = ${JSON.stringify(p.value)} (${p.source}${p.lockedBy ? `, locked by ${p.lockedBy}` : ''})`
-        )
-        .join('\n')
+        ),
+        ...(unknownKeys.length
+          ? [`Not a setting: ${unknownKeys.join(', ')}`]
+          : []),
+      ].join('\n')
 
-      return toolSuccess(text, { preferences: response.data })
+      return toolSuccess(text, { preferences, unknownKeys })
     })
   )
 }

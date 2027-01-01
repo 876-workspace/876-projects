@@ -31,6 +31,7 @@ import {
   matchHarnessProcess,
   isSharedHost,
   pidRegistryDir,
+  updatePidEntry,
   type ProcessIO,
   type PidEntry,
 } from './agent-lineage.js'
@@ -251,8 +252,38 @@ describe('native lineage', () => {
     [['claude', '--model', 'opus', 'remote-control', '--name', 'x'], true],
     [['claude', 'fix', 'the', 'rc', 'file'], false],
     [['claude', '-p', 'x', 'rc'], false],
+    // Regression: PROJ-1611, a chat named rc was taken for a server.
+    [['claude', '--name', 'rc'], false],
+    [['claude', '--add-dir', 'x', 'rc'], false],
+    [['claude', '--verbose', 'rc'], true],
   ])('takes %j for a shared host: %s', (args, host) => {
     expect(isSharedHost('claude-code', args)).toBe(host)
+  })
+  // Regression: PROJ-1612, the threads of a server shared one entry.
+  it.each([
+    ['codex', ['codex', 'app-server', '--listen', 'stdio://'], true],
+    ['codex', ['codex', 'exec', 'work'], false],
+    ['opencode', ['opencode', 'serve'], true],
+  ] as const)('takes %s %j for a shared host: %s', (harness, args, host) => {
+    expect(isSharedHost(harness, args)).toBe(host)
+  })
+  // Regression: PROJ-1610, a late hook restored an ended conversation.
+  it('changes an entry only while it names the conversation of the caller', async () => {
+    const dir = await home()
+    const pid = process.pid
+    const current = {
+      ...entry(),
+      pid,
+      startTime: (await processStartTime(pid))!,
+      harness: 'gemini' as const,
+      nativeSessionId: 'second',
+      nativeRef: 'gemini:second',
+    }
+    await registerPid(dir, current)
+    await updatePidEntry(dir, pid, 'first', { executionId: 'agex_late' })
+    expect(await readPidEntry(dir, pid)).toEqual(current)
+    await updatePidEntry(dir, pid, 'second', { executionId: 'agex_mine' })
+    expect((await readPidEntry(dir, pid))?.executionId).toBe('agex_mine')
   })
   it('writes private atomic entries and removes stale or deleted registrations', async () => {
     const dir = await home()

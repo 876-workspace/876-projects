@@ -108,6 +108,9 @@ function fakeDelegationApi(executions: Record<string, unknown>[]) {
     organizationId: 'org_test',
     projects: {
       delivery: {
+        runs: {
+          retrieve: async () => ok({ projectId: 'prj_test' }),
+        },
         executions: {
           retrieve: async (_o: string, id: string) =>
             store.has(id)
@@ -188,12 +191,12 @@ function fakeDelegationApi(executions: Record<string, unknown>[]) {
       },
       preferences: {
         list: async (_organizationId: string, query: { keys?: string[] }) =>
-          ok(
-            (query.keys ?? ['delegation.access.organization']).map((key) => ({
-              key,
-              value: 'trusted',
-            }))
-          ),
+          ok({
+            preferences: query.keys?.includes('delegation.access.organization')
+              ? query.keys.map((key) => ({ key, value: 'trusted' }))
+              : [],
+            unknownKeys: [],
+          }),
       },
     },
     launch: {

@@ -8,7 +8,7 @@ vi.mock('../../projects/index.js', () => ({
 const policyMock = vi.hoisted(() => ({ resolveDocsPolicy: vi.fn() }))
 vi.mock('../docs.policy.js', () => policyMock)
 vi.mock('../../preferences/index.js', () => ({
-  resolveForProject: vi.fn(async () => []),
+  resolveForProject: vi.fn(async () => ({ data: [], error: null })),
 }))
 vi.mock('../docs.requirements.repository.js', () => ({
   ownersForPaths: vi.fn(async () => []),

@@ -121,7 +121,10 @@ const MATCHERS: Partial<
     PostToolUse: { matcher: TODO_MATCHER_AGY },
     PreToolUse: [
       {
-        matcher: 'write_to_file|replace_file_content|multi_replace_file_content',
+        // The hook page names write_file and edit_file; agy 1.6.7 still has the
+        // others (antigravity.google/docs/hooks, read 2027-01-01).
+        matcher:
+          'write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content',
         check: 'path-check',
       },
       { matcher: RECORD_MATCHER_AGY, check: 'record-check' },
@@ -165,20 +168,6 @@ function nestedEntry(
   }
 }
 
-function isOursNested(entry: unknown, harness: HookHarness): boolean {
-  const hooks = (entry as { hooks?: unknown })?.hooks
-  return (
-    Array.isArray(hooks) &&
-    hooks.some((h) =>
-      isOurHookCommand((h as { command?: unknown })?.command, harness)
-    )
-  )
-}
-
-function isOursFlat(entry: unknown, harness: HookHarness): boolean {
-  return isOurHookCommand((entry as { command?: unknown })?.command, harness)
-}
-
 /** The script on a machine that `eight76 hook record-check` replaces. */
 const isRecordCheckScript = (hook: unknown) => {
   const command = (hook as { command?: unknown })?.command
@@ -187,11 +176,19 @@ const isRecordCheckScript = (hook: unknown) => {
   )
 }
 
-/** The entry without the old script, or nothing when that was all it ran. */
-function withoutRecordCheckScript(entry: unknown): unknown[] {
+/**
+ * The entry without our commands and the old script; nothing when that was all
+ * it ran. An entry of a person can hold one of ours among their own.
+ */
+function withoutOurCommands(entry: unknown, harness: HookHarness): unknown[] {
+  const isGone = (hook: unknown) =>
+    isRecordCheckScript(hook) ||
+    isOurHookCommand((hook as { command?: unknown })?.command, harness)
   const hooks = (entry as { hooks?: unknown })?.hooks
-  if (!Array.isArray(hooks) || !hooks.some(isRecordCheckScript)) return [entry]
-  const kept = hooks.filter((hook) => !isRecordCheckScript(hook))
+  if (!Array.isArray(hooks)) return isGone(entry) ? [] : [entry]
+  if (!hooks.some(isGone)) return [entry]
+
+  const kept = hooks.filter((hook) => !isGone(hook))
   return kept.length ? [{ ...(entry as object), hooks: kept }] : []
 }
 
@@ -206,7 +203,7 @@ function isGroupedEvent(harness: HookHarness, event: string): boolean {
 }
 
 /**
- * Merge our hook entries into an existing hooks object: previous 876 entries
+ * Merge our hook entries into an existing hooks object: previous 876 commands
  * for this harness are replaced, everything else is kept untouched.
  */
 export function mergeHooks(
@@ -215,6 +212,8 @@ export function mergeHooks(
   cli: CliInvocation
 ): Hooks {
   const hooks: Hooks = {}
+  // Settings of a tool that sit beside the events, such as a switch.
+  const settings: Record<string, unknown> = {}
   if (
     typeof existing === 'object' &&
     existing !== null &&
@@ -222,6 +221,7 @@ export function mergeHooks(
   )
     for (const [k, v] of Object.entries(existing))
       if (Array.isArray(v)) hooks[k] = [...v]
+      else settings[k] = v
   const flat = harness === 'cursor' || harness === 'agy'
   const profile =
     harness === 'gemini'
@@ -248,12 +248,8 @@ export function mergeHooks(
           }))
         )
   for (const key of Object.keys(hooks)) {
-    hooks[key] = hooks[key]!.flatMap(withoutRecordCheckScript).filter(
-      (entry) =>
-        !(flat
-          ? isOursFlat(entry, harness) ||
-            (harness === 'agy' && isOursNested(entry, harness))
-          : isOursNested(entry, harness))
+    hooks[key] = hooks[key]!.flatMap((entry) =>
+      withoutOurCommands(entry, harness)
     )
   }
   for (const spec of specs) {
@@ -280,86 +276,42 @@ export function mergeHooks(
   }
   for (const key of Object.keys(hooks))
     if (hooks[key]!.length === 0) delete hooks[key]
-  return hooks
+  return { ...(settings as Hooks), ...hooks }
 }
 
-export function claudePlanHooksPresent(hooks: unknown): boolean {
-  const post = (hooks as Hooks | undefined)?.PostToolUse
-  if (!Array.isArray(post)) return false
-  let tasks = false
-  let notices = false
-  for (const entry of post) {
-    if (!isOursNested(entry, 'claude-code')) continue
-    const group = entry as { matcher?: string; hooks: { command?: unknown }[] }
-    if (group.matcher === TODO_MATCHER_CLAUDE) tasks = true
-    if (
-      group.hooks.some(
-        (hook) =>
-          typeof hook?.command === 'string' &&
-          hook.command.endsWith(' ' + NOTICES_ARG.PostToolUse)
-      )
-    )
-      notices = true
-  }
-  return tasks && notices
-}
-
-export function hooksPresent(harness: HookHarness, hooks: unknown): boolean {
-  if (typeof hooks !== 'object' || hooks === null) return false
-  const entries = Object.values(hooks as Hooks).flat()
-  return entries.some((entry) =>
-    harness === 'cursor' || harness === 'agy'
-      ? isOursFlat(entry, harness) ||
-        (harness === 'agy' && isOursNested(entry, harness))
-      : isOursNested(entry, harness)
+/** One line for each of our commands: its event, its matcher and what it runs. */
+function hookParts(hooks: unknown): string[] {
+  if (typeof hooks !== 'object' || hooks === null) return []
+  return Object.entries(hooks).flatMap(([event, entries]) =>
+    (Array.isArray(entries) ? entries : []).flatMap((entry) => {
+      const { matcher, hooks: nested } = (entry ?? {}) as {
+        matcher?: string
+        hooks?: unknown
+      }
+      const commands = Array.isArray(nested) ? nested : [entry]
+      return commands.flatMap((hook) => {
+        const command = (hook as { command?: unknown })?.command
+        // The invocation prefix differs between installs and is left out.
+        const run =
+          typeof command === 'string' &&
+          /\bhook (?:(?:path|record)-check|[\w-]+ \w+)\s*$/.exec(command)
+        return run
+          ? [`${event}${matcher ? ` [${matcher}]` : ''}: ${run[0].trim()}`]
+          : []
+      })
+    })
   )
 }
 
-/** True when setup installs the record check for this harness and it is not there. */
-export function recordCheckMissing(
-  harness: HookHarness,
-  hooks: unknown
-): boolean {
-  const installs = Object.values(MATCHERS[harness] ?? {})
-    .flat()
-    .some((entry) => entry.check === 'record-check')
-  if (!installs) return false
-  return !Object.values((hooks ?? {}) as Hooks)
-    .flat()
-    .some((entry) =>
-      ((entry as { hooks?: { command?: unknown }[] })?.hooks ?? []).some(
-        (hook) =>
-          typeof hook?.command === 'string' &&
-          /\bhook record-check\s*$/.test(hook.command)
-      )
-    )
-}
-
-/** Tool names the MCP surface retired; a matcher naming one never fires. */
-const RETIRED_TOOL_MATCHER =
-  /__session_(?:start|update|end)\b|MCP:\S*session_(?:start|update|end)\b/
-
-/** Matchers of our own hook entries that name a retired tool. */
-export function staleHookMatchers(
+/** The commands setup would write for this tool that `hooks` does not have. */
+export function missingHookParts(
   harness: HookHarness,
   hooks: unknown
 ): string[] {
-  if (typeof hooks !== 'object' || hooks === null) return []
-  const stale: string[] = []
-  for (const entry of Object.values(hooks as Hooks).flat()) {
-    const ours =
-      harness === 'cursor' || harness === 'agy'
-        ? isOursFlat(entry, harness) || isOursNested(entry, harness)
-        : isOursNested(entry, harness)
-    const matcher = (entry as { matcher?: unknown })?.matcher
-    if (
-      ours &&
-      typeof matcher === 'string' &&
-      RETIRED_TOOL_MATCHER.test(matcher)
-    )
-      stale.push(matcher)
-  }
-  return stale
+  const present = new Set(hookParts(hooks))
+  return hookParts(mergeHooks(harness, undefined, ['eight76'])).filter(
+    (part) => !present.has(part)
+  )
 }
 
 /** OpenCode has no declarative hooks; a plugin forwards events to the CLI. */

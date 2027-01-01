@@ -141,13 +141,13 @@ async function ProjectPreferencesSection({
         definitions={defsResult.data.filter(
           (definition) => definition.key !== AGENT_TYPES_KEY
         )}
-        values={valsResult.data}
+        values={valsResult.data.preferences}
         scope={scope}
         canEdit={canEdit}
         returnTo={`/projects/${projectId}/settings`}
       />
       <AgentTypesSection
-        resolved={valsResult.data.find(
+        resolved={valsResult.data.preferences.find(
           (value) => value.key === AGENT_TYPES_KEY
         )}
         scope={scope}

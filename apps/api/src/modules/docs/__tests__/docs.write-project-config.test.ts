@@ -90,7 +90,7 @@ vi.mock('../../projects/index.js', () => mocks.projects)
 vi.mock('../docs.project-config.repository.js', () => mocks.configRepo)
 vi.mock('../../software/software.repository.js', () => mocks.softwareRepo)
 vi.mock('../../preferences/index.js', () => ({
-  resolveForProject: vi.fn(async () => []),
+  resolveForProject: vi.fn(async () => ({ data: [], error: null })),
 }))
 vi.mock('../../../db/index.js', () => ({
   prisma: {

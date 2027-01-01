@@ -27,7 +27,12 @@ import {
 import { headlessInstallEnv, ROOT_SANDBOX_ENV } from './root-sandbox.js'
 import { findBinary } from '../harnesses/shared.js'
 import { launchHarnessId } from '@876/projects/ai-catalog/seed'
-import { resolveCheckedLaunchModel } from '../model-catalog.js'
+import {
+  resolveCheckedLaunchModel,
+  readKeptModelFamilies,
+} from '../model-catalog.js'
+import { formatRuleAge, loadOfflineLaunchRules } from './delegations.js'
+import type { BriefSize } from '@876/projects/preferences'
 import { installConfigEnv, readAccountsForLaunch } from './accounts.js'
 import { launchModel } from '../model-token.js'
 import {
@@ -92,6 +97,12 @@ type Options = {
   ) => Promise<{ pid: number; startTime?: string | null }>
   stopAttached?: () => Promise<void>
   sessionName?: string
+  /** Project whose saved rules apply. Without one, the only saved Project of the organization is used. */
+  projectId?: string | null
+  /** Size of the Brief, checked against the saved limits. An unknown size is named in a warning. */
+  briefSize?: BriefSize | null
+  /** Clock for the age of saved rules, milliseconds. Tests pin it. */
+  now?: number
 }
 
 export async function launchOffline(
@@ -198,6 +209,18 @@ export async function launchOffline(
             : {}),
       }
     }
+    const kept = await loadOfflineLaunchRules({
+      homeDir: env.homeDir,
+      organizationId: options.organizationId,
+      projectId: options.projectId,
+      now: options.now,
+    })
+    if (!kept.ok) throw new Error(kept.message)
+    const keptFamilies = await readKeptModelFamilies({
+      homeDir: env.homeDir,
+      organizationId: options.organizationId,
+      now: options.now,
+    })
     const resolved = mapResolvedLaunch(
       resolveLaunchTarget({
         target,
@@ -206,6 +229,10 @@ export async function launchOffline(
         localModels,
         availableHarnesses,
         homeDir: env.homeDir,
+        rules: kept.rules,
+        briefSize: options.briefSize ?? null,
+        modelFamilies: keptFamilies.families,
+        ...(keptFamilies.problem ? { familyNote: keptFamilies.problem } : {}),
       })
     )
     for (const warning of resolved.warnings) warn(`Warning: ${warning}`)
@@ -328,6 +355,11 @@ export async function launchOffline(
     warn(
       `Warning: ${options.outage} Launching locally. Execution ${id} will sync when Projects is reachable and its parent or Run is known.`
     )
+    warn(`Warning: Using launch rules saved ${formatRuleAge(kept.ageMs)} ago.`)
+    if (request.briefId && !options.briefSize && kept.rules.sizeLimits.length)
+      warn(
+        'Warning: The size of the Brief is not known offline, so the saved size limits were not checked.'
+      )
     const maxRuntimeMs = options.maxRuntimeMs ?? route.maxRuntimeMs
     if (maxRuntimeMs && (options.attach || options.waitMs === undefined))
       warn(

@@ -17,6 +17,8 @@ import {
 import { liveCursor } from '../../modules/agent-sessions/live-record.mapper.js'
 import * as delegationService from '../../modules/delivery/delivery.delegation-service.js'
 import * as issuesService from '../../modules/issues/issues.service.js'
+import { getError } from '../errors.js'
+import * as agentSessionsService from '../../modules/agent-sessions/agent-session.service.js'
 import * as projectsService from '../../modules/projects/projects.service.js'
 import { seedPreset as seedWorkStructurePreset } from '../../modules/work-structure/work-structure.service.js'
 
@@ -2331,6 +2333,195 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         .set(headersFor('admin'))
       expect(changed.text).toContain(prv.liveRootId)
     })
+
+    it('lets only its own people and an administrator change a session', async () => {
+      const sessions = `/v1/organizations/${ORG_ID}/delivery/agent-sessions`
+      const session = async (owner: string | null, issueId = pub.issueId) => {
+        const id = generateId('execution')
+        await prisma.execution.create({
+          data: {
+            id,
+            tenantId: TENANT_ID,
+            runId: pub.runId,
+            assignedIssueId: issueId,
+            role: 'orchestrator',
+            sessionTitle: 'Session of somebody',
+            status: 'running',
+            createdAt: now,
+            updatedAt: now,
+          },
+        })
+        if (owner)
+          await prisma.issueClaim.create({
+            data: {
+              id: generateId('issueClaim'),
+              tenantId: TENANT_ID,
+              projectId: pub.id,
+              issueId: pub.issueId,
+              runId: pub.runId,
+              executionId: id,
+              ownerUserId: owner,
+              ownerName: 'Mara Owner',
+              startedAt: now,
+              lastHeartbeatAt: now,
+              createdAt: now,
+              updatedAt: now,
+            },
+          })
+        return id
+      }
+      type Caller = Parameters<typeof headersFor>[0]
+      const update = (id: string, actor: Caller) =>
+        request(app)
+          .post(`${sessions}/${id}/update`)
+          .set(headersFor(actor))
+          .send({ stage: 'implementing' })
+      const end = (id: string, actor: Caller) =>
+        request(app)
+          .post(`${sessions}/${id}/end`)
+          .set(headersFor(actor))
+          .send({ outcome: 'completed', summary: 'Done.' })
+      const cancel = (id: string, actor: Caller) =>
+        request(app)
+          .post(`/v1/organizations/${ORG_ID}/delivery/executions/${id}/cancel`)
+          .set(headersFor(actor))
+          .send({ reason: 'Stop.' })
+      const adminChanges = (executionId: string) =>
+        prisma.deliveryEvent.findMany({
+          where: {
+            tenantId: TENANT_ID,
+            executionId,
+            eventType: 'execution.changed-by-admin',
+          },
+        })
+
+      const owned = await session(USERS.member.userId)
+      for (const call of [update, end, cancel]) {
+        const other = await call(owned, 'viewer')
+        expect(other.status).toBe(403)
+        expect(other.body.error).toMatchObject({
+          code: 'agent-sessions/not-yours',
+          details: {
+            owner: { userId: USERS.member.userId, userName: 'Mara Owner' },
+          },
+        })
+        expect((await call(owned, 'workerToken')).status).toBe(403)
+        expect((await call(owned, 'guest')).status).toBe(404)
+      }
+      // Both the person and an agent with the credential of that person.
+      expect((await update(owned, 'member')).status).toBe(200)
+      expect((await update(owned, 'agentMember')).status).toBe(200)
+      expect(await adminChanges(owned)).toEqual([])
+
+      expect((await end(owned, 'admin')).status).toBe(200)
+      expect(await adminChanges(owned)).toMatchObject([
+        { actorUserId: USERS.admin.userId },
+      ])
+
+      const own = await session(USERS.member.userId)
+      expect((await end(own, 'member')).status).toBe(200)
+
+      const nobodys = await session(null)
+      expect((await update(nobodys, 'viewer')).status).toBe(200)
+      const read = await request(app)
+        .get(`${sessions}/${nobodys}`)
+        .set(headersFor('viewer'))
+      expect(read.body.data).toMatchObject({ userId: null })
+
+      await prisma.execution.update({
+        where: { id: pub.executionId },
+        data: { sessionTitle: 'Session of the worker' },
+      })
+      expect((await update(pub.executionId, 'workerToken')).status).toBe(200)
+
+      // An agent without a person acts for the owner of its own session.
+      const agent = (id: string, own?: string) =>
+        request(app)
+          .post(`${sessions}/${id}/update`)
+          .set({
+            [SERVICE_TOKEN_HEADER]: SERVICE_TOKEN,
+            'x-issue-actor-type': 'agent',
+            ...(own ? { 'x-876-agent-session': own } : {}),
+          })
+          .send({ stage: 'implementing' })
+      const members = await session(USERS.member.userId)
+      const admins = await session(USERS.admin.userId)
+      const viewers = await session(USERS.viewer.userId)
+      const nameless = await agent(members)
+      const refused = await agent(members, viewers)
+      expect(
+        [nameless, refused].map((r) => [r.status, r.body.error?.code])
+      ).toEqual([
+        [403, 'agent-sessions/not-yours'],
+        [403, 'agent-sessions/not-yours'],
+      ])
+      expect((await agent(members, members)).status).toBe(200)
+
+      // Only who may change a session may put another one under it.
+      const start = (actor: Caller, parentId: string, more = {}) =>
+        request(app)
+          .post(sessions)
+          .set(headersFor(actor))
+          .send({
+            title: 'Child',
+            projectId: pub.id,
+            parent: { sessionId: parentId },
+            ...more,
+          })
+      for (const response of [
+        await start('viewer', members),
+        await start('viewer', members, { briefId: pub.briefId }),
+        await request(app)
+          .post(`${sessions}/${nobodys}/update`)
+          .set(headersFor('viewer'))
+          .send({ parentId: members }),
+      ]) {
+        expect(response.status).toBe(403)
+        expect(response.body.error.code).toBe('agent-sessions/not-yours')
+      }
+      expect(
+        await prisma.execution.count({ where: { parentExecutionId: members } })
+      ).toBe(0)
+      expect((await start('member', members)).status).toBe(201)
+
+      // The owner can change between the check and the write.
+      const summary = { outcome: 'completed' as const, summary: 'Done.' }
+      const before = { ownerUserId: USERS.viewer.userId }
+      const late = await agentSessionsService.end(ORG_ID, admins, summary, {
+        ...before,
+        askAgain: async () => getError('agent-sessions/not-yours'),
+      })
+      expect(late.error?.code).toBe('agent-sessions/not-yours')
+      const rights = {
+        ...before,
+        askAgain: async () => {
+          rights.ownerUserId = USERS.admin.userId
+          return null
+        },
+      }
+      const ended = await agentSessionsService.end(
+        ORG_ID,
+        admins,
+        summary,
+        rights
+      )
+      expect(ended.data?.state).toBe('ended')
+
+      // Its Run is open to everybody, the Issue it works on is not.
+      const hidden = await session(USERS.member.userId, prv.issueId)
+      for (const path of [
+        `${sessions}/${hidden}`,
+        `${sessions}?projectId=${pub.id}&state=all`,
+      ]) {
+        const member = await request(app).get(path).set(headersFor('member'))
+        expect(member.status).toBe(200)
+        expect(member.text).toContain(hidden)
+        expect(member.text).not.toContain(prv.issueId)
+        expect(member.text).not.toContain(prv.issueIdentifier)
+        const admin = await request(app).get(path).set(headersFor('admin'))
+        expect(admin.text).toContain(prv.issueId)
+      }
+    }, 60_000)
 
     it('hides individual updates outside the reader’s project scope', async () => {
       for (const [actor, target] of [

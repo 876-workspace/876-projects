@@ -11,7 +11,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { readWorkerFileReport, workerFileReport } from './worker-file-report.js'
+import {
+  readWorkerFileReport,
+  reportFileState,
+  workerFileReport,
+  type ReportFileState,
+} from './worker-file-report.js'
 
 let root: string
 let cwd: string
@@ -24,8 +29,8 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
-const read = (reportPath: string, startedAt = Date.now() - 5000) =>
-  readWorkerFileReport({ cwd, reportPath, startedAt })
+const read = (reportPath: string, before: ReportFileState | null = null) =>
+  readWorkerFileReport({ cwd, reportPath, before })
 
 describe('readWorkerFileReport', () => {
   it('takes fresh text from the configured file and redacts secret material', async () => {
@@ -45,16 +50,29 @@ describe('readWorkerFileReport', () => {
     })
   })
 
-  it('rejects stale, empty, oversized, binary and non-report files', async () => {
-    const stale = join(cwd, 'stale.md')
-    await writeFile(stale, 'Old report')
-    await utimes(stale, 1, 1)
+  // Regression: PROJ-1577, the time of the file decided whose report it was.
+  it('takes a file by what was there before the worker, not by its time', async () => {
+    const path = join(cwd, 'work.md')
+    expect(await reportFileState(cwd, 'work.md')).toBeNull()
+    await writeFile(path, 'Report one')
+    // The clock of the files can be behind the one of the program.
+    await utimes(path, 1, 1)
+    expect(await read('work.md', null)).toBe('Report one')
+
+    const before = await reportFileState(cwd, 'work.md')
+    await utimes(path, new Date(), new Date())
+    expect(await read('work.md', before)).toBeNull()
+    // Written in place, and as long as the old one.
+    await writeFile(path, 'Report two')
+    expect(await read('work.md', before)).toBe('Report two')
+  })
+
+  it('rejects empty, oversized, binary and non-report files', async () => {
     await writeFile(join(cwd, 'empty.md'), ' \n ')
     await writeFile(join(cwd, 'large.md'), 'x'.repeat(65537))
     await writeFile(join(cwd, 'binary.md'), Buffer.from([0, 255]))
     await writeFile(join(cwd, 'config.json'), '{}')
     for (const name of [
-      'stale.md',
       'empty.md',
       'large.md',
       'binary.md',

@@ -169,6 +169,12 @@ export interface HookClientConfig {
   credential: ServiceCredential
 }
 
+/** The home folder and environment that the hooks of one machine share. */
+export interface HookLocal {
+  homeDir: string
+  env: Record<string, string | undefined>
+}
+
 /** Harness hooks use the same Projects SDK as the web and MCP adapters. */
 export function createHookClient(
   config: HookClientConfig,
@@ -177,13 +183,14 @@ export function createHookClient(
    * The machine's shared files. With them, reads are shared between hook
    * processes and updates are combined; without them every call goes out.
    */
-  local?: { homeDir: string; selfFlush?: boolean }
+  local?: HookLocal & { selfFlush?: boolean }
 ): HookSessionApi {
   // With the machine's files, the hooks that reach this API share one pause
   // after a failure, so a session's next hooks do not wait on the network.
   const sendFetch = local
     ? pausingFetch(fetchImpl, {
         homeDir: local.homeDir,
+        env: local.env,
         key: `${config.projectsApiUrl}\n${config.organizationId}`,
       })
     : fetchImpl
@@ -415,7 +422,7 @@ export function createHookSessionApi(
    * When set, issued service tokens, session reads and pending updates are
    * shared across hook processes.
    */
-  homeDir?: string
+  local?: HookLocal
 ): HookSessionApi {
   const credential: ServiceCredential =
     'delegationToken' in credentials
@@ -430,10 +437,10 @@ export function createHookSessionApi(
           baseUrl: credentials.projectsApiUrl,
           fetch: fetchImpl,
           tokenStore:
-            homeDir === undefined
+            local === undefined
               ? undefined
               : createFileServiceTokenStore({
-                  homeDir,
+                  homeDir: local.homeDir,
                   baseUrl: credentials.projectsApiUrl,
                   secretKey: credentials.apiKey,
                 }),
@@ -445,8 +452,12 @@ export function createHookSessionApi(
       credential,
     },
     retryRejectedServiceToken(credential, fetchImpl),
-    homeDir === undefined
+    local === undefined
       ? undefined
-      : { homeDir, selfFlush: 'delegationToken' in credentials }
+      : {
+          homeDir: local.homeDir,
+          env: local.env,
+          selfFlush: 'delegationToken' in credentials,
+        }
   )
 }

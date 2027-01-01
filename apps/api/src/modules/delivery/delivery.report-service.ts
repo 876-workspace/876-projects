@@ -7,6 +7,7 @@ import type {
 import { isDeepStrictEqual } from 'node:util'
 import { evaluateReport, type ReportFinding } from '@876/projects/guidance'
 import { briefKindSchema, researchSourcesSchema } from '@876/projects/contracts'
+import { redactSecretsIn } from '@876/projects/secret-shapes'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
@@ -300,6 +301,22 @@ function sameSubmission(
   )
 }
 
+/** What is stored: a report is read by more people than the machine it came from. */
+function withoutSecrets<T extends Partial<CreateExecutionReportBody>>(
+  body: T
+): T {
+  const { title, summary, bodyMarkdown, artifactMetadata } = body
+  return {
+    ...body,
+    ...redactSecretsIn({
+      ...(title !== undefined ? { title } : {}),
+      ...(summary !== undefined ? { summary } : {}),
+      ...(bodyMarkdown !== undefined ? { bodyMarkdown } : {}),
+      ...(artifactMetadata !== undefined ? { artifactMetadata } : {}),
+    }),
+  }
+}
+
 type WrittenExecutionReport = {
   result: ServiceResult<ExecutionReport>
   /** Updates the Brief. Call it once the report is committed. */
@@ -320,9 +337,10 @@ export async function createExecutionReport(
 export async function writeExecutionReport(
   organizationId: string,
   executionId: string,
-  body: CreateExecutionReportBody,
+  submitted: CreateExecutionReportBody,
   transaction?: Prisma.TransactionClient
 ): Promise<WrittenExecutionReport> {
+  const body = withoutSecrets(submitted)
   const refused = (
     error: NonNullable<ServiceResult<ExecutionReport>['error']>
   ): WrittenExecutionReport => ({
@@ -579,8 +597,9 @@ export async function retrieveExecutionReport(
 export async function finalizeExecutionReport(
   organizationId: string,
   reportId: string,
-  body: FinalizeExecutionReportBody
+  submitted: FinalizeExecutionReportBody
 ): Promise<ServiceResult<ExecutionReport>> {
+  const body = withoutSecrets(submitted)
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return tenant
   const existing = await repository.retrieveExecutionReport(

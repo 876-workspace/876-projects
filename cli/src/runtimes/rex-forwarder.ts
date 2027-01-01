@@ -7,10 +7,15 @@ import {
   type LaunchTap,
   type LaunchTapRuntime,
 } from '../daemon/launch-tap.js'
+import { endedWithReportsUnknown } from '../daemon/classify.js'
 import {
-  submitWorkerFileOnly,
-  workerReport,
+  readWorkerReport,
+  REPORT_POLL_MS,
+  REPORT_WAIT_MS,
+  submitWorkerFileReport,
+  type WorkerReportRead,
 } from '../daemon/report-fallback.js'
+import type { ReportFileState } from '../daemon/worker-file-report.js'
 import {
   captureUsage,
   createUsageCaptureState,
@@ -82,6 +87,21 @@ const trackedSchema = z.object({
   deadlineAt: z.number().optional(),
   cwd: z.string().optional(),
   reportPath: z.string().nullable().optional(),
+  /** The report file as it was before the worker started, null for none. */
+  reportFileBefore: z
+    .object({ ino: z.number(), size: z.number(), sha256: z.string() })
+    .nullable()
+    .optional(),
+  /** The end as first seen, while the worker's reports cannot be read. */
+  ending: z
+    .object({
+      at: z.number(),
+      detail: z.string(),
+      exit: z
+        .object({ exit_code: z.number().int(), error: z.string().optional() })
+        .optional(),
+    })
+    .optional(),
   harness: z.string().optional(),
   accountRef: z.string().nullable().optional(),
   usageAccount: z.string().nullable().optional(),
@@ -127,6 +147,7 @@ type RexQuotaEvent = { at: number; resetsAt?: number }
 export type RexLaunchMetadata = Partial<RexAdmissionMetadata> & {
   cwd?: string
   reportPath?: string | null
+  reportFileBefore?: ReportFileState | null
   harness?: string | null
   model?: string | null
   accountRef?: string | null
@@ -161,6 +182,10 @@ export type RexTerminal = {
   /** The end of what a failed worker printed, secrets redacted; else empty. */
   outputTail: string
   durationMs: number
+  /** Whether the worker filed a report; `unreadable` when that is not known. */
+  report: WorkerReportRead['state']
+  /** It ended within the launch window: it never started. */
+  startup: boolean
 }
 
 /** Why a worker failed, read from its block before that closes. */
@@ -177,6 +202,9 @@ type WorkerFailure = {
 /** Rex's own words for a failed exit; its `exit status <n>` says nothing. */
 const rexError = (exit: RexExit | undefined): string | null =>
   exit?.error && !/^exit status -?\d+$/.test(exit.error) ? exit.error : null
+
+const exitSignal = (exit: RexExit | undefined): string | null =>
+  exit?.error?.startsWith('signal: ') ? exit.error.slice(8) : null
 
 const exitText = (exit: RexExit): string =>
   rexError(exit) ?? `Exited with code ${exit.exit_code}`
@@ -230,6 +258,7 @@ type Options = {
   bootTimeMs?: () => Promise<number | null>
   reconcileMs?: number
   retryMs?: number
+  reportPollMs?: number
 }
 
 async function hostBootTimeMs(): Promise<number | null> {
@@ -274,6 +303,9 @@ export class RexForwarder {
     string,
     ReturnType<typeof setTimeout>
   >()
+  private readonly endTimers = new Map<string, NodeJS.Timeout>()
+  /** When a kind of event fault was last logged. */
+  private readonly eventFaults = new Map<string, number>()
 
   constructor(private readonly options: Options) {}
   get facts() {
@@ -335,7 +367,7 @@ export class RexForwarder {
 
   /** Keeps a worker's access and holds it to its longest runtime. */
   private watch(ref: string, entry: Tracked) {
-    if (entry.terminal || this.controller.signal.aborted) return
+    if (entry.terminal || entry.ending || this.controller.signal.aborted) return
     this.watchDeadline(ref, entry)
     this.renewAccess(ref, entry)
   }
@@ -347,7 +379,7 @@ export class RexForwarder {
         this.deadlineTimers.delete(ref)
         void this.queue(async () => {
           const current = this.tracked.get(ref)
-          if (!current || current.terminal) return
+          if (!current || current.terminal || current.ending) return
           // A wait longer than one timer is taken up again.
           if ((current.deadlineAt ?? 0) > this.now())
             return this.watchDeadline(ref, current)
@@ -572,6 +604,7 @@ export class RexForwarder {
             entry.reportPath !== metadata.reportPath
           ) {
             entry.reportPath = metadata.reportPath ?? null
+            entry.reportFileBefore = metadata.reportFileBefore
             changed = true
           }
           if (metadata.harness && entry.harness !== metadata.harness) {
@@ -638,16 +671,6 @@ export class RexForwarder {
           await this.send(blockRef, entry, 'pid', { pid })
           await this.save()
         }
-        if (!pid) return
-        if (entry.pid && entry.pid !== pid) {
-          await this.terminal(
-            blockRef,
-            entry,
-            undefined,
-            'Rex restored a fresh shell'
-          )
-          return
-        }
         return
       }
       await this.recordStarted(blockRef, id, executionId, pid, metadata)
@@ -672,7 +695,10 @@ export class RexForwarder {
       deadlineAt: this.deadlines.get(baseExecutionId(executionId)),
       ...(metadata?.cwd ? { cwd: metadata.cwd } : {}),
       ...(metadata && 'reportPath' in metadata
-        ? { reportPath: metadata.reportPath ?? null }
+        ? {
+            reportPath: metadata.reportPath ?? null,
+            reportFileBefore: metadata.reportFileBefore,
+          }
         : {}),
       ...(metadata?.harness ? { harness: metadata.harness } : {}),
       ...(metadata && 'accountRef' in metadata
@@ -1017,19 +1043,17 @@ export class RexForwarder {
   private async readFailure(
     ref: string,
     entry: Tracked,
-    exit: RexExit
+    exit: RexExit,
+    endedAt: number,
+    report: WorkerReportRead['state']
   ): Promise<WorkerFailure | null> {
-    if (!executionLabel.test(entry.label)) return null
+    if (!executionLabel.test(entry.label) || report === 'filed') return null
     const window = this.options.failedLaunchMs ?? LAUNCH_SETTLE_MS
-    const now = this.options.now?.() ?? Date.now()
-    const api = this.resolveApi()
     const startup =
-      api !== null &&
+      report === 'none' &&
       entry.startedAt !== undefined &&
-      now - entry.startedAt < window
+      endedAt - entry.startedAt < window
     if (exit.exit_code === 0 && !startup) return null
-    const reports = api ? await api.reports(entry.executionId) : null
-    if (workerReport(reports)) return null
 
     const ended = exitText(exit)
     if (exit.exit_code === 0) {
@@ -1048,7 +1072,7 @@ export class RexForwarder {
         reason: message ? `${ended}: ${message}` : detail,
         // A quota or sign-in refusal in it starts a fallback, which a worker
         // that may have filed its report must not get.
-        outputTail: reports ? outputTail : '',
+        outputTail: report === 'none' ? outputTail : '',
         startup,
       }
     } catch (error) {
@@ -1061,17 +1085,29 @@ export class RexForwarder {
     }
   }
 
-  private async submitReport(entry: Tracked) {
-    const api = this.resolveApi()
-    if (!entry.cwd || !entry.reportPath || !api) return null
-    if (workerReport(await api.reports(entry.executionId))) return null
-    return submitWorkerFileOnly({
+  private async submitReport(entry: Tracked, read: WorkerReportRead) {
+    if (!entry.cwd || read.state === 'filed' || !this.options.api) return null
+    return submitWorkerFileReport({
       outbox: this.options.outbox,
       executionId: entry.executionId,
       cwd: entry.cwd,
       reportPath: entry.reportPath,
-      startedAt: entry.startedAt ?? null,
+      before: entry.reportFileBefore,
+      reportsUnknown: read.state === 'unreadable',
     })
+  }
+
+  /** Tries the end again soon, without holding up the events of other blocks. */
+  private decideLater(ref: string, entry: Tracked) {
+    if (this.endTimers.has(ref) || this.controller.signal.aborted) return
+    const timer = setTimeout(() => {
+      this.endTimers.delete(ref)
+      void this.queue(() => this.terminal(ref, entry)).catch((error) =>
+        this.options.log(`Rex end of ${ref} failed: ${String(error)}`)
+      )
+    }, this.options.reportPollMs ?? REPORT_POLL_MS)
+    timer.unref()
+    this.endTimers.set(ref, timer)
   }
 
   private usageCaptureState(executionId: string): UsageCaptureState {
@@ -1176,15 +1212,45 @@ export class RexForwarder {
   private async terminal(
     ref: string,
     entry: Tracked,
-    exit?: RexExit,
-    detail = 'Rex server restarted'
+    observedExit?: RexExit,
+    observedDetail = 'Rex server restarted'
   ) {
     if (entry.terminal) return
+    // The worker is gone, also when its end is only decided later.
     this.unwatch(ref)
+    // While the reports cannot be read this comes back; the first account stays.
+    const ending = (entry.ending ??= {
+      at: this.options.now?.() ?? Date.now(),
+      detail: observedDetail,
+    })
+    ending.exit ??= observedExit
+    const { exit, detail, at: now } = ending
+    const recipe = executionLabel.test(entry.label)
+    const stopped = Boolean(entry.stopReason || entry.cancelled)
+    // A stop that someone asked for needs no report to be understood.
+    const read: WorkerReportRead =
+      recipe && (!stopped || entry.reportPath)
+        ? await readWorkerReport(this.resolveApi(), entry.executionId)
+        : { state: 'none' }
+    const unknown =
+      read.state === 'unreadable' && Boolean(this.options.api) && !stopped
+    if (
+      unknown &&
+      (this.options.now?.() ?? Date.now()) - ending.at < REPORT_WAIT_MS
+    ) {
+      if (!this.endTimers.has(ref))
+        this.options.log(
+          `reports of ${entry.executionId} could not be read; its end is decided later`
+        )
+      await this.save()
+      this.decideLater(ref, entry)
+      return
+    }
+    clearTimeout(this.endTimers.get(ref))
+    this.endTimers.delete(ref)
     await this.stopLaunchTap(ref, entry, exit)
     await this.endLaunchRecord(entry)
-    const fileReport = await this.submitReport(entry)
-    const now = this.options.now?.() ?? Date.now()
+    const fileReport = await this.submitReport(entry, read)
     const occurredAt = new Date(now).toISOString()
     const restartDetail = `${detail}; restart with eight76 restart --execution ${entry.executionId}`
     const stopReason =
@@ -1214,17 +1280,25 @@ export class RexForwarder {
     }
     const failure =
       exit && !stopReason && !fileReport
-        ? await this.readFailure(ref, entry, exit)
+        ? await this.readFailure(ref, entry, exit, now, read.state)
         : null
     const endDetail = failure?.detail.slice(0, 300)
+    // No end reason fits, and Projects keeps a detail only behind a reason.
+    const reportsUnknown = unknown
+      ? endedWithReportsUnknown({
+          code: exit?.exit_code ?? null,
+          signal: exitSignal(exit),
+        }).endDetail
+      : null
     const exitReason =
+      reportsUnknown ??
       failure?.reason ??
       (exit?.exit_code === 0 || !exit ? rexError(exit) : exitText(exit))
     await this.send(ref, entry, 'terminal', {
       provider: 'rex',
       runtimeStatus: failure?.startup
         ? 'startup_failed'
-        : exit || stopReason
+        : exit || stopReason || unknown || read.state === 'filed'
           ? 'exited'
           : 'lost',
       ...(failure?.startup && exit
@@ -1241,12 +1315,11 @@ export class RexForwarder {
                 exitedAt: Math.floor(now / 1000),
                 exitCode: exit.exit_code,
                 ...(exitReason ? { terminationReason: exitReason } : {}),
-                ...(endDetail ? { endDetail } : {}),
                 ...(exit.error?.startsWith('signal: ')
                   ? { signal: exit.error.slice(8) }
                   : {}),
               }
-            : { terminationReason: restartDetail }),
+            : { terminationReason: reportsUnknown ?? restartDetail }),
       metadata: {
         rexRef: ref,
         rexAttempt: entry.attempt,
@@ -1276,9 +1349,7 @@ export class RexForwarder {
       const cleanup = this.options
         .onTerminal?.(entry.executionId, {
           exitCode: exit?.exit_code ?? null,
-          signal: exit?.error?.startsWith('signal: ')
-            ? exit.error.slice(8)
-            : null,
+          signal: exitSignal(exit),
           terminationReason: stopReason ?? exitReason ?? restartDetail,
           ...(stopReason ? { stopReason } : {}),
           lost: !exit && !stopReason,
@@ -1287,6 +1358,8 @@ export class RexForwarder {
             entry.startedAt === undefined
               ? 0
               : Math.max(0, now - entry.startedAt),
+          report: fileReport ? 'filed' : read.state,
+          startup: failure?.startup ?? false,
         })
         .catch((error) => {
           this.options.log(
@@ -1395,6 +1468,7 @@ export class RexForwarder {
           : 'Rex block disappeared'
         if (hostRestarted) detail = 'Host restarted'
         await this.terminal(ref, entry, undefined, detail)
+        if (!entry.terminal) continue
         this.tracked.delete(ref)
         this.registrations.delete(ref)
         this.sessions.delete(ref)
@@ -1410,6 +1484,7 @@ export class RexForwarder {
     for (const [ref, entry] of this.tracked) {
       if (
         !entry.terminal &&
+        !entry.ending &&
         entry.deadlineAt !== undefined &&
         entry.deadlineAt <= now
       )
@@ -1495,6 +1570,28 @@ export class RexForwarder {
     }
   }
 
+  /**
+   * A block may close before it is inspected, and the next list settles that.
+   * Anything else, such as a full disk, is logged once a minute for each kind.
+   */
+  private async logEventFault(event: RexEvent, error: unknown) {
+    const { cmd, code } = error as { cmd?: unknown; code?: unknown }
+    const kind = `${event.type}:${code ?? (error instanceof Error ? error.name : '')}`
+    const now = this.options.now?.() ?? Date.now()
+    const last = this.eventFaults.get(kind)
+    if (last !== undefined && now - last < 60_000) return
+    // Only a call of Rex fails because its block is gone.
+    if (typeof cmd === 'string') {
+      const blocks = await this.options.client.list().catch(() => null)
+      if (blocks && !blocks.some((block) => block.block_id === event.ref))
+        return
+    }
+    this.eventFaults.set(kind, now)
+    this.options.log(
+      `Rex event ${event.type} of ${event.ref} failed: ${redactSecrets(String(error))}`
+    )
+  }
+
   private warn(message: string) {
     if (this.warned.has(message)) return
     this.warned.add(message)
@@ -1508,6 +1605,8 @@ export class RexForwarder {
 
   async stop() {
     this.controller.abort()
+    for (const timer of this.endTimers.values()) clearTimeout(timer)
+    this.endTimers.clear()
     for (const timer of this.deadlineTimers.values()) clearTimeout(timer)
     this.deadlineTimers.clear()
     const renewals = [...this.renewals.values()]
@@ -1556,12 +1655,13 @@ export class RexForwarder {
           connection.signal
         )) {
           if (signal.aborted) break
-          await this.queue(() => this.event(event)).catch(() => {
-            /* A block may close before inspect. Reconcile on the next list. */
-          })
+          await this.queue(() => this.event(event)).catch((error) =>
+            this.logEventFault(event, error)
+          )
         }
         if (reconcileError) throw reconcileError
-        if (!signal.aborted) this.health(server, false)
+        // The client renews a long stream by plan; any other end is an error.
+        continue
       } catch (error) {
         if (signal.aborted) break
         if (error instanceof RexServerRestarted)

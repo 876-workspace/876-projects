@@ -23,12 +23,15 @@ const route: InstallRoute = {
 }
 function client(org: unknown, person?: unknown) {
   const list = vi.fn(async () => ({
-    data: [
-      { key: DELEGATION_ACCESS_ORG_KEY, value: org },
-      ...(person === undefined
-        ? []
-        : [{ key: DELEGATION_ACCESS_PERSONAL_KEY, value: person }]),
-    ],
+    data: {
+      preferences: [
+        { key: DELEGATION_ACCESS_ORG_KEY, value: org },
+        ...(person === undefined
+          ? []
+          : [{ key: DELEGATION_ACCESS_PERSONAL_KEY, value: person }]),
+      ],
+      unknownKeys: [],
+    },
     error: null,
   }))
   return {

@@ -4,6 +4,7 @@ import {
   isSemanticTaskClass,
   runStatusSchema,
 } from '@876/projects/contracts'
+import { redactSecretsIn } from '@876/projects/secret-shapes'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -43,7 +44,7 @@ const log = getLogger('delivery-finalization')
 export async function completeRun(
   organizationId: string,
   runId: string,
-  body: CompleteRunBody = {},
+  submitted: CompleteRunBody = {},
   humanUserId: string | null = null,
   systemInterruption = false,
   transaction?: Prisma.TransactionClient,
@@ -55,6 +56,10 @@ export async function completeRun(
   // PR finalize handles Issue transitions from the explicit delivery list.
   pullRequest?: { preserveRoot: boolean }
 ): Promise<ServiceResult<SerializedRun>> {
+  const body: CompleteRunBody = {
+    ...submitted,
+    completionSummary: redactSecretsIn(submitted.completionSummary),
+  }
   if (body.result === 'interrupted' && !humanUserId && !systemInterruption)
     return {
       data: null,

@@ -15,7 +15,7 @@ describe('transcript redaction', () => {
     )
     expect(result).not.toContain('abcdefghijklmnopqrstuvwxyz')
     expect(result).not.toContain('secretcookievalue')
-    expect(result).toContain('[REDACTED_SECRET]')
+    expect(result).toContain('[redacted]')
   })
 
   it('redacts JWTs and private key blocks', () => {

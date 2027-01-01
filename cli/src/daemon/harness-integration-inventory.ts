@@ -3,8 +3,8 @@ import { open } from 'node:fs/promises'
 import { parse, type ParseError } from 'jsonc-parser'
 import type { HookHarness } from '../integration/hook-normalize.js'
 import {
-  hasHooks,
   hasMcpEntry,
+  missingHooks,
   SETUP_TARGETS,
   type SetupHarnessId,
 } from '../integration/setup.js'
@@ -77,8 +77,9 @@ export async function withHarnessIntegrationInventory(
               integrationState(target.mcpFile?.(homeDir), (text) =>
                 hasMcpEntry(id, text)
               ),
-              integrationState(target.hooksFile?.(homeDir), (text) =>
-                hasHooks(id as HookHarness, text)
+              integrationState(
+                target.hooksFile?.(homeDir),
+                (text) => missingHooks(id as HookHarness, text).length === 0
               ),
             ])
           : (['unknown', 'unknown'] as const)

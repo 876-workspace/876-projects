@@ -23,9 +23,8 @@ import { runIntegrationCommand, type IntegrationIo } from './commands.js'
 import { runDoctor } from './doctor.js'
 import {
   hookCommand,
-  hooksPresent,
   mergeHooks,
-  staleHookMatchers,
+  missingHookParts,
   opencodePluginSource,
 } from './hook-config.js'
 import type { HookSessionApi } from './hook-client.js'
@@ -46,9 +45,8 @@ import { transcriptModel } from './hook-identity.js'
 import { readState, writeState } from '@876/projects/agent-session-state'
 import {
   detectTargets,
-  hasHooks,
-  lacksRecordCheck,
   mcpLaunch,
+  missingHooks,
   setupTarget,
   SETUP_TARGETS,
 } from './setup.js'
@@ -1171,7 +1169,7 @@ describe('setup', () => {
     for (const { target } of targets) {
       const path = target.hooksFile!(h)
       await setupTarget(target, env, { cli, launch })
-      expect(hasHooks('claude-code', read(path, 'utf8'))).toBe(true)
+      expect(missingHooks('claude-code', read(path, 'utf8'))).toEqual([])
       expect(
         JSON.parse(read(path, 'utf8')).env.CLAUDE_CODE_ENABLE_TODO_TOOLS
       ).toBe('1')
@@ -1195,7 +1193,7 @@ describe('setup', () => {
     const h = home()
     mkdirSync(join(h, '.claude'))
     mkdirSync(join(h, '.codex'))
-    const found = await detectTargets(envFor(h))
+    const found = await detectTargets(envFor(h), {})
     expect(found.map((f) => f.target.id)).toEqual(['claude-code', 'codex'])
   })
   it('is idempotent, backs up changed files, preserves foreign config', async () => {
@@ -1302,12 +1300,12 @@ describe('setup', () => {
     ).toContain(
       'TodoWrite|TaskCreate|TaskUpdate|mcp__.*876.*__projects_session'
     )
-    expect(staleHookMatchers('claude-code', fresh)).toEqual([])
+    expect(missingHookParts('claude-code', fresh)).toEqual([])
     const stale = JSON.parse(JSON.stringify(fresh))
     stale.PostToolUse[0].matcher =
       'TodoWrite|TaskCreate|TaskUpdate|mcp__.*876.*__session_start'
-    expect(staleHookMatchers('claude-code', stale)).toEqual([
-      'TodoWrite|TaskCreate|TaskUpdate|mcp__.*876.*__session_start',
+    expect(missingHookParts('claude-code', stale)).toEqual([
+      'PostToolUse [TodoWrite|TaskCreate|TaskUpdate|mcp__.*876.*__projects_session]: hook claude-code PostToolUse',
     ])
   })
   it('installs the edit path check for Claude and agy, and replaces or removes it cleanly', () => {
@@ -1341,25 +1339,20 @@ describe('setup', () => {
     expect(pathCheck(agy)).toEqual([
       {
         matcher:
-          'write_to_file|replace_file_content|multi_replace_file_content',
+          'write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content',
         hooks: [
           { type: 'command', command: 'eight76 hook path-check', timeout: 2 },
         ],
       },
     ])
-    // The entry counts as ours: a foreign hook next to it survives, ours is the one removed.
-    const foreign = {
-      matcher: 'Edit',
-      hooks: [{ type: 'command', command: 'lint' }],
-    }
-    const mixed = {
-      ...claude,
-      PreToolUse: [...(claude.PreToolUse as unknown[]), foreign],
-    }
-    expect(
-      hooksPresent('claude-code', { PreToolUse: [pathCheck(mixed)[0]] })
-    ).toBe(true)
-    expect(hooksPresent('claude-code', { PreToolUse: [foreign] })).toBe(false)
+  })
+  // Regression: PROJ-1589, one hook of ours was enough for doctor.
+  it('names the one hook of ours that is missing', () => {
+    const agy = mergeHooks('agy', undefined, ['eight76'])
+    const without = { ...agy, PreToolUse: agy.PreToolUse!.slice(1) }
+    expect(missingHooks('agy', JSON.stringify({ eight76: without }))).toEqual([
+      'PreToolUse [write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content]: hook path-check',
+    ])
   })
   it('replaces the record check script and keeps the hooks of the user', async () => {
     const h = home()
@@ -1393,13 +1386,7 @@ describe('setup', () => {
     expect(
       entries.filter((e) => e.hooks[0]!.command.endsWith('hook record-check'))
     ).toHaveLength(1)
-    expect(lacksRecordCheck('claude-code', first)).toBe(false)
-    expect(
-      lacksRecordCheck(
-        'claude-code',
-        JSON.stringify({ hooks: { PreToolUse: [{ hooks: [script] }] } })
-      )
-    ).toBe(true)
+    expect(missingHooks('claude-code', first)).toEqual([])
 
     const again = await setupTarget(target, envFor(h), { cli, launch })
     expect(again.hooks).toBe('unchanged')
@@ -1505,11 +1492,17 @@ describe('doctor', () => {
       sourceHash: '1a3cfb4661c828d91373ba091761a982016baa9b',
       builtAt: '2026-11-08T19:20:00.000Z',
     }
-    const checks = await runDoctor(envFor(h), fetchMock, undefined, {
-      repoDir: '/repo',
-      cli: { status: 'stale', info },
-      mcp: { status: 'missing' },
-    })
+    const checks = await runDoctor(
+      envFor(h),
+      fetchMock,
+      undefined,
+      {
+        repoDir: '/repo',
+        cli: { status: 'stale', info },
+        mcp: { status: 'missing' },
+      },
+      { env: {} }
+    )
     const build = (name: string) => checks.find((c) => c.name === name)
     expect(build('cli build provenance')).toEqual({
       name: 'cli build provenance',
@@ -1521,11 +1514,17 @@ describe('doctor', () => {
       ok: false,
       detail: 'missing',
     })
-    const current = await runDoctor(envFor(h), fetchMock, undefined, {
-      repoDir: '/repo',
-      cli: { status: 'current', info },
-      mcp: { status: 'unknown' },
-    })
+    const current = await runDoctor(
+      envFor(h),
+      fetchMock,
+      undefined,
+      {
+        repoDir: '/repo',
+        cli: { status: 'current', info },
+        mcp: { status: 'unknown' },
+      },
+      { env: {} }
+    )
     expect(
       current
         .filter((c) => c.name.endsWith('build provenance'))
@@ -2880,7 +2879,7 @@ describe('agy native checklist sync', () => {
     const again = mergeHooks('agy', merged, cmd)
     expect(again.PostToolUse).toHaveLength(1)
     expect(again.SessionStart).toHaveLength(1)
-    expect(hooksPresent('agy', merged)).toBe(true)
+    expect(missingHookParts('agy', merged)).toEqual([])
   })
 
   it('syncs the agy plan to the worker session through the hook', async () => {

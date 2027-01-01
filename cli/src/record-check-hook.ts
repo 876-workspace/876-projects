@@ -1,52 +1,11 @@
 import { checkRecordWrite } from '@876/projects/work-lints'
 
 import type { CliOutput } from './cli.js'
+import { readToolCall, rec } from './hook-call.js'
 import { readHookStdin } from './hook-stdin.js'
 
-const rec = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {}
-
-type RecordCall = {
-  /** The arguments of `projects_write`. */
-  input: Record<string, unknown>
-  /** The answer with which this harness refuses the call. */
-  refuse: (reason: string) => object
-}
-
-const refuseClaude = (reason: string) => ({
-  hookSpecificOutput: {
-    hookEventName: 'PreToolUse',
-    permissionDecision: 'deny',
-    permissionDecisionReason: reason,
-  },
-})
-const refuseGemini = (reason: string) => ({ decision: 'deny', reason })
-
-/** The `projects_write` call a harness is about to make; null for any other. */
-function recordCall(payload: unknown): RecordCall | null {
-  const body = rec(payload)
-  const name = String(body.tool_name ?? '')
-  // Claude Code and Codex.
-  if (/^mcp__.*876.*__projects_write$/.test(name))
-    return { input: rec(body.tool_input), refuse: refuseClaude }
-  // Gemini CLI.
-  if (/^mcp_.*876.*_projects_write$/.test(name))
-    return { input: rec(body.tool_input), refuse: refuseGemini }
-  // agy: through its MCP tool, or by name when the server loads eagerly.
-  const call = rec(body.toolCall)
-  const args = rec(call.args)
-  if (/^mcp_.*876.*_projects_write$/.test(String(call.name)))
-    return { input: args, refuse: refuseGemini }
-  if (
-    call.name === 'call_mcp_tool' &&
-    String(args.ServerName).includes('876') &&
-    args.ToolName === 'projects_write'
-  )
-    return { input: rec(args.Arguments), refuse: refuseGemini }
-  return null
-}
+/** A call of `projects_write` on the 876 server, in the form of any tool. */
+const PROJECTS_WRITE = /^mcp_{1,2}.*876.*_{1,2}projects_write$/
 
 /**
  * `eight76 hook record-check`: the hook before `projects_write`. Answers with
@@ -55,8 +14,9 @@ function recordCall(payload: unknown): RecordCall | null {
  */
 export function recordCheckAnswer(stdin: string): string | null {
   try {
-    const call = recordCall(JSON.parse(stdin))
-    if (!call || !Array.isArray(call.input.items)) return null
+    const call = readToolCall(JSON.parse(stdin))
+    if (!PROJECTS_WRITE.test(call.name) || !Array.isArray(call.input.items))
+      return null
     const { resource, action, items } = call.input
     const lines = items.flatMap((item, index) =>
       checkRecordWrite(
