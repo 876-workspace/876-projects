@@ -53,7 +53,7 @@ function SidebarSkeleton({ open }: { open: boolean }) {
           </span>
           <Skeleton className="size-7 shrink-0 rounded-full" />
         </div>
-        {open ? <Skeleton className="h-9 w-full" /> : null}
+        {open ? <Skeleton className="h-8 w-full" /> : null}
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-[var(--console-sidebar-pad)] pb-3">

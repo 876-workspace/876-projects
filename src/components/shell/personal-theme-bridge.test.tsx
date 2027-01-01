@@ -86,7 +86,11 @@ it('leaves the page background for the next load, and removes it with the theme'
     </ThemeProvider>
   )
 
-  expect(JSON.parse(saved()!)).toEqual({ light: '#111214', dark: '#111214' })
+  expect(JSON.parse(saved()!)).toEqual({
+    mode: 'dark',
+    light: '#111214',
+    dark: '#111214',
+  })
   // The stylesheet follows the theme class from here.
   expect(document.documentElement.style.background).toBe('')
 
@@ -139,4 +143,38 @@ it('applies a personal palette and saves a quick light/dark change without overw
   expect(
     document.documentElement.style.getPropertyValue('--console-accent')
   ).toBe('')
+})
+
+it('drops the remembered mode for a person without a saved theme', async () => {
+  localStorage.setItem(
+    '876:page-background',
+    JSON.stringify({ mode: 'dark', light: '#111214', dark: '#111214' })
+  )
+  render(
+    <ThemeProvider>
+      <PersonalThemeBridge
+        workspaceId="org_1"
+        initial={{ value: { mode: 'system' }, revision: 0 }}
+      />
+      <ReadTheme />
+    </ThemeProvider>
+  )
+
+  // The stubbed device prefers light.
+  expect(await screen.findByText('Mode: light')).toBeVisible()
+  expect(document.documentElement).toHaveClass('light')
+  expect(localStorage.getItem('876:page-background')).toBeNull()
+})
+
+it('applies a light/dark choice while the personal theme is unavailable', () => {
+  localStorage.setItem('876:page-background', '{"mode":"dark"}')
+  render(
+    <ThemeProvider>
+      <ReadTheme />
+    </ThemeProvider>
+  )
+
+  expect(screen.getByText('Mode: dark')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Light' }))
+  expect(screen.getByText('Mode: light')).toBeVisible()
 })
