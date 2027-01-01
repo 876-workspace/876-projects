@@ -277,6 +277,16 @@ export function isOpenCompletionBriefStatus(status: string): boolean {
   return OPEN_COMPLETION_BRIEF_STATUSES.includes(status)
 }
 
+/**
+ * A to-do in one of these states needs nothing more, so it never holds a Run.
+ * The end of a session skips the to-dos it left open.
+ */
+export const SETTLED_TASK_STATUSES = ['completed', 'canceled', 'skipped']
+
+export function isSettledTaskStatus(status: string): boolean {
+  return SETTLED_TASK_STATUSES.includes(status)
+}
+
 export function resolveResultCompletionBlockers(
   state: RunCompletionState,
   result: RunResult,
@@ -294,7 +304,7 @@ export function resolveResultCompletionBlockers(
       (state.taskAttempts ?? []).filter(
         (task) =>
           isSemanticTaskClass(task.taskClass) &&
-          !['completed', 'canceled'].includes(task.status)
+          !isSettledTaskStatus(task.status)
       ),
     ],
     [
@@ -448,8 +458,8 @@ export function resolveTrackingRequirements(
     reason: openSteps.length ? 'Steps not terminal' : undefined,
     relatedIds: openSteps.map((s) => s.id),
   })
-  const openTasks = (state.taskAttempts ?? []).filter((task) =>
-    ['pending', 'in-progress', 'blocked', 'failed'].includes(task.status)
+  const openTasks = (state.taskAttempts ?? []).filter(
+    (task) => !isSettledTaskStatus(task.status)
   )
   requirements.push({
     kind: 'tasks',

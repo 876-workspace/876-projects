@@ -1,14 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { Client } from 'pg'
-import {
-  END_REASON_COPY,
-  parseEndReason,
-} from '@876/projects/agent-end-reason'
+import { END_REASON_COPY, parseEndReason } from '@876/projects/agent-end-reason'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { disconnectDb, prisma } from '../../../db/index.js'
 import { generateId } from '../../../platform/ids.js'
 import { createIssueFixture } from '../../../test/issue-fixture.js'
+import { completeRun } from '../../delivery/delivery.finalization-service.js'
 import { takeOverExecutions } from '../../delivery/delivery.repository.js'
 import { endSchema } from '../agent-session.schemas.js'
 import { end } from '../agent-session.service.js'
@@ -24,14 +22,19 @@ const at = BigInt(Math.floor(Date.now() / 1000))
 const stamp = { createdAt: at, updatedAt: at }
 
 /** A running session with one to-do, and its attempt, per given status. */
-async function session(name: string, todos: string[], silentSince = at) {
+async function session(
+  name: string,
+  todos: string[],
+  silentSince = at,
+  inRun = runId
+) {
   const id = `agex_${name}_${suffix}`
   await prisma.execution.create({
     data: {
       ...stamp,
       id,
       tenantId,
-      runId,
+      runId: inRun,
       role: 'implementer',
       status: 'running',
       sessionTitle: name,
@@ -60,7 +63,7 @@ async function session(name: string, todos: string[], silentSince = at) {
         ...stamp,
         id: `iatt_${name}_${position}_${suffix}`,
         tenantId,
-        runId,
+        runId: inRun,
         taskId,
         executionId: id,
         attemptNumber: 1,
@@ -162,6 +165,37 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ])
     })
 
+    it('completes the Run of a session that left a to-do open', async () => {
+      const ownRunId = `${runId}_own`
+      await prisma.run.create({
+        data: {
+          id: ownRunId,
+          tenantId,
+          projectId,
+          issueId,
+          number: 2,
+          title: 'Own run',
+          targets: [],
+          status: 'implementing',
+          startedAt: at,
+          ...stamp,
+        },
+      })
+      const root = await session('root', [], at, ownRunId)
+      const id = await session('left-open', ['pending'], at, ownRunId)
+      await end(organizationId, id, { outcome: 'completed', summary: 'Done' })
+
+      const completed = await completeRun(organizationId, ownRunId, {
+        result: 'completed',
+        completionSummary: 'Done',
+        finalizingExecutionId: root,
+      })
+
+      expect(completed.error).toBeNull()
+      expect(completed.data).toMatchObject({ status: 'completed' })
+      expect(await todos(id)).toEqual([['skipped', 'skipped']])
+    })
+
     it('stores the outcome of an older tool under the one spelling', async () => {
       const id = await session('older-tool', [])
 
@@ -251,7 +285,12 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         await client.query(migration)
         const once = await rows()
         expect(once).toEqual([
-          { id: 'done', status: 'completed', outcome: 'completed', ended: true },
+          {
+            id: 'done',
+            status: 'completed',
+            outcome: 'completed',
+            ended: true,
+          },
           { id: 'mixed', status: 'canceled', outcome: 'canceled', ended: true },
           { id: 'new', status: 'canceled', outcome: null, ended: true },
           { id: 'old', status: 'canceled', outcome: 'canceled', ended: true },

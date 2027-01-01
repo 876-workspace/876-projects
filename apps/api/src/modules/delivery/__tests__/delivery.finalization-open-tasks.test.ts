@@ -149,6 +149,21 @@ describe('finishing a Run whose workers left tasks open', () => {
     ])
   })
 
+  it('leaves a skipped to-do as it is and keeps it in the record of unfinished work', async () => {
+    mocks.tasks = [open('t1', 'skipped'), open('t2', 'completed')]
+    const result = await completeRun(
+      'org_1',
+      'run_1',
+      { result: 'completed', completionSummary: 'Done.' },
+      'user_1'
+    )
+    expect(result.error).toBeNull()
+    expect(mocks.complete.mock.calls[0]![1]).toMatchObject({
+      taskResolutions: [],
+      unresolvedWorkSnapshot: { tasks: [{ id: 't1', status: 'skipped' }] },
+    })
+  })
+
   it('still blocks an agent finalization that did not ask for it', async () => {
     const result = await completeRun('org_1', 'run_1', {
       result: 'completed',

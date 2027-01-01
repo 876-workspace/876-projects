@@ -29,11 +29,15 @@ All five faults were true in the code, and all five are repaired. An ended sessi
 - **Notices:** both texts are filtered once, before the branches, and the payload holds the filtered cause.
 - **Spelling:** the session outcome and the status of an execution are `canceled` in the database, the types, the SDK, the tools and the web app. Migration `20270101120000_execution_status_spelling` rewrites both columns and adds the check on the status. `delivery.session-end.schemas.ts` holds the one translation of `cancelled`. `normalizeExecutionStatus` is gone.
 
+## After the review
+
+A Run was refused because of to-dos that the end of a session had skipped, while its list of requirements showed them as met. `SETTLED_TASK_STATUSES` in `delivery.completion.ts` is now the one list of settled to-dos: completed, canceled and skipped. The refusal, the requirements, the finalization, the preview of the plan repair and the count of lifecycle faults read it. A test ends a session as completed with an open to-do and then completes its Run.
+
 ## What changes for a person
 
 - **Live view:** a completed session with open to-dos ends below 100 percent, and those to-dos read "Skipped". A session that was taken over reads "Stopped: taken over". A worker that never started, ran longer than the startup window and had to-dos from its Brief is no longer folded away as a failed launch, because its to-dos are not pending any more.
 - **Run:** the to-do count of a Run leaves skipped to-dos out, as before, so its total gets smaller instead of its done count larger.
-- **Completing a Run:** an agent that completes a Run directly is now told about to-dos that a completed session left open. `eight76 run finalize`, a person and the server record them as unfinished work and go on.
+- **Completing a Run:** a skipped to-do never holds a Run, and stays skipped when the Run completes. The Run keeps it in its record of unfinished work.
 - **Phase:** the note for the next worker lists skipped to-dos under "Left". Without that line it would have lost what a lost worker left open.
 - **A report before the last list:** a worker that files a final report first and sends its last to-do list afterwards finds its session ended, so to-dos it finished but did not mark read as skipped.
 
@@ -65,9 +69,9 @@ No list of ended executions holds two spellings.
 
 | Check | Result |
 | --- | --- |
-| New tests on the old code | 12 of 13 fail, as they should. The migration test passes there, because it runs the migration file itself |
-| API tests, all | 7,205 passed, 0 failed, 892 skipped (they need a database) |
-| Database tests (`test:delivery-db`, PostgreSQL 16) | 518 passed, 3 failed. The same 3 fail on the plan branch without this change: `live-records` (size 6007 of 6000), `session-tree` (revision), `work-handoffs.settlement` (two reports) |
+| New tests on the old code | 12 of 13 fail, as they should. The migration test passes there, because it runs the migration file itself. The tests for the review point fail on the code before it |
+| API tests, all | 7,213 passed, 0 failed, 893 skipped (they need a database) |
+| Database tests (`test:delivery-db`, PostgreSQL 16) | 519 passed, 3 failed. The same 3 fail on the plan branch without this change: `live-records` (size 6007 of 6000), `session-tree` (revision), `work-handoffs.settlement` (two reports) |
 | Migration on a copy with 60,000 rows | 20,000 canceled rows in one spelling, 60,000 rows and 50,000 ended ones before and after. A second run changes nothing |
 | All migrations on an empty database | Apply |
 | Command line tests | Full run before the last fix: 2,958 passed, 5 failed. Two came from this change and are fixed: `engine` and `rex-forwarder` pass. The other 3 (`knowledge-sync`, `run-finalize`) fail without this change too, because this machine rewrites `git@github.com` addresses |
@@ -78,7 +82,7 @@ No list of ended executions holds two spellings.
 | `pnpm check:database`, `check:architecture` | Pass |
 | ESLint on the changed files | 0 errors |
 
-**Not run:** the other web tests, browser tests, the other database suites, anything on a real machine or a deployed service. The checks on GitHub did not start, because of a billing problem of the account.
+**Not run:** the other web tests, browser tests, the other database suites, anything on a real machine or a deployed service. The command line, MCP, SDK and web tests were not repeated after the review point, which changes only the API.
 
 ## Known limitations
 

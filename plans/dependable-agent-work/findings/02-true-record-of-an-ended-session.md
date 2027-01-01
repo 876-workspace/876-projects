@@ -23,13 +23,6 @@ None is urgent. Each one was read in the code, not run, except the tests in the 
 - **Should be:** the statuses of the list, and a check constraint on the column.
 - **Sure:** of the values, yes. Not confirmed that no other caller ends such a session sooner. A session with an external runtime that reports `completed` and nothing else would settle it.
 
-## Two lists of unresolved to-dos disagree about skipped ones
-
-- **Where:** `apps/api/src/modules/delivery/delivery.completion.ts:296` and `:451`.
-- **What is wrong:** the check that refuses to complete a Run counts a skipped to-do as open. The list of requirements that a person reads does not. A Run can show every requirement as met and still be refused.
-- **Should be:** one rule for both.
-- **Sure:** yes. It was so for sessions that failed; with this phase it also shows for completed ones.
-
 ## The note for the next worker lists the to-dos of the whole Issue
 
 - **Where:** `apps/api/src/modules/plans/plan-phases.checkpoint.ts:321`.
