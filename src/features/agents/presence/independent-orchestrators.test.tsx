@@ -96,6 +96,6 @@ describe('independent orchestrators in the live view', () => {
     render(
       <AgentRow execution={{ ...child!, role: 'implementer' }} now={NOW} />
     )
-    expect(screen.getByTestId('agent-role')).toHaveTextContent('Implementer')
+    expect(screen.queryByTestId('agent-role')).toBeNull()
   })
 })

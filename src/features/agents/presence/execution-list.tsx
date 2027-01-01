@@ -10,6 +10,7 @@ import {
   agentAccentStyle,
   CurrentTaskLine,
   rowName,
+  shownHarness,
 } from './agent-row'
 import {
   faceSentence,
@@ -30,6 +31,7 @@ import {
 import { StatusIcon } from './row-status-ui'
 import { RetryLaunches } from './retry-launch'
 import { TakeoverTrail } from './takeover-trail'
+import { useNewEvidence } from './use-new-evidence'
 import { useTickingNow } from './use-ticking-now'
 import { UNKNOWN_HARNESS } from './identity'
 import { LiveTodos } from './live-todos'
@@ -153,6 +155,7 @@ function rowDetailLines(
     execution.harnessName !== UNKNOWN_HARNESS
       ? `Tool: ${execution.harnessName}`
       : null,
+    execution.reasoning ? `Reasoning effort: ${execution.reasoning}` : null,
     execution.assignment?.task
       ? `Task: ${execution.assignment.task.title}`
       : null,
@@ -290,7 +293,7 @@ export function WorkerRow({
           ) : undefined
         }
         trailing={
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-1">
+          <div className="flex h-[18px] shrink-0 items-center justify-end">
             <button
               type="button"
               aria-expanded={open}
@@ -358,7 +361,7 @@ export function WorkerRow({
             <button
               type="button"
               onClick={() => onSelect(execution.id)}
-              className="text-info hover:bg-filled focus-visible:outline-info -my-2.5 inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium focus-visible:outline-2"
+              className="text-info hover:bg-filled focus-visible:outline-info -my-3.5 inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium focus-visible:outline-2"
             >
               Review
             </button>
@@ -627,6 +630,9 @@ export function LiveWorkers({
     executions,
     now
   )
+  const arrived = useNewEvidence(
+    executions.filter((entry) => entry.live).map((entry) => entry.id)
+  )
   if (![inView, finished, earlier, failures].some((rows) => rows.length))
     return null
   const summary = countsSummary(counts)
@@ -661,6 +667,9 @@ export function LiveWorkers({
                   depth={Math.max(0, execution.depth - 1)}
                   now={now}
                   onSelect={onSelect}
+                  className={cn(
+                    arrived.has(execution.id) && 'live-delivery-arrive'
+                  )}
                 />
               ))}
             </ol>
@@ -719,7 +728,7 @@ function LaunchFailureLine({
   const who =
     [
       isUntitledName(execution.title) ? null : rowName(execution),
-      execution.modelName ?? execution.harnessName,
+      execution.modelName ?? shownHarness(execution),
     ]
       .filter(Boolean)
       .join(' · ') || 'Worker'

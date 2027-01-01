@@ -96,12 +96,21 @@ describe('AgentRow', () => {
     render(<AgentRow execution={execution} now={NOW} />)
 
     const meta = screen.getByTestId('worker-meta')
-    expect(meta).toHaveTextContent(/Gemini 4 Neon · High$/)
+    expect(meta).toHaveTextContent(/^Gemini 4 Neon · High/)
     expect(document.querySelector('.agent-tile img')).toHaveAttribute(
       'src',
       '/models/gemini.svg'
     )
   })
+})
+
+it('says that a launch without a tool did not start', () => {
+  expect(
+    shownHarness({
+      harnessName: 'Unknown harness',
+      endReason: { reason: 'startup-failed', detail: null },
+    })
+  ).toBe('Not started')
 })
 
 describe('shownType', () => {

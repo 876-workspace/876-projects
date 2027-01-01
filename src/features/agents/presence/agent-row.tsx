@@ -1,17 +1,7 @@
 import { AGENT_TYPES, type AgentTypeKey } from '@876/projects/agent-types'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { ModelName } from '@/ai/catalog/model-name'
-import {
-  ClipboardList,
-  Code,
-  Eye,
-  ReceiptText,
-  SearchIcon,
-  ShieldCheck,
-  Sparkles,
-  Terminal,
-  Users,
-} from '@/components/ui/icons'
+import { Eye, SearchIcon, Terminal, Users } from '@/components/ui/icons'
 import type { ComponentType, CSSProperties, ReactNode } from 'react'
 import { resolveBrandAccent } from '@876/projects/shared/ai-branding/accent'
 import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/identity'
@@ -20,6 +10,7 @@ import { formatCompactRelativeTime } from '@/features/agents/polling/relative-ti
 import { UNKNOWN_HARNESS } from './identity'
 import { HarnessMark } from './harness-mark'
 import { identityLine, shortName } from './row-face'
+import { SwapText } from './swap-text'
 import type { PresenceExecution } from './types'
 import {
   formatReasoningEffortLabel,
@@ -105,43 +96,37 @@ export function shownType(
   return role ? (builtIn ?? capitalizeRole(role)) : null
 }
 
-/** Each role has its own icon and hue; green, amber and red stay for status. */
+/**
+ * The roles worth naming. Most workers implement, so that one goes without
+ * saying. Green, amber and red stay for status.
+ */
 const ROLES: Record<
   string,
   { icon: ComponentType<{ className?: string }>; hue: string }
 > = {
   orchestrator: { icon: Users, hue: 'text-fg' },
-  planner: { icon: ClipboardList, hue: 'text-violet' },
   researcher: { icon: SearchIcon, hue: 'text-teal' },
-  implementer: { icon: Code, hue: 'text-blue' },
   reviewer: { icon: Eye, hue: 'text-pink' },
-  verifier: { icon: ShieldCheck, hue: 'text-violet' },
-  documenter: { icon: ReceiptText, hue: 'text-slate' },
 }
 
-/** What the agent was launched as, in its model line. Nothing when it says nothing. */
+/** A reviewer or researcher, named in its model line. */
 function RoleLabel({
   execution,
 }: {
   execution: Pick<PresenceExecution, 'role' | 'typeName'>
 }) {
-  const role = execution.role?.trim().toLowerCase() ?? ''
-  const label =
-    shownType(execution) ??
-    (role === 'implementer' ? AGENT_TYPES.implementer.name : null)
-  if (!label) return null
-  const { icon: Icon, hue } = ROLES[role] ?? {
-    icon: Sparkles,
-    hue: 'text-fg-muted',
-  }
+  const shown = ROLES[execution.role?.trim().toLowerCase() ?? '']
+  const label = shownType(execution)
+  if (!shown || !label) return null
+  const { icon: Icon, hue } = shown
   return (
     <span className="whitespace-nowrap">
+      {' · '}
       <Icon
         aria-hidden
         className={cn('me-1 inline size-3.5 align-[-2.5px]', hue)}
       />
       <span data-testid="agent-role">{label}</span>
-      {' · '}
     </span>
   )
 }
@@ -151,13 +136,17 @@ function RoleLabel({
  * launch that failed before a tool was chosen did not start.
  */
 export const shownHarness = (
-  execution: Pick<PresenceExecution, 'queued' | 'launchFailed' | 'harnessName'>
+  execution: Pick<
+    PresenceExecution,
+    'queued' | 'launchFailed' | 'harnessName' | 'endReason'
+  >
 ) =>
   execution.harnessName !== UNKNOWN_HARNESS
     ? execution.harnessName
     : execution.queued
       ? null
-      : execution.launchFailed
+      : execution.launchFailed ||
+          execution.endReason?.reason === 'startup-failed'
         ? 'Not started'
         : execution.harnessName
 
@@ -237,7 +226,11 @@ export function AgentAvatar({
     resolveModelLogoKey({
       model: execution.modelKey ?? execution.modelName,
       iconKey: execution.modelIconKey,
-    }) ?? execution.harnessIconKey
+    }) ??
+    // Claude Code runs Claude only, so its model is known even when unnamed.
+    (execution.harnessIconKey === 'harnesses/claude-code'
+      ? 'models/claude'
+      : execution.harnessIconKey)
   const text =
     label ??
     ([execution.modelName, shownHarness(execution)]
@@ -415,7 +408,9 @@ export function AgentRow({
       aria-label={agentChipLabel(execution, now)}
       className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3"
     >
-      <AgentAvatar execution={execution} size={size} showState={false} />
+      <span className="row-span-2 flex">
+        <AgentAvatar execution={execution} size={size} showState={false} />
+      </span>
       <div className="min-w-0 space-y-1">
         <p
           data-testid="worker-title"
@@ -427,41 +422,42 @@ export function AgentRow({
         >
           {titleNode ?? name}
         </p>
-        {harness || meta ? (
-          <p
-            data-testid="worker-meta"
-            title={meta || undefined}
-            className="text-fg-muted min-w-0 text-xs leading-4 [overflow-wrap:anywhere]"
-          >
-            <RoleLabel execution={execution} />
-            {execution.modelName ? (
-              <>
-                <ModelName
-                  modelKey={execution.modelKey ?? null}
-                  inCatalog={execution.inCatalog}
-                  rawModelIdentifier={
-                    execution.rawModelIdentifier ?? execution.modelName
-                  }
-                  name={execution.modelName}
-                  iconKey={execution.modelIconKey}
-                  showEffort={false}
-                  showIcon={false}
-                  className="text-fg-muted"
-                />
-                {execution.reasoning ? (
-                  <span>
-                    {' · '}
-                    {execution.reasoning}
-                  </span>
-                ) : null}
-              </>
-            ) : (
-              <span>{[harness, meta].filter(Boolean).join(' · ')}</span>
-            )}
-          </p>
-        ) : null}
       </div>
       {trailing}
+      {harness || meta ? (
+        <p
+          data-testid="worker-meta"
+          title={meta || undefined}
+          className="text-fg-muted col-span-2 col-start-2 mt-1 min-w-0 text-xs leading-4 [overflow-wrap:anywhere]"
+        >
+          {execution.modelName ? (
+            <>
+              <ModelName
+                modelKey={execution.modelKey ?? null}
+                inCatalog={execution.inCatalog}
+                rawModelIdentifier={
+                  execution.rawModelIdentifier ?? execution.modelName
+                }
+                name={execution.modelName}
+                iconKey={execution.modelIconKey}
+                showEffort={false}
+                showIcon={false}
+                className="text-fg-muted align-baseline"
+              />
+              {execution.reasoning ? (
+                // On a phone it is in the details, so the line stays whole.
+                <span className="hidden @min-[26rem]:inline">
+                  {' · '}
+                  {execution.reasoning}
+                </span>
+              ) : null}
+            </>
+          ) : (
+            <span>{[harness, meta].filter(Boolean).join(' · ')}</span>
+          )}
+          <RoleLabel execution={execution} />
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -493,7 +489,9 @@ export function CurrentTaskLine({
           live ? 'bg-good live-delivery-breathe' : 'bg-fg-muted'
         )}
       />
-      <span className="min-w-0 truncate">{text}</span>
+      <span className="min-w-0 truncate">
+        <SwapText value={text} className="inline" />
+      </span>
       {at !== undefined && now !== undefined ? (
         <time
           suppressHydrationWarning

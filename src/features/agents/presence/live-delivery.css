@@ -20,27 +20,6 @@
   }
 }
 
-/* Soft, slow pulse for text that belongs to a live agent. */
-@keyframes live-delivery-text-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
-}
-
-@keyframes live-delivery-pulse {
-  0%,
-  100% {
-    opacity: 0.45;
-  }
-  50% {
-    opacity: 0.9;
-  }
-}
-
 /* A worker settling into Earlier / a finished timeline step. */
 @keyframes live-delivery-settle {
   from {
@@ -65,22 +44,18 @@
 }
 
 .live-delivery-active-block {
-  opacity: 1;
-}
-
-.live-delivery-sheen {
   position: relative;
   overflow: hidden;
 }
 
-.live-delivery-sheen::after {
+.live-delivery-active-block::after {
   content: '';
   position: absolute;
   inset: 0;
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, var(--console-positive) 16%, transparent),
+    var(--console-positive),
     transparent
   );
   transform: translateX(-100%);
@@ -121,6 +96,38 @@
   );
 }
 
+/* A changed value slides up into place. */
+@keyframes live-delivery-swap {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em);
+  }
+}
+
+/* A worker that has just started: it slides in under a short highlight. */
+@keyframes live-delivery-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+    background-color: var(--console-positive-soft, transparent);
+  }
+  40% {
+    opacity: 1;
+    transform: none;
+    background-color: var(--console-positive-soft, transparent);
+  }
+}
+
+@keyframes live-delivery-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  60%,
+  to {
+    transform: translateX(100%);
+  }
+}
+
 /* Smooth expand/collapse without measuring height. */
 .live-delivery-collapse {
   display: grid;
@@ -143,10 +150,6 @@
     animation: live-delivery-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
   }
 
-  .live-delivery-text-pulse {
-    animation: live-delivery-text-pulse 2.4s ease-in-out infinite;
-  }
-
   .live-delivery-breathe {
     animation: live-delivery-breathe 1.8s ease-in-out infinite;
   }
@@ -155,8 +158,17 @@
     animation: live-delivery-settle 320ms ease-out;
   }
 
-  .live-delivery-active-block {
-    animation: live-delivery-pulse 1.8s ease-in-out infinite;
+  .live-delivery-active-block::after {
+    animation: live-delivery-sweep 2.4s ease-in-out infinite;
+  }
+
+  .live-delivery-swap {
+    animation: live-delivery-swap 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .live-delivery-arrive {
+    border-radius: 8px;
+    animation: live-delivery-arrive 1.8s ease-out;
   }
 
   .live-delivery-handoff {
