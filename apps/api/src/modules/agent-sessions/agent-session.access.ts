@@ -18,6 +18,7 @@ import {
   getAccessibleProjectScope,
   isOrganizationAdminRole,
   isPlainService,
+  projectWriteCheck,
   resolveProjectActor,
   sendAccessFailure,
 } from '../software/project-access.js'
@@ -27,6 +28,8 @@ import {
   nameOwners,
   ownerOfLine,
   person,
+  RightsNotAskedError,
+  type SessionAnswer,
   type SessionLine,
   type SessionRights,
   type SessionWriter,
@@ -103,6 +106,14 @@ function isAdmin(res: Response, organizationId: string, userId: string) {
     : isWorkspaceAdmin(organizationId, userId)
 }
 
+type AskOptions = {
+  param?: string
+  /** A start or a report from the machine that runs the session. */
+  report?: boolean
+  /** The Brief a worker under the session gets: its machine may start it again. */
+  briefId?: string | undefined
+}
+
 /**
  * Whether the machine that runs the session makes the call: it sends its own
  * token. Where a machine starts a worker and reports about it (`report`), its
@@ -113,14 +124,17 @@ async function isHost(
   tenantId: string,
   session: SessionLine[number],
   userId: string,
-  report: boolean
+  { report = false, briefId }: AskOptions
 ): Promise<boolean> {
   const token = req.header('x-876-machine-token')?.trim()
   if (!token && !report) return false
   const bound = session.runtimeBinding?.machine
   const hosts = [
     ...(bound ? [bound] : []),
-    ...(await repository.machinesSentTo(tenantId, session.id)),
+    ...(await repository.machinesSentTo(tenantId, [session.id])),
+    ...(briefId
+      ? await repository.machinesOfWorkers(tenantId, session.id, briefId)
+      : []),
   ]
   if (report && hosts.some((machine) => machine.ownerUserId === userId))
     return true
@@ -143,7 +157,7 @@ async function decide(
   res: Response,
   organizationId: string,
   sessionId: string,
-  options: { report?: boolean; param?: string }
+  options: AskOptions
 ): Promise<Decision> {
   const tenant = await tenants.resolveTenant(organizationId)
   const writer = await writerOf(req, res, tenant?.id ?? null)
@@ -171,13 +185,7 @@ async function decide(
     {
       isHost: () =>
         writer.kind === 'person'
-          ? isHost(
-              req,
-              tenant.id,
-              session,
-              writer.userId,
-              options.report ?? false
-            )
+          ? isHost(req, tenant.id, session, writer.userId, options)
           : Promise.resolve(false),
       isAdmin: (userId) => isAdmin(res, organizationId, userId),
     }
@@ -253,23 +261,90 @@ function recordBeforeAnswer(
   }
 }
 
-/** Why this caller may not change a session, or null when they may. */
-export function sessionWriteRefusal(
+/** Asks whether this caller may change a session that the request names. */
+export function sessionQuestion(
+  req: Request,
+  res: Response,
+  organizationId: string,
+  options: AskOptions = {}
+) {
+  return async (sessionId: string, param?: string): Promise<SessionAnswer> => {
+    const decision = await decide(req, res, organizationId, sessionId, {
+      ...options,
+      ...(param ? { param } : {}),
+    })
+    if (decision.error) return { error: decision.error }
+    recordBeforeAnswer(res, sessionId, decision.asAdmin)
+    const { ownerUserId } = decision
+    return {
+      error: null,
+      confirm: async (tx, tenantId) => {
+        if (ownerUserId === undefined) return
+        await repository.lockSession(tx, tenantId, sessionId)
+        const line = await repository.sessionLine(tenantId, sessionId, tx)
+        if (ownerOfLine(line) !== ownerUserId) throw new RightsNotAskedError()
+      },
+    }
+  }
+}
+
+/**
+ * `sessionQuestion` for a delivery route, which can name a session of any
+ * Project: without access to that one the session reads as one that does not
+ * exist.
+ */
+function deliveryQuestion(
+  req: Request,
+  res: Response,
+  organizationId: string,
+  missing:
+    'projects/execution-parent-not-found' | 'projects/execution-not-found',
+  options: AskOptions
+) {
+  const canWriteProject = projectWriteCheck(req, res, organizationId)
+  const ask = sessionQuestion(req, res, organizationId, options)
+  return async (sessionId: string): Promise<SessionAnswer> => {
+    // The rules of a delegated credential limited its Projects before.
+    if (!res.locals.projectsDelegation) {
+      const tenant = await tenants.resolveTenant(organizationId)
+      const projectId =
+        tenant && (await repository.projectOfSession(tenant.id, sessionId))
+      if (!projectId || !(await canWriteProject(projectId)))
+        return { error: getError(missing) }
+    }
+    return ask(sessionId)
+  }
+}
+
+/** Asks about a session that gets a worker. */
+export function parentQuestion(
+  req: Request,
+  res: Response,
+  organizationId: string,
+  briefId: string | undefined
+) {
+  return deliveryQuestion(
+    req,
+    res,
+    organizationId,
+    'projects/execution-parent-not-found',
+    { report: true, briefId }
+  )
+}
+
+/** Asks about the session that a Brief attempt names as its own. */
+export function attemptQuestion(
   req: Request,
   res: Response,
   organizationId: string
 ) {
-  return async (
-    sessionId: string,
-    param?: string
-  ): Promise<ProjectsError | null> => {
-    const decision = await decide(req, res, organizationId, sessionId, {
-      ...(param ? { param } : {}),
-    })
-    if (decision.error) return decision.error
-    recordBeforeAnswer(res, sessionId, decision.asAdmin)
-    return null
-  }
+  return deliveryQuestion(
+    req,
+    res,
+    organizationId,
+    'projects/execution-not-found',
+    { report: true }
+  )
 }
 
 /** What the guard of this request found out about its session. */
@@ -282,10 +357,7 @@ export const sessionRights = (res: Response): SessionRights | undefined =>
  */
 export function requireSessionWriter(
   sessionIdFor: (req: Request) => unknown,
-  options: {
-    /** A start or a report from the machine that runs the session. */
-    report?: boolean
-  } = {}
+  options: Pick<AskOptions, 'report'> = {}
 ): RequestHandler {
   return async (req, res, next) => {
     try {

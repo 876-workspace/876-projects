@@ -9,7 +9,7 @@
 
 /** A start that is no part of a longer word; `\n` in front is an escape of JSON. */
 const START = '(?<!(?<!\\\\)[A-Za-z0-9])'
-/** The same for short marks such as `sk-`, which also end ordinary words. */
+/** The same without a hyphen or underscore in front, as in `docs-sk-pages`. */
 const STRICT_START = '(?<!(?<!\\\\)[\\w-])'
 
 const JWT = 'eyJ[\\w-]{8,}\\.[\\w-]{8,}\\.[\\w-]{4,}'
@@ -18,8 +18,11 @@ const JWT = 'eyJ[\\w-]{8,}\\.[\\w-]{8,}\\.[\\w-]{4,}'
 const MARKED_KEYS = [
   // OpenAI (also project, service account and admin keys) and Anthropic.
   `${STRICT_START}sk-[\\w-]{12,}`,
+  // Behind a hyphen or underscore `sk` can be a word or a language, so the key
+  // has to show its maker or an unbroken run that no word has.
+  '(?<=[-_])sk-(?:(?:proj|svcacct|admin|ant|or-v1|None)-[\\w-]{8,}|(?=[A-Za-z]*\\d)[A-Za-z0-9]{20,}[\\w-]*)',
   // xAI, API and management keys. A model name such as xai-grok-4 has hyphens.
-  `${STRICT_START}xai-(?:token-)?[A-Za-z0-9]{20,}`,
+  `${START}xai-(?:token-)?[A-Za-z0-9]{20,}`,
   // Google: API keys, auth keys, OAuth client secrets, access and refresh tokens.
   `${START}AIza[\\w-]{30,}`,
   `${START}AQ\\.[\\w-]{20,}`,

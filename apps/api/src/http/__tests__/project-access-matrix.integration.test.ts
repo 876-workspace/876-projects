@@ -1,7 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import express from 'express'
 import request from 'supertest'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { SERVICE_TOKEN_HEADER } from '@876/projects/shared/core/service-auth/claims'
 
 import { disconnectDb, prisma } from '../../db/index.js'
@@ -506,6 +514,7 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       criterionId: string
       taskId: string
       goalId: string
+      approvalId: string
       cycleId: string
       taskListId: string
       discussionId: string
@@ -839,6 +848,21 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
           name: `${label} Goal ${suffix}`,
           createdAt: now,
           updatedAt: now,
+        },
+      })
+      const approvalId = generateId('deliveryApproval')
+      await prisma.deliveryApproval.create({
+        data: {
+          id: approvalId,
+          tenantId: TENANT_ID,
+          projectId,
+          goalId,
+          coversDecisions: true,
+          coversMerges: false,
+          coversDeploy: false,
+          via: 'web',
+          approvedByUserId: USERS.admin.userId,
+          createdAt: now,
         },
       })
       const cycleId = generateId('cycle')
@@ -1276,6 +1300,7 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         criterionId,
         taskId,
         goalId,
+        approvalId,
         cycleId,
         taskListId,
         discussionId,
@@ -1662,6 +1687,8 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         ':pageRef': target.pageId,
         ':pageId': target.pageId,
         ':planId': target.planId,
+        ':goalId': target.goalId,
+        ':approvalId': target.approvalId,
         ':phaseId': target.phaseId,
         ':runId': target.runId,
         ':stepId': target.stepId,
@@ -1788,6 +1815,8 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
             path.includes(':taskId') ||
             path.includes(':receiptId') ||
             path.includes(':planId') ||
+            path.includes(':approvalId') ||
+            path.includes('/delivery/goals/:goalId/') ||
             path.includes(':phaseId') ||
             path.includes(':baselineId') ||
             path.includes(':timeEntryId') ||
@@ -2522,6 +2551,324 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         expect(admin.text).toContain(prv.issueId)
       }
     }, 60_000)
+
+    it('lets only who may change a session give it a worker', async () => {
+      const delivery = `/v1/organizations/${ORG_ID}/delivery`
+      type Caller = Parameters<typeof headersFor>[0]
+      const claimOf = (executionId: string, ownerUserId: string) => ({
+        id: generateId('issueClaim'),
+        tenantId: TENANT_ID,
+        projectId: pub.id,
+        issueId: pub.issueId,
+        runId: pub.runId,
+        executionId,
+        ownerUserId,
+        ownerName: 'Mara Owner',
+        startedAt: now,
+        lastHeartbeatAt: now,
+        createdAt: now,
+        updatedAt: now,
+      })
+      const session = async (owner: string, more = {}) => {
+        const id = generateId('execution')
+        await prisma.execution.create({
+          data: {
+            id,
+            tenantId: TENANT_ID,
+            runId: pub.runId,
+            assignedIssueId: pub.issueId,
+            role: 'orchestrator',
+            sessionTitle: 'Session of somebody',
+            status: 'running',
+            createdAt: now,
+            updatedAt: now,
+            ...more,
+          },
+        })
+        await prisma.issueClaim.create({ data: claimOf(id, owner) })
+        return id
+      }
+      const attempt = (actor: Caller, parent: object) =>
+        request(app)
+          .post(`${delivery}/briefs/${pub.briefId}/attempts`)
+          .set(headersFor(actor))
+          .send({ parent, join: true, allowOpenDecisions: true })
+      const delegate = (actor: Caller, parentExecutionId: string, more = {}) =>
+        request(app)
+          .post(`${delivery}/delegations`)
+          .set(headersFor(actor))
+          .send({
+            parentExecutionId,
+            briefId: pub.briefId,
+            join: true,
+            allowOpenDecisions: true,
+            ...more,
+          })
+      const workers = (parentExecutionId: string) =>
+        prisma.execution.count({ where: { parentExecutionId } })
+      const nativeRef = `codex:parent-${suffix}`
+      const members = await session(USERS.member.userId, { nativeRef })
+
+      for (const response of [
+        await attempt('viewer', { sessionId: members }),
+        await attempt('viewer', { nativeRef }),
+        await delegate('viewer', members),
+        await delegate('viewer', members, { independent: true }),
+      ]) {
+        expect(response.status).toBe(403)
+        expect(response.body.error?.code).toBe('agent-sessions/not-yours')
+      }
+      expect(await workers(members)).toBe(0)
+      expect((await attempt('member', { sessionId: members })).status).toBe(201)
+      expect((await delegate('member', members)).status).toBe(201)
+      expect(await workers(members)).toBe(2)
+
+      // A parent in a Project that the caller may not open does not exist.
+      const hidden = await attempt('member', { sessionId: prv.liveRootId })
+      expect(hidden.status).toBe(404)
+
+      // The machine that runs a worker of this Brief starts it again.
+      const machineId = `machine-${suffix}`
+      await prisma.machine.create({
+        data: {
+          id: machineId,
+          tenantId: TENANT_ID,
+          label: machineId,
+          ownerUserId: USERS.viewer.userId,
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      const [worker] = await prisma.execution.findMany({
+        where: { parentExecutionId: members },
+      })
+      await prisma.daemonCommand.create({
+        data: {
+          id: `command-${suffix}`,
+          tenantId: TENANT_ID,
+          machineId,
+          kind: 'delegate_start',
+          status: 'finished',
+          executionId: worker!.id,
+          payload: {},
+          createdAt: now,
+          expiresAt: now,
+          updatedAt: now,
+        },
+      })
+      expect((await delegate('viewer', members)).status).toBe(201)
+      expect((await attempt('viewer', { sessionId: members })).status).toBe(201)
+      const otherWork = await delegate('viewer', members, {
+        briefId: undefined,
+        issue: pub.issueIdentifier,
+        task: 'Other work.',
+      })
+      expect(otherWork.status).toBe(403)
+
+      // The parent can get another owner between the question and the write.
+      const transaction = prisma.$transaction.bind(prisma)
+      for (const call of [
+        (id: string) => attempt('viewer', { sessionId: id }),
+        (id: string) => delegate('viewer', id),
+        (id: string) =>
+          request(app)
+            .post(`${delivery}/agent-sessions`)
+            .set(headersFor('viewer'))
+            .send({ title: 'C', projectId: pub.id, parent: { sessionId: id } }),
+        async (id: string) =>
+          request(app)
+            .post(
+              `${delivery}/agent-sessions/${await session(USERS.viewer.userId)}/update`
+            )
+            .set(headersFor('viewer'))
+            .send({ parentId: id }),
+      ]) {
+        const parent = await session(USERS.viewer.userId)
+        const spy = vi
+          .spyOn(prisma, '$transaction')
+          .mockImplementationOnce((async (...args: never[]) => {
+            await prisma.issueClaim.updateMany({
+              where: { executionId: parent },
+              data: { ownerUserId: USERS.member.userId },
+            })
+            return (transaction as (...args: never[]) => unknown)(...args)
+          }) as never)
+        const late = await call(parent)
+        spy.mockRestore()
+        expect(late.status).toBe(403)
+        expect(late.body.error?.code).toBe('agent-sessions/not-yours')
+        expect(await workers(parent)).toBe(0)
+      }
+    }, 60_000)
+
+    describe('a write that places a session', () => {
+      const delivery = `/v1/organizations/${ORG_ID}/delivery`
+      type Caller = Parameters<typeof headersFor>[0]
+      let sessions = 0
+      const session = async (owner: string) => {
+        const id = generateId('execution')
+        const nativeRef = `codex:moved-${suffix}-${++sessions}`
+        await prisma.execution.create({
+          data: {
+            id,
+            tenantId: TENANT_ID,
+            runId: pub.runId,
+            assignedIssueId: pub.issueId,
+            nativeRef,
+            role: 'orchestrator',
+            sessionTitle: 'Session of somebody',
+            status: 'running',
+            createdAt: now,
+            updatedAt: now,
+          },
+        })
+        await prisma.issueClaim.create({
+          data: {
+            id: generateId('issueClaim'),
+            tenantId: TENANT_ID,
+            projectId: pub.id,
+            issueId: pub.issueId,
+            runId: pub.runId,
+            executionId: id,
+            ownerUserId: owner,
+            ownerName: 'Mara Owner',
+            startedAt: now,
+            lastHeartbeatAt: now,
+            createdAt: now,
+            updatedAt: now,
+          },
+        })
+        return { id, nativeRef }
+      }
+      const post = (actor: Caller, path: string, body: object) =>
+        request(app)
+          .post(`${delivery}/${path}`)
+          .set(headersFor(actor))
+          .send(body)
+      const stored = (id: string) =>
+        prisma.execution.findUniqueOrThrow({
+          where: { id },
+          select: {
+            briefId: true,
+            nativeRef: true,
+            status: true,
+            finishedAt: true,
+          },
+        })
+      const workers = (parentExecutionId: string) =>
+        prisma.execution.count({ where: { parentExecutionId } })
+      const refused = (response: request.Response) => {
+        expect(response.body.error?.code).toBe('agent-sessions/not-yours')
+        expect(response.status).toBe(403)
+      }
+      /** The owner gets another one between the question and the write. */
+      const refusedAfterTakeover = async (
+        call: (own: { id: string; nativeRef: string }) => request.Test
+      ) => {
+        const own = await session(USERS.viewer.userId)
+        const unchanged = await stored(own.id)
+        const transaction = prisma.$transaction.bind(prisma)
+        const spy = vi
+          .spyOn(prisma, '$transaction')
+          .mockImplementationOnce((async (...args: never[]) => {
+            await prisma.issueClaim.updateMany({
+              where: { executionId: own.id },
+              data: { ownerUserId: USERS.member.userId },
+            })
+            return (transaction as (...args: never[]) => unknown)(...args)
+          }) as never)
+        const late = await call(own)
+        spy.mockRestore()
+        refused(late)
+        expect(await stored(own.id)).toEqual(unchanged)
+        expect(await workers(own.id)).toBe(0)
+      }
+
+      it('asks who may change a session before a Brief attempt moves it', async () => {
+        const attempt = (actor: Caller, named: object) =>
+          post(actor, `briefs/${pub.briefId}/attempts`, {
+            ...named,
+            join: true,
+            allowOpenDecisions: true,
+          })
+        const start = (actor: Caller, nativeRef: string, more = {}) =>
+          post(actor, 'agent-sessions', {
+            title: 'Take the Brief',
+            briefId: pub.briefId,
+            nativeRef,
+            join: true,
+            ...more,
+          })
+
+        const members = await session(USERS.member.userId)
+        const before = await stored(members.id)
+        for (const response of [
+          await attempt('viewer', { sessionId: members.id }),
+          await attempt('viewer', { nativeRef: members.nativeRef }),
+          await start('viewer', members.nativeRef),
+          await start('viewer', members.nativeRef, { unplanned: true }),
+        ])
+          refused(response)
+        expect(await stored(members.id)).toEqual(before)
+        expect(await workers(members.id)).toBe(0)
+
+        // A session in a Project that the caller may not open does not exist.
+        expect(
+          (await attempt('member', { sessionId: prv.liveRootId })).status
+        ).toBe(404)
+
+        await refusedAfterTakeover((own) =>
+          attempt('viewer', { sessionId: own.id })
+        )
+        // Unplanned, so that the write of the attempt is the first one.
+        await refusedAfterTakeover((own) =>
+          start('viewer', own.nativeRef, { unplanned: true })
+        )
+
+        expect(
+          (await attempt('member', { sessionId: members.id })).status
+        ).toBe(201)
+        const joined = await session(USERS.member.userId)
+        expect((await start('member', joined.nativeRef)).status).toBeLessThan(
+          300
+        )
+        expect((await stored(joined.id)).briefId).toBe(pub.briefId)
+      }, 60_000)
+
+      it('asks who may change a parent before an Execution is created in a Run', async () => {
+        const direct = (actor: Caller, parentExecutionId: string) =>
+          post(actor, `runs/${pub.runId}/executions`, {
+            role: 'implementer',
+            parentExecutionId,
+            allowOpenDecisions: true,
+          })
+        const external = (actor: Caller, parentExecutionId: string) =>
+          post(actor, `runs/${pub.runId}/external-executions`, {
+            issueId: pub.issueId,
+            parentExecutionId,
+            harness: 'codex-cloud',
+            model: 'gpt-5.5-codex',
+            pullRequestUrl: 'https://github.com/876-workspace/example/pull/1',
+            reportMarkdown: 'Done elsewhere.',
+          })
+
+        const members = await session(USERS.member.userId)
+        for (const response of [
+          await direct('viewer', members.id),
+          await external('viewer', members.id),
+        ])
+          refused(response)
+        expect(await workers(members.id)).toBe(0)
+
+        // A session in a Project that the caller may not open does not exist.
+        expect((await direct('member', prv.liveRootId)).status).toBe(404)
+
+        await refusedAfterTakeover((own) => direct('viewer', own.id))
+
+        expect((await direct('member', members.id)).status).toBe(201)
+        expect((await external('member', members.id)).status).toBe(201)
+      }, 60_000)
+    })
 
     it('hides individual updates outside the reader’s project scope', async () => {
       for (const [actor, target] of [

@@ -24,6 +24,10 @@ import {
   resolveCatalogModel,
 } from '../ai-catalog/index.js'
 import {
+  withParentRights,
+  type SessionAnswer,
+} from '../agent-sessions/agent-session.owner.js'
+import {
   briefKindForRole,
   isBriefClosedForAttempts,
   resolveLatestBriefAttemptId,
@@ -353,7 +357,7 @@ export async function createDelegation(
   ...args: Parameters<typeof launchDelegation>
 ): Promise<ServiceResult<DelegationStatus>> {
   try {
-    return await launchDelegation(...args)
+    return await withParentRights(() => launchDelegation(...args))
   } catch (error) {
     if (!isAbortedTransaction(error)) throw error
     log.warn({ err: error }, 'delegation_transaction_aborted')
@@ -366,7 +370,9 @@ async function launchDelegation(
   body: CreateDelegationBody & { allowOpenDecisions?: boolean },
   callerPrincipal?: DelegationCallerPrincipal | null,
   actorUserId?: string | null,
-  createdByUserId = actorUserId
+  createdByUserId = actorUserId,
+  /** Whether the caller may launch a worker for this session. */
+  askParent?: (sessionId: string) => Promise<SessionAnswer>
 ): Promise<ServiceResult<DelegationStatus>> {
   const independent = body.independent === true
   // An independent launch escapes its launcher, so a delegated worker token
@@ -393,6 +399,9 @@ async function launchDelegation(
       error: getError('projects/execution-parent-not-found'),
     }
   }
+
+  const answer = parent && (await askParent?.(parent.id))
+  if (answer?.error) return { data: null, error: answer.error }
 
   // The launcher of an independent one is recorded, not its parent: nothing
   // about its Run, its end or its lineage applies to the launch.
@@ -949,6 +958,7 @@ async function launchDelegation(
         runtimeUpdatedAt: timestamp,
       },
       eventId: generateId('deliveryEvent'),
+      beforeCreate: async (tx) => answer?.confirm(tx, tenantId),
       // The Issue claim, its conflict checks and the status move share the
       // delegation's transaction: a refused claim creates no worker.
       afterCreate: async (tx) => {
