@@ -27,6 +27,11 @@ One thing needs attention first: the existing `connect` tests rewrote the real C
 
 To-do entries that are not valid: already skipped, nothing changed, as the Brief says.
 
+## After the review
+
+- A call with `toolName`, `toolInput` or `input`, and `sessionId` reached the path check before this phase and then passed unchecked. Both checks read these names again; Grok sends them.
+- `remote-control` behind a list flag stays one chat: Claude Code 2.1.358 takes the word as a value of the flag and says that the line starts a session, not the server (run without a login).
+
 ## Forms of the tools
 
 Read 2027-01-01.

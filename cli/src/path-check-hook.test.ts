@@ -88,6 +88,25 @@ describe('runPathCheckHook', () => {
       )
     }
   )
+  // Regression: a call in camel case passed unchecked.
+  it.each([
+    ['toolInput', { toolName: 'write', toolInput: { file_path: 'a.ts' } }],
+    ['input', { toolName: 'write', input: { file_path: 'a.ts' } }],
+  ])('refuses a call in camel case with %s', async (_name, call) => {
+    const client = clientReturning({ decision: 'block', line })
+    const sessionId = vi.fn(async () => 'ex_me')
+    const result = await run(
+      JSON.stringify({ ...call, cwd: '/repo', sessionId: 'native-1' }),
+      { client, sessionId }
+    )
+    expect(JSON.parse(result.stdout!)).toEqual(claudeRefusal)
+    expect(sessionId).toHaveBeenCalledWith('native-1')
+    expect(client.call).toHaveBeenCalledWith(
+      'paths.check',
+      { sessionId: 'ex_me', cwd: '/repo', paths: ['a.ts'] },
+      1000
+    )
+  })
   it('allows silently, and passes a warning through without blocking', async () => {
     expect(await run(payload('Edit', { file_path: 'a.ts' }), { client: clientReturning({ decision: 'allow', line: null }) })).toEqual({})
     expect(await run(payload('Edit', { file_path: 'a.ts' }), { client: clientReturning({ decision: 'extend', line: 'Warning: x' }) })).toEqual({ stderr: 'Warning: x' })

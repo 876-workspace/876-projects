@@ -3,6 +3,8 @@
  * form and takes a refusal in its own form, both read 2027-01-01:
  * code.claude.com/docs/en/hooks, learn.chatgpt.com/docs/hooks (Codex),
  * geminicli.com/docs/hooks/reference and antigravity.google/docs/hooks.
+ * Grok runs the hooks of Claude Code, sends `toolName`, `toolInput` and
+ * `sessionId`, and takes the same refusal (`~/.grok/docs/user-guide/10-hooks.md`).
  */
 export type ToolCall = {
   name: string
@@ -52,15 +54,15 @@ export function readToolCall(payload: unknown): ToolCall {
   const body = rec(payload)
   if (body.toolCall) return agyCall(body)
 
-  const name = String(body.tool_name ?? '')
+  const name = String(body.tool_name ?? body.toolName ?? '')
   // Gemini CLI names an MCP tool with one underscore, the others with two.
   const gemini =
     body.hook_event_name === 'BeforeTool' || /^mcp_(?!_)/.test(name)
   return {
     name,
-    input: rec(body.tool_input),
+    input: rec(body.tool_input ?? body.toolInput ?? body.input),
     cwd: str(body.cwd),
-    nativeId: str(body.session_id),
+    nativeId: str(body.session_id) ?? str(body.sessionId),
     refuse: gemini ? refuseDecision : refuseClaude,
   }
 }
