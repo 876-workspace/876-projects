@@ -513,7 +513,17 @@ export function checkRecordWriting(
 }
 
 /** A heading a record needs, and the headings that count as it. */
-export type NeededHeading = { heading: string; matches: RegExp; code: string }
+export type NeededHeading = { heading: string; matches: RegExp }
+
+/** Needed headings that count only under their own name, as `##` or `###`. */
+const named = (...headings: string[]): NeededHeading[] =>
+  headings.map((heading) => ({
+    heading,
+    matches: new RegExp(`^#{2,3}[ \\t]+${heading}[ \\t]*\\r?$`, 'im'),
+  }))
+
+/** An Issue description longer than this needs an Objective and a Goal. */
+export const LONG_ISSUE_DESCRIPTION = 300
 
 /**
  * The headings of each kind of record: the ones its check needs, the ones
@@ -525,20 +535,22 @@ export const RECORD_HEADINGS: Readonly<
     string,
     {
       needs: readonly NeededHeading[]
+      /** The headings are needed only in a body longer than this. */
+      needsOver?: number
       sections: readonly string[]
       example: string
     }
   >
 > = {
   'issue:bug': {
-    needs: [],
+    needs: named('Steps to reproduce', 'Expected behaviour', 'Actual behaviour'),
     sections: ['Summary', 'Steps to reproduce', 'Expected behaviour', 'Actual behaviour', 'Impact', 'Environment'],
     example: '## Steps to reproduce\n1. Open a customer.\n\n## Expected behaviour\nThe list keeps its filters.\n\n## Actual behaviour\nThe filters are cleared.',
   },
   'issue:feature': {
-    needs: [],
+    needs: named('Problem or use case', 'Proposed capability'),
     sections: ['Problem or use case', 'Proposed capability', 'Alternatives considered', 'Context'],
-    example: 'Support staff cannot find a customer by phone number. Add the phone number to the customer search.',
+    example: '## Problem or use case\nSupport staff cannot find a customer by phone number.\n\n## Proposed capability\nThe customer search also looks at phone numbers.',
   },
   'issue:enhancement': {
     needs: [],
@@ -566,14 +578,15 @@ export const RECORD_HEADINGS: Readonly<
     example: '## Behaviour to cover\nRefunds over the card limit.\n\n## Gaps today\nNo test refuses one.',
   },
   issue: {
-    needs: [],
+    needs: named('Objective'),
+    needsOver: LONG_ISSUE_DESCRIPTION,
     sections: ['Objective', 'Requirements', 'Acceptance criteria', 'Out of scope'],
     example: 'Customers can filter the list by status and priority, and the filters stay after a reload.',
   },
   goal: {
-    needs: [],
+    needs: named('Summary', 'Success measures', 'Out of scope'),
     sections: ['Summary', 'Success measures', 'Out of scope'],
-    example: '## Summary\nSupport staff find any customer in one search.\n\n## Success measures\nNine in ten searches find the customer first.',
+    example: '## Summary\nSupport staff find any customer in one search.\n\n## Success measures\nNine in ten searches find the customer first.\n\n## Out of scope\nSearch across organizations.',
   },
   plan: {
     needs: [],
@@ -585,12 +598,10 @@ export const RECORD_HEADINGS: Readonly<
       {
         heading: 'Target design',
         matches: /^#{2,3}\s+(?:target\s+design|target\s+shape|target|contracts|interfaces|api\s+contracts|requirements)\b/im,
-        code: 'BRIEF_MISSING_TARGET_DESIGN',
       },
       {
         heading: 'Tests to write',
         matches: /^#{2,3}\s+(?:tests\s+to\s+write|tests|test\s+cases)\b/im,
-        code: 'BRIEF_MISSING_TESTS',
       },
     ],
     sections: ['Objective', 'Scope', 'Current code', 'Target design', 'Steps', 'Tests to write', 'Constraints', 'Acceptance criteria', 'Verification'],
@@ -605,11 +616,17 @@ export const RECORD_HEADINGS: Readonly<
 
 /** The title rule every record follows. */
 export const TITLE_RULE =
-  'A plain outcome in sentence case, without Issue keys, labels, bracketed tags or run settings.'
+  'Name the thing in plain sentence case, about 80 characters, without Issue keys, labels, bracketed tags or an outcome claim.'
 
-/** What a new Issue needs besides its headings. */
-export const ISSUE_CREATE_RULE =
-  'Give a new Issue a summary. When its description is over 300 characters, also link its Goal (goal).'
+/** What a write of a record needs besides its headings, by operation. */
+export const RECORD_WRITE_RULES: Readonly<Record<string, string>> = {
+  'issue.create': `Give a new Issue a summary. When its description is over ${LONG_ISSUE_DESCRIPTION} characters, also link its Goal (goal), or add a line "No Goal: <why>" of at least three words.`,
+  'issue.update':
+    'A description sent together with the type bug or feature needs the headings of that type.',
+  'goal.create': 'Give a new Goal a one-paragraph summary and a description.',
+  'goal.update':
+    'A summary you send cannot be empty, and a description you send needs its headings.',
+}
 
 /** The headings of a kind of record, by Issue type when one is given. */
 export function headingsFor(kind: string, type?: string | null) {
@@ -625,9 +642,79 @@ export function missingHeadings(
   body: string,
   type?: string | null
 ): NeededHeading[] {
-  return (headingsFor(kind, type)?.needs ?? []).filter(
-    (needed) => !needed.matches.test(body)
+  const rule = headingsFor(kind, type)
+  if (!rule || (rule.needsOver && [...body].length <= rule.needsOver)) return []
+  return rule.needs.filter((needed) => !needed.matches.test(body))
+}
+
+/** True when a line gives the reason for having no Goal in three words or more. */
+const saysWhyNoGoal = (description: string) =>
+  description
+    .split(/\r?\n/)
+    .some(
+      (line) =>
+        /^No Goal:/i.test(line) &&
+        (line.slice('No Goal:'.length).match(/[\p{L}\p{N}]\S*/gu) ?? []).length >= 3
+    )
+
+const quoted = (headings: readonly NeededHeading[]) =>
+  headings.map(({ heading }) => `"## ${heading}"`).join(', ')
+
+/**
+ * What keeps one create or update of a Goal or an Issue from being written, or
+ * nothing. `eight76 hook record-check` refuses the call with these lines.
+ */
+export function checkRecordWrite(
+  resource: string,
+  action: string,
+  input: Readonly<Record<string, unknown>>
+): string[] {
+  const create = action === 'create'
+  if (!create && action !== 'update') return []
+  const text = (field: string) => {
+    const value = input[field]
+    return typeof value === 'string' ? value : ''
+  }
+  const description = text('description')
+  const problems: string[] = []
+
+  if (resource === 'goal') {
+    if ((create || 'summary' in input) && !text('summary').trim())
+      problems.push('Goal needs a one-paragraph summary (summary).')
+    if (create || 'description' in input) {
+      const missing = missingHeadings('goal', description)
+      if (missing.length)
+        problems.push(`Goal description needs ${quoted(missing)}.`)
+    }
+    return problems
+  }
+  if (resource !== 'issue') return []
+
+  // The server still takes `typeKey`, the earlier name of `type`.
+  const type = (text('type').trim() || text('typeKey').trim()).toLowerCase()
+  if (create && !text('summary').trim())
+    problems.push('Issue needs a plain-language summary (summary).')
+  if (!type || type === 'task') {
+    if (create && missingHeadings('issue', description).length)
+      problems.push(
+        `Issue description over ${LONG_ISSUE_DESCRIPTION} characters needs "## Objective", followed by "## Requirements"; a new capability takes type "feature".`
+      )
+  } else if (
+    RECORD_HEADINGS[`issue:${type}`] &&
+    (create || 'description' in input)
+  ) {
+    const missing = missingHeadings('issue', description, type)
+    if (missing.length)
+      problems.push(`Issue of type ${type} needs ${quoted(missing)}.`)
+  }
+  if (
+    create &&
+    [...description].length > LONG_ISSUE_DESCRIPTION &&
+    !text('goal').trim() &&
+    !saysWhyNoGoal(description)
   )
+    problems.push('Link its Goal (goal), or add a line "No Goal: <why>".')
+  return problems
 }
 const NON_CANONICAL_HEADINGS: readonly { pattern: RegExp; replace: string }[] =
   [
@@ -640,16 +727,22 @@ const NON_CANONICAL_HEADINGS: readonly { pattern: RegExp; replace: string }[] =
 /** Advisory code-level checks for implementation Briefs (PROJ-279) and canonical headings. */
 export function lintBriefStructure(bodyMarkdown: string): WorkLint[] {
   const lints: WorkLint[] = []
-  const detail: Record<string, string> = {
-    BRIEF_MISSING_TARGET_DESIGN:
-      ' (exact fields, types, signatures, routes or behaviour tables)',
-    BRIEF_MISSING_TESTS: ' naming test files, cases and expected values',
-  }
-  for (const needed of missingHeadings('brief', bodyMarkdown))
+  const missing = new Set(
+    missingHeadings('brief', bodyMarkdown).map(({ heading }) => heading)
+  )
+  if (missing.has('Target design'))
     lints.push({
-      code: needed.code,
+      code: 'BRIEF_MISSING_TARGET_DESIGN',
       severity: 'warning',
-      message: `Implementation Brief has no ${needed.heading} section${detail[needed.code] ?? ''} — see projects/templates.`,
+      message:
+        'Implementation Brief has no Target design section (exact fields, types, signatures, routes or behaviour tables) — see projects/templates.',
+    })
+  if (missing.has('Tests to write'))
+    lints.push({
+      code: 'BRIEF_MISSING_TESTS',
+      severity: 'warning',
+      message:
+        'Implementation Brief has no Tests to write section naming test files, cases and expected values — see projects/templates.',
     })
   for (const rule of NON_CANONICAL_HEADINGS) {
     const match = bodyMarkdown.match(rule.pattern)

@@ -183,7 +183,7 @@ describe('PostToolUse todo reminder', () => {
     })
     const stored = (await readState(homeDir, 'p'))?.todoList
     expect(stored).toMatchObject({ sent: true, current: 'Report' })
-    expect(stored?.remindedAt).toBeUndefined()
+    expect(stored?.remindedFor).toBeUndefined()
   })
 
   it('reminds an interactive root once after thirty uses', async () => {
@@ -219,6 +219,21 @@ describe('PostToolUse todo reminder', () => {
     expect(additionalContext).toMatch(
       /^876: your todo list [^\n]*\n876 notices:[\s\S]*n1\./
     )
+  })
+
+  it('keeps the notices of children when a stored task is not an object', async () => {
+    const homeDir = await session({
+      todoList: old(),
+      tasks: [
+        null as never,
+        { id: '2', title: 'Report', status: 'in_progress' },
+      ],
+      delegating: delegating(),
+    })
+    const api = apiFor(store([notice('n1', 'child.report')]))
+    const { additionalContext } = context(await use(homeDir, { api }))
+    expect(additionalContext).toContain('shows "Report" as current')
+    expect(additionalContext).toContain('n1')
   })
 
   it.each([

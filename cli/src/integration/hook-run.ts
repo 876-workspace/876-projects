@@ -636,7 +636,7 @@ async function todoReminderText(
   // Most tool uses leave the clock alone and cost no lock and no write.
   if (
     state?.todoList?.uses === 10 &&
-    todoReminder(state.todoList, use, now).next === state.todoList
+    todoReminder(state.todoList, use, now, state.tasks).next === state.todoList
   )
     return ''
   try {

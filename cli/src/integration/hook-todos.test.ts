@@ -50,7 +50,7 @@ describe('todoReminder', () => {
     ],
     ['else none', [item('A', 'done')], undefined],
   ])('restarts the clock on a list and keeps %s', (_name, list, current) => {
-    const previous = { uses: 10, at: ago(40), sent: false, remindedAt: ago(20) }
+    const previous = { uses: 10, at: ago(40), sent: true, remindedFor: 'Earlier' }
     expect(todoReminder(previous, { list }, now)).toEqual({
       next: { uses: 10, at: now, sent: true, ...(current ? { current } : {}) },
       text: null,
@@ -65,33 +65,52 @@ describe('todoReminder', () => {
     })
   })
 
-  it.each([
-    ['is young', { uses: 10, at: ago(14), sent: true, current: 'A' }],
-    [
-      'was reminded less than 15 minutes ago',
-      { uses: 10, at: ago(40), sent: true, current: 'A', remindedAt: ago(14) },
-    ],
-  ])('leaves a list that %s', (_name, previous) => {
+  it('leaves a list that is young', () => {
+    const previous = { uses: 10, at: ago(14), sent: true, current: 'A' }
     const result = todoReminder(previous, noList, now)
     expect(result.next).toBe(previous)
     expect(result.text).toBeNull()
   })
 
-  it.each([
-    ['for the first time', undefined],
-    ['again', ago(15)],
-  ])('reminds about an old list %s', (_name, remindedAt) => {
-    const previous = {
-      uses: 10,
-      at: now - 16 * 60_000 - 59_000,
-      sent: true,
-      current: 'Write tests',
-      ...(remindedAt ? { remindedAt } : {}),
+  /** Runs the clock minute by minute and returns the minutes with a reminder. */
+  const remindedAt = (
+    start: Parameters<typeof todoReminder>[0],
+    minutes: number,
+    lists: Record<number, { title: string; status: string }[]> = {}
+  ) => {
+    const reminded: number[] = []
+    let clock = start
+    for (let minute = 1; minute <= minutes; minute++) {
+      const { next, text } = todoReminder(
+        clock,
+        { list: lists[minute] ?? null },
+        minute * 60_000
+      )
+      clock = next
+      if (text) reminded.push(minute)
     }
-    expect(todoReminder(previous, noList, now)).toEqual({
-      next: { ...previous, remindedAt: now },
-      text: stale(16, 'Write tests'),
-    })
+    return reminded
+  }
+
+  it('reminds once for a step, also when the same list is sent again', () => {
+    const start = { uses: 10, at: 0, sent: true, current: 'A' }
+    expect(remindedAt(start, 60)).toEqual([15])
+    expect(remindedAt(start, 60, { 20: [item('A', 'in_progress')] })).toEqual([
+      15,
+    ])
+  })
+
+  it('reminds once more for the next step', () => {
+    const start = { uses: 10, at: 0, sent: true, current: 'A' }
+    expect(remindedAt(start, 80, { 20: [item('B', 'in_progress')] })).toEqual([
+      15, 35,
+    ])
+  })
+
+  it('reminds a session without a list at most once an hour', () => {
+    const start = { uses: 10, at: 0, sent: false }
+    expect(remindedAt(start, 140)).toEqual([15, 75, 135])
+    expect(remindedAt(start, 70, { 20: [] })).toEqual([15])
   })
 
   it.each([
@@ -113,7 +132,7 @@ describe('todoReminder', () => {
       current: 'Old',
     }
     expect(todoReminder(previous, noList, now, tasks)).toEqual({
-      next: { ...previous, remindedAt: now },
+      next: { ...previous, remindedFor: current },
       text: stale(16, current),
     })
   })
@@ -141,7 +160,7 @@ describe('todoReminder', () => {
       current: 'Old',
     }
     expect(todoReminder(previous, noList, now, [])).toEqual({
-      next: { ...previous, remindedAt: now },
+      next: { ...previous, remindedFor: 'Old' },
       text: stale(16, 'Old'),
     })
   })

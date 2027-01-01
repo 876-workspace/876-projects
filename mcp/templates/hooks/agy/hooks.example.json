@@ -22,6 +22,16 @@
             "timeout": 2
           }
         ]
+      },
+      {
+        "matcher": "call_mcp_tool|mcp_.*876.*_projects_write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "eight76 hook record-check",
+            "timeout": 2
+          }
+        ]
       }
     ],
     "PostToolUse": [
