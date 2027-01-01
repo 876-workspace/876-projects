@@ -207,6 +207,7 @@ export type DaemonApi = {
     machineId: string,
     credential: string
   ): Promise<MachineOpenSession[] | null>
+  /** Null when the reports cannot be read, which does not mean that there is none. */
   reports(executionId: string): Promise<ExecutionReport[] | null>
   briefScope(briefId: string): Promise<BriefScope | null>
   deliver(op: QueuedOp): Promise<Delivery>

@@ -1,5 +1,6 @@
 import { constants } from 'node:fs'
-import { lstat, open, realpath } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { lstat, open, readFile, realpath } from 'node:fs/promises'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import type { CreateExecutionReportInput } from '@876/projects'
 
@@ -17,13 +18,49 @@ function inside(root: string, path: string): boolean {
   )
 }
 
+/** A report file as it was before the worker started. */
+export type ReportFileState = { ino: number; size: number; sha256: string }
+
+/**
+ * The report file that is already there when a worker starts, null for none and
+ * undefined when that cannot be read.
+ * Times do not show whose file it is: the clock of the files and that of this
+ * program can differ by some milliseconds.
+ */
+export async function reportFileState(
+  cwd: string,
+  reportPath: string | null | undefined
+): Promise<ReportFileState | null | undefined> {
+  if (!reportPath) return null
+  try {
+    const path = resolve(cwd, reportPath)
+    const file = await lstat(path)
+    return {
+      ino: file.ino,
+      size: file.size,
+      // A larger file is never taken, so its text does not matter.
+      sha256:
+        file.isFile() && file.size <= MAX_BYTES
+          ? sha256(await readFile(path))
+          : '',
+    }
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? null : undefined
+  }
+}
+
+const sha256 = (bytes: Uint8Array) =>
+  createHash('sha256').update(bytes).digest('hex')
+
 /** Only the named report produced in this run's worktree, never arbitrary local files. */
 export async function readWorkerFileReport(input: {
   cwd: string | null
   reportPath: string | null | undefined
-  startedAt: number | null
+  /** What `reportFileState` saw; undefined when nothing looked. */
+  before: ReportFileState | null | undefined
 }): Promise<string | null> {
-  if (!input.cwd || !input.reportPath || input.startedAt === null) return null
+  if (!input.cwd || !input.reportPath || input.before === undefined)
+    return null
   const requested = resolve(input.cwd, input.reportPath)
   if (
     !inside(resolve(input.cwd), requested) ||
@@ -46,7 +83,6 @@ export async function readWorkerFileReport(input: {
     if (
       !expected.isFile() ||
       expected.nlink !== 1 ||
-      expected.mtimeMs < input.startedAt ||
       expected.size === 0 ||
       expected.size > MAX_BYTES
     )
@@ -83,8 +119,17 @@ export async function readWorkerFileReport(input: {
         after.mtimeMs !== before.mtimeMs
       )
         return null
+      const written = bytes.subarray(0, bytesRead)
+      // An earlier worker's file that this one never wrote to.
+      if (
+        input.before &&
+        input.before.ino === before.ino &&
+        input.before.size === before.size &&
+        input.before.sha256 === sha256(written)
+      )
+        return null
       const text = new TextDecoder('utf-8', { fatal: true })
-        .decode(bytes.subarray(0, bytesRead))
+        .decode(written)
         .trim()
       if (!text || /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(text)) return null
       return redactSecrets(text)
@@ -101,12 +146,15 @@ export const workerFileSourceRef = (executionId: string) =>
 
 export function workerFileReport(
   executionId: string,
-  markdown: string
+  markdown: string,
+  { reportsUnknown = false } = {}
 ): CreateExecutionReportInput {
   return {
     kind: 'handoff',
-    status: 'final',
-    result: 'partial',
+    // A final one would replace the report that the worker may have filed.
+    ...(reportsUnknown
+      ? { status: 'partial' as const }
+      : { status: 'final' as const, result: 'partial' as const }),
     title: 'Worker report (ended early)',
     summary:
       'Recovered from the report file named for this execution. The worker ended without submitting a report directly; completion and checks are unverified.',

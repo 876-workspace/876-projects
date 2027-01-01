@@ -3,7 +3,6 @@ import {
   mkdtemp,
   readFile,
   rm,
-  utimes,
   writeFile,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -333,22 +332,114 @@ describe('Rex forwarder', () => {
     })
   })
 
-  it('hands over no output while the reports of a worker cannot be read', async () => {
+  // Regression: PROJ-1574, a failed read of the reports counted as no report.
+  describe('while the reports of a worker cannot be read', () => {
+    async function endedWorker(reports: () => Promise<unknown>) {
+      const s = await setup()
+      s.client.endedOutput.mockResolvedValue("You've hit your usage limit.\n")
+      let clock = s.options.now()
+      const forwarder = new RexForwarder({
+        ...s.options,
+        now: () => clock,
+        failedLaunchMs: undefined,
+        reportPollMs: 5,
+        api: { reports } as never,
+      })
+      await forwarder.recordLaunch(ref, 'agex_example', 123)
+      await forwarder.event({ type: 'exit', ref, exit: { exit_code: 1 } })
+      return { s, forwarder, pass: (ms: number) => (clock += ms) }
+    }
+
+    it('decides the end once they can be read', async () => {
+      const reports = vi
+        .fn<() => Promise<unknown>>()
+        .mockResolvedValueOnce(null)
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue([{ kind: 'implementation', status: 'final' }])
+      const { s, forwarder } = await endedWorker(reports)
+      expect(await s.queued()).toHaveLength(1)
+      expect(s.client.close).not.toHaveBeenCalled()
+      await vi.waitFor(() => expect(s.options.onTerminal).toHaveBeenCalled())
+      expect((await s.queued())[1].body).toMatchObject({
+        runtimeStatus: 'exited',
+        exitCode: 1,
+      })
+      expect(s.options.onTerminal).toHaveBeenCalledExactlyOnceWith(
+        'agex_example',
+        expect.objectContaining({ outputTail: '', report: 'filed' })
+      )
+      await forwarder.stop()
+    })
+
+    it('records the end as unknown after the wait, also of a block that is gone', async () => {
+      const { s, forwarder, pass } = await endedWorker(async () => null)
+      s.setBlocks([])
+      await forwarder.reconcile()
+      expect(await s.queued()).toHaveLength(1)
+      pass(30_000)
+      await vi.waitFor(() => expect(s.options.onTerminal).toHaveBeenCalled())
+      expect((await s.queued())[1].body).toMatchObject({
+        runtimeStatus: 'exited',
+        exitCode: 1,
+        endDetail:
+          'Exited with code 1. Its reports could not be read, so whether it filed one is unknown.',
+      })
+      expect((await s.queued())[1].body).not.toHaveProperty('endReason')
+      expect(s.options.onTerminal).toHaveBeenCalledExactlyOnceWith(
+        'agex_example',
+        expect.objectContaining({
+          outputTail: '',
+          report: 'unreadable',
+          startup: false,
+          lost: false,
+        })
+      )
+      await forwarder.stop()
+    })
+  })
+
+  // Regression: PROJ-1579, each renewal of the stream showed Rex as unhealthy.
+  it('stays healthy and connects at once when the event stream is renewed', async () => {
     const s = await setup()
-    s.client.endedOutput.mockResolvedValue("You've hit your usage limit.\n")
-    const forwarder = new RexForwarder({
-      ...s.options,
-      api: { reports: async () => null } as never,
+    s.options.retryMs = 60_000
+    const waiting = s.client.events.getMockImplementation()!
+    s.client.events.mockImplementationOnce(async function* () {})
+    const health: Array<boolean | undefined> = []
+    s.client.version.mockImplementation(async () => {
+      health.push(s.forwarder.facts?.healthy)
+      return { rex_version: '1.0.1', api_revision: 31 }
     })
-    await forwarder.recordLaunch(ref, 'agex_example', 123)
-    await forwarder.event({ type: 'exit', ref, exit: { exit_code: 1 } })
-    expect((await s.queued())[1].body).toMatchObject({
-      endDetail: "You've hit your usage limit.",
+    void s.forwarder.start()
+    await vi.waitFor(() => expect(s.client.events).toHaveBeenCalledTimes(2))
+    expect(health).toEqual([undefined, true])
+    expect(s.forwarder.facts?.healthy).toBe(true)
+    expect(waiting).toBeDefined()
+    await s.forwarder.stop()
+  })
+
+  // Regression: PROJ-1578, a full disk was taken for a block that had closed.
+  it('logs a fault of an event once, and none of a block that is gone', async () => {
+    const s = await setup()
+    const gone = Object.assign(new Error('rex failed'), { code: 1, cmd: 'rex' })
+    const full = Object.assign(new Error('no space left'), { code: 'ENOSPC' })
+    s.client.inspect
+      .mockRejectedValueOnce(gone)
+      .mockRejectedValueOnce(full)
+      .mockRejectedValueOnce(full)
+    s.client.events.mockImplementationOnce(async function* (signal) {
+      yield { type: 'created', ref: other }
+      yield { type: 'created', ref }
+      yield { type: 'created', ref }
+      await new Promise<void>((resolve) =>
+        signal.addEventListener('abort', () => resolve(), { once: true })
+      )
     })
-    expect(s.options.onTerminal).toHaveBeenCalledWith(
-      'agex_example',
-      expect.objectContaining({ outputTail: '' })
-    )
+    void s.forwarder.start()
+    await vi.waitFor(() => expect(s.client.inspect).toHaveBeenCalledTimes(3))
+    await s.forwarder.stop()
+    expect(s.options.log.mock.calls.flat()).toEqual([
+      `Rex event created of ${ref} failed: Error: no space left`,
+    ])
   })
 
   it('omits leftoverProcesses when nothing was left', async () => {
@@ -1063,9 +1154,6 @@ describe('Rex forwarder', () => {
     await mkdir(cwd)
     const reportPath = join(cwd, 'report.md')
     await writeFile(reportPath, 'Implemented and checked the change.')
-    const now = Date.now()
-    await utimes(reportPath, now / 1000, now / 1000)
-    s.options.now = () => now - 1000
     const reports = vi.fn(async () => [
       {
         id: 'recovery_1',
@@ -1081,6 +1169,7 @@ describe('Rex forwarder', () => {
     await forwarder.recordLaunch(ref, 'agex_example', 123, undefined, {
       cwd,
       reportPath,
+      reportFileBefore: null,
     })
     await forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
     expect(reports).toHaveBeenCalledOnce()
@@ -1104,9 +1193,6 @@ describe('Rex forwarder', () => {
     await mkdir(cwd)
     const reportPath = join(cwd, 'report.md')
     await writeFile(reportPath, 'duplicate file report')
-    const now = Date.now()
-    await utimes(reportPath, now / 1000, now / 1000)
-    s.options.now = () => now - 1000
     const reports = vi.fn(async () => [
       {
         id: 'report_1',
@@ -1122,6 +1208,7 @@ describe('Rex forwarder', () => {
     await forwarder.recordLaunch(ref, 'agex_example', 123, undefined, {
       cwd,
       reportPath,
+      reportFileBefore: null,
     })
     await forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
     expect(reports).toHaveBeenCalledOnce()
@@ -1218,7 +1305,7 @@ describe('Rex forwarder', () => {
       ...s.options,
       homeDir: s.dir,
       api: {
-        reports: vi.fn(async () => null),
+        reports: vi.fn(async () => []),
         session: vi.fn(
           async (id: string) =>
             ({
@@ -1293,7 +1380,7 @@ describe('Rex forwarder', () => {
     const forwarder = new RexForwarder({
       ...s.options,
       api: {
-        reports: vi.fn(async () => null),
+        reports: vi.fn(async () => []),
         session: sessionLookup,
         usageTrackingEnabled,
       },
@@ -1386,7 +1473,7 @@ describe('Rex forwarder', () => {
         homeDir: s.dir,
         revokeObserverCredential: revoke,
         api: {
-          reports: vi.fn(async () => null),
+          reports: vi.fn(async () => []),
           session: vi.fn(
             async () =>
               ({

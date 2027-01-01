@@ -849,7 +849,7 @@ export async function runDaemon(
           )
         }
       : createLocalAccountQuotaChecker(options.homeDir),
-    onManagedExit: async (entry, classification, outputTail) => {
+    onManagedExit: async (entry, classification, outputTail, report) => {
       if (!entry.executionId) return
       directObserverRetries.delete(entry.executionId)
       const api = await delegationApi()
@@ -859,6 +859,7 @@ export async function runDaemon(
           executionId: entry.executionId,
           classification,
           outputTail,
+          report,
         })
     },
     onStartupFailure: async (entry, classification, outputTail) => {
