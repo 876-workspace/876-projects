@@ -17,7 +17,7 @@
 
 | Phase | Issues | Pull request | State |
 | --- | --- | --- | --- |
-| 1 | PROJ-1551, PROJ-1604, PROJ-1556, PROJ-1559, PROJ-1605, PROJ-1606 | #702 | in review |
+| 1 | PROJ-1551, PROJ-1604, PROJ-1556, PROJ-1559, PROJ-1605, PROJ-1606 | #702 | back with Duet: five points of the review |
 | 2 | PROJ-1552, PROJ-1558, PROJ-1560, PROJ-1564, PROJ-1563 | #705 | in review |
 | 3 | PROJ-1562, PROJ-1565, PROJ-1569, PROJ-1568, PROJ-1567, PROJ-1622, PROJ-1623 | | not started |
 | 4 | PROJ-1554, PROJ-1555 | #704 | in review |
