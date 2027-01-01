@@ -8,7 +8,8 @@
 
 ## Roles
 
-- **Claude Duet** writes the thirteen phases from Git. It reports nothing to 876 Projects.
+- **Claude Duet** writes Phases 1, 2, 4 and 6 from Git. It reports nothing to 876 Projects.
+- **Our own workers** write the others: Claude Sonnet at high effort, on `claude` and `claude2`, at most four at a time. Order: 10, 11, 5, 7, then 12, 3, 8, 9, 13. The owner decided this on 2027-01-01. They do not commit.
 - **The orchestrator** reviews, keeps the records, merges into `feature/dependable-agent-work` and releases once.
 - **A model of another provider** (Grok, Codex or Gemini) reviews the newest commit of every pull request. Without that, no merge.
 

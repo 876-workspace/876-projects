@@ -1,22 +1,24 @@
 # Tasks for Claude Duet
 
+**Changed on 2027-01-01, 13:40 UTC: Claude Duet carries out Phases 1, 2, 4 and 6 only.** Our own workers do all the others, also where the prompt or this file says otherwise. Duet finishes its four phases, acts on the comments there, and starts nothing else from this list.
+
 One chat starts these as separate tasks, four at a time: 1, 4, 2 and 6 first. Each has its own branch, made from the newest `feature/dependable-agent-work`, and its own pull request into it. The orchestrator may add rows; read the list again whenever a task ends.
 
 | Phase | Work | Start | Branch | Brief |
 | --- | --- | --- | --- | --- |
 | 1 | Rights over sessions and machine commands | Now | `feature/dependable-agent-work-01-session-rights` | `01-rights-over-sessions-and-machine-commands.md` |
 | 2 | True record of an ended session | Now | `feature/dependable-agent-work-02-session-ends` | `02-true-record-of-an-ended-session.md` |
-| 3 | True answers about sessions and plans | When a place is free | `feature/dependable-agent-work-03-true-answers` | `03-true-answers-about-sessions-and-plans.md` |
+| 3 | True answers about sessions and plans | Taken by our own workers. Do not start | `feature/dependable-agent-work-03-true-answers` | `03-true-answers-about-sessions-and-plans.md` |
 | 4 | Launch rules that hold | Now | `feature/dependable-agent-work-04-launch-rules` | `04-launch-rules-that-hold.md` |
-| 5 | Access and time limits of workers | When a place is free | `feature/dependable-agent-work-05-worker-limits` | `05-access-and-time-limits-of-workers.md` |
+| 5 | Access and time limits of workers | Taken by our own workers. Do not start | `feature/dependable-agent-work-05-worker-limits` | `05-access-and-time-limits-of-workers.md` |
 | 6 | Reports and secrets of workers | Now | `feature/dependable-agent-work-06-reports-and-secrets` | `06-reports-and-secrets-of-workers.md` |
-| 7 | Safe setup and working checks | When a place is free | `feature/dependable-agent-work-07-setup-and-checks` | `07-safe-setup-and-working-checks.md` |
-| 8 | Tool answers and repository checks | When a place is free | `feature/dependable-agent-work-08-answers-and-checks` | `08-tool-answers-and-repository-checks.md` |
-| 9 | True states in the live view | When a place is free | `feature/dependable-agent-work-09-live-view` | `09-true-states-in-the-live-view.md` |
-| 10 | Approval of a plan | Next, when a place is free | `feature/dependable-agent-work-10-plan-approval` | `10-approval-of-a-plan.md` |
-| 11 | Phases of a Decision | Next, when a place is free | `feature/dependable-agent-work-11-decision-phases` | `11-phases-of-a-decision.md` |
-| 12 | State of a plan from its Issues | When 10 and 11 are marked ready | `feature/dependable-agent-work-12-plan-state` | `12-state-of-a-plan-from-its-issues.md` |
-| 13 | Correction of delivered plans | When 12 is marked ready | `feature/dependable-agent-work-13-delivered-plans` | `13-correction-of-delivered-plans.md` |
+| 7 | Safe setup and working checks | Taken by our own workers. Do not start | `feature/dependable-agent-work-07-setup-and-checks` | `07-safe-setup-and-working-checks.md` |
+| 8 | Tool answers and repository checks | Taken by our own workers. Do not start | `feature/dependable-agent-work-08-answers-and-checks` | `08-tool-answers-and-repository-checks.md` |
+| 9 | True states in the live view | Taken by our own workers. Do not start | `feature/dependable-agent-work-09-live-view` | `09-true-states-in-the-live-view.md` |
+| 10 | Approval of a plan | Taken by our own workers. Do not start | `feature/dependable-agent-work-10-plan-approval` | `10-approval-of-a-plan.md` |
+| 11 | Phases of a Decision | Taken by our own workers. Do not start | `feature/dependable-agent-work-11-decision-phases` | `11-phases-of-a-decision.md` |
+| 12 | State of a plan from its Issues | Taken by our own workers. Do not start | `feature/dependable-agent-work-12-plan-state` | `12-state-of-a-plan-from-its-issues.md` |
+| 13 | Correction of delivered plans | Taken by our own workers. Do not start | `feature/dependable-agent-work-13-delivered-plans` | `13-correction-of-delivered-plans.md` |
 
 Each time one is marked ready, start the next of 5, 7, 3, 8, 9. The credit is $75 for each 24 hours, so a finished phase is worth more than two half-finished ones.
 

@@ -1,3 +1,5 @@
+Note of 2027-01-01, 13:40 UTC: carry out phases 1, 2, 4 and 6 only. guidance/duet-tasks.md says who does the others.
+
 You coordinate the plan "Dependable agent work" and hand it out as separate tasks that run in parallel. Repository: 876-workspace/876-projects. Branch with the plan: feature/dependable-agent-work.
 
 Read on that branch, in this order:
