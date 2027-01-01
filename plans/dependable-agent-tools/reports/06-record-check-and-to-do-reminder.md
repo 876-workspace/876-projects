@@ -46,7 +46,7 @@ The answers for Codex, agy and Gemini CLI follow the pages of their makers, read
 
 | Check | Result |
 | --- | --- |
-| `sdk`: `work-lints.test.ts` | 75 passed |
+| `sdk`: `work-lints.test.ts` | 77 passed |
 | `cli`: `src/integration`, `record-check-hook`, `path-check-hook`, `delegation` | First run: 291 passed, 1 failed on an outdated list of hooks. Corrected, and all passed in the whole suite after that |
 | `mcp`: `describe.test.ts`, `sizes.test.ts` | 12 passed, 3 expected failures |
 | New and changed tests on the old code | 14 fail in `cli`, 1 in `mcp`, 26 in `sdk` |
@@ -57,9 +57,15 @@ The answers for Codex, agy and Gemini CLI follow the pages of their makers, read
 | Typecheck of `apps/api` | Passed. The first try was stopped for lack of memory while the others ran |
 | Time of the check, 20 runs, 25 long Issues in one call | 62 ms median, 53 to 73 ms. `node -e 0` takes 26 ms and `path-check` 532 ms on the same machine |
 
+## After the review
+
+- The check also reads `typeKey`, the earlier name of `type` that the server still takes. `type` comes first.
+- An entry of a to-do list that is not an object with a title is skipped. Before, it made the reminder throw, and the notices of finished workers were lost for that call.
+- Each has a test that failed before the repair. After it, the 56 tests of the hooks and the 77 of the record rules pass, and so do the typechecks of `sdk`, `cli` and `mcp`. The whole suites above are from before the review.
+
 ## Not run
 
-- `attribution` and `metadata` pass on GitHub. `verify` stops at `check:database`, because `ReminderOffset.retryAt` lacks `@db.Timestamptz(3)`. The plan branch has the same fault and this phase does not touch the schema. The steps of `verify` after it did not run.
+- The checks on GitHub for the last commit run after the push; the pull request shows them. Before the plan branch repaired `ReminderOffset.retryAt`, `verify` stopped at the schema check.
 - No check in a real Claude Code, Codex, agy or Gemini CLI session.
 - No database tests: the Brief names none.
 

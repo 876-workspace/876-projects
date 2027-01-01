@@ -50,13 +50,6 @@ Line numbers are those of this branch. None of these is repaired here. For each:
 - It could be routed in `bin.ts` as the record check is.
 - Run. Sure.
 
-### An invalid task in a list costs the notices of that call
-
-- `cli/src/integration/hook-run.ts:610` (`sentTodoList`).
-- `tasks` from the tool call is cast and not checked. An entry that is `null` makes `currentTitle` throw. `raceHookTimeout` catches it, so the notices of finished workers are not shown for that call either.
-- Entries that are not objects should be skipped.
-- Ran `todoReminder` with such a list and read the rest. Sure about the error, fairly sure about the effect.
-
 ### The handbook still says that a long Issue always needs a Goal
 
 - `sdk/src/guidance/seed.ts:1113` and `:1294`.
@@ -84,10 +77,3 @@ Line numbers are those of this branch. None of these is repaired here. For each:
 - The first three fail on each run, with and without this phase. At least one compares the address of a Git remote and gets `https://` in place of `git@`, so the Git settings of the machine are the likely cause. The engine test fails on some runs only, and not always the same one.
 - Tests should not read the Git settings of the machine, and the engine test should not depend on time.
 - Run on `310d68bf` and on this branch. Sure that they fail; the causes are not confirmed. A run with an empty Git configuration would settle the first.
-
-### The database schema check fails on the plan branch
-
-- `ReminderOffset.retryAt` in `apps/api/prisma`.
-- It is a `DateTime` without `@db.Timestamptz(3)`, so `check:database` fails and `verify` on GitHub stays red for every pull request of this plan. The tests after that step do not run.
-- The column should get the type, with a migration.
-- Run: `node scripts/check-database-schema.mjs`. Sure.

@@ -221,6 +221,21 @@ describe('PostToolUse todo reminder', () => {
     )
   })
 
+  it('keeps the notices of children when a stored task is not an object', async () => {
+    const homeDir = await session({
+      todoList: old(),
+      tasks: [
+        null as never,
+        { id: '2', title: 'Report', status: 'in_progress' },
+      ],
+      delegating: delegating(),
+    })
+    const api = apiFor(store([notice('n1', 'child.report')]))
+    const { additionalContext } = context(await use(homeDir, { api }))
+    expect(additionalContext).toContain('shows "Report" as current')
+    expect(additionalContext).toContain('n1')
+  })
+
   it.each([
     ['a sub-agent event', { payload: { agent_id: 'a1' } }],
 

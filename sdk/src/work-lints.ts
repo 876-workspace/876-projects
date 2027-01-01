@@ -690,7 +690,8 @@ export function checkRecordWrite(
   }
   if (resource !== 'issue') return []
 
-  const type = text('type').trim().toLowerCase()
+  // The server still takes `typeKey`, the earlier name of `type`.
+  const type = (text('type').trim() || text('typeKey').trim()).toLowerCase()
   if (create && !text('summary').trim())
     problems.push('Issue needs a plain-language summary (summary).')
   if (!type || type === 'task') {

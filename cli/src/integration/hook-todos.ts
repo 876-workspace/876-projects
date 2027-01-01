@@ -4,12 +4,14 @@ export const TODO_REMINDER_MS = 15 * 60_000
 /** Pause between reminders for a session that has no step to name. */
 const NO_LIST_REMINDER_MS = 60 * 60_000
 
+/** The list comes from a tool call or a file, so an entry can be anything. */
 function currentTitle(
   list: readonly { title: string; status: string }[] | null | undefined
 ): string | undefined {
+  const items = list?.filter((item) => typeof item?.title === 'string')
   return (
-    list?.find((item) => item.status === 'in_progress') ??
-    list?.find((item) => item.status === 'pending')
+    items?.find((item) => item.status === 'in_progress') ??
+    items?.find((item) => item.status === 'pending')
   )?.title
 }
 
