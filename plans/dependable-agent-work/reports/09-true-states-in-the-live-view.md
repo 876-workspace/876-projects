@@ -72,3 +72,6 @@ Render `LiveWorkers` (or a run timeline) with these executions, at 360 and 1280 
 - A canceled parent with a running child: the parent right before the child.
 - A plan map with a completed step that has a crashed agent, before an open step: the step in view,
   and the button for earlier steps where another completed step has only finished agents.
+
+Header count: a quiet parent in view is now counted by the word on its row ("stopped", also for a replaced one, or "done"), in the list header and the card summary; one test, 3 cases, failed before.
+Checks: `vitest run src/features/agents` 408 passed; ESLint on the four changed files and web `tsc --noEmit` exit 0; no dev server or browser.

@@ -486,12 +486,15 @@ const plural = (n: number, one: string, many = `${one}s`) =>
   `${n} ${n === 1 ? one : many}`
 
 /** Truthful header in plain words, e.g. "3 running · 1 done"; zero groups are left out. */
-export function countsSummary(counts: GroupedRows['counts']): string {
+export function countsSummary(
+  counts: GroupedRows['counts'] & { stopped?: number }
+): string {
   const parts = [
     counts.live ? `${counts.live} running` : null,
     counts.queued ? `${counts.queued} queued` : null,
     counts.attention ? `${counts.attention} need attention` : null,
     counts.done ? `${counts.done} done` : null,
+    counts.stopped ? `${counts.stopped} stopped` : null,
   ].filter(Boolean)
   return parts.join(' · ')
 }

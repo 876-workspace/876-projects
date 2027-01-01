@@ -464,6 +464,15 @@ export function foldAgents(executions: PresenceExecution[], now: number) {
     }
     inView.push(...parents, row)
   }
+  // A quiet row pulled into view is counted by the word on its face.
+  const shown = { ...counts, stopped: 0 }
+  for (const row of quiet) {
+    if (hidden.has(row.id)) continue
+    const { label } = statuses.get(row.id)!
+    if (label === 'Done') shown.done += 1
+    else if (label === 'Inactive') shown.attention += 1
+    else shown.stopped += 1
+  }
   const sortedQuiet = quiet
     .filter((row) => hidden.has(row.id))
     .sort(newestFirst)
@@ -472,7 +481,8 @@ export function foldAgents(executions: PresenceExecution[], now: number) {
   const ids = new Set(executions.map((execution) => execution.id))
   return {
     statuses,
-    counts,
+    counts: shown,
+    live,
     inView,
     finished: done.filter((row) => hidden.has(row.id)).sort(newestFirst),
     failures: launchFailureGroups(sortedQuiet, statuses),

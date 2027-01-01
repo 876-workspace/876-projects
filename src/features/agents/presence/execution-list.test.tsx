@@ -871,15 +871,22 @@ describe('finished agents behind one line', () => {
     [
       'canceled',
       { outcome: 'cancelled', endReason: null, supersededBy: null },
+      '1 stopped',
     ],
-    ['replaced', { supersededBy: 'run-2', endReason: null }],
-  ])('keeps a %s parent right before its running child', (_, patch) => {
+    ['replaced', { supersededBy: 'run-2', endReason: null }, '1 stopped'],
+    [
+      'finished, workless',
+      { outcome: 'completed', startedAt: 40, changedPathCount: 0 },
+      '1 done',
+    ],
+  ])('keeps and counts a %s parent before its child', (_, patch, word) => {
     const parent = failed(patch)
     const child = { ...running(2), parentId: 'failed', depth: 2 }
     render(
       <LiveWorkers executions={[running(1), child, parent]} now={500} />
     )
     expect(titles()).toEqual(['Running 1', 'Failed worker', 'Running 2'])
+    expect(heading()).toHaveTextContent(`Agents · 2 running · ${word}`)
     expect(screen.queryByTestId('finished-agents')).toBeNull()
   })
 
