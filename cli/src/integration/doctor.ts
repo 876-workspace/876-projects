@@ -96,10 +96,10 @@ export async function runDoctor(
   options?: DoctorOptions
 ): Promise<DoctorCheck[]> {
   const checks: DoctorCheck[] = []
-  const file = await readCredentialsFile(env.homeDir)
+  const processEnv = options?.env ?? process.env
+  const file = await readCredentialsFile(env.homeDir, processEnv)
   const creds = file?.active === 'login' ? file.legacy : null
   const connect = file?.active === 'connect' ? file.connect : null
-  const processEnv = options?.env ?? process.env
   const path = credentialsPath(env.homeDir)
   if (!creds && !connect) {
     checks.push({
@@ -262,7 +262,7 @@ export async function runDoctor(
       detail: `the daemon, pid ${outside}, runs outside ${SYSTEMD_UNIT}; run eight76 daemon restart to move it into the service`,
     })
   const refresh = await readRefreshRecord(
-    daemonPaths(env.homeDir, process.env).dir
+    daemonPaths(env.homeDir, processEnv).dir
   )
   if (refresh.result)
     checks.push({

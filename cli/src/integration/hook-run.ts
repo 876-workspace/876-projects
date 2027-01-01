@@ -433,12 +433,12 @@ async function resolveApi(deps: HookDeps): Promise<HookSessionApi | null> {
             delegationToken: PROJECTS_DELEGATION_TOKEN,
           },
           undefined,
-          deps.homeDir
+          deps
         )
       : null
   }
   const legacy = await readCredentials(deps.homeDir)
-  if (legacy) return createHookSessionApi(legacy, undefined, deps.homeDir)
+  if (legacy) return createHookSessionApi(legacy, undefined, deps)
   // No platform key on this machine: fall back to the OAuth connect session,
   // whose per-read access token helper refreshes and persists on expiry.
   try {
@@ -457,7 +457,7 @@ async function resolveApi(deps: HookDeps): Promise<HookSessionApi | null> {
         ),
       },
       undefined,
-      { homeDir: deps.homeDir }
+      { homeDir: deps.homeDir, env: deps.env }
     )
   } catch {
     return null
