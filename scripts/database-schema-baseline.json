@@ -103,7 +103,6 @@
       "state-check:EngagementSelection.status",
       "state-check:Execution.role",
       "state-check:Execution.sessionActivityKind",
-      "state-check:Execution.status",
       "state-check:ExecutionItem.kind",
       "state-check:ExecutionItem.status",
       "state-check:ExecutionNotice.kind",

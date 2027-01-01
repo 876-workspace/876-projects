@@ -31,6 +31,7 @@ import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
+  AGENT_SESSION_OUTCOMES,
   AGENT_SESSION_STAGES,
   unfinishedChildren,
   type AgentSession,
@@ -94,8 +95,6 @@ const endedSessions = new Set<string>()
 const ownedChildSessions = new Map<string, Set<string>>()
 /** Live child sessions whose parent ended on this connection, keyed by `${org}`. */
 const detachedOwnedChildren = new Map<string, Set<string>>()
-/** Organizations whose bound parent session ended on this connection. */
-const endedBoundSessionOrgs = new Set<string>()
 /** Brief refs joined by a session on this connection, keyed by `${org}:${sessionId}`. */
 const sessionBriefRefs = new Map<string, Set<string>>()
 /** Live child session joined for a Brief under a parent, keyed by `${org}:${parentId}:${briefRef}`. */
@@ -134,7 +133,6 @@ function forgetOwnedSessions() {
   endedBoundSessions.clear()
   ownedChildSessions.clear()
   detachedOwnedChildren.clear()
-  endedBoundSessionOrgs.clear()
   sessionBriefRefs.clear()
   ownedBriefChildren.clear()
 }
@@ -154,7 +152,6 @@ function releaseEndedCurrentSession(organizationId: string, endedId: string) {
     if (briefKey.includes(briefPrefixToken)) ownedBriefChildren.delete(briefKey)
   }
   sessionBriefRefs.delete(key)
-  endedBoundSessionOrgs.add(organizationId)
   if (currentSession === endedId) {
     currentSession = undefined
     attemptedRequestPidAdoption = false
@@ -661,7 +658,7 @@ export const sessionSchemas = {
   }),
   'session.end': z.object({
     session: text.optional(),
-    outcome: z.enum(['completed', 'failed', 'cancelled', 'handed_off']),
+    outcome: z.enum(AGENT_SESSION_OUTCOMES),
     summary: text.max(2000),
     endReason: z.enum(AGENT_END_REASONS).optional(),
     endDetail: text.max(900).optional(),
@@ -1442,7 +1439,7 @@ export function registerAgentSessionTools(
               )
               if (moved.error) return toolError(moved.error)
               const session = moved.data
-              endedBoundSessionOrgs.delete(org)
+              endedBoundSessions.delete(`${org}:${conversationKey()}`)
               if (!hasRequestThread()) setCurrentSession(session.id)
               noteSessionActivity(session.id)
               await syncRootPidEntry(session.id, session.nativeRef ?? undefined)
@@ -1541,7 +1538,7 @@ export function registerAgentSessionTools(
             if (result.error) return toolError(result.error)
             const { session, url } = result.data
             if (!a.parent) {
-              endedBoundSessionOrgs.delete(org)
+              endedBoundSessions.delete(`${org}:${conversationKey()}`)
               if (!hasRequestThread()) setCurrentSession(session.id)
               noteSessionActivity(session.id)
               await syncRootPidEntry(
@@ -1730,7 +1727,7 @@ export function registerAgentSessionTools(
           !isDetachedOwnedChildSession(org, a.session) &&
           !endedOwnSession(org, a.session) &&
           (config.principal ||
-            endedBoundSessionOrgs.has(org) ||
+            endedBoundSessions.has(`${org}:${conversationKey()}`) ||
             !(await isUntakenWorkerSession(client, org, a.session)))
         ) {
           return toolError(

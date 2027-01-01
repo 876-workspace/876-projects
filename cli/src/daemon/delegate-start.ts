@@ -2,10 +2,17 @@ import { existsSync } from 'node:fs'
 
 import type { DelegateStartPayload } from '@876/projects/agent-daemon'
 
+import { describeApiError } from '../api-error.js'
+import { claimContext } from '../claim-context.js'
 import type { HostEnvironment } from '../env.js'
 import type { DelegationApi } from './delegations.js'
+import {
+  DependencyWaitError,
+  unfinishedWorkers,
+  waitForWorkers,
+} from './dependency-wait.js'
 import { delegationReader } from './independent.js'
-import { markLaunchFailed } from './launch-confirmation.js'
+import { endNotStoredLine, markLaunchFailed } from './launch-confirmation.js'
 import {
   delegateLaunchResult,
   launchRefusal,
@@ -14,8 +21,6 @@ import {
   startRecipe,
   type LaunchRefusal,
 } from './recipe-launch.js'
-
-const DEPENDENCY_POLL_MS = 15_000
 
 /** A daemon's answer to a start from another machine: what a launch there prints. */
 export type DelegateStartAnswer =
@@ -30,6 +35,13 @@ export type DelegateStartAnswer =
     }
   | ({ ok: false; executionId: string } & LaunchRefusal)
 
+type Start = {
+  controller: AbortController
+  /** A Rex block runs for it, so only Rex can stop it now. */
+  blockStarted: boolean
+  done: Promise<void>
+}
+
 /**
  * Starts the launches other machines send here, through the same recipe as
  * `eight76 delegate` on this machine. A launch that waits for other workers is
@@ -39,10 +51,18 @@ export function createDelegateStarter(options: {
   host: HostEnvironment
   machineLabel: () => Promise<string>
   log: (message: string) => void
+  /** Hands a started block to the forwarder without waiting for its event. */
+  onStarted?: (
+    blockRef: string,
+    executionId: string,
+    pid: number | null
+  ) => Promise<void>
   pollMs?: number
 }) {
   const stopping = new AbortController()
   const waiting = new Map<string, Promise<void>>()
+  /** Launches that can still be canceled here. */
+  const starts = new Map<string, Start>()
 
   const refuse = async (
     api: DelegationApi,
@@ -50,13 +70,23 @@ export function createDelegateStarter(options: {
     error: unknown
   ): Promise<DelegateStartAnswer> => {
     const refusal = launchRefusal(error)
-    await markLaunchFailed(api, executionId, null, refusal.error)
-    return { ok: false, executionId, ...refusal }
+    const stored = await markLaunchFailed(api, executionId, null, refusal.error)
+    return {
+      ok: false,
+      executionId,
+      ...refusal,
+      ...(stored.ok
+        ? {}
+        : {
+            error: `${refusal.error} ${endNotStoredLine(executionId, stored.error)}`,
+          }),
+    }
   }
 
   const launch = async (
     api: DelegationApi,
-    payload: DelegateStartPayload
+    payload: DelegateStartPayload,
+    start: Start
   ): Promise<DelegateStartAnswer> => {
     try {
       const recipe = await prepareRecipe({
@@ -68,53 +98,87 @@ export function createDelegateStarter(options: {
         worktree: payload.worktree,
         worktreeSetup: payload.worktreeSetup,
         maxRuntimeMs: payload.maxRuntimeMs,
+        maxWaitMs: payload.maxWaitMs,
+        signal: start.controller.signal,
         grants: payload.grants,
         capabilities: payload.capabilities,
         ...(payload.install !== undefined ? { install: payload.install } : {}),
       })
-      // The workers it waited for have finished, and may never have been here.
-      const started = await startRecipe(api, options.host.homeDir, recipe, [])
+      const started = await startRecipe(api, options.host.homeDir, recipe)
+      start.blockStarted = true
+      await options
+        .onStarted?.(started.blockRef, payload.executionId, started.pid)
+        .catch((error: unknown) =>
+          options.log(
+            `${payload.executionId} was not handed to the forwarder: ${String(error)}`
+          )
+        )
       return delegateLaunchResult(recipe, started, true)
     } catch (error) {
       return refuse(api, payload.executionId, error)
     }
   }
 
-  const sleep = () =>
-    new Promise<void>((resolve) => {
-      const done = () => {
-        clearTimeout(timer)
-        stopping.signal.removeEventListener('abort', done)
-        resolve()
-      }
-      const timer = setTimeout(done, options.pollMs ?? DEPENDENCY_POLL_MS)
-      stopping.signal.addEventListener('abort', done)
-    })
-
   const launchAfter = async (
     api: DelegationApi,
     payload: DelegateStartPayload,
-    after: string[]
+    after: string[],
+    start: Start
   ) => {
-    let pending = after
-    while (pending.length) {
-      await sleep()
+    const { executionId } = payload
+    try {
+      await waitForWorkers({
+        api,
+        after,
+        maxWaitMs: payload.maxWaitMs,
+        signal: AbortSignal.any([stopping.signal, start.controller.signal]),
+        ...(options.pollMs ? { pollMs: options.pollMs } : {}),
+        cancelled: async () =>
+          Boolean((await readExecution(api, executionId))?.finishedAt),
+      })
+    } catch (error) {
       if (stopping.signal.aborted) {
         await markLaunchFailed(
           api,
-          payload.executionId,
+          executionId,
           null,
-          `The daemon on ${await options.machineLabel()} stopped while this launch waited for ${pending.join(', ')}. Launch it again.`
+          `The daemon on ${await options.machineLabel()} stopped while this launch waited for ${after.join(', ')}. Launch it again.`
         )
         return
       }
-      const own = await readExecution(api, payload.executionId)
-      if (own?.finishedAt) return
-      pending = await unfinished(api, pending)
+      // A canceled launch has ended already.
+      if (error instanceof DependencyWaitError && error.kind === 'cancelled')
+        return
+      const refused = await refuse(api, executionId, error)
+      if (!refused.ok)
+        options.log(`${executionId} did not start: ${refused.error}`)
+      return
     }
-    const answer = await launch(api, payload)
-    if (!answer.ok)
-      options.log(`${payload.executionId} did not start: ${answer.error}`)
+    const answer = await launch(api, payload, start)
+    if (!answer.ok) options.log(`${executionId} did not start: ${answer.error}`)
+  }
+
+  /**
+   * Adds this machine's repository and branch to the Issue claim made where
+   * the launch was sent from, which could not know them.
+   */
+  const claimLocation = async (
+    api: DelegationApi,
+    { executionId, cwd }: DelegateStartPayload
+  ) => {
+    const location = await claimContext(options.host.homeDir, cwd)
+    if (!location.repository) return
+    const claimed = await api.projects.agentSessions.claimLocation(
+      api.organizationId,
+      executionId,
+      { ...location, repository: location.repository }
+    )
+    if (claimed.error)
+      throw new LaunchRefusedError({
+        kind: claimed.error.code ?? 'claim-refused',
+        error: describeApiError(claimed.error),
+        reason: 'invalid-config',
+      })
   }
 
   return {
@@ -123,35 +187,70 @@ export function createDelegateStarter(options: {
       payload: DelegateStartPayload
     ): Promise<DelegateStartAnswer> {
       const { executionId, cwd } = payload
-      let after: string[]
+      let finish!: () => void
+      const start: Start = {
+        controller: new AbortController(),
+        blockStarted: false,
+        done: new Promise<void>((resolve) => (finish = resolve)),
+      }
+      starts.set(executionId, start)
+      const end = () => {
+        starts.delete(executionId)
+        finish()
+      }
+      let queued = false
       try {
-        if (!existsSync(cwd))
-          throw new LaunchRefusedError({
-            kind: 'workspace-missing',
-            error: `Working directory ${cwd} does not exist on ${await options.machineLabel()}.`,
-            reason: 'invalid-config',
-          })
-        after = await unfinished(api, await recordedAfter(api, executionId))
-      } catch (error) {
-        return refuse(api, executionId, error)
-      }
-      if (!after.length) return launch(api, payload)
-      waiting.set(
-        executionId,
-        launchAfter(api, payload, after)
-          .catch((error: unknown) =>
-            options.log(`${executionId} did not start: ${String(error)}`)
+        let after: string[]
+        try {
+          if (!existsSync(cwd))
+            throw new LaunchRefusedError({
+              kind: 'workspace-missing',
+              error: `Working directory ${cwd} does not exist on ${await options.machineLabel()}.`,
+              reason: 'invalid-config',
+            })
+          await claimLocation(api, payload)
+          after = await unfinishedWorkers(
+            api,
+            await recordedAfter(api, executionId)
           )
-          .finally(() => waiting.delete(executionId))
-      )
-      return {
-        ok: true,
-        state: 'queued',
-        executionId,
-        queuedReason: `waiting for ${after.join(', ')}`,
-        after,
-        warnings: [],
+        } catch (error) {
+          return await refuse(api, executionId, error)
+        }
+        if (!after.length) return await launch(api, payload, start)
+        queued = true
+        waiting.set(
+          executionId,
+          launchAfter(api, payload, after, start)
+            .catch((error: unknown) =>
+              options.log(`${executionId} did not start: ${String(error)}`)
+            )
+            .finally(() => {
+              waiting.delete(executionId)
+              end()
+            })
+        )
+        return {
+          ok: true,
+          state: 'queued',
+          executionId,
+          queuedReason: `waiting for ${after.join(', ')}`,
+          after,
+          warnings: [],
+        }
+      } finally {
+        if (!queued) end()
       }
+    },
+    /**
+     * Stops a launch that has not started a block yet, waiting or installing.
+     * False when there is none, so that the caller stops the running worker.
+     */
+    async cancel(executionId: string): Promise<boolean> {
+      const start = starts.get(executionId)
+      if (!start) return false
+      start.controller.abort()
+      await start.done
+      return !start.blockStarted
     },
     /** Launches that wait for other workers; a restart now would lose them. */
     get waiting() {
@@ -196,18 +295,4 @@ async function recordedAfter(
       `Could not read what ${executionId} waits for: ${recorded.error?.message ?? 'delegation was not found'}`
     )
   return snapshot.after ?? []
-}
-
-/** One that cannot be read counts as unfinished, so nothing starts too early. */
-async function unfinished(
-  api: DelegationApi,
-  executionIds: string[]
-): Promise<string[]> {
-  const read = await Promise.all(
-    executionIds.map(async (id) => ({
-      id,
-      done: Boolean((await readExecution(api, id))?.finishedAt),
-    }))
-  )
-  return read.filter((item) => !item.done).map((item) => item.id)
 }

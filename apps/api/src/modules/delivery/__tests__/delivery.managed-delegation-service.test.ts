@@ -1403,8 +1403,8 @@ describe('delivery.managed-delegation-service', () => {
         id: 'exec_dead_orch',
         tenantId: 'tnt_1',
         runId: 'run_parent',
-        status: 'cancelled',
-        sessionOutcome: 'cancelled',
+        status: 'canceled',
+        sessionOutcome: 'canceled',
         finishedAt: 1_700_000_000n,
       })
 
@@ -1416,7 +1416,7 @@ describe('delivery.managed-delegation-service', () => {
       expect(result.data).toBeNull()
       expect(result.error?.code).toBe('projects/delegation-execution-terminal')
       expect(result.error?.message).toContain('exec_dead_orch')
-      expect(result.error?.message).toContain('cancelled')
+      expect(result.error?.message).toContain('canceled')
       expect(repository.createManagedDelegation).not.toHaveBeenCalled()
     })
 

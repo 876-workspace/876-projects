@@ -753,7 +753,7 @@ export function handBackEnd(
     case 'cancelled':
     case 'canceled':
       return {
-        outcome: 'cancelled',
+        outcome: 'canceled',
         summary: 'Sub-agent was interrupted before it finished',
         endReason: 'canceled',
         ...(error ? { endDetail: error } : {}),

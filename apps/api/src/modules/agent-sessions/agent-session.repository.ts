@@ -9,6 +9,7 @@ import {
   TERMINAL_RUN_STATUSES,
 } from '../delivery/delivery.lifecycle.js'
 import { expirePendingAccessRequests } from '../delivery/index.js'
+import { skipOpenTodos } from '../delivery/delivery.open-todos.js'
 import { produceChildLostNotice } from '../delivery/delivery.notice-service.js'
 import {
   endClosedRunExecutions,
@@ -738,8 +739,8 @@ export async function reconcile(
   const staleEnded = await tx.execution.updateMany({
     where: stale,
     data: {
-      status: 'cancelled',
-      sessionOutcome: 'cancelled',
+      status: 'canceled',
+      sessionOutcome: 'canceled',
       finishedAt: timestamp,
       updatedAt: timestamp,
       reportSummary: 'Auto-ended after one hour without server activity.',
@@ -752,8 +753,8 @@ export async function reconcile(
   const staleChildEnded = await tx.execution.updateMany({
     where: staleChild,
     data: {
-      status: 'cancelled',
-      sessionOutcome: 'cancelled',
+      status: 'canceled',
+      sessionOutcome: 'canceled',
       finishedAt: timestamp,
       updatedAt: timestamp,
       reportSummary: STALLED_CHILD_SUMMARY,
@@ -915,7 +916,7 @@ export async function reconcile(
         (r) => r.kind === 'recovery'
       )
       let nextStatus: 'completed' | 'canceled' | 'failed'
-      let nextOutcome: 'completed' | 'handed_off' | 'cancelled' | 'failed'
+      let nextOutcome: 'completed' | 'handed_off' | 'canceled' | 'failed'
       if (finalReport) {
         if (finalReport.result === 'failed') {
           nextStatus = 'failed'
@@ -929,7 +930,7 @@ export async function reconcile(
         }
       } else if (binding.runtimeStatus === 'cancelled') {
         nextStatus = 'canceled'
-        nextOutcome = 'cancelled'
+        nextOutcome = 'canceled'
       } else if (cleanExit) {
         // The result is not known, so a person or the parent must review it.
         nextStatus = 'completed'
@@ -1042,7 +1043,7 @@ export async function reconcile(
           tenantId,
           id: { in: nonBindingIds },
           finishedAt: timestamp,
-          status: 'cancelled',
+          status: 'canceled',
         },
         select: { id: true },
       })
@@ -1050,6 +1051,7 @@ export async function reconcile(
     }
   }
   if (reconciledIds.size > 0) {
+    await skipOpenTodos(tx, tenantId, [...reconciledIds], timestamp)
     await expirePendingAccessRequests(
       tx,
       tenantId,

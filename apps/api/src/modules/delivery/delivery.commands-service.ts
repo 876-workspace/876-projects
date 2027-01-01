@@ -175,6 +175,7 @@ export async function submitDaemonCommand(
       ...(input.maxRuntimeMs !== undefined
         ? { maxRuntimeMs: input.maxRuntimeMs }
         : {}),
+      ...(input.maxWaitMs !== undefined ? { maxWaitMs: input.maxWaitMs } : {}),
       ...(input.reportPath !== undefined
         ? { reportPath: input.reportPath }
         : {}),
@@ -456,10 +457,7 @@ export async function cancelExecution(
     return {
       data: {
         executionId: outcome.executionId,
-        status:
-          outcome.executionStatus === 'cancelled'
-            ? 'canceled'
-            : outcome.executionStatus,
+        status: outcome.executionStatus,
         alreadyEnded: true,
         cancelledCommands: outcome.cancelledCommands,
         cancelCommand: null,

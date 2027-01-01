@@ -107,6 +107,24 @@ it('sends only names, manifests and profile to the API', async () => {
   expect(result.content[0]!.text).toContain('1 entities (1 new)')
 })
 
+it('keeps the first 50 prisma files by name, whatever the disk lists first', async () => {
+  const dir = await workspace()
+  const schema = join(dir, 'apps/api/prisma/schema')
+  await rm(join(schema, 'a.prisma'))
+  const ids = Array.from({ length: 60 }, (_, index) =>
+    String(index).padStart(2, '0')
+  )
+  // Written from the middle: neither creation order nor its reverse is sorted.
+  for (const id of [...ids.slice(25), ...ids.slice(0, 25)])
+    await writeFile(join(schema, `${id}.prisma`), `model M${id} {\n}\n`)
+  const names = await collectDocsNames(
+    dir,
+    { containers: [{ path: 'apps/api' }] } as never,
+    []
+  )
+  expect(names[0]!.models).toEqual(ids.slice(0, 50).map((id) => `M${id}`))
+})
+
 it('bounds prisma files, skips oversized schemas, and tolerates bad OpenAPI', async () => {
   const dir = await workspace()
   // One model in each file, so the count of models is the count of files read.

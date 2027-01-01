@@ -167,6 +167,8 @@ export function buildContinuationNote(input: {
       ].includes(t.status)
   )
 
+  const skipped = input.tasks.filter((t) => t.status === 'skipped')
+
   const allChangedPaths = [
     ...new Set([...input.changedPaths, ...recovery.changedPaths]),
   ]
@@ -188,6 +190,7 @@ export function buildContinuationNote(input: {
     ...titleLines('In progress', doing),
     ...titleLines('Blocked', blocked),
     ...titleLines('Not started', todo),
+    ...titleLines('Skipped', skipped),
   ]
   if (leftLines.length > 0) {
     lines.push(...leftLines)

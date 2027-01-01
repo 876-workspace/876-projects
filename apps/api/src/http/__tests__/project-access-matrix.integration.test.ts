@@ -514,6 +514,7 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       criterionId: string
       taskId: string
       goalId: string
+      approvalId: string
       cycleId: string
       taskListId: string
       discussionId: string
@@ -847,6 +848,21 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
           name: `${label} Goal ${suffix}`,
           createdAt: now,
           updatedAt: now,
+        },
+      })
+      const approvalId = generateId('deliveryApproval')
+      await prisma.deliveryApproval.create({
+        data: {
+          id: approvalId,
+          tenantId: TENANT_ID,
+          projectId,
+          goalId,
+          coversDecisions: true,
+          coversMerges: false,
+          coversDeploy: false,
+          via: 'web',
+          approvedByUserId: USERS.admin.userId,
+          createdAt: now,
         },
       })
       const cycleId = generateId('cycle')
@@ -1284,6 +1300,7 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         criterionId,
         taskId,
         goalId,
+        approvalId,
         cycleId,
         taskListId,
         discussionId,
@@ -1670,6 +1687,8 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         ':pageRef': target.pageId,
         ':pageId': target.pageId,
         ':planId': target.planId,
+        ':goalId': target.goalId,
+        ':approvalId': target.approvalId,
         ':phaseId': target.phaseId,
         ':runId': target.runId,
         ':stepId': target.stepId,
@@ -1796,6 +1815,8 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
             path.includes(':taskId') ||
             path.includes(':receiptId') ||
             path.includes(':planId') ||
+            path.includes(':approvalId') ||
+            path.includes('/delivery/goals/:goalId/') ||
             path.includes(':phaseId') ||
             path.includes(':baselineId') ||
             path.includes(':timeEntryId') ||

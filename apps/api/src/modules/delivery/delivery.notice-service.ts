@@ -302,7 +302,7 @@ export async function produceChildExitedNotice(params: {
     const fix = params.fixText ? ` ${params.fixText}` : ''
     text = `failed to start (${cause}). Nothing ran.${fix}`
   } else if (params.status === 'cancelled') {
-    const reason = reasonText || causeText || 'cancelled'
+    const reason = reasonText || causeText || 'canceled'
     text = `was stopped (${reason}).`
   } else if (params.status === 'lost') {
     const reason = reasonText || causeText || 'process gone'

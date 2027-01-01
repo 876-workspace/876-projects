@@ -72,10 +72,6 @@ describe('execution lifecycle', () => {
   it('does not return running work to queued', () => {
     expect(canTransitionExecution('running', 'queued')).toBe(false)
   })
-
-  it('treats British-spelled cancelled execution status as terminal', () => {
-    expect(isTerminalExecutionStatus('cancelled')).toBe(true)
-  })
 })
 
 describe('execution timestamps', () => {

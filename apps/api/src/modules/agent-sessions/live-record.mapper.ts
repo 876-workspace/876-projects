@@ -66,11 +66,7 @@ export type StateColumns = {
   runtimeStatus: string | null
 }
 
-const FINISHED_STATUSES: readonly string[] = [
-  'completed',
-  'canceled',
-  'cancelled',
-]
+const FINISHED_STATUSES: readonly string[] = ['completed', 'canceled']
 
 /**
  * The one state of a session: the first rule that matches wins (D03). The
@@ -99,9 +95,7 @@ function liveOutcome(
   if (session.sessionOutcome !== null)
     return session.sessionOutcome as AgentSessionOutcome
   if (session.status === 'completed') return 'completed'
-  return session.status === 'canceled' || session.status === 'cancelled'
-    ? 'cancelled'
-    : null
+  return session.status === 'canceled' ? 'canceled' : null
 }
 
 export function liveCounts(states: Iterable<LiveState>): LiveAgentCounts {

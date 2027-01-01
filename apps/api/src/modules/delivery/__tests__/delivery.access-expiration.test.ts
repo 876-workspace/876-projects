@@ -27,7 +27,7 @@ const mocks = vi.hoisted(() => {
       update: vi.fn(),
       updateMany: vi.fn(),
     },
-    runTask: { updateMany: vi.fn() },
+    runTask: { updateMany: vi.fn(async () => ({ count: 0 })) },
     runTaskAttempt: { updateMany: vi.fn() },
     deliveryEvent: { create: vi.fn() },
   }

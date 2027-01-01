@@ -98,6 +98,8 @@ export function createAgentSessionRouter(): Router {
   const projectIdForSessionParam = (req: Request, organizationId: string) =>
     projectIdForSession(organizationId, sessionParam(req))
   const guardWriter = requireSessionWriter(sessionParam)
+  /** For what the machine that starts the worker does for it. */
+  const guardReporter = requireSessionWriter(sessionParam, { report: true })
   const guardSessionRead = requireProjectAccessVia(
     projectIdForSessionParam,
     'read',
@@ -138,6 +140,11 @@ export function createAgentSessionRouter(): Router {
     '/delivery/agent-sessions/:sessionId/path-check',
     [...auth, orgScope, guardSessionWrite, guardWriter],
     controller.checkPath
+  )
+  router.post(
+    '/delivery/agent-sessions/:sessionId/claim-location',
+    [...auth, orgScope, guardSessionWrite, guardReporter],
+    controller.locateClaim
   )
   router.get(
     '/delivery/issue-claims/index',

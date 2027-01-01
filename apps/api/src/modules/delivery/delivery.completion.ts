@@ -277,6 +277,21 @@ export function isOpenCompletionBriefStatus(status: string): boolean {
   return OPEN_COMPLETION_BRIEF_STATUSES.includes(status)
 }
 
+/**
+ * A to-do in one of these states needs nothing more, so it never holds a Run.
+ * The end of a session skips the to-dos it left open. A skipped correction is
+ * the exception: its work is still owed.
+ */
+export const SETTLED_TASK_STATUSES = ['completed', 'canceled', 'skipped']
+
+export function isSettledTask(task: {
+  status: string
+  taskClass?: string | null
+}): boolean {
+  if (task.taskClass === 'correction' && task.status === 'skipped') return false
+  return SETTLED_TASK_STATUSES.includes(task.status)
+}
+
 export function resolveResultCompletionBlockers(
   state: RunCompletionState,
   result: RunResult,
@@ -288,13 +303,16 @@ export function resolveResultCompletionBlockers(
   ).filter((blocker) => result === 'completed' || blocker.kind === 'executions')
   if (result !== 'completed') return blockers
   const unresolved = [
-    ['briefs', (state.briefs ?? []).filter((brief) => isOpenCompletionBriefStatus(brief.status))],
+    [
+      'briefs',
+      (state.briefs ?? []).filter((brief) =>
+        isOpenCompletionBriefStatus(brief.status)
+      ),
+    ],
     [
       'tasks',
       (state.taskAttempts ?? []).filter(
-        (task) =>
-          isSemanticTaskClass(task.taskClass) &&
-          !['completed', 'canceled'].includes(task.status)
+        (task) => isSemanticTaskClass(task.taskClass) && !isSettledTask(task)
       ),
     ],
     [
@@ -448,8 +466,8 @@ export function resolveTrackingRequirements(
     reason: openSteps.length ? 'Steps not terminal' : undefined,
     relatedIds: openSteps.map((s) => s.id),
   })
-  const openTasks = (state.taskAttempts ?? []).filter((task) =>
-    ['pending', 'in-progress', 'blocked', 'failed'].includes(task.status)
+  const openTasks = (state.taskAttempts ?? []).filter(
+    (task) => !isSettledTask(task)
   )
   requirements.push({
     kind: 'tasks',

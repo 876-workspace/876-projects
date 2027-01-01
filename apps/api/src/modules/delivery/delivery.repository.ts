@@ -33,6 +33,7 @@ import {
   deliveryEventData,
 } from './delivery.event-repository.js'
 import { EXECUTION_STATUS_EVENTS } from './delivery.lifecycle.js'
+import { skipOpenTodos } from './delivery.open-todos.js'
 import { allocateDecisionNumber } from './delivery.decision-number.repository.js'
 import { flagDecisionDependentsForReview } from './delivery.decision-dependents.repository.js'
 import {
@@ -669,7 +670,11 @@ export async function getCompletionRequirements(
         },
         orderBy: [{ taskId: 'asc' }, { attemptNumber: 'desc' }],
         distinct: ['taskId'],
-        select: { taskId: true, status: true },
+        select: {
+          taskId: true,
+          status: true,
+          task: { select: { taskClass: true } },
+        },
       }),
       prisma.projectDevelopmentPolicy.findFirst({
         where: { tenantId, projectId },
@@ -709,6 +714,7 @@ export async function getCompletionRequirements(
     taskAttempts: taskAttempts.map((task) => ({
       id: task.taskId,
       status: task.status,
+      taskClass: task.task.taskClass,
     })),
     policy,
     run,
@@ -2176,6 +2182,8 @@ export async function createDecision(params: {
   decidedAt?: bigint | null
   decidedByUserId?: string | null
   decidedByExecutionId?: string | null
+  acceptedVia?: string | null
+  acceptedRevision?: number | null
   provenance?: string
   sourceRef?: string | null
   revisionAuthor: { userId: string | null; executionId: string | null }
@@ -2227,6 +2235,8 @@ export async function createDecision(params: {
         decidedAt: params.decidedAt ?? null,
         decidedByUserId: params.decidedByUserId ?? null,
         decidedByExecutionId: params.decidedByExecutionId ?? null,
+        acceptedVia: params.acceptedVia ?? null,
+        acceptedRevision: params.acceptedRevision ?? null,
         provenance: params.provenance ?? 'native',
         sourceRef: params.sourceRef ?? null,
         currentRevision: 1,
@@ -2276,6 +2286,8 @@ export async function updateDecision(
     decidedAt?: bigint | null
     decidedByUserId?: string | null
     decidedByExecutionId?: string | null
+    acceptedVia?: string
+    acceptedRevision?: number
     revision?: {
       note: string | null
       userId: string | null
@@ -2964,7 +2976,7 @@ export async function recordProcessHeartbeat(params: {
       SELECT id FROM projects_executions
       WHERE tenant_id = ${params.tenantId} AND id = ${params.executionId}
         AND status = 'running'
-        AND session_outcome IS DISTINCT FROM 'cancelled'
+        AND session_outcome IS DISTINCT FROM 'canceled'
         ${params.parentExecutionId === undefined ? Prisma.empty : Prisma.sql`AND parent_execution_id = ${params.parentExecutionId}`}
       FOR UPDATE
     ), alive AS (
@@ -3101,8 +3113,7 @@ export async function updateProcessRuntime(params: {
       const canceled =
         currentStatus === 'cancelled' ||
         execution.status === 'canceled' ||
-        execution.status === 'cancelled' ||
-        execution.sessionOutcome === 'cancelled'
+        execution.sessionOutcome === 'canceled'
       const rexCancellation =
         params.provider === 'rex' &&
         params.runtimeStatus === 'exited' &&
@@ -3253,13 +3264,23 @@ export async function updateProcessRuntime(params: {
             },
           })
           if (corrected) {
-            if (execution.status === 'queued' || execution.status === 'running')
+            if (
+              execution.status === 'queued' ||
+              execution.status === 'running'
+            ) {
+              await skipOpenTodos(
+                tx,
+                params.tenantId,
+                [execution.id],
+                params.updatedAt
+              )
               await expirePendingAccessRequests(
                 tx,
                 params.tenantId,
                 [execution.id],
                 params.updatedAt
               )
+            }
             // Only annotate a daemon-authored synthetic report; do not change
             // its result, finalization, or a worker's own report.
             const recovery = await tx.executionReport.findFirst({
@@ -3560,7 +3581,7 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
           data: {
             status: endedStatus,
             ...(endedStatus === 'canceled'
-              ? { sessionOutcome: 'cancelled' }
+              ? { sessionOutcome: 'canceled' }
               : rexMaxRuntime
                 ? { sessionOutcome: 'failed' }
                 : {}),
@@ -3597,6 +3618,12 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
             },
           },
         })
+        await skipOpenTodos(
+          tx,
+          params.tenantId,
+          [execution.id],
+          params.updatedAt
+        )
         await expirePendingAccessRequests(
           tx,
           params.tenantId,
@@ -4456,13 +4483,19 @@ export async function createExecution(
             data: {
               nativeRef: null,
               status: 'canceled',
-              sessionOutcome: 'cancelled',
+              sessionOutcome: 'canceled',
               finishedAt: placeBrief.supersedeRoot.timestamp,
               reportSummary: placeBrief.supersedeRoot.summary,
               terminationReason: placeBrief.supersedeRoot.terminationReason,
               updatedAt: placeBrief.supersedeRoot.timestamp,
             },
           })
+          await skipOpenTodos(
+            tx,
+            data.tenantId,
+            [placeBrief.supersedeRoot.id],
+            placeBrief.supersedeRoot.timestamp
+          )
           await expirePendingAccessRequests(
             tx,
             data.tenantId,
@@ -4654,7 +4687,7 @@ export async function supersedeRootExecutionForAttempt(params: {
       data: {
         nativeRef: null,
         status: 'canceled',
-        sessionOutcome: 'cancelled',
+        sessionOutcome: 'canceled',
         finishedAt: params.timestamp,
         reportSummary: params.summary,
         terminationReason: params.terminationReason,
@@ -4662,6 +4695,7 @@ export async function supersedeRootExecutionForAttempt(params: {
       },
       select: { tenantId: true },
     })
+    await skipOpenTodos(tx, updated.tenantId, [params.id], params.timestamp)
     await expirePendingAccessRequests(
       tx,
       updated.tenantId,
@@ -4921,9 +4955,13 @@ export async function takeOverExecutions(
         status: 'interrupted',
         finishedAt: timestamp,
         updatedAt: timestamp,
-        terminationReason: `Taken over by Execution ${successorId}; previous outcome was not recorded.`,
+        terminationReason: formatEndReason(
+          'taken-over',
+          `Continued by session ${successorId}.`
+        ),
       },
     })
+    await skipOpenTodos(tx, tenantId, [predecessorId], timestamp)
     await expirePendingAccessRequests(tx, tenantId, [predecessorId], timestamp)
     const takeoverEvent = deliveryEventData(
       tenantId,
@@ -5018,29 +5056,7 @@ export async function updateExecutionIfStatus(
     const row = rows[0] ?? null
     if (!row) return null
     if (params.status && isTerminalExecutionStatus(params.status)) {
-      const status = params.status === 'completed' ? 'completed' : 'skipped'
-      const taskData = {
-        status,
-        ...(status === 'completed' ? { completedAt: params.updatedAt } : {}),
-        updatedAt: params.updatedAt,
-      }
-      await tx.runTask.updateMany({
-        where: {
-          tenantId,
-          assignedExecutionId: id,
-          status: { in: ['pending', 'in-progress', 'in_progress'] },
-        },
-        data: { ...taskData, revision: { increment: 1 } },
-      })
-      await tx.runTaskAttempt.updateMany({
-        where: {
-          tenantId,
-          runId: execution.runId,
-          executionId: id,
-          status: { in: ['pending', 'in-progress', 'in_progress'] },
-        },
-        data: taskData,
-      })
+      await skipOpenTodos(tx, tenantId, [id], params.updatedAt)
       await expirePendingAccessRequests(tx, tenantId, [id], params.updatedAt)
     }
     const events = event ? (Array.isArray(event) ? event : [event]) : []

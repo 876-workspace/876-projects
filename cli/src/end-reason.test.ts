@@ -86,7 +86,7 @@ describe('classifyWorkerEnd', () => {
     })
     expect(
       classifyWorkerEnd({ ...base, signal: 'SIGINT', exitCode: null }).outcome
-    ).toBe('cancelled')
+    ).toBe('canceled')
     expect(
       classifyWorkerEnd({ ...base, exitCode: 0, reportResult: 'completed' })
     ).toEqual({ outcome: 'completed', reason: 'completed', detail: null })

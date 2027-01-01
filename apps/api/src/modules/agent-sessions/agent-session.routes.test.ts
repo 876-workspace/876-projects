@@ -19,6 +19,7 @@ const service = vi.hoisted(() => ({
   moveBucketSessionToIssue: vi.fn(),
 }))
 const issueClaims = vi.hoisted(() => ({
+  claimLocation: vi.fn(),
   claimOrCreate: vi.fn(),
 }))
 
@@ -28,6 +29,7 @@ vi.mock('../issue-claims/issue-claim.api.js', async (importOriginal) => {
     await importOriginal<typeof import('../issue-claims/issue-claim.api.js')>()
   return {
     ...actual,
+    claimLocation: issueClaims.claimLocation,
     claimOrCreate: issueClaims.claimOrCreate,
   }
 })
@@ -44,6 +46,9 @@ vi.mock('../software/project-access.js', async (importOriginal) => {
     await importOriginal<typeof import('../software/project-access.js')>()
   return {
     ...actual,
+    attachOrganizationProjectScope:
+      () => (_req: unknown, _res: unknown, next: () => void) =>
+        next(),
     requireProjectAccessVia:
       () => (_req: unknown, _res: unknown, next: () => void) =>
         next(),
@@ -459,6 +464,22 @@ describe('who may change a session', () => {
     const response = await end(person('usr_bob'))
     expect(response.status).toBe(503)
     expect(service.end).not.toHaveBeenCalled()
+  })
+
+  it('takes where a claim is from the owner of the machine sent the start', async () => {
+    issueClaims.claimLocation.mockResolvedValue({
+      data: { claims: 1 },
+      error: null,
+    })
+    const locate = (userId: string) =>
+      request(createApp(person(userId)))
+        .post(`${basePath}/agex_1/claim-location`)
+        .send({ repository: '876-workspace/876-projects' })
+    expect((await locate('usr_host')).status).toBe(403)
+    expect(issueClaims.claimLocation).not.toHaveBeenCalled()
+
+    vi.mocked(sessions.machinesSentTo).mockResolvedValue([shared])
+    expect((await locate('usr_host')).status).toBe(200)
   })
 
   it('checks the session that claims an Issue', async () => {

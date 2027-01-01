@@ -77,7 +77,7 @@ The two tests are `asks who may change a session before a Brief attempt moves it
 - The database configs other than delivery. Of the knowledge config, only `project-access-matrix` ran.
 - Typecheck of `mcp`, the web app and `cli`, and ESLint. The Brief names none of them.
 - Two real accounts against a running API.
-- The newest `feature/dependable-agent-work` (`1f804d0e0`) is not merged into this branch. A trial merge of `HEAD` has no conflict.
+- The plan branch with phases 2, 5, 10 and 11 is merged in; after that merge the changed tests and the typecheck of `apps/api` were run again.
 
 ## Known limitations
 
