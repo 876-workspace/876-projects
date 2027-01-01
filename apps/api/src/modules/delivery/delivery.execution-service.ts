@@ -28,6 +28,7 @@ import {
   sanitizeTerminationReason,
 } from '@876/projects/agent-end-reason'
 import { normalizeExecutionRole } from '@876/projects/contracts'
+import { redactSecretShapes, redactSecretsIn } from '@876/projects/secret-shapes'
 import {
   isBriefClosedForAttempts,
   resolveLatestBriefAttemptId,
@@ -520,7 +521,7 @@ export async function recordExternalExecution(
           model: input.model,
           recordedByUserId: options.recordedByUserId,
         },
-        reportMarkdown: input.reportMarkdown,
+        reportMarkdown: redactSecretShapes(input.reportMarkdown),
         canReadIssue: options.canReadIssue,
       },
     }
@@ -1314,10 +1315,10 @@ export async function submitExecutionReport(
     {
       status,
       ...(body.reportMarkdown !== undefined
-        ? { reportMarkdown: body.reportMarkdown }
+        ? { reportMarkdown: redactSecretsIn(body.reportMarkdown) }
         : {}),
       ...(body.reportSummary !== undefined
-        ? { reportSummary: body.reportSummary }
+        ? { reportSummary: redactSecretsIn(body.reportSummary) }
         : {}),
       ...(body.reportResult !== undefined
         ? { reportResult: body.reportResult }
@@ -2007,7 +2008,7 @@ export async function joinBriefAttempt(
         continuationOfExecutionId,
         continuationNote:
           body.continuationNote !== undefined
-            ? body.continuationNote
+            ? redactSecretsIn(body.continuationNote)
             : (caller.continuationNote ?? null),
         sessionTitle: caller.sessionTitle ?? storedBrief.title,
         ...(body.nativeRef !== undefined ? { nativeRef: body.nativeRef } : {}),
@@ -2178,7 +2179,7 @@ export async function joinBriefAttempt(
       nativeRef: movedNativeRef,
       ...(movedNativeRef ? { reuseNativeBriefAttempt: true } : {}),
       continuationOfExecutionId,
-      continuationNote: body.continuationNote ?? null,
+      continuationNote: redactSecretsIn(body.continuationNote ?? null),
       sourceRef: null,
       sessionTitle: storedBrief.title,
       sessionStage: 'implementing',

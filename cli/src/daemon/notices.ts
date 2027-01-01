@@ -48,7 +48,9 @@ export function formatEndNotice(input: {
       : end.endClass === 'quota' || end.endClass === 'auth'
         ? sanitizeHarnessRefusal(end.endDetail ?? lastLines)
         : safe(end.endDetail ?? (end.endClass === 'ok' ? 'process completed' : lastLines || 'process ended'))
-  const resume = end.endClass === 'ok'
+  const resume = end.reportsUnknown
+    ? 'Read its reports in Projects before you delegate again.'
+    : end.endClass === 'ok'
     ? 'Review the report and changes.'
     : end.modelError
       ? 'Choose a model the harness supports, then delegate again.'
@@ -66,7 +68,7 @@ export function formatEndNotice(input: {
     : input.changedFiles === null
       ? 'change count unavailable'
       : `${input.changedFiles} ${input.changedFiles === 1 ? 'file' : 'files'} changed`
-  return `${head}${attempts}${input.executionId ? `\nexecution: ${safe(input.executionId)}` : ''}\nevidence: ${evidence}\nwork: worktree ${safe(input.cwd)} (${changeCount}), report ${input.reportWritten ? 'written' : 'not written'}. ${resume}${leftovers}`.slice(0, 2000)
+  return `${head}${attempts}${input.executionId ? `\nexecution: ${safe(input.executionId)}` : ''}\nevidence: ${evidence}\nwork: worktree ${safe(input.cwd)} (${changeCount}), report ${end.reportsUnknown ? 'not known, because Projects could not be read' : input.reportWritten ? 'written' : 'not written'}. ${resume}${leftovers}`.slice(0, 2000)
 }
 
 /**

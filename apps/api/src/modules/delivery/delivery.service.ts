@@ -37,6 +37,7 @@ import { ensurePolicy } from './delivery.policy-repository.js'
 
 const DECLARED_WAIT_MAX_SECONDS = 4 * 60 * 60
 export type { CompletionBlocker } from '@876/projects/contracts'
+import { redactSecretsIn } from '@876/projects/secret-shapes'
 
 export function expirePendingAccessRequests(
   ...args: Parameters<typeof repository.expirePendingAccessRequests>
@@ -612,7 +613,7 @@ export async function createRun(
     executionPattern: body.executionPattern ?? null,
     baseRevision: body.baseRevision ?? null,
     result: body.result ?? null,
-    completionSummary: body.completionSummary ?? null,
+    completionSummary: redactSecretsIn(body.completionSummary ?? null),
     trackingPolicySnapshot,
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -902,7 +903,7 @@ export async function updateRun(
         : {}),
       ...(body.result !== undefined ? { result: body.result } : {}),
       ...(body.completionSummary !== undefined
-        ? { completionSummary: body.completionSummary }
+        ? { completionSummary: redactSecretsIn(body.completionSummary) }
         : {}),
       ...(body.declaredWait !== undefined
         ? {

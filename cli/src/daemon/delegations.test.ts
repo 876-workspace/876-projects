@@ -1970,6 +1970,8 @@ if (process.env.TEST_QUOTA === '1') {
         lost: false,
         outputTail: '',
         durationMs: 5000,
+        report: 'none',
+        startup: false,
         ...over,
       })
       async function launchRex() {
@@ -2040,7 +2042,7 @@ if (process.env.TEST_QUOTA === '1') {
       ])(
         'suspends the route on a %s exit and falls back once',
         async (_name, reason, tail) => {
-          const { fake, exit } = await launchRex()
+          const { fake, exit, queueReport } = await launchRex()
           await exit(
             terminal({ exitCode: 1, terminationReason: tail, outputTail: tail })
           )
@@ -2054,10 +2056,46 @@ if (process.env.TEST_QUOTA === '1') {
           expect(fake.created[0]).toMatchObject({
             parentExecutionId: 'exec_parent',
             briefId: 'brf_42',
-            continuationNote: expect.stringMatching(/^fallback after/),
+            // Regression: PROJ-1580, the note named a report that nobody filed.
+            continuationNote: expect.stringMatching(
+              /^fallback after .* read the recovery report for exec_initial/
+            ),
           })
+          expect(queueReport).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+              kind: 'recovery',
+              sourceRef: 'daemon:recovery:exec_initial',
+              bodyMarkdown: expect.stringContaining(tail),
+            })
+          )
           expect(runInRex).toHaveBeenCalledOnce()
           expect(fake.launch.revokeDelegationToken).toHaveBeenCalled()
+        }
+      )
+
+      it('names no recovery report for a worker that its quota stopped at the start', async () => {
+        const { fake, exit, queueReport } = await launchRex()
+        const tail = "You've hit your usage limit. Resets in 20h48m"
+        await exit(
+          terminal({
+            exitCode: 1,
+            terminationReason: tail,
+            outputTail: tail,
+            startup: true,
+          })
+        )
+        expect(queueReport).not.toHaveBeenCalled()
+        expect(fake.created).toMatchObject([
+          { continuationNote: expect.not.stringContaining('recovery report') },
+        ])
+      })
+
+      it.each(['filed', 'unreadable'] as const)(
+        'files no recovery report for a lost worker whose reports are %s',
+        async (report) => {
+          const { exit, queueReport } = await launchRex()
+          await exit(terminal({ exitCode: null, lost: true, report }))
+          expect(queueReport).not.toHaveBeenCalled()
         }
       )
 

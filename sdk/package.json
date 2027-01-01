@@ -244,6 +244,12 @@
       "import": "./dist/delegations.js",
       "default": "./dist/delegations.js"
     },
+    "./secret-shapes": {
+      "projects-source": "./src/secret-shapes.ts",
+      "types": "./dist/secret-shapes.d.ts",
+      "import": "./dist/secret-shapes.js",
+      "default": "./dist/secret-shapes.js"
+    },
     "./route-health": {
       "projects-source": "./src/route-health.ts",
       "types": "./dist/route-health.d.ts",

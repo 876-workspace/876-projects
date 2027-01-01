@@ -1,3 +1,4 @@
+import { reportFileState } from './worker-file-report.js'
 import { createRetryAfterFetch } from './retry-after.js'
 import { retryRejectedServiceToken } from '../integration/service-token-store.js'
 import { resolve } from 'node:path'
@@ -1142,6 +1143,7 @@ export async function startDelegation(
   const rexMetadata: RexLaunchMetadata = {
     cwd,
     reportPath: resolvedReportPath,
+    reportFileBefore: await reportFileState(cwd, resolvedReportPath),
     harness: route.harness,
     accountRef: resolvedAccount.accountRef,
     usageAccount: resolvedAccount.label,
