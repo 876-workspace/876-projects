@@ -1,3 +1,4 @@
+import { inspect } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   resolve: vi.fn(),
@@ -117,6 +118,7 @@ vi.mock('./agent-session.repository.js', () => ({
   replaceTaskWorkers: mocks.replaceWorkers,
   diagnoseInvalidTaskWorkers: mocks.diagnoseInvalidWorkers,
   projectOfSession: mocks.projectOfSession,
+  sessionLine: async () => [],
   listOwnershipFacts: mocks.ownershipFacts,
 }))
 // The queries themselves run against Postgres in session-tree.integration.test.ts.
@@ -167,6 +169,7 @@ vi.mock('../delivery/delivery.attempt-service.js', () => ({
   deriveRunAttempts: (_runs: string[], found: unknown) => found,
 }))
 import { getError } from '../../http/errors.js'
+import { RightsNotAskedError, withParentRights } from './agent-session.owner.js'
 import * as service from './agent-session.service.js'
 
 /** The session of a read, without its revision. */
@@ -1288,6 +1291,36 @@ Without Projects access, return report for orchestrator to save, then:
     const data = tx.execution.update.mock.calls.at(-1)![0].data
     expect(data.terminationReason).toMatch(/^usage-limit: Limit hit/)
     expect(data.terminationReason).not.toContain('sk-abcdefghijklmnop')
+  })
+  it('stores what an agent writes in an update without credentials', async () => {
+    rows.push(row())
+    await service.update('org', 'root', {
+      title: 'Use DB_PASSWORD=hunter2',
+      note: 'The login was DB_PASSWORD=hunter2 today.',
+      tasks: [{ title: 'Try DB_PASSWORD=hunter2', status: 'in_progress' }],
+    })
+    expect(tx.execution.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          sessionTitle: 'Use DB_PASSWORD=[redacted]',
+          sessionNote: 'The login was DB_PASSWORD=[redacted] today.',
+        }),
+      })
+    )
+    const stored = inspect(rows, { depth: null })
+    expect(stored).toContain('Try DB_PASSWORD=[redacted]')
+    expect(stored).not.toContain('hunter2')
+  })
+  it('stores what an agent writes at a start without credentials', async () => {
+    const result = await service.start('org', {
+      title: 'Use DB_PASSWORD=hunter2',
+      projectKey: 'PRJ',
+      plan: ['Try DB_PASSWORD=hunter2'],
+      summary: 'With DB_PASSWORD=hunter2.',
+    })
+    expect(result.data?.session.title).toBe('Use DB_PASSWORD=[redacted]')
+    const stored = inspect([rows, mocks.issue.mock.calls], { depth: null })
+    expect(stored).not.toContain('hunter2')
   })
   it('requires and persists acknowledgement of unfinished children', async () => {
     rows.push(
@@ -2533,7 +2566,7 @@ describe('session activity', () => {
         })
         const refuse = vi.fn(async () => {
           expect(inTransaction).toBe(false)
-          return getError('agent-sessions/not-yours')
+          return { error: getError('agent-sessions/not-yours') }
         })
 
         const result = await service.start(
@@ -3067,6 +3100,74 @@ describe('session activity', () => {
       (child) => child.id === 'child-exited-runtime'
     )
     expect(exitedChild?.accessRequests).toEqual([])
+  })
+})
+
+describe('an owner that changes twice in one request', () => {
+  /** A parent that works for somebody else each time its owner is read again. */
+  const changed = vi.fn(async () => {
+    throw new RightsNotAskedError()
+  })
+  const askParent = async () => ({ error: null, confirm: changed })
+  beforeEach(() => {
+    changed.mockClear()
+    rows.push(row(), row('theirs', { role: 'orchestrator' }))
+    mocks.projectOfSession.mockResolvedValue('project')
+  })
+
+  it('answers busy to a start under that parent', async () => {
+    const result = await service.start(
+      'org',
+      { title: 'Mine', projectKey: 'PRJ', parent: { sessionId: 'theirs' } },
+      'usr_2',
+      async () => true,
+      'usr_2',
+      askParent
+    )
+    expect(result.error?.code).toBe('projects/database-busy')
+    expect(changed).toHaveBeenCalledTimes(2)
+  })
+
+  it('answers busy to a start that moves its own session to a Brief', async () => {
+    const run = {
+      ...row().run,
+      issue: { creatorActorId: 'agent-sessions:standing' },
+    }
+    rows.push(row('standing', { nativeRef: 'claude-code:standing', run }))
+    mocks.placeOfOpenNativeRef.mockResolvedValue({
+      id: 'standing',
+      projectId: 'project',
+    })
+    const result = await service.start(
+      'org',
+      { title: 'Mine', briefId: 'brief', nativeRef: 'claude-code:standing' },
+      'usr_2',
+      async () => true,
+      'usr_2',
+      askParent
+    )
+    expect(result.error?.code).toBe('projects/database-busy')
+    expect(changed).toHaveBeenCalledTimes(2)
+    expect(tx.execution.update).not.toHaveBeenCalled()
+  })
+
+  it('answers busy to an update that moves a session under it', async () => {
+    const result = await service.update(
+      'org',
+      'root',
+      { parentId: 'theirs' },
+      { askSession: askParent, canWriteProject: async () => true },
+      { ownerUserId: null, askAgain: async () => null }
+    )
+    expect(result.error?.code).toBe('projects/database-busy')
+    expect(changed).toHaveBeenCalledTimes(2)
+  })
+
+  it('answers busy to a new worker under it', async () => {
+    await expect(withParentRights(changed)).resolves.toMatchObject({
+      error: { code: 'projects/database-busy' },
+    })
+    expect(changed).toHaveBeenCalledTimes(2)
   })
 })
 

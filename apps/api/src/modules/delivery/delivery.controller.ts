@@ -172,6 +172,10 @@ import {
   projectWriteCheck,
   resolveProjectActor,
 } from '../software/project-access.js'
+import {
+  attemptQuestion,
+  parentQuestion,
+} from '../agent-sessions/agent-session.access.js'
 
 export async function applyRunWorkflow(req: Request, res: Response) {
   const params = runParamsSchema.parse(req.params)
@@ -851,7 +855,16 @@ export async function joinBriefAttempt(req: Request, res: Response) {
   const result = await executionService.joinBriefAttempt(
     params.organizationId,
     params.briefId,
-    body
+    {
+      ...body,
+      askParent: parentQuestion(
+        req,
+        res,
+        params.organizationId,
+        params.briefId
+      ),
+      askSession: attemptQuestion(req, res, params.organizationId),
+    }
   )
   return sendProjectsResult(
     res,
@@ -1431,12 +1444,21 @@ export async function listExecutions(req: Request, res: Response) {
 
 export async function createExecution(req: Request, res: Response) {
   const params = runIssueParamsSchema.parse(req.params)
+  const body = createExecutionBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
     await executionService.createExecution(
       params.organizationId,
       params.runId,
-      createExecutionBodySchema.parse(req.body)
+      body,
+      {
+        askParent: parentQuestion(
+          req,
+          res,
+          params.organizationId,
+          body.briefId ?? undefined
+        ),
+      }
     ),
     201
   )
@@ -1457,6 +1479,12 @@ export async function recordExternalExecution(req: Request, res: Response) {
       {
         recordedByUserId: actor.userId ?? actor.attestedUserId ?? null,
         canReadIssue: (id) => canReadIssueForRequest(req, res, id),
+        askParent: parentQuestion(
+          req,
+          res,
+          params.organizationId,
+          input.briefId
+        ),
       }
     ),
     201
@@ -1945,7 +1973,8 @@ export async function createDelegation(req: Request, res: Response) {
       body,
       callerPrincipal,
       getActorUserId(req, res),
-      await resolveRunCreatorUserId(req, res)
+      await resolveRunCreatorUserId(req, res),
+      parentQuestion(req, res, params.organizationId, body.briefId)
     ),
     201
   )

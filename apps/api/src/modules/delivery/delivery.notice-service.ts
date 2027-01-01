@@ -18,6 +18,7 @@ import {
 } from '@876/projects/delegation-policy'
 import type { EndClass } from '@876/projects/agent-end-reason'
 import {
+  HARNESS_REFUSAL_MAX_CHARS,
   sanitizeActivityText,
   sanitizeHarnessRefusal,
 } from '@876/projects/agent-activity'
@@ -30,6 +31,9 @@ import type { DelegationCallerPrincipal } from './delivery.managed-delegation-se
 import { UNPLANNED_ACTOR_ID } from './delivery.lifecycle.js'
 import * as repository from './delivery.repository.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
+
+/** Room for a whole refusal and what to do next. */
+const END_NOTICE_MAX_CHARS = 2000
 
 export function formatResetTime(
   resetAt: bigint | number | null | undefined
@@ -286,8 +290,11 @@ export async function produceChildExitedNotice(params: {
   const refused = params.endClass === 'quota' || params.endClass === 'auth'
   const reasonText = refused
     ? sanitizeHarnessRefusal(params.reasonText ?? '')
-    : sanitizeActivityText(params.reasonText)
-  const causeText = sanitizeActivityText(params.causeText)
+    : sanitizeActivityText(params.reasonText, HARNESS_REFUSAL_MAX_CHARS)
+  const causeText = sanitizeActivityText(
+    params.causeText,
+    HARNESS_REFUSAL_MAX_CHARS
+  )
 
   let text = ''
   if (params.status === 'startup_failed') {
@@ -351,10 +358,10 @@ export async function produceChildExitedNotice(params: {
   const summary = params.endNotice
     ? [head, ...(work && head?.startsWith('876-ended:') ? [work] : []), ...rest]
         .join('\n')
-        .slice(0, 2000)
+        .slice(0, END_NOTICE_MAX_CHARS)
     : `${subject}${issueKey ? `, Issue ${issueKey}` : ''}: ${text}`.slice(
         0,
-        300
+        END_NOTICE_MAX_CHARS
       )
   const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
 
