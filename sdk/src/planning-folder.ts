@@ -59,6 +59,13 @@ export type ParsedDecision = {
   recordId?: string
   title: string
   status: 'proposed' | 'accepted' | 'rejected' | 'superseded'
+  /** Set when the status words or an `OPEN:` title make it an open question. */
+  kind?: 'open-question'
+  /**
+   * The phases the front matter names; empty means the whole Plan. Null without
+   * a `phases` key: then the Briefs that name the Decision decide.
+   */
+  phases: number[] | null
   supersedes: number | null
   body: string
   sections: {
@@ -121,6 +128,8 @@ export type ParsedFolder = {
   briefs: ParsedBrief[]
   notes: ParsedBriefNote[]
   decisions: ParsedDecision[]
+  /** Decision files left out of `decisions`: their number is already taken. */
+  duplicateDecisions: { path: string; firstPath: string }[]
   reports: ParsedReport[]
   documents: ParsedDocument[]
   skippedTools: number
@@ -131,6 +140,8 @@ export type ParsedFolder = {
 function parseFrontMatter(content: string): {
   frontMatter: Record<string, unknown>
   body: string
+  /** There is a front matter block, but it is not a YAML mapping. */
+  unreadable?: boolean
 } {
   const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/)
   if (!match) {
@@ -144,9 +155,15 @@ function parseFrontMatter(content: string): {
           ? (parsed as Record<string, unknown>)
           : {},
       body: content.slice(match[0].length),
+      unreadable:
+        parsed != null && (typeof parsed !== 'object' || Array.isArray(parsed)),
     }
   } catch {
-    return { frontMatter: {}, body: content.slice(match[0].length) }
+    return {
+      frontMatter: {},
+      body: content.slice(match[0].length),
+      unreadable: true,
+    }
   }
 }
 
@@ -168,6 +185,161 @@ function toIsoOrString(val: unknown): string | null {
   if (val == null) return null
   if (val instanceof Date) return val.toISOString()
   return String(val)
+}
+
+const DECISION_STATUS_WORDS: Record<string, ParsedDecision['status'] | 'open'> =
+  {
+    proposed: 'proposed',
+    agreed: 'proposed',
+    open: 'open',
+    accepted: 'accepted',
+    rejected: 'rejected',
+    superseded: 'superseded',
+  }
+
+const STATUS_LINE_RE =
+  /^(?:[-*]\s+)?(?:\*\*)?Status(?:\*\*)?[ \t]*:(?:\*\*)?[ \t]*(\S.*)$/im
+
+/** The text that states a Decision's status: front matter, `Status:`, `## Status`. */
+function decisionStatusText(
+  frontMatter: Record<string, unknown>,
+  body: string
+): string | null {
+  const value = frontMatter.status
+  if (value != null && String(value).trim()) return String(value).trim()
+  const prose = stripFencedCodeBlocks(body)
+  const line = prose.match(STATUS_LINE_RE)
+  if (line) return line[1]!.trim()
+  const lines = prose.split(/\r?\n/)
+  const heading = lines.findIndex((entry) => /^##\s+Status\s*$/i.test(entry))
+  if (heading === -1) return null
+  const paragraph: string[] = []
+  for (const entry of lines.slice(heading + 1)) {
+    const text = entry.trim()
+    if (/^#{1,6}\s/.test(text) || (!text && paragraph.length)) break
+    if (text) paragraph.push(text)
+  }
+  return paragraph.join(' ') || null
+}
+
+/** The first word decides; a later "open" makes it an open question. */
+function readDecisionStatus(text: string | null): {
+  status: ParsedDecision['status']
+  open: boolean
+  unknownWord?: string
+} {
+  if (text === null) return { status: 'proposed', open: false }
+  const plain = text.replace(/^[\s*_`["']+/, '')
+  const word = plain.match(/^[a-z]+/i)?.[0] ?? ''
+  const meaning = Object.hasOwn(DECISION_STATUS_WORDS, word.toLowerCase())
+    ? DECISION_STATUS_WORDS[word.toLowerCase()]!
+    : null
+  if (meaning === null)
+    return {
+      status: 'proposed',
+      open: false,
+      unknownWord: word || text.split(/\s+/)[0]!,
+    }
+  if (meaning === 'open' || /\bopen\b/i.test(plain.slice(word.length)))
+    return { status: 'proposed', open: true }
+  return { status: meaning, open: false }
+}
+
+/** `phases: 2`, `phases: [2, 5]` or `phases: all`. */
+function readDecisionPhases(value: unknown): {
+  phases: number[] | null
+  unknown: string[]
+} {
+  if (value == null) return { phases: null, unknown: [] }
+  const numbers = new Set<number>()
+  const unknown: string[] = []
+  let all = false
+  for (const entry of Array.isArray(value) ? value : [value]) {
+    const text = String(entry).trim()
+    if (text.toLowerCase() === 'all') all = true
+    else if (/^\d+$/.test(text) && Number(text) > 0) numbers.add(Number(text))
+    else unknown.push(text)
+  }
+  return { phases: all ? [] : [...numbers].sort((a, b) => a - b), unknown }
+}
+
+/** Whether a Brief names this Decision by its file or number, in this folder. */
+function briefNamesDecision(
+  body: string,
+  decision: Pick<ParsedDecision, 'number' | 'path'>,
+  folder: string
+): boolean {
+  const text = stripFencedCodeBlocks(body)
+  const fileName = decision.path.split('/').pop()!
+  const ownFolder = folder.split('/').filter(Boolean).pop()
+  for (const match of text.matchAll(/(?<![A-Za-z0-9_-])D(\d{2,10})(?!\w)/g)) {
+    if (Number(match[1]) !== decision.number) continue
+    const before = text.slice(0, match.index).match(/[\w./#-]*$/)![0]
+    if (/[/#]/.test(before)) {
+      // A longer path holds another plan, unless it leads into this folder.
+      const segments = before
+        .split('/')
+        .filter((part) => !/^\.{0,2}$/.test(part))
+      if (segments.pop() !== 'decisions') continue
+      if (segments.length && segments.pop() !== ownFolder) continue
+    }
+    const after = text.slice(match.index + match[0].length)
+    const file = after.match(/^-[a-z0-9-]+\.md/)?.[0]
+    if (file) {
+      if (`${match[0]}${file}` === fileName) return true
+      continue
+    }
+    // "D04 of `another-plan`".
+    const otherPlan = after.match(/^`?\s+of\s+`([a-z0-9]+(?:-[a-z0-9]+)+)`/)
+    if (otherPlan && otherPlan[1] !== ownFolder) continue
+    return true
+  }
+  return false
+}
+
+/**
+ * The phases a Decision applies to; empty means the whole Plan. Its own `phases`
+ * key wins; otherwise each phase whose Brief names it is one.
+ */
+export function decisionPhaseNumbers(
+  decision: Pick<ParsedDecision, 'number' | 'path' | 'phases'>,
+  briefs: readonly { number: number; body: string }[],
+  folder: string
+): number[] {
+  if (decision.phases !== null) return decision.phases
+  const named = briefs
+    .filter(
+      (brief) =>
+        brief.number > 0 && briefNamesDecision(brief.body, decision, folder)
+    )
+    .map((brief) => brief.number)
+  return [...new Set(named)].sort((a, b) => a - b)
+}
+
+/** The path of the one problem that counts the files an import cannot accept. */
+const ACCEPTED_DECISIONS_PATH = 'decisions/'
+
+export function acceptedDecisionsProblem(count: number) {
+  return {
+    path: ACCEPTED_DECISIONS_PATH,
+    message: `${count} Decision ${count === 1 ? 'file says' : 'files say'} accepted. An import cannot accept a Decision for an agent, so ${count === 1 ? 'it stays' : 'they stay'} proposed; the approval of the plan accepts ${count === 1 ? 'it' : 'them'}.`,
+  }
+}
+
+/** Adds up the counts of an import that was sent in several requests. */
+export function mergeAcceptedDecisionProblems<
+  T extends { path: string; message: string },
+>(problems: readonly T[]): { path: string; message: string }[] {
+  const counted = problems.filter((p) => p.path === ACCEPTED_DECISIONS_PATH)
+  if (counted.length < 2) return [...problems]
+  const total = counted.reduce(
+    (sum, p) => sum + Number.parseInt(p.message, 10),
+    0
+  )
+  return [
+    ...problems.filter((p) => p.path !== ACCEPTED_DECISIONS_PATH),
+    acceptedDecisionsProblem(total),
+  ]
 }
 
 function extractDecisionSections(markdown: string): ParsedDecision['sections'] {
@@ -873,7 +1045,13 @@ export function parsePlanningFolder(
       const match = fileName.match(DECISION_FILE_RE)
       if (match) {
         const number = parseInt(match[1], 10)
-        const { frontMatter, body } = parseFrontMatter(file.content)
+        const { frontMatter, body, unreadable } = parseFrontMatter(file.content)
+        if (unreadable)
+          problems.push({
+            path: normPath,
+            message:
+              'The front matter could not be read, so its status, phases and supersedes are not applied. Correct the YAML and import again.',
+          })
         const sourceMatch =
           typeof frontMatter.id === 'string'
             ? /^(?:D|#)(\d{2,10})$/i.exec(frontMatter.id.trim())
@@ -890,38 +1068,20 @@ export function parsePlanningFolder(
           .replace(/^(?:D|#)\d{1,10}(?:\s*[:—–-]\s*|\s+)/i, '')
           .trim()
 
-        let status: ParsedDecision['status'] = 'proposed'
-        const fmStatus =
-          typeof frontMatter.status === 'string'
-            ? frontMatter.status.trim().toLowerCase()
-            : null
-        if (
-          fmStatus === 'proposed' ||
-          fmStatus === 'accepted' ||
-          fmStatus === 'rejected' ||
-          fmStatus === 'superseded'
-        ) {
-          status = fmStatus
-        } else {
-          const statusLine = body.match(
-            /^Status:\s*(proposed|accepted|rejected|superseded)/im
-          )
-          if (statusLine) {
-            status = statusLine[1].toLowerCase() as ParsedDecision['status']
-          } else {
-            const statusSection = body.match(/^##\s+Status\s*\n+([a-z]+)/im)
-            if (
-              statusSection &&
-              (statusSection[1].toLowerCase() === 'proposed' ||
-                statusSection[1].toLowerCase() === 'accepted' ||
-                statusSection[1].toLowerCase() === 'rejected' ||
-                statusSection[1].toLowerCase() === 'superseded')
-            ) {
-              status =
-                statusSection[1].toLowerCase() as ParsedDecision['status']
-            }
-          }
-        }
+        const { status, open, unknownWord } = readDecisionStatus(
+          decisionStatusText(frontMatter, body)
+        )
+        if (unknownWord !== undefined)
+          problems.push({
+            path: normPath,
+            message: `The status word "${unknownWord}" was not understood, so the Decision is imported as proposed. Use proposed, agreed, open, accepted, rejected or superseded.`,
+          })
+        const { phases, unknown } = readDecisionPhases(frontMatter.phases)
+        for (const value of unknown)
+          problems.push({
+            path: normPath,
+            message: `"${value}" in phases was not understood. Use a phase number, a list of numbers or all.`,
+          })
 
         let supersedes: number | null = null
         if (typeof frontMatter.supersedes === 'number') {
@@ -940,6 +1100,10 @@ export function parsePlanningFolder(
           ...(recordId ? { recordId } : {}),
           title,
           status,
+          ...(open || /^\s*OPEN:/.test(title)
+            ? { kind: 'open-question' as const }
+            : {}),
+          phases,
           supersedes,
           body,
           sections,
@@ -1130,7 +1294,13 @@ export function parsePlanningFolder(
     return a.slug.localeCompare(b.slug)
   })
 
-  decisions.sort((a, b) => a.number - b.number)
+  const { kept, duplicates } = separateDuplicateDecisions(decisions)
+  for (const { path, firstPath } of duplicates)
+    problems.push({
+      path,
+      message: `${firstPath} already has this Decision number, so this file is not imported. Give it its own number.`,
+    })
+  kept.sort((a, b) => a.number - b.number)
   reports.sort((a, b) => a.briefKey.localeCompare(b.briefKey))
   documents.sort((a, b) => a.path.localeCompare(b.path))
 
@@ -1145,13 +1315,44 @@ export function parsePlanningFolder(
     issueKey,
     briefs,
     notes,
-    decisions,
+    decisions: kept,
+    duplicateDecisions: duplicates,
     reports,
     documents,
     skippedTools,
     manifest,
     problems,
   }
+}
+
+/**
+ * Two files with one number would share one record. The number is the one in
+ * the file name and the one its `id` states; a file that states another number
+ * than its name was renumbered, so its record exists and it goes first.
+ */
+function separateDuplicateDecisions(decisions: readonly ParsedDecision[]) {
+  const byNumber = new Map<number, string>()
+  const byIdentity = new Map<number, string>()
+  const kept: ParsedDecision[] = []
+  const duplicates: ParsedFolder['duplicateDecisions'] = []
+  const ordered = [...decisions].sort(
+    (a, b) =>
+      Number(b.sourceNumber !== undefined) -
+        Number(a.sourceNumber !== undefined) || a.path.localeCompare(b.path)
+  )
+  for (const decision of ordered) {
+    const identity = decision.sourceNumber ?? decision.number
+    const firstPath =
+      byNumber.get(decision.number) ?? byIdentity.get(identity) ?? null
+    if (firstPath !== null) {
+      duplicates.push({ path: decision.path, firstPath })
+      continue
+    }
+    byNumber.set(decision.number, decision.path)
+    byIdentity.set(identity, decision.path)
+    kept.push(decision)
+  }
+  return { kept, duplicates }
 }
 
 export function planImportGoal(
@@ -1220,6 +1421,7 @@ export function formatPlanImportSummary(
     action: string
     reason?: string
     decisionNumber?: number
+    phases?: { added: readonly number[]; removed: readonly number[] }
   }[],
   problems: readonly { path: string; message: string }[] = [],
   documentResult?: {
@@ -1268,6 +1470,18 @@ export function formatPlanImportSummary(
         `Decision #${String(item.decisionNumber).padStart(4, '0')} · ${item.path}`
       )
     }
+  }
+  for (const item of items) {
+    if (!item.phases) continue
+    const changes = (
+      [
+        ['added', item.phases.added],
+        ['removed', item.phases.removed],
+      ] as const
+    )
+      .filter(([, numbers]) => numbers.length > 0)
+      .map(([change, numbers]) => `${change} ${numbers.join(', ')}`)
+    lines.push(`phases: ${item.path}: ${changes.join('; ')}`)
   }
   for (const problem of problems) {
     lines.push(`problem: ${problem.path}: ${problem.message}`)

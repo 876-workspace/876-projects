@@ -1,6 +1,7 @@
 import { PLAN_DOCUMENT_MAX_COUNT } from '@876/projects'
 import type { PlanImportResult } from '@876/projects'
 import {
+  mergeAcceptedDecisionProblems,
   parsePlanningFolder,
   type ParsedFolder,
 } from '@876/projects/planning-folder'
@@ -85,7 +86,15 @@ export function planImportBatches(
     ...parsed.briefs.map((brief) => brief.path),
     ...parsed.notes.map((note) => note.path),
   ])
-  const decisionPaths = new Set(parsed.decisions.map((d) => d.path))
+  // A file with a taken number travels with the first one, or the server would
+  // see it alone and import it.
+  const firstPaths = new Map(
+    parsed.duplicateDecisions.map((d) => [d.path, d.firstPath])
+  )
+  const decisionPaths = new Set([
+    ...parsed.decisions.map((d) => d.path),
+    ...firstPaths.keys(),
+  ])
   const reportPaths = new Set(parsed.reports.map((r) => r.path))
   const documentPaths = parsed.documents.map((d) => d.path)
   const documentSet = new Set(documentPaths.slice(0, PLAN_DOCUMENT_MAX_COUNT))
@@ -103,7 +112,11 @@ export function planImportBatches(
 
   const batches = [
     ...pack(pick(briefPaths), plan, briefNumber),
-    ...pack(pick(decisionPaths), plan),
+    ...pack(
+      pick(decisionPaths),
+      plan,
+      (file) => firstPaths.get(file.path) ?? file.path
+    ),
     ...pack(pick(reportPaths), plan),
     ...pack(pick(documentSet), plan),
   ]
@@ -124,7 +137,12 @@ export function mergePlanImportResults(
   notUploaded: Array<{ path: string; reason: string }> = []
 ): PlanImportResult {
   const items = new Map<string, PlanImportResult['items'][number]>()
-  const problems = new Map<string, PlanImportResult['problems'][number]>()
+  // Added up before duplicates go, or two equal counts would become one.
+  const problems = new Map(
+    mergeAcceptedDecisionProblems(
+      results.flatMap((result) => result.problems)
+    ).map((problem) => [`${problem.path}:${problem.message}`, problem])
+  )
   const documents = { created: 0, updated: 0, unchanged: 0 }
   const skipped = new Map(notUploaded.map((file) => [file.path, file]))
   const missing: NonNullable<PlanImportResult['missingSections']> = []
@@ -142,8 +160,6 @@ export function mergePlanImportResults(
         items.set(key, item)
       }
     }
-    for (const problem of result.problems)
-      problems.set(`${problem.path}:${problem.message}`, problem)
     documents.created += result.documents.created
     documents.updated += result.documents.updated
     documents.unchanged += result.documents.unchanged
