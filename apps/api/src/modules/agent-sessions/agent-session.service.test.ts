@@ -118,6 +118,7 @@ vi.mock('./agent-session.repository.js', () => ({
   replaceTaskWorkers: mocks.replaceWorkers,
   diagnoseInvalidTaskWorkers: mocks.diagnoseInvalidWorkers,
   projectOfSession: mocks.projectOfSession,
+  sessionLine: async () => [],
   listOwnershipFacts: mocks.ownershipFacts,
 }))
 // The queries themselves run against Postgres in session-tree.integration.test.ts.
@@ -168,6 +169,7 @@ vi.mock('../delivery/delivery.attempt-service.js', () => ({
   deriveRunAttempts: (_runs: string[], found: unknown) => found,
 }))
 import { getError } from '../../http/errors.js'
+import { RightsNotAskedError, withParentRights } from './agent-session.owner.js'
 import * as service from './agent-session.service.js'
 
 /** The session of a read, without its revision. */
@@ -3098,6 +3100,51 @@ describe('session activity', () => {
       (child) => child.id === 'child-exited-runtime'
     )
     expect(exitedChild?.accessRequests).toEqual([])
+  })
+})
+
+describe('an owner that changes twice in one request', () => {
+  /** A parent that works for somebody else each time its owner is read again. */
+  const changed = vi.fn(async () => {
+    throw new RightsNotAskedError()
+  })
+  const askParent = async () => ({ error: null, confirm: changed })
+  beforeEach(() => {
+    changed.mockClear()
+    rows.push(row(), row('theirs', { role: 'orchestrator' }))
+    mocks.projectOfSession.mockResolvedValue('project')
+  })
+
+  it('answers busy to a start under that parent', async () => {
+    const result = await service.start(
+      'org',
+      { title: 'Mine', projectKey: 'PRJ', parent: { sessionId: 'theirs' } },
+      'usr_2',
+      async () => true,
+      'usr_2',
+      askParent
+    )
+    expect(result.error?.code).toBe('projects/database-busy')
+    expect(changed).toHaveBeenCalledTimes(2)
+  })
+
+  it('answers busy to an update that moves a session under it', async () => {
+    const result = await service.update(
+      'org',
+      'root',
+      { parentId: 'theirs' },
+      { askSession: askParent, canWriteProject: async () => true },
+      { ownerUserId: null, askAgain: async () => null }
+    )
+    expect(result.error?.code).toBe('projects/database-busy')
+    expect(changed).toHaveBeenCalledTimes(2)
+  })
+
+  it('answers busy to a new worker under it', async () => {
+    await expect(withParentRights(changed)).resolves.toMatchObject({
+      error: { code: 'projects/database-busy' },
+    })
+    expect(changed).toHaveBeenCalledTimes(2)
   })
 })
 

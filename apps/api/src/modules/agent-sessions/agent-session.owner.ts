@@ -1,5 +1,5 @@
 import type { Prisma } from '../../db/generated/prisma/client.js'
-import type { ProjectsError } from '../../http/errors.js'
+import { getError, type ProjectsError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
 import { LOCAL_OPERATOR_USER_ID } from '../../providers/identity/local-service.js'
 import { providers } from '../../providers/index.js'
@@ -60,13 +60,25 @@ export type SessionGrant = {
   confirm: (tx: Prisma.TransactionClient, tenantId: string) => Promise<void>
 }
 
-/** Writes under a parent, and once more when its owner changed meanwhile. */
-export async function withParentRights<T>(write: () => Promise<T>): Promise<T> {
+/** The last try of a write: an owner that changed once more answers "busy", and nothing is written. */
+export async function lastTry<T>(
+  write: () => Promise<T>
+): Promise<T | { data: null; error: ProjectsError }> {
   try {
     return await write()
   } catch (error) {
     if (!(error instanceof RightsNotAskedError)) throw error
-    return write()
+    return { data: null, error: getError('projects/database-busy') }
+  }
+}
+
+/** Writes under a parent, and once more when its owner changed meanwhile. */
+export async function withParentRights<T>(write: () => Promise<T>) {
+  try {
+    return await write()
+  } catch (error) {
+    if (!(error instanceof RightsNotAskedError)) throw error
+    return lastTry(write)
   }
 }
 

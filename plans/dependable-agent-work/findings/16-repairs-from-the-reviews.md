@@ -31,6 +31,20 @@ Defects and gaps seen while reading. None of them is repaired here. "Read" means
 - **What should happen:** somebody decides whether the record keeps the same length.
 - **How it was seen:** read. Sure.
 
+### A session ends before its Brief attempt is placed
+
+- **Where:** `start` with a Brief in `apps/api/src/modules/agent-sessions/agent-session.service.ts`, the write with the text `Moved to a Brief attempt`.
+- **What is wrong:** it commits before `startOnBrief` runs. When placing the attempt is then refused or answers busy, the session stays ended and no attempt takes its place.
+- **What should happen:** both happen together, or the session ends only after the attempt exists.
+- **How it was seen:** read. Sure about the order. Not run.
+
+### The typecheck of the API needs more memory than Node gives
+
+- **Where:** `typecheck` in `apps/api/package.json`.
+- **What is wrong:** `tsc --noEmit` runs out of memory at the default heap. It passes with `--max-old-space-size=6144`, which CI sets and the script does not. `sdk` sets its own.
+- **What should happen:** the script sets it.
+- **How it was seen:** run, once.
+
 ### Text that was stored before
 
 - **Where:** the notes, titles and to-dos of sessions, the details of processes and the notices in the database.
