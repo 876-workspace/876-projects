@@ -34,11 +34,11 @@ const GENERIC_ACTIVITY =
  * Signals that only say a turn ended ("Waiting for the next prompt"). They
  * are activity for liveness, but say nothing about the work, so never shown.
  */
-const IDLE_ACTIVITY = /^waiting for the next prompt\.?$/i
+export const IDLE_ACTIVITY = /^waiting for the next prompt\.?$/i
 const seconds = (iso: string | null | undefined) =>
   iso ? Date.parse(iso) / 1000 : 0
 
-const isUntitled = (title: string | null | undefined) =>
+export const isUntitled = (title: string | null | undefined) =>
   /^(untitled work|untitled)$/i.test((title ?? '').trim())
 
 /**
@@ -46,10 +46,10 @@ const isUntitled = (title: string | null | undefined) =>
  * title names the bucket, not the work, so it never titles a session.
  */
 const UNPLANNED_PLACEHOLDER = /^agent sessions without an issue$/i
+export const isPlaceholderTitle = (title: string) =>
+  UNPLANNED_PLACEHOLDER.test(title.trim())
 const ownSessionTitle = (session: AgentSession) =>
-  session.title && UNPLANNED_PLACEHOLDER.test(session.title.trim())
-    ? null
-    : session.title
+  session.title && isPlaceholderTitle(session.title) ? null : session.title
 
 function flatten(session: AgentSession): AgentSession[] {
   return [
@@ -180,7 +180,7 @@ function byLead(now: number) {
 }
 
 /** One Run's top-level sessions as the lead's tree, the others as rows in it. */
-function runTree(sessions: AgentSession[], now: number): AgentSession {
+export function runTree(sessions: AgentSession[], now: number): AgentSession {
   if (sessions.length === 1) return sessions[0]!
   const [lead, ...others] = [...sessions].sort(byLead(now))
   return {
@@ -202,10 +202,25 @@ function runTree(sessions: AgentSession[], now: number): AgentSession {
 }
 
 /**
- * One entry per live card: the top-level sessions one person has on a Run. A
- * session with no Run, or only the standing no-Issue one, keeps its own card. A
- * session with no recorded user is the viewer's.
+ * What a card is keyed by: the Run and the person. A session with no Run, or
+ * only the standing no-Issue one, keeps its own card. A session with no
+ * recorded user is the viewer's.
  */
+export function runCardKey(
+  session: {
+    id: string
+    runId?: string
+    userId?: string | null
+    unplanned?: boolean
+  },
+  viewerId = ''
+): string {
+  return session.runId && !session.unplanned
+    ? `${session.runId} ${session.userId ?? viewerId}`
+    : session.id
+}
+
+/** One entry per live card: the top-level sessions one person has on a Run. */
 export function groupSessionsByRun(
   sessions: readonly AgentSession[],
   now: number,
@@ -213,10 +228,7 @@ export function groupSessionsByRun(
 ): AgentSession[] {
   const runs = new Map<string, AgentSession[]>()
   for (const session of sessions) {
-    const key =
-      session.runId && !session.unplanned
-        ? `${session.runId} ${session.userId ?? viewerId}`
-        : session.id
+    const key = runCardKey(session, viewerId)
     runs.set(key, [...(runs.get(key) ?? []), session])
   }
   return [...runs.values()].map((run) => runTree(run, now))
@@ -230,6 +242,39 @@ function namedTitle(session: AgentSession, resolved: string): string {
     cleanWorkName(session.assignment?.task?.title) ||
     resolved
   )
+}
+
+/** The harness, model and effort an agent shows, from what it reported. */
+export function presenceAgent(
+  harness: string | null,
+  model: string | null,
+  reasoningEffort: string | null,
+  catalogModel?: { key: string; name: string } | null
+) {
+  const rawEffort = reasoningEffort?.trim() || null
+  const rawModel = model?.trim() || null
+  const { model: cleanModel, inferredEffort } = rawModel
+    ? stripReasoningEffortSuffix(rawModel, rawEffort)
+    : { model: null, inferredEffort: null }
+  const effort = rawEffort ?? inferredEffort
+  const identity = resolvePresenceIdentity({
+    harness,
+    model: cleanModel,
+    reasoningEffort: effort,
+  })
+  const catalog = identity.modelName ? catalogModel : undefined
+  return {
+    harnessName: identity.harnessName,
+    harnessIconKey: identity.harnessIconKey,
+    harnessKey: harness?.trim() || null,
+    modelKey: catalog?.key ?? (identity.modelName ? cleanModel || null : null),
+    // The catalog was asked and has no such model.
+    ...(catalog === null ? { inCatalog: false } : {}),
+    rawModelIdentifier: rawModel,
+    modelName: catalog?.name ?? identity.modelName,
+    modelIconKey: identity.modelIconKey,
+    reasoning: effort ? formatReasoningEffortLabel(effort) : null,
+  }
 }
 
 export function toPresenceExecution(
@@ -269,20 +314,6 @@ export function toPresenceExecution(
         : session.progressStatus === 'no_progress' && aged === 'active'
           ? 'quiet'
           : STATE_MAP[aged]
-  const rawEffort = session.identity.reasoningEffort.value?.trim() || null
-  const rawModel = session.identity.model.value?.trim() || null
-  const { model: cleanModel, inferredEffort } = rawModel
-    ? stripReasoningEffortSuffix(rawModel, rawEffort)
-    : { model: null, inferredEffort: null }
-  const effort = rawEffort ?? inferredEffort
-  const identity = resolvePresenceIdentity({
-    harness: session.identity.harness.value,
-    model: cleanModel,
-    reasoningEffort: effort,
-  })
-  const catalogModel = identity.modelName
-    ? session.identity.catalogModel
-    : undefined
   const todos = toTodos(session)
   const queued = session.processStatus === 'pending' && state !== 'ended'
   // 876 cannot see a cloud agent, so its session is never shown as live, not
@@ -309,16 +340,12 @@ export function toPresenceExecution(
     live,
     queued,
     ...(session.launchFailed ? { launchFailed: true } : {}),
-    harnessName: identity.harnessName,
-    harnessIconKey: identity.harnessIconKey,
-    harnessKey: session.identity.harness.value?.trim() || null,
-    modelKey:
-      catalogModel?.key ?? (identity.modelName ? cleanModel || null : null),
-    // The catalog was asked and has no such model.
-    ...(catalogModel === null ? { inCatalog: false } : {}),
-    rawModelIdentifier: rawModel,
-    modelName: catalogModel?.name ?? identity.modelName,
-    modelIconKey: identity.modelIconKey,
+    ...presenceAgent(
+      session.identity.harness.value,
+      session.identity.model.value,
+      session.identity.reasoningEffort.value,
+      session.identity.catalogModel
+    ),
     title:
       isWorker && live && activityOk
         ? activity
@@ -336,7 +363,6 @@ export function toPresenceExecution(
     assignment: session.assignment,
     runtime: session.runtime,
     runtimeSummary: session.runtimeSummary,
-    reasoning: effort ? formatReasoningEffortLabel(effort) : null,
     currentTask:
       session.currentTask ??
       todos.find((todo) => todo.status === 'in-progress')?.title ??
@@ -369,7 +395,7 @@ const OUTCOME_LABEL = {
   handed_off: 'Handed off',
 } as const
 
-const STAGE_PHASE: Record<
+export const STAGE_PHASE: Record<
   AgentSession['stage'],
   { label: string; tone: PresenceTone }
 > = {

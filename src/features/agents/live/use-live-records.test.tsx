@@ -108,6 +108,32 @@ describe('useLiveRecords', () => {
     unmount()
   })
 
+  // `changes` cannot expand a Goal, so the held name has to survive a poll.
+  it('keeps a Goal name on a change and reads again for a new Goal', async () => {
+    const goal = { object: 'goal', id: 'g1', key: 'g1', name: 'Ship it' }
+    const held = { ...record('live.orchestrator', 'a'), goal }
+    let next = 'g1'
+    serve((url) =>
+      url.pathname.endsWith('/changes')
+        ? list([{ ...held, title: 'Moved', goal: next }], 'lc_2')
+        : list([held], 'lc_1')
+    )
+    const expand = ['data.goal']
+    const { result, unmount } = renderHook(() =>
+      useLiveRecords({ initial: null, enabled: true, scope: 'team', expand })
+    )
+    await settle()
+    await poll()
+    expect(result.current.records[0]).toMatchObject({ title: 'Moved', goal })
+
+    next = 'g2'
+    await poll()
+    expect(requests.at(-1)).toBe(
+      '/api/live/orchestrators?scope=team&expand[]=data.goal&limit=50'
+    )
+    unmount()
+  })
+
   it('holds the agents of one orchestrator and the orchestrator that changed', async () => {
     serve((url) => {
       if (url.pathname.endsWith('/changes'))

@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
+import type { LiveAgentCounts } from '@876/projects/contracts'
 import { AlertCircle, ChevronDown } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
 import {
@@ -86,6 +87,21 @@ export function cardStatusWord(
   return model.status === 'Completed' ? 'Done' : 'Stopped'
 }
 
+/**
+ * Level 1 counts in words. Its `failed` also holds launches that never
+ * started, so it is not called "need attention".
+ */
+function recordedCounts(counts: LiveAgentCounts): string {
+  return [
+    counts.running ? `${counts.running} running` : null,
+    counts.queued ? `${counts.queued} queued` : null,
+    counts.finished ? `${counts.finished} done` : null,
+    counts.failed ? `${counts.failed} failed` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 const ATTENTION = {
   waiting: { label: 'Waiting on you', tone: 'warn' },
   blocked: { label: 'Blocked', tone: 'bad' },
@@ -102,17 +118,23 @@ export function LiveScopeCard({
   now,
   variant = 'standalone',
   onSelect,
+  onExpandedChange,
+  detailsStatus,
 }: {
   model: PresenceCardModel
   now: number
   variant?: 'standalone' | 'embedded'
   onSelect?: (id: string) => void
+  /** Set by a caller that reads the details when the card is opened. */
+  onExpandedChange?: (expanded: boolean) => void
+  /** Loading or failure of that read, shown above the details. */
+  detailsStatus?: ReactNode
 }) {
   const [expanded, setExpanded] = useState(false)
   // Held here so the line stays open when the card changes its layout.
   const fold = useState(false)
   const id = useId()
-  const { executions, terminal, title } = model
+  const { executions, terminal, title, agentCounts } = model
   const lead =
     executions.find((execution) => execution.parentId == null) ?? executions[0]
   const children = executions.filter((execution) => execution !== lead)
@@ -136,13 +158,20 @@ export function LiveScopeCard({
     (execution) =>
       !execution.supersededBy || !childIds.has(execution.supersededBy)
   )
-  const idleUnplanned = isIdleUnplannedCard(model, lead, children)
+  // Level 1 names no worker or tool: counts and activity are the sign of work.
+  const countedWork = Boolean(
+    agentCounts &&
+    (agentCounts.running + agentCounts.queued > 0 ||
+      (lead?.activity && lead.activity.kind !== 'waiting'))
+  )
+  const idleUnplanned =
+    !countedWork && isIdleUnplannedCard(model, lead, children)
   const grouped = groupRows(children, now)
   // Failed launches are named once on the card, not as an agent each.
   const failures = launchFailureGroups(grouped.quiet, grouped.statuses)
   const failedCount = failures.reduce((sum, [, rows]) => sum + rows.length, 0)
   const rollup = [
-    countsSummary(grouped.counts),
+    agentCounts ? recordedCounts(agentCounts) : countsSummary(grouped.counts),
     failedCount
       ? launchFailureLabel(
           failedCount,
@@ -155,12 +184,14 @@ export function LiveScopeCard({
   const isLive =
     !idleUnplanned &&
     !terminal &&
-    executions.some((execution) => execution.live)
+    (executions.some((execution) => execution.live) ||
+      (agentCounts?.running ?? 0) > 0)
   const { shape } = model
-  const working = grouped.live.filter(
-    (execution) => !peerIds.has(execution.id)
-  ).length
-  const orchestrated = shape !== 'solo' && children.length > 0
+  const working =
+    agentCounts?.running ??
+    grouped.live.filter((execution) => !peerIds.has(execution.id)).length
+  const orchestrated =
+    shape !== 'solo' && (children.length > 0 || (agentCounts?.total ?? 0) > 0)
   const showPlanMap = orchestrated && model.todos.length > 0
   const stuckTool = !terminal && lead ? stuckToolLabel(lead, now) : null
   const stageAttention =
@@ -171,6 +202,7 @@ export function LiveScopeCard({
     ? { label: stuckTool, tone: 'bad' }
     : stageAttention
   const hasDetails =
+    Boolean(onExpandedChange) ||
     Boolean(model.sessionTitle) ||
     Boolean(lead?.runtimeSummary || lead?.runtime) ||
     (model.stageHistory?.length ?? 0) > 0 ||
@@ -293,7 +325,10 @@ export function LiveScopeCard({
         {hasDetails ? (
           <button
             type="button"
-            onClick={() => setExpanded(!expanded)}
+            onClick={() => {
+              setExpanded(!expanded)
+              onExpandedChange?.(!expanded)
+            }}
             aria-expanded={expanded}
             aria-controls={id}
             aria-label={`${expanded ? 'Collapse' : 'Expand'} ${title}`}
@@ -336,21 +371,23 @@ export function LiveScopeCard({
         ) : null}
         {orchestrated ? (
           <div className="border-line flex min-w-0 items-center gap-3 border-y py-3">
-            <span aria-hidden className="flex shrink-0 items-center ps-1.5">
-              {current.slice(0, 4).map((child) => (
-                <span
-                  key={child.id}
-                  className="ring-card -ms-1.5 rounded-[10px] ring-2"
-                >
-                  <AgentAvatar execution={child} size="sm" />
-                </span>
-              ))}
-              {current.length > 4 ? (
-                <span className="bg-filled text-fg-muted ring-card -ms-1.5 inline-flex h-7 min-w-7 items-center justify-center rounded-[10px] px-1 text-[11px] font-medium tabular-nums ring-2">
-                  +{current.length - 4}
-                </span>
-              ) : null}
-            </span>
+            {current.length ? (
+              <span aria-hidden className="flex shrink-0 items-center ps-1.5">
+                {current.slice(0, 4).map((child) => (
+                  <span
+                    key={child.id}
+                    className="ring-card -ms-1.5 rounded-[10px] ring-2"
+                  >
+                    <AgentAvatar execution={child} size="sm" />
+                  </span>
+                ))}
+                {current.length > 4 ? (
+                  <span className="bg-filled text-fg-muted ring-card -ms-1.5 inline-flex h-7 min-w-7 items-center justify-center rounded-[10px] px-1 text-[11px] font-medium tabular-nums ring-2">
+                    +{current.length - 4}
+                  </span>
+                ) : null}
+              </span>
+            ) : null}
             <span
               data-testid="agent-rollup"
               className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs tabular-nums"
@@ -448,6 +485,7 @@ export function LiveScopeCard({
       {hasDetails ? (
         <Collapse open={expanded} id={id}>
           <div className="live-delivery-expand border-line -mx-4 mt-4 space-y-5 border-t px-4 pt-4 @min-[30rem]:-mx-5 @min-[30rem]:px-5">
+            {detailsStatus}
             {model.sessionTitle ? (
               <p
                 data-testid="session-title"

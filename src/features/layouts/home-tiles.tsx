@@ -1,8 +1,13 @@
-import { MODULE_WIDGET_KEY, type LayoutTile } from '@876/projects/contracts'
+import {
+  LIVE_LIMITS,
+  MODULE_WIDGET_KEY,
+  type LayoutTile,
+} from '@876/projects/contracts'
 import type {
-  AgentSession,
   CompletedScope,
   HomeDashboard,
+  LiveCursorList,
+  LiveOrchestrator,
   RecentlyCompleted,
 } from '@876/projects/contracts'
 import type { ReactNode } from 'react'
@@ -70,27 +75,29 @@ export function createHomeReads({
       ? projects.homeDashboard.retrieve(orgId, { assigneeUserId: userId })
       : result
   })
-  const sessions = once(
-    async (): Promise<{ data: AgentSession[]; failed: boolean }> => {
-      if (!canViewDelivery) return { data: [], failed: false }
+  const orchestrators = once(
+    async (): Promise<{
+      data: LiveCursorList<LiveOrchestrator> | null
+      failed: boolean
+    }> => {
+      if (!canViewDelivery) return { data: null, failed: false }
       try {
-        const result = await projects.agentSessions.list(orgId, {
-          state: 'live',
-          limit: 5,
+        // Level 1 only: what is inside a card is read when it is opened.
+        const result = await projects.live.orchestrators.list(orgId, {
+          scope: 'team',
+          limit: LIVE_LIMITS.orchestrators.max,
+          expand: ['data.goal'],
         })
-        return {
-          data: result.data?.sessions ?? [],
-          failed: Boolean(result.error),
-        }
+        return { data: result.data, failed: Boolean(result.error) }
       } catch {
-        return { data: [], failed: true }
+        return { data: null, failed: true }
       }
     }
   )
   const seed = once(async (): Promise<AgentsSeed> => {
-    const [live, home] = await Promise.all([sessions(), dashboard()])
+    const [live, home] = await Promise.all([orchestrators(), dashboard()])
     return {
-      sessions: live.data,
+      orchestrators: live.data,
       generatedAt: home.data?.generatedAt ?? null,
       status: live.failed ? 'error' : 'ok',
     }

@@ -2,29 +2,25 @@
 
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
   useState,
   type ReactNode,
 } from 'react'
-import type { AgentSession } from '@876/projects/contracts'
+import type { LiveCursorList, LiveOrchestrator } from '@876/projects/contracts'
 
-import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
-import type {
-  LiveSnapshotRequest,
-  LiveSnapshotResult,
-} from '@/types/agent-session-polling'
+import { useLiveRecords } from '@/features/agents/live/use-live-records'
 
 /** What the server read about live agents when it drew the page. */
 export type AgentsSeed = {
-  sessions: AgentSession[]
+  /** Level 1 of the live records; null when it was not read. */
+  orchestrators: LiveCursorList<LiveOrchestrator> | null
   generatedAt: number | null
   status: 'ok' | 'error'
 }
 
 type LiveAgents = {
-  data: AgentSession[]
+  data: LiveOrchestrator[]
   now: number
   failed: boolean
   authRequired: boolean
@@ -33,7 +29,7 @@ type LiveAgents = {
 const LiveContext = createContext<LiveAgents | null>(null)
 const SeedContext = createContext<((seed: AgentsSeed) => void) | null>(null)
 
-const pollInterval = () => 60_000
+const EXPAND = ['data.goal']
 
 function Poller({
   seed,
@@ -42,38 +38,15 @@ function Poller({
   seed: AgentsSeed
   publish: (live: LiveAgents) => void
 }) {
-  const fetchSnapshot = useCallback(
-    async ({
-      signal,
-    }: LiveSnapshotRequest): Promise<LiveSnapshotResult<AgentSession[]>> => {
-      const response = await fetch('/api/agent-sessions?state=live&limit=5', {
-        signal,
-        cache: 'no-store',
-      })
-      if (response.status === 401 || response.status === 403)
-        return { kind: 'auth', status: response.status }
-      if (!response.ok) return { kind: 'error', status: response.status }
-      const body = await response.json()
-      return {
-        kind: 'ok',
-        data: body.data.sessions,
-        etag: null,
-        serverNow: Math.floor(Date.now() / 1000),
-      }
-    },
-    []
-  )
-  const { data, now, failed, authRequired } = useLiveSnapshot(
-    seed.sessions,
-    seed.generatedAt,
-    seed.status,
-    true,
-    fetchSnapshot,
-    pollInterval
-  )
+  const { records, now, failed, authRequired } = useLiveRecords({
+    scope: 'team',
+    expand: EXPAND,
+    initial: seed.orchestrators,
+    enabled: true,
+  })
   useEffect(
-    () => publish({ data, now, failed, authRequired }),
-    [publish, data, now, failed, authRequired]
+    () => publish({ data: records, now, failed, authRequired }),
+    [publish, records, now, failed, authRequired]
   )
   return null
 }
@@ -101,13 +74,13 @@ export function LiveAgentsSeed({ seed }: { seed: AgentsSeed }) {
   return null
 }
 
-/** The polled sessions, or what the server read until the poll has started. */
+/** The polled orchestrators, or what the server read until the poll has started. */
 export function useLiveAgents(seed: AgentsSeed): LiveAgents {
   const live = useContext(LiveContext)
   const [loadedAt] = useState(() => Math.floor(Date.now() / 1000))
   return (
     live ?? {
-      data: seed.sessions,
+      data: seed.orchestrators?.data ?? [],
       now: seed.generatedAt ?? loadedAt,
       failed: seed.status === 'error',
       authRequired: false,

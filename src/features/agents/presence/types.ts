@@ -1,6 +1,7 @@
 import type { StoredEndReason } from '@876/projects/agent-end-reason'
 import type {
   AgentSessionRuntime,
+  LiveAgentCounts,
   Run,
   RunMilestone,
 } from '@876/projects/contracts'
@@ -162,6 +163,11 @@ export type PresenceCardModel = {
   summary: string | null
   lastActivityAt: number
   executions: PresenceExecution[]
+  /**
+   * The agents under the lead as counts, on a card read from level 1 of the
+   * live records, which holds no row of them.
+   */
+  agentCounts?: LiveAgentCounts
   /** Other top-level sessions of the Run, listed on the lead's card. */
   peerIds?: string[]
   todos: PresenceTodo[]
