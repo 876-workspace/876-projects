@@ -109,6 +109,11 @@ it('sends only names, manifests and profile to the API', async () => {
 
 it('bounds prisma files, skips oversized schemas, and tolerates bad OpenAPI', async () => {
   const dir = await workspace()
+  // One model in each file, so the count of models is the count of files read.
+  await writeFile(
+    join(dir, 'apps/api/prisma/schema/a.prisma'),
+    'model User {\n}\n'
+  )
   for (let i = 0; i < 60; i++)
     await writeFile(join(dir, `apps/api/m${i}.prisma`), `model M${i} {\n}\n`)
   await writeFile(
