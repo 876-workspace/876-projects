@@ -77,7 +77,7 @@ export const startSchema = object({
     )
     .max(50)
     .optional(),
-  stage: enumValue('stage', ['planning', 'implementing']).optional(),
+  stage: enumValue('stage', AGENT_SESSION_STAGES).optional(),
   projectId: z.string().min(1).optional(),
   projectKey: z.string().min(1).optional(),
   issueKey: z.string().min(1).optional(),

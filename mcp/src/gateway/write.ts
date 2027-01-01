@@ -7,7 +7,7 @@ import { z } from 'zod'
 
 import type { Operation } from '../operations/index.js'
 import { setCallProgress } from '../request-guard.js'
-import { withCorrectedCall } from './corrections.js'
+import { itemInput, withCorrectedCall } from './corrections.js'
 import {
   processIdempotencyStore,
   type IdempotencyStore,
@@ -16,8 +16,6 @@ import {
   BATCH_TOO_LARGE,
   DRY_RUN_HEADER,
   DUPLICATE_IDEMPOTENCY_KEY,
-  REF_NOT_SUPPORTED,
-  REVISION_NOT_SUPPORTED,
   confirmRequired,
   mixedBatchHeader,
   mixedBatchLine,
@@ -58,7 +56,7 @@ const CONFIRM_ACTIONS = new Set([
 ])
 
 const writeItemSchema = z.strictObject({
-  ref: z.string().describe('Target key or ID; omit for create.').optional(),
+  ref: z.string().describe('Target key or ID; on create, only the Issue it belongs to.').optional(),
   input: looseObject('Fields for this action.'),
   expectedRevision: plainInteger(
     'Fail if the record changed since this revision.'
@@ -111,7 +109,6 @@ export const WRITE_TOOL = {
 } as const
 
 export type WriteArgs = z.infer<typeof writeInputSchema>
-type Item = WriteArgs['items'][number]
 type Json = Record<string, unknown>
 
 const VERBS: Record<string, 'created' | 'updated' | 'deleted' | 'linked'> = {
@@ -119,24 +116,6 @@ const VERBS: Record<string, 'created' | 'updated' | 'deleted' | 'linked'> = {
   update: 'updated',
   delete: 'deleted',
   link: 'linked',
-}
-
-/** The input a call to the operation gets for one item, or why it cannot. */
-function inputFor(
-  op: Operation,
-  item: Item
-): { input: Json } | { error: string } {
-  const input: Json = { ...item.input }
-  if (item.ref !== undefined && op.action !== 'create') {
-    if (!op.refParam) return { error: REF_NOT_SUPPORTED }
-    input[op.refParam] = item.ref
-  }
-  if (item.expectedRevision !== undefined) {
-    if (!('expectedRevision' in op.inputSchema.shape))
-      return { error: REVISION_NOT_SUPPORTED }
-    input.expectedRevision = item.expectedRevision
-  }
-  return { input }
 }
 
 /** The native dry-run flag of an operation's input, when it has one. */
@@ -362,7 +341,7 @@ export async function handleWrite(
   )
   for (const [index, item] of args.items.entries()) {
     current = index
-    const prepared = inputFor(op, item)
+    const prepared = itemInput(op, item)
     if ('error' in prepared) {
       outcomes.push({
         index,

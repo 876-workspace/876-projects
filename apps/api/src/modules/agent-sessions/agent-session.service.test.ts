@@ -3894,11 +3894,7 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
       expect(updated.data?.issueKey).toBe('PROJ-252')
       expect(updateMany).toHaveBeenCalledWith({
         where: { tenantId: 'tenant', id: { in: ['sub-open'] } },
-        data: {
-          runId: 'run-proj-252',
-          assignedIssueId: null,
-          updatedAt: timestamp,
-        },
+        data: { runId: 'run-proj-252', updatedAt: timestamp },
       })
       const claims = await import('../issue-claims/index.js')
       expect(claims.releaseForExecutions).toHaveBeenCalledWith(

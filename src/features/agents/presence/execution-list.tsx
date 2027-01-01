@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
 import { useFleetFacts } from '@/features/agents/fleet/fleet-facts'
@@ -15,9 +15,10 @@ import {
 import { faceStatusText, faceTime, quotaResetLabel } from './row-face'
 import {
   countsSummary,
+  foldedLabel,
   groupRows,
+  isFoldable,
   isUntitledName,
-  quietDisclosureLabel,
   rowStatus,
   staleLabel,
   type RowStatus,
@@ -274,6 +275,7 @@ export function WorkerRow({
         : null
   return (
     <Tag
+      data-agent={execution.id}
       data-depth={depth}
       data-live={execution.live}
       style={{
@@ -435,165 +437,264 @@ export function WorkerRow({
   )
 }
 
+const newestFirst = (a: PresenceExecution, b: PresenceExecution) =>
+  (b.finishedAt ?? -1) - (a.finishedAt ?? -1) || a.id.localeCompare(b.id)
+
 /**
- * Splits rows into what stays in view (running, queued, waiting on someone,
- * and stopped rows that need someone to act) and rows that have ended with
- * nothing to do (done, handed off). Ended rows sit behind "Show ended".
+ * Splits agents into the rows that stay in view (running, queued, needing
+ * attention, and stopped without a report) and the ones behind the one line
+ * of `AgentFold`. A finished agent stays, right before its first child, while
+ * an agent under it is in view, so no child loses its parent.
  */
-export function splitEnded(
-  rows: PresenceExecution[],
-  statuses: Map<string, RowStatus>
-) {
-  const active: PresenceExecution[] = []
-  const ended: PresenceExecution[] = []
-  for (const row of rows)
-    (isFinished(row) && statuses.get(row.id)?.kind !== 'attention'
-      ? ended
-      : active
-    ).push(row)
-  return { active, ended }
+export function foldAgents(executions: PresenceExecution[], now: number) {
+  const { live, queued, attention, done, quiet, statuses, counts } = groupRows(
+    executions,
+    now
+  )
+  const foldable = new Map(
+    done
+      .filter((row) => isFoldable(row, statuses.get(row.id)!))
+      .map((row) => [row.id, row])
+  )
+  const inView: PresenceExecution[] = []
+  for (const row of [
+    ...live,
+    ...queued,
+    ...attention,
+    ...done.filter((row) => !foldable.has(row.id)),
+  ]) {
+    const parents: PresenceExecution[] = []
+    let parent = row.parentId ? foldable.get(row.parentId) : undefined
+    while (parent) {
+      foldable.delete(parent.id)
+      parents.unshift(parent)
+      parent = parent.parentId ? foldable.get(parent.parentId) : undefined
+    }
+    inView.push(...parents, row)
+  }
+  const sortedQuiet = [...quiet].sort(newestFirst)
+  // An attempt replaced by one in this list is in that row's attempt
+  // history, so it leaves the live view once the relaunch is under way.
+  const ids = new Set(executions.map((execution) => execution.id))
+  return {
+    statuses,
+    counts,
+    inView,
+    finished: [...foldable.values()].sort(newestFirst),
+    failures: launchFailureGroups(sortedQuiet, statuses),
+    earlier: sortedQuiet.filter(
+      (execution) =>
+        !statuses.get(execution.id)?.launchFailed &&
+        !(execution.supersededBy && ids.has(execution.supersededBy))
+    ),
+  }
 }
 
-/** "Show 7 ended", with how many of them stopped, e.g. "Show 7 ended · 2 stopped". */
-export function endedToggleLabel(
-  rows: PresenceExecution[],
-  statuses: Map<string, RowStatus>,
-  open: boolean
-) {
-  if (open) return 'Hide ended'
-  const stopped = rows.filter(
-    (row) => statuses.get(row.id)?.label === 'Stopped'
-  ).length
-  return [`Show ${rows.length} ended`, stopped ? `${stopped} stopped` : null]
-    .filter(Boolean)
-    .join(' · ')
-}
+/** Whether a fold is open, held above it so it survives a change of layout. */
+export type FoldState = readonly [
+  open: boolean,
+  setOpen: (open: boolean) => void,
+]
 
-/** Ended rows behind one button, so the list keeps to live work. */
-export function EndedRows({
-  rows,
+/**
+ * The rows in view, then finished agents and earlier attempts behind one line
+ * that opens in place: "18 finished · 2 earlier attempts". When an agent
+ * finishes while focus is in its row, focus moves to the line.
+ */
+export function AgentFold({
+  finished,
+  earlier = [],
   statuses,
   now,
   onSelect,
-  render,
+  state,
+  renderFinished,
+  className,
+  children,
 }: {
-  rows: PresenceExecution[]
+  finished: PresenceExecution[]
+  /** Replaced attempts and other quiet rows, listed after the finished ones. */
+  earlier?: PresenceExecution[]
   statuses: Map<string, RowStatus>
   now: number
   onSelect?: (id: string) => void
-  render?: (execution: PresenceExecution) => React.ReactNode
+  state?: FoldState
+  renderFinished?: (execution: PresenceExecution) => React.ReactNode
+  className?: string
+  children?: React.ReactNode
 }) {
   const id = useId()
-  const [open, setOpen] = useState(false)
-  if (!rows.length) return null
+  const own = useState(false)
+  const [open, setOpen] = state ?? own
+  const line = useRef<HTMLButtonElement>(null)
+  const focusedAgent = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    // React sends no blur for a removed row, so its id is still here.
+    if (!finished.some((row) => row.id === focusedAgent.current)) return
+    const active = document.activeElement
+    if (!active || active === document.body) line.current?.focus()
+  })
   return (
-    <div data-testid="ended-rows">
-      <button
-        type="button"
-        data-testid="show-ended"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-controls={id}
-        className="text-fg-muted hover:text-fg hover:bg-filled focus-visible:outline-info -ms-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm focus-visible:outline-2"
-      >
-        {endedToggleLabel(rows, statuses, open)}
-        <Chevron open={open} />
-      </button>
-      <Collapse open={open} id={id}>
-        <ol className="space-y-4 pt-3">
-          {rows.map((execution) =>
-            render ? (
-              <li key={execution.id} className="min-w-0">
-                {render(execution)}
-              </li>
-            ) : (
-              <WorkerRow
-                key={execution.id}
-                execution={execution}
-                depth={Math.max(0, execution.depth - 1)}
-                now={now}
-                onSelect={onSelect}
-              />
-            )
-          )}
-        </ol>
-      </Collapse>
+    <div
+      className={className}
+      onFocus={(event) => {
+        focusedAgent.current =
+          event.target.closest<HTMLElement>('[data-agent]')?.dataset.agent ??
+          null
+      }}
+      onBlur={(event) => {
+        // Leaving the window keeps the row focused for the return.
+        if (document.activeElement !== event.target) focusedAgent.current = null
+      }}
+    >
+      {children}
+      {finished.length || earlier.length ? (
+        <div data-testid="finished-agents" className="mt-3 first:mt-0">
+          <button
+            ref={line}
+            type="button"
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+            aria-controls={id}
+            className={cn(
+              SECTION_LABEL,
+              'hover:text-fg focus-visible:outline-info flex min-h-11 items-center gap-1.5 rounded focus-visible:outline-2'
+            )}
+          >
+            <span className="font-normal tracking-normal normal-case">
+              {foldedLabel(finished.length, earlier, statuses)}
+            </span>
+            <Chevron open={open} />
+          </button>
+          <Collapse open={open} id={id}>
+            <ol className="space-y-4 pt-3">
+              {executionTree(finished).map(({ execution, depth }) =>
+                renderFinished ? (
+                  <li key={execution.id} className="min-w-0">
+                    {renderFinished(execution)}
+                  </li>
+                ) : (
+                  <FinishedRow
+                    key={execution.id}
+                    execution={execution}
+                    depth={depth}
+                    now={now}
+                    onSelect={onSelect}
+                  />
+                )
+              )}
+              {executionTree(earlier).map(({ execution, depth }) => {
+                const status = statuses.get(execution.id)
+                return status?.untitled ? (
+                  <LaunchFailureLine
+                    key={execution.id}
+                    execution={execution}
+                    status={status}
+                    now={now}
+                  />
+                ) : (
+                  <FinishedRow
+                    key={execution.id}
+                    execution={execution}
+                    depth={depth}
+                    now={now}
+                    onSelect={onSelect}
+                  />
+                )
+              })}
+            </ol>
+          </Collapse>
+        </div>
+      ) : null}
     </div>
   )
 }
 
 /**
- * Workers that matter now: live first, then queued, then needs attention.
- * Done rows sit behind "Show ended"; the header still counts them. Quiet and replaced rows live in `EarlierAgents`. Stable within a group.
+ * The agents under an orchestrator: the ones that matter now, failed launches,
+ * then the line with the finished ones. The header still counts them all.
  */
 export function LiveWorkers({
   executions,
   now,
   onSelect,
+  fold,
 }: {
   executions: PresenceExecution[]
   now: number
   onSelect?: (id: string) => void
+  fold?: FoldState
 }) {
-  const grouped = groupRows(executions, now)
-  const split = splitEnded(
-    [...grouped.live, ...grouped.queued, ...grouped.attention, ...grouped.done],
-    grouped.statuses
+  const { inView, finished, earlier, failures, statuses, counts } = foldAgents(
+    executions,
+    now
   )
-  // By status, then each row's own workers straight after it.
-  const active = executionTree(split.active).map((row) => row.execution)
-  const ended = executionTree(split.ended).map((row) => row.execution)
-  if (!active.length && !ended.length) return null
-  const summary = countsSummary(grouped.counts)
+  if (![inView, finished, earlier, failures].some((rows) => rows.length))
+    return null
+  const summary = countsSummary(counts)
   return (
-    <section aria-label="Current" data-testid="agent-workers">
-      <h4 className={cn(SECTION_LABEL, 'mb-3')}>
-        Agents
-        {summary ? (
-          <span className="font-normal tracking-normal normal-case">
-            {' '}
-            · {summary}
-          </span>
-        ) : null}
-      </h4>
-      {active.length ? (
-        <ol className="space-y-4">
-          {active.map((execution) => (
-            <WorkerRow
-              key={execution.id}
-              execution={execution}
-              depth={Math.max(0, execution.depth - 1)}
-              now={now}
-              onSelect={onSelect}
-            />
-          ))}
-        </ol>
+    <AgentFold
+      className="space-y-3"
+      finished={finished}
+      earlier={earlier}
+      statuses={statuses}
+      now={now}
+      onSelect={onSelect}
+      state={fold}
+    >
+      {inView.length || finished.length ? (
+        <section aria-label="Current" data-testid="agent-workers">
+          <h4 className={cn(SECTION_LABEL, inView.length && 'mb-3')}>
+            Agents
+            {summary ? (
+              <span className="font-normal tracking-normal normal-case">
+                {' '}
+                · {summary}
+              </span>
+            ) : null}
+          </h4>
+          {inView.length ? (
+            <ol className="space-y-4">
+              {/* By status, then each row's own workers straight after it. */}
+              {executionTree(inView).map(({ execution }) => (
+                <WorkerRow
+                  key={execution.id}
+                  execution={execution}
+                  depth={Math.max(0, execution.depth - 1)}
+                  now={now}
+                  onSelect={onSelect}
+                />
+              ))}
+            </ol>
+          ) : null}
+        </section>
       ) : null}
-      <div className={cn(active.length && 'mt-3')}>
-        <EndedRows
-          rows={ended}
-          statuses={grouped.statuses}
-          now={now}
-          onSelect={onSelect}
-        />
-      </div>
-    </section>
+      <LaunchFailures
+        failures={failures}
+        statuses={statuses}
+        now={now}
+        onSelect={onSelect}
+        pool={executions}
+      />
+    </AgentFold>
   )
 }
 
 function FinishedRow({
   execution,
+  depth,
   now,
   onSelect,
 }: {
   execution: PresenceExecution
+  depth: number
   now: number
   onSelect?: (id: string) => void
 }) {
   return (
     <WorkerRow
       execution={execution}
-      depth={execution.depth}
+      depth={depth}
       now={now}
       onSelect={onSelect}
       className="live-delivery-settle"
@@ -744,101 +845,40 @@ export function launchFailureGroups(
   return [...groups.entries()]
 }
 
-/**
- * Rows that did nothing worth a card. Failed launches show as one short row
- * per cause; unnamed work and work replaced by an attempt shown elsewhere sit
- * in one quiet disclosure that expands in place. An attempt replaced by a row
- * in the same list is left out: that row lists it under its attempts.
- */
-export function EarlierAgents({
-  executions,
+/** Launches that never got going, as one short row per cause. */
+export function LaunchFailures({
+  failures,
+  statuses,
   now,
   onSelect,
+  pool,
 }: {
-  executions: PresenceExecution[]
+  failures: ReturnType<typeof launchFailureGroups>
+  statuses: Map<string, RowStatus>
   now: number
   onSelect?: (id: string) => void
+  /** Every agent on the card, for the Retry model picker. */
+  pool: PresenceExecution[]
 }) {
-  const id = useId()
-  const [open, setOpen] = useState(false)
-  const grouped = groupRows(executions, now)
-  const quiet = [...grouped.quiet].sort(
-    (a, b) =>
-      (b.finishedAt ?? -1) - (a.finishedAt ?? -1) || a.id.localeCompare(b.id)
-  )
-  const failures = launchFailureGroups(quiet, grouped.statuses)
-  // An attempt replaced by one in this list is in that row's attempt
-  // history, so it leaves the live view once the relaunch is under way.
-  const ids = new Set(executions.map((execution) => execution.id))
-  const rest = quiet.filter(
-    (execution) =>
-      !grouped.statuses.get(execution.id)?.launchFailed &&
-      !(execution.supersededBy && ids.has(execution.supersededBy))
-  )
-  if (!failures.length && !rest.length) return null
+  if (!failures.length) return null
   return (
-    <>
-      {failures.length ? (
-        <section
-          aria-label="Launch failures"
-          data-testid="launch-failures"
-          className="space-y-1"
-        >
-          {failures.map(([cause, rows]) => (
-            <LaunchFailureGroup
-              key={cause ?? ''}
-              cause={cause}
-              rows={rows}
-              statuses={grouped.statuses}
-              now={now}
-              onSelect={onSelect}
-              pool={executions}
-            />
-          ))}
-        </section>
-      ) : null}
-      {rest.length ? (
-        <section aria-label="Earlier agents">
-          <button
-            type="button"
-            onClick={() => setOpen(!open)}
-            aria-expanded={open}
-            aria-controls={id}
-            className={cn(
-              SECTION_LABEL,
-              'hover:text-fg focus-visible:outline-info flex min-h-11 items-center gap-1.5 rounded focus-visible:outline-2'
-            )}
-          >
-            <span className="font-normal tracking-normal normal-case">
-              {quietDisclosureLabel(rest, grouped.statuses)}
-            </span>
-            <Chevron open={open} />
-          </button>
-          <Collapse open={open} id={id}>
-            <ol className="space-y-4 pt-3">
-              {rest.map((execution) => {
-                const s = grouped.statuses.get(execution.id)
-                return s?.untitled ? (
-                  <LaunchFailureLine
-                    key={execution.id}
-                    execution={execution}
-                    status={s}
-                    now={now}
-                  />
-                ) : (
-                  <FinishedRow
-                    key={execution.id}
-                    execution={execution}
-                    now={now}
-                    onSelect={onSelect}
-                  />
-                )
-              })}
-            </ol>
-          </Collapse>
-        </section>
-      ) : null}
-    </>
+    <section
+      aria-label="Launch failures"
+      data-testid="launch-failures"
+      className="space-y-1"
+    >
+      {failures.map(([cause, rows]) => (
+        <LaunchFailureGroup
+          key={cause ?? ''}
+          cause={cause}
+          rows={rows}
+          statuses={statuses}
+          now={now}
+          onSelect={onSelect}
+          pool={pool}
+        />
+      ))}
+    </section>
   )
 }
 
@@ -852,29 +892,26 @@ const STEP_DOT: Record<PresenceState, string> = {
 
 /**
  * Chain workflow: every worker as a step on a vertical timeline (connector
- * line, step dots), in start order. Finished steps stay here with their
- * report marker instead of moving to Earlier.
+ * line, step dots), in start order. Finished steps move behind the line below.
  */
 export function WorkerTimeline({
   executions,
   now,
   onSelect,
+  fold,
 }: {
   executions: PresenceExecution[]
   now: number
   onSelect?: (id: string) => void
+  fold?: FoldState
 }) {
-  const grouped = groupRows(executions, now)
-  // Live, queued, needs attention, done; quiet and replaced steps collapse below.
-  const byStart = (list: PresenceExecution[]) =>
-    [...list].sort((a, b) => a.startedAt - b.startedAt)
-  const steps = executionTree([
-    ...byStart(grouped.live),
-    ...byStart(grouped.queued),
-    ...byStart(grouped.attention),
-    ...byStart(grouped.done),
-  ])
-  if (!steps.length && !grouped.quiet.length) return null
+  const { inView, finished, earlier, failures, statuses } = foldAgents(
+    executions,
+    now
+  )
+  const steps = executionTree(inView)
+  if (![steps, finished, earlier, failures].some((rows) => rows.length))
+    return null
   return (
     <section
       aria-label="Run timeline"
@@ -882,54 +919,72 @@ export function WorkerTimeline({
       data-layout="timeline"
     >
       <h4 className={cn(SECTION_LABEL, 'mb-3')}>Run timeline</h4>
-      <ol data-testid="worker-timeline">
-        {steps.map(({ execution, depth }, index) => {
-          const last = index === steps.length - 1
-          return (
-            <li
-              key={execution.id}
-              data-depth={depth}
-              data-state={execution.state}
-              className={cn(
-                'relative min-w-0 pl-6',
-                isFinished(execution) && 'live-delivery-settle',
-                last ? 'pb-0' : 'pb-4'
-              )}
-            >
-              {last ? null : (
-                <span
-                  aria-hidden
-                  className="bg-line absolute top-[22px] -bottom-2.5 left-1.5 w-px"
-                />
-              )}
-              <span
-                aria-hidden
-                className="absolute top-2.5 left-0 inline-flex size-3"
-              >
-                {execution.live ? (
-                  <span className="live-delivery-ping" />
-                ) : null}
-                <span
+      <AgentFold
+        className="space-y-3"
+        finished={finished}
+        earlier={earlier}
+        statuses={statuses}
+        now={now}
+        onSelect={onSelect}
+        state={fold}
+      >
+        {steps.length ? (
+          <ol data-testid="worker-timeline">
+            {steps.map(({ execution, depth }, index) => {
+              const last = index === steps.length - 1
+              return (
+                <li
+                  key={execution.id}
+                  data-depth={depth}
+                  data-state={execution.state}
                   className={cn(
-                    'ring-card relative size-3 rounded-full ring-2 transition-colors duration-300 motion-reduce:transition-none',
-                    STEP_DOT[execution.state]
+                    'relative min-w-0 pl-6',
+                    isFinished(execution) && 'live-delivery-settle',
+                    last ? 'pb-0' : 'pb-4'
                   )}
-                />
-              </span>
-              <WorkerRow
-                as="div"
-                execution={execution}
-                depth={depth}
-                now={now}
-                onSelect={onSelect}
-                rail={false}
-                className="pt-1"
-              />
-            </li>
-          )
-        })}
-      </ol>
-      <EarlierAgents executions={executions} now={now} onSelect={onSelect} />
+                >
+                  {last ? null : (
+                    <span
+                      aria-hidden
+                      className="bg-line absolute top-[22px] -bottom-2.5 left-1.5 w-px"
+                    />
+                  )}
+                  <span
+                    aria-hidden
+                    className="absolute top-2.5 left-0 inline-flex size-3"
+                  >
+                    {execution.live ? (
+                      <span className="live-delivery-ping" />
+                    ) : null}
+                    <span
+                      className={cn(
+                        'ring-card relative size-3 rounded-full ring-2 transition-colors duration-300 motion-reduce:transition-none',
+                        STEP_DOT[execution.state]
+                      )}
+                    />
+                  </span>
+                  <WorkerRow
+                    as="div"
+                    execution={execution}
+                    depth={depth}
+                    now={now}
+                    onSelect={onSelect}
+                    rail={false}
+                    className="pt-1"
+                  />
+                </li>
+              )
+            })}
+          </ol>
+        ) : null}
+        <LaunchFailures
+          failures={failures}
+          statuses={statuses}
+          now={now}
+          onSelect={onSelect}
+          pool={executions}
+        />
+      </AgentFold>
     </section>
   )
 }

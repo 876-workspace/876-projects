@@ -35,7 +35,10 @@ import {
 import type { PlanStatus } from '../plans/plan-status.js'
 import * as planPhasesService from '../plans/plan-phases.service.js'
 import * as deliveryService from './delivery.service.js'
-import { isTerminalRunStatus } from './delivery.lifecycle.js'
+import {
+  isTerminalExecutionStatus,
+  isTerminalRunStatus,
+} from './delivery.lifecycle.js'
 import { cascadePhaseIssuesClosedSafely } from './delivery.status-cascade.js'
 import * as planService from './delivery.plan-service.js'
 import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
@@ -52,13 +55,6 @@ import { resolveImportContent } from './delivery.plan-import-merge.js'
 
 type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
-
-const TERMINAL_EXECUTION_STATUSES = new Set([
-  'completed',
-  'failed',
-  'canceled',
-  'cancelled',
-])
 
 const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((value, index) => value === b[index])
@@ -2490,7 +2486,7 @@ export async function importPlanningFolder(
         })
       } else if (
         (execStatus === 'running' &&
-          TERMINAL_EXECUTION_STATUSES.has(existingExec.status)) ||
+          isTerminalExecutionStatus(existingExec.status)) ||
         (input.lastImportedAt !== undefined &&
           Number(existingExec.updatedAt) > input.lastImportedAt)
       ) {

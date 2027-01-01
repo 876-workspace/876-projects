@@ -680,14 +680,25 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const deep = await of.execution(of.runs[0]!, worker, {
         delegationDepth: 2,
       })
+      // Ended by a sweep that stored no outcome: finished, not failed.
+      const canceled = await of.execution(of.runs[0]!, worker, {
+        delegationDepth: 2,
+      })
       const at = clock(NOW + 60)
       const { cursor } = await orchestrators(of)
 
       await finish(deep, at)
+      await prisma.execution.update({
+        where: { id: canceled },
+        data: { status: 'cancelled', finishedAt: at, updatedAt: at },
+      })
       const changed = await changesSince(of, cursor!)
 
       expect(changed.data).toMatchObject([
-        { id: root, agent_counts: { running: 1, finished: 1, total: 2 } },
+        {
+          id: root,
+          agent_counts: { running: 1, finished: 2, failed: 0, total: 3 },
+        },
       ])
       await remove(of.tenantId)
     }, 60_000)

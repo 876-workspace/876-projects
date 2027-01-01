@@ -86,9 +86,12 @@ describe('projects_describe', () => {
     for (const action of ['create', 'update']) {
       const issue = await describeCall(g, { resource: 'issue', action })
       const text = textOf(issue)
-      expect(text).toContain('Title: A plain outcome in sentence case')
+      expect(text).toContain('Title: Name the thing in plain sentence case')
       expect(text).toContain(
-        '- bug: sections Summary, Steps to reproduce, Expected behaviour, Actual behaviour, Impact, Environment. Example:'
+        '- bug: needs Steps to reproduce, Expected behaviour, Actual behaviour; sections Summary, Steps to reproduce, Expected behaviour, Actual behaviour, Impact, Environment. Example:'
+      )
+      expect(text).toContain(
+        '- task or no type: needs Objective in a description over 300 characters;'
       )
       expect(text).toContain(note)
       expect(text).not.toContain('- enhancement:')
@@ -109,7 +112,13 @@ describe('projects_describe', () => {
         'issue:feature',
       ])
       expect(writing.note).toBe(note)
-      expect(writing.headings['issue:bug']).toMatchObject({ needs: [] })
+      expect(writing.headings['issue:feature']).toMatchObject({
+        needs: ['Problem or use case', 'Proposed capability'],
+      })
+      expect(writing.headings.issue).toMatchObject({
+        needs: ['Objective'],
+        needsOver: 300,
+      })
     }
     const brief = textOf(
       await describeCall(g, { resource: 'brief', action: 'create' })
@@ -118,8 +127,9 @@ describe('projects_describe', () => {
     const goal = await describeCall(g, { resource: 'goal', action: 'create' })
     const goalText = textOf(goal)
     expect(goalText).toContain(
-      '- any type: sections Summary, Success measures, Out of scope. Example:'
+      '- any type: needs Summary, Success measures, Out of scope; sections Summary, Success measures, Out of scope. Example:'
     )
+    expect(goalText).toContain('Required: Give a new Goal a one-paragraph summary')
     expect(goalText).not.toContain(note)
     const goalWriting = (
       goal.structuredContent as {

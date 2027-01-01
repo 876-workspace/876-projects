@@ -61,7 +61,6 @@ describe('readFleetStatus', () => {
       localMachineLabel: 'hz-main',
       fleet: null,
       fleetUnavailableReason: 'the fleet read timed out after 10000 ms',
-      board: null,
     })
     expect(result.ok).toBe(false)
     expect(!result.ok && result.error).toContain('timed out after 10000 ms')

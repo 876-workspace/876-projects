@@ -19,7 +19,6 @@ const { prisma, repository, shared, executionService, claimIssue } = vi.hoisted(
       setOpenRunCreatorIfMissing: vi.fn(),
       createManagedDelegation: vi.fn(),
       listDelegationSnapshotsByParent: vi.fn(),
-      countOpenChildren: vi.fn(async () => 0),
     },
     shared: {
       resolveEnabledTenant: vi.fn(async () => ({
@@ -121,7 +120,6 @@ beforeEach(() => {
     closedAt: null,
     scopePaths: [],
   })
-  repository.countOpenChildren.mockResolvedValue(0)
   resolveForProject.mockImplementation(
     async (_org: string, _project: string, keys: string[]) =>
       keys.includes('delegation.agentTypes')

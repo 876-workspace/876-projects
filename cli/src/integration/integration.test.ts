@@ -47,6 +47,7 @@ import { readState, writeState } from '@876/projects/agent-session-state'
 import {
   detectTargets,
   hasHooks,
+  lacksRecordCheck,
   mcpLaunch,
   setupTarget,
   SETUP_TARGETS,
@@ -1360,6 +1361,50 @@ describe('setup', () => {
     ).toBe(true)
     expect(hooksPresent('claude-code', { PreToolUse: [foreign] })).toBe(false)
   })
+  it('replaces the record check script and keeps the hooks of the user', async () => {
+    const h = home()
+    mkdirSync(join(h, '.claude'))
+    const path = join(h, '.claude', 'settings.json')
+    const script = { type: 'command', command: '/usr/local/bin/876-record-check' }
+    const lint = { type: 'command', command: 'lint' }
+    writeFileSync(
+      path,
+      JSON.stringify({
+        hooks: {
+          PreToolUse: [
+            { matcher: 'mcp__876-projects__projects_write', hooks: [script] },
+            { matcher: 'mcp__.*', hooks: [script, lint] },
+            { matcher: 'Edit', hooks: [lint] },
+          ],
+        },
+      })
+    )
+    const target = SETUP_TARGETS.find((t) => t.id === 'claude-code')!
+    await setupTarget(target, envFor(h), { cli, launch })
+    const first = read(path, 'utf8')
+    const entries = JSON.parse(first).hooks.PreToolUse as {
+      hooks: { command: string }[]
+    }[]
+    expect(first).not.toContain('876-record-check')
+    expect(entries.slice(0, 2)).toEqual([
+      { matcher: 'mcp__.*', hooks: [lint] },
+      { matcher: 'Edit', hooks: [lint] },
+    ])
+    expect(
+      entries.filter((e) => e.hooks[0]!.command.endsWith('hook record-check'))
+    ).toHaveLength(1)
+    expect(lacksRecordCheck('claude-code', first)).toBe(false)
+    expect(
+      lacksRecordCheck(
+        'claude-code',
+        JSON.stringify({ hooks: { PreToolUse: [{ hooks: [script] }] } })
+      )
+    ).toBe(true)
+
+    const again = await setupTarget(target, envFor(h), { cli, launch })
+    expect(again.hooks).toBe('unchanged')
+    expect(read(path, 'utf8')).toBe(first)
+  })
   it('hook templates stay in sync with the generator', () => {
     const dir = join(__dirname, '../../../mcp/templates/hooks')
     const cmd = ['eight76']
@@ -2545,6 +2590,7 @@ describe('sub-agent visibility', () => {
       ['Agent|Task', false],
       ['mcp__.*876.*__projects_session', false],
       ['Edit|MultiEdit|Write|NotebookEdit', false],
+      ['mcp__.*876.*__projects_write', false],
     ])
     expect(flat('PostToolUse').map(([, a]) => a)).toEqual([false, true, false])
   })

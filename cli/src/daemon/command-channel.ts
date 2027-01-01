@@ -3,7 +3,6 @@ import { existsSync } from 'node:fs'
 import type {
   CancelDaemonCommand,
   DelegateStartDaemonCommand,
-  DelegationStartResult,
   HeavyJobDaemonCommand,
 } from '@876/projects/agent-daemon'
 
@@ -11,6 +10,7 @@ import type { MachineCommand } from '@876/projects'
 
 import { resumeEnv } from './child-env.js'
 import type { DaemonApi, DaemonCommand } from './api.js'
+import type { DelegateStartAnswer } from './delegate-start.js'
 import type { RemoteHeavyJobOutcome } from './remote-job.js'
 import {
   CAPABILITIES_TTL_MS,
@@ -41,7 +41,7 @@ export type HeavyJobRunner = (
 ) => Promise<RemoteHeavyJobOutcome>
 export type DelegateStartRunner = (
   command: DelegateStartDaemonCommand
-) => Promise<DelegationStartResult>
+) => Promise<DelegateStartAnswer>
 export type CancelExecutionRunner = (
   command: CancelDaemonCommand
 ) => Promise<boolean>
@@ -286,13 +286,14 @@ export function startCommandChannel(options: {
               options.log(`command ${command.id} could not be acknowledged`)
               continue
             }
-            let started: DelegationStartResult
+            let started: DelegateStartAnswer
             try {
               started = await options.startDelegation(command)
             } catch (error) {
               started = {
                 ok: false,
                 executionId: command.payload.executionId,
+                kind: 'recipe-failed',
                 error: error instanceof Error ? error.message : String(error),
               }
             }

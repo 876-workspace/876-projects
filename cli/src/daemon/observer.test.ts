@@ -427,6 +427,39 @@ describe('scan and stop callbacks', () => {
   })
 })
 
+it('shows each chat of a remote-control server of the native installer', async () => {
+  const version = '/home/u/.local/share/claude/versions/2.1.358'
+  await writeFile(join(root, 'uptime'), '100.0 1.0')
+  await fakeProcess({
+    pid: 300,
+    ppid: 1,
+    name: 'claude',
+    args: ['claude', '--model', 'opus', 'remote-control'],
+  })
+  for (const pid of [400, 410])
+    await fakeProcess({
+      pid,
+      ppid: 300,
+      name: '2.1.358',
+      args: [version, '--print', '--sdk-url', 'x'],
+    })
+  await fakeProcess({
+    pid: 500,
+    ppid: 1,
+    name: '2.1.358',
+    args: ['/opt/other/versions/2.1.358'],
+  })
+  const { processes } = observe(await readProcfs(root), {
+    homeDir: '/home/tester',
+    platform: 'linux',
+  })
+  expect(processes.map((proc) => [proc.pid, proc.harness])).toEqual([
+    [300, 'claude'],
+    [400, 'claude'],
+    [410, 'claude'],
+  ])
+})
+
 describe('T3 thread attribution and wrapper aliases', () => {
 
   it('attributes T3 threads via env, links, or T3 serve parent without protecting child provider processes', async () => {

@@ -674,7 +674,7 @@ export async function sessionDetails(
             SELECT 1 FROM projects_executions x
             WHERE x.tenant_id = q.tenant_id AND x.id = q.execution_id
               AND x.finished_at IS NULL AND x.session_outcome IS NULL
-              AND x.status <> ALL(${[...TERMINAL_EXECUTION_STATUS_LIST, 'cancelled']}::text[])
+              AND x.status <> ALL(${[...TERMINAL_EXECUTION_STATUS_LIST]}::text[])
           ) AS "executionTerminal"
         FROM projects_delegation_access_requests q
         WHERE q.tenant_id = ${tenantId} AND (

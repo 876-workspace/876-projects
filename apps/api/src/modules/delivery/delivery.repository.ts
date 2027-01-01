@@ -14,7 +14,6 @@ import {
   BriefRunKeyConflictError,
   BriefStructureLockedError,
   ExecutionTerminalError,
-  OpenChildLimitReachedError,
 } from './delivery.delegation-errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
@@ -1507,17 +1506,7 @@ export async function findOpenExecutionByNativeRef(
       nativeRef,
       finishedAt: null,
       sessionOutcome: null,
-      status: {
-        notIn: [
-          'completed',
-          'failed',
-          'cancelled',
-          'canceled',
-          'killed',
-          'interrupted',
-          'quota-exhausted',
-        ],
-      },
+      status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST] },
     },
     orderBy: [{ startedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
   })
@@ -5594,25 +5583,12 @@ export async function createManagedDelegation(params: {
     metadata: Prisma.InputJsonObject | null
     runtimeUpdatedAt: bigint
   }
-  /** Counted again inside the transaction, so parallel delegations cannot pass the limit together. */
-  maxOpenChildren: number
   eventId: string
   /** Runs in the creating transaction once the Execution exists; a throw rolls the delegation back (Issue claims). */
   afterCreate?: (tx: Prisma.TransactionClient) => Promise<void>
 }): Promise<DelegationSnapshotRow | null> {
   const create = async (tx: Prisma.TransactionClient, run: RunRow) => {
     if (isTerminalRunStatus(run.status)) return null
-
-    const launcherId =
-      params.execution.parentExecutionId ??
-      params.execution.launchedByExecutionId
-    if (launcherId) {
-      const openChildren = await tx.execution.count({
-        where: openSlotWhere(params.tenantId, launcherId),
-      })
-      if (openChildren >= params.maxOpenChildren)
-        throw new OpenChildLimitReachedError()
-    }
 
     if (params.newBrief) {
       const position = await tx.brief.count({
@@ -6071,27 +6047,6 @@ export async function markExecutionNoticesSeen(params: {
     })
   }
   return { seen: matchingIds, count: matchingIds.length }
-}
-
-/**
- * The open executions that take one of a launcher's worker slots: its workers
- * and the independent orchestrators it launched.
- */
-const openSlotWhere = (tenantId: string, launcherId: string) =>
-  ({
-    tenantId,
-    OR: [
-      { parentExecutionId: launcherId },
-      { launchedByExecutionId: launcherId },
-    ],
-    status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST] },
-  }) satisfies Prisma.ExecutionWhereInput
-
-export async function countOpenChildren(
-  tenantId: string,
-  launcherId: string
-): Promise<number> {
-  return prisma.execution.count({ where: openSlotWhere(tenantId, launcherId) })
 }
 
 export async function findOpenParentExecutionIds(params: {

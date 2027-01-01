@@ -1,12 +1,12 @@
 import { execFile } from 'node:child_process'
 import { open, readdir, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { basename, join } from 'node:path'
+import { join } from 'node:path'
 import { promisify } from 'node:util'
 import {
+  findHarnessProcess,
   harnessFromEnv,
   harnessRefKey,
-  matchHarnessProcess,
   type HarnessKey,
   type ProcessIO,
 } from '@876/projects/agent-lineage'
@@ -150,87 +150,25 @@ export function parseCmdlineFlags(args: string[]): {
   }
 }
 
-async function readProcessNode(
-  pid: number,
-  io: ProcessIO
-): Promise<{ parent: number; name: string; args: string[] } | null> {
-  if (!Number.isSafeInteger(pid) || pid <= 0) return null
-  try {
-    if (io.platform === 'linux') {
-      const stat = await io.readFile(`/proc/${pid}/stat`)
-      const open = stat.indexOf('(')
-      const close = stat.lastIndexOf(')')
-      if (open < 0 || close <= open) return null
-      const name = stat.slice(open + 1, close)
-      const fields = stat
-        .slice(close + 2)
-        .trim()
-        .split(/\s+/)
-      const parent = Number(fields[1])
-      let args: string[] = []
-      try {
-        const raw = await io.readFile(`/proc/${pid}/cmdline`)
-        args = raw.split('\0').filter((part, idx, arr) => {
-          if (part.length > 0) return true
-          return idx < arr.length - 1 && arr[idx + 1] !== ''
-        })
-      } catch {
-        // Processes without readable cmdline still match on comm name.
-      }
-      return { parent, name, args }
-    }
-    if (io.platform === 'darwin') {
-      const line = (
-        await io.exec('ps', ['-p', String(pid), '-o', 'ppid=,comm='])
-      ).trim()
-      const match = /^(\d+)\s+(.+)$/.exec(line)
-      if (!match) return null
-      let args: string[] = []
-      try {
-        const cmdline = (
-          await io.exec('ps', ['-p', String(pid), '-o', 'args='])
-        ).trim()
-        if (cmdline) args = cmdline.split(/\s+/)
-      } catch {
-        // Best-effort flag extraction.
-      }
-      return {
-        parent: Number(match[1]),
-        name: basename(match[2]!),
-        args,
-      }
-    }
-  } catch {
-    return null
-  }
-  return null
-}
-
-/** Walk ancestors from `startPid` and return the nearest matching harness process. */
+/** The nearest process of a tool at or above `startPid`, with its model flags. */
 export async function findHarnessAncestor(
   startPid = process.pid,
   targetHarness?: string,
   io: ProcessIO = defaultProcessIO
 ): Promise<AncestorMatch | null> {
-  const filterKey = targetHarness ? harnessRefKey(targetHarness) : undefined
-  let pid = startPid
-  const seen = new Set<number>()
-  for (let depth = 0; depth < 20 && pid > 1 && !seen.has(pid); depth += 1) {
-    seen.add(pid)
-    const node = await readProcessNode(pid, io)
-    if (!node) return null
-    const matched = matchHarnessProcess(node.name, node.args)
-    if (matched && (!filterKey || matched === filterKey)) {
-      return {
-        pid,
-        harnessKey: matched,
-        harness: harnessCatalogKey(matched),
-        ...parseCmdlineFlags(node.args),
-      }
+  const found = await findHarnessProcess(
+    targetHarness ? harnessRefKey(targetHarness) : undefined,
+    startPid,
+    io
+  )
+  return (
+    found && {
+      pid: found.pid,
+      harnessKey: found.harness,
+      harness: harnessCatalogKey(found.harness),
+      ...parseCmdlineFlags(found.args),
     }
-    pid = node.parent
-  }
-  return null
+  )
 }
 
 function modelFromEnv(env: NodeJS.ProcessEnv): string | undefined {

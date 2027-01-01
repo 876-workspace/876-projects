@@ -6,8 +6,8 @@ import type {
 import { z } from 'zod'
 
 import {
-  ISSUE_CREATE_RULE,
   RECORD_HEADINGS,
+  RECORD_WRITE_RULES,
   TITLE_RULE,
 } from '@876/projects/work-lints'
 
@@ -288,13 +288,20 @@ function writingRules(op: Operation) {
   )
   const note = isIssue ? ISSUE_HEADING_NOTE : undefined
   const lines = rows.map(([kind, rule]) => {
-    const type = kind.includes(':') ? kind.split(':')[1] : 'any type'
+    const type = kind.includes(':')
+      ? kind.split(':')[1]
+      : isIssue
+        ? 'task or no type'
+        : 'any type'
+    const over = rule.needsOver
+      ? ` in a description over ${rule.needsOver} characters`
+      : ''
     const needs = rule.needs.length
-      ? `needs ${rule.needs.map((need) => need.heading).join(', ')}; `
+      ? `needs ${rule.needs.map((need) => need.heading).join(', ')}${over}; `
       : ''
     return `- ${type}: ${needs}sections ${rule.sections.join(', ')}. Example: ${JSON.stringify(rule.example)}`
   })
-  const required = op.id === 'issue.create' ? ISSUE_CREATE_RULE : undefined
+  const required = RECORD_WRITE_RULES[op.id]
   return {
     text: [
       `Title: ${TITLE_RULE}`,
@@ -311,6 +318,7 @@ function writingRules(op: Operation) {
           kind,
           {
             needs: rule.needs.map((need) => need.heading),
+            ...(rule.needsOver ? { needsOver: rule.needsOver } : {}),
             sections: rule.sections,
             example: rule.example,
           },

@@ -19,7 +19,6 @@ const { prisma, repository, shared, executionService, claimIssue } = vi.hoisted(
       setOpenRunCreatorIfMissing: vi.fn(),
       createManagedDelegation: vi.fn(),
       listDelegationSnapshotsByParent: vi.fn(),
-      countOpenChildren: vi.fn(async () => 0),
     },
     shared: {
       resolveEnabledTenant: vi.fn(async () => ({
@@ -105,7 +104,6 @@ beforeEach(() => {
     closedAt: null,
     scopePaths: [],
   })
-  repository.countOpenChildren.mockResolvedValue(0)
   shared.resolveRun.mockImplementation(async (_tenant: string, id: string) =>
     run(id)
   )
@@ -177,7 +175,6 @@ describe('createDelegation with independent', () => {
 
     expect(result.error).toBeNull()
     expect(repository.retrieveExecution).not.toHaveBeenCalled()
-    expect(repository.countOpenChildren).not.toHaveBeenCalled()
     expect(created().execution).toMatchObject({
       parentExecutionId: null,
       launchedByExecutionId: null,
@@ -200,18 +197,6 @@ describe('createDelegation with independent', () => {
 
     expect(result.error?.code).toBe('projects/invalid-request')
     expect(repository.createManagedDelegation).not.toHaveBeenCalled()
-  })
-
-  it("counts against the launcher's worker limit as any launch does", async () => {
-    repository.countOpenChildren.mockResolvedValue(1000)
-
-    const result = await createDelegation('org_1', request)
-
-    expect(result.error?.code).toBe('projects/delegation-limit-reached')
-    expect(repository.countOpenChildren).toHaveBeenCalledWith(
-      'tnt_1',
-      'exec_launcher'
-    )
   })
 
   it('refuses a delegated worker token', async () => {

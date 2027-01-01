@@ -152,12 +152,12 @@ describe('delegate launch detection', () => {
         },
       ],
     })
-    const pathCheck = (matcher: string) => ({
+    const check = (matcher: string, name: string) => ({
       matcher,
       hooks: [
         {
           type: 'command',
-          command: 'eight76 hook path-check',
+          command: `eight76 hook ${name}`,
           timeout: 2,
         },
       ],
@@ -167,7 +167,8 @@ describe('delegate launch detection', () => {
       entry('Bash'),
       entry('Agent|Task'),
       entry('mcp__.*876.*__projects_session'),
-      pathCheck('Edit|MultiEdit|Write|NotebookEdit'),
+      check('Edit|MultiEdit|Write|NotebookEdit', 'path-check'),
+      check('mcp__.*876.*__projects_write', 'record-check'),
     ])
   })
 })

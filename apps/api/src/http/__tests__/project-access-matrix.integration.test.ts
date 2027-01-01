@@ -2714,6 +2714,19 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
             .send({ stage: 'coding' })
         ).status
       ).toBe(404)
+      // Neither the Issue of a child nor its parent may be out of reach.
+      for (const body of [
+        { parent: { sessionId: pub.liveRootId }, issueKey: prv.issueId },
+        { parent: { sessionId: prv.liveRootId }, issueKey: pub.issueId },
+      ])
+        expect(
+          (
+            await request(app)
+              .post(`/v1/organizations/${ORG_ID}/delivery/agent-sessions`)
+              .set(headersFor('member'))
+              .send({ title: 'Unauthorized child', ...body })
+          ).status
+        ).toBe(404)
 
       // B14: Captures write guards (create, update, promote into PRV, discard, delete).
       expect(

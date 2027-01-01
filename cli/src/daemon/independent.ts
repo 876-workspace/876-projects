@@ -41,7 +41,7 @@ type IssueOrchestrators =
   { ok: true; sessions: IssueOrchestrator[] } | { ok: false; outage: string }
 
 const PARENT_HINT =
-  'Pass --parent <id>, or launch from your home machine with --machine <name>.'
+  'Pass --parent <id>, or run eight76 delegate where your session runs, with --machine <name of this machine>.'
 
 /**
  * Places a launch: an orchestrator stands on its own unless `--parent` names
