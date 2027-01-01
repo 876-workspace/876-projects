@@ -1,3 +1,5 @@
+Note of 2027-01-01, 13:40 UTC: carry out phases 1, 2, 4 and 6 only. guidance/duet-tasks.md says who does the others.
+
 You coordinate the plan "Dependable agent work" and hand it out as separate tasks that run in parallel. Repository: 876-workspace/876-projects. Branch with the plan: feature/dependable-agent-work.
 
 Read on that branch, in this order:
@@ -9,7 +11,7 @@ Read on that branch, in this order:
 Check first: the files cli/src/daemon/delegate-start.ts and cli/src/record-check-hook.ts must exist on that branch. If one is missing, the release before this plan is not finished: say so, start nothing and stop.
 
 What to do:
-- The credit is $75 for each 24 hours and comes back every evening at 7:55 PM (UTC-5). Work on four phases at a time: start 1, 4, 2 and 6 now, each as a task of its own. Each time one is marked ready, start the next of 5, 7, 3, 8, 9.
+- The credit is $75 for each 24 hours and comes back every evening at 7:55 PM (UTC-5). Work on four phases at a time: start 1, 4, 2 and 6 now, each as a task of its own. Each time one is marked ready, start the next of 10, 11, 5, 7, 3, 8, 9. Start 12 when 10 and 11 are marked ready, and 13 when 12 is marked ready, before the rest. They build on those branches, as guidance/duet-tasks.md says.
 - When the credit of a day runs low, start nothing new and finish what runs. Go on with the rest when it is back. Every task pushes at least every 20 minutes, with Done, In progress and Next up to date at the top of its pull request, so that it can go on from there.
 - When a task ends, read the list again from the newest feature/dependable-agent-work and start what is new.
 - Go on until every phase has a pull request marked ready. Do not wait for merges, reviews or me.
