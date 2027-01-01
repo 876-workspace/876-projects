@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798835141,
+  "project": "PROJ",
+  "planId": "wpg_01a2d2edcd1d76febd2a1d48d97cdec2",
+  "runId": "imprun_01a2d2edd2557723849a04f0bcfb6fb2",
+  "issueId": "iss_01a2d2ead1aa766ea8e1afd49c7d767d",
+  "issue": "PROJ-1741",
+  "goal": "invoice-console-ui-standard",
+  "goalId": "ms_01a2765f3bdc704da0a9846aa303ac99",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2d2edcd1d76febd2a1d48d97cdec2",
+      "action": "created",
+      "base": {
+        "title": "Console look changes after 25 December",
+        "body": "## Summary\n\nProjects copied Console's look from 876-workspace/876 commit `d270cc5ed` (PROJ-1294, done). Console changed its look after that, most of all on 27 December: the sidebar is flat, tables and footer share one edge, and records have new sections. Projects takes these changes.\n\nClaude Duet writes all phases. The order, the branches and the rules are in `plans/steady-live-view/guidance`.\n\n## What changed in Console\n\n| Console commit | What | Phase |\n| --- | --- | --- |\n| `0cd7808a8a` | Flat sidebar, soft tile for the open page in dark, account card, collapsed tiles, 24 px titles | 1, 2 |\n| `51f4941885` | Table, title and footer on one edge, flat footer at the bottom, 48 px record pictures | 2 |\n| `cb6e4d72b3`, `fec1eec1b5` | Record details as sections with a one-line summary; the open one has a tint | 3 |\n| `5866f80698` | A header action that opens a menu, such as New | 3 |\n| `2b38960ca2` | New and edit forms in a record keep its header and tabs, and ask before changes are lost | 3 |\n| `3ae222f482` | A date typed in part stays visible; the chosen segment stands out in dark | 4 |\n| `09f65a2b3d` | The account menu takes taps inside More on a phone | 4 |\n\nNot taken: screens that only Console or Invoice has, the widget dock, and the Look panel for staff. Projects has personal themes.\n\n## Decisions\n\n- [Source and copying rules](decisions/D01-source-and-copying-rules.md)\n- [The sidebar without a card](decisions/D02-the-sidebar-without-a-card.md)\n\n## Phases\n\n| Phase | Name | Issues | Brief | Size | Needs |\n| --- | --- | --- | --- | --- | --- |\n| 1 | Flat sidebar | PROJ-1742 | briefs/01-flat-sidebar.md | Small | |\n| 2 | List tables, titles and footer | PROJ-1743 | briefs/02-list-tables-titles-and-footer.md | Medium | 1 |\n| 3 | Record pages and forms | PROJ-1744 | briefs/03-record-pages-and-forms.md | Large | 2 |\n| 4 | Small controls | PROJ-1745 | briefs/04-small-controls.md | Small | 1 |\n| 5 | Comparison with Console | PROJ-1741 | briefs/05-comparison-with-console.md | Medium | 1 to 4 |\n\n## Out of scope\n\n- The phone shell, which keeps its dock and sheets.\n- The cards of running agents, which the owner designs in `plans/steady-live-view`.\n\n## Verification\n\nPictures of the same kind of page in Projects before and after, at 390, 1024 and 1440 pixels, in light and dark, with the sidebar open and collapsed.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a2765f3bdc704da0a9846aa303ac99",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2d2ead1aa766ea8e1afd49c7d767d",
+      "action": "updated"
+    },
+    "briefs/01-flat-sidebar.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2d2ede3a87017ada32fd7c394b082",
+      "action": "created",
+      "base": {
+        "title": "Flat sidebar",
+        "objective": "The sidebar sits flat at the window edge, with the rows, account and collapsed state that Console has.",
+        "body": "## Objective\n\nThe sidebar sits flat at the window edge, with the rows, account and collapsed state that Console has.\n\n## Scope\n\n- `src/design-system/theme/sidebar.css`, `tokens.css`\n- `src/components/shell/sidebar.tsx`, `sidebar-resize.tsx`, `frame-skeleton.tsx`\n- `src/design-system/layout/app-shell.tsx`\n\n## Current code\n\n`sidebar.css` has the block \"The rail is a glass card inset from the window edge\": height `calc(100svh - 16px)`, margin 8 px, radius 18 px and a shadow. `frame-skeleton.tsx` copies the sizes of the sidebar by hand.\n\n## Target design\n\n1. Remove the card: full height, no margin, radius or shadow, one hairline (`--console-border`) on the right. Light keeps the glass fill `color-mix(in oklab, white 55%, transparent)`. Dark uses `--console-raised`.\n2. Rows from `md` up:\n\n| Part | Value |\n| --- | --- |\n| Row | 34 px high, radius 9 px, weight 450, letter spacing -0.005em, line height 1.5, so that g and y are not cut |\n| Icon | 17 px, own colour by `:nth-of-type(6n + 1 to 6)` in place of `:nth-child`, so that it keeps its colour when the sidebar collapses |\n| Hover | Text in `--console-fg`; colours change in 140 ms |\n| Open page, light | Dark pill, text `--console-primary-fg`, weight 500, white icon, lit top edge `inset 0 1px 0 rgb(255 255 255 / 0.12)` and shadow `0 1px 2px rgb(0 0 0 / 0.16)` |\n| Open page, dark | Fill `rgb(255 255 255 / 0.1)`, text `--console-fg`, inset hairline `rgb(255 255 255 / 0.06)` |\n| Group label | 11 px, weight 500, padding `0 10px 6px` |\n| Header | Top padding 16 px; the name 15 px, semibold; the collapse button without a ring, radius `--console-radius-sm` |\n| Collapsed row | 38 by 38 px, radius 10 px, centred; an 18 px rule in place of a group label, none before the last group |\n| Account | One compact card: 1 px border, radius 12 px, fill `--console-raised` at 60%, picture 32 px |\n\n3. The space the page kept for the card's gap goes to the page. The loading frame has the same boxes as the sidebar, measured.\n4. The timer, the usage ring and the organization switch of Projects stay and take the new row style.\n\n## Tests to write\n\n- The loading frame and the sidebar have the same position and size of header, first row and account, measured in a browser at both widths.\n\n## Checks\n\nTypecheck, ESLint on the changed files, and the tests of the changed folders. Pictures as the plan's Verification says. Write real results in the report.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "src/design-system/theme/sidebar.css",
+          "tokens.css",
+          "src/components/shell/sidebar.tsx",
+          "sidebar-resize.tsx",
+          "frame-skeleton.tsx",
+          "src/design-system/layout/app-shell.tsx"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-list-tables-titles-and-footer.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2d2ede7f672588ee53da9d32f4fd6",
+      "action": "created",
+      "base": {
+        "title": "List tables, titles and footer",
+        "objective": "On every list page the title, the table and the footer share their left and right edges, and the footer is a flat bar on the bottom of the window.",
+        "body": "## Objective\n\nOn every list page the title, the table and the footer share their left and right edges, and the footer is a flat bar on the bottom of the window.\n\n## Scope\n\n- `src/design-system/layout/list-footer.tsx`, `list-detail-shell.tsx`\n- `src/design-system/theme/components.css`, `tokens.css`\n- List pages that set their own insets\n\n## Current code\n\n`ListFooter` is a rounded card that floats 12 px over the window edge. `--console-text-title` is 30 and 32 px. The table is inset from the title.\n\n## Target design\n\n1. Tokens on desktop: title 24 px with tracking -0.025em, record picture 48 px (`--console-record-media`), right page inset 16 px, the same as the left. Phones keep their title. `--projects-font-scale` still scales the title.\n2. The table of a list page is a panel with radius `--console-radius-panel`, hidden overflow and no shadow. Its first and last cells have the padding `--console-card-pad`, and the dividers run over the full width.\n3. The footer sticks to the bottom edge: padding `10px var(--console-card-pad)`, a 1 px top border, fill `--console-raised`, no radius, gap or shadow. The page column has no padding under it. On a short list it still sits at the bottom of the window.\n4. A list beside an open record, tables on record pages, phones and print keep a plain footer that follows the rows.\n5. Go through every list: Issues, Projects, Goals, Initiatives, Runs, Cycles, Triage, Review, Inbox, Time, Customers, Settings. Remove page styles that fought the old footer.\n\n## Tests to write\n\n- In a browser at 1280 pixels, for Issues and two others: title, table and footer have the same left and right edge, and the footer ends at the window edge, with 3 and with 50 rows.\n\n## Checks\n\nTypecheck, ESLint on the changed files, and the tests of the changed folders. Pictures as the plan's Verification says. Write real results in the report.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "src/design-system/layout/list-footer.tsx",
+          "list-detail-shell.tsx",
+          "src/design-system/theme/components.css",
+          "tokens.css"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03-record-pages-and-forms.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2d2edebf275af94fd47fbdd1a66f0",
+      "action": "created",
+      "base": {
+        "title": "Record pages and forms",
+        "objective": "Records open with a summary that can be scanned, offer New in one place, and keep their header while something is edited.",
+        "body": "## Objective\n\nRecords open with a summary that can be scanned, offer New in one place, and keep their header while something is edited.\n\n## Scope\n\n- `src/design-system/data/accordion.tsx`, `src/design-system/adaptive/actions`, `src/design-system/adaptive/page-header`, `theme/components.css`\n- The record pages of Issue, Project, Goal, Initiative, Run and Customer, and their forms\n\n## Current code\n\nRecord pages got their anatomy with PROJ-865. They have no sections with a summary, no action with a menu, and a form inside a record replaces its header.\n\n## Target design\n\n1. A section is a tile with an icon, a title and a one-line summary of what is inside, such as \"3 open, 1 overdue\". Closed: plain. Open: a tinted header, a solid icon and an outline of the same colour. The colour belongs to the kind of section, the same on every record. At most one row of key figures stands above, in the same colours. Use it where a page has four or more groups of details; leave short pages as they are.\n2. An action of a page header may have rows (`items`), for one New button with several things to add. On a phone the rows join the action list, and the main button stays.\n3. New and edit forms inside a record keep its header and tabs from 768 pixels, stand on the page without a card, and ask before unsaved changes are lost, also at a click on a tab or Back.\n4. Which section is open is kept while the person moves between records of one kind.\n\n## Tests to write\n\n- A form with changes asks at a click on a tab and at Back, and does not ask after saving.\n- The rows of an action are in the action list on a phone, each with its rights.\n\n## Checks\n\nTypecheck, ESLint on the changed files, and the tests of the changed folders. Pictures as the plan's Verification says. Write real results in the report.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "src/design-system/data/accordion.tsx",
+          "src/design-system/adaptive/actions",
+          "src/design-system/adaptive/page-header",
+          "theme/components.css"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/04-small-controls.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2d2edefe071b0bcebcd78d47fe8f1",
+      "action": "created",
+      "base": {
+        "title": "Small controls",
+        "objective": "Date fields, segments and the phone menus behave as Console repaired them.",
+        "body": "## Objective\n\nDate fields, segments and the phone menus behave as Console repaired them.\n\n## Scope\n\nThe date and time fields in `src/design-system/forms`, `.ds-segmented` in `theme/components.css`, and the account menu of the phone shell.\n\n## Current code\n\nThese were copied before Console repaired them. It is not confirmed that Projects has each fault.\n\n## Target design\n\nFor each: show the fault first, then repair it. If it is not there, say so and change nothing.\n\n1. A date that is typed in part stays visible when the field loses the focus, with a message, and is not replaced by the old value or cleared.\n2. The chosen segment stands out in dark: its fill and text have a contrast of at least 3 to 1 against the track.\n3. The account menu inside More on a phone takes taps. The focus returns to More when it closes.\n4. Nested rounded elements use the radius of the outer one less the gap between them.\n\n## Tests to write\n\n- A part of a date survives a blur. The menu inside the sheet can be used by tap.\n\n## Checks\n\nTypecheck, ESLint on the changed files, and the tests of the changed folders. Pictures as the plan's Verification says. Write real results in the report.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/05-comparison-with-console.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2d2edf33f774d80a438632b7043fc",
+      "action": "created",
+      "base": {
+        "title": "Comparison with Console",
+        "objective": "What is still different from Console is known, and is either repaired or written down with a reason.",
+        "body": "## Objective\n\nWhat is still different from Console is known, and is either repaired or written down with a reason.\n\n## Scope\n\nThe whole `src/design-system` and `src/components/shell`, compared with the source commit. Repairs only in styles and generic components.\n\n## Current code\n\nThe phases 1 to 4 take the changes that were known on 2027-01-01.\n\n## Target design\n\n1. Compare each copied file with its source and list the differences: wanted in Projects, missed, or unclear.\n2. Compare by eye, side by side: a list, a record, a form, settings, an empty list, an error, a loading page, in light and dark, at 390 and 1440 pixels.\n3. Repair what was missed and is small. Write the rest in `reports/05-comparison-with-console.md`, with the page, the difference and a proposal. The owner decides on those.\n4. Update `SOURCE.md`.\n\n## Tests to write\n\nNone, unless a repair needs one.\n\n## Checks\n\nTypecheck, ESLint on the changed files, and the tests of the changed folders. Pictures as the plan's Verification says. Write real results in the report.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-source-and-copying-rules.md": {
+      "kind": "decision",
+      "id": "impdec_01a2d2edf68671e68a54728d53eb90ad",
+      "action": "created",
+      "base": {
+        "title": "Source and copying rules",
+        "body": "Projects keeps its own copy of Console's components and takes no private package. This repository is public, the source is not.\n\nThe source is 876-workspace/876 at the newest commit of `main` on the day the phase starts, written down in `src/design-system/adaptive/SOURCE.md`. The rules of `plans/console-interface-standard/decisions/D02-console-source-and-copying.md` still hold. Only styles and generic components are copied: never names of customers, internal addresses, or screens for staff.\n\nIf the source cannot be read, build from the Brief, which holds the values, and say so at the top of the pull request.\n\nThe Briefs are enough for the look. The source settles details.",
+        "consequences": "Later changes of Console need their own plan."
+      }
+    },
+    "decisions/D02-the-sidebar-without-a-card.md": {
+      "kind": "decision",
+      "id": "impdec_01a2d2edf75b76a9b5562e99813ef84c",
+      "action": "created",
+      "base": {
+        "title": "The sidebar without a card",
+        "body": "The sidebar of Projects is a glass card with an 8 px gap to the window, round corners and a shadow. The owner asked on 2027-01-01 that it no longer floats. Console dropped the card on 27 December.\n\nThe sidebar fills the height of the window at its left edge, without gap, round corners or shadow. A hairline parts it from the page. Icons keep their colours. The personal themes of people still colour it.\n\nOne look in both apps, and more room for the page.",
+        "consequences": "The loading frame, the resize handle and the collapsed width change with it."
+      }
+    }
+  }
+}
