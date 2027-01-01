@@ -168,6 +168,7 @@ describe('preference.get tool', () => {
       expect((result.content[0] as { text: string }).text).toBe(expectedText)
       expect(result.structuredContent).toEqual({
         preferences: mockPreferences,
+        unknownKeys: [],
       })
     } finally {
       await mcpClient.close()

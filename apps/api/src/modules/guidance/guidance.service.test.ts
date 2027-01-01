@@ -50,9 +50,7 @@ vi.mock('../delivery/index.js', () => ({
   listReportsByExecution: vi.fn(),
 }))
 const agentPreferences = vi.hoisted(() => vi.fn())
-const resolveForProject = vi.hoisted(() =>
-  vi.fn().mockResolvedValue({ data: [], error: null })
-)
+const resolveForProject = vi.hoisted(() => vi.fn())
 vi.mock('../preferences/index.js', () => ({
   agentPreferences,
   resolveForProject,
@@ -113,6 +111,8 @@ const winner = (result: unknown) =>
 
 beforeEach(() => {
   vi.resetAllMocks()
+  agentPreferences.mockResolvedValue({ data: [], error: null })
+  resolveForProject.mockResolvedValue({ data: [], error: null })
   const body = '# Rule'
   repository.retrieveRevision.mockResolvedValue({
     id: 'rev',
@@ -232,7 +232,6 @@ describe('documentation compliance', () => {
     )
   beforeEach(() => {
     repository.published.mockResolvedValue([])
-    agentPreferences.mockResolvedValue({ data: [], error: null })
   })
   it.each([
     ['missing', 'open'],
@@ -563,7 +562,6 @@ describe('tenant-aware guidance creation', () => {
     )
     repository.leadTeamId.mockResolvedValue('team_lead')
     repository.published.mockResolvedValue([])
-    agentPreferences.mockResolvedValue({ data: [], error: null })
 
     const scopes = await service.scopesFor('ten_a', 'org_a', {
       projectId: 'PROJ',

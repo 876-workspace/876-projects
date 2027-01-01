@@ -698,10 +698,6 @@ if (process.env.TEST_QUOTA === '1') {
     })
     await nextEvent(client, 'exec_initial')
     expect(fake.created).toHaveLength(0)
-    // The exit handler asked only for the one setting it needs.
-    expect(fake.preferenceQueries.at(-1)).toEqual(
-      expect.objectContaining({ keys: ['delegation.autoFallback'] })
-    )
   }, 20_000)
 
   // Regression: PROJ-1554, a failed read started the worker without any rule

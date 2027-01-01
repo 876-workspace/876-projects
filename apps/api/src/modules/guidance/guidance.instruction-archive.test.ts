@@ -65,7 +65,10 @@ vi.mock('../delivery/index.js', () => ({
 const agentPreferences = vi.hoisted(() =>
   vi.fn().mockResolvedValue({ data: [], error: null })
 )
-vi.mock('../preferences/index.js', () => ({ agentPreferences }))
+vi.mock('../preferences/index.js', () => ({
+  agentPreferences,
+  resolveForProject: async () => ({ data: [], error: null }),
+}))
 vi.mock('../harness-sessions/index.js', () => ({ retrieveSession: vi.fn() }))
 
 const {

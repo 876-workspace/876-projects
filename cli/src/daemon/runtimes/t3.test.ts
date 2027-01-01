@@ -512,6 +512,9 @@ describe('startDelegation with a t3 install', () => {
       },
       delivery: {
         ...projects.delivery,
+        runs: {
+          retrieve: async () => ({ data: { projectId: 'prj' }, error: null }),
+        },
         fleet: {
           retrieve: async () => ({
             data: { suspendedRoutes: [], machines: [] },

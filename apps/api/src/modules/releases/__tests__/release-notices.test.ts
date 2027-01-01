@@ -149,7 +149,7 @@ describe('releaseStateLine (I42)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.candidates.mockResolvedValue([])
-    mocks.activeFreeze.mockResolvedValue(null)
+    mocks.activeFreeze.mockResolvedValue({ data: null, error: null })
     mocks.devLinks.mockResolvedValue([])
     mocks.releaseUnits.mockResolvedValue([])
   })
@@ -162,10 +162,13 @@ describe('releaseStateLine (I42)', () => {
       },
     ])
     mocks.activeFreeze.mockResolvedValue({
-      mode: 'block',
-      until: Date.parse('2026-11-20T00:00:00Z') / 1000,
-      reason: 'holiday blackout',
-      scope: 'project',
+      data: {
+        mode: 'block',
+        until: Date.parse('2026-11-20T00:00:00Z') / 1000,
+        reason: 'holiday blackout',
+        scope: 'project',
+      },
+      error: null,
     })
     mocks.devLinks.mockResolvedValue([
       {

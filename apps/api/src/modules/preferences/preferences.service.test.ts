@@ -11,6 +11,11 @@ const store: Row[] = []
 const audits: Array<Record<string, unknown>> = []
 const bump = vi.hoisted(() => vi.fn())
 const listValues = vi.hoisted(() => vi.fn())
+const log = vi.hoisted(() => ({ warn: vi.fn() }))
+vi.mock('../../platform/logger.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getLogger: () => log,
+}))
 vi.mock('../tenants/index.js', () => ({
   retrieveByOrganization: async () => ({
     data: { id: 'tenant1' },
@@ -61,7 +66,6 @@ vi.mock('./preferences.repository.js', () => ({
 }))
 
 import * as service from './preferences.service.js'
-import { getLogger } from '../../platform/logger.js'
 import { setProvidersForTest } from '../../providers/index.js'
 
 const defs = [
@@ -374,7 +378,7 @@ describe('preferences service', () => {
       member('u2'),
       defs
     )
-    expect(isError(forbidden) && forbidden.code).toBe(
+    expect(forbidden.error?.code).toBe(
       'projects/preference-forbidden'
     )
     const anon = await service.retrieve(
@@ -412,7 +416,7 @@ describe('preferences service', () => {
   })
   // Regression: PROJ-1554, a failed read looked like a project without settings
   it('answers a failed read as a temporary error, without its values', async () => {
-    const warn = vi.spyOn(getLogger('preferences'), 'warn')
+    const { warn } = log
     const unavailable = { code: 'projects/preferences-unavailable' }
     listValues.mockRejectedValue(new TypeError('secret value'))
 
