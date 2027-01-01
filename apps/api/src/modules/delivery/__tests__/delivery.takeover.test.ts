@@ -61,6 +61,7 @@ vi.mock('../delivery.takeover-repository.js', () => ({
           d.phaseId === scope.phaseId ||
           (d.planId === scope.planId && !d.phaseId && !d.runId))
     ),
+  listPhaseDecisions: async () => [],
   listPlanDecisions: async (_t: string, scope: { planId: string }) =>
     store.decisions.filter(
       (d) =>

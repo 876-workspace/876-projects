@@ -23,6 +23,7 @@ import * as repository from './delivery.repository.js'
 import {
   syncDecisionMentions,
   markDecisionDocsStale,
+  withDecisionPhases,
 } from './delivery.decision-references.js'
 import {
   assertDecisionApprovalAllowed,
@@ -1798,9 +1799,10 @@ export async function retrieveDecision(
     tenantId,
     row.id
   )
+  const [decision] = await withDecisionPhases(tenantId, [row])
   return {
     data: serializeDecision({
-      ...row,
+      ...decision!,
       ...(knowledgeSource ? { knowledgeSource } : {}),
     }),
     error: null,
@@ -2123,5 +2125,6 @@ export async function retrieveProjectDecisionByNumber(
   )
   if (!row || row.projectId !== project.id) return { data: null, error: getError('projects/decision-not-found') }
   const knowledgeSource = await repository.findDecisionKnowledgeSource(tenant.data.id, row.id)
-  return { data: serializeDecision({ ...row, ...(knowledgeSource ? { knowledgeSource } : {}) }), error: null }
+  const [decision] = await withDecisionPhases(tenant.data.id, [row])
+  return { data: serializeDecision({ ...decision!, ...(knowledgeSource ? { knowledgeSource } : {}) }), error: null }
 }

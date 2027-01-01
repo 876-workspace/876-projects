@@ -203,6 +203,9 @@ vi.mock('./delivery.repository.js', () => ({
     mocks.repositoryRetrieveRunExecutionBySourceRef,
   listImportedReports: mocks.repositoryListImportedReports,
   listDecisionRevisions: mocks.repositoryListDecisionRevisions,
+  listPhaseReferences: async () => [],
+  listPhaseHeads: async () => [],
+  writeImportedPhaseReferences: async () => {},
 }))
 
 const ok = <T>(data: T) => ({ data, error: null })

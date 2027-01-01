@@ -8,6 +8,9 @@ import {
   formatPlanImportSummary,
   planDocumentKindForPath,
   stripFileHeaderMetadata,
+  acceptedDecisionsProblem,
+  decisionPhaseNumbers,
+  mergeAcceptedDecisionProblems,
 } from './planning-folder'
 
 function readFolderRecursively(
@@ -719,4 +722,104 @@ describe('the phase table of a plan', () => {
   ])('takes %s as a name: %s', (value, expected) =>
     expect(isPlanPhaseName(value)).toBe(expected)
   )
+})
+
+describe('phases and status words of a Decision', () => {
+  const decisionFile = (head: string, number = 5) => ({
+    path: `decisions/D0${number}-approval.md`,
+    content: `${head}# Approval\n\n## Decision\nOne approval.`,
+  })
+  const parse = (head: string) =>
+    parsePlanningFolder([decisionFile(head)]).decisions[0]!
+  const withPhases = (value: string) => `---\nphases: ${value}\n---\n`
+
+  it.each([
+    ['2', [2]],
+    ['[5, 2, 2]', [2, 5]],
+    ['all', []],
+  ])('reads phases: %s', (value, expected) => {
+    expect(parse(withPhases(value)).phases).toEqual(expected)
+  })
+
+  it('reports a phase value it cannot read and keeps the others', () => {
+    const parsed = parsePlanningFolder([decisionFile(withPhases('[2, later]'))])
+    expect(parsed.decisions[0]!.phases).toEqual([2])
+    expect(parsed.problems).toEqual([
+      {
+        path: 'decisions/D05-approval.md',
+        message:
+          '"later" in phases was not understood. Use a phase number, a list of numbers or all.',
+      },
+    ])
+  })
+
+  const phasesFor = (body: string, head = '') =>
+    decisionPhaseNumbers(
+      parse(head),
+      [{ number: 3, body }],
+      'dependable-agent-work'
+    )
+
+  it.each([
+    'Follow D05.',
+    'Read `decisions/D05-approval.md` first.',
+    'Read [it](../decisions/D05-approval.md).',
+    'Read `plans/dependable-agent-work/decisions/D05-approval.md`.',
+  ])('takes the phase of a Brief that says: %s', (body) => {
+    expect(phasesFor(body)).toEqual([3])
+  })
+
+  it.each([
+    'Read `plans/another-plan/decisions/D05-approval.md`.',
+    'Read `../another-plan/decisions/D05-approval.md`.',
+    'This replaces D05 of `another-plan`.',
+    'Read `decisions/D05-something-else.md`.',
+    'Nothing about D050 or MD05.',
+    '```\nD05\n```',
+  ])('takes no phase from a Brief that says: %s', (body) => {
+    expect(phasesFor(body)).toEqual([])
+  })
+
+  it('lets the phases of the file win over the Briefs', () => {
+    expect(phasesFor('Follow D05.', withPhases('[7]'))).toEqual([7])
+    expect(phasesFor('Follow D05.', withPhases('all'))).toEqual([])
+  })
+
+  it.each([
+    ['proposed', 'proposed', undefined],
+    ['Agreed', 'proposed', undefined],
+    ['open', 'proposed', 'open-question'],
+    ['accepted as the default, open to the owner', 'proposed', 'open-question'],
+    ['ACCEPTED', 'accepted', undefined],
+    ['rejected', 'rejected', undefined],
+    ['superseded by D06', 'superseded', undefined],
+  ])('reads the status %s', (words, status, kind) => {
+    for (const head of [
+      `---\nstatus: ${words}\n---\n`,
+      `Status: ${words}\n\n`,
+      `## Status\n\n${words}\n\n`,
+    ]) {
+      const parsed = parsePlanningFolder([decisionFile(head)])
+      expect(parsed.decisions[0]).toMatchObject({ status })
+      expect(parsed.decisions[0]!.kind).toBe(kind)
+      expect(parsed.problems).toEqual([])
+    }
+  })
+
+  it('reports a status word it does not know and imports as proposed', () => {
+    const parsed = parsePlanningFolder([decisionFile('Status: draft\n\n')])
+    expect(parsed.decisions[0]!.status).toBe('proposed')
+    expect(parsed.problems[0]!.message).toContain('"draft"')
+  })
+
+  it('adds up the accepted files of an import sent in groups', () => {
+    const other = { path: 'plan.md', message: 'kept' }
+    expect(
+      mergeAcceptedDecisionProblems([
+        acceptedDecisionsProblem(2),
+        other,
+        acceptedDecisionsProblem(2),
+      ])
+    ).toEqual([other, acceptedDecisionsProblem(4)])
+  })
 })

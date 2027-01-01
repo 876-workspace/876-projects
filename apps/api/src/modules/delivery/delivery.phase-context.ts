@@ -20,9 +20,13 @@ export function truncate(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
-type DecisionRow = Awaited<
-  ReturnType<typeof takeover.listApplicableDecisions>
->[number]
+type DecisionRow = Omit<
+  Awaited<ReturnType<typeof takeover.listApplicableDecisions>>[number],
+  'references'
+> & {
+  /** The row's references to the phase being read, where they were loaded. */
+  references?: readonly unknown[]
+}
 type NoteRow = Awaited<ReturnType<typeof takeover.listPhaseNotes>>[number]
 type ExecutionRow = Awaited<
   ReturnType<typeof takeover.listPhaseExecutions>
@@ -86,7 +90,12 @@ export function compactDecision(row: DecisionRow): CompactDecision {
     title: row.title,
     kind: row.kind,
     status: row.status,
-    scope: row.phaseId ? 'phase' : row.runId ? 'run' : 'plan',
+    scope:
+      row.phaseId || row.references?.length
+        ? 'phase'
+        : row.runId
+          ? 'run'
+          : 'plan',
     binding: row.status === 'accepted',
     bodyMarkdown: truncate(row.bodyMarkdown, 2000),
   }
@@ -245,7 +254,12 @@ export async function buildBriefPhaseContext(
       takeover.listIssueSummaries(tenantId, issueIds),
       takeover.listApplicableDecisions(
         tenantId,
-        { runId: input.runId, planId: phase.planId, phaseId: phase.id },
+        {
+          projectId: phase.projectId,
+          runId: input.runId,
+          planId: phase.planId,
+          phaseId: phase.id,
+        },
         100
       ),
       takeover.listPhaseNotes(tenantId, phase.id, PHASE_NOTES_LIMIT),

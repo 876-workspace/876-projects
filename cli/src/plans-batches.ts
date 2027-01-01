@@ -1,6 +1,7 @@
 import { PLAN_DOCUMENT_MAX_COUNT } from '@876/projects'
 import type { PlanImportResult } from '@876/projects'
 import {
+  mergeAcceptedDecisionProblems,
   parsePlanningFolder,
   type ParsedFolder,
 } from '@876/projects/planning-folder'
@@ -124,7 +125,12 @@ export function mergePlanImportResults(
   notUploaded: Array<{ path: string; reason: string }> = []
 ): PlanImportResult {
   const items = new Map<string, PlanImportResult['items'][number]>()
-  const problems = new Map<string, PlanImportResult['problems'][number]>()
+  // Added up before duplicates go, or two equal counts would become one.
+  const problems = new Map(
+    mergeAcceptedDecisionProblems(
+      results.flatMap((result) => result.problems)
+    ).map((problem) => [`${problem.path}:${problem.message}`, problem])
+  )
   const documents = { created: 0, updated: 0, unchanged: 0 }
   const skipped = new Map(notUploaded.map((file) => [file.path, file]))
   const missing: NonNullable<PlanImportResult['missingSections']> = []
@@ -142,8 +148,6 @@ export function mergePlanImportResults(
         items.set(key, item)
       }
     }
-    for (const problem of result.problems)
-      problems.set(`${problem.path}:${problem.message}`, problem)
     documents.created += result.documents.created
     documents.updated += result.documents.updated
     documents.unchanged += result.documents.unchanged

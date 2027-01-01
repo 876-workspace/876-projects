@@ -24,6 +24,7 @@ const phase = (
   needsSuccessor: false,
   overlaps: [],
   sessions: [],
+  decisions: [],
   ...extra,
 })
 const ctx = (phases: WorkContext['phases'], extra: Partial<WorkContext> = {}) =>

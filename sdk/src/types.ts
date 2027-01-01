@@ -6212,6 +6212,15 @@ export const decisionSchema = z.object({
   runId: z.string().nullable(),
   planId: z.string().nullable().optional(),
   phaseId: z.string().nullable().optional(),
+  /**
+   * The phases it applies to, by `phaseId` and by reference; empty means the
+   * whole Plan. Absent where the read does not look them up.
+   */
+  phases: z
+    .array(
+      z.object({ id: z.string(), number: z.number().int(), title: z.string() })
+    )
+    .optional(),
   stepId: z.string().nullable(),
   title: z.string(),
   kind: z.enum([
@@ -7742,6 +7751,13 @@ export const planImportItemSchema = z.object({
   id: z.string().nullable(),
   reason: z.string().optional(),
   decisionNumber: z.number().int().positive().optional(),
+  /** Phase numbers a Decision was, or in a dry run would be, linked to or from. */
+  phases: z
+    .object({
+      added: z.array(z.number().int()),
+      removed: z.array(z.number().int()),
+    })
+    .optional(),
 })
 export type PlanImportItem = z.infer<typeof planImportItemSchema>
 

@@ -16,6 +16,10 @@ import {
   type TimelineItem,
   type TimelineState,
 } from '@/design-system/data/phase-timeline'
+import { DecisionChip } from '@/features/decisions/decision-chip'
+import { DecisionContextProvider } from '@/features/decisions/decision-context'
+import { decisionRecordHref } from '@/features/decisions/decision-link'
+import { decisionStatusLabel } from '@/features/decisions/decision-status'
 
 type Phase = WorkContext['phases'][number]
 type Note = NonNullable<Phase['latestNote']>
@@ -99,7 +103,7 @@ export function phaseState(phase: Phase): TimelineState {
   return 'upcoming'
 }
 
-function phaseItem(phase: Phase): TimelineItem {
+function phaseItem(phase: Phase, projectId: string): TimelineItem {
   const state = phaseState(phase)
   const note = phase.latestNote
   return {
@@ -168,6 +172,34 @@ function phaseItem(phase: Phase): TimelineItem {
                   {issue.identifier}
                 </Link>{' '}
                 <span className="text-fg-muted">{issue.title}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        {phase.decisions.length > 0 ? (
+          <ul aria-label="Phase decisions" className="flex flex-col">
+            {phase.decisions.map((decision) => (
+              <li
+                key={decision.id}
+                className="text-small text-fg flex flex-wrap items-center gap-x-2"
+              >
+                {decision.number !== null && decision.displayId ? (
+                  <DecisionChip
+                    planKey=""
+                    number={decision.number}
+                    label={decision.displayId}
+                  />
+                ) : null}
+                <Link
+                  href={decisionRecordHref(projectId, decision.id)}
+                  className={linkClass}
+                >
+                  {decision.title}
+                </Link>
+                <span className="text-fg-muted">
+                  {decisionStatusLabel(decision.status)}
+                </span>
               </li>
             ))}
           </ul>
@@ -298,7 +330,12 @@ export function PlanPhasesView({
           this plan.
         </p>
       ) : (
-        <PhaseTimeline label="Phases" items={phases.map(phaseItem)} />
+        <DecisionContextProvider value={{ projectId }}>
+          <PhaseTimeline
+            label="Phases"
+            items={phases.map((phase) => phaseItem(phase, projectId))}
+          />
+        </DecisionContextProvider>
       )}
     </div>
   )

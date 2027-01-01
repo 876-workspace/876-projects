@@ -126,6 +126,18 @@ export const workContextSchema = z.object({
         .nullable(),
       latestNote: compactPhaseNoteSchema.nullable(),
       needsSuccessor: z.boolean(),
+      /** Its Decisions: made in the phase, or naming it. */
+      decisions: z
+        .array(
+          z.object({
+            id: z.string(),
+            number: z.number().int().nullable(),
+            displayId: z.string().nullable(),
+            title: z.string(),
+            status: z.string(),
+          })
+        )
+        .default([]),
       overlaps: z.array(briefScopeOverlapSchema).default([]),
       sessions: z.array(
         z.object({
