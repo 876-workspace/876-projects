@@ -15,6 +15,7 @@ import {
 } from '@876/projects/delegation-policy'
 import type { EndClass } from '@876/projects/agent-end-reason'
 import {
+  HARNESS_REFUSAL_MAX_CHARS,
   sanitizeActivityText,
   sanitizeHarnessRefusal,
 } from '@876/projects/agent-activity'
@@ -25,6 +26,9 @@ import type { DelegationCallerPrincipal } from './delivery.managed-delegation-se
 import { UNPLANNED_ACTOR_ID } from './delivery.lifecycle.js'
 import * as repository from './delivery.repository.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
+
+/** Room for a whole refusal and what to do next. */
+const END_NOTICE_MAX_CHARS = 2000
 
 export function formatResetTime(
   resetAt: bigint | number | null | undefined
@@ -268,32 +272,36 @@ export async function produceChildExitedNotice(params: {
     executionId: params.execution.id,
   })
 
+  // Both texts can hold raw harness output. The branches below use only these.
+  const refused = params.endClass === 'quota' || params.endClass === 'auth'
+  const reasonText = refused
+    ? sanitizeHarnessRefusal(params.reasonText ?? '')
+    : sanitizeActivityText(params.reasonText, HARNESS_REFUSAL_MAX_CHARS)
+  const causeText = sanitizeActivityText(
+    params.causeText,
+    HARNESS_REFUSAL_MAX_CHARS
+  )
+
   let text = ''
   if (params.status === 'startup_failed') {
-    // A runtime update can carry diagnostic detail without a rendered end notice.
-    const diagnostic =
-      params.endClass === 'quota' || params.endClass === 'auth'
-        ? sanitizeHarnessRefusal(params.reasonText ?? '')
-        : sanitizeActivityText(params.reasonText)
-    const cause =
-      diagnostic || sanitizeActivityText(params.causeText) || 'startup error'
+    const cause = reasonText || causeText || 'startup error'
     const fix = params.fixText ? ` ${params.fixText}` : ''
     text = `failed to start (${cause}). Nothing ran.${fix}`
   } else if (params.status === 'cancelled') {
-    const reason = params.reasonText || params.causeText || 'cancelled'
+    const reason = reasonText || causeText || 'cancelled'
     text = `was stopped (${reason}).`
   } else if (params.status === 'lost') {
-    const reason = params.reasonText || params.causeText || 'process gone'
+    const reason = reasonText || causeText || 'process gone'
     text = `was lost: ${reason}. No exit status was seen. Inspect the working tree, then restart with eight76 restart --execution ${params.execution.id}.`
   } else if (params.endClass === 'quota') {
-    const limit = params.reasonText ? ` ("${params.reasonText}")` : ''
+    const limit = reasonText ? ` ("${reasonText}")` : ''
     const reset = formatResetTime(params.quotaResetAt)
     text = `hit its usage limit${limit}. ${reset ? `Resets ${reset}.` : 'Reset time unknown.'} Its route is suspended until then; re-delegate on another account or wait.`
   } else if (params.endClass === 'oom') {
     text =
       'was killed by the kernel for running out of memory. Nothing was finished. Retry when this machine has capacity, or use another machine.'
   } else if (params.endClass === 'killed') {
-    const reason = params.reasonText || 'by a signal'
+    const reason = reasonText || 'by a signal'
     text = `was killed (${reason}). Recovery report ${params.report?.id ?? 'pending'}. Inspect the working tree before re-delegating.`
   } else {
     // exited
@@ -306,7 +314,7 @@ export async function produceChildExitedNotice(params: {
       const result = params.report.result || 'completed'
       text = `finished: ${result}. Report ${params.report.id}. Review it and the diff before accepting.`
     } else {
-      const cause = params.causeText || 'exited'
+      const cause = causeText || 'exited'
       const reportPhrase = params.report
         ? `Report ${params.report.id} (${params.report.status}).`
         : 'Recovery report (synthetic; no checks observed).'
@@ -336,10 +344,10 @@ export async function produceChildExitedNotice(params: {
   const summary = params.endNotice
     ? [head, ...(work && head?.startsWith('876-ended:') ? [work] : []), ...rest]
         .join('\n')
-        .slice(0, 2000)
+        .slice(0, END_NOTICE_MAX_CHARS)
     : `${subject}${issueKey ? `, Issue ${issueKey}` : ''}: ${text}`.slice(
         0,
-        300
+        END_NOTICE_MAX_CHARS
       )
   const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
 
@@ -355,7 +363,7 @@ export async function produceChildExitedNotice(params: {
       status: params.status,
       endClass: params.endClass ?? null,
       quotaResetAt: params.quotaResetAt ?? null,
-      causeText: params.causeText ?? null,
+      causeText,
       reportId: params.report?.id ?? null,
     },
     dedupeKey: `terminal:${params.execution.id}`,

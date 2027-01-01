@@ -480,6 +480,31 @@ describe('supervised launch updates', () => {
     )
   })
 
+  it('stores runtime metadata without credentials', async () => {
+    const metadata = {
+      cancelReason: 'Stopped, DB_PASSWORD=hunter2 was wrong.',
+      rexAttempt: 2,
+    }
+    const stored = {
+      cancelReason: 'Stopped, DB_PASSWORD=[redacted] was wrong.',
+      rexAttempt: 2,
+    }
+    await updateDelegationRuntime('org', 'child', { metadata })
+    expect(repository.updateProcessRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({ metadata: stored })
+    )
+    await bindDelegationRuntime('org', 'child', {
+      provider: 't3',
+      authority: 'external',
+      metadata,
+    })
+    expect(repository.bindExecutionRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({
+        binding: expect.objectContaining({ metadata: stored }),
+      })
+    )
+  })
+
   it('does not overwrite an already-running execution via queued slot transition', async () => {
     repository.retrieveExecution.mockResolvedValue({
       id: 'child',

@@ -171,7 +171,7 @@ export async function restartDelegationRuntime(
     tenantId: tenant.data.id,
     runId: execution.runId,
     executionId,
-    reason: input.reason ?? 'restart requested',
+    reason: redactSecretsIn(input.reason ?? 'restart requested'),
     updatedAt: timestamp,
   })
   if (result.kind === 'not-found')
@@ -267,7 +267,7 @@ export async function bindDelegationRuntime(
       model: input.model ?? null,
       reasoningEffort: input.reasoningEffort ?? null,
       accessMode: input.accessMode ?? null,
-      metadata: (input.metadata ?? null) as Parameters<
+      metadata: redactSecretsIn(input.metadata ?? null) as Parameters<
         typeof repository.bindExecutionRuntime
       >[0]['binding']['metadata'],
     },
@@ -569,7 +569,7 @@ export async function updateDelegationRuntime(
     ...(input.heartbeat !== undefined ? { heartbeat: input.heartbeat } : {}),
     ...(input.metadata !== undefined
       ? {
-          metadata: (input.metadata ?? null) as Parameters<
+          metadata: redactSecretsIn(input.metadata ?? null) as Parameters<
             typeof repository.updateProcessRuntime
           >[0]['metadata'],
         }

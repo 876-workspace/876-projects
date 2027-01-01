@@ -59,6 +59,19 @@ describe('redactSecretShapes', () => {
   })
 
   it.each([
+    ['used', ['sk', 'proj', body(60)].join('-')],
+    ['x', ['sk', 'ant', 'api03', body(80)].join('-')],
+    ['key_of', ['sk', 'svcacct', body(60)].join('-')],
+    ['old', ['sk', body(48)].join('-')],
+    ['my', ['xai', body(80)].join('-')],
+  ])('removes a key behind "%s" and a hyphen or underscore', (word, key) => {
+    for (const join of ['-', '_'])
+      expect(redactSecretShapes(`log ${word}${join}${key}, end`)).toBe(
+        `log ${word}${join}[redacted], end`
+      )
+  })
+
+  it.each([
     [
       'postgres://app:pa:ss@word@db.test:5432/x',
       'postgres://[redacted]@db.test:5432/x',
@@ -107,6 +120,8 @@ describe('redactSecretShapes', () => {
     'const token = await readToken(); token: string; password: process.env.X',
     'credentialId: cred_123, API_KEY=<YOUR_API_KEY> TOKEN=$TOKEN',
     'xai-grok-4-fast-reasoning on task-list-of-the-whole-project',
+    'risk-assessment-of-the-release-2027, docs-sk-translations-2026-12-31',
+    'multi-task-project-planning in locale-sk-internationalization and my-sk-antivirus',
   ])('leaves ordinary text as it is: %s', (text) => {
     expect(redactSecretShapes(text)).toBe(text)
     expect(hasSecretShape(text)).toBe(false)

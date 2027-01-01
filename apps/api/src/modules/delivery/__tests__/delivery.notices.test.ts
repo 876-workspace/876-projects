@@ -1,3 +1,4 @@
+import { inspect } from 'node:util'
 import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -181,6 +182,28 @@ describe('ExecutionNotice producers and endpoints', () => {
       expect(notice.summary).not.toContain('private-password')
       expect(notice.summary).not.toContain('\n')
       expect(notice.payload).toMatchObject({ causeText: 'no-work' })
+    })
+
+    // Regression: PROJ-1658 and PROJ-1656.
+    it.each([
+      { status: 'cancelled' },
+      { status: 'lost' },
+      { status: 'startup_failed' },
+      { status: 'exited', endClass: 'quota' },
+      { status: 'exited', endClass: 'killed' },
+    ] as const)('gives the whole reason without credentials: %j', async (end) => {
+      const reason = `${'The launcher said no. '.repeat(20)}DB_PASSWORD=hunter2 was used.`
+      await produceChildExitedNotice({
+        tenantId: 'tnt_1',
+        execution: childExecution,
+        ...end,
+        causeText: 'canceled: DB_PASSWORD=hunter2',
+        reasonText: reason,
+      })
+
+      const [notice] = vi.mocked(repository.createExecutionNotice).mock.calls[0]!
+      expect(notice.summary).toContain(reason.replace('hunter2', '[redacted]'))
+      expect(inspect(notice, { depth: null })).not.toContain('hunter2')
     })
 
     it('preserves the rendered startup notice when the launcher supplies one', async () => {

@@ -49,10 +49,13 @@ const OPAQUE_TEXT = /\b[A-Za-z0-9+/_-]{40,}={0,2}/g
 const redactLabel = (text: string): string =>
   redactSecretShapes(text).replace(OPAQUE_TEXT, '[redacted]')
 
+/** The longest text of a refusal or an end that a reader gets. */
+export const HARNESS_REFUSAL_MAX_CHARS = 900
+
 /** Preserve the harness's error text while removing credentials and terminal controls. */
 export function sanitizeHarnessRefusal(value: string): string {
   // eslint-disable-next-line no-control-regex
-  return redactLabel(value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, '').trim().slice(0, 900)
+  return redactLabel(value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, '').trim().slice(0, HARNESS_REFUSAL_MAX_CHARS)
 }
 
 /**
