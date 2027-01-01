@@ -1,7 +1,13 @@
+import { createHash } from 'node:crypto'
 import type { Request, Response } from 'express'
+import type { AgentSession } from '@876/projects/contracts'
 import { z } from 'zod'
 import { getError } from '../../http/errors.js'
-import { parseRequestInput, sendProjectsResult } from '../../http/result.js'
+import {
+  parseRequestInput,
+  sendProjectsResult,
+  type ServiceResult,
+} from '../../http/result.js'
 import {
   getActorUserId,
   resolveRunCreatorUserId,
@@ -18,6 +24,11 @@ import {
   pathCheckSchema,
   pathIndex,
 } from '../issue-claims/issue-claim.api.js'
+import {
+  sessionOwner,
+  sessionWriteRefusal,
+  withoutHiddenIssues,
+} from './agent-session.access.js'
 import * as service from './agent-session.service.js'
 import {
   startSchema,
@@ -28,6 +39,20 @@ import {
   retrieveSchema,
 } from './agent-session.schemas.js'
 
+/** Sends a session without the Issues that its reader may not open. */
+async function sendSession(
+  req: Request,
+  res: Response,
+  organizationId: string,
+  result: ServiceResult<AgentSession>
+) {
+  if (result.error !== null) return sendProjectsResult(res, result)
+  const [session] = await withoutHiddenIssues(req, res, organizationId, [
+    result.data,
+  ])
+  return sendProjectsResult(res, { data: session, error: null })
+}
+
 const organizationSchema = z.object({ organizationId: z.string().min(1) })
 
 export async function start(req: Request, res: Response) {
@@ -37,15 +62,22 @@ export async function start(req: Request, res: Response) {
   if (params.error !== null) return sendProjectsResult(res, params)
   const body = parseRequestInput(startSchema, req.body)
   if (body.error !== null) return sendProjectsResult(res, body)
+  const { organizationId } = params.data
+  const started = await service.start(
+    organizationId,
+    body.data,
+    getActorUserId(req, res),
+    projectWriteCheck(req, res, organizationId),
+    await resolveRunCreatorUserId(req, res),
+    sessionWriteRefusal(req, res, organizationId)
+  )
+  if (started.error !== null) return sendProjectsResult(res, started)
+  const [session] = await withoutHiddenIssues(req, res, organizationId, [
+    started.data.session,
+  ])
   return sendProjectsResult(
     res,
-    await service.start(
-      params.data.organizationId,
-      body.data,
-      getActorUserId(req, res),
-      projectWriteCheck(req, res, params.data.organizationId),
-      await resolveRunCreatorUserId(req, res)
-    ),
+    { data: { ...started.data, session: session! }, error: null },
     201
   )
 }
@@ -56,15 +88,26 @@ export async function list(req: Request, res: Response) {
   if (params.error !== null) return sendProjectsResult(res, params)
   const query = parseRequestInput(listSchema, req.query, { rootParam: 'query' })
   if (query.error !== null) return sendProjectsResult(res, query)
+  const { organizationId } = params.data
   const scope = getRequestProjectAccessScope(res)
-  return sendProjectsResult(
-    res,
-    await service.list(
-      params.data.organizationId,
-      query.data,
-      scope && !scope.unrestricted ? scope.readableIds : undefined
-    )
+  const listed = await service.list(
+    organizationId,
+    query.data,
+    scope && !scope.unrestricted ? scope.readableIds : undefined
   )
+  if (listed.error !== null) return sendProjectsResult(res, listed)
+  return sendProjectsResult(res, {
+    data: {
+      ...listed.data,
+      sessions: await withoutHiddenIssues(
+        req,
+        res,
+        organizationId,
+        listed.data.sessions
+      ),
+    },
+    error: null,
+  })
 }
 export async function retrieve(req: Request, res: Response) {
   const params = parseRequestInput(paramsSchema, req.params, {
@@ -83,13 +126,34 @@ export async function retrieve(req: Request, res: Response) {
     if (status.error !== null) return sendProjectsResult(res, status)
     return sendRevised(res, status.data.revision, status.data, isKnown)
   }
+  const owner = await sessionOwner(organizationId, sessionId)
+  // The owner is not among the rows that the revision covers.
+  const revised = (revision: string) =>
+    owner
+      ? createHash('sha256')
+          .update(`${revision} ${owner.userId} ${owner.userName ?? ''}`)
+          .digest('base64url')
+      : revision
   const found = await service.retrieve(
     organizationId,
     sessionId,
-    known.size > 0 ? isKnown : undefined
+    known.size > 0 ? (revision) => isKnown(revised(revision)) : undefined
   )
   if (found.error !== null) return sendProjectsResult(res, found)
-  return sendRevised(res, found.data.revision, found.data.session, isKnown)
+  const { session, revision } = found.data
+  const [shown] = session
+    ? await withoutHiddenIssues(req, res, organizationId, [session])
+    : []
+  return sendRevised(
+    res,
+    revised(revision),
+    shown && {
+      ...shown,
+      userId: owner?.userId ?? null,
+      userName: owner?.userName ?? null,
+    },
+    isKnown
+  )
 }
 
 /**
@@ -161,8 +225,10 @@ export async function update(req: Request, res: Response) {
   const hasTaskIssue = Boolean(body.data.tasks?.some((task) => task.issueId))
   // A new parent may be on another project, whose write access is checked too.
   if (!hasPlacement && !hasTaskIssue && !body.data.parentId)
-    return sendProjectsResult(
+    return sendSession(
+      req,
       res,
+      params.data.organizationId,
       await service.update(
         params.data.organizationId,
         params.data.sessionId,
@@ -171,8 +237,10 @@ export async function update(req: Request, res: Response) {
     )
 
   const createdByUserId = await resolveRunCreatorUserId(req, res)
-  return sendProjectsResult(
+  return sendSession(
+    req,
     res,
+    params.data.organizationId,
     await service.update(
       params.data.organizationId,
       params.data.sessionId,
@@ -198,8 +266,10 @@ export async function end(req: Request, res: Response) {
   if (params.error !== null) return sendProjectsResult(res, params)
   const body = parseRequestInput(endSchema, req.body)
   if (body.error !== null) return sendProjectsResult(res, body)
-  return sendProjectsResult(
+  return sendSession(
+    req,
     res,
+    params.data.organizationId,
     await service.end(
       params.data.organizationId,
       params.data.sessionId,

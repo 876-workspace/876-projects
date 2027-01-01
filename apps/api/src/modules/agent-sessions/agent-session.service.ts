@@ -25,6 +25,7 @@ import { digestedSections, type SectionReader } from '../../db/json-sections.js'
 import {
   getError,
   type ErrorOptions,
+  type ProjectsError,
   type ProjectsErrorCode,
 } from '../../http/errors.js'
 import { withErrorField, type ServiceResult } from '../../http/result.js'
@@ -92,6 +93,8 @@ class SessionError extends Error {
     super(code)
   }
 }
+/** An open session appeared after the rights on it were asked. */
+class RightsNotAskedError extends Error {}
 export const fail = (
   code: ProjectsErrorCode,
   options?: ErrorOptions
@@ -1774,7 +1777,12 @@ export async function start(
   requested: StartAgentSessionInput,
   actorUserId?: string | null,
   canWriteExistingProject?: (projectId: string) => Promise<boolean>,
-  createdByUserId = actorUserId
+  createdByUserId = actorUserId,
+  /** Why the caller may not change a session that is already there. */
+  refuseSession?: (
+    sessionId: string,
+    param: string
+  ) => Promise<ProjectsError | null>
 ): Promise<ServiceResult<AgentSessionStartResult>> {
   const input = withHarnessFromNativeRef(requested)
   const tenant = await resolveEnabledTenant(organizationId)
@@ -1783,13 +1791,51 @@ export async function start(
       data: null,
       error: withErrorField(tenant.error, 'organizationId'),
     }
+  let context: StartContext | null = null
+  // Rights may reach Core, so they are asked before a transaction holds locks.
+  const refusals = new Map<string, ProjectsError | null>()
+  const askExisting = async () => {
+    const open = input.nativeRef
+      ? await repository.placeOfOpenNativeRef(tenant.data.id, input.nativeRef)
+      : null
+    if (!open) return
+    const writable =
+      !canWriteExistingProject ||
+      context?.project.id === open.projectId ||
+      (await canWriteExistingProject(open.projectId))
+    refusals.set(
+      `${open.id} ${open.projectId}`,
+      writable
+        ? ((await refuseSession?.(open.id, 'nativeRef')) ?? null)
+        : getError('agent-sessions/not-found', { param: 'nativeRef' })
+    )
+  }
+  /** Fails unless the caller may change this open session of the same chat. */
+  const checkExisting = (open: repository.OpenSessionRow) => {
+    if (!canWriteExistingProject && !refuseSession) return
+    const refusal = refusals.get(`${open.id} ${open.run.projectId}`)
+    if (refusal === undefined) throw new RightsNotAskedError()
+    if (refusal) fail(refusal.code, refusal)
+  }
+  const withRights = async <T>(run: () => Promise<T>): Promise<T> => {
+    await askExisting()
+    try {
+      return await run()
+    } catch (error) {
+      // A hook of the same chat registered the session in between.
+      if (!(error instanceof RightsNotAskedError)) throw error
+      await askExisting()
+      return run()
+    }
+  }
   // One implementation of the Brief attempt rules: joinBriefAttempt (D08).
   if (input.briefId) {
     // A Brief attempt is a new Execution: retire the unplanned one it replaces.
-    if (input.nativeRef && !input.unplanned)
-      await execute(organizationId, async (tx, tenantId) => {
+    if (input.nativeRef && !input.unplanned) {
+      const retired = await withRights(() => execute(organizationId, async (tx, tenantId) => {
         const open = await findOpenByNativeRef(tx, tenantId, input.nativeRef!)
         if (!open || !(await onStandingIssue(tx, tenantId, open))) return null
+        checkExisting(open)
         const timestamp = now()
         await tx.execution.update({
           where: { id: open.id },
@@ -1802,10 +1848,11 @@ export async function start(
           },
         })
         return null
-      })
+      }))
+      if (retired.error) return { data: null, error: retired.error }
+    }
     return startOnBrief(organizationId, input.briefId, input, createdByUserId)
   }
-  let context: StartContext | null = null
   const hasExplicitParentSessionId = Boolean(
     input.parent && 'sessionId' in input.parent
   )
@@ -1835,10 +1882,12 @@ export async function start(
             tenant.data.id,
             input.parent.sessionId
           )
-        : await repository.projectOfOpenNativeRef(
-            tenant.data.id,
-            input.parent.nativeRef
-          )
+        : (
+            await repository.placeOfOpenNativeRef(
+              tenant.data.id,
+              input.parent.nativeRef
+            )
+          )?.projectId
     if (
       parentProject &&
       parentProject !== context?.project.id &&
@@ -1873,13 +1922,7 @@ export async function start(
       : null
 
     if (existingByRef) {
-      if (
-        canWriteExistingProject &&
-        context?.project.id !== existingByRef.run.projectId &&
-        !(await canWriteExistingProject(existingByRef.run.projectId))
-      ) {
-        fail('agent-sessions/not-found', { param: 'nativeRef' })
-      }
+      checkExisting(existingByRef)
       // An unplanned session moves to the real Issue's Run when the agent
       // names its work; the Execution (and its live card) stays the same.
       // PROJ-220: a session wrongly registered as another orchestrator's
@@ -2310,7 +2353,7 @@ export async function start(
       ),
     }
   }
-  return execute(
+  return withRights(() => execute(
     organizationId,
     async (tx, tenantId) => {
       const started = await startInTransaction(tx, tenantId)
@@ -2338,7 +2381,7 @@ export async function start(
       return started
     },
     tenant
-  )
+  ))
 }
 /**
  * One session and its revision. The revision covers the rows the answer is

@@ -78,6 +78,11 @@ export const PROJECTS_ERRORS = {
       'Delegated worker credentials cannot re-parent sessions; re-parent with your own 876 credentials (eight76 reparent).',
     httpStatus: 403 as HttpStatusCode,
   },
+  'agent-sessions/not-yours': {
+    message:
+      'This agent session belongs to {owner}. Ask them, or an administrator of the organization, to change or end it.',
+    httpStatus: 403 as HttpStatusCode,
+  },
   'projects/issue-draft-not-found': {
     message: 'This private draft is not available.',
     httpStatus: 404 as HttpStatusCode,

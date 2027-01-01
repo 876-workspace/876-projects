@@ -1019,7 +1019,11 @@ export async function retrieveExecution(
 export async function retrieveExecutionPlace(
   organizationId: string,
   executionId: string
-): Promise<{ runId: string; parentExecutionId: string | null } | null> {
+): Promise<{
+  runId: string
+  parentExecutionId: string | null
+  launchedByExecutionId: string | null
+} | null> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return null
   return repository.retrieveExecutionPlace(tenant.data.id, executionId)

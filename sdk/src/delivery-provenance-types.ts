@@ -246,6 +246,7 @@ export const DELIVERY_EVENT_TYPES = [
   'execution.quota-exhausted',
   'execution.killed',
   'execution.accepted',
+  'execution.changed-by-admin',
   'report.submitted',
   'report.finalized',
   'report.superseded',
