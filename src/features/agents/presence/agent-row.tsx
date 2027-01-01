@@ -449,10 +449,11 @@ export function AgentRow({
                 iconKey={execution.modelIconKey}
                 showEffort={false}
                 showIcon={false}
-                className="text-fg-muted"
+                className="text-fg-muted align-baseline"
               />
               {execution.reasoning ? (
-                <span>
+                // On a phone it is in the details, so the line stays whole.
+                <span className="hidden @min-[26rem]:inline">
                   {' · '}
                   {execution.reasoning}
                 </span>

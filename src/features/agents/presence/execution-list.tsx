@@ -154,6 +154,7 @@ function rowDetailLines(
     execution.harnessName !== UNKNOWN_HARNESS
       ? `Tool: ${execution.harnessName}`
       : null,
+    execution.reasoning ? `Reasoning effort: ${execution.reasoning}` : null,
     execution.assignment?.task
       ? `Task: ${execution.assignment.task.title}`
       : null,
@@ -291,7 +292,7 @@ export function WorkerRow({
           ) : undefined
         }
         trailing={
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-1">
+          <div className="flex h-[18px] shrink-0 items-center justify-end">
             <button
               type="button"
               aria-expanded={open}
