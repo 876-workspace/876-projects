@@ -28,7 +28,9 @@ import { LiveTodos } from './live-todos'
 import { LatestMilestone } from './latest-milestone'
 import { PlanMap } from './plan-map'
 import { stuckToolLabel } from './row-face'
+import { RunTime } from './run-time'
 import { countsSummary, groupRows } from './row-status'
+import { SwapText } from './swap-text'
 import { TaskProgress } from './task-blocks'
 import type {
   PresenceCardModel,
@@ -49,15 +51,6 @@ function Dot({ live }: { live: boolean }) {
       />
     </span>
   )
-}
-
-/** Run length at a glance: "45m", "3h 25m", "2d 4h". */
-export function formatRunDuration(seconds: number): string {
-  const minutes = Math.floor(Math.max(0, seconds) / 60)
-  if (minutes < 60) return `${minutes}m`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h ${minutes % 60}m`
-  return `${Math.floor(hours / 24)}d ${hours % 24}h`
 }
 
 /** Where the lead's data comes from; kept to a tooltip so the card stays short. */
@@ -149,10 +142,13 @@ export function LiveScopeCard({
   // A replaced attempt is part of its task's row, not an agent of its own,
   // when that row is on this card.
   const childIds = new Set(children.map((execution) => execution.id))
-  const current = children.filter(
-    (execution) =>
-      !execution.supersededBy || !childIds.has(execution.supersededBy)
-  )
+  // The ones at work come first, so their logos are always among those shown.
+  const current = children
+    .filter(
+      (execution) =>
+        !execution.supersededBy || !childIds.has(execution.supersededBy)
+    )
+    .sort((a, b) => Number(b.live) - Number(a.live))
   // Level 1 names no worker or tool: counts and activity are the sign of work.
   const countedWork = Boolean(
     agentCounts &&
@@ -212,10 +208,7 @@ export function LiveScopeCard({
     model.todos.length > 0 ||
     children.length > 0
   const runStart = lead?.startedAt ?? model.lastActivityAt
-  const runEnd = terminal
-    ? (lead?.finishedAt ?? model.lastActivityAt)
-    : Math.max(now, runStart)
-  const duration = formatRunDuration(runEnd - runStart)
+  const runEnd = terminal ? (lead?.finishedAt ?? model.lastActivityAt) : null
   const syncHint = [
     `Last synced ${formatRelativeTime(model.lastActivityAt, now)}`,
     provenanceHint(lead),
@@ -310,11 +303,15 @@ export function LiveScopeCard({
             )}
             data-testid="card-status"
           >
-            {attention && !terminal
-              ? attention.label
-              : idleUnplanned
-                ? 'Idle'
-                : cardStatusWord(model, lead)}
+            <SwapText
+              value={
+                attention && !terminal
+                  ? attention.label
+                  : idleUnplanned
+                    ? 'Idle'
+                    : cardStatusWord(model, lead)
+              }
+            />
           </span>
           {stuckTool || idleUnplanned ? null : (
             <LatestMilestone
@@ -323,18 +320,12 @@ export function LiveScopeCard({
             />
           )}
           {stuckTool || idleUnplanned ? null : (
-            <span
-              suppressHydrationWarning
-              data-testid="run-duration"
-              className="text-fg-muted tabular-nums"
-              title={`${terminal ? 'Ran for' : 'Running for'} ${duration}`}
-            >
-              <span aria-hidden>· </span>
-              <span className="sr-only">
-                {terminal ? 'Ran for ' : 'Running for '}
-              </span>
-              {duration}
-            </span>
+            <RunTime
+              startedAt={runStart}
+              endedAt={runEnd}
+              now={now}
+              live={isLive}
+            />
           )}
         </span>
         {hasDetails ? (
@@ -411,7 +402,9 @@ export function LiveScopeCard({
                     aria-hidden
                     className={cn('size-2 shrink-0 rounded-full', dot)}
                   />
-                  {count} {text}
+                  <span>
+                    <SwapText value={count} className="tabular-nums" /> {text}
+                  </span>
                 </span>
               ))}
               {shownCounts.length ? null : (
@@ -426,7 +419,10 @@ export function LiveScopeCard({
 
         {!model.terminal && model.taskCounts.total > 0 ? (
           <section aria-label="Implementation tasks">
-            <TaskProgress counts={model.taskCounts} />
+            <TaskProgress
+              counts={model.taskCounts}
+              live={Boolean(lead?.live)}
+            />
           </section>
         ) : null}
 

@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import type { FleetStatus, WorkHandoff } from '@876/projects/contracts'
 
 import { FleetFactsProvider } from '@/features/agents/fleet/fleet-facts'
@@ -8,6 +9,7 @@ import {
   UserGroupHeading,
 } from '@/features/agents/fleet/group-heading'
 import { HandoffGroup } from '@/features/agents/handoffs/handoff-group'
+import { Button } from '@/design-system/primitives/button'
 import { LiveScopeCard } from '@/features/agents/presence/live-scope-card'
 import type {
   PresenceCardModel,
@@ -90,7 +92,7 @@ function lead(now: number, overrides: Partial<PresenceExecution> = {}) {
 function orchestratorCard(now: number): PresenceCardModel {
   const earlier = agent(now, 'first-attempt', {
     ...ended(now),
-    title: 'Worker name (running)',
+    title: 'Worker name',
     outcome: 'failed',
     supersededBy: 'running',
     modelName: 'Earlier model',
@@ -104,7 +106,7 @@ function orchestratorCard(now: number): PresenceCardModel {
     goalSummary:
       'Goal summary, one to three sentences on what this Goal is for and who gains from it. It can be up to 280 characters long.',
     launchedBy: 'name of the session that started it',
-    issueKey: 'Issue number',
+    issueKey: 'Issue key',
     projectName: null,
     destination: null,
     status: 'Live',
@@ -156,7 +158,7 @@ function orchestratorCard(now: number): PresenceCardModel {
         } as unknown as PresenceExecution['runtimeSummary'],
       }),
       agent(now, 'running', {
-        title: 'Worker name (running)',
+        title: 'Worker name',
         earlierAttempts: [earlier],
         summary: 'Summary the worker wrote',
         assignment: {
@@ -170,7 +172,7 @@ function orchestratorCard(now: number): PresenceCardModel {
         taskCounts: { total: 2, completed: 1, inProgress: 1 },
       }),
       agent(now, 'queued', {
-        title: 'Worker name (queued)',
+        title: 'Worker name',
         role: 'reviewer',
         state: 'inactive',
         live: false,
@@ -179,7 +181,7 @@ function orchestratorCard(now: number): PresenceCardModel {
       }),
       agent(now, 'quota', {
         ...ended(now),
-        title: 'Worker name (needs attention)',
+        title: 'Worker name',
         role: 'researcher',
         outcome: 'failed',
         endReason: { reason: 'usage-limit', detail: null },
@@ -188,19 +190,19 @@ function orchestratorCard(now: number): PresenceCardModel {
       }),
       agent(now, 'done-step', {
         ...ended(now),
-        title: 'Worker name (done)',
+        title: 'Worker name',
         outcome: 'completed',
         report: { title: 'Report title', status: 'final' },
       }),
       agent(now, 'done', {
         ...ended(now),
-        title: 'Worker name (done, on no step)',
+        title: 'Worker name',
         outcome: 'completed',
         report: { title: 'Report title', status: 'final' },
       }),
       agent(now, 'failed-launch', {
         ...ended(now),
-        title: 'Worker name (never started)',
+        title: 'Worker name',
         finishedAt: now - 2 * HOUR + 10,
         outcome: 'failed',
         launchFailed: true,
@@ -232,11 +234,81 @@ function orchestratorCard(now: number): PresenceCardModel {
   }
 }
 
+const FRAME_MS = 2_600
+/** What happens in the played run, one change or two at a time. */
+const LAST_FRAME = 5
+
+/** The card after the first `frame` events of a made-up run. */
+function playedCard(now: number, frame: number): PresenceCardModel {
+  const card = orchestratorCard(now)
+  if (frame >= 1) card.description = 'Next step on the lead’s to-do list'
+  if (frame >= 2) {
+    card.executions.push(
+      agent(now, 'arrived', { startedAt: now, role: 'reviewer' })
+    )
+    card.todos = card.todos.map((todo) =>
+      todo.id === 'two'
+        ? { ...todo, workerIds: [...(todo.workerIds ?? []), 'arrived'] }
+        : todo
+    )
+  }
+  if (frame >= 3)
+    card.executions = card.executions.map((execution) =>
+      execution.id === 'running'
+        ? {
+            ...execution,
+            state: 'ended',
+            live: false,
+            finishedAt: now,
+            outcome: 'completed',
+            report: { title: 'Report title', status: 'final' },
+          }
+        : execution
+    )
+  if (frame >= 4) {
+    card.stage = 'reviewing'
+    card.lastActivityAt = now
+    card.milestones = [
+      ...(card.milestones ?? []),
+      {
+        kind: 'verification-passed',
+        at: now,
+        source: { type: 'development-link', id: 'check', url: '#' },
+      },
+    ]
+  }
+  if (frame >= 5) {
+    card.description = 'Last step on the lead’s to-do list'
+    card.executions = card.executions.map((execution) =>
+      execution.id === 'arrived'
+        ? {
+            ...execution,
+            state: 'ended',
+            live: false,
+            finishedAt: now,
+            outcome: 'completed',
+            report: { title: 'Report title', status: 'final' },
+          }
+        : execution
+    )
+    card.executions.push(
+      agent(now, 'last', { startedAt: now, role: 'verifier' })
+    )
+    card.todos = card.todos.map((todo) => ({
+      ...todo,
+      status: todo.id === 'three' ? 'in-progress' : 'completed',
+      workerIds: todo.id === 'three' ? ['last'] : todo.workerIds,
+    }))
+    card.taskCounts = { ...card.taskCounts, completed: 2 }
+  }
+  return card
+}
+
 /** One agent with no workers, waiting on a person. */
 function waitingCard(now: number): PresenceCardModel {
   return {
     id: 'lead',
-    title: 'Session name (one agent, no workers)',
+    title: 'Session name',
     issueKey: null,
     unplanned: true,
     projectName: null,
@@ -321,9 +393,29 @@ const noop = () => {}
  * here is real, and a change to the cards shows here as well.
  */
 export function LiveViewTemplate({ now }: { now: number }) {
+  // Null until Play is pressed; then the number of events shown so far.
+  const [frame, setFrame] = useState<number | null>(null)
+  const playing = frame !== null && frame < LAST_FRAME
+  useEffect(() => {
+    if (!playing) return
+    const timer = setTimeout(
+      () => setFrame((value) => (value ?? 0) + 1),
+      FRAME_MS
+    )
+    return () => clearTimeout(timer)
+  }, [playing, frame])
   return (
     <FleetFactsProvider fleet={FLEET}>
       <div className="space-y-6">
+        <Button
+          data-demo-control
+          variant="outline"
+          size="sm"
+          disabled={playing}
+          onClick={() => setFrame(0)}
+        >
+          {playing ? 'Playing…' : frame === null ? 'Play a run' : 'Play again'}
+        </Button>
         <section data-testid="user-group" className="space-y-4">
           <UserGroupHeading label="Person name" running={3} stalled={1}>
             <GroupPlace
@@ -336,7 +428,7 @@ export function LiveViewTemplate({ now }: { now: number }) {
             />
           </UserGroupHeading>
           <ul className="space-y-3">
-            {[orchestratorCard(now), waitingCard(now)].map((model) => (
+            {[playedCard(now, frame ?? 0), waitingCard(now)].map((model) => (
               <li key={model.title} className="py-2">
                 <LiveScopeCard model={model} now={now} onSelect={noop} />
               </li>

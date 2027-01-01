@@ -20,6 +20,7 @@ import { formatCompactRelativeTime } from '@/features/agents/polling/relative-ti
 import { UNKNOWN_HARNESS } from './identity'
 import { HarnessMark } from './harness-mark'
 import { identityLine, shortName } from './row-face'
+import { SwapText } from './swap-text'
 import type { PresenceExecution } from './types'
 import {
   formatReasoningEffortLabel,
@@ -427,41 +428,41 @@ export function AgentRow({
         >
           {titleNode ?? name}
         </p>
-        {harness || meta ? (
-          <p
-            data-testid="worker-meta"
-            title={meta || undefined}
-            className="text-fg-muted min-w-0 text-xs leading-4 [overflow-wrap:anywhere]"
-          >
-            <RoleLabel execution={execution} />
-            {execution.modelName ? (
-              <>
-                <ModelName
-                  modelKey={execution.modelKey ?? null}
-                  inCatalog={execution.inCatalog}
-                  rawModelIdentifier={
-                    execution.rawModelIdentifier ?? execution.modelName
-                  }
-                  name={execution.modelName}
-                  iconKey={execution.modelIconKey}
-                  showEffort={false}
-                  showIcon={false}
-                  className="text-fg-muted"
-                />
-                {execution.reasoning ? (
-                  <span>
-                    {' · '}
-                    {execution.reasoning}
-                  </span>
-                ) : null}
-              </>
-            ) : (
-              <span>{[harness, meta].filter(Boolean).join(' · ')}</span>
-            )}
-          </p>
-        ) : null}
       </div>
       {trailing}
+      {harness || meta ? (
+        <p
+          data-testid="worker-meta"
+          title={meta || undefined}
+          className="text-fg-muted col-span-2 col-start-2 mt-1 min-w-0 text-xs leading-4 [overflow-wrap:anywhere]"
+        >
+          <RoleLabel execution={execution} />
+          {execution.modelName ? (
+            <>
+              <ModelName
+                modelKey={execution.modelKey ?? null}
+                inCatalog={execution.inCatalog}
+                rawModelIdentifier={
+                  execution.rawModelIdentifier ?? execution.modelName
+                }
+                name={execution.modelName}
+                iconKey={execution.modelIconKey}
+                showEffort={false}
+                showIcon={false}
+                className="text-fg-muted"
+              />
+              {execution.reasoning ? (
+                <span>
+                  {' · '}
+                  {execution.reasoning}
+                </span>
+              ) : null}
+            </>
+          ) : (
+            <span>{[harness, meta].filter(Boolean).join(' · ')}</span>
+          )}
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -493,7 +494,9 @@ export function CurrentTaskLine({
           live ? 'bg-good live-delivery-breathe' : 'bg-fg-muted'
         )}
       />
-      <span className="min-w-0 truncate">{text}</span>
+      <span className="min-w-0 truncate">
+        <SwapText value={text} className="inline" />
+      </span>
       {at !== undefined && now !== undefined ? (
         <time
           suppressHydrationWarning

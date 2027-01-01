@@ -183,7 +183,7 @@ export const PART_GROUPS: PartGroup[] = [
           'The logos of the models of the first four workers, each with a live dot, then "+N".',
         source: 'Every agent under the lead, without replaced attempts.',
         why: 'Shows the size and mix of the team.',
-        note: 'The first four are not always the four that are running.',
+        note: 'The ones that are running come first.',
       },
       {
         id: 'rollup',

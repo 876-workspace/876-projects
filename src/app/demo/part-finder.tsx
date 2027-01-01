@@ -129,6 +129,11 @@ export function PartFinder({
   // that only open and close something still work.
   const onClickCapture = (event: MouseEvent) => {
     if (!event.nativeEvent.isTrusted) return
+    if (
+      event.target instanceof Element &&
+      event.target.closest('[data-demo-control]')
+    )
+      return
     // The template's agents are made up, so its buttons never act either.
     if (!naming && view === 'live') return
     const part = naming ? find(event.target) : null

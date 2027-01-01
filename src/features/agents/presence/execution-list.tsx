@@ -30,6 +30,7 @@ import {
 import { StatusIcon } from './row-status-ui'
 import { RetryLaunches } from './retry-launch'
 import { TakeoverLine } from './takeover-line'
+import { useNewEvidence } from './use-new-evidence'
 import { useTickingNow } from './use-ticking-now'
 import { UNKNOWN_HARNESS } from './identity'
 import { LiveTodos } from './live-todos'
@@ -627,6 +628,9 @@ export function LiveWorkers({
     executions,
     now
   )
+  const arrived = useNewEvidence(
+    executions.filter((entry) => entry.live).map((entry) => entry.id)
+  )
   if (![inView, finished, earlier, failures].some((rows) => rows.length))
     return null
   const summary = countsSummary(counts)
@@ -661,6 +665,9 @@ export function LiveWorkers({
                   depth={Math.max(0, execution.depth - 1)}
                   now={now}
                   onSelect={onSelect}
+                  className={cn(
+                    arrived.has(execution.id) && 'live-delivery-arrive'
+                  )}
                 />
               ))}
             </ol>
