@@ -32,7 +32,6 @@ import { RetryLaunches } from './retry-launch'
 import { TakeoverTrail } from './takeover-trail'
 import { useNewEvidence } from './use-new-evidence'
 import { useTickingNow } from './use-ticking-now'
-import { UNKNOWN_HARNESS } from './identity'
 import { LiveTodos } from './live-todos'
 import { TaskProgress } from './task-blocks'
 import type { PresenceExecution, PresenceState } from './types'
@@ -151,10 +150,6 @@ function rowDetailLines(
     status.reason,
     status.hint,
     execution.summary?.trim() || null,
-    execution.harnessName !== UNKNOWN_HARNESS
-      ? `Tool: ${execution.harnessName}`
-      : null,
-    execution.reasoning ? `Reasoning effort: ${execution.reasoning}` : null,
     execution.assignment?.task
       ? `Task: ${execution.assignment.task.title}`
       : null,
