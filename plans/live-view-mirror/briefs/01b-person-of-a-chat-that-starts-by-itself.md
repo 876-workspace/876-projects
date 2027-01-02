@@ -34,3 +34,10 @@ Phase 1 takes the person of a new session from a verified person, its parent or 
 ## Verification
 
 The tests of `agent-sessions`, `pnpm test:api:delivery-db` with PostgreSQL, and the typecheck of `apps/api`.
+
+## Setup of this run
+
+- Work in `/root/wt/PROJ-1710-person-of-a-chat` on hz-main. Its newest commit is a snapshot of Phase 1, which another worker is still testing on powerhouse. Do not change what Phase 1 does beyond this Brief.
+- This machine has no PostgreSQL server. Write the database tests, do not run them, and list them as not run. The orchestrator runs them on powerhouse.
+- Memory is small: one test file or one typecheck at a time, the typecheck through `eight76 heavy`.
+- Read `plans/live-view-mirror/guidance/01-worker-rules.md` first. Do not commit, push, or start another agent.

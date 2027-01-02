@@ -31,6 +31,7 @@ The plans of December repaired single events: a to-do change goes out as one hoo
 | 1b | Person of a chat that starts by itself | PROJ-1710 | 1 | briefs/01b-person-of-a-chat-that-starts-by-itself.md |
 | 2 | State reported and confirmed by the machine | PROJ-1820, PROJ-1808, PROJ-1810, PROJ-1811 | 1 | briefs/02-state-reported-and-confirmed-by-the-machine.md |
 | 3 | Mirror of Claude Code in the agent service | PROJ-1805, PROJ-1813, PROJ-1801 | 2 | briefs/03-mirror-of-claude-code-in-the-agent-service.md |
+| 3a | Shared to-do rules and the reader of Claude Code | PROJ-1805 | none | briefs/03a-shared-to-do-rules-and-the-reader-of-claude-code.md |
 | 4 | Hooks as a reminder and failures that are seen | PROJ-1812, PROJ-1802, PROJ-1817, PROJ-1818, PROJ-1819, PROJ-1804 | 3 | briefs/04-hooks-as-a-reminder-and-failures-that-are-seen.md |
 | 5 | Lists of Codex, Grok, opencode and Antigravity | PROJ-1814, PROJ-1664, PROJ-1815, PROJ-1816, PROJ-1540 | 3 | briefs/05-lists-of-codex-grok-opencode-and-antigravity.md |
 | 6 | Out of date mark in every view | PROJ-1806 | 2 | briefs/06-out-of-date-mark-in-every-view.md |
