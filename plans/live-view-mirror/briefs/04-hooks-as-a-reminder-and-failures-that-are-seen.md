@@ -62,3 +62,12 @@ A hook tells the agent service to look. When no service answers, the hook sends 
 ## Verification
 
 The tests of `cli/src/integration` and `mcp`, a chat by hand with the service on and off, and the typecheck of `cli`, `sdk` and `mcp`.
+
+## Already there from Phase 3
+
+Read `reports/03-mirror-of-claude-code-in-the-agent-service.md`.
+
+- `following` is true only for a session that the mirror reads and whose last answer of the server was no refusal. `createMirror` leaves a refused session alone for ten minutes; in that time a hook sends by itself.
+- `mirror.look` makes the mirror read that session at its next pass. The send keeps its limit of one request in 5 seconds for a machine.
+- The mirror ends sub-agents itself (`mirror/subagent-end.ts`). A hook does it only when no service follows.
+- `taps/runner.ts` no longer hands ordinary tool calls of Claude Code to the hooks. Take the other tools out as Phase 5 adds their sources, and leave them where a source is missing.
