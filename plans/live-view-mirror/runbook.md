@@ -15,11 +15,13 @@ Phase 1, then 2. After 2: Phases 3 and 6 side by side. After 3: Phases 4 and 5 s
 | 1 | Claude Sonnet high | Rights and a migration |
 | 2 | Claude Sonnet high | Contract that the others use |
 | 3 | Claude Sonnet high | The centre of the plan |
-| 4 | Claude Sonnet high | Deletes the old path |
+| 4 | Claude Sonnet medium | The Brief names each part to replace |
 | 5 | Claude Sonnet medium, or Codex once it has usage again | Four small readers |
 | 6 | Claude Sonnet medium | Existing components |
-| 7 | Claude Sonnet high | Needs both machines |
+| 7 | Claude Sonnet medium | The Brief lists each step; high if the scripted run proves hard |
 | 8 | Gemini | Documentation |
+
+The owner lets the lead choose between high and medium for each phase (2027-01-02). High is for rights, migrations, the shared contract and the mirror itself. Small repairs after a review go out at medium.
 
 ## Status
 
