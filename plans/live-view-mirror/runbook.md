@@ -20,9 +20,9 @@ The prompt for Duet is `duet-prompt.txt`, its rules are `guidance/02-rules-for-d
 | 3 | Claude Sonnet high | The centre of the plan |
 | 4 | Duet | The Brief names each part to replace |
 | 5 | Duet | Readers that are tested on sample files |
-| 6 | Claude Sonnet medium | Existing components |
+| 6 | Own sub-agent of the lead, Sonnet high (owner, 2027-01-02) | Existing components |
 | 7 | Duet | The script; the lead runs it on both machines |
-| 7a | Claude Sonnet medium | Reads what Phase 3 reads already |
+| 7a | Own sub-agent of the lead, Sonnet high (owner, 2027-01-02) | Reads what Phase 3 reads already |
 | 8 | Duet | Writes the text; the lead publishes it |
 
 The owner lets the lead choose between high and medium for each phase (2027-01-02). High is for rights, migrations, the shared contract and the mirror itself. Small repairs after a review go out at medium.

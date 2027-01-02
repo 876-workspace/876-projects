@@ -1,0 +1,23 @@
+{
+  "state": {
+    "grok_build.Todo": {
+      "todos": {
+        "read": {
+          "content": "Read the order module",
+          "priority": "medium",
+          "status": "completed"
+        },
+        "write": {
+          "content": "Add the filter",
+          "priority": "medium",
+          "status": "in_progress"
+        },
+        "check": {
+          "content": "Run the tests",
+          "priority": "medium",
+          "status": "pending"
+        }
+      }
+    }
+  }
+}
