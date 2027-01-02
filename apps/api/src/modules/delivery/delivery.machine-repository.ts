@@ -26,7 +26,10 @@ import {
 } from './delivery.machine-identity.js'
 
 import {
-  diskColumns, machineInventoryRevision, machineSystemColumns, reconcileHarnessInventory,
+  diskColumns,
+  machineInventoryRevision,
+  machineSystemColumns,
+  reconcileHarnessInventory,
 } from './delivery.harness-inventory.js'
 
 export async function enrollMachine(input: {
@@ -73,7 +76,11 @@ export async function enrollMachine(input: {
         }))
       if (!credential) return 'credential-invalid' as const
     }
-    const inventoryAt = machineInventoryRevision(enrollment.facts, existing?.harnessInventoryAt, now)
+    const inventoryAt = machineInventoryRevision(
+      enrollment.facts,
+      existing?.harnessInventoryAt,
+      now
+    )
     const data = {
       ...machineSystemColumns(enrollment.facts),
       ...(!existing?.sampledAt ? diskColumns(enrollment.facts) : {}),
@@ -122,7 +129,13 @@ export async function enrollMachine(input: {
       },
     })
     if (inventoryAt !== null)
-      await reconcileHarnessInventory(tx, tenantId, enrollment.machineId, enrollment.facts, inventoryAt)
+      await reconcileHarnessInventory(
+        tx,
+        tenantId,
+        enrollment.machineId,
+        enrollment.facts,
+        inventoryAt
+      )
     if (!existing?.osFingerprint)
       await tx.machineEnrollment.create({
         data: {
@@ -194,6 +207,19 @@ export function findMachineCredential(
       enrollments: { some: { tenantId, tokenHash, revokedAt: null } },
     },
     select: { osFingerprint: true },
+  })
+}
+
+/** The private machine that holds this token now. */
+export function findPrivateMachineByToken(tenantId: string, tokenHash: string) {
+  return prisma.machine.findFirst({
+    where: {
+      tenantId,
+      visibility: 'private',
+      retiredAt: null,
+      enrollments: { some: { tenantId, tokenHash, revokedAt: null } },
+    },
+    select: { ownerUserId: true },
   })
 }
 
@@ -327,7 +353,11 @@ export async function recordMachineHeartbeat(
       (!machine.inventories ||
         body.inventories.refreshedAt >=
           (machine.inventories as { refreshedAt: number }).refreshedAt)
-    const inventoryAt = machineInventoryRevision(body.facts, machine.harnessInventoryAt, now)
+    const inventoryAt = machineInventoryRevision(
+      body.facts,
+      machine.harnessInventoryAt,
+      now
+    )
     const nextT3EnvironmentId =
       body.t3EnvironmentId !== undefined
         ? body.t3EnvironmentId
@@ -363,7 +393,11 @@ export async function recordMachineHeartbeat(
         ...(body.facts && reports('facts')
           ? { facts: body.facts, ...machineSystemColumns(body.facts) }
           : {}),
-        ...(newer ? diskColumns(body.snapshot!) : !machine.sampledAt && body.facts ? diskColumns(body.facts) : {}),
+        ...(newer
+          ? diskColumns(body.snapshot!)
+          : !machine.sampledAt && body.facts
+            ? diskColumns(body.facts)
+            : {}),
         ...(inventoryAt !== null ? { harnessInventoryAt: inventoryAt } : {}),
         ...(nextT3EnvironmentId !== undefined
           ? { t3EnvironmentId: nextT3EnvironmentId }
@@ -394,7 +428,13 @@ export async function recordMachineHeartbeat(
       },
     })
     if (inventoryAt !== null && body.facts)
-      await reconcileHarnessInventory(tx, tenantId, machineId, body.facts, inventoryAt)
+      await reconcileHarnessInventory(
+        tx,
+        tenantId,
+        machineId,
+        body.facts,
+        inventoryAt
+      )
     // A machine heartbeat confirms the machine is online; promote started
     // requests out of queued/reserved and renew active execution-request leases
     // for workers confirmed alive on this machine.
@@ -491,7 +531,11 @@ export function setMachineDraining(
 }
 
 /** Retiring preserves the machine and its historical execution bindings. */
-export async function retireMachine(tenantId: string, target: string, now: bigint) {
+export async function retireMachine(
+  tenantId: string,
+  target: string,
+  now: bigint
+) {
   return prisma.$transaction(async (tx) => {
     const matches = await tx.machine.findMany({
       where: { tenantId, OR: [{ id: target }, { label: target }] },

@@ -8,11 +8,18 @@ import {
 } from '../../http/errors.js'
 import { sendProjectsResult } from '../../http/result.js'
 import { isAgentRequest } from '../../http/person-attestation.js'
-import { getActorUserId, getSessionPrincipal } from '../../http/session-auth.js'
+import {
+  getActorUserId,
+  getSessionPrincipal,
+  getSessionUserId,
+} from '../../http/session-auth.js'
 import { getLogger } from '../../platform/logger.js'
 import { isWorkspaceAdmin } from '../../platform/workspace-membership.js'
 import { recordDeliveryEvent } from '../delivery/delivery.event-write.js'
-import { isMachineToken } from '../delivery/delivery.machine-service.js'
+import {
+  isMachineToken,
+  privateMachineOwnerOfToken,
+} from '../delivery/delivery.machine-service.js'
 import {
   actorFromRequest,
   getAccessibleProjectScope,
@@ -30,6 +37,7 @@ import {
   person,
   RightsNotAskedError,
   type SessionAnswer,
+  type PersonProof,
   type SessionLine,
   type SessionRights,
   type SessionWriter,
@@ -38,6 +46,22 @@ import * as repository from './agent-session.repository.js'
 import { mayShowIssue } from './live-record.mapper.js'
 
 const log = getLogger('agent-sessions')
+
+/** What this request proves about the person of a session it starts. */
+export async function personProof(
+  req: Request,
+  res: Response,
+  organizationId: string
+): Promise<PersonProof> {
+  const token = req.header('x-876-machine-token')?.trim()
+  const tenant = token ? await tenants.resolveTenant(organizationId) : null
+  return {
+    verifiedUserId: getSessionUserId(res),
+    privateMachineOwnerUserId: tenant
+      ? await privateMachineOwnerOfToken(tenant.id, token!)
+      : null,
+  }
+}
 
 const claimedName = (line: SessionLine, userId: string): string | null => {
   for (const session of line)

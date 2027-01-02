@@ -45,19 +45,19 @@ export async function createAccessRequest(
         : 'capability'
   if (issue.data.projectId !== run.data.projectId) {
     // Another project: only a capability request, and only for an Issue the
-    // person who launched the Run can read. A request for one Issue there
-    // could not be honoured, because approval stays inside the Run project.
+    // person of this session can read. A request for one Issue there could not
+    // be honoured, because approval stays inside the Run project.
     if (
       access !== 'capability' ||
       !issue.data.projectId ||
-      !run.data.createdByUserId
+      !execution.personUserId
     )
       return { data: null, error: getError('projects/forbidden') }
     const ceiling = await evaluateLauncherProjectCeiling(
       organizationId,
       tenant.data.id,
       issue.data.projectId,
-      { userId: run.data.createdByUserId },
+      { userId: execution.personUserId },
       'read'
     )
     if (!ceiling.allowed)

@@ -15,9 +15,10 @@ export type OwnershipFacts = Awaited<
 >[number]
 
 /**
- * The person a session works for, from the strongest record that names one: its
- * Issue claim, its orchestrator, then the private machine it runs on. A Run's
- * creator is not used: another member can start a session on that Run.
+ * The person a session works for: the one stored at its start, else the
+ * strongest record that names one (its Issue claim, its orchestrator, then the
+ * private machine it runs on). A Run's creator is not used: another member can
+ * start a session on that Run.
  */
 export function ownerOf(
   facts: OwnershipFacts,
@@ -26,6 +27,7 @@ export function ownerOf(
   const claim = facts.issueClaims.find((item) => item.ownerUserId)
   const machine = facts.runtimeBinding?.machine
   return (
+    person(facts.personUserId) ??
     claim?.ownerUserId ??
     parentOwner ??
     (machine?.visibility === 'private' ? machine.ownerUserId : null)
@@ -35,6 +37,36 @@ export function ownerOf(
 /** The installation's own key owns what it enrolled for everybody. */
 export const person = (userId: string | null | undefined): string | null =>
   userId && userId !== LOCAL_OPERATOR_USER_ID ? userId : null
+
+/** What a request proves about whose a session is that it starts. */
+export type PersonProof = {
+  /** From a verified user session, never from a header. */
+  verifiedUserId: string | null
+  /** The owner of the private machine whose own token the request carries. */
+  privateMachineOwnerUserId: string | null
+}
+
+export const NO_PERSON_PROOF: PersonProof = {
+  verifiedUserId: null,
+  privateMachineOwnerUserId: null,
+}
+
+/**
+ * The person a new session is stored with, the first that names one. Every
+ * place that creates an Execution asks this. Nothing changes it later.
+ */
+export async function personOfNewSession(input: {
+  verifiedUserId: string | null
+  /** The launching or parent session. */
+  parentPersonUserId: string | null
+  privateMachineOwnerUserId: string | null
+}): Promise<string | null> {
+  return (
+    person(input.verifiedUserId) ??
+    person(input.parentPersonUserId) ??
+    person(input.privateMachineOwnerUserId)
+  )
+}
 
 export type SessionLine = Awaited<ReturnType<typeof sessionLine>>
 

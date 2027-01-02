@@ -1,6 +1,11 @@
 import { formatEndReason } from '@876/projects/agent-end-reason'
 import { Prisma } from '../../db/generated/prisma/client.js'
-import { TERMINAL_RUN_STATUSES } from './delivery.lifecycle.js'
+import {
+  HANDOFF_RUNTIME_PROVIDER,
+  HEARD_RUNTIME_STATUSES,
+  heardCutoff,
+  TERMINAL_RUN_STATUSES,
+} from './delivery.lifecycle.js'
 import { skipOpenTodos } from './delivery.open-todos.js'
 import { exceptHandoffSessions } from './handoff-runtime.js'
 
@@ -46,16 +51,9 @@ export async function liveObservedExecutionIds(
     const { observedProcesses } = machine
     if (!Array.isArray(observedProcesses)) continue
     for (const process of observedProcesses) {
-      if (
-        !process ||
-        typeof process !== 'object' ||
-        Array.isArray(process)
-      )
+      if (!process || typeof process !== 'object' || Array.isArray(process))
         continue
-      if (
-        typeof process.executionId === 'string' &&
-        process.executionId
-      ) {
+      if (typeof process.executionId === 'string' && process.executionId) {
         ids.add(process.executionId)
       }
       if (
@@ -167,7 +165,9 @@ async function batch(
     WHERE tenant_id = ${tenantId} AND id IN (${Prisma.join(rows.map((row) => row.id))})
     ORDER BY id FOR UPDATE SKIP LOCKED
   `)
-  return locked.length ? { ...where, id: { in: locked.map((row) => row.id) } } : null
+  return locked.length
+    ? { ...where, id: { in: locked.map((row) => row.id) } }
+    : null
 }
 
 const openRun = {
@@ -223,9 +223,29 @@ const silentSince = (cutoff: bigint) =>
     OR: [
       { lastServerActivityAt: { lte: cutoff } },
       { lastServerActivityAt: null, startedAt: { lte: cutoff } },
-      { lastServerActivityAt: null, startedAt: null, createdAt: { lte: cutoff } },
+      {
+        lastServerActivityAt: null,
+        startedAt: null,
+        createdAt: { lte: cutoff },
+      },
     ],
   }) satisfies Prisma.ExecutionWhereInput
+
+/**
+ * A session whose process is still heard, as `endedWithRun` reads it. Closing
+ * its Run does not end it.
+ */
+const heardProcess = (timestamp: bigint) => {
+  const cutoff = heardCutoff(Number(timestamp) * 1000)
+  return {
+    provider: { not: HANDOFF_RUNTIME_PROVIDER },
+    runtimeStatus: { in: [...HEARD_RUNTIME_STATUSES] },
+    OR: [
+      { heartbeatAt: { gt: cutoff } },
+      { heartbeatAt: null, runtimeUpdatedAt: { gt: cutoff } },
+    ],
+  } satisfies Prisma.ExecutionRuntimeBindingWhereInput
+}
 
 /**
  * Whether `endClosedRunExecutions` or `endOrphanExecutions` could find
@@ -343,6 +363,7 @@ export async function endClosedRunExecutions(
     ...open,
     ...(runId ? { runId } : {}),
     run: { status: { in: [...TERMINAL_RUN_STATUSES] } },
+    runtimeBinding: { isNot: heardProcess(timestamp) },
   }
   const scoped = runId ? where : await batch(tx, tenantId, where)
   if (!scoped) return []
@@ -374,6 +395,7 @@ export async function endRunExecutions(
       tenantId,
       runId,
       ...open,
+      runtimeBinding: { isNot: heardProcess(timestamp) },
       ...(keepIds.length ? { id: { notIn: [...keepIds] } } : {}),
     },
     timestamp,
@@ -437,7 +459,10 @@ export async function endSessionDescendants(
     { tenantId, ...open, id: { in: descendants } },
     timestamp,
     'Auto-ended because its parent session ended.',
-    formatEndReason('auto-ended', 'The parent session ended while this was still open.')
+    formatEndReason(
+      'auto-ended',
+      'The parent session ended while this was still open.'
+    )
   )
 }
 
@@ -455,7 +480,8 @@ export async function endOrphanExecutions(
   observed?: ReadonlySet<string>
 ): Promise<string[]> {
   const cutoff = timestamp - ORPHAN_SILENCE_SECONDS
-  const live = observed ?? (await liveObservedExecutionIds(tx, tenantId, cutoff))
+  const live =
+    observed ?? (await liveObservedExecutionIds(tx, tenantId, cutoff))
   const candidates = await batch(tx, tenantId, {
     tenantId,
     ...open,
@@ -475,7 +501,10 @@ export async function endOrphanExecutions(
           },
           {
             runtimeBinding: {
-              is: { provider: 'local', runtimeStatus: { in: [...liveRuntimeStatuses, 'lost'] } },
+              is: {
+                provider: 'local',
+                runtimeStatus: { in: [...liveRuntimeStatuses, 'lost'] },
+              },
             },
           },
         ],
@@ -490,7 +519,9 @@ export async function endOrphanExecutions(
     tenantId,
     {
       ...candidates,
-      ...(latestObserved.size ? { NOT: { id: { in: [...latestObserved] } } } : {}),
+      ...(latestObserved.size
+        ? { NOT: { id: { in: [...latestObserved] } } }
+        : {}),
     },
     timestamp,
     'Auto-ended: no process and no heartbeat for 15 minutes.',

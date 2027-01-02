@@ -589,6 +589,9 @@ model Execution {
   /// The session that launched an independent (top-level) one. Information only:
   /// it is not lineage, so ending or finalizing it never touches this execution.
   launchedByExecutionId String? @map("launched_by_execution_id")
+  /// The person this session works for, set at its start and kept when it moves
+  /// to another Run. Rights and ownership read it; null has no rights.
+  personUserId          String? @map("person_user_id")
   sourceRef             String? @map("source_ref")
   modelProviderKey      String? @map("model_provider_key")
   gatewayProviderKey    String? @map("gateway_provider_key")
@@ -686,6 +689,7 @@ model Execution {
   @@index([tenantId, parentExecutionId])
   @@index([tenantId, launchedByExecutionId])
   @@index([tenantId, stepId])
+  @@index([tenantId, personUserId])
   @@map("projects_executions")
 }
 

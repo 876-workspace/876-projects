@@ -108,7 +108,8 @@ describe('delegations HTTP routes', () => {
       null,
       null,
       null,
-      expect.any(Function)
+      expect.any(Function),
+      { verifiedUserId: null, privateMachineOwnerUserId: null }
     )
   })
 
@@ -143,11 +144,15 @@ describe('delegations HTTP routes', () => {
     expect(managed.createDelegation).toHaveBeenCalledTimes(1)
     expect(managed.createDelegation).toHaveBeenCalledWith(
       'org_1',
-      expect.objectContaining({ after: ['exec_dependency'], briefId: 'brief_recipe' }),
+      expect.objectContaining({
+        after: ['exec_dependency'],
+        briefId: 'brief_recipe',
+      }),
       null,
       null,
       null,
-      expect.any(Function)
+      expect.any(Function),
+      { verifiedUserId: null, privateMachineOwnerUserId: null }
     )
   })
 
@@ -159,19 +164,42 @@ describe('delegations HTTP routes', () => {
       cwd: '/checkout',
       command: ['codex', 'exec'],
       envFile: '/private/env.json',
-      route: { harness: 'codex', model: 'gpt-6.2-sol', effort: null, account: 'codex' },
+      route: {
+        harness: 'codex',
+        model: 'gpt-6.2-sol',
+        effort: null,
+        account: 'codex',
+      },
       checks: [{ name: 'quota', ok: false, message: 'Exhausted' }],
-      advice: { usage: [], machine: { availableMemoryMb: 4000, readAt: '2026-12-19T00:00:00Z', runningWorkers: 0 }, suggestion: null },
+      advice: {
+        usage: [],
+        machine: {
+          availableMemoryMb: 4000,
+          readAt: '2026-12-19T00:00:00Z',
+          runningWorkers: 0,
+        },
+        suggestion: null,
+      },
     }
-    const recipe = { ...input, label: input.executionId, after: ['exec_dependency'] }
-    managed.buildLaunchRecipe.mockResolvedValueOnce({ data: recipe, error: null })
+    const recipe = {
+      ...input,
+      label: input.executionId,
+      after: ['exec_dependency'],
+    }
+    managed.buildLaunchRecipe.mockResolvedValueOnce({
+      data: recipe,
+      error: null,
+    })
 
     const res = await post('/executions/exec_parent/launch-recipes', input)
 
     expect(res.status).toBe(200)
     expect(res.body.data).toEqual(recipe)
     expect(managed.buildLaunchRecipe).toHaveBeenCalledWith(
-      'org_1', 'exec_parent', { ...input, warnings: [] }, null
+      'org_1',
+      'exec_parent',
+      { ...input, warnings: [] },
+      null
     )
   })
 
@@ -289,7 +317,8 @@ describe('delegations HTTP routes', () => {
       null,
       null,
       null,
-      expect.any(Function)
+      expect.any(Function),
+      { verifiedUserId: null, privateMachineOwnerUserId: null }
     )
   })
 
@@ -389,7 +418,10 @@ describe('delegations HTTP routes', () => {
         allowOpenDecisions: true,
       }),
       // The route always asks about a parent that the body names.
-      { askParent: expect.any(Function) }
+      {
+        askParent: expect.any(Function),
+        proof: { verifiedUserId: null, privateMachineOwnerUserId: null },
+      }
     )
   })
 })

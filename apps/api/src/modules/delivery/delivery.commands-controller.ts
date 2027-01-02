@@ -9,6 +9,7 @@ import {
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
+import { personProof } from '../agent-sessions/agent-session.access.js'
 import * as service from './delivery.commands-service.js'
 
 const organizationParamsSchema = z.object({ organizationId: z.string().min(1) })
@@ -27,11 +28,8 @@ const machineCommandsQuerySchema = z.object({
 const machineToken = (req: Request) => req.get('x-876-machine-token') ?? null
 
 const callerExecutionId = (res: Response): string | undefined =>
-  (
-    res.locals.projectsDelegation as
-      | { executionId?: string }
-      | undefined
-  )?.executionId
+  (res.locals.projectsDelegation as { executionId?: string } | undefined)
+    ?.executionId
 
 export async function submitDaemonCommand(req: Request, res: Response) {
   const { organizationId } = organizationParamsSchema.parse(req.params)
@@ -122,11 +120,16 @@ export async function relaunchExecution(req: Request, res: Response) {
   )
   const body = relaunchExecutionInputSchema.parse(req.body ?? {})
   // Loaded on demand: it pulls in the whole delegation service.
-  const { relaunchExecution: relaunch } = await import(
-    './delivery.relaunch-service.js'
-  )
+  const { relaunchExecution: relaunch } =
+    await import('./delivery.relaunch-service.js')
   return sendProjectsResult(
     res,
-    await relaunch(organizationId, executionId, body, callerExecutionId(res))
+    await relaunch(
+      organizationId,
+      executionId,
+      body,
+      callerExecutionId(res),
+      await personProof(req, res, organizationId)
+    )
   )
 }

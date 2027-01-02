@@ -1,7 +1,8 @@
 import type { Prisma } from '../../db/generated/prisma/client.js'
 
-/** Runtime provider of a cloud agent's session. 876 cannot see its process. */
-export const HANDOFF_RUNTIME_PROVIDER = 'handoff'
+import { HANDOFF_RUNTIME_PROVIDER } from './delivery.lifecycle.js'
+
+export { HANDOFF_RUNTIME_PROVIDER }
 
 /**
  * Every job that ends sessions or releases claims for being silent applies one

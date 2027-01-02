@@ -208,7 +208,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     })
     afterAll(disconnectDb)
 
-    /** A live session whose Issue claim names its person. */
+    /** A live session of a person, whose released claim names them too. */
     async function session(
       input: {
         role?: string
@@ -226,6 +226,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           role: input.role ?? 'implementer',
           status: input.status ?? 'running',
           parentExecutionId: input.parent ?? null,
+          personUserId: input.owner === undefined ? OWNER : input.owner,
           createdAt: at,
           updatedAt: at,
         },

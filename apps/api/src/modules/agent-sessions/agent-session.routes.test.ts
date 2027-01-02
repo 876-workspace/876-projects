@@ -126,10 +126,10 @@ describe('agent session Run creator', () => {
   const sessionResult = { data: { id: 'agex_worker' }, error: null }
 
   it('passes the delegated Run creator to start while preserving the claim actor', async () => {
-    vi.spyOn(
-      deliveryRepository,
-      'findExecutionRunCreator'
-    ).mockResolvedValueOnce('usr_launcher')
+    vi.spyOn(deliveryRepository, 'findExecutionPerson').mockResolvedValueOnce({
+      personUserId: 'usr_launcher',
+      runCreatorUserId: null,
+    })
     service.start.mockResolvedValueOnce({
       data: { session: sessionResult.data },
       error: null,
@@ -145,15 +145,16 @@ describe('agent session Run creator', () => {
       null,
       expect.any(Function),
       'usr_launcher',
-      expect.any(Function)
+      expect.any(Function),
+      { verifiedUserId: null, privateMachineOwnerUserId: null }
     )
   })
 
   it('passes the delegated Run creator when a task update names an Issue', async () => {
-    vi.spyOn(
-      deliveryRepository,
-      'findExecutionRunCreator'
-    ).mockResolvedValueOnce('usr_launcher')
+    vi.spyOn(deliveryRepository, 'findExecutionPerson').mockResolvedValueOnce({
+      personUserId: 'usr_launcher',
+      runCreatorUserId: null,
+    })
     service.update.mockResolvedValueOnce(sessionResult)
     const body = {
       tasks: [{ title: 'Build API', issueId: 'PROJ-303', status: 'pending' }],
@@ -726,10 +727,12 @@ describe('claimOrCreateIssue controller finding validation and bucket binding', 
       Object.assign(res.locals, {
         projectsDelegation: { executionId: 'agex_1' },
       })
-      vi.spyOn(
-        deliveryRepository,
-        'findExecutionRunCreator'
-      ).mockResolvedValueOnce('usr_launcher')
+      vi.spyOn(deliveryRepository, 'findExecutionPerson').mockResolvedValueOnce(
+        {
+          personUserId: 'usr_launcher',
+          runCreatorUserId: null,
+        }
+      )
       await controller.claimOrCreateIssue(
         { params: { organizationId: 'org' }, body: validPayload } as never,
         res as never

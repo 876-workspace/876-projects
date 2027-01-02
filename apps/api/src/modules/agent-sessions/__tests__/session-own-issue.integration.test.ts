@@ -70,7 +70,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           },
         })
       for (const [key, count] of [
-        ['OWN', 4],
+        ['OWN', 5],
         ['FAR', 1],
       ] as const)
         for (let number = 1; number <= count; number++)
@@ -132,6 +132,40 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         (await update(organizationId, ownId, { issueKey: 'OWN-2' })).data
           ?.issueKey
       ).toBe('OWN-2')
+    })
+
+    it('moves the session of the hooks on a start that names an Issue (PROJ-1511)', async () => {
+      const nativeRef = `claude:${randomUUID()}`
+      const hooked = await start(organizationId, {
+        title: 'Claude session',
+        projectKey: 'OWN',
+        unplanned: true,
+        nativeRef,
+        identity: { harness: 'claude-code', source: 'observed' },
+      })
+      const id = hooked.data!.session.id
+      await update(organizationId, id, {
+        tasks: [{ title: 'Read the code', status: 'in_progress' }],
+      })
+
+      const named = await start(organizationId, {
+        title: 'Fix the card',
+        issueKey: 'OWN-5',
+        nativeRef,
+        identity: { role: 'orchestrator' },
+      })
+
+      expect(named.error).toBeNull()
+      expect(named.data!.session).toMatchObject({
+        id,
+        issueKey: 'OWN-5',
+        tasks: [{ title: 'Read the code' }],
+      })
+      expect(
+        await prisma.execution.count({
+          where: { tenantId, nativeRef, finishedAt: null },
+        })
+      ).toBe(1)
     })
 
     it('passes its Issue on to its own sub-agents', async () => {

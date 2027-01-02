@@ -41,7 +41,7 @@ import { serializeRunStep } from '../delivery/index.js'
 import { serializeTaskWorkers } from '../run-tasks/index.js'
 import { sortBriefAttempts } from '../delivery/brief-attempts.js'
 import {
-  isTerminalRunStatus,
+  endedWithRun,
   UNPLANNED_ACTOR_ID,
 } from '../delivery/delivery.lifecycle.js'
 export { UNPLANNED_ACTOR_ID }
@@ -645,10 +645,11 @@ export function sessionPresence(
   const process = processStatus
     ? { status: processStatus, heartbeatAt: processHeartbeatAt }
     : null
-  // A closed Run accepts no status writes, so its open executions are ended
-  // here even before the sweep records it; the live view never counts them.
+  // A closed Run ends its open executions here even before the sweep records
+  // it, unless their process is still heard.
   const state: AgentSession['state'] =
-    row.sessionOutcome || isTerminalRunStatus(row.run.status ?? '')
+    row.sessionOutcome ||
+    endedWithRun(row.run.status ?? '', row.runtimeBinding, now)
       ? 'ended'
       : agentSessionState({ endedAt, startedAt, lastActivityAt, process }, now)
   return {
@@ -987,8 +988,12 @@ export function sessionRunSteps(
   row: Pick<
     SessionRow,
     'parentExecutionId' | 'stepId' | 'finishedAt' | 'sessionOutcome' | 'run'
-  > & { brief?: { stepId: string | null } | null },
-  briefId: string | null
+  > & {
+    brief?: { stepId: string | null } | null
+    runtimeBinding?: SessionRow['runtimeBinding']
+  },
+  briefId: string | null,
+  now = Date.now()
 ): SessionRow['run']['steps'] {
   if (row.parentExecutionId === null) return row.run.steps
   const stepId = row.stepId ?? row.brief?.stepId ?? null
@@ -997,7 +1002,7 @@ export function sessionRunSteps(
   const live =
     row.finishedAt === null &&
     row.sessionOutcome === null &&
-    !isTerminalRunStatus(row.run.status ?? '')
+    !endedWithRun(row.run.status ?? '', row.runtimeBinding, now)
   return row.run.steps
     .filter((step) => step.id === stepId)
     .map((step) => {

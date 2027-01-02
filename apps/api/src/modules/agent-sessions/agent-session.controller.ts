@@ -27,6 +27,7 @@ import {
   pathIndex,
 } from '../issue-claims/issue-claim.api.js'
 import {
+  personProof,
   sessionOwner,
   sessionRights,
   sessionQuestion,
@@ -72,7 +73,8 @@ export async function start(req: Request, res: Response) {
     getActorUserId(req, res),
     projectWriteCheck(req, res, organizationId),
     await resolveRunCreatorUserId(req, res),
-    sessionQuestion(req, res, organizationId)
+    sessionQuestion(req, res, organizationId),
+    await personProof(req, res, organizationId)
   )
   if (started.error !== null) return sendProjectsResult(res, started)
   const [session] = await withoutHiddenIssues(req, res, organizationId, [

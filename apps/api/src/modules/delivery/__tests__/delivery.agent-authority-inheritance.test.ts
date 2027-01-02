@@ -104,6 +104,17 @@ describe('agent authority inheritance (Item 5)', () => {
   })
 
   it('blocks a member without private project access from issuing a delegation token (404)', async () => {
+    repository.retrieveExecution.mockResolvedValue({
+      id: 'agex_1',
+      tenantId: 'ten_1',
+      runId: 'imprun_1',
+      parentExecutionId: null,
+      assignedIssueId: 'iss_1',
+      briefId: null,
+      role: 'implementer',
+      status: 'running',
+      personUserId: 'usr_member',
+    })
     service.resolveRun.mockResolvedValue({
       data: {
         id: 'imprun_1',
@@ -143,6 +154,17 @@ describe('agent authority inheritance (Item 5)', () => {
   })
 
   it('refuses write delegation tokens for a project viewer but permits strictly read-only tokens', async () => {
+    repository.retrieveExecution.mockResolvedValue({
+      id: 'agex_1',
+      tenantId: 'ten_1',
+      runId: 'imprun_1',
+      parentExecutionId: null,
+      assignedIssueId: 'iss_1',
+      briefId: null,
+      role: 'implementer',
+      status: 'running',
+      personUserId: 'usr_viewer',
+    })
     service.resolveRun.mockResolvedValue({
       data: {
         id: 'imprun_1',
@@ -244,7 +266,7 @@ describe('agent authority inheritance (Item 5)', () => {
         parentExecutionId: null,
         briefId: null,
       },
-      createdByUserId: 'usr_editor',
+      personUserId: 'usr_editor',
     })
 
     const verified = await delegationService.verifyDelegationToken(

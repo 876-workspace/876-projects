@@ -143,6 +143,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           tenantId,
           runId: launchedRunId,
           role: 'implementer',
+          personUserId: 'usr_launcher',
           harnessKey: 'codex',
           status: 'running',
           startedAt: at,
