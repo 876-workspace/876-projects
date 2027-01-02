@@ -94,7 +94,8 @@
     "./activity-kinds",
     "./plan-catalog",
     "./route-health",
-    "./usage-ledger"
+    "./usage-ledger",
+    "./session-states"
   ],
   "nodeUtilities": [
     "./agent-daemon",

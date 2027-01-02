@@ -10,6 +10,12 @@
   },
   "sideEffects": false,
   "exports": {
+    "./session-states": {
+      "projects-source": "./src/session-states.ts",
+      "types": "./dist/session-states.d.ts",
+      "import": "./dist/session-states.js",
+      "default": "./dist/session-states.js"
+    },
     "./activity-kinds": {
       "projects-source": "./src/activity-kinds.ts",
       "types": "./dist/activity-kinds.d.ts",
