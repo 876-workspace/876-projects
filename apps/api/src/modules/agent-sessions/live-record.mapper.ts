@@ -308,6 +308,7 @@ function signals(source: RecordSource) {
     {
       currentTool: resolveCurrentTool(session.tool ? [session.tool] : []),
       workSignalAt: iso(signal),
+      confirmedAt: iso(session.activityConfirmedAt),
       now: source.now,
     }
   )
@@ -353,9 +354,11 @@ function shared(source: RecordSource) {
     : supportsNativeTodos(harness)
       ? 'none'
       : 'unsupported'
-  const current = tasks.find(
-    (task) => taskStatus(task.status) === 'in_progress'
-  )
+  // The one started last; of equal starts, the later entry.
+  const current = tasks
+    .filter((task) => taskStatus(task.status) === 'in_progress')
+    .sort((a, b) => Number(a.startedAt ?? 0) - Number(b.startedAt ?? 0))
+    .at(-1)
   return {
     id: source.id,
     title: title(source),

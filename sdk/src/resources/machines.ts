@@ -12,12 +12,14 @@ import {
   machineHeartbeatResponseSchema,
   machineOpenSessionsResponseSchema,
   machineSchema,
+  machineSessionStatesResponseSchema,
   type CleanupReport,
   type CollectionLeaseRequest,
   type EnrollMachine,
   type MachineCommandRequest,
   type MachineHeartbeat,
   type MachineSessionsQuery,
+  type MachineSessionStates,
 } from '../machines.js'
 import {
   claimResultSchema,
@@ -405,6 +407,29 @@ export function createMachinesResource(
           headers: { 'x-876-machine-token': credential },
         },
         machineHeartbeatResponseSchema
+      )
+    },
+    /**
+     * What the machine holds about its sessions; the answer says which of them
+     * the server holds the same. Authorized by the machine credential.
+     */
+    sessionStates(
+      organizationId: string,
+      machine: string,
+      credential: string,
+      input: MachineSessionStates,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/machines/${encodeURIComponent(machine)}/session-states`,
+          body: input,
+          signal: options.signal,
+          headers: { 'x-876-machine-token': credential },
+        },
+        machineSessionStatesResponseSchema
       )
     },
     /**

@@ -62,6 +62,10 @@ export function createDeliveryRouter(): Router {
     machines.openSessions
   )
   router.post(
+    '/delivery/machines/:machineId/session-states',
+    machines.sessionStates
+  )
+  router.post(
     '/delivery/machines/:machineId/collection-lease',
     machines.collectionLease
   )

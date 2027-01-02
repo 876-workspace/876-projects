@@ -194,6 +194,11 @@ export interface AgentSession {
   /** Latest written Execution Report; null when none was filed. */
   report?: AgentSessionReport | null
   children?: AgentSession[]
+  /**
+   * The list of this call was not stored, because the machine reports the list
+   * of the tool. Links to Issues and workers were still saved.
+   */
+  todosIgnored?: boolean
 }
 
 /**

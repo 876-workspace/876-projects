@@ -932,12 +932,13 @@ const TOOL_ACTIVITY: [RegExp, AgentActivityKind, string][] = [
 ]
 
 /**
- * The "doing now" line a session shows. An ended session shows none, and one
- * with no sign of activity within the idle limit is unknown (no line). A tool
- * the runtime saw start after the stored line wins over it, so stream-json
- * workers that fire no prompt hooks still show their tool. A stored "waiting"
- * line older than the runtime's last activity is a contradiction and reads as
- * unknown (no line), never as waiting.
+ * The "doing now" line a session shows. An ended session shows none. A tool the
+ * runtime saw start after the stored line wins over it, so stream-json workers
+ * that fire no prompt hooks still show their tool. A stored line is judged by
+ * when it was last confirmed, or written, whichever is later, and by nothing
+ * else: an old one is unknown (no line). A stored "waiting" line older than the
+ * runtime's last activity is a contradiction and reads as unknown, never as
+ * waiting.
  */
 export function liveActivity(
   stored: NonNullable<AgentSession['activity']> | null,
@@ -946,21 +947,19 @@ export function liveActivity(
     currentTool: AgentSessionRuntime['currentTool']
     /** Newest sign of work: runtime events, MCP calls, server writes (not process heartbeats). */
     workSignalAt: string | null
+    /** When the machine last held the stored line equal. */
+    confirmedAt: string | null
     /** The moment freshness is judged at, in milliseconds. */
     now: number
   }
 ): NonNullable<AgentSession['activity']> | null {
   if (state === 'ended') return null
   const storedAt = stored ? Date.parse(stored.at) : Number.NEGATIVE_INFINITY
+  const fresh = (at: number) => runtime.now - at < AGENT_SESSION_IDLE_MS
   const tool = runtime.currentTool
-  const newest = Math.max(
-    storedAt,
-    ...[tool?.startedAt, runtime.workSignalAt].flatMap((at) =>
-      at ? [Date.parse(at)] : []
-    )
-  )
-  if (runtime.now - newest >= AGENT_SESSION_IDLE_MS) return null
   if (tool && Date.parse(tool.startedAt) > storedAt) {
+    const signal = runtime.workSignalAt ? Date.parse(runtime.workSignalAt) : 0
+    if (!fresh(Math.max(Date.parse(tool.startedAt), signal))) return null
     const match = TOOL_ACTIVITY.find(([pattern]) => pattern.test(tool.name))
     return {
       text: match?.[2] ?? `Running ${tool.name}`.slice(0, 120),
@@ -970,10 +969,15 @@ export function liveActivity(
       title: null,
     }
   }
+  if (!stored) return null
+  const heldAt = runtime.confirmedAt
+    ? Math.max(storedAt, Date.parse(runtime.confirmedAt))
+    : storedAt
+  if (!fresh(heldAt)) return null
   if (
-    stored?.kind === 'waiting' &&
+    stored.kind === 'waiting' &&
     runtime.workSignalAt &&
-    Date.parse(runtime.workSignalAt) > storedAt + WAITING_CONTRADICTED_AFTER_MS
+    Date.parse(runtime.workSignalAt) > heldAt + WAITING_CONTRADICTED_AFTER_MS
   )
     return null
   return stored
@@ -1152,6 +1156,7 @@ export function mapSession(
         {
           currentTool: runtimeSummary.currentTool,
           now,
+          confirmedAt: iso(row.activityConfirmedAt ?? null),
           workSignalAt: iso(
             [
               runtimeInputs?.projection?.lastRuntimeEventAt ?? null,

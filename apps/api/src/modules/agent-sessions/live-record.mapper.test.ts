@@ -41,6 +41,7 @@ function session(extra: Partial<RecordSession> = {}): RecordSession {
     sessionActivityKind: null,
     sessionActivitySource: null,
     sessionActivityAt: null,
+    activityConfirmedAt: null,
     identitySources: null,
     harnessKey: 'claude-code',
     modelKey: null,
@@ -141,6 +142,22 @@ describe('live records', () => {
         .todo_state
     ).toBe(expected)
   })
+  it('names the entry in progress that was started last', () => {
+    const task = (n: string, startedAt: number) => ({
+      id: id('itask', n),
+      title: `Step ${n}`,
+      status: 'in-progress',
+      issueId: id('iss', '1'),
+      startedAt,
+    })
+    const record = orchestratorRecord(
+      source({
+        session: session({ tasks: [task('1', 10), task('2', 20)] }),
+      })
+    )
+
+    expect(record.current_todo?.title).toBe('Step 2')
+  })
   it('shows a running agent whose process exited as stalled', () => {
     const exited = session()
     exited.binding!.runtimeStatus = 'exited'
@@ -177,6 +194,7 @@ describe('live records', () => {
         title: long,
         status: 'in-progress',
         issueId: id('iss', n),
+        startedAt: null,
       })),
     })
     const orchestrator = orchestratorRecord(

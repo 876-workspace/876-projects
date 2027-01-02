@@ -53,7 +53,7 @@ export function createApp(
       return importJson(req, res, next)
     if (
       req.method === 'POST' &&
-      /\/(?:docs\/references\/collect|software-entities\/reconcile|delivery\/runs\/[^/]+\/complete|delivery\/projects\/[^/]+\/plan-imports)$/.test(
+      /\/(?:docs\/references\/collect|software-entities\/reconcile|delivery\/runs\/[^/]+\/complete|delivery\/projects\/[^/]+\/plan-imports|delivery\/machines\/[^/]+\/session-states)$/.test(
         req.path
       )
     )
