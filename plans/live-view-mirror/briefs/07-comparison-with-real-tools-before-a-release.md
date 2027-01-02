@@ -4,25 +4,16 @@ Issues: PROJ-1821. Report: `reports/07-comparison-with-real-tools-before-a-relea
 
 ## Objective
 
-A difference between a tool and 876 is found by a machine, before a release and every ten minutes after it, and not by the owner.
+A difference between a tool and 876 is found by a machine, before each release, and not by the owner.
 
 ## Scope
 
-- `cli/src/check-live-view.ts` (new), `cli/src/cli.ts` (group `check`), `cli/src/help.ts`
-- `cli/src/daemon/mirror`, for the regular run
+- `cli/src/check-live-view.ts`, only where the scripted run needs it. Phase 7a built the command and the regular run.
 - `scripts/release`, and `.agents/skills` or the page that holds the release steps
 
 ## Target design
 
-1. **`eight76 check live-view [--json] [--session <id>]`** reads each running session of this machine in two ways: the tool's record through its `ToolSource`, and the live record from the API as a viewer gets it. It does not use the memory of the service. It prints one line for each difference:
-
-   ```text
-   agex_…  Claude Code  to-dos   tool 24 (2 in progress)   876 3   since 23:38
-   ```
-
-   Compared: to-dos (key, title, status, order), activity younger than three minutes, model, folder, running or ended, sub-agents, and whether the Issue on the card is open. Code 0 without a difference, 1 with one, 2 when it could not compare. A difference is checked again after 15 seconds before it counts.
-2. **Regular run.** The service does the same every ten minutes. A difference that stands in two runs goes to the log and to the inbox of the owner, as in Phase 6, with the kind `agent.out-of-date` and the lines above.
-3. **Scripted run** `node scripts/release/live-view-run.mjs --machine <label>` against a test organization, with its own folder and its own service:
+1. **Scripted run** `node scripts/release/live-view-run.mjs --machine <label>` against a test organization, with its own folder and its own service:
 
    | Step | Then compare |
    | --- | --- |
@@ -37,14 +28,12 @@ A difference between a tool and 876 is found by a machine, before a release and 
    | Close the Run of a working session | Still running |
 
    It asks each tool for one short task and the smallest model, and says before it starts what it will use. `--tools` chooses. A tool without usage counts as "not run" and is named.
-4. **Release.** The release steps of Projects call the scripted run before the deploy and `check live-view` on both machines after it. Code 1 stops the release. "Not run" for a tool needs a word of the owner.
-5. Each fault found later in the live view becomes a step of the scripted run. Write this in the release page and in `.agents/rules` beside the testing rule.
-
-6. **Usage.** Compare requests and processor time of the Projects API for each open session and hour, a day before and a day after, from Cloudflare's `workersInvocationsAdaptive`. By D07 a rise stops the release.
+2. **Release.** The release steps of Projects call the scripted run before the deploy and `check live-view` on both machines after it. Code 1 stops the release. "Not run" for a tool needs a word of the owner.
+3. Each fault found later in the live view becomes a step of the scripted run. Write this in the release page and in `.agents/rules` beside the testing rule.
 
 ## Tests to write
 
-The comparison itself, on two made-up states for each kind of difference, and its three exit codes. The scripted run is the test of the rest.
+The scripted run is a test itself. Test its clean-up after a failed step, and that it refuses the live organization.
 
 ## Constraints
 

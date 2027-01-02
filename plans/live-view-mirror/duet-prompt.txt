@@ -1,0 +1,47 @@
+Build four phases of the plan "Live view that matches the agent tools" in the repository 876-workspace/876-projects: Phases 4, 5, 7 and 8. Everything you need is on the branch feature/PROJ-1807-live-view-mirror, in the folder plans/live-view-mirror.
+
+READ FIRST
+1. AGENTS.md, for the code rules
+2. plans/live-view-mirror/plan.md and every file in decisions
+3. plans/live-view-mirror/guidance/01-worker-rules.md and 02-rules-for-duet.md. Where they differ, 02 wins.
+4. plans/live-view-mirror/runbook.md, for the status of each phase
+Read each Brief in full when you start its phase. When a fact in a Brief is wrong, follow the code and say so in the report.
+
+TASKS
+Each phase is a task of its own, with its own branch and its own pull request. Run the ones that are ready side by side.
+
+Phase 4, briefs/04-hooks-as-a-reminder-and-failures-that-are-seen.md
+  Branch: feature/PROJ-1812-hooks-as-a-reminder
+  Start: when the runbook says that Phase 3 is merged
+Phase 5, briefs/05-lists-of-codex-grok-opencode-and-antigravity.md
+  Branch: feature/PROJ-1814-lists-of-the-other-tools
+  Start: when the runbook says that Phase 3 is merged
+Phase 7, briefs/07-comparison-with-real-tools-before-a-release.md
+  Branch: feature/PROJ-1821-scripted-comparison
+  Start: when the runbook says that Phase 7a is merged
+Phase 8, briefs/08-guide-to-agent-state.md
+  Branch: feature/PROJ-1822-guide-to-agent-state
+  Start: after your Phases 4, 5 and 7. Start from a branch that holds all three.
+
+Create each branch from origin/feature/PROJ-1807-live-view-mirror, and merge that branch in again before you open the pull request. If a phase is not ready to start, fetch and read the runbook again after you finish what is ready. Phases 2, 3, 6 and 7a are not yours.
+
+FOR EACH PHASE
+1. Build the whole Brief. No stubs, no parts left for later, no compatibility code, no version fields.
+2. Run the tests you changed, the existing tests of the files you changed, and the typecheck of each package you touched. If a test already fails on the integration branch, name it and leave it as it is.
+3. Read your own full diff once as a reviewer who looks for what is wrong with it: rights, two calls at the same moment, a step that fails halfway, a file that cannot be read.
+4. Write the report that the Brief names.
+5. Write every defect and every gap you notice, also unrelated and old ones, in plans/live-view-mirror/findings, as 02-rules-for-duet.md says.
+6. Push and open a pull request into feature/PROJ-1807-live-view-mirror. Never merge it.
+
+PULL REQUESTS
+- Title: a conventional commit in plain sentence case without Issue keys, for example "feat(cli): Read the lists of Grok and opencode".
+- Body: "## Summary", "## Verification" with a table of checks and real results, "## Notes" for limits and what was not run.
+- End the Summary with the Issue keys from the first line of the Brief:
+  Issues: PROJ-0000, PROJ-0000
+  Plan: plans/live-view-mirror, Phase N
+- No attribution to an AI in commits or pull requests.
+
+Do not stop for a question that a Brief or a Decision answers. Choose the most reasonable option and write it in the report.
+
+AT THE END
+Reply with one table: phase, link to the pull request, checks passed, checks not run, and what has to be decided.

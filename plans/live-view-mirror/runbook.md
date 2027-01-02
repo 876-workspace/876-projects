@@ -8,18 +8,22 @@
 
 ## Order
 
-Phase 1, then 2. After 2: Phases 3 and 6 side by side. After 3: Phases 4 and 5 side by side. Then 7, then 8.
+1. Here: Phase 2, then 3 and 6 side by side, then 7a. Then the first release.
+2. Duet, from 2027-01-03 00:55 UTC: 4 and 5 side by side once 3 is merged, 7 once 7a is merged, then 8. Then the second release.
+
+The prompt for Duet is `duet-prompt.txt`, its rules are `guidance/02-rules-for-duet.md`. Before it starts, the lead puts sample files of the four other tools without private text into `cli/src/daemon/mirror/sources/__fixtures__` and brings the status table up to date.
 
 | Phase | Worker | Why |
 | --- | --- | --- |
 | 1 | Claude Sonnet high | Rights and a migration |
 | 2 | Claude Sonnet high | Contract that the others use |
 | 3 | Claude Sonnet high | The centre of the plan |
-| 4 | Claude Sonnet medium | The Brief names each part to replace |
-| 5 | Claude Sonnet medium, or Codex once it has usage again | Four small readers |
+| 4 | Duet | The Brief names each part to replace |
+| 5 | Duet | Readers that are tested on sample files |
 | 6 | Claude Sonnet medium | Existing components |
-| 7 | Claude Sonnet medium | The Brief lists each step; high if the scripted run proves hard |
-| 8 | Gemini | Documentation |
+| 7 | Duet | The script; the lead runs it on both machines |
+| 7a | Claude Sonnet medium | Reads what Phase 3 reads already |
+| 8 | Duet | Writes the text; the lead publishes it |
 
 The owner lets the lead choose between high and medium for each phase (2027-01-02). High is for rights, migrations, the shared contract and the mirror itself. Small repairs after a review go out at medium.
 
@@ -32,11 +36,12 @@ The owner lets the lead choose between high and medium for each phase (2027-01-0
 | 2 | PROJ-1820, PROJ-1808, PROJ-1810, PROJ-1811 | | runs |
 | 3a | PROJ-1805 | #729 | merged into the feature branch |
 | 3 | PROJ-1805, PROJ-1813, PROJ-1801 | | not started |
-| 4 | PROJ-1812, PROJ-1802, PROJ-1817, PROJ-1818, PROJ-1819, PROJ-1804 | | not started |
-| 5 | PROJ-1814, PROJ-1664, PROJ-1815, PROJ-1816, PROJ-1540 | | not started |
+| 4 | PROJ-1812, PROJ-1802, PROJ-1817, PROJ-1818, PROJ-1819, PROJ-1804 | | not started, for Duet |
+| 5 | PROJ-1814, PROJ-1664, PROJ-1815, PROJ-1816, PROJ-1540 | | not started, for Duet |
 | 6 | PROJ-1806 | | not started |
-| 7 | PROJ-1821 | | not started |
-| 8 | PROJ-1822 | | not started |
+| 7 | PROJ-1821 | | not started, for Duet |
+| 7a | PROJ-1830 | | not started |
+| 8 | PROJ-1822 | | not started, for Duet |
 
 ## Each review
 
@@ -49,6 +54,8 @@ The owner lets the lead choose between high and medium for each phase (2027-01-0
 7. File each confirmed defect from the reports.
 
 ## Release
+
+There are two (D08). The first leaves out step 2 and proves points 2 to 5 and 7 of the verification by hand for Claude Code. Merge no pull request of Duet into the integration branch before the first release left it. Keep that branch until the second. Step 7 closes the Goal and the Run only after the second.
 
 1. Ask the other orchestrators who releases 876 Projects.
 2. Run the scripted comparison of Phase 7.
