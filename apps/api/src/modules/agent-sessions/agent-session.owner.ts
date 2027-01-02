@@ -15,10 +15,10 @@ export type OwnershipFacts = Awaited<
 >[number]
 
 /**
- * The person a session works for: the one stored at its start, else the
- * strongest record that names one (its Issue claim, its orchestrator, then the
- * private machine it runs on). A Run's creator is not used: another member can
- * start a session on that Run.
+ * The person a session works for: the one stored with it, else the strongest
+ * record that names one (its Issue claim, its orchestrator, then the private
+ * machine it runs on). A Run's creator is not used: another member can start a
+ * session on that Run.
  */
 export function ownerOf(
   facts: OwnershipFacts,
@@ -44,27 +44,38 @@ export type PersonProof = {
   verifiedUserId: string | null
   /** The owner of the private machine whose own token the request carries. */
   privateMachineOwnerUserId: string | null
+  /**
+   * The member a first-party service credential names, checked against the
+   * directory. Stated, not proven, and never a delegated worker's word.
+   */
+  statedUserId: string | null
 }
 
 export const NO_PERSON_PROOF: PersonProof = {
   verifiedUserId: null,
   privateMachineOwnerUserId: null,
+  statedUserId: null,
 }
 
 /**
- * The person a new session is stored with, the first that names one. Every
- * place that creates an Execution asks this. Nothing changes it later.
+ * The person a session is stored with, the first that names one. Every place
+ * that creates an Execution asks this, and so does a later call about a session
+ * without a person. A stored person is never changed.
  */
-export async function personOfNewSession(input: {
-  verifiedUserId: string | null
-  /** The launching or parent session. */
-  parentPersonUserId: string | null
-  privateMachineOwnerUserId: string | null
-}): Promise<string | null> {
+export async function personOfNewSession(
+  input: PersonProof & {
+    /** Whether a session launched this one. */
+    hasParent: boolean
+    /** The launching or parent session. */
+    parentPersonUserId: string | null
+  }
+): Promise<string | null> {
   return (
     person(input.verifiedUserId) ??
     person(input.parentPersonUserId) ??
-    person(input.privateMachineOwnerUserId)
+    person(input.privateMachineOwnerUserId) ??
+    // A worker is its parent's, whatever is stated about it.
+    (input.hasParent ? null : person(input.statedUserId))
   )
 }
 

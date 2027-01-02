@@ -818,6 +818,7 @@ async function writeExecution(
   const attribution = await attributeExecutionRuntime(tenantId, selection)
   const personUserId = await personOfNewSession({
     ...(options.proof ?? NO_PERSON_PROOF),
+    hasParent: Boolean(parentExecutionId),
     parentPersonUserId: await personOfExecution(tenantId, parentExecutionId),
   })
   try {
@@ -2257,6 +2258,9 @@ async function placeBriefAttempt(
   const personUserId =
     (await personOfNewSession({
       ...proof,
+      // A person stored for this chat comes before one merely stated now.
+      statedUserId: caller?.personUserId ? null : proof.statedUserId,
+      hasParent: Boolean(parentExecutionId),
       parentPersonUserId: await personOfExecution(tenantId, parentExecutionId),
     })) ??
     caller?.personUserId ??

@@ -488,6 +488,17 @@ async function resolvePersonFromDirectory(
   return { person: matches[0]!, peopleCount: people.length }
 }
 
+/** Whether a person is an active member with access to Projects. */
+export async function isProjectsMember(
+  organizationId: string,
+  userId: string
+): Promise<boolean> {
+  const { person } = await resolvePersonFromDirectory(organizationId, null, {
+    userId,
+  })
+  return person !== null && !personToIdentity(null, person).denied
+}
+
 /**
  * Resolves the launcher person's authority ceiling for an agent or Execution.
  * Ordinary sessions inherit the person's authority. A delegated credential

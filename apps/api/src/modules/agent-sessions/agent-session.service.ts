@@ -1505,6 +1505,7 @@ async function createRootSessionFromContext(
 }> {
   const personUserId = await personOfNewSession({
     ...options.proof,
+    hasParent: false,
     parentPersonUserId: null,
   })
   const { runId, projectId, issueId } = await resolveRootRun(
@@ -2272,6 +2273,7 @@ export async function start(
 
     const personUserId = await personOfNewSession({
       ...proof,
+      hasParent: Boolean(parent),
       parentPersonUserId: parent?.personUserId ?? null,
     })
     // A Run this start opens is the launching person's.
@@ -3016,6 +3018,51 @@ export async function update(
     askParent
   )
 }
+/**
+ * Gives a session without a person the one this call proves, after its start or
+ * update was accepted. A stored person is never changed, and a session that a
+ * claim, its orchestrator or its private machine gives to somebody else is not
+ * handed over.
+ */
+export async function keepPerson(
+  organizationId: string,
+  sessionId: string,
+  /** Asked only for a session without a person, because it can reach Core. */
+  prove: () => Promise<PersonProof>
+): Promise<void> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return
+  // One row first: most sessions have their person, and updates are frequent.
+  const [stored] = await repository.listOwnershipFacts(tenant.data.id, [
+    sessionId,
+  ])
+  if (!stored || stored.personUserId) return
+  const line = await repository.sessionLine(tenant.data.id, sessionId)
+  const session = line[0]
+  if (!session) return
+  const launcherId =
+    session.parentExecutionId ?? session.launchedByExecutionId ?? null
+  const [launcher] = launcherId
+    ? await repository.listOwnershipFacts(tenant.data.id, [launcherId])
+    : []
+  const personUserId = await personOfNewSession({
+    ...(await prove()),
+    hasParent: Boolean(launcherId),
+    parentPersonUserId: launcher?.personUserId ?? null,
+  })
+  const owner = ownerOfLine(line)
+  if (!personUserId || (owner && owner !== personUserId)) return
+  await execute(
+    organizationId,
+    (tx, tenantId) =>
+      tx.execution.updateMany({
+        where: { tenantId, id: sessionId, personUserId: null },
+        data: { personUserId, updatedAt: now() },
+      }),
+    tenant
+  )
+}
+
 /**
  * A top-level session still on the standing no-Issue bucket moves to the real
  * Issue it just claimed or created. Any other session is left as it is.

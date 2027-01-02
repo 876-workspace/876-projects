@@ -25,6 +25,7 @@ import {
   getAccessibleProjectScope,
   isOrganizationAdminRole,
   isPlainService,
+  isProjectsMember,
   projectWriteCheck,
   resolveProjectActor,
   sendAccessFailure,
@@ -47,7 +48,27 @@ import { mayShowIssue } from './live-record.mapper.js'
 
 const log = getLogger('agent-sessions')
 
-/** What this request proves about the person of a session it starts. */
+/** The stated person, when they are a member who may use Projects. */
+async function statedMember(
+  req: Request,
+  res: Response,
+  organizationId: string
+): Promise<string | null> {
+  const userId = person(getActorUserId(req, res))
+  if (!userId) return null
+  try {
+    return (await isProjectsMember(organizationId, userId)) ? userId : null
+  } catch (error) {
+    // Nothing is stored; a later call about the session asks again.
+    log.warn(
+      { error_name: error instanceof Error ? error.name : typeof error },
+      'agent-session-stated-person-unchecked'
+    )
+    return null
+  }
+}
+
+/** What this request proves about the person of a session it names. */
 export async function personProof(
   req: Request,
   res: Response,
@@ -60,6 +81,7 @@ export async function personProof(
     privateMachineOwnerUserId: tenant
       ? await privateMachineOwnerOfToken(tenant.id, token!)
       : null,
+    statedUserId: await statedMember(req, res, organizationId),
   }
 }
 

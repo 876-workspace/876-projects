@@ -19,7 +19,20 @@ import {
 
 const people = vi.hoisted(() => ({
   list: [] as Record<string, unknown>[],
+  /** Who may change the sessions of others. */
+  admin: '',
 }))
+
+vi.mock(
+  '../../../platform/workspace-membership.js',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('../../../platform/workspace-membership.js')
+    >()),
+    isWorkspaceAdmin: async (_organizationId: string, userId: string) =>
+      userId === people.admin,
+  })
+)
 
 vi.mock('../../../platform/team-identity.js', async (importOriginal) => ({
   ...(await importOriginal<
@@ -83,6 +96,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     beforeAll(async () => {
       const at = now()
       const stamp = { createdAt: at, updatedAt: at }
+      people.admin = bob
       people.list = [alice, bob].map((userId) => ({
         membershipId: `mem_${userId}`,
         userId,
@@ -206,15 +220,51 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ])
     })
 
-    it('stores no person from a header that states one', async () => {
-      const stated = await startSession({}, { 'x-actor-user-id': alice })
+    it('gives a chat that starts by itself the member its service states', async () => {
+      const chat = await startSession({}, { 'x-actor-user-id': alice })
 
-      expect((await row(stated.id)).personUserId).toBeNull()
-      const refused = await updateTodos(stated.id)
+      expect((await row(chat.id)).personUserId).toBe(alice)
+      expect((await updateTodos(chat.id)).body.error).toBeNull()
+    })
+
+    it('stores nobody who is not a member', async () => {
+      const chat = await startSession(
+        {},
+        { 'x-actor-user-id': `user_stranger_${suffix}` }
+      )
+
+      expect((await row(chat.id)).personUserId).toBeNull()
+      const refused = await updateTodos(chat.id)
       expect([refused.status, refused.body.error.code]).toEqual([
         403,
         'agent-sessions/no-person',
       ])
+    })
+
+    it('gives a worker the person of its parent, whoever is stated', async () => {
+      const lead = await startSession({ identity: { role: 'orchestrator' } })
+      const worker = await startSession(
+        { parent: { sessionId: lead.id } },
+        { 'x-actor-user-id': bob, 'x-876-agent-session': lead.id }
+      )
+
+      expect((await row(worker.id)).personUserId).toBe(alice)
+    })
+
+    it('names the person with a later update, and never changes it', async () => {
+      const chat = await startSession({}, {})
+      expect((await row(chat.id)).personUserId).toBeNull()
+      const stating = (userId: string) => ({
+        ...asSession(chat.id),
+        'x-actor-user-id': userId,
+      })
+
+      expect((await updateTodos(chat.id, stating(alice))).body.error).toBeNull()
+      expect((await row(chat.id)).personUserId).toBe(alice)
+      // Accepted, because Bob is an administrator here.
+      expect((await updateTodos(chat.id, stating(bob))).body.error).toBeNull()
+
+      expect((await row(chat.id)).personUserId).toBe(alice)
     })
 
     it('gives a session the rights of its person, not of the creator of its Run', async () => {

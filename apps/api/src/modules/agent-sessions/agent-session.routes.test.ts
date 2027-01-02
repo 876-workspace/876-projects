@@ -3,6 +3,7 @@ import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { errorHandler } from '../../http/error-handler.js'
 import { getError } from '../../http/errors.js'
+import * as team from '../../platform/team-identity.js'
 import * as membership from '../../platform/workspace-membership.js'
 import * as deliveryEvents from '../delivery/delivery.event-write.js'
 import * as machines from '../delivery/delivery.machine-service.js'
@@ -16,6 +17,7 @@ const service = vi.hoisted(() => ({
   retrieve: vi.fn(),
   update: vi.fn(),
   end: vi.fn(),
+  keepPerson: vi.fn(),
   moveBucketSessionToIssue: vi.fn(),
 }))
 const issueClaims = vi.hoisted(() => ({
@@ -146,7 +148,11 @@ describe('agent session Run creator', () => {
       expect.any(Function),
       'usr_launcher',
       expect.any(Function),
-      { verifiedUserId: null, privateMachineOwnerUserId: null }
+      {
+        verifiedUserId: null,
+        privateMachineOwnerUserId: null,
+        statedUserId: null,
+      }
     )
   })
 
@@ -171,6 +177,99 @@ describe('agent session Run creator', () => {
       { tasks: [expect.objectContaining(body.tasks[0])] },
       { createdByUserId: 'usr_launcher' },
       expect.anything()
+    )
+  })
+})
+
+describe('the person a start states', () => {
+  const firstParty = { projectsAuth: { userId: null, role: 'service' } }
+  const member = (userId: string, facts: Record<string, unknown> = {}) => ({
+    userId,
+    membershipId: `mem_${userId}`,
+    organizationRole: 'member',
+    status: 'active' as const,
+    memberType: 'member' as const,
+    projectsAccess: true,
+    permissions: [],
+    ...facts,
+  })
+  /** The person the start is given, for a request that names `usr_ada`. */
+  const statedTo = async (locals: Record<string, unknown>) => {
+    service.start.mockResolvedValueOnce({
+      data: { session: { id: 'agex_1' } },
+      error: null,
+    })
+    const result = await request(createApp(locals))
+      .post(basePath)
+      .set('x-actor-user-id', 'usr_ada')
+      .send({ title: 'Chat', projectKey: 'PRJ' })
+    expect(result.status).toBe(201)
+    return service.start.mock.calls[0]![6].statedUserId as string | null
+  }
+
+  it.each([
+    ['an active member with access', [member('usr_ada')], 'usr_ada'],
+    ['somebody who is not a member', [member('usr_bob')], null],
+    ['an inactive member', [member('usr_ada', { status: 'inactive' })], null],
+    [
+      'a member without access to Projects',
+      [member('usr_ada', { projectsAccess: false })],
+      null,
+    ],
+  ])('takes %s from a first-party service', async (_case, people, person) => {
+    vi.spyOn(team, 'loadCoreTeamPeople').mockResolvedValue(people)
+
+    expect(await statedTo(firstParty)).toBe(person)
+  })
+
+  it('names nobody, and still starts, when Core does not answer', async () => {
+    vi.spyOn(team, 'loadCoreTeamPeople').mockRejectedValue(new Error('down'))
+
+    expect(await statedTo(firstParty)).toBeNull()
+  })
+
+  it.each([
+    [
+      'a delegated worker',
+      {
+        projectsDelegation: { executionId: 'agex_worker' },
+        projectsAuth: { userId: null, role: 'worker' },
+      },
+    ],
+    [
+      'an operator that only reads',
+      { projectsAuth: { userId: null, role: 'operator-read' } },
+    ],
+  ])('ignores the header of %s', async (_case, locals) => {
+    vi.spyOn(team, 'loadCoreTeamPeople').mockResolvedValue([member('usr_ada')])
+    vi.spyOn(deliveryRepository, 'findExecutionPerson').mockResolvedValueOnce(
+      null
+    )
+
+    expect(await statedTo(locals)).toBeNull()
+  })
+
+  it('keeps the person after an accepted update, not after a refused one', async () => {
+    const update = () =>
+      request(createApp(firstParty))
+        .post(`${basePath}/agex_worker/update`)
+        .send({ note: 'Working' })
+    service.update.mockResolvedValueOnce({
+      data: null,
+      error: getError('agent-sessions/ended'),
+    })
+    await update()
+    expect(service.keepPerson).not.toHaveBeenCalled()
+
+    service.update.mockResolvedValueOnce({
+      data: { id: 'agex_worker' },
+      error: null,
+    })
+    await update()
+    expect(service.keepPerson).toHaveBeenCalledWith(
+      'org',
+      'agex_worker',
+      expect.any(Function)
     )
   })
 })

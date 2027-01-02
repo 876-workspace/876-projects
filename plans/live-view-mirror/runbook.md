@@ -15,11 +15,13 @@ Phase 1, then 2. After 2: Phases 3 and 6 side by side. After 3: Phases 4 and 5 s
 | 1 | Claude Sonnet high | Rights and a migration |
 | 2 | Claude Sonnet high | Contract that the others use |
 | 3 | Claude Sonnet high | The centre of the plan |
-| 4 | Claude Sonnet high | Deletes the old path |
+| 4 | Claude Sonnet medium | The Brief names each part to replace |
 | 5 | Claude Sonnet medium, or Codex once it has usage again | Four small readers |
 | 6 | Claude Sonnet medium | Existing components |
-| 7 | Claude Sonnet high | Needs both machines |
+| 7 | Claude Sonnet medium | The Brief lists each step; high if the scripted run proves hard |
 | 8 | Gemini | Documentation |
+
+The owner lets the lead choose between high and medium for each phase (2027-01-02). High is for rights, migrations, the shared contract and the mirror itself. Small repairs after a review go out at medium.
 
 ## Status
 
@@ -54,7 +56,7 @@ Phase 1, then 2. After 2: Phases 3 and 6 side by side. After 3: Phases 4 and 5 s
 6. Write in PROJ-1499 which of its counts this plan covers.
 7. Close the Issues, the Goal and the Run, and remove the worktrees and branches.
 
-An early release of Phase 1 needs steps 1 and 3 only, for the API. Then let one orchestrator without an Issue launch a worker on an Issue without a Run, and check that its list still arrives.
+An early release of Phase 1: build the tools with Phase 1a on both machines and see a hook update accepted on a Run without a person. Then steps 1 and 3, for the API with Phases 1 and 1b. Never the API first: each new chat would lose its rights. Then let one orchestrator without an Issue launch a worker on an Issue without a Run, and check that its list still arrives.
 
 ## Going back
 

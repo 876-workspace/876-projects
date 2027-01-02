@@ -8,7 +8,7 @@ The standing rule is one release for a whole plan. Until Phase 1 is live, each o
 
 ## Decision
 
-Phase 1 is released alone as soon as it is reviewed, and the other phases together at the end. The owner approved its merge and release on 2027-01-02. Phase 1 changes only the API and its database, so the tools on the machines stay as they are.
+Phase 1 is released alone as soon as it is reviewed, and the other phases together at the end. The owner approved its merge and release on 2027-01-02. Phase 1a goes first and changes only the tools on the machines. The API of Phases 1 and 1b follows when the tools on both machines name the person.
 
 ## Alternatives considered
 

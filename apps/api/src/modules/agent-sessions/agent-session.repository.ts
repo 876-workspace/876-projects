@@ -1279,6 +1279,7 @@ export function listOwnershipFacts(
 const sessionLineSelect = {
   ...ownershipSelect,
   parentExecutionId: true,
+  launchedByExecutionId: true,
   runId: true,
   assignedIssueId: true,
   run: { select: { projectId: true, issueId: true } },

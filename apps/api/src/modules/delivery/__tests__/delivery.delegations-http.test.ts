@@ -109,7 +109,11 @@ describe('delegations HTTP routes', () => {
       null,
       null,
       expect.any(Function),
-      { verifiedUserId: null, privateMachineOwnerUserId: null }
+      {
+        verifiedUserId: null,
+        privateMachineOwnerUserId: null,
+        statedUserId: null,
+      }
     )
   })
 
@@ -152,7 +156,11 @@ describe('delegations HTTP routes', () => {
       null,
       null,
       expect.any(Function),
-      { verifiedUserId: null, privateMachineOwnerUserId: null }
+      {
+        verifiedUserId: null,
+        privateMachineOwnerUserId: null,
+        statedUserId: null,
+      }
     )
   })
 
@@ -318,7 +326,11 @@ describe('delegations HTTP routes', () => {
       null,
       null,
       expect.any(Function),
-      { verifiedUserId: null, privateMachineOwnerUserId: null }
+      {
+        verifiedUserId: null,
+        privateMachineOwnerUserId: null,
+        statedUserId: null,
+      }
     )
   })
 
@@ -420,7 +432,11 @@ describe('delegations HTTP routes', () => {
       // The route always asks about a parent that the body names.
       {
         askParent: expect.any(Function),
-        proof: { verifiedUserId: null, privateMachineOwnerUserId: null },
+        proof: {
+          verifiedUserId: null,
+          privateMachineOwnerUserId: null,
+          statedUserId: null,
+        },
       }
     )
   })

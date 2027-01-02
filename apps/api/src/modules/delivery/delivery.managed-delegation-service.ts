@@ -472,6 +472,7 @@ async function launchDelegation(
   const timestamp = now()
   const personUserId = await personOfNewSession({
     ...proof,
+    hasParent: Boolean(parent),
     parentPersonUserId: parent?.personUserId ?? null,
   })
   // A Run this launch opens is the launching person's.

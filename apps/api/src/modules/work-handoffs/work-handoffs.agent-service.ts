@@ -486,6 +486,7 @@ async function startItem(
   // An outside agent proves no person: its handoff key is all it has.
   const personUserId = await personOfNewSession({
     ...NO_PERSON_PROOF,
+    hasParent: false,
     parentPersonUserId: null,
   })
   const created = await createExecutionInTransaction(
