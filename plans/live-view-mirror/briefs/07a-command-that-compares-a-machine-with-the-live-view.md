@@ -42,3 +42,9 @@ The comparison itself, on two made-up states for each kind of difference, and it
 ## Verification
 
 The tests of `cli`, one run on a test server with its output in the report, and the typecheck of `cli`.
+
+## State at the start
+
+- Phase 3 is in this branch: `mirror/sessions.ts` lists the sessions, `mirror/sources/claude.ts` reads them. Use both.
+- Phase 6 is built beside this in `/root/wt/PROJ-1806-out-of-date-mark`, where you may read and change nothing. It makes the notice kind `agent.out-of-date`. Read how it writes an entry, and build the regular run so that it needs only that kind and one call. Put what has to be joined under "To join" in the report.
+- The list in 876 can hold a title with a secret removed, or cut at 300 characters. Compare after `normalizeTodos` and the same removal, or equal lists read as different.
