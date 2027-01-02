@@ -352,6 +352,27 @@ export async function validatePlatformKey(
   }
 }
 
+/**
+ * Names the person of a saved login on each request that carries its service
+ * token. A request with only the token of a machine is left as it is.
+ */
+export function withSavedPerson(
+  userId: string | null | undefined,
+  fetchImpl: typeof fetch
+): typeof fetch {
+  const person = userId?.trim()
+  if (!person) return fetchImpl
+  return (input, init) => {
+    const headers = new Headers(
+      init?.headers ?? (input instanceof Request ? input.headers : undefined)
+    )
+    if (!headers.has(SERVICE_TOKEN_HEADER) || headers.has('x-actor-user-id'))
+      return fetchImpl(input, init)
+    headers.set('x-actor-user-id', person)
+    return fetchImpl(input, { ...init, headers })
+  }
+}
+
 /** Rejection shape for connect sessions whose access token cannot be read. */
 const CONNECT_CREDENTIAL_ERROR = {
   code: 'service-auth/credential-rejected',
