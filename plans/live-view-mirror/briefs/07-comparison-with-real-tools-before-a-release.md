@@ -40,6 +40,8 @@ A difference between a tool and 876 is found by a machine, before a release and 
 4. **Release.** The release steps of Projects call the scripted run before the deploy and `check live-view` on both machines after it. Code 1 stops the release. "Not run" for a tool needs a word of the owner.
 5. Each fault found later in the live view becomes a step of the scripted run. Write this in the release page and in `.agents/rules` beside the testing rule.
 
+6. **Usage.** Compare requests and processor time of the Projects API for each open session and hour, a day before and a day after, from Cloudflare's `workersInvocationsAdaptive`. By D07 a rise stops the release.
+
 ## Tests to write
 
 The comparison itself, on two made-up states for each kind of difference, and its three exit codes. The scripted run is the test of the rest.

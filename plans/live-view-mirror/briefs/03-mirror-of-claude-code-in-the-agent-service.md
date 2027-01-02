@@ -54,7 +54,7 @@ Seen on hz-main with version 2.1.358 on 2027-01-02:
 3. **Loop** in `mirror/mirror.ts`, one for the service:
    - Every 2 s: `stat` of the places of each session. Read a source only when a time or size changed, or a hook asked for it (Phase 4, `mirror.look` on the socket).
    - A changed state goes out after 1 s of rest and at the latest 5 s after the first change.
-   - Every 60 s: one request with the fingerprint of every session.
+   - Every 60 s: the fingerprints and activity of every open session go along in the heartbeat of the machine (D07), not in a request of their own. Without an open session nothing is added.
    - `todos-needed` leads to a request with `items` at once. `refused` with `session-ended` or `not-found` stops the mirror of that session. `not-on-this-machine` sends the binding again through the present `bind` operation, once in ten minutes, and is logged.
    - A failed request is tried again after 2, 4, 8 up to 60 s. Nothing is queued: each try sends the present state.
    - Each refusal and failure is logged with session, call and error code, once for each new reason, and is kept in memory for `daemon status`.
@@ -74,7 +74,8 @@ Seen on hz-main with version 2.1.358 on 2027-01-02:
 | --- | --- |
 | Work of one pass over 20 quiet sessions | 20 ms of processor time |
 | Bytes read for one changed session | 1 MB, except the one search for `TodoWrite` |
-| Requests of a quiet machine | 1 a minute |
+| Requests of a quiet machine | None besides the heartbeat it sends today |
+| Requests for changed lists | 1 in 5 s for the whole machine |
 
 ## Tests to write
 
@@ -109,3 +110,4 @@ The tests of `cli/src/daemon` and `runtime`, a run by hand on a test server with
 
 - Give the state object that `read` returned back as `before`, not a copy. The memory of the source hangs on that object.
 - That memory ends with the service. After a restart, a folder whose tasks are gone reads as absent and not as empty. Keep `readTasks` for each session in `~/.876/mirror/<native id>.json`, or ask the server whether it holds a list of the tool, and test it.
+- `machineHeartbeat` in `delivery.machine-service.ts` gets an optional `sessionStates`, handled by the same function as the route of Phase 2, and answers with its result. Follow D07 and remove the calls it names. The report compares the requests of one hour with one busy session before and after.

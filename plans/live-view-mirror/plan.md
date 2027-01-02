@@ -21,6 +21,7 @@ The plans of December repaired single events: a to-do change goes out as one hoo
 - [Issue of an orchestrator](decisions/D04-issue-of-an-orchestrator.md)
 - [Time after which a card is out of date](decisions/D05-time-after-which-a-card-is-out-of-date.md)
 - [Early release of the first phase](decisions/D06-early-release-of-the-first-phase.md)
+- [Requests of the mirror](decisions/D07-requests-of-the-mirror.md)
 
 ## Phases
 
@@ -63,3 +64,4 @@ Phase 6 can run beside Phase 3. Phases 4 and 5 can run side by side: 4 owns `cli
 4. The agent service is restarted during a session, and then the network is blocked for ten minutes. Both times the lists are equal again within a minute, without a step by the agent.
 5. With the service stopped, the card says that it is out of date within three minutes, or follows through the hooks.
 6. A worker of each of the five tools shows its steps.
+7. Requests and processor time of the Projects API for each open session and hour are not higher than in the week before (D07).
