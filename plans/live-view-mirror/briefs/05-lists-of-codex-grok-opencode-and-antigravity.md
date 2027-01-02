@@ -63,3 +63,7 @@ For each tool, on its fixtures: read, one change, an empty list, a missing file,
 ## Verification
 
 The tests of `cli/src/daemon` and `cli/src/integration`, `eight76 doctor` on both machines, and the typecheck of `cli`, `sdk` and `apps/api`.
+
+## Switching a tool to mirrored
+
+`MIRRORED_HARNESSES` in `sdk/src/session-states.ts` (from Phase 6) names the tools whose sessions are marked as out of date when the machine does not confirm them. Add each tool there together with its source, and not before.

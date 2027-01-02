@@ -70,3 +70,16 @@ The owner saw the pictures on 2027-01-02 and approved the mark with two changes:
 
 The stage, such as "Implementing", stays green. Nothing else of the look changes. Test both changes at the level where the view decides them, and take the four pictures again.
 
+
+## A repair from the review
+
+Only Claude Code is mirrored in the first release. For a session of another tool nothing ever confirms the activity or the list, so `outOfDate` marks each one without a list from its start and puts an entry in the inbox. A chat of such a tool that is observed is heard every 5 minutes (`AGENT_PROCESS_HEARTBEAT_MS`), so the limit of 3 minutes marks it for 2 of every 5.
+
+1. `sdk/src/session-states.ts` gets `MIRRORED_HARNESSES`, now with `claude-code` alone. Phase 5 adds the others. Its spelling follows `normalizeHarnessKey` or the function the API uses already for a harness.
+2. `FreshnessColumns` gets the harness of the session, from the binding, else from the session, in each place that fills it.
+3. A session of a harness outside that list is judged by its process alone, with the limit `AGENT_PROCESS_STALE_MS` for every authority. Without a process of its own (a sub-agent) it takes no mark. Its activity line shows while it was written within `SESSION_STATE_OLD_AFTER_MS`, as now.
+4. A Claude Code session that was never confirmed still counts from its start. That is the fault this plan is about.
+5. An unknown harness is treated as not mirrored.
+
+Tests: a Codex worker without a list heard 4 minutes ago (no mark), one heard 12 minutes ago (mark), a Codex sub-agent (no mark), a Claude Code session never confirmed (mark), and no inbox entry for the first.
+
