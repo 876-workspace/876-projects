@@ -1,0 +1,61 @@
+# Runbook
+
+## Before the start
+
+1. The Projects orchestrator and the owner agree who leads this plan. One session holds PROJ-1807.
+2. The owner answers D06. Without an answer, prepare the early release and ask again when Phase 1 is reviewed.
+3. Read `eight76 usage snapshot --refresh` and `eight76 fleet board`. At most three workers at a time.
+
+## Order
+
+Phase 1, then 2. After 2: Phases 3 and 6 side by side. After 3: Phases 4 and 5 side by side. Then 7, then 8.
+
+| Phase | Worker | Why |
+| --- | --- | --- |
+| 1 | Claude Sonnet high | Rights and a migration |
+| 2 | Claude Sonnet high | Contract that the others use |
+| 3 | Claude Sonnet high | The centre of the plan |
+| 4 | Claude Sonnet high | Deletes the old path |
+| 5 | Claude Sonnet medium, or Codex once it has usage again | Four small readers |
+| 6 | Claude Sonnet medium | Existing components |
+| 7 | Claude Sonnet high | Needs both machines |
+| 8 | Gemini | Documentation |
+
+## Status
+
+| Phase | Issues | Pull request | State |
+| --- | --- | --- | --- |
+| 1 | PROJ-1710, PROJ-1803, PROJ-1809, PROJ-1511 | | not started |
+| 2 | PROJ-1820, PROJ-1808, PROJ-1810, PROJ-1811 | | not started |
+| 3 | PROJ-1805, PROJ-1813, PROJ-1801 | | not started |
+| 4 | PROJ-1812, PROJ-1802, PROJ-1817, PROJ-1818, PROJ-1819, PROJ-1804 | | not started |
+| 5 | PROJ-1814, PROJ-1664, PROJ-1815, PROJ-1816, PROJ-1540 | | not started |
+| 6 | PROJ-1806 | | not started |
+| 7 | PROJ-1821 | | not started |
+| 8 | PROJ-1822 | | not started |
+
+## Each review
+
+1. One pull request for each phase, into the feature branch. Issues go to In review when it opens and to Done when it merges.
+2. Read the whole diff. A model of another provider reviews the newest commit.
+3. Phase 1: try the table of rights with two accounts, and the migration on a copy of the live rows. Count sessions and open Runs without a person before and after.
+4. Phase 2: two machines on a test server, one with the token of the other.
+5. Phase 3: run it on hz-main for an hour beside the old service with a home folder of its own, and read processor time and memory.
+6. Phase 6: pictures to the owner before the merge.
+7. File each confirmed defect from the reports.
+
+## Release
+
+1. Ask the other orchestrators who releases 876 Projects.
+2. Run the scripted comparison of Phase 7.
+3. Hold launches. Back up the database, apply the migrations, deploy the API, then the web app.
+4. Rebuild the tools on both machines and restart both services. Running chats need no restart, because each hook starts the new build. Between step 3 and this one the old tools go on sending lists, which the new API stores as lists by hand.
+5. `eight76 check live-view` on both machines. Then the steps under Verification in the plan.
+6. Write in PROJ-1499 which of its counts this plan covers.
+7. Close the Issues, the Goal and the Run, and remove the worktrees and branches.
+
+An early release of Phase 1 needs steps 1 and 3 only, for the API. Then let one orchestrator without an Issue launch a worker on an Issue without a Run, and check that its list still arrives.
+
+## Going back
+
+Phases 1 and 2 add columns and delete none, so the API from before runs on the new database. The local tools go back by a build of the commit before, on both machines.
