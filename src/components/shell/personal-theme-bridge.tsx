@@ -14,6 +14,10 @@ import { personalThemeColors } from '@/lib/personalization/theme-colors'
 
 type ThemeChoice = { value: PersonalTheme; revision: number }
 
+function themeValue(current: PersonalTheme, next: Theme): PersonalTheme {
+  return current.mode === 'custom' ? { ...current, base: next } : { mode: next }
+}
+
 /** Keeps signed-in workspace themes separate from the browser's logged-out fallback. */
 export function PersonalThemeBridge({
   initial,
@@ -34,34 +38,64 @@ export function PersonalThemeBridge({
     setPreviousInitial(initial)
     setChoice(initial)
   }
+  const saved = useRef<ThemeChoice>(initial)
+  useEffect(() => {
+    saved.current = initial
+  }, [initial])
   const busy = useRef(false)
+  const pending = useRef<Theme | null>(null)
 
   const select = useCallback(
     async (next: Theme) => {
-      if (busy.current) return
-      busy.current = true
-      const value: PersonalTheme =
-        choice.value.mode === 'custom'
-          ? { ...choice.value, base: next }
-          : { mode: next }
+      const value = themeValue(saved.current.value, next)
       // A fresh row is given a nonzero provisional revision for rendering only.
-      setChoice({ value, revision: Math.max(1, choice.revision) })
-      const response = await request<ThemeChoice>('/api/personal-theme', {
-        method: 'PATCH',
-        body: JSON.stringify({ value, revision: choice.revision, workspaceId }),
-      })
-      busy.current = false
-      if (response.data) setChoice(response.data)
-      else {
-        setChoice(choice)
-        toast.error(
-          response.error?.message ?? 'The personal theme could not be saved.'
-        )
-        if (response.error?.code === 'projects/preference-revision-conflict')
-          refresh.current()
+      setChoice({ value, revision: Math.max(1, saved.current.revision) })
+      if (busy.current) {
+        pending.current = next
+        return
+      }
+      busy.current = true
+      try {
+        let currentNext: Theme | null = next
+        while (currentNext !== null) {
+          const base = saved.current
+          const nextValue = themeValue(base.value, currentNext)
+          const response = await request<ThemeChoice>('/api/personal-theme', {
+            method: 'PATCH',
+            body: JSON.stringify({
+              value: nextValue,
+              revision: base.revision,
+              workspaceId,
+            }),
+          })
+          if (response.data) {
+            saved.current = response.data
+            if (pending.current !== null) {
+              currentNext = pending.current
+              pending.current = null
+            } else {
+              setChoice(response.data)
+              currentNext = null
+            }
+          } else {
+            pending.current = null
+            setChoice(base)
+            toast.error(
+              response.error?.message ??
+                'The personal theme could not be saved.'
+            )
+            if (
+              response.error?.code === 'projects/preference-revision-conflict'
+            )
+              refresh.current()
+            currentNext = null
+          }
+        }
+      } finally {
+        busy.current = false
       }
     },
-    [choice, workspaceId]
+    [workspaceId]
   )
 
   const mode =
