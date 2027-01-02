@@ -110,3 +110,10 @@ A machine reports all its sessions in one request, and the server answers which 
 ## Verification
 
 The tests of `sdk`, `agent-sessions` and `delivery`, `pnpm test:api:delivery-db` with PostgreSQL, `pnpm check:database`, `pnpm check:architecture`, and the typecheck of `sdk`, `apps/api` and `mcp`.
+
+## Already there
+
+- `sdk/src/session-states.ts` with its test and export, from Phase 3a. Step 1 of the target design is done; change it only if the server needs it.
+- Phase 1 is live. `Execution.personUserId` exists, and `heardCutoff` and `HEARD_RUNTIME_STATUSES` in `delivery.lifecycle.ts` say when a process is heard. `touch` must no longer make a process look heard.
+- A migrated test database is needed before `test:delivery-db`: run `prisma migrate deploy` on it first. Port 55438 on powerhouse asks for a password, so make a cluster of your own and a temporary copy of the config, and remove both. Four tests of that suite fail on `main` (PROJ-1828).
+- Leave the two added columns out of the live record. Phase 6 shows them.

@@ -56,3 +56,7 @@ Nobody reads old details as current, in the web app, on the command line or thro
 ## Verification
 
 The tests of `agent-sessions`, `delivery`, `src/features/agents`, `src/features/home` and `cli`, and the typecheck of all packages.
+
+## Order of the release
+
+`todo_state` is a closed list in the client of today (`sdk/src/resources/live.ts`), so an old web app fails on a new value. Make it an `openEnum` like its neighbours, and release the web app before the API sends the new values.

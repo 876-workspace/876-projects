@@ -27,8 +27,10 @@ The owner lets the lead choose between high and medium for each phase (2027-01-0
 
 | Phase | Issues | Pull request | State |
 | --- | --- | --- | --- |
-| 1 | PROJ-1710, PROJ-1803, PROJ-1809, PROJ-1511 | | not started |
-| 2 | PROJ-1820, PROJ-1808, PROJ-1810, PROJ-1811 | | not started |
+| 1a | PROJ-1710 | #728 | live on both machines, 2027-01-02 17:55 UTC |
+| 1, 1b | PROJ-1710, PROJ-1803, PROJ-1809, PROJ-1511 | #730 | live, 2027-01-02 18:43 UTC |
+| 2 | PROJ-1820, PROJ-1808, PROJ-1810, PROJ-1811 | | runs |
+| 3a | PROJ-1805 | #729 | merged into the feature branch |
 | 3 | PROJ-1805, PROJ-1813, PROJ-1801 | | not started |
 | 4 | PROJ-1812, PROJ-1802, PROJ-1817, PROJ-1818, PROJ-1819, PROJ-1804 | | not started |
 | 5 | PROJ-1814, PROJ-1664, PROJ-1815, PROJ-1816, PROJ-1540 | | not started |
