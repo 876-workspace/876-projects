@@ -291,14 +291,33 @@
     scrollbar-width: thin;
     scrollbar-color: var(--console-border-strong) transparent;
   }
-  /* The sidebar navigation scrolls without a visible bar. Chrome on Windows
-     ignored the styled ::-webkit-scrollbar thumb and drew its native bar
-     with arrow buttons (user review, 2026-12-20), so the bar is hidden in
-     every engine; the wheel, touch and focus still scroll the nav. */
+  /* The sidebar navigation shows a slim bar only while its entries do not
+     fit. Chromium and Safari draw the ::-webkit-scrollbar parts, without arrow
+     buttons. Chromium ignores those parts and draws its native bar while a
+     standard property is set, also an inherited one, hence `auto`. Firefox has
+     only the standard properties. The collapsed rail shows none. */
   .ds-sidebar-scroll {
-    scrollbar-width: none;
+    scrollbar-width: thin;
+    scrollbar-color: var(--console-border-strong) transparent;
+  }
+  @supports selector(::-webkit-scrollbar) {
+    .ds-sidebar-scroll {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
   }
   .ds-sidebar-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+  .ds-sidebar-scroll::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background-color: var(--console-border-strong);
+  }
+  [data-slot='sidebar'][data-state='collapsed'] .ds-sidebar-scroll {
+    scrollbar-width: none;
+  }
+  [data-slot='sidebar'][data-state='collapsed']
+    .ds-sidebar-scroll::-webkit-scrollbar {
     display: none;
   }
   /* The drag handle on the expanded sidebar's right edge. */
