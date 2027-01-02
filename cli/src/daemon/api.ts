@@ -31,6 +31,9 @@ import {
   type MachineEnrollment,
   type MachineHeartbeat,
   type MachineOpenSession,
+  type MachineSessionStateResult,
+  type MachineSessionStates,
+  type MachineSessionStatesResponse,
   type UpdateVerificationInput,
   type Verification,
 } from '@876/projects'
@@ -69,6 +72,7 @@ import {
   type LaunchProjectsClient,
   type LaunchResult,
 } from '../projects.js'
+import type { SendResult } from './mirror/mirror.js'
 import type { Delivery, QueuedOp } from './outbox.js'
 import {
   ObserverTokens,
@@ -132,7 +136,14 @@ export type DaemonApi = {
     commands?: MachineCommand[]
     acceptedT3Executions?: AcceptedT3Execution[]
     claimsVersion?: string
+    sessionStates?: MachineSessionStateResult[]
   }>
+  /** Sends changed to-do lists with the machine credential; never throws. */
+  sessionStates?(
+    machineId: string,
+    credential: string,
+    body: MachineSessionStates
+  ): Promise<SendResult>
   /** The server's verdict for an edit; made once per session per unclaimed path. */
   pathCheck?(
     sessionId: string,
@@ -470,6 +481,7 @@ export function createDaemonApi(
           commands?: MachineCommand[]
           acceptedT3Executions?: AcceptedT3Execution[]
           claimsVersion?: string
+          sessionStates?: MachineSessionStateResult[]
         }>(
           `/delivery/machines/${encodeURIComponent(machineId)}/heartbeat`,
           payload,
@@ -490,6 +502,17 @@ export function createDaemonApi(
       if (result.error)
         throw new Error(`Machine heartbeat: ${result.error.message}`)
       return result.data
+    },
+    async sessionStates(machineId, credential, body) {
+      const result = await http.post<MachineSessionStatesResponse>(
+        `/delivery/machines/${encodeURIComponent(machineId)}/session-states`,
+        body,
+        AbortSignal.timeout(WRITE_TIMEOUT_MS),
+        { 'x-876-machine-token': credential }
+      )
+      return result.error
+        ? { error: result.error.code }
+        : { data: result.data.data }
     },
     async pathCheck(sessionId, input) {
       const result = await http.post<PathCheckResult>(

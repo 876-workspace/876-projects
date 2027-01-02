@@ -4,7 +4,14 @@
  * statuses and the derived activity line come out; descriptions, prompts and
  * file contents stay on the machine.
  */
-import { open, readdir, type FileHandle } from 'node:fs/promises'
+import {
+  access,
+  mkdir,
+  open,
+  readdir,
+  writeFile,
+  type FileHandle,
+} from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -16,6 +23,7 @@ import {
 
 import { deriveToolActivity } from '../../../integration/hook-activity.js'
 import { mapNativeTodos } from '../../../integration/hook-normalize.js'
+import { isPlainSessionId } from '../../session-artifacts.js'
 import type {
   MirroredSession,
   TodosReading,
@@ -227,7 +235,8 @@ function activityOf(
     : { text: 'Waiting for the next prompt', kind: 'waiting' as const }
 
   if (entry.type === 'assistant') {
-    if (message.model === '<synthetic>') return null
+    // Written by the tool itself, for example at a usage limit: the turn is over.
+    if (message.model === '<synthetic>') return turnEnded
     const calls = content.filter((block) => block.type === 'tool_use')
     for (const call of calls.reverse()) {
       const derived = deriveToolActivity(String(call.name), call.input)
@@ -391,14 +400,46 @@ async function readTranscript(
   }
 }
 
-/** `onRead` is told the size of every read, to measure the limits. */
+export type ClaudeSourceOptions = {
+  /** Told the size of every read, to measure the limits. */
+  onRead?: OnRead
+  /**
+   * Where it is kept that tasks were read for a session, so that a folder that
+   * is emptied still reads as an empty list after a restart of the service.
+   */
+  memoryDir?: string
+}
+
 export function createClaudeSource(
-  options: { onRead?: OnRead } = {}
+  options: ClaudeSourceOptions = {}
 ): ToolSource {
   const onRead = options.onRead ?? (() => {})
   // Kept beside the state it belongs to, and freed with it.
   const memories = new WeakMap<ToolState, Memory>()
   const newSearch = (): Search => ({ end: 0, found: null })
+  const memoryFile = (session: MirroredSession): string | null =>
+    options.memoryDir &&
+    !session.agentId &&
+    isPlainSessionId(session.nativeSessionId)
+      ? join(options.memoryDir, `${session.nativeSessionId}.json`)
+      : null
+  const keptReadTasks = async (session: MirroredSession) => {
+    const file = memoryFile(session)
+    return file
+      ? access(file).then(
+          () => true,
+          () => false
+        )
+      : false
+  }
+  /** A memory that cannot be kept only costs the empty list after a restart. */
+  const keepReadTasks = async (session: MirroredSession) => {
+    const file = memoryFile(session)
+    if (!file) return
+    await mkdir(options.memoryDir!, { recursive: true, mode: 0o700 })
+      .then(() => writeFile(file, '{"readTasks":true}\n', { mode: 0o600 }))
+      .catch(() => {})
+  }
 
   return {
     harness: 'claude-code',
@@ -418,13 +459,14 @@ export function createClaudeSource(
 
     async read(session, before) {
       const memory: Memory = (before && memories.get(before)) ?? {
-        readTasks: false,
+        readTasks: await keptReadTasks(session),
         search: newSearch(),
       }
       const tasks = session.agentId
         ? null
         : await readTaskList(tasksFolder(session), onRead)
       const readTasks = memory.readTasks || tasks?.kind === 'read'
+      if (readTasks && !memory.readTasks) await keepReadTasks(session)
       let search = memory.search
       const wanted = !tasks && !readTasks
 

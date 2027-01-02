@@ -417,6 +417,16 @@ export type DaemonMethods = {
         lastAcknowledgedAt: number | null
         error: string | null
       }
+      /** The sessions mirrored to Projects, and what last failed for each. */
+      mirror?: {
+        sessions: number
+        failures: {
+          session: string
+          call: string
+          code: string
+          at: number
+        }[]
+      }
       memoryRssMb: number
       /** Workers running here against the machine's limit, and the memory left for the next one. */
       headroom?: {

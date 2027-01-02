@@ -52,6 +52,51 @@ export function listReported(tenantId: string, ids: readonly string[]) {
       ON top.tenant_id = e.tenant_id AND top.execution_id = root.id`)
 }
 
+/**
+ * Opens sessions again that were ended only because nothing was heard of their
+ * process, which this machine now sees running. An end that somebody chose, a
+ * managed worker and a session with an open successor stay as they are. The
+ * list is asked for again, because ending it skipped the open to-dos.
+ */
+export async function reopenLost(
+  tenantId: string,
+  machineId: string,
+  ids: readonly string[],
+  timestamp: bigint
+): Promise<string[]> {
+  const rows = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+    WITH lost AS MATERIALIZED (
+      SELECT e.id FROM projects_executions e
+      JOIN projects_execution_runtime_bindings b
+        ON b.tenant_id = e.tenant_id AND b.execution_id = e.id
+      WHERE e.tenant_id = ${tenantId} AND e.id = ANY(${[...ids]}::text[])
+        AND e.status = 'canceled' AND b.machine_id = ${machineId}
+        AND b.runtime_status = 'lost' AND b.authority <> 'projects'
+        AND NOT EXISTS (
+          SELECT 1 FROM projects_executions other
+          WHERE other.tenant_id = e.tenant_id AND other.id <> e.id
+            AND other.native_ref = e.native_ref
+            AND other.finished_at IS NULL AND other.session_outcome IS NULL)
+      ORDER BY e.id
+      FOR UPDATE OF e
+    ), heard AS (
+      UPDATE projects_execution_runtime_bindings SET
+        runtime_status = 'running', termination_reason = NULL,
+        heartbeat_at = ${timestamp}, runtime_updated_at = ${timestamp}
+      WHERE tenant_id = ${tenantId}
+        AND execution_id IN (SELECT id FROM lost)
+    )
+    UPDATE projects_executions e SET
+      status = 'running', finished_at = NULL, session_outcome = NULL,
+      report_summary = NULL, termination_reason = NULL,
+      todos_fingerprint = NULL, last_server_activity_at = ${timestamp},
+      last_session_update_at = ${timestamp}, updated_at = ${timestamp}
+    FROM lost
+    WHERE e.tenant_id = ${tenantId} AND e.id = lost.id
+    RETURNING e.id`)
+  return rows.map((row) => row.id)
+}
+
 /** What one accepted entry writes on its session. */
 export type StateWrite = {
   id: string

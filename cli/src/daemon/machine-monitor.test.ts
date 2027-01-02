@@ -111,6 +111,57 @@ describe('machine monitor heartbeat integration', () => {
     await monitor.tick([], 0, true)
     expect(monitor.heartbeatStatus.error).toBeNull()
   })
+  it('takes the session states along and hands their answers back', async () => {
+    const dir = await home()
+    const answers = [{ session: 'agex_1', state: 'confirmed' }]
+    const enrollMachine = vi.fn(async () => ({
+      credential: 'machine_secret',
+      accountRefSalt: 'salt',
+    }))
+    const machineHeartbeat = vi.fn(async () => ({
+      draining: false,
+      repositories: [],
+      sessionStates: answers,
+    }))
+    const api = { enrollMachine, machineHeartbeat } as unknown as DaemonApi
+    const answered = vi.fn()
+    const sessions = [{ session: 'agex_1', process: 'running', todos: null }]
+    let open = false
+    const monitor = new MachineMonitor(dir, 'machine', () => api, undefined, {
+      ...noT3Options,
+      sessionStates: () =>
+        open ? ({ sessions, answered } as never) : null,
+    })
+
+    await monitor.tick([], 0, true)
+    expect(machineHeartbeat.mock.lastCall).not.toHaveProperty(
+      '2.sessionStates'
+    )
+    open = true
+    await monitor.tick([], 0, true)
+
+    expect(machineHeartbeat.mock.lastCall).toHaveProperty(
+      '2.sessionStates',
+      sessions
+    )
+    expect(answered).toHaveBeenCalledExactlyOnceWith(answers)
+
+    // States that the server refuses stay out of the next heartbeat only.
+    machineHeartbeat.mockRejectedValueOnce(
+      new Error('Machine heartbeat: Invalid sessionStates.0.model: Too long')
+    )
+    await monitor.tick([], 0, true).catch(() => undefined)
+    await monitor.tick([], 0, true)
+    expect(machineHeartbeat.mock.lastCall).not.toHaveProperty(
+      '2.sessionStates'
+    )
+    await monitor.tick([], 0, true)
+    expect(machineHeartbeat.mock.lastCall).toHaveProperty(
+      '2.sessionStates',
+      sessions
+    )
+  })
+
   it('persists a private credential before enrollment, publishes the machine, and learns drain state', async () => {
     const dir = await home()
     const enrollMachine = vi.fn(async (_input, credential) => {

@@ -16,19 +16,23 @@ export const USAGE_READ_MS = USAGE_EVERY_TICKS * HEARTBEAT_MS
 export const SESSION_HEARTBEAT_EVERY_TICKS =
   AGENT_PROCESS_HEARTBEAT_MS / HEARTBEAT_MS
 
-/** Queues the machine heartbeat and, on every fifth tick, one per live execution. */
+/**
+ * Queues the machine heartbeat and, on every fifth tick, one per live execution
+ * that the server does not hear of through the mirror.
+ */
 export async function queueHeartbeats(
   entries: Iterable<Entry>,
   outbox: Outbox,
   onUsageTick: (entry: Entry) => void,
   tick: number,
-  machineHeartbeat?: () => Promise<void>
+  machineHeartbeat?: () => Promise<void>,
+  mirrored?: (executionId: string) => boolean
 ): Promise<void> {
   const isUsageTick = tick % USAGE_EVERY_TICKS === 0
   const isSessionTick = tick % SESSION_HEARTBEAT_EVERY_TICKS === 0
   for (const entry of entries)
     if (entry.phase === 'running' && entry.executionId) {
-      if (isSessionTick)
+      if (isSessionTick && (entry.managed || !mirrored?.(entry.executionId)))
         await outbox.enqueue(
           `heartbeat:${entry.executionId}`,
           entry.executionId,

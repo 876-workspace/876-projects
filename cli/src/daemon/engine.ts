@@ -321,6 +321,8 @@ export type EngineOptions = {
     outputTail: string
   ) => Promise<void>
   onModelTurnSucceeded?: (entry: Entry, observedAt: number) => Promise<void>
+  /** True when the mirror reports this session's process to the server. */
+  mirrored?: (executionId: string) => boolean
   /** Called on each admission pass for a launch that stays queued or held. */
   onLaunchWaiting?: (accountRef: string) => void
   /** Checks whether a running worker's account+bucket hit its quota limit. */
@@ -1070,7 +1072,8 @@ export class Engine {
         this.options.outbox,
         (entry) => this.scheduleUsageCapture(entry),
         ++this.heartbeatTicks,
-        () => this.machineHeartbeat()
+        () => this.machineHeartbeat(),
+        this.options.mirrored
       )
     )
     every(timing.admissionMs, () => this.admitQueued())

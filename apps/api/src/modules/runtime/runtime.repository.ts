@@ -244,6 +244,30 @@ export async function retrieveObserver(
   return row as RuntimeObserverRow | null
 }
 
+/** One live observer owns one native session: ends every other one. */
+async function stopSessionObservers(
+  tx: Prisma.TransactionClient,
+  session: Pick<
+    RuntimeObserverRow,
+    'tenantId' | 'harnessKey' | 'externalSessionId'
+  >,
+  timestamp: bigint
+): Promise<void> {
+  const { tenantId, harnessKey, externalSessionId } = session
+  await tx.runtimeObserverCredential.updateMany({
+    where: {
+      tenantId,
+      observer: { harnessKey, externalSessionId },
+      revokedAt: null,
+    },
+    data: { revokedAt: timestamp },
+  })
+  await tx.runtimeObserverInstance.updateMany({
+    where: { tenantId, harnessKey, externalSessionId, stoppedAt: null },
+    data: { stoppedAt: timestamp, health: 'stopped', updatedAt: timestamp },
+  })
+}
+
 export async function createObserver(
   data: Omit<
     RuntimeObserverRow,
@@ -265,30 +289,7 @@ export async function createObserver(
       },
     })
     if (existing?.adapterInstanceId === data.adapterInstanceId) return existing
-    await tx.runtimeObserverCredential.updateMany({
-      where: {
-        tenantId: data.tenantId,
-        observer: {
-          harnessKey: data.harnessKey,
-          externalSessionId: data.externalSessionId,
-        },
-        revokedAt: null,
-      },
-      data: { revokedAt: data.createdAt },
-    })
-    await tx.runtimeObserverInstance.updateMany({
-      where: {
-        tenantId: data.tenantId,
-        harnessKey: data.harnessKey,
-        externalSessionId: data.externalSessionId,
-        stoppedAt: null,
-      },
-      data: {
-        stoppedAt: data.createdAt,
-        health: 'stopped',
-        updatedAt: data.createdAt,
-      },
-    })
+    await stopSessionObservers(tx, data, data.createdAt)
     return tx.runtimeObserverInstance.create({
       data: {
         ...data,
@@ -298,6 +299,35 @@ export async function createObserver(
     })
   })
   return row as RuntimeObserverRow
+}
+
+/**
+ * Makes a stopped observer the live one of its session again. Its credentials
+ * stay revoked; the caller mints a new one.
+ */
+export async function resumeObserver(
+  observer: RuntimeObserverRow,
+  data: {
+    harnessVersion: string | null
+    capabilitiesJson: unknown
+    health: string
+    updatedAt: bigint
+  }
+): Promise<RuntimeObserverRow | null> {
+  const { tenantId, id, externalSessionId } = observer
+  const row = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${tenantId}), hashtext(${externalSessionId}))`
+    await stopSessionObservers(tx, observer, data.updatedAt)
+    return tx.runtimeObserverInstance.update({
+      where: { id, tenantId },
+      data: {
+        ...data,
+        capabilitiesJson: toInputJson(data.capabilitiesJson),
+        stoppedAt: null,
+      },
+    })
+  })
+  return row as RuntimeObserverRow | null
 }
 
 export type RuntimeObserverUpdate = {

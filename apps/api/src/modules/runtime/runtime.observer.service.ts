@@ -266,15 +266,6 @@ export async function registerObserver(
     body.adapterInstanceId
   )
   if (existing && existing.adapterInstanceId === body.adapterInstanceId) {
-    if (existing.stoppedAt !== null)
-      return {
-        data: null,
-        error: getError('projects/runtime-observer-conflict', {
-          param: 'adapterInstanceId',
-          message: `adapterInstanceId "${existing.adapterInstanceId}" belongs to stopped observer ${existing.id}; register with a new adapterInstanceId.`,
-          description: `Observer ${existing.id} for adapterInstanceId ${existing.adapterInstanceId} has already stopped.`,
-        }),
-      }
     if (!sameObserverIntent(existing, body)) {
       const conflictParam = namesAnotherProject(existing, body)
         ? 'projectId'
@@ -298,14 +289,23 @@ export async function registerObserver(
       body.harnessVersion ?? existing.harnessVersion,
       body.capabilities
     )
-    const resumed = await repository.updateObserver(tenantId, existing.id, {
+    const expected = merged.some((capability) => capability.expected)
+    const update = {
       harnessVersion: body.harnessVersion ?? existing.harnessVersion,
       capabilitiesJson: merged ?? existing.capabilitiesJson,
-      health: merged.some((capability) => capability.expected)
-        ? existing.health
-        : 'unsupported',
       updatedAt: timestamp,
-    })
+    }
+    // A service that restarted comes back as the same adapter of the session.
+    const resumed =
+      existing.stoppedAt !== null
+        ? await repository.resumeObserver(existing, {
+            ...update,
+            health: expected ? 'starting' : 'unsupported',
+          })
+        : await repository.updateObserver(tenantId, existing.id, {
+            ...update,
+            health: expected ? existing.health : 'unsupported',
+          })
     if (!resumed)
       return {
         data: null,

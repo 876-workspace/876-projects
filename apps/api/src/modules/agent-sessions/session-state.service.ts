@@ -160,6 +160,32 @@ export async function reportSessionStates(
       )
     ).map((row) => [row.id, row])
   )
+  // A machine that was away for a while comes back with the chats it kept.
+  const lost = sessions.flatMap(({ session, process }) => {
+    const row = rows.get(session)
+    return process === 'running' &&
+      row?.machineId === machineId &&
+      row.finishedAt !== null &&
+      row.runtimeStatus === 'lost'
+      ? [session]
+      : []
+  })
+  if (lost.length)
+    for (const id of await repository.reopenLost(
+      tenantId,
+      machineId,
+      lost,
+      timestamp
+    ))
+      Object.assign(rows.get(id)!, {
+        status: 'running',
+        finishedAt: null,
+        sessionOutcome: null,
+        todosFingerprint: null,
+        runtimeStatus: 'running',
+        heartbeatAt: timestamp,
+        runtimeUpdatedAt: timestamp,
+      })
   const data: MachineSessionStateResult[] = []
   const writes: repository.StateWrite[] = []
   const running: string[] = []

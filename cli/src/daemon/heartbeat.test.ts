@@ -37,6 +37,29 @@ describe('daemon heartbeat', () => {
     expect(usage).toHaveBeenCalledExactlyOnceWith(active)
     expect(machine).toHaveBeenCalledOnce()
   })
+  it('leaves out an observed process that the mirror reports', async () => {
+    const enqueue = vi.fn(),
+      usage = vi.fn()
+    const running = { phase: 'running' } as Entry
+    await queueHeartbeats(
+      [
+        { ...running, executionId: 'observed', managed: false },
+        { ...running, executionId: 'unmirrored', managed: false },
+        { ...running, executionId: 'worker', managed: true },
+      ],
+      { enqueue } as unknown as Outbox,
+      usage,
+      10,
+      undefined,
+      (executionId) => executionId !== 'unmirrored'
+    )
+    expect(enqueue.mock.calls.map((call) => call[1])).toEqual([
+      'unmirrored',
+      'worker',
+    ])
+    // Usage is still read for every one of them.
+    expect(usage).toHaveBeenCalledTimes(3)
+  })
   it('heartbeats each execution only every fifth tick', async () => {
     const enqueue = vi.fn()
     const active = { phase: 'running', executionId: 'execution' } as Entry

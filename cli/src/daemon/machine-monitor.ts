@@ -10,7 +10,9 @@ import type {
   MachineFacts,
   MachineHeavyStats,
   MachineInventoryReport,
+  MachineSessionStateResult,
   MachineSnapshot,
+  ReportedSessionState,
   StopCandidate,
   T3LinkedEnvironment,
 } from '@876/projects'
@@ -102,6 +104,14 @@ export type MachineMonitorOptions = {
   onAcceptedT3Executions?: (
     accepted: AcceptedT3Execution[]
   ) => Promise<void> | void
+  /**
+   * The state of the open sessions, which goes along in the heartbeat so that
+   * it needs no request of its own; null without an open session.
+   */
+  sessionStates?: () => {
+    sessions: ReportedSessionState[]
+    answered: (results: readonly MachineSessionStateResult[]) => void
+  } | null
 }
 
 export type { MachineHeavyState } from './machine.js'
@@ -144,6 +154,9 @@ export class MachineMonitor {
     accepted: AcceptedT3Execution[]
   ) => Promise<void> | void
   private readonly onEnrolled?: MachineMonitorOptions['onEnrolled']
+  private readonly sessionStates?: MachineMonitorOptions['sessionStates']
+  /** Set after a refused body: the next heartbeat goes out without the states. */
+  private withoutStates = false
   private readonly heavyState?: MachineHeavyProvider
   private readonly heavyStatsProvider?: () => MachineHeavyStats | null
   private readonly fleet?: MachineFleetHooks
@@ -172,6 +185,7 @@ export class MachineMonitor {
       })
     this.onAcceptedT3Executions = options?.onAcceptedT3Executions
     this.onEnrolled = options?.onEnrolled
+    this.sessionStates = options?.sessionStates
     this.heavyState = options?.heavy
     this.heavyStatsProvider = options?.heavyStats
     this.fleet = options?.fleet
@@ -372,7 +386,11 @@ export class MachineMonitor {
       heavyStats && JSON.stringify({ ...heavyStats, computedAt: 0 })
     const sendHeavyStats =
       heavyStats !== null && heavyStatsKey !== this.sentHeavyStats?.key
+    // A state that the server cannot read never costs the machine its heartbeat.
+    const states = this.withoutStates ? null : (this.sessionStates?.() ?? null)
+    this.withoutStates = false
     const result = await api.machineHeartbeat(this.id, this.credential!, {
+      ...(states ? { sessionStates: states.sessions } : {}),
       sampledAt: sample.sampledAt,
       ...(processes !== undefined ? { processes } : {}),
       ...(candidates && candidatesKey !== this.sentCandidates
@@ -386,10 +404,13 @@ export class MachineMonitor {
       ...(inventoryChanged ? { inventories } : {}),
     }).catch((error: unknown) => {
       this.lastHeartbeatError = error instanceof Error ? error.message : 'Machine heartbeat failed.'
+      this.withoutStates =
+        states !== null && /\bInvalid\b/.test(this.lastHeartbeatError)
       throw error
     })
     this.lastHeartbeatAcknowledgedAt = Date.now()
     this.lastHeartbeatError = null
+    if (result.sessionStates) states?.answered(result.sessionStates)
     if (t3Changed) this.publishedT3Signature = t3Signature
     if (toolsChanged) this.publishedToolsSignature = toolsSignature
     if (processes !== undefined) this.observer?.sentSet(processes)
