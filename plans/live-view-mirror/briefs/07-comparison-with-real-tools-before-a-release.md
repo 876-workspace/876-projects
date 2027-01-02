@@ -1,6 +1,6 @@
 # Comparison with real tools before a release
 
-Issue: PROJ-1821. Report: `reports/07-comparison-with-real-tools-before-a-release.md`.
+Issues: PROJ-1821. Report: `reports/07-comparison-with-real-tools-before-a-release.md`.
 
 ## Objective
 

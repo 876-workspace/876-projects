@@ -1,6 +1,6 @@
 # Guide to agent state
 
-Issue: PROJ-1822. Report: `reports/08-guide-to-agent-state.md`.
+Issues: PROJ-1822. Report: `reports/08-guide-to-agent-state.md`.
 
 ## Objective
 

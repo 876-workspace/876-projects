@@ -1,6 +1,6 @@
 # Out of date mark in every view
 
-Issue: PROJ-1806. Report: `reports/06-out-of-date-mark-in-every-view.md`. Follow D05.
+Issues: PROJ-1806. Report: `reports/06-out-of-date-mark-in-every-view.md`. Follow D05.
 
 ## Objective
 

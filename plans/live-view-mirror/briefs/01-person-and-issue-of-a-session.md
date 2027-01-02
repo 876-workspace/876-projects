@@ -9,7 +9,7 @@ A session keeps its rights, its Issue and its state whatever it launches and wha
 ## Scope
 
 - `apps/api/src/modules/agent-sessions`
-- `apps/api/src/modules/delivery`: `delivery.managed-delegation-service.ts`, `delivery.repository.ts`, `delivery.controller.ts`, `delivery.run-creator-service.ts`, `delivery.execution-service.ts`
+- `apps/api/src/modules/delivery`: `delivery.managed-delegation-service.ts`, `delivery.repository.ts`, `delivery.controller.ts`, `delivery.run-creator-service.ts`, `delivery.execution-service.ts`, `delivery.plan-import.ts`
 - `apps/api/src/modules/software/project-access.ts`
 - `apps/api/src/http/session-auth.ts`, `apps/api/src/http/errors.ts`
 - `apps/api/prisma`: one migration
@@ -39,7 +39,7 @@ A session keeps its rights, its Issue and its state whatever it launches and wha
    The first that is not null wins. Call it in each place that creates an Execution. Find them with `git grep -n "execution.create\|createExecution"` and list them in the report.
 3. **Rights.** `resolveAgentLauncher` reads `personUserId` of the execution in place of `run.createdByUserId`. Null stays denied, with the new error `agent-sessions/no-person` ("This session names no person, so it has no access to Projects.") for a caller whose own session has none. A caller without read access to a session of somebody else still gets "not found".
 4. **Ownership.** `ownerOf` reads `personUserId` first and keeps its other sources for a null.
-5. **Runs.** A launch gives a new Run the person of the launching session as creator. `setOpenRunCreatorIfMissing` stays for other readers of that column. The migration also fills open Runs without a creator from the sessions on them.
+5. **Runs.** A launch gives a new Run the person of the launching session as creator. So does `plans import` (`delivery.plan-import.ts:2480`), which on 2027-01-02 made the Run of this plan without one. `setOpenRunCreatorIfMissing` stays for other readers of that column. The migration also fills open Runs without a creator from the sessions on them.
 6. **No move at a launch.** Delete lines 994 to 1115 of `delivery.managed-delegation-service.ts` (`rebindParentFrom` and what follows from it) and their tests. A worker on another Run stays under its parent, which the tree already allows through `parentExecutionId`.
 7. **Issues of a card.** `orchestratorRecord` in `live-record.mapper.ts` builds `issues` and `issue_keys` by D04: own open Issue, open Issues it claims, open Issues of its running or queued agents, without repeats, at most `ISSUE_LIMIT`. Read them in the statement that loads the page, not one by one. `ownIssue` of an agent without an assigned Issue leaves out a closed Issue.
 8. **State.** A session with a binding whose heartbeat is younger than `AGENT_PROCESS_STALE_MS` and no end of its own is running, also in a closed Run. Without one, a closed Run ends it as today. Put the rule in one function for both mappers and in the SQL.
@@ -60,6 +60,7 @@ A session keeps its rights, its Issue and its state whatever it launches and wha
 | Case | Expected |
 | --- | --- |
 | Orchestrator without an Issue launches a worker on an Issue without a Run, with the key of a machine, then updates its to-dos | Saved. Its Run and Issue did not change. The new Run has its person |
+| `plans import` from a session, with the key of a machine | The new Run has the person of that session |
 | Rows two and three of the table above | As written |
 | The header `x-actor-user-id` at the start of a session | Not stored as its person |
 | Run closes, process heard from a minute ago, and 20 minutes ago | Running, and ended, in the mapper and in SQL |
