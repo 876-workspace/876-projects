@@ -247,6 +247,29 @@ export type TerminalFailureInfo = {
 }
 
 /**
+ * The failure text carried by a `result` event (Antigravity `event: "result"`
+ * or `type: "result"` with `status: "error"` / `"failed"` or `is_error: true`),
+ * or null when the result reports success.
+ */
+export function resultFailureText(
+  event: Record<string, unknown>
+): string | null {
+  const isAgyEvent = event.event === 'result'
+  const inner =
+    isAgyEvent && event.result && typeof event.result === 'object'
+      ? (event.result as Record<string, unknown>)
+      : event.msg && typeof event.msg === 'object'
+        ? (event.msg as Record<string, unknown>)
+        : event
+  const type = isAgyEvent ? 'result' : String(inner.type ?? event.type ?? '')
+  if (type !== 'result') return null
+  const status = String(inner.status ?? event.status ?? '').toLowerCase()
+  return status === 'error' || status === 'failed' || inner.is_error === true
+    ? errorText(inner.error) ?? text(inner.result) ?? text(inner.message)
+    : null
+}
+
+/**
  * The failure carried by one terminal event, or null when the event reports
  * success. Shapes: Codex `task_complete.error` (confirmed from the spec) and
  * `turn.failed`/`error` (from `codex exec --json`), Antigravity `AGY_ERROR`
@@ -320,14 +343,7 @@ function terminalFailure(
         : baseMsg
     return build(msg)
   }
-  if (type === 'result') {
-    const status = String(inner.status ?? event.status ?? '').toLowerCase()
-    return status === 'error' || status === 'failed' || inner.is_error === true
-      ? build(
-          errorText(inner.error) ?? text(inner.result) ?? text(inner.message)
-        )
-      : null
-  }
+  if (type === 'result') return build(resultFailureText(event))
   return null
 }
 
