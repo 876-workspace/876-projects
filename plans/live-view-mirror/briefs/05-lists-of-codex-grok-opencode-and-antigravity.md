@@ -67,3 +67,18 @@ The tests of `cli/src/daemon` and `cli/src/integration`, `eight76 doctor` on bot
 ## Switching a tool to mirrored
 
 `MIRRORED_HARNESSES` in `sdk/src/session-states.ts` (from Phase 6) names the tools whose sessions are marked as out of date when the machine does not confirm them. Add each tool there together with its source, and not before.
+
+## Every tool can be the orchestrator
+
+The mirror and the check know only Claude Code today, in four places outside the folder of the sources. These files belong to this phase too:
+
+- `mirror/sessions.ts`: `isClaude` decides which processes are listed, `locate` knows only the folders of Claude Code, and `harness` is set to `claude-code`. Each source now says how its sessions are found, and the list takes chats, orchestrators and workers of every tool with a source.
+- `cli/src/daemon/index.ts` and `cli/src/check-live-view.ts` each build `createClaudeSource` alone. Make one function that gives all sources, and use it in both, so that the check can never read fewer tools than the mirror.
+- `taps/runner.ts`, `mirrored`: reads the same list of tools in place of the name `claude-code`.
+
+`listWithoutSource` stays for a tool that gets no source. A session in it is printed as "not compared", and the last line of the check counts these.
+
+| Case to test | Expected |
+| --- | --- |
+| An orchestrator in each of Codex, Grok, opencode and Antigravity, with a worker of Claude Code under it | Its own list and activity arrive, the worker stays under it, and the check compares both |
+| An orchestrator in Claude Code with a worker of each other tool | The same |
