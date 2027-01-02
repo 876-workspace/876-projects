@@ -56,7 +56,7 @@ The owner lets the lead choose between high and medium for each phase (2027-01-0
 6. Write in PROJ-1499 which of its counts this plan covers.
 7. Close the Issues, the Goal and the Run, and remove the worktrees and branches.
 
-An early release of Phase 1 needs steps 1 and 3 only, for the API. Then let one orchestrator without an Issue launch a worker on an Issue without a Run, and check that its list still arrives.
+An early release of Phase 1: build the tools with Phase 1a on both machines and see a hook update accepted on a Run without a person. Then steps 1 and 3, for the API with Phases 1 and 1b. Never the API first: each new chat would lose its rights. Then let one orchestrator without an Issue launch a worker on an Issue without a Run, and check that its list still arrives.
 
 ## Going back
 

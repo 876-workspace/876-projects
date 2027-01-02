@@ -27,6 +27,8 @@ The plans of December repaired single events: a to-do change goes out as one hoo
 | Phase | Name | Issues | Needs | Brief |
 | --- | --- | --- | --- | --- |
 | 1 | Person and Issue of a session | PROJ-1710, PROJ-1803, PROJ-1809, PROJ-1511 | none | briefs/01-person-and-issue-of-a-session.md |
+| 1a | Person named by the tools of a machine | PROJ-1710 | none | briefs/01a-person-named-by-the-tools-of-a-machine.md |
+| 1b | Person of a chat that starts by itself | PROJ-1710 | 1 | briefs/01b-person-of-a-chat-that-starts-by-itself.md |
 | 2 | State reported and confirmed by the machine | PROJ-1820, PROJ-1808, PROJ-1810, PROJ-1811 | 1 | briefs/02-state-reported-and-confirmed-by-the-machine.md |
 | 3 | Mirror of Claude Code in the agent service | PROJ-1805, PROJ-1813, PROJ-1801 | 2 | briefs/03-mirror-of-claude-code-in-the-agent-service.md |
 | 4 | Hooks as a reminder and failures that are seen | PROJ-1812, PROJ-1802, PROJ-1817, PROJ-1818, PROJ-1819, PROJ-1804 | 3 | briefs/04-hooks-as-a-reminder-and-failures-that-are-seen.md |
