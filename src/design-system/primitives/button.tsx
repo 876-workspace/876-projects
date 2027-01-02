@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
  * order, while `h-(--console-control)` is replaced like any other height.
  */
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-(--console-radius-control) border border-transparent bg-clip-padding text-body font-medium whitespace-nowrap transition-[background-color,color,box-shadow,transform] outline-none select-none focus-visible:ring-2 focus-visible:ring-(--console-focus) active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-bad aria-invalid:ring-2 aria-invalid:ring-bad/25 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-(--console-radius-control) border border-transparent bg-clip-padding text-body font-medium whitespace-nowrap transition-[background-color,color,box-shadow,transform] outline-none select-none cursor-pointer disabled:cursor-default aria-disabled:cursor-default aria-busy:cursor-default focus-visible:ring-2 focus-visible:ring-(--console-focus) active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-bad aria-invalid:ring-2 aria-invalid:ring-bad/25 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {

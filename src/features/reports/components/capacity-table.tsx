@@ -101,6 +101,7 @@ export function CapacityTable({
 }) {
   return (
     <CompleteList
+      surface="page"
       resource="projects.capacity"
       copy={COPY}
       rows={rows}

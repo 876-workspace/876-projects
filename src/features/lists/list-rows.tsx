@@ -13,9 +13,9 @@ import {
 } from '@/design-system/adaptive/resource-list/list-state'
 import { ListStateView } from '@/design-system/adaptive/resource-list/list-state-view'
 import { PhoneListBody } from '@/design-system/adaptive/resource-list/phone-list-body'
-import { usePublishListFooter } from '@/design-system/adaptive/resource-list/resource-list-context'
 import { Card } from '@/design-system/data/card'
 import { DataTable } from '@/design-system/data/data-table'
+import { DataTablePagination } from '@/design-system/data/data-table-pagination'
 import { DataTableSkeleton } from '@/design-system/data/data-table-skeleton'
 import { viewTableProps } from '@/design-system/data/table-view'
 import { useResourceViewContext, ViewNeedsRepair } from '@/design-system/views'
@@ -40,6 +40,8 @@ import type {
 type RowsProps<Row extends { id: string }> = {
   definition: ListDefinition<Row>
   served?: ServedRows<ListPage<Row>>
+  /** `page` on a list page, whose table runs to the edges of the window. */
+  surface?: 'page'
 }
 
 /**
@@ -55,7 +57,7 @@ export function ListRowsData<Row extends { id: string }>(
   const rows = compact ? (
     <PhoneRows {...props} />
   ) : (
-    <ViewRowsBoundary fallback={<RowsLoading />}>
+    <ViewRowsBoundary fallback={<RowsLoading surface={props.surface} />}>
       <Rows {...props} />
     </ViewRowsBoundary>
   )
@@ -70,6 +72,7 @@ export function ListRowsData<Row extends { id: string }>(
 function Rows<Row extends { id: string }>({
   definition,
   served,
+  surface,
 }: RowsProps<Row>) {
   const { api, people, avatars } = useListContext()
   const view = useResourceViewContext()
@@ -78,20 +81,8 @@ function Rows<Row extends { id: string }>({
   })
   const page = state.status === 'ready' ? state.data : null
   const rows = page?.data ?? []
-  usePublishListFooter(
-    page
-      ? {
-          mode: 'pager',
-          firstId: rows[0]?.id ?? null,
-          lastId: rows.at(-1)?.id ?? null,
-          hasMore: page.has_more,
-          count: rows.length,
-          limit,
-        }
-      : null
-  )
 
-  if (state.status === 'loading') return <RowsLoading />
+  if (state.status === 'loading') return <RowsLoading surface={surface} />
   const error = state.status === 'error' ? state : null
   const kind = chooseListState({
     error,
@@ -109,18 +100,32 @@ function Rows<Row extends { id: string }>({
       />
     )
   const Layout = definition.layouts?.[view.layout]
-  return Layout ? (
-    <Layout rows={rows} people={people} avatars={avatars} />
-  ) : (
-    <CurrentRows definition={definition} rows={rows}>
-      {(current) => (
-        <TableLayout
-          definition={definition}
-          rows={current}
-          totals={page?.totals}
-        />
+  return (
+    <>
+      {Layout ? (
+        <Layout rows={rows} people={people} avatars={avatars} />
+      ) : (
+        <CurrentRows definition={definition} rows={rows}>
+          {(current) => (
+            <TableLayout
+              definition={definition}
+              rows={current}
+              totals={page?.totals}
+              surface={surface}
+            />
+          )}
+        </CurrentRows>
       )}
-    </CurrentRows>
+      {page && rows.length > 0 ? (
+        <DataTablePagination
+          firstId={rows[0]?.id ?? null}
+          lastId={rows.at(-1)?.id ?? null}
+          hasMore={page.has_more}
+          count={rows.length}
+          limit={limit}
+        />
+      ) : null}
+    </>
   )
 }
 
@@ -206,10 +211,12 @@ function TableLayout<Row extends { id: string }>({
   definition,
   rows,
   totals,
+  surface,
 }: {
   definition: ListDefinition<Row>
   rows: Row[]
   totals: ListPage<Row>['totals']
+  surface?: 'page'
 }) {
   const { people, avatars } = useListContext()
   const view = useResourceViewContext()
@@ -231,7 +238,10 @@ function TableLayout<Row extends { id: string }>({
     totals: footer?.totals,
   })
   return (
-    <Card className="px-card">
+    <Card
+      className="px-card"
+      data-list-surface={surface === 'page' ? '' : undefined}
+    >
       <DataTable
         {...table}
         columns={rowActions ? [...columns, actionsColumn(rowActions)] : columns}
@@ -288,18 +298,22 @@ const PhoneFooter = ({ summary, totals }: ListFooter) => (
 )
 
 /** The list's shape while its rows are read. */
-function RowsLoading() {
+function RowsLoading({ surface }: { surface?: 'page' }) {
   const view = useResourceViewContext()
   if (useIsCompact()) return <PhoneRecordListLoading />
   return (
-    <div
-      role="status"
-      aria-label={`Loading ${view.resource.label.toLowerCase()}`}
-    >
-      <DataTableSkeleton
-        resource={view.resource}
-        columnIds={view.activeColumns}
-      />
-    </div>
+    <>
+      <div
+        role="status"
+        aria-label={`Loading ${view.resource.label.toLowerCase()}`}
+      >
+        <DataTableSkeleton
+          resource={view.resource}
+          columnIds={view.activeColumns}
+          surface={view.layout === 'table' ? surface : undefined}
+        />
+      </div>
+      <DataTablePagination pending />
+    </>
   )
 }

@@ -8,7 +8,7 @@ import {
 import { projects } from '@/lib/clients/projects'
 import { Callout } from '@/design-system/data/callout'
 import { Card, CardContent } from '@/design-system/data/card'
-import { Skeleton } from '@/design-system/data/skeleton'
+import { DataTableSkeleton } from '@/design-system/data/data-table-skeleton'
 import {
   Page,
   PageBack,
@@ -19,6 +19,14 @@ import { CatalogNav } from '../_components/catalog-nav'
 import { AiPlansTable } from '../_components/catalog-tables'
 
 export const metadata: Metadata = { title: 'AI plans' }
+
+const COLUMNS = [
+  'Plan',
+  'Provider',
+  'Price',
+  'Included families',
+  'Source',
+].map((label) => ({ label }))
 
 async function PlansListData({ orgId }: { orgId: string }) {
   const result = await projects.delivery.aiPlans.list(orgId)
@@ -42,9 +50,11 @@ export default async function AiCatalogPlansPage() {
         <PageTitle>AI catalogue</PageTitle>
       </PageHeader>
       <CatalogNav active="plans" />
-      <Card>
+      <Card data-list-surface="">
         <CardContent>
-          <Suspense fallback={<Skeleton className="h-48" />}>
+          <Suspense
+            fallback={<DataTableSkeleton columns={COLUMNS} card={false} />}
+          >
             <PlansListData orgId={orgId} />
           </Suspense>
         </CardContent>

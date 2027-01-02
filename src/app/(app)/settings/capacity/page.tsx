@@ -6,9 +6,17 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { Skeleton } from '@/design-system/data/skeleton'
+import { DataTableSkeleton } from '@/design-system/data/data-table-skeleton'
 
 export const metadata: Metadata = { title: 'Capacity' }
+
+const COLUMNS = [
+  'Member',
+  'Hours per week',
+  'Effective from',
+  'Effective to',
+  'Actions',
+].map((label) => ({ label, srOnly: label === 'Actions' }))
 
 export default async function CapacitySettingsPage() {
   await requireAppAccess({ module: 'projects', permission: 'projects.edit' })
@@ -16,7 +24,9 @@ export default async function CapacitySettingsPage() {
 
   return (
     <div className="flex min-w-0 flex-col">
-      <Suspense fallback={<Skeleton className="h-64" />}>
+      <Suspense
+        fallback={<DataTableSkeleton columns={COLUMNS} surface="page" />}
+      >
         <CapacityListData orgId={orgId} />
       </Suspense>
     </div>

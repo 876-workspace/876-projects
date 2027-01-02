@@ -33,7 +33,7 @@ const CELL_DEFAULT_WIDTH: Record<
   badge: '4.5rem',
 }
 
-const MAX_LOADING_ROWS = 5
+const MAX_LOADING_ROWS = 7
 
 /** The columns a list's view shows, with the labels and widths its table uses. */
 function viewSkeletonColumns(
@@ -109,6 +109,7 @@ function DataTableSkeleton({
   columnIds,
   rows = MAX_LOADING_ROWS,
   card = true,
+  surface,
   className,
 }: (
   | { columns: DataTableSkeletonColumn[]; resource?: never; columnIds?: never }
@@ -120,10 +121,12 @@ function DataTableSkeleton({
       columnIds?: readonly string[]
     }
 ) & {
-  /** Number of placeholder rows. Capped at 5. */
+  /** Number of placeholder rows. Capped at 7. */
   rows?: number
   /** Wrap in the card surface, as loaded tables are. */
   card?: boolean
+  /** `page` on a list page, as the loaded table's card is marked. */
+  surface?: 'page'
   className?: string
 }) {
   const columns = givenColumns ?? viewSkeletonColumns(resource, columnIds)
@@ -211,6 +214,7 @@ function DataTableSkeleton({
   return (
     <div
       data-console-ds
+      data-list-surface={surface === 'page' ? '' : undefined}
       className={cn(
         'bg-panel border-line rounded-card overflow-hidden border pb-2',
         className

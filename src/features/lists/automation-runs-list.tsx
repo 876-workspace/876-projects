@@ -77,5 +77,5 @@ export function AutomationRunsList({
 }: {
   served: ServedRows<ListPage<AutomationRunListRow>>
 }) {
-  return <ListSection definition={definition} served={served} />
+  return <ListSection definition={definition} served={served} inRecord />
 }

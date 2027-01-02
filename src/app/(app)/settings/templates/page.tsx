@@ -6,9 +6,18 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { Skeleton } from '@/design-system/data/skeleton'
+import { DataTableSkeleton } from '@/design-system/data/data-table-skeleton'
 
 export const metadata: Metadata = { title: 'Templates' }
+
+const COLUMNS = [
+  'Template',
+  'Scope',
+  'Key',
+  'Version',
+  'Counts',
+  'Updated',
+].map((label) => ({ label }))
 
 export default async function TemplatesSettingsPage() {
   await requireAppAccess({ module: 'projects', permission: 'projects.view' })
@@ -16,7 +25,9 @@ export default async function TemplatesSettingsPage() {
 
   return (
     <div className="flex min-w-0 flex-col">
-      <Suspense fallback={<Skeleton className="h-64" />}>
+      <Suspense
+        fallback={<DataTableSkeleton columns={COLUMNS} surface="page" />}
+      >
         <TemplatesData orgId={orgId} />
       </Suspense>
     </div>

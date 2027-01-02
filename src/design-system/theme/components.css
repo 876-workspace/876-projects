@@ -266,6 +266,11 @@
     background-color: var(--ds-row-fill);
     transition: background-color 120ms ease;
   }
+  /* With its menu open, `TableRow` fills every cell of the row itself; the
+     pinned cell takes that fill alone, like its neighbours. */
+  .ds-table tbody tr:has([aria-expanded='true']) td[data-pinned]::before {
+    background-color: transparent;
+  }
   .ds-table tbody td[data-pinned]:first-child::before {
     border-start-start-radius: var(--console-radius-row);
     border-end-start-radius: var(--console-radius-row);
@@ -468,5 +473,109 @@
 @media (min-width: 48rem) {
   [data-slot='app-shell-main']:has([data-slot='list-footer']) {
     padding-bottom: 0.75rem;
+  }
+}
+
+/* ── A list page's table ──────────────────────────────────────────────────
+   Below the title, search and buttons the table is one surface from the
+   sidebar to the right edge of the window and down to the paging bar, curved
+   only where it meets the sidebar. A page asks for it with
+   `data-list-surface` on the card of its table, and nothing is inferred: a
+   table without the mark, or inside a record, keeps its card. Unlayered, so it
+   overrides the utilities of the card and its wrappers. */
+@media screen and (min-width: 48rem) {
+  [data-slot='app-shell-main']:has([data-list-surface]) {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0;
+
+    /* What holds the table grows with it, and only the page scrolls, so the
+       paging bar sticks to the window. */
+    :is(div, section):has([data-list-surface]) {
+      display: flex;
+      overflow: visible;
+      flex: 1 0 auto;
+      flex-direction: column;
+      height: auto;
+      min-height: 0;
+    }
+    :is(div, section):has([data-list-surface]):has(
+        > [data-slot='list-footer']
+      ) {
+      row-gap: 0;
+
+      > :not([data-slot='list-footer']) ~ :not([data-slot='list-footer']) {
+        margin-top: var(--console-page-gap);
+      }
+    }
+
+    /* A row with its own navigation beside the list, as in Settings, stays a
+       row, and the list's column may narrow. */
+    [data-list-columns]:has([data-list-surface]):has([data-list-surface]) {
+      flex-direction: row;
+
+      > :has([data-list-surface]) {
+        flex: 1 1 0%;
+        min-width: 0;
+      }
+    }
+
+    [data-slot='list-footer'] {
+      position: sticky;
+      bottom: 0;
+      z-index: 10;
+      margin: 0 calc(-1 * var(--console-page-pad-right)) 0
+        calc(-1 * var(--console-page-pad-left));
+      padding: 10px var(--console-page-pad-right) 10px
+        calc(var(--console-page-pad-left) - 1px);
+      border: 0 solid var(--console-border);
+      border-width: 1px 0 0 1px;
+      border-radius: 0;
+      background: var(--console-card);
+      box-shadow: none;
+    }
+  }
+
+  [data-list-surface] {
+    --876-collection-inset: calc(var(--console-page-pad-left) - 1px);
+    --console-card-pad: calc(var(--console-page-pad-left) - 1px);
+    --console-radius-row: 0px;
+
+    overflow: hidden;
+    flex: 1 0 auto;
+    margin: 0 calc(-1 * var(--console-page-pad-right)) 0
+      calc(-1 * var(--console-page-pad-left));
+    padding-block: 0;
+    border: 0 solid var(--console-border);
+    border-width: 1px 0 0 1px;
+    border-radius: var(--console-radius-card) 0 0 0;
+    background: var(--console-card);
+    box-shadow: none;
+
+    &.px-card,
+    .px-card {
+      padding-inline: 0;
+    }
+    .ds-table-wrap {
+      margin-inline: 0;
+    }
+    /* The first column starts on the page title's line. */
+    tr > :first-child {
+      padding-left: calc(var(--console-page-pad-left) - 1px);
+    }
+    tr > :last-child {
+      padding-right: var(--console-page-pad-right);
+    }
+    .ds-table tr > :is(:first-child, :last-child) {
+      background-size: 100% 1px;
+    }
+  }
+}
+
+@media print {
+  [data-slot='list-footer'] {
+    position: static !important;
+    border: 0 !important;
+    background: transparent !important;
   }
 }
