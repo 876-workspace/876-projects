@@ -311,6 +311,22 @@ describe('terminal harness diagnostics stay evidence, not instructions', () => {
     expect(result.bodyMarkdown).not.toContain('/private/path')
     expect(result.bodyMarkdown).not.toContain('custom-value')
   })
+
+  it('reads an Antigravity error result envelope', () => {
+    const line = JSON.stringify({
+      event: 'result',
+      result: { status: 'ERROR', error: 'Individual quota reached for this model.' },
+    })
+    expect(finalHarnessFailure(line)).toBe('Individual quota reached for this model.')
+  })
+
+  it('does not treat a successful Antigravity result envelope as a failure', () => {
+    const line = JSON.stringify({
+      event: 'result',
+      result: { status: 'SUCCESS', error: 'ignored warning' },
+    })
+    expect(finalHarnessFailure(line)).toBeNull()
+  })
 })
 
 // Regression: PROJ-1613, the cause at the end of a long line was cut off.

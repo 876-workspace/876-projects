@@ -7,6 +7,7 @@ import {
 import { AGENT_ACTIVITY_MAX_CHARS } from '@876/projects/agent-activity'
 import type { CreateExecutionReportInput } from '@876/projects'
 
+import { resultFailureText } from '../end-reason.js'
 import type { Changes, ScopeCheck } from './baseline.js'
 import type { ExitClassification } from './classify.js'
 import { formatLeftoverProcessesNote } from './notices.js'
@@ -76,15 +77,17 @@ export function finalHarnessFailure(output: string | null): string | null {
     if (!line.trimStart().startsWith('{')) continue
     try {
       const event = JSON.parse(line) as {
-        type?: string; is_error?: boolean; result?: unknown; message?: unknown;
+        event?: string; type?: string; is_error?: boolean; result?: unknown; message?: unknown;
         error?: { message?: unknown }; errors?: unknown;
-      }
-      const message = event.type === 'result' && event.is_error === true
-        ? typeof event.result === 'string' && event.result.trim()
-          ? event.result
-          : Array.isArray(event.errors) ? event.errors.filter((error) => typeof error === 'string').join('; ') : null
-        : event.type === 'turn.failed' || event.type === 'error'
-          ? event.error?.message ?? event.message : null
+      } & Record<string, unknown>
+      const message = event.event === 'result'
+        ? resultFailureText(event)
+        : event.type === 'result' && event.is_error === true
+          ? typeof event.result === 'string' && event.result.trim()
+            ? event.result
+            : Array.isArray(event.errors) ? event.errors.filter((error) => typeof error === 'string').join('; ') : null
+          : event.type === 'turn.failed' || event.type === 'error'
+            ? event.error?.message ?? event.message : null
       if (typeof message === 'string' && message.trim())
         result = redactSecrets(unwrapErrorMessage(message)).replace(/\s+/g, ' ').trim().slice(0, 500)
     } catch {
