@@ -16,6 +16,7 @@ const input = {
   stepId: null,
   parentExecutionId: 'exec_parent',
   delegationDepth: 1,
+  personUserId: null,
   sourceRef: null,
   harnessKey: 'opencode',
   harnessSessionId: null,

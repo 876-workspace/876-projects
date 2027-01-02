@@ -54,6 +54,7 @@ vi.mock('./live-record.repository.js', () => ({
     ),
   recordRows: async (_tx: unknown, _tenant: string, ids: string[]) => ({
     issues: new Map(),
+    cardIssues: new Map(),
     sessions: new Map(ids.map((id) => [id, session(id)])),
   }),
   machineIds: async () => new Map(),

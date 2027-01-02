@@ -110,6 +110,7 @@ const {
   projectListWhere,
   readableTeamIdsFor,
   resolveProjectActor,
+  resolveProjectScope,
 } = await import('../project-access.js')
 const { strongestRosterRole, validRosterRole } =
   await import('../../projects/project-roster.js')
@@ -220,7 +221,7 @@ beforeEach(() => {
 })
 
 describe('Review 11 core access regressions (Wave 1)', () => {
-  it('lets a session without launcher headers work across the Run creator’s projects', async () => {
+  it('lets a session without launcher headers work across its person’s projects', async () => {
     const editableProject = { ...PRV, id: 'prj_editable' }
     mocks.projectFindMany.mockResolvedValue([PUB, PRV, editableProject])
     mocks.projectFindFirst.mockImplementation(
@@ -237,7 +238,8 @@ describe('Review 11 core access regressions (Wave 1)', () => {
       )
     )
     mocks.executionFindFirst.mockResolvedValue({
-      run: { projectId: PUB.id, createdByUserId: MEMBER.userId },
+      personUserId: MEMBER.userId,
+      run: { projectId: PUB.id },
     })
     const issueProjects = new Map([
       ['PUB-1', PUB.id],
@@ -289,9 +291,10 @@ describe('Review 11 core access regressions (Wave 1)', () => {
     await request(app).get(`${base}/issues/PRV-1`).set(headers).expect(404)
   })
 
-  it('denies a session without launcher headers when the Run has no creator', async () => {
+  it('denies a session that names no person, whoever created its Run', async () => {
     mocks.executionFindFirst.mockResolvedValue({
-      run: { projectId: PUB.id, createdByUserId: null },
+      personUserId: null,
+      run: { projectId: PUB.id, createdByUserId: MEMBER.userId },
     })
     const actor = await resolveProjectActor(
       fakeReq(
@@ -301,15 +304,18 @@ describe('Review 11 core access regressions (Wave 1)', () => {
       fakeRes({ projectsAuth: { userId: null, role: 'service' } }),
       TENANT
     )
-    expect(actor.launcher?.denied).toBe(true)
-    expect((await evaluateProjectAccess(PUB, actor, 'read')).allowed).toBe(
-      false
-    )
+    expect(actor.launcher).toMatchObject({ denied: true, noPerson: true })
+    await expect(
+      resolveProjectScope(ORG, PUB.id, actor)
+    ).resolves.toMatchObject({
+      error: { code: 'agent-sessions/no-person' },
+    })
   })
 
   it('keeps the Run project fallback for a delegated credential', async () => {
     mocks.executionFindFirst.mockResolvedValue({
-      run: { projectId: PUB.id, createdByUserId: MEMBER.userId },
+      personUserId: MEMBER.userId,
+      run: { projectId: PUB.id },
     })
     const actor = await resolveProjectActor(
       fakeReq({ organizationId: ORG }),

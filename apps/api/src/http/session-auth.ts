@@ -31,7 +31,6 @@ export type SessionPrincipal = {
   memberType?: 'member' | 'guest' | 'unknown'
 }
 
-
 export function getSessionPrincipal(res: Response): SessionPrincipal | null {
   const principal = (res.locals as Record<string, unknown>)[SESSION_KEY]
   if (!principal || typeof principal !== 'object') return null
@@ -58,22 +57,34 @@ export function getActorUserId(req: Request, res: Response): string | null {
   return attested || null
 }
 
+/**
+ * The person to record as creator of a Run this request opens: a verified one,
+ * else the person of the session that makes it, else the one a first-party
+ * service names. Provenance only; no session takes rights from it.
+ */
 export async function resolveRunCreatorUserId(
   req: Request,
   res: Response
 ): Promise<string | null> {
-  const actor = getActorUserId(req, res)
-  if (actor !== null) return actor
+  const verified = getSessionUserId(res)
+  if (verified) return verified
 
   const { organizationId } = req.params
   const delegated = res.locals.projectsDelegation as
-    | { executionId: string }
-    | undefined
-  if (!delegated || typeof organizationId !== 'string') return null
-  const { findExecutionRunCreator } = await import(
-    '../modules/delivery/delivery.run-creator-service.js'
+    { executionId: string } | undefined
+  const sessionId =
+    delegated?.executionId ?? req.header('x-876-agent-session')?.trim()
+  const session =
+    sessionId && typeof organizationId === 'string'
+      ? await (
+          await import('../modules/delivery/delivery.run-creator-service.js')
+        ).findExecutionPerson(organizationId, sessionId)
+      : null
+  return (
+    session?.personUserId ??
+    getActorUserId(req, res) ??
+    (delegated ? (session?.runCreatorUserId ?? null) : null)
   )
-  return findExecutionRunCreator(organizationId, delegated.executionId)
 }
 
 function readBearerToken(req: Request): string | null {

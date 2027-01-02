@@ -86,6 +86,18 @@ export async function isMachineToken(
     await repository.findMachineCredential(tenantId, machineId, hash(token))
   )
 }
+
+/** The owner of the private machine whose own token this is. */
+export async function privateMachineOwnerOfToken(
+  tenantId: string,
+  token: string
+): Promise<string | null> {
+  const machine = await repository.findPrivateMachineByToken(
+    tenantId,
+    hash(token)
+  )
+  return machine?.ownerUserId ?? null
+}
 type ListedMachineRow = Awaited<
   ReturnType<typeof repository.listMachines>
 >[number]

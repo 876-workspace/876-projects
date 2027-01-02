@@ -16,7 +16,6 @@ import {
   type LiveAgent,
   type LiveCursorList,
   type LiveDeleted,
-  type LiveHealth,
   type LiveList,
   type LiveOrchestrator,
   type LiveState,
@@ -80,8 +79,11 @@ type Node = Ordered & {
   projectId: string
   harness: string | null
   launch: repository.QueuedLaunch | null
-  /** The health at a moment in milliseconds; null when it is not running. */
-  healthAt: ((moment: number) => LiveHealth) | null
+  /**
+   * The state and health at a moment in milliseconds, which time alone can
+   * change; null when it neither runs now nor may have run before.
+   */
+  livenessAt: ((moment: number) => string) | null
   children: Node[]
 }
 
@@ -127,15 +129,22 @@ function viewerTree(
     const outline = rows.get(session.id)
     const row = outline?.row
     const launch = open.get(session.id) ?? null
-    const state = row
-      ? liveState({
-          sessionOutcome: row.sessionOutcome,
-          status: row.status,
-          finishedAt: row.finishedAt,
-          runStatus: row.run.status,
-          runtimeStatus: row.runtimeBinding?.runtimeStatus ?? null,
-        })
-      : 'queued'
+    const stateAt = (moment: number) =>
+      row
+        ? liveState(
+            {
+              sessionOutcome: row.sessionOutcome,
+              status: row.status,
+              finishedAt: row.finishedAt,
+              runStatus: row.run.status,
+              runtimeStatus: row.runtimeBinding?.runtimeStatus ?? null,
+              heartbeatAt: row.runtimeBinding?.heartbeatAt,
+              runtimeUpdatedAt: row.runtimeBinding?.runtimeUpdatedAt,
+            },
+            moment
+          )
+        : 'queued'
+    const state = stateAt(at)
     return {
       id: session.id,
       parentId: session.parentId,
@@ -150,11 +159,15 @@ function viewerTree(
         row?.runtimeBinding?.harness ?? (row ? row.harnessKey : null) ?? null,
       // Once the session has begun, it is the Execution alone.
       launch: !row || row.status === 'queued' ? launch : null,
-      healthAt:
-        outline && state === 'running'
-          ? (moment) =>
-              liveHealth(outline.row, outline.lastMcpActivityAt, moment)
-          : null,
+      // A session of a closed Run stops running when its heartbeat gets old.
+      livenessAt: outline
+        ? (moment) => {
+            const then = stateAt(moment)
+            return then === 'running'
+              ? `${then} ${liveHealth(outline.row, outline.lastMcpActivityAt, moment)}`
+              : then
+          }
+        : null,
       children: (session.children ?? []).map(node),
     }
   }
@@ -314,7 +327,19 @@ async function load(
   const rows = await repository.recordRows(
     tx,
     tenantId,
-    [...page, ...listed].map((subject) => subject.node.id)
+    [...page, ...listed].map((subject) => subject.node.id),
+    page
+      .filter(({ node, root }) => node === root)
+      .map(({ node }) => ({
+        rootId: node.id,
+        agents: descendants(node)
+          .filter(isOpen)
+          .sort(agentOrder)
+          .map((agent) => ({
+            id: agent.id,
+            launchIssueId: agent.launch?.issueId ?? null,
+          })),
+      }))
   )
   const record = ({ node, root, counts, preview }: Subject) => {
     const owner = ownership.owners.get(node.id) ?? null
@@ -330,6 +355,7 @@ async function load(
       counts,
       preview,
       issues: rows.issues,
+      cardIssues: rows.cardIssues.get(node.id),
       readable: viewer.readable,
       now: at,
     }
@@ -931,10 +957,10 @@ async function changesSince(
       !present.has(launch.id) && (!readable || readable.has(launch.projectId))
   )
   for (const launch of ended) changed.add(launch.parentId)
-  for (const { id, launch, healthAt } of nodes)
+  for (const { id, launch, livenessAt } of nodes)
     if (
       (launch && launch.updatedAt >= from) ||
-      (healthAt && healthAt(since * 1000) !== healthAt(context.at))
+      (livenessAt && livenessAt(since * 1000) !== livenessAt(context.at))
     )
       changed.add(id)
   return { changed, ended }

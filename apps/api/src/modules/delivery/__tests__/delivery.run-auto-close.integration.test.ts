@@ -144,6 +144,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
             runId: id,
             role: 'orchestrator',
             status: session,
+            personUserId: options.createdByUserId ?? null,
             createdAt: at,
             updatedAt: at,
           },

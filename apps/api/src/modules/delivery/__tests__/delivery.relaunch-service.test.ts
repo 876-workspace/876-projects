@@ -138,7 +138,10 @@ describe('relaunchExecution', () => {
         branch: 'feat/x',
       },
       null,
-      'user_1'
+      'user_1',
+      undefined,
+      undefined,
+      undefined
     )
     expect(commands.submitDaemonCommand).toHaveBeenCalledWith('org_1', {
       kind: 'delegate_start',

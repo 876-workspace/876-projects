@@ -175,6 +175,7 @@ import {
 import {
   attemptQuestion,
   parentQuestion,
+  personProof,
 } from '../agent-sessions/agent-session.access.js'
 
 export async function applyRunWorkflow(req: Request, res: Response) {
@@ -857,6 +858,7 @@ export async function joinBriefAttempt(req: Request, res: Response) {
     params.briefId,
     {
       ...body,
+      proof: await personProof(req, res, params.organizationId),
       askParent: parentQuestion(
         req,
         res,
@@ -1452,6 +1454,7 @@ export async function createExecution(req: Request, res: Response) {
       params.runId,
       body,
       {
+        proof: await personProof(req, res, params.organizationId),
         askParent: parentQuestion(
           req,
           res,
@@ -1478,6 +1481,7 @@ export async function recordExternalExecution(req: Request, res: Response) {
       input,
       {
         recordedByUserId: actor.userId ?? actor.attestedUserId ?? null,
+        proof: await personProof(req, res, params.organizationId),
         canReadIssue: (id) => canReadIssueForRequest(req, res, id),
         askParent: parentQuestion(
           req,
@@ -1974,7 +1978,8 @@ export async function createDelegation(req: Request, res: Response) {
       callerPrincipal,
       getActorUserId(req, res),
       await resolveRunCreatorUserId(req, res),
-      parentQuestion(req, res, params.organizationId, body.briefId)
+      parentQuestion(req, res, params.organizationId, body.briefId),
+      await personProof(req, res, params.organizationId)
     ),
     201
   )

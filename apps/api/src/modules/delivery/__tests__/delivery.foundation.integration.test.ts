@@ -185,6 +185,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         briefId: null,
         parentExecutionId: null,
         delegationDepth: 0,
+        personUserId: null,
         sourceRef: null,
         harnessSessionId: null,
         role: 'worker',

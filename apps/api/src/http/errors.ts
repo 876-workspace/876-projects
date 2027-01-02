@@ -34,6 +34,10 @@ export const PROJECTS_ERRORS = {
     message: 'Agent session not found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'agent-sessions/no-person': {
+    message: 'This session names no person, so it has no access to Projects.',
+    httpStatus: 403 as HttpStatusCode,
+  },
   'live/not-found': {
     message:
       'This agent is not in the live view, or you cannot read its Project.',
@@ -113,19 +117,23 @@ export const PROJECTS_ERRORS = {
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/milestone-promotion-conflict': {
-    message: 'The milestone, selected issues or destination changed. Review before continuing.',
+    message:
+      'The milestone, selected issues or destination changed. Review before continuing.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/milestone-promotion-team-unavailable': {
-    message: 'The source lead Team cannot keep its existing access settings on a new Project.',
+    message:
+      'The source lead Team cannot keep its existing access settings on a new Project.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/duplicate-evidence-scope': {
-    message: 'This duplicate and canonical Issue do not share a safe evidence scope.',
+    message:
+      'This duplicate and canonical Issue do not share a safe evidence scope.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/duplicate-evidence-relation-required': {
-    message: 'Mark this Issue as a duplicate of the selected canonical Issue first.',
+    message:
+      'Mark this Issue as a duplicate of the selected canonical Issue first.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/issue-update-conflict': {
@@ -351,11 +359,13 @@ export const PROJECTS_ERRORS = {
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/record-detail-layout-invalid-property': {
-    message: 'A property no longer belongs to this module. Reload the settings and try again.',
+    message:
+      'A property no longer belongs to this module. Reload the settings and try again.',
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/record-detail-layout-conflict': {
-    message: 'The module changed while you were editing. Reload the settings and try again.',
+    message:
+      'The module changed while you were editing. Reload the settings and try again.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/preference-forbidden': {
@@ -1239,7 +1249,8 @@ export const PROJECTS_ERRORS = {
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/label-archived': {
-    message: 'Restore this label before applying it to new work or updating it.',
+    message:
+      'Restore this label before applying it to new work or updating it.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/label-group-conflict': {
@@ -1260,7 +1271,8 @@ export const PROJECTS_ERRORS = {
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/work-item-type-in-use': {
-    message: 'This work item type is still used by an issue or is the default for an active project.',
+    message:
+      'This work item type is still used by an issue or is the default for an active project.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/default-work-item-type-required': {
@@ -1522,7 +1534,8 @@ export const PROJECTS_ERRORS = {
     httpStatus: 404 as HttpStatusCode,
   },
   'projects/issue-dependency-date-conflict': {
-    message: 'These planned dates would create or worsen a dependency conflict.',
+    message:
+      'These planned dates would create or worsen a dependency conflict.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/issue-dependency-order-unconfirmed': {

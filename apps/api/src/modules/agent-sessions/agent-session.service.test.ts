@@ -34,6 +34,7 @@ const mocks = vi.hoisted(() => ({
   telemetryLost: vi.fn(() => new Set<string>()),
   runtimeInputs: vi.fn(() => new Map()),
   ownershipFacts: vi.fn(),
+  sessionLine: vi.fn(async (): Promise<unknown[]> => []),
 }))
 vi.mock('../delivery/index.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../delivery/index.js')>()
@@ -118,7 +119,7 @@ vi.mock('./agent-session.repository.js', () => ({
   replaceTaskWorkers: mocks.replaceWorkers,
   diagnoseInvalidTaskWorkers: mocks.diagnoseInvalidWorkers,
   projectOfSession: mocks.projectOfSession,
-  sessionLine: async () => [],
+  sessionLine: mocks.sessionLine,
   listOwnershipFacts: mocks.ownershipFacts,
 }))
 // The queries themselves run against Postgres in session-tree.integration.test.ts.
@@ -169,7 +170,12 @@ vi.mock('../delivery/delivery.attempt-service.js', () => ({
   deriveRunAttempts: (_runs: string[], found: unknown) => found,
 }))
 import { getError } from '../../http/errors.js'
-import { RightsNotAskedError, withParentRights } from './agent-session.owner.js'
+import {
+  NO_PERSON_PROOF,
+  personOfNewSession,
+  RightsNotAskedError,
+  withParentRights,
+} from './agent-session.owner.js'
 import * as service from './agent-session.service.js'
 
 /** The session of a read, without its revision. */
@@ -381,9 +387,7 @@ beforeEach(() => {
             row.nativeRef === nativeRef &&
             row.finishedAt === null &&
             row.sessionOutcome === null &&
-            !['completed', 'failed', 'canceled'].includes(
-              row.status
-            )
+            !['completed', 'failed', 'canceled'].includes(row.status)
         )
         .sort(
           (a, b) =>
@@ -4283,5 +4287,101 @@ describe('an orchestrator arriving on an Issue Run', () => {
 
     expect(result.error).toBeNull()
     expect(find('earlier').status).toBe('interrupted')
+  })
+})
+
+describe('the person of a session', () => {
+  const stated = (userId: string) => async () => ({
+    ...NO_PERSON_PROOF,
+    statedUserId: userId,
+  })
+  /** A session as the ownership lookup reads it. */
+  const session = (facts: Record<string, unknown> = {}) => ({
+    id: 'chat',
+    personUserId: null,
+    parentExecutionId: null,
+    launchedByExecutionId: null,
+    runtimeBinding: null,
+    issueClaims: [],
+    ...facts,
+  })
+  /** The stored session, and the person of the session that launched it. */
+  const stored = (
+    facts: Record<string, unknown> = {},
+    launcher?: string | null
+  ) => {
+    const found = session(facts)
+    mocks.ownershipFacts.mockResolvedValueOnce([found])
+    mocks.sessionLine.mockResolvedValueOnce([found])
+    if (launcher !== undefined)
+      mocks.ownershipFacts.mockResolvedValueOnce([{ personUserId: launcher }])
+  }
+
+  it.each([
+    ['nothing else names one', {}, 'stated'],
+    ['a private machine names one', { machine: 'owner' }, 'owner'],
+    ['its parent has one', { hasParent: true, parent: 'a' }, 'a'],
+    ['its parent has none', { hasParent: true }, null],
+  ] as const)(
+    'takes the stated person last, and never for a worker: %s',
+    async (
+      _case,
+      facts: { machine?: string; parent?: string; hasParent?: boolean },
+      person
+    ) => {
+      expect(
+        await personOfNewSession({
+          verifiedUserId: null,
+          privateMachineOwnerUserId: facts.machine ?? null,
+          statedUserId: 'stated',
+          hasParent: facts.hasParent ?? false,
+          parentPersonUserId: facts.parent ?? null,
+        })
+      ).toBe(person)
+    }
+  )
+
+  it('is the first one named for a session without one', async () => {
+    stored()
+    await service.keepPerson('org', 'chat', stated('usr_a'))
+    mocks.ownershipFacts.mockResolvedValueOnce([
+      session({ personUserId: 'usr_a' }),
+    ])
+    const again = vi.fn(stated('usr_b'))
+    await service.keepPerson('org', 'chat', again)
+
+    expect(again).not.toHaveBeenCalled()
+    expect(tx.execution.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where: { tenantId: 'tenant', id: 'chat', personUserId: null },
+      data: { personUserId: 'usr_a', updatedAt: timestamp },
+    })
+  })
+
+  it.each(['parentExecutionId', 'launchedByExecutionId'])(
+    'is the one of the session in %s for a worker',
+    async (column) => {
+      stored({ [column]: 'lead' }, 'usr_a')
+      await service.keepPerson('org', 'chat', stated('usr_b'))
+
+      expect(tx.execution.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ personUserId: 'usr_a' }),
+        })
+      )
+    }
+  )
+
+  it('is not stated for a worker whose parent has none', async () => {
+    stored({ parentExecutionId: 'lead' }, null)
+    await service.keepPerson('org', 'chat', stated('usr_b'))
+
+    expect(tx.execution.updateMany).not.toHaveBeenCalled()
+  })
+
+  it('does not hand over a session that a claim gives to somebody else', async () => {
+    stored({ issueClaims: [{ ownerUserId: 'usr_a' }] })
+    await service.keepPerson('org', 'chat', stated('usr_admin'))
+
+    expect(tx.execution.updateMany).not.toHaveBeenCalled()
   })
 })

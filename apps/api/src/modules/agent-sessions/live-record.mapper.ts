@@ -29,7 +29,7 @@ import {
   type LiveUser,
 } from '@876/projects/contracts'
 import {
-  isTerminalRunStatus,
+  endedWithRun,
   TERMINAL_EXECUTION_STATUS_LIST,
   UNPLANNED_ACTOR_ID,
 } from '../delivery/delivery.lifecycle.js'
@@ -65,6 +65,8 @@ export type StateColumns = {
   finishedAt: bigint | number | null
   runStatus: string
   runtimeStatus: string | null
+  heartbeatAt?: bigint | number | null
+  runtimeUpdatedAt?: bigint | number | null
 }
 
 const FINISHED_STATUSES: readonly string[] = ['completed', 'canceled']
@@ -73,7 +75,11 @@ const FINISHED_STATUSES: readonly string[] = ['completed', 'canceled']
  * The one state of a session: the first rule that matches wins (D03). The
  * counts of level 1 repeat these rules in SQL.
  */
-export function liveState(columns: StateColumns): LiveState {
+export function liveState(
+  columns: StateColumns,
+  /** The moment the process is judged at, in milliseconds. */
+  now = Date.now()
+): LiveState {
   const { sessionOutcome, status, finishedAt, runStatus } = columns
   if (sessionOutcome !== null)
     return sessionOutcome === 'failed' ? 'failed' : 'finished'
@@ -83,7 +89,7 @@ export function liveState(columns: StateColumns): LiveState {
     finishedAt !== null
   )
     return 'failed'
-  if (isTerminalRunStatus(runStatus))
+  if (endedWithRun(runStatus, columns, now))
     return runStatus === 'failed' ? 'failed' : 'finished'
   if (status === 'queued' || columns.runtimeStatus === 'pending')
     return 'queued'
@@ -172,6 +178,8 @@ export type RecordSource = {
   /** Of an orchestrator only. */
   preview?: LiveAgentPreview[]
   issues: ReadonlyMap<string, RecordIssue>
+  /** Of an orchestrator: the Issues it claims, then those of its agents. */
+  cardIssues?: readonly string[]
   /** Unset when the viewer reads every Project. */
   readable?: ReadonlySet<string>
   /** The moment liveness is judged at, in milliseconds. */
@@ -209,6 +217,13 @@ function ownIssue(source: RecordSource): RecordIssue | null {
     if (issue && issue.creatorActorId !== UNPLANNED_ACTOR_ID) return issue
   }
   return null
+}
+
+/** An agent without an Issue of its own shows its parent's only while open. */
+function agentIssue(source: RecordSource): RecordIssue | null {
+  const own = ownIssue(source)
+  const inherited = source.session && !source.session.assignedIssueId
+  return inherited && own?.closed ? null : own
 }
 
 function title(source: RecordSource): string {
@@ -378,19 +393,19 @@ function shared(source: RecordSource) {
   }
 }
 
+/** Its open Issue, the ones it claims and those of its working agents (D04). */
 export function orchestratorRecord(source: RecordSource): LiveOrchestrator {
   const own = ownIssue(source)
-  const issues = [
-    ...new Set([
-      own?.id,
-      ...(source.session?.tasks ?? []).map((task) => task.issueId),
-    ]),
-  ]
+  const issues = [...new Set([own?.id, ...(source.cardIssues ?? [])])]
     .flatMap((id) => shownIssue(source, id) ?? [])
+    .filter((issue) => !issue.closed)
     .slice(0, ISSUE_LIMIT)
+  const record = shared(source)
   return {
     object: 'live.orchestrator',
-    ...shared(source),
+    ...record,
+    // Without an Issue to name, the card says what is being done now.
+    title: (!issues.length && record.current_todo?.title) || record.title,
     goal: own?.goalId ?? null,
     issues: issues.map((issue) => issue.id),
     issue_keys: issues.map((issue) => issue.identifier),
@@ -403,7 +418,7 @@ export function agentRecord(
   place: { parent: string; orchestrator: string }
 ): LiveAgent {
   const { session, launch, state } = source
-  const own = ownIssue(source)
+  const own = agentIssue(source)
   return {
     object: 'live.agent',
     ...shared(source),

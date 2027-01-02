@@ -1,10 +1,10 @@
 import * as repository from './delivery.repository.js'
 
-/** Read the active Run's recorded creator for a delegated actor. */
-export function findExecutionRunCreator(
-  ...input: Parameters<typeof repository.findExecutionRunCreator>
+/** Read the person of a session, and the recorded creator of its Run. */
+export function findExecutionPerson(
+  ...input: Parameters<typeof repository.findExecutionPerson>
 ) {
-  return repository.findExecutionRunCreator(...input)
+  return repository.findExecutionPerson(...input)
 }
 
 /** Set Run provenance without adopting a closed Run or replacing an existing creator. */

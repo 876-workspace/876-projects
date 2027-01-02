@@ -44,10 +44,16 @@ function appWithIdentity(locals: Record<string, unknown>) {
   return app
 }
 
-function mockExecutionCreator(createdByUserId: string | null) {
+function mockExecutionCreator(
+  createdByUserId: string | null,
+  personUserId: string | null = null
+) {
   const findFirst = vi.spyOn(prisma.execution, 'findFirst')
   // The format mirrors the selected payload, since Prisma's mock type expects a full Execution.
-  findFirst.mockResolvedValue({ run: { createdByUserId } } as never)
+  findFirst.mockResolvedValue({
+    personUserId,
+    run: { createdByUserId },
+  } as never)
   return findFirst
 }
 
@@ -83,10 +89,24 @@ describe('Run creator resolution', () => {
       })
       expect(lookup).toHaveBeenCalledExactlyOnceWith({
         where: { id: 'exec_worker', tenant: { organizationId } },
-        select: { run: { select: { createdByUserId: true } } },
+        select: {
+          personUserId: true,
+          run: { select: { createdByUserId: true } },
+        },
       })
     }
   )
+
+  it('takes the person of the session of a machine key before a named one', async () => {
+    mockExecutionCreator('usr_of_run', 'usr_of_session')
+    const result = await request(
+      appWithIdentity({ projectsAuth: { role: 'service' } })
+    )
+      .get(`${prefix}/actor`)
+      .set('x-876-agent-session', 'exec_orchestrator')
+      .set('x-actor-user-id', 'usr_header')
+    expect(result.body.createdByUserId).toBe('usr_of_session')
+  })
 
   it('uses the actor header on a first-party service credential', async () => {
     const lookup = mockExecutionCreator(null)
@@ -131,7 +151,8 @@ describe('Run creator on delivery requests', () => {
       .send({ title: 'Unattributed', createdByUserId: 'usr_unrelated' })
     expect(result.status).toBe(201)
     expect(mocks.createRun).toHaveBeenCalledWith(organizationId, 'PROJ-303', {
-      title: 'Unattributed', createdByUserId: null,
+      title: 'Unattributed',
+      createdByUserId: null,
     })
   })
 

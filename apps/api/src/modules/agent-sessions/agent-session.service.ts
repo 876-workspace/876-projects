@@ -57,7 +57,10 @@ import {
 import { isHandoffSession } from '../delivery/handoff-runtime.js'
 import {
   lastTry,
+  NO_PERSON_PROOF,
   ownerOfLine,
+  personOfNewSession,
+  type PersonProof,
   RightsNotAskedError,
   type SessionAnswer,
   type SessionGrant,
@@ -1350,13 +1353,15 @@ async function startOnBrief(
   ask?: {
     parent: (id: string) => Promise<SessionAnswer>
     session: (id: string) => Promise<SessionAnswer>
-  }
+  },
+  proof: PersonProof = NO_PERSON_PROOF
 ): Promise<ServiceResult<AgentSessionStartResult>> {
   // Dynamic import: the delivery service imports this module for parents.
   const { joinBriefAttempt } =
     await import('../delivery/delivery.execution-service.js')
   const joined = await joinBriefAttempt(organizationId, briefId, {
     requireBriefRun: true,
+    proof,
     ...(input.nativeRef ? { nativeRef: input.nativeRef } : {}),
     ...(input.parent ? { parent: input.parent } : {}),
     ...(input.identity ? { identity: input.identity } : {}),
@@ -1490,6 +1495,7 @@ async function createRootSessionFromContext(
     role?: string
     timestamp: bigint
     createdByUserId?: string | null
+    proof: PersonProof
   }
 ): Promise<{
   executionId: string
@@ -1497,13 +1503,18 @@ async function createRootSessionFromContext(
   projectId: string
   issueId: string
 }> {
+  const personUserId = await personOfNewSession({
+    ...options.proof,
+    hasParent: false,
+    parentPersonUserId: null,
+  })
   const { runId, projectId, issueId } = await resolveRootRun(
     tx,
     tenantId,
     context,
     { title: options.title, summary: options.summary },
     options.timestamp,
-    options.createdByUserId
+    options.createdByUserId ?? personUserId
   )
   const executionId = generateId('execution')
   const created = await createExecutionInTransaction(
@@ -1511,6 +1522,7 @@ async function createRootSessionFromContext(
       id: executionId,
       tenantId,
       runId,
+      personUserId,
       parentExecutionId: null,
       delegationDepth: 0,
       stepId: null,
@@ -1857,7 +1869,8 @@ export async function start(
   canWriteExistingProject?: (projectId: string) => Promise<boolean>,
   createdByUserId = actorUserId,
   /** Whether the caller may change a session that is already there. */
-  askSession?: (sessionId: string, param: string) => Promise<SessionAnswer>
+  askSession?: (sessionId: string, param: string) => Promise<SessionAnswer>,
+  proof: PersonProof = NO_PERSON_PROOF
 ): Promise<ServiceResult<AgentSessionStartResult>> {
   const input = withoutSecrets(withHarnessFromNativeRef(requested))
   const tenant = await resolveEnabledTenant(organizationId)
@@ -1973,10 +1986,14 @@ export async function start(
       const projectId = await repository.projectOfSession(tenant.data.id, id)
       return projectId ? askNamedSession(id, projectId, param) : ALLOWED
     }
-    return startOnBrief(organizationId, input.briefId, input, createdByUserId, {
-      parent: askById('parent'),
-      session: askById('nativeRef'),
-    })
+    return startOnBrief(
+      organizationId,
+      input.briefId,
+      input,
+      createdByUserId,
+      { parent: askById('parent'), session: askById('nativeRef') },
+      proof
+    )
   }
   const hasExplicitParentSessionId = Boolean(
     input.parent && 'sessionId' in input.parent
@@ -2068,7 +2085,7 @@ export async function start(
               context,
               input,
               timestamp,
-              createdByUserId
+              existingByRef.personUserId ?? createdByUserId
             )
           : null
       const previousRunId = existingByRef.runId
@@ -2231,6 +2248,7 @@ export async function start(
               role: 'orchestrator',
               timestamp,
               createdByUserId,
+              proof,
             }
           )
           await takeOver(
@@ -2253,6 +2271,13 @@ export async function start(
     )
       fail('agent-sessions/depth-exceeded', { param: 'parent' })
 
+    const personUserId = await personOfNewSession({
+      ...proof,
+      hasParent: Boolean(parent),
+      parentPersonUserId: parent?.personUserId ?? null,
+    })
+    // A Run this start opens is the launching person's.
+    const runCreatorUserId = parent?.personUserId ?? createdByUserId
     let runId = parent?.runId
     let projectId = parent?.run.projectId
     let issueId = parent?.run.issueId
@@ -2274,7 +2299,7 @@ export async function start(
         context,
         input,
         timestamp,
-        createdByUserId
+        runCreatorUserId ?? personUserId
       )
       runId = root.runId
       projectId = root.projectId
@@ -2284,12 +2309,12 @@ export async function start(
     }
     issueId = assignedIssueId ?? issueId
     if (parent) {
-      if (createdByUserId && parent.run.createdByUserId === null)
+      if (runCreatorUserId && parent.run.createdByUserId === null)
         await setOpenRunCreatorIfMissing(
           tx,
           tenantId,
           parent.runId,
-          createdByUserId
+          runCreatorUserId
         )
       const { outlines } = await treeRepository.lineageOutlines(
         tx,
@@ -2312,6 +2337,7 @@ export async function start(
         id,
         tenantId,
         runId: runId!,
+        personUserId,
         parentExecutionId: parent?.id ?? null,
         delegationDepth: parent ? parent.delegationDepth + 1 : 0,
         stepId: null,
@@ -2992,6 +3018,51 @@ export async function update(
     askParent
   )
 }
+/**
+ * Gives a session without a person the one this call proves, after its start or
+ * update was accepted. A stored person is never changed, and a session that a
+ * claim, its orchestrator or its private machine gives to somebody else is not
+ * handed over.
+ */
+export async function keepPerson(
+  organizationId: string,
+  sessionId: string,
+  /** Asked only for a session without a person, because it can reach Core. */
+  prove: () => Promise<PersonProof>
+): Promise<void> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return
+  // One row first: most sessions have their person, and updates are frequent.
+  const [stored] = await repository.listOwnershipFacts(tenant.data.id, [
+    sessionId,
+  ])
+  if (!stored || stored.personUserId) return
+  const line = await repository.sessionLine(tenant.data.id, sessionId)
+  const session = line[0]
+  if (!session) return
+  const launcherId =
+    session.parentExecutionId ?? session.launchedByExecutionId ?? null
+  const [launcher] = launcherId
+    ? await repository.listOwnershipFacts(tenant.data.id, [launcherId])
+    : []
+  const personUserId = await personOfNewSession({
+    ...(await prove()),
+    hasParent: Boolean(launcherId),
+    parentPersonUserId: launcher?.personUserId ?? null,
+  })
+  const owner = ownerOfLine(line)
+  if (!personUserId || (owner && owner !== personUserId)) return
+  await execute(
+    organizationId,
+    (tx, tenantId) =>
+      tx.execution.updateMany({
+        where: { tenantId, id: sessionId, personUserId: null },
+        data: { personUserId, updatedAt: now() },
+      }),
+    tenant
+  )
+}
+
 /**
  * A top-level session still on the standing no-Issue bucket moves to the real
  * Issue it just claimed or created. Any other session is left as it is.

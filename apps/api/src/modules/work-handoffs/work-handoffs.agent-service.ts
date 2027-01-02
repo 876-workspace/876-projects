@@ -4,6 +4,10 @@ import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { getLogger } from '../../platform/logger.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import {
+  NO_PERSON_PROOF,
+  personOfNewSession,
+} from '../agent-sessions/agent-session.owner.js'
 import { attributeExecutionRuntime } from '../ai-catalog/index.js'
 import {
   isBriefClosedForAttempts,
@@ -479,9 +483,16 @@ async function startItem(
   const { tenantId } = agent
   const { harnessKey: harness, model } = item.handoff
   const executionId = generateId('execution')
+  // An outside agent proves no person: its handoff key is all it has.
+  const personUserId = await personOfNewSession({
+    ...NO_PERSON_PROOF,
+    hasParent: false,
+    parentPersonUserId: null,
+  })
   const created = await createExecutionInTransaction(
     {
       ...attribution,
+      personUserId,
       id: executionId,
       tenantId,
       runId: run.id,

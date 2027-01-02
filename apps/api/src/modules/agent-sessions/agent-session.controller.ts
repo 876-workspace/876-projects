@@ -27,6 +27,7 @@ import {
   pathIndex,
 } from '../issue-claims/issue-claim.api.js'
 import {
+  personProof,
   sessionOwner,
   sessionRights,
   sessionQuestion,
@@ -66,15 +67,23 @@ export async function start(req: Request, res: Response) {
   const body = parseRequestInput(startSchema, req.body)
   if (body.error !== null) return sendProjectsResult(res, body)
   const { organizationId } = params.data
+  const proof = await personProof(req, res, organizationId)
   const started = await service.start(
     organizationId,
     body.data,
     getActorUserId(req, res),
     projectWriteCheck(req, res, organizationId),
     await resolveRunCreatorUserId(req, res),
-    sessionQuestion(req, res, organizationId)
+    sessionQuestion(req, res, organizationId),
+    proof
   )
   if (started.error !== null) return sendProjectsResult(res, started)
+  // A start can return a session that was there and has no person yet.
+  await service.keepPerson(
+    organizationId,
+    started.data.session.id,
+    async () => proof
+  )
   const [session] = await withoutHiddenIssues(req, res, organizationId, [
     started.data.session,
   ])
@@ -184,6 +193,21 @@ function sendRevised(
     : sendProjectsResult(res, { data, error: null })
 }
 
+/** Answers an update, after an accepted one named the session's person. */
+async function sendUpdated(
+  req: Request,
+  res: Response,
+  organizationId: string,
+  sessionId: string,
+  result: ServiceResult<AgentSession>
+) {
+  if (result.error === null)
+    await service.keepPerson(organizationId, sessionId, () =>
+      personProof(req, res, organizationId)
+    )
+  return sendSession(req, res, organizationId, result)
+}
+
 export async function update(req: Request, res: Response) {
   const params = parseRequestInput(paramsSchema, req.params, {
     rootParam: 'params',
@@ -228,10 +252,11 @@ export async function update(req: Request, res: Response) {
   const hasTaskIssue = Boolean(body.data.tasks?.some((task) => task.issueId))
   // A new parent may be on another project, whose write access is checked too.
   if (!hasPlacement && !hasTaskIssue && !body.data.parentId)
-    return sendSession(
+    return sendUpdated(
       req,
       res,
       params.data.organizationId,
+      params.data.sessionId,
       await service.update(
         params.data.organizationId,
         params.data.sessionId,
@@ -242,10 +267,11 @@ export async function update(req: Request, res: Response) {
     )
 
   const createdByUserId = await resolveRunCreatorUserId(req, res)
-  return sendSession(
+  return sendUpdated(
     req,
     res,
     params.data.organizationId,
+    params.data.sessionId,
     await service.update(
       params.data.organizationId,
       params.data.sessionId,

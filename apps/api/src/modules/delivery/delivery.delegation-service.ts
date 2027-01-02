@@ -303,8 +303,10 @@ export async function issueDelegationToken(
   const wantsWrite = effectiveCapabilities.some(isWriteAgentCapability)
   const ceilings: Array<KnowledgeActor | { userId: string }> = []
   if (options?.launcher) ceilings.push(options.launcher)
-  if (run.data.createdByUserId)
-    ceilings.push({ userId: run.data.createdByUserId })
+  // Without a person the creator of the Run still limits the grant. A ceiling
+  // only refuses, so it gives a session nothing.
+  const ceilingUserId = execution.personUserId ?? run.data.createdByUserId
+  if (ceilingUserId) ceilings.push({ userId: ceilingUserId })
   for (const ceilingActor of ceilings) {
     const readDecision = await evaluateLauncherProjectCeiling(
       organizationId,
@@ -537,7 +539,7 @@ export async function verifyDelegationToken(
   const brief = execution.briefId
     ? await repository.retrieveBrief(tenantId, execution.briefId)
     : null
-  const launchedByUserId = grant.createdByUserId
+  const launchedByUserId = grant.personUserId
   const grantedBriefId = execution.briefId ?? row.briefId ?? null
   // When the Execution is bound to a Brief, that Brief's own phase is
   // authoritative so a stale or mismatched token phaseId is never returned (R3-N1).

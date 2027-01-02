@@ -271,6 +271,7 @@ export type ExecutionRow = {
   tenantId: string
   runId: string
   assignedIssueId?: string | null
+  personUserId?: string | null
   stepId: string | null
   briefId: string | null
   briefRevisionId?: string | null
