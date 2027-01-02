@@ -12,6 +12,7 @@ import {
   parseLiveExpand,
   type AgentSession,
   type LiveAgentCounts,
+  type LiveAgentPreview,
   type LiveAgent,
   type LiveCursorList,
   type LiveDeleted,
@@ -234,7 +235,11 @@ const seesDetail = (viewer: Viewer, owner: string | null) =>
   viewer.admin || viewer.userId === null || owner === viewer.userId
 
 /** A record to build: `node` is an orchestrator when it is its own root. */
-type Subject = Place & { counts: LiveAgentCounts }
+type Subject = Place & {
+  counts: LiveAgentCounts
+  /** Set on an orchestrator. */
+  preview?: LiveAgentPreview[]
+}
 
 const countsOf = (node: Node) =>
   liveCounts(descendants(node).map((child) => child.state))
@@ -244,6 +249,22 @@ const subjectOf = (node: Node, root: Node): Subject => ({
   root,
   counts: countsOf(node),
 })
+
+/** An orchestrator read with its whole tree, with the logos of its agents. */
+async function orchestratorSubject(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  root: Node,
+  readable: ReadonlySet<string> | undefined
+): Promise<Subject> {
+  const summaries = await repository.agentSummaries(
+    tx,
+    tenantId,
+    [root.id],
+    readable
+  )
+  return { ...subjectOf(root, root), preview: summaries.get(root.id)!.preview }
+}
 
 /** The records of a page, and those of the agent lists they expand. */
 type Loaded = {
@@ -295,7 +316,7 @@ async function load(
     tenantId,
     [...page, ...listed].map((subject) => subject.node.id)
   )
-  const record = ({ node, root, counts }: Subject) => {
+  const record = ({ node, root, counts, preview }: Subject) => {
     const owner = ownership.owners.get(node.id) ?? null
     const source: RecordSource = {
       id: node.id,
@@ -307,6 +328,7 @@ async function load(
       account: accountOf(ownership.facts.get(node.id)),
       detail: seesDetail(viewer, owner),
       counts,
+      preview,
       issues: rows.issues,
       readable: viewer.readable,
       now: at,
@@ -659,7 +681,7 @@ export async function listOrchestrators(
     roots.sort(newestFirst)
     const start = pageStart(roots, query.starting_after)
     const page = roots.slice(start, start + limit.data)
-    const counts = await repository.agentCounts(
+    const summaries = await repository.agentSummaries(
       tx,
       tenantId,
       page.map((root) => root.id),
@@ -702,7 +724,7 @@ export async function listOrchestrators(
       page.map((root) => ({
         node: root,
         root,
-        counts: counts.get(root.id)!,
+        ...summaries.get(root.id)!,
       })),
       lists
     )
@@ -759,7 +781,11 @@ async function retrieve<T extends LiveOrchestrator | LiveAgent>(
         hasMore: agents.length > LIVE_LIMITS.expanded,
       })
     }
-    return load(tx, tenantId, context, [subjectOf(node, root)], lists)
+    const subject =
+      kind === 'orchestrator'
+        ? await orchestratorSubject(tx, tenantId, node, viewer.readable)
+        : subjectOf(node, root)
+    return load(tx, tenantId, context, [subject], lists)
   })
   if (read.error !== null) return read
   const [record] = await expanded(context, read.data)
@@ -954,7 +980,7 @@ async function orchestratorChanges(
   )
   const shown = new Set(listed.map((root) => root.id))
   const page = matching.sort(newestFirst).slice(0, limit)
-  const counts = await repository.agentCounts(
+  const summaries = await repository.agentSummaries(
     tx,
     tenantId,
     page.filter((root) => shown.has(root.id)).map((root) => root.id),
@@ -966,7 +992,7 @@ async function orchestratorChanges(
     ),
     subjects: page
       .filter((root) => shown.has(root.id))
-      .map((root) => ({ node: root, root, counts: counts.get(root.id)! })),
+      .map((root) => ({ node: root, root, ...summaries.get(root.id)! })),
     hasMore: matching.length > limit,
   }
 }
@@ -1012,9 +1038,15 @@ async function agentChanges(
     order: page.map<string | LiveDeleted>(({ id }) =>
       gone.has(id) ? { object: 'live.agent', id, deleted: true } : id
     ),
-    subjects: nodes
-      .filter((node) => present.has(node.id))
-      .map((node) => subjectOf(node, root)),
+    subjects: await Promise.all(
+      nodes
+        .filter((node) => present.has(node.id))
+        .map((node) =>
+          node === root
+            ? orchestratorSubject(tx, tenantId, root, viewer.readable)
+            : subjectOf(node, root)
+        )
+    ),
     hasMore: all.length > limit,
   }
 }

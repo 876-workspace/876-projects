@@ -2,7 +2,13 @@
  * Level 1 of the live records to the closed Live card. It holds the
  * orchestrators and counts of the agents under them, never their rows.
  */
-import type { LiveAgentCounts, LiveOrchestrator } from '@876/projects/contracts'
+import {
+  compareLiveAgents,
+  LIVE_LIMITS,
+  type LiveAgentCounts,
+  type LiveAgentPreview,
+  type LiveOrchestrator,
+} from '@876/projects/contracts'
 import {
   IDLE_ACTIVITY,
   isPlaceholderTitle,
@@ -55,6 +61,11 @@ export function groupOrchestratorsByRun(
   }))
 }
 
+/** An orchestrator besides the lead, as one of the card's agents. */
+const peerState = ({ state, health }: LiveOrchestrator) =>
+  // A stalled one needs attention, as an inactive row does.
+  state === 'running' && health === 'stalled' ? 'failed' : state
+
 /** The agents of all of them, and each one besides the lead, which is a row. */
 function cardCounts(orchestrators: LiveOrchestrator[]): LiveAgentCounts {
   const counts = { queued: 0, running: 0, finished: 0, failed: 0, total: 0 }
@@ -65,15 +76,48 @@ function cardCounts(orchestrators: LiveOrchestrator[]): LiveAgentCounts {
     counts.failed += agent_counts.failed
     counts.total += agent_counts.total
     if (index === 0) return
-    // A stalled one needs attention, as an inactive row does.
-    const state =
-      record.state === 'running' && record.health === 'stalled'
-        ? 'failed'
-        : record.state
-    counts[state] += 1
+    counts[peerState({ ...record, agent_counts })] += 1
     counts.total += 1
   })
   return counts
+}
+
+// Only the state places one logo before another.
+const inState = ({ state }: LiveAgentPreview) => ({
+  id: '',
+  state,
+  started_at: 0,
+})
+
+/** The logos of the agents that `cardCounts` counts, those at work first. */
+function workerLogos(
+  orchestrators: LiveOrchestrator[],
+  total: number
+): PresenceCardModel['workerLogos'] {
+  // An API that sends no preview leaves the logos to the card's rows.
+  if (orchestrators.some((record) => !record.agent_preview)) return undefined
+  const shown = orchestrators
+    .flatMap((record, index) => [
+      ...(index
+        ? [
+            {
+              state: peerState(record),
+              harness: record.harness,
+              model: record.model,
+            },
+          ]
+        : []),
+      ...record.agent_preview!,
+    ])
+    .sort((a, b) => compareLiveAgents(inState(a), inState(b)))
+    .slice(0, LIVE_LIMITS.preview)
+    .map(({ state, harness, model }, index) => ({
+      ...presenceAgent(harness, model, null),
+      id: String(index),
+      live: state === 'running',
+      queued: state === 'queued',
+    }))
+  return shown.length ? { shown, more: total - shown.length } : undefined
 }
 
 function leadExecution(
@@ -154,6 +198,7 @@ export function toLivePresenceCard(
     lastActivityAt: execution.lastActivityAt,
     executions: [execution],
     agentCounts: counts,
+    workerLogos: workerLogos(orchestrators, counts.total),
     todos: [],
     taskCounts: { ...execution.taskCounts, blocked: 0, failed: 0 },
   }

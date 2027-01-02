@@ -35,6 +35,45 @@ describe('toLivePresenceCard', () => {
     expect(model.title).toBe('One data format')
   })
 
+  // Regression: PROJ-1792, no worker logos on a closed card.
+  it('draws up to four agents of both orchestrators, those at work first', () => {
+    const agent = (state: 'running' | 'failed' | 'finished') => ({
+      state,
+      harness: 'grok',
+      model: null,
+    })
+
+    const model = card(
+      liveOrchestrator('lead', {
+        agent_counts: liveCounts({ running: 1, finished: 3 }),
+        agent_preview: [
+          agent('running'),
+          agent('finished'),
+          agent('finished'),
+          agent('finished'),
+        ],
+      }),
+      liveOrchestrator('peer', {
+        last_active_at: 100,
+        health: 'stalled',
+        agent_counts: liveCounts({ failed: 1 }),
+        agent_preview: [agent('failed')],
+      })
+    )
+
+    expect(
+      model.workerLogos?.shown.map((logo) => [logo.harnessName, logo.live])
+    ).toEqual([
+      ['Grok Build', true],
+      // The stalled orchestrator, then its failed agent.
+      ['Claude Code', false],
+      ['Grok Build', false],
+      ['Grok Build', false],
+    ])
+    // Six agents: the four of the lead, the other orchestrator and its one.
+    expect(model.workerLogos?.more).toBe(2)
+  })
+
   it('adds up two orchestrators of one person on one Run', () => {
     const records = [
       liveOrchestrator('old', {

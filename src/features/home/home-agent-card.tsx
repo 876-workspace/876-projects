@@ -101,10 +101,14 @@ export function HomeAgentCard({
       .join(' '),
     open
   )
+  const closed = toLivePresenceCard(orchestrators, now, projectName)
   const model =
     open && sessions
-      ? toPresenceCard(runTree(sessions, now), now, projectName)
-      : toLivePresenceCard(orchestrators, now, projectName)
+      ? {
+          ...toPresenceCard(runTree(sessions, now), now, projectName),
+          workerLogos: closed.workerLogos,
+        }
+      : closed
   return (
     <li className="py-2">
       <LiveScopeCard

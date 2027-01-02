@@ -170,6 +170,15 @@ const orchestratorSchema: z.ZodType<LiveOrchestrator> = z.looseObject({
   goal: z.union([z.string(), goalSchema]).nullable(),
   issues: z.array(z.union([z.string(), issueSchema])),
   issue_keys: z.array(z.string()),
+  agent_preview: z
+    .array(
+      z.looseObject({
+        state: openEnum<LiveState>(),
+        harness: z.string().nullable(),
+        model: z.string().nullable(),
+      })
+    )
+    .optional(),
   agents: listSchema(agentSchema).optional(),
 })
 

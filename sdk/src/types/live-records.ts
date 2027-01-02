@@ -24,6 +24,12 @@ export interface LiveAgentCounts {
   failed: number
   total: number
 }
+/** An agent under an orchestrator, only what draws its logo. */
+export interface LiveAgentPreview {
+  state: LiveState
+  harness: string | null
+  model: string | null
+}
 export interface LiveTodoCounts {
   done: number
   total: number
@@ -120,6 +126,11 @@ export interface LiveOrchestrator extends LiveSession {
   /** At most 5, in the order of `issue_keys`. */
   issues: (string | LiveIssue)[]
   issue_keys: string[]
+  /**
+   * The first agents under it, in the order of the agent list; the others are
+   * the rest of `agent_counts.total`. Absent from an API that does not send it.
+   */
+  agent_preview?: LiveAgentPreview[]
   /** Only when expanded. */
   agents?: LiveList<LiveAgent>
 }
@@ -205,13 +216,15 @@ export const LIVE_LIMITS = {
   changes: { default: 50, max: 100 },
   /** Records of an expanded list, and the highest limit of a request that expands one. */
   expanded: 10,
+  /** Agents in `agent_preview`. */
+  preview: 4,
 } as const
 /** Highest size of an answer, in characters of JSON data. */
 export const LIVE_SIZES = {
-  orchestrator: 1_600,
+  orchestrator: 2_000,
   agent: 1_600,
   todo: 600,
-  orchestratorsOfExample: 6_000,
+  orchestratorsOfExample: 8_000,
   agentsPage: 24_000,
 } as const
 export const LIVE_TEXT = {
