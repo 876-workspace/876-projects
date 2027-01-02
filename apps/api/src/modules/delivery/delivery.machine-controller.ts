@@ -7,6 +7,7 @@ import {
   machineCommandRequestSchema,
   machineHeartbeatSchema,
   machineSessionsQuerySchema,
+  machineSessionStatesSchema,
 } from '@876/projects/contracts'
 import { sendProjectsResult } from '../../http/result.js'
 import { getActorUserId } from '../../http/session-auth.js'
@@ -40,6 +41,19 @@ export async function heartbeat(req: Request, res: Response) {
       machineId,
       token(req),
       machineHeartbeatSchema.parse(req.body)
+    )
+  )
+}
+
+export async function sessionStates(req: Request, res: Response) {
+  const { organizationId, machineId } = machineParams.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.machineSessionStates(
+      organizationId,
+      machineId,
+      token(req),
+      machineSessionStatesSchema.parse(req.body)
     )
   )
 }
@@ -124,7 +138,10 @@ export async function endStuckAgents(req: Request, res: Response) {
 
 export async function retire(req: Request, res: Response) {
   const { organizationId, machineId } = machineParams.parse(req.params)
-  return sendProjectsResult(res, await service.retireMachine(organizationId, machineId))
+  return sendProjectsResult(
+    res,
+    await service.retireMachine(organizationId, machineId)
+  )
 }
 
 export async function revoke(req: Request, res: Response) {

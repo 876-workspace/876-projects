@@ -26,6 +26,8 @@ import {
   type MachineEnrollment,
   type MachineHeartbeat,
   type MachineOpenSession,
+  type MachineSessionStates,
+  type MachineSessionStatesResponse,
   type machineSessionsQuerySchema,
   type OperationLock,
 } from '@876/projects/contracts'
@@ -34,6 +36,7 @@ import {
   listNativeOnMachine,
   listOpenOnMachine,
 } from '../agent-sessions/agent-session.machine-reads.js'
+import { reportSessionStates } from '../agent-sessions/session-state.service.js'
 import { z } from 'zod'
 import { getError } from '../../http/errors.js'
 import {
@@ -538,6 +541,29 @@ export async function machineOpenSessions(
     }),
     error: null,
   }
+}
+
+/**
+ * What a machine holds about its sessions. The same credential check as the
+ * open sessions; no person and no Run is part of it.
+ */
+export async function machineSessionStates(
+  organizationId: string,
+  machineId: string,
+  token: string | null,
+  report: MachineSessionStates
+): Promise<ServiceResult<MachineSessionStatesResponse>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant
+  const credential = token
+    ? await repository.findMachineCredential(
+        tenant.data.id,
+        machineId,
+        hash(token)
+      )
+    : null
+  if (!credential) return { data: null, error: getError('projects/forbidden') }
+  return reportSessionStates(organizationId, tenant, machineId, report)
 }
 
 export async function machineHeartbeat(

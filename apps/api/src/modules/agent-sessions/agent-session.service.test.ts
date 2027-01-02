@@ -1502,7 +1502,7 @@ Without Projects access, return report for orchestrator to save, then:
     expect(result.data?.currentTask).toBe('Ship')
     expect(result.data?.taskCounts).toEqual({ total: 2, done: 1 })
   })
-  it('keeps only the last active task in a replacement plan for that execution', async () => {
+  it('stores each status as sent, with two entries in progress', async () => {
     rows.push(
       row('root', {
         assignedTasks: [
@@ -1511,48 +1511,6 @@ Without Projects access, return report for orchestrator to save, then:
         ],
       })
     )
-    rows.push(
-      row('other', {
-        assignedTasks: [
-          {
-            id: 'other-task',
-            title: 'Other',
-            status: 'in-progress',
-            position: 0,
-          },
-        ],
-      })
-    )
-    const result = await service.update('org', 'root', {
-      tasks: [
-        { title: 'First', status: 'in_progress' },
-        { title: 'Second', status: 'in_progress' },
-      ],
-    })
-    expect(result.data?.tasks?.map((task) => task.status)).toEqual([
-      'pending',
-      'in_progress',
-    ])
-    expect(rows[1]!.assignedTasks[0]!.status).toBe('in-progress')
-    expect(tx.runTaskAttempt.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          taskId: 'first',
-          executionId: 'root',
-        }),
-        data: expect.objectContaining({ status: 'pending', startedAt: null }),
-      })
-    )
-  })
-  it('prefers a newly active task even when an old active task appears later', async () => {
-    rows.push(
-      row('root', {
-        assignedTasks: [
-          { id: 'first', title: 'First', status: 'pending', position: 0 },
-          { id: 'second', title: 'Second', status: 'in-progress', position: 1 },
-        ],
-      })
-    )
     const result = await service.update('org', 'root', {
       tasks: [
         { title: 'First', status: 'in_progress' },
@@ -1561,7 +1519,7 @@ Without Projects access, return report for orchestrator to save, then:
     })
     expect(result.data?.tasks?.map((task) => task.status)).toEqual([
       'in_progress',
-      'pending',
+      'in_progress',
     ])
   })
   it('observed identity overwrites reported; reported never overwrites observed', async () => {
@@ -2779,7 +2737,7 @@ describe('session activity', () => {
     )
   })
 
-  it('records identity and refreshes server activity + observed heartbeat when resuming by nativeRef', async () => {
+  it('records identity, and no process heartbeat, when resuming by nativeRef', async () => {
     rows.push(
       row('resumed', {
         nativeRef: 'claude-code:session-1',
@@ -2818,38 +2776,8 @@ describe('session activity', () => {
       harness: { value: 'claude-code', source: 'observed' },
       model: { value: 'claude-opus-4-6', source: 'observed' },
     })
-    expect(tx.executionRuntimeBinding.updateMany).toHaveBeenCalledWith({
-      where: {
-        tenantId: 'tenant',
-        executionId: 'resumed',
-        authority: { not: 'projects' },
-        runtimeStatus: { in: ['starting', 'connected', 'running'] },
-      },
-      data: {
-        heartbeatAt: timestamp,
-        runtimeUpdatedAt: timestamp,
-      },
-    })
-  })
-
-  it('refreshes observed runtime binding heartbeat on update', async () => {
-    rows.push(row('live-root'))
-    const updated = await service.update('org', 'live-root', {
-      note: 'still working via MCP',
-    })
-    expect(updated.error).toBeNull()
-    expect(tx.executionRuntimeBinding.updateMany).toHaveBeenCalledWith({
-      where: {
-        tenantId: 'tenant',
-        executionId: 'live-root',
-        authority: { not: 'projects' },
-        runtimeStatus: { in: ['starting', 'connected', 'running'] },
-      },
-      data: {
-        heartbeatAt: timestamp,
-        runtimeUpdatedAt: timestamp,
-      },
-    })
+    // A call is no proof of a running process; the machine reports that.
+    expect(tx.executionRuntimeBinding.updateMany).not.toHaveBeenCalled()
   })
 
   it('allows a root session with unset role to link cross-Run children via workerExecutionIds and promotes role to orchestrator', async () => {

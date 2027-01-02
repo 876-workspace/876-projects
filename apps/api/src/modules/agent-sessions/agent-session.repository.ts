@@ -172,6 +172,7 @@ const updatedSelect = {
   sessionActivitySource: true,
   sessionActivityTitle: true,
   identitySources: true,
+  todoSource: true,
   harnessKey: true,
   harnessVersion: true,
   rawModelIdentifier: true,
@@ -1122,18 +1123,6 @@ export async function touch(tenantId: string, id: string) {
     },
     data: { lastServerActivityAt: timestamp },
   })
-  if (prisma.executionRuntimeBinding?.updateMany) {
-    await prisma.executionRuntimeBinding.updateMany({
-      where: {
-        tenantId,
-        executionId: id,
-        authority: { not: 'projects' },
-        runtimeStatus: { in: ['starting', 'connected', 'running'] },
-        OR: [{ heartbeatAt: null }, { heartbeatAt: { lte: timestamp - 15n } }],
-      },
-      data: { heartbeatAt: timestamp, runtimeUpdatedAt: timestamp },
-    })
-  }
 }
 
 export async function findOpenRunByIssue(

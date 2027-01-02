@@ -97,6 +97,7 @@ import {
   mapSession,
   mapSessionStatus,
   NO_PROGRESS_MS,
+  taskStatus,
   type RuntimeInputs,
   type SessionRow,
 } from './agent-session.mapper.js'
@@ -410,6 +411,12 @@ function changesNothing(
     if (!isDeepStrictEqual(stored[column], value)) return false
   }
   if (!input.tasks) return true
+  // Not stored either way, so only its links can change something.
+  if (row.todoSource === 'tool')
+    return input.tasks.every(
+      (task) =>
+        task.issueId === undefined && task.workerExecutionIds === undefined
+    )
   const planStatus = {
     done: 'completed',
     in_progress: 'in-progress',
@@ -455,19 +462,70 @@ async function recordSessionHeard(
       sessionActivityAt,
     },
   })
-  if (heard.count === 0) return false
-  await refreshObservedRuntimeHeartbeat(tx, tenantId, id, timestamp)
-  return true
+  return heard.count > 0
 }
 
+/** One entry of a new list; the machine also names the tool's id of it. */
+type PlanEntry = NonNullable<UpdateAgentSessionInput['tasks']>[number] & {
+  nativeKey?: string
+}
+
+/**
+ * The stored task that each entry of a new list continues: the one with the
+ * tool's id, else one with the same title. A stored task with another id of the
+ * tool is another entry, whatever its title.
+ */
+function continuedTasks(
+  stored: SessionRow['assignedTasks'],
+  tasks: readonly PlanEntry[]
+) {
+  const remaining = new Set(stored)
+  const take = (
+    matches: (old: SessionRow['assignedTasks'][number]) => boolean
+  ) => {
+    const found = [...remaining].find(matches)
+    if (found) remaining.delete(found)
+    return found
+  }
+  const byKey = tasks.map((task) =>
+    task.nativeKey === undefined
+      ? undefined
+      : take((old) => old.nativeKey === task.nativeKey)
+  )
+  return tasks.map(
+    (task, position) =>
+      byKey[position] ??
+      take(
+        (old) =>
+          (task.nativeKey === undefined || !old.nativeKey) &&
+          normalized(old.title) === normalized(task.title)
+      )
+  )
+}
+
+/** A finished list that the tool cleared is kept until it writes a new one. */
+const allFinished = (stored: SessionRow['assignedTasks']) =>
+  stored.every((task) => ['done', 'skipped'].includes(taskStatus(task.status)))
+
+/**
+ * Replaces the to-do list of a session with the one sent, each status as sent.
+ * A list by hand on a session whose tool reports its own list changes only the
+ * links of the entries it names.
+ */
 async function replaceTasks(
   tx: Prisma.TransactionClient,
   row: SessionRow,
-  tasks: NonNullable<UpdateAgentSessionInput['tasks']>,
+  tasks: readonly PlanEntry[],
   timestamp: bigint,
-  resolvedIssues?: ReadonlyMap<string, Awaited<ReturnType<typeof resolveIssue>>>
+  resolvedIssues?: ReadonlyMap<
+    string,
+    Awaited<ReturnType<typeof resolveIssue>>
+  >,
+  source: 'tool' | 'hand' = 'hand'
 ) {
-  const remaining = [...row.assignedTasks]
+  if (source === 'tool' && !tasks.length && allFinished(row.assignedTasks))
+    return
+  const linksOnly = source === 'hand' && row.todoSource === 'tool'
   const workerIds = tasks.flatMap((task) => task.workerExecutionIds ?? [])
   if (new Set(workerIds).size !== workerIds.length)
     fail('projects/invalid-request', {
@@ -489,22 +547,8 @@ async function replaceTasks(
         'Invalid tasks.workerExecutionIds: Only an orchestrator can link workers.',
       description: 'Only an orchestrator can link workers.',
     })
+  const continued = continuedTasks(row.assignedTasks, tasks)
   const kept: string[] = []
-  // Prefer a newly active task; if several are new, the last one wins. The
-  // session lock serializes concurrent plan replacements.
-  const activePositions = tasks.flatMap((task, position) =>
-    task.status === 'in_progress' ? [position] : []
-  )
-  const newlyActive = activePositions.filter((position) => {
-    const old = row.assignedTasks.find(
-      (candidate) =>
-        normalized(candidate.title) === normalized(tasks[position]!.title)
-    )
-    return old?.status !== 'in-progress' && old?.status !== 'in_progress'
-  })
-  const activePosition = (
-    newlyActive.length ? newlyActive : activePositions
-  ).at(-1)
   for (const [position, inputTask] of tasks.entries()) {
     let task = inputTask
     if (task.issueId) {
@@ -530,17 +574,12 @@ async function replaceTasks(
       }
       task = { ...task, issueId: issue.id }
     }
-    const index = remaining.findIndex(
-      (old) => normalized(old.title) === normalized(task.title)
-    )
-    const old = index < 0 ? undefined : remaining.splice(index, 1)[0]
+    const old = continued[position]
     const status =
       task.status === 'done'
         ? 'completed'
         : task.status === 'in_progress'
-          ? position === activePosition
-            ? 'in-progress'
-            : 'pending'
+          ? 'in-progress'
           : task.status
     const startedAt =
       status === 'in-progress' || status === 'completed'
@@ -548,21 +587,38 @@ async function replaceTasks(
         : null
     const completedAt = status === 'completed' ? timestamp : null
     const canceledAt = null
-    if (
+    let taskId: string
+    if (linksOnly) {
+      if (!old) continue
+      taskId = old.id
+      if (task.issueId && task.issueId !== old.issueId)
+        await tx.runTask.update({
+          where: { id: old.id },
+          data: {
+            issueId: task.issueId,
+            updatedAt: timestamp,
+            revision: { increment: 1 },
+          },
+        })
+    } else if (
       old &&
       task.workerExecutionIds === undefined &&
+      (task.nativeKey === undefined || task.nativeKey === old.nativeKey) &&
       isSameTask(old, { ...task, status, position })
     ) {
       // Its clocks and revision move only when the task does.
       kept.push(old.id)
       continue
-    }
-    if (old) {
+    } else if (old) {
+      taskId = old.id
       await tx.runTask.update({
         where: { id: old.id },
         data: {
           title: task.title,
           ...(task.issueId ? { issueId: task.issueId } : {}),
+          ...(task.nativeKey === undefined
+            ? {}
+            : { nativeKey: task.nativeKey }),
           status,
           position,
           startedAt,
@@ -581,12 +637,11 @@ async function replaceTasks(
         },
         data: { status, startedAt, completedAt, updatedAt: timestamp },
       })
-      kept.push(old.id)
     } else {
-      const id = generateId('runTask')
+      taskId = generateId('runTask')
       const created = await createRunTaskInTransaction(
         {
-          id,
+          id: taskId,
           tenantId: row.tenantId,
           projectId: row.run.projectId,
           issueId: task.issueId ?? row.assignedIssueId ?? row.run.issueId,
@@ -604,6 +659,7 @@ async function replaceTasks(
           createdByUserId: null,
           createdByExecutionId: row.id,
           assignedExecutionId: row.id,
+          nativeKey: task.nativeKey ?? null,
           blockingReason: null,
           startedAt,
           completedAt,
@@ -613,12 +669,13 @@ async function replaceTasks(
           updatedAt: timestamp,
           runId: row.runId,
           executionId: row.id,
+          sessionList: true,
         },
         tx
       )
       if (!created) fail('agent-sessions/ended', { param: 'sessionId' })
-      kept.push(id)
     }
+    kept.push(taskId)
     if (
       task.workerExecutionIds !== undefined &&
       !(await repository.replaceTaskWorkers(
@@ -626,7 +683,7 @@ async function replaceTasks(
         row.tenantId,
         row.runId,
         row.id,
-        kept.at(-1)!,
+        taskId,
         task.workerExecutionIds,
         timestamp
       ))
@@ -636,7 +693,7 @@ async function replaceTasks(
             tx,
             row.tenantId,
             row.id,
-            kept.at(-1)!,
+            taskId,
             task.workerExecutionIds
           )) ?? null)
         : null
@@ -650,16 +707,20 @@ async function replaceTasks(
       })
     }
   }
-  if (
-    row.role !== 'orchestrator' &&
+  const session = {
+    ...(row.role !== 'orchestrator' &&
     tasks.some((task) => (task.workerExecutionIds?.length ?? 0) > 0)
-  ) {
+      ? { role: 'orchestrator' }
+      : {}),
+    ...(source === 'hand' && !row.todoSource ? { todoSource: 'hand' } : {}),
+  }
+  if (Object.keys(session).length)
     await tx.execution.update({
       where: { id: row.id },
-      data: { role: 'orchestrator', updatedAt: timestamp },
+      data: { ...session, updatedAt: timestamp },
     })
-  }
-  if (remaining.length === 0) return
+  if (linksOnly || row.assignedTasks.every((old) => continued.includes(old)))
+    return
   await tx.runTask.deleteMany({
     where: {
       tenantId: row.tenantId,
@@ -667,6 +728,43 @@ async function replaceTasks(
       id: { notIn: kept },
     },
   })
+}
+
+/**
+ * Stores the list that the machine read from the tool, in a transaction of its
+ * own. The tool is the source of the list from then on.
+ */
+export function replaceToolTasks(
+  organizationId: string,
+  sessionId: string,
+  list: {
+    tasks: readonly PlanEntry[]
+    /** Of the entries as the machine sent them, before secrets were removed. */
+    fingerprint: string
+    timestamp: bigint
+  },
+  tenant: Awaited<ReturnType<typeof resolveEnabledTenant>>
+) {
+  return execute(
+    organizationId,
+    async (tx, tenantId) => {
+      const row = await lockedSession(tx, tenantId, sessionId)
+      const { timestamp } = list
+      await replaceTasks(tx, row, list.tasks, timestamp, undefined, 'tool')
+      await tx.execution.update({
+        where: { id: sessionId },
+        data: {
+          todoSource: 'tool',
+          todosFingerprint: list.fingerprint,
+          todosConfirmedAt: timestamp,
+          lastServerActivityAt: timestamp,
+          lastSessionUpdateAt: timestamp,
+          updatedAt: timestamp,
+        },
+      })
+    },
+    tenant
+  )
 }
 function findSession(
   roots: AgentSession[],
@@ -1234,27 +1332,6 @@ function hasRuntimeAttachment(input: StartAgentSessionInput): boolean {
     input.runRef !== undefined ||
     input.pid !== undefined
   )
-}
-
-async function refreshObservedRuntimeHeartbeat(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  executionId: string,
-  timestamp: bigint
-) {
-  if (typeof tx.executionRuntimeBinding?.updateMany !== 'function') return
-  await tx.executionRuntimeBinding.updateMany({
-    where: {
-      tenantId,
-      executionId,
-      authority: { not: 'projects' },
-      runtimeStatus: { in: ['starting', 'connected', 'running'] },
-    },
-    data: {
-      heartbeatAt: timestamp,
-      runtimeUpdatedAt: timestamp,
-    },
-  })
 }
 
 async function attachSessionRuntime(
@@ -2161,16 +2238,14 @@ export async function start(
           title,
           status: 'pending' as const,
         }))
+      let todosIgnored = false
       if (assignsRoot && plan) {
         const row = await repository.retrieve(tx, tenantId, existingByRef.id)
-        if (row) await replaceTasks(tx, row, plan, timestamp)
+        if (row) {
+          await replaceTasks(tx, row, plan, timestamp)
+          todosIgnored = row.todoSource === 'tool'
+        }
       }
-      await refreshObservedRuntimeHeartbeat(
-        tx,
-        tenantId,
-        existingByRef.id,
-        timestamp
-      )
       await attachSessionRuntime(
         tx,
         tenantId,
@@ -2192,7 +2267,10 @@ export async function start(
         existingByRef.id
       )
       return {
-        session: withTakeoverWarning(session, takeover),
+        session: {
+          ...withTakeoverWarning(session, takeover),
+          ...(todosIgnored ? { todosIgnored } : {}),
+        },
         url: sessionWebUrl(existingByRef.id),
         workerBrief: workerBrief(
           existingByRef.parentExecutionId ? existingByRef.id : '{sessionId}',
@@ -2373,6 +2451,9 @@ export async function start(
         sessionStage: input.stage ?? 'implementing',
         ...(assignedIssueId ? { assignedIssueId } : {}),
         lastServerActivityAt: timestamp,
+        ...(input.tasks?.length || input.plan?.length
+          ? { todoSource: 'hand' }
+          : {}),
         ...(input.nativeRef ? { nativeRef: input.nativeRef } : {}),
         ...identityPatch(input.identity),
       },
@@ -2396,16 +2477,12 @@ export async function start(
         }))
     if (plan.length) {
       const taskIds = plan.map(() => generateId('runTask'))
-      let activeSeen = false
       const states = plan.map((entry) => {
-        // Only the first in-progress step stays active, as in replaceTasks.
         const status =
           entry.status === 'done'
             ? 'completed'
             : entry.status === 'in_progress'
-              ? activeSeen
-                ? 'pending'
-                : ((activeSeen = true), 'in-progress')
+              ? 'in-progress'
               : entry.status
         return {
           status,
@@ -2725,6 +2802,10 @@ export async function update(
       const timestamp = now()
       // Most updates repeat what is recorded. Those need no lock on the Run: the
       // clocks they write hold whatever another update changes meanwhile.
+      const answer = async (ignored: boolean) => ({
+        ...(await sessionById(tx, tenantId, organizationId, id)),
+        ...(input.tasks && ignored ? { todosIgnored: true } : {}),
+      })
       if (!targetContext) {
         const current = await repository.retrieveUpdated(tx, tenantId, id)
         if (current && !current.finishedAt && !current.sessionOutcome) {
@@ -2739,7 +2820,7 @@ export async function update(
               timestamp
             ))
           )
-            return sessionById(tx, tenantId, organizationId, id)
+            return answer(current.todoSource === 'tool')
         }
       }
       const row = await lockedSession(tx, tenantId, id)
@@ -2964,7 +3045,6 @@ export async function update(
           })
         }
       }
-      await refreshObservedRuntimeHeartbeat(tx, tenantId, id, timestamp)
       if (moved || (input.stage && stageChanged))
         await recordStage(tx, {
           tenantId,
@@ -3011,7 +3091,7 @@ export async function update(
           })
         : NO_TAKEOVER
       return withTakeoverWarning(
-        await sessionById(tx, tenantId, organizationId, id),
+        await answer(row.todoSource === 'tool'),
         takeover
       )
     },

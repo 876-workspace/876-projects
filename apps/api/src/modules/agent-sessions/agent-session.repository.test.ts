@@ -403,26 +403,10 @@ describe('agent session activity repository', () => {
     ])
   })
 
-  it('refreshes non-projects live runtime binding heartbeat when touch updates a session', async () => {
+  it('does not make a process look heard when touch records a call', async () => {
     updateMany.mockResolvedValueOnce({ count: 1 })
-    bindingUpdateMany.mockResolvedValueOnce({ count: 1 })
     await touch('tenant', 'exec-live')
-    expect(bindingUpdateMany).toHaveBeenCalledWith({
-      where: {
-        tenantId: 'tenant',
-        executionId: 'exec-live',
-        authority: { not: 'projects' },
-        runtimeStatus: { in: ['starting', 'connected', 'running'] },
-        OR: [
-          { heartbeatAt: null },
-          { heartbeatAt: { lte: expect.any(BigInt) } },
-        ],
-      },
-      data: {
-        heartbeatAt: expect.any(BigInt),
-        runtimeUpdatedAt: expect.any(BigInt),
-      },
-    })
+    expect(bindingUpdateMany).not.toHaveBeenCalled()
   })
 
   it('omits candidates that updateMany did not actually change (race condition, Item 20)', async () => {

@@ -1213,11 +1213,30 @@ describe('liveActivity', () => {
     title: null,
   }
   const now = Date.parse('2026-12-20T15:11:00.000Z')
-  const quiet = { currentTool: null, workSignalAt: null, now }
+  const quiet = {
+    currentTool: null,
+    workSignalAt: null,
+    confirmedAt: null,
+    now,
+  }
 
   it('reads activity with no sign within the idle limit as unknown', () => {
     const later = { ...quiet, now: Date.parse('2026-12-20T18:00:00.000Z') }
     expect(liveActivity(waiting, 'stalled', later)).toBeNull()
+  })
+
+  it('judges a line by its last confirmation, and by no other signal', () => {
+    const later = { ...quiet, now: Date.parse('2026-12-20T18:00:00.000Z') }
+    const confirmedAt = '2026-12-20T17:59:00.000Z'
+    expect(liveActivity(waiting, 'active', { ...later, confirmedAt })).toEqual(
+      waiting
+    )
+    expect(
+      liveActivity({ ...waiting, kind: 'editing' }, 'active', {
+        ...later,
+        workSignalAt: confirmedAt,
+      })
+    ).toBeNull()
   })
 
   it('shows no live activity once the session ended', () => {
@@ -1240,6 +1259,7 @@ describe('liveActivity', () => {
           startedAt: '2026-12-20T15:05:00.000Z',
         },
         now,
+        confirmedAt: null,
         workSignalAt: '2026-12-20T15:05:00.000Z',
       })
     ).toEqual({
@@ -1257,6 +1277,7 @@ describe('liveActivity', () => {
           startedAt: '2026-12-20T15:05:00.000Z',
         },
         now,
+        confirmedAt: null,
         workSignalAt: null,
       })?.kind
     ).toBe('running')
@@ -1267,6 +1288,7 @@ describe('liveActivity', () => {
       liveActivity(waiting, 'active', {
         currentTool: null,
         now,
+        confirmedAt: null,
         workSignalAt: '2026-12-20T15:10:00.000Z',
       })
     ).toBeNull()
@@ -1274,6 +1296,7 @@ describe('liveActivity', () => {
       liveActivity(waiting, 'idle', {
         currentTool: null,
         now,
+        confirmedAt: null,
         workSignalAt: '2026-12-20T15:00:20.000Z',
       })
     ).toEqual(waiting)

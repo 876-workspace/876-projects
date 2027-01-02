@@ -332,7 +332,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       // session that names a model reads the catalog in two more. The rest are
       // the locks and writes of the start itself.
       expect(counts).toEqual({
-        again: [15, 15],
+        again: [14, 14],
         worker: [25, 25],
         root: [20, 20],
       })

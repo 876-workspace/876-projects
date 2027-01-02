@@ -216,10 +216,17 @@ export async function createTask(
     updatedAt: bigint
     runId?: string | null
     executionId?: string | null
+    nativeKey?: string | null
+    /**
+     * An entry of a session's own list: stored as sent beside other active ones,
+     * and into a closed Run while the session is still open. The caller holds
+     * the Run lock.
+     */
+    sessionList?: boolean
   },
   transaction?: Prisma.TransactionClient
 ): Promise<TaskRow | null> {
-  const { runId, executionId, ...task } = params
+  const { runId, executionId, sessionList, ...task } = params
   const write = async (tx: Prisma.TransactionClient) => {
     const assignedRun =
       !runId && task.assignedExecutionId
@@ -230,11 +237,17 @@ export async function createTask(
         : null
     const lockRunId = runId ?? assignedRun?.runId
     if (
+      !sessionList &&
       lockRunId &&
       !(await lockMutableTaskRun(tx, params.tenantId, lockRunId))
     )
       return null
-    if (lockRunId && task.assignedExecutionId && task.status === 'in-progress')
+    if (
+      !sessionList &&
+      lockRunId &&
+      task.assignedExecutionId &&
+      task.status === 'in-progress'
+    )
       await clearOtherActiveTasks(
         tx,
         task.tenantId,

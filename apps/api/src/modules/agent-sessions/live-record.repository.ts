@@ -222,6 +222,7 @@ export type RecordTask = {
   title: string
   status: string
   issueId: string
+  startedAt: number | null
 }
 
 /** One Execution with what its record shows. */
@@ -241,6 +242,8 @@ export type RecordSession = {
   sessionActivityKind: string | null
   sessionActivitySource: string | null
   sessionActivityAt: bigint | null
+  /** Judges the line above; Phase 6 shows it. */
+  activityConfirmedAt: bigint | null
   identitySources: Prisma.JsonValue
   harnessKey: string | null
   modelKey: string | null
@@ -341,6 +344,7 @@ export async function recordRows(
           e.session_activity_kind AS "sessionActivityKind",
           e.session_activity_source AS "sessionActivitySource",
           e.session_activity_at AS "sessionActivityAt",
+          e.activity_confirmed_at AS "activityConfirmedAt",
           e.identity_sources AS "identitySources",
           e.harness_key AS "harnessKey", e.model_key AS "modelKey",
           e.raw_model_identifier AS "rawModelIdentifier",
@@ -421,7 +425,7 @@ export async function recordRows(
         WHERE e.tenant_id = ${tenantId} AND e.id = ANY(${[...ids]}::text[])
       ), todos AS MATERIALIZED (
         SELECT id, assigned_execution_id AS "executionId", title, status,
-          issue_id AS "issueId", position
+          issue_id AS "issueId", position, started_at AS "startedAt"
         FROM projects_run_tasks
         WHERE tenant_id = ${tenantId}
           AND assigned_execution_id IN (SELECT id FROM shown)
@@ -485,6 +489,7 @@ export async function recordRows(
               'lastMcpActivityAt',
               'lastRuntimeEventAt',
               'sessionActivityAt',
+              'activityConfirmedAt',
             ]),
             binding:
               binding && bigints(binding, ['heartbeatAt', 'runtimeUpdatedAt']),

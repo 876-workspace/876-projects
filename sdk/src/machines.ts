@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { AGENT_ACTIVITY_KINDS } from './agent-activity.js'
+import { SESSION_STATE_LIMITS } from './session-states.js'
 import {
   operationLockSchema,
   type OperationLock,
@@ -463,6 +465,88 @@ export type CollectionLeaseRequest = z.infer<
   typeof collectionLeaseRequestSchema
 >
 export type CollectionLease = z.infer<typeof collectionLeaseSchema>
+/** A title may arrive uncut; both sides cut it with `normalizeTodos`. */
+const reportedTodoSchema = z
+  .object({
+    key: z.string().min(1).max(200),
+    title: z.string().max(10_000),
+    status: z.enum(['pending', 'in_progress', 'done', 'skipped']),
+  })
+  .strict()
+const reportedSessionStateSchema = z
+  .object({
+    session: z.string().min(1).max(200),
+    /** Null for a sub-agent, which has no process of its own. */
+    process: z.enum(['running', 'exited']).nullable(),
+    /** Null when the tool keeps no list, or its record cannot be read. */
+    todos: z
+      .object({
+        fingerprint: z.string().regex(/^[0-9a-f]{64}$/),
+        /** Sent only when the server asked for them. */
+        items: z
+          .array(reportedTodoSchema)
+          .max(SESSION_STATE_LIMITS.todos)
+          .refine(
+            (items) =>
+              new Set(items.map((item) => item.key)).size === items.length,
+            'Each key may appear once.'
+          )
+          .optional(),
+      })
+      .strict()
+      .nullable(),
+    unreadable: z.string().max(200).optional(),
+    /** Replaces the stored line; null clears it, absent leaves it unconfirmed. */
+    activity: z
+      .object({
+        text: z.string().max(1000),
+        kind: z.enum(AGENT_ACTIVITY_KINDS),
+        /** Unix seconds. */
+        at: z.number().int().nonnegative(),
+      })
+      .strict()
+      .nullable()
+      .optional(),
+    model: z.string().min(1).max(200).optional(),
+    effort: z.string().min(1).max(100).optional(),
+    folder: z.string().max(1000).optional(),
+    branch: z.string().max(300).optional(),
+  })
+  .strict()
+/** Everything a machine holds about its sessions, in one request. */
+export const machineSessionStatesSchema = z
+  .object({
+    sessions: z
+      .array(reportedSessionStateSchema)
+      .max(SESSION_STATE_LIMITS.sessions)
+      .refine(
+        (sessions) =>
+          new Set(sessions.map((entry) => entry.session)).size ===
+          sessions.length,
+        'Each session may appear once.'
+      ),
+  })
+  .strict()
+export type MachineSessionStates = z.infer<typeof machineSessionStatesSchema>
+export type ReportedSessionState = MachineSessionStates['sessions'][number]
+export const machineSessionStateResultSchema = z.object({
+  session: z.string(),
+  state: z.enum(['confirmed', 'todos-needed', 'refused']),
+  reason: z
+    .enum(['not-on-this-machine', 'session-ended', 'not-found'])
+    .optional(),
+})
+export type MachineSessionStateResult = z.infer<
+  typeof machineSessionStateResultSchema
+>
+/** One answer for each session sent, in the same order. */
+export const machineSessionStatesResponseSchema = z.object({
+  object: z.literal('list'),
+  data: z.array(machineSessionStateResultSchema),
+})
+export type MachineSessionStatesResponse = z.infer<
+  typeof machineSessionStatesResponseSchema
+>
 /** Paths one managed checkout has changed and not committed; paths only, never content. */
 export const checkoutReportSchema = z.object({
   /** Hash of the checkout path; the path itself stays on the machine. */

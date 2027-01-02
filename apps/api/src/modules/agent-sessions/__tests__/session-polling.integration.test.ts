@@ -362,7 +362,8 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const binding = await prisma.executionRuntimeBinding.findUniqueOrThrow({
         where: { executionId: workerId },
       })
-      expect(binding.heartbeatAt! > past + 500n).toBe(true)
+      // A call is no proof of a running process; only the machine reports that.
+      expect(binding.heartbeatAt).toBe(past)
     })
 
     it('refuses an unchanged update of a session that has ended', async () => {

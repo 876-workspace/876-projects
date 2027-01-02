@@ -473,6 +473,7 @@ type ExecutionRecord = {
   lastServerActivityAt: number | null
   lastSessionUpdateAt: number | null
   sessionActivityAt: number | null
+  activityConfirmedAt: number | null
 }
 type ProjectionDates =
   | 'currentActivityAt'
@@ -574,6 +575,7 @@ export async function sessionDetails(
           e.session_activity_source AS "sessionActivitySource",
           e.session_activity_title AS "sessionActivityTitle",
           e.session_activity_at AS "sessionActivityAt",
+          e.activity_confirmed_at AS "activityConfirmedAt",
           e.identity_sources AS "identitySources", e.harness_key AS "harnessKey",
           e.harness_version AS "harnessVersion", e.model_key AS "modelKey",
           e.raw_model_identifier AS "rawModelIdentifier",
@@ -880,6 +882,7 @@ function joinRows(
           'lastServerActivityAt',
           'lastSessionUpdateAt',
           'sessionActivityAt',
+          'activityConfirmedAt',
         ]),
         tenantId,
         run: runs.get(execution.runId),
