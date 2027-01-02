@@ -120,6 +120,7 @@ export function ProjectsWebhookEndpointList({
 }) {
   return (
     <CompleteList
+      surface="page"
       resource="projects.webhooks"
       copy={COPY}
       rows={endpoints}

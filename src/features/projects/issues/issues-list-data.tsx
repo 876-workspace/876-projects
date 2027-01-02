@@ -11,7 +11,7 @@ import {
 } from '@/design-system/adaptive/resource-list/list-state'
 import { ListStateView } from '@/design-system/adaptive/resource-list/list-state-view'
 import { PhoneListBody } from '@/design-system/adaptive/resource-list/phone-list-body'
-import { usePublishListFooter } from '@/design-system/adaptive/resource-list/resource-list-context'
+import { DataTablePagination } from '@/design-system/data/data-table-pagination'
 import { DataTableSkeleton } from '@/design-system/data/data-table-skeleton'
 import { Skeleton } from '@/design-system/data/skeleton'
 import { useResourceViewContext, ViewNeedsRepair } from '@/design-system/views'
@@ -42,7 +42,14 @@ import { useGroupNames } from './use-issue-groups'
  * The rows of an Issue list as its view draws them: a table, a condensed list
  * or a board, and two-line rows on a phone.
  */
-export function IssuesListData({ served }: { served?: ServedRows<IssuePage> }) {
+export function IssuesListData({
+  served,
+  surface,
+}: {
+  served?: ServedRows<IssuePage>
+  /** `page` on the Issues page, whose table runs to the edges of the window. */
+  surface?: 'page'
+}) {
   const view = useResourceViewContext()
   const compact = useIsCompact()
   if (view.needsRepair) return <ViewNeedsRepair />
@@ -50,8 +57,11 @@ export function IssuesListData({ served }: { served?: ServedRows<IssuePage> }) {
   if (compact && !board) return <IssuesPhoneList served={served} />
   const fixedLimit = board ? BOARD_PAGE_LIMIT : undefined
   return (
-    <ViewRowsBoundary fixedLimit={fixedLimit} fallback={<IssuesLoading />}>
-      <IssueRows served={served} fixedLimit={fixedLimit} />
+    <ViewRowsBoundary
+      fixedLimit={fixedLimit}
+      fallback={<IssuesLoading surface={surface} />}
+    >
+      <IssueRows served={served} fixedLimit={fixedLimit} surface={surface} />
     </ViewRowsBoundary>
   )
 }
@@ -59,9 +69,11 @@ export function IssuesListData({ served }: { served?: ServedRows<IssuePage> }) {
 function IssueRows({
   served,
   fixedLimit,
+  surface,
 }: {
   served?: ServedRows<IssuePage>
   fixedLimit?: number
+  surface?: 'page'
 }) {
   const { api } = useIssuesContext()
   const view = useResourceViewContext()
@@ -72,20 +84,7 @@ function IssueRows({
   const page = state.status === 'ready' ? state.data : null
   const issues = useOptimisticIssues(page?.data ?? NO_ISSUES)
   useGroupNames(issues)
-  usePublishListFooter(
-    page && fixedLimit === undefined
-      ? {
-          mode: 'pager',
-          firstId: issues[0]?.id ?? null,
-          lastId: issues.at(-1)?.id ?? null,
-          hasMore: page.has_more,
-          count: issues.length,
-          limit,
-        }
-      : null
-  )
-
-  if (state.status === 'loading') return <IssuesLoading />
+  if (state.status === 'loading') return <IssuesLoading surface={surface} />
   const error = state.status === 'error' ? state : null
   const kind = chooseListState({
     error,
@@ -104,20 +103,31 @@ function IssueRows({
     )
 
   return (
-    <IssueSelectionFrame issues={issues}>
-      <IssueRowMenus>
-        {view.layout === 'board' ? (
-          <IssuesBoardLayout
-            issues={issues}
-            hasMore={page?.has_more ?? false}
-          />
-        ) : view.layout === 'list' ? (
-          <IssuesListLayout issues={issues} />
-        ) : (
-          <IssuesTableLayout issues={issues} />
-        )}
-      </IssueRowMenus>
-    </IssueSelectionFrame>
+    <>
+      <IssueSelectionFrame issues={issues}>
+        <IssueRowMenus>
+          {view.layout === 'board' ? (
+            <IssuesBoardLayout
+              issues={issues}
+              hasMore={page?.has_more ?? false}
+            />
+          ) : view.layout === 'list' ? (
+            <IssuesListLayout issues={issues} />
+          ) : (
+            <IssuesTableLayout issues={issues} surface={surface} />
+          )}
+        </IssueRowMenus>
+      </IssueSelectionFrame>
+      {page && fixedLimit === undefined && issues.length > 0 ? (
+        <DataTablePagination
+          firstId={issues[0]?.id ?? null}
+          lastId={issues.at(-1)?.id ?? null}
+          hasMore={page.has_more}
+          count={issues.length}
+          limit={limit}
+        />
+      ) : null}
+    </>
   )
 }
 
@@ -167,7 +177,7 @@ function IssuesPhoneList({ served }: { served?: ServedRows<IssuePage> }) {
 }
 
 /** The list's shape while its rows are read. */
-function IssuesLoading() {
+function IssuesLoading({ surface }: { surface?: 'page' }) {
   const view = useResourceViewContext()
   const compact = useIsCompact()
   if (view.layout === 'board')
@@ -187,11 +197,15 @@ function IssuesLoading() {
     )
   if (compact) return <PhoneRecordListLoading />
   return (
-    <div role="status" aria-label="Loading issues">
-      <DataTableSkeleton
-        resource={view.resource}
-        columnIds={view.activeColumns}
-      />
-    </div>
+    <>
+      <div role="status" aria-label="Loading issues">
+        <DataTableSkeleton
+          resource={view.resource}
+          columnIds={view.activeColumns}
+          surface={view.layout === 'table' ? surface : undefined}
+        />
+      </div>
+      <DataTablePagination pending />
+    </>
   )
 }

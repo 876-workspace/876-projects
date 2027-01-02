@@ -1,7 +1,7 @@
 import { cn } from '../lib/utils.js'
 import { Skeleton } from './skeleton.js'
 
-const MAX_LOADING_ROWS = 6
+const MAX_LOADING_ROWS = 7
 
 /**
  * Placeholder for the condensed row-list "list" view. Server Component, no
@@ -13,7 +13,7 @@ function DataListSkeleton({
   card = true,
   className,
 }: {
-  /** Number of placeholder rows. Capped at 6. */
+  /** Number of placeholder rows. Capped at 7. */
   rows?: number
   /** Wrap in the standard `ds-card` surface. */
   card?: boolean

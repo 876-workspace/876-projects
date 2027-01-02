@@ -116,6 +116,7 @@ export function ProjectsTemplateList({
       // A team shows its templates as one part of its page.
       search={header ? SEARCH : undefined}
       header={header}
+      surface={header ? 'page' : undefined}
       error={error}
     />
   )

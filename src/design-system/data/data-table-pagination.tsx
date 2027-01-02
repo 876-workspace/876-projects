@@ -8,8 +8,10 @@ import { ChevronLeft, ChevronRight } from '@/components/ui/icons'
 import {
   DATA_TABLE_DEFAULT_LIMIT,
   DATA_TABLE_LIMIT_OPTIONS,
+  resolveDataTableLimit,
   type DataTableLimit,
 } from '@/components/ui/lib/data-table-limit'
+import { Skeleton } from '@/design-system/data/skeleton'
 import {
   Select,
   SelectContent,
@@ -46,11 +48,16 @@ export type DataTablePaginationProps = {
   ariaLabel?: string
   /** Show the "N records" caption. A list that states its count in its header turns it off. */
   showCount?: boolean
+  /**
+   * The rows are still being read: Previous and Next are disabled, Rows per
+   * page shows the value in the URL, and only the count is a placeholder.
+   */
+  pending?: boolean
   className?: string
 }
 
 const PAGER_BUTTON =
-  'border-line-strong text-fg hover:bg-hover focus-visible:ring-(--console-focus) inline-flex size-control-sm items-center justify-center rounded-pill border bg-transparent transition-colors outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-40'
+  'border-line-strong text-fg hover:bg-hover focus-visible:ring-(--console-focus) inline-flex size-control-sm cursor-pointer items-center justify-center rounded-pill border bg-transparent transition-colors outline-none focus-visible:ring-2 disabled:cursor-default disabled:pointer-events-none disabled:opacity-40'
 
 /**
  * Pagination row rendered immediately below a list/table surface: a record count, a "Rows
@@ -64,7 +71,8 @@ export function DataTablePagination({
   lastId = null,
   hasMore = false,
   count = 0,
-  limit = DATA_TABLE_DEFAULT_LIMIT,
+  limit: givenLimit,
+  pending = false,
   hidden = false,
   previousHref,
   nextHref,
@@ -96,8 +104,16 @@ export function DataTablePagination({
   const canGoNext = explicitMode
     ? Boolean(nextHref)
     : hasMore && Boolean(lastId)
+  const limit =
+    givenLimit ??
+    (pending
+      ? resolveDataTableLimit(searchParams.get('limit') ?? undefined)
+      : DATA_TABLE_DEFAULT_LIMIT)
 
-  if (hidden || (!explicitMode && count === 0 && !hasBefore && !hasMore))
+  if (
+    hidden ||
+    (!pending && !explicitMode && count === 0 && !hasBefore && !hasMore)
+  )
     return null
 
   function hrefFor(params: Record<string, string | undefined>): string {
@@ -182,7 +198,10 @@ export function DataTablePagination({
       className={cn('flex items-center justify-between gap-3', className)}
     >
       <div className="flex items-center gap-4">
-        {showCount ? (
+        {showCount && pending ? (
+          // About the width of "Showing 20 records", so nothing beside it moves.
+          <Skeleton className="h-4 w-30" />
+        ) : showCount ? (
           <p className="text-small text-fg-muted">
             {countLabel ?? (
               <>

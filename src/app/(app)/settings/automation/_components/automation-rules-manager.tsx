@@ -195,6 +195,7 @@ export function AutomationRulesManager({
 
   return (
     <CompleteList
+      surface="page"
       resource="projects.automation-rules"
       copy={COPY}
       rows={rows}

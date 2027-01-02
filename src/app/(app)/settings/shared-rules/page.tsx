@@ -2,7 +2,7 @@ import { Suspense } from 'react'
 
 import { PageTitle } from '@/design-system/layout/page'
 import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
-import { Skeleton } from '@/design-system/data/skeleton'
+import { DataTableSkeleton } from '@/design-system/data/data-table-skeleton'
 import { SharedRulesData } from '@/features/guidance/components/shared-rules-data'
 import { canAccess } from '@/lib/auth/access-context'
 import {
@@ -11,6 +11,15 @@ import {
 } from '@/lib/auth/require-projects-context'
 
 export const metadata = { title: 'Shared rules' }
+
+const COLUMNS = [
+  'Name',
+  'Kind',
+  'Applies to',
+  'Revision',
+  'Size',
+  'Repositories in sync',
+].map((label) => ({ label }))
 
 export default async function SharedRulesPage() {
   const access = await requireAppAccess({
@@ -25,10 +34,15 @@ export default async function SharedRulesPage() {
       <PageHeader.Root>
         <PageHeader.Title>
           <PageTitle>Shared rules</PageTitle>
-          <p className="sr-only">Rules and skills written once and used by the Projects and repositories you choose.</p>
+          <p className="sr-only">
+            Rules and skills written once and used by the Projects and
+            repositories you choose.
+          </p>
         </PageHeader.Title>
       </PageHeader.Root>
-      <Suspense fallback={<Skeleton className="h-64" />}>
+      <Suspense
+        fallback={<DataTableSkeleton columns={COLUMNS} surface="page" />}
+      >
         <SharedRulesData orgId={orgId} canEdit={canEdit} />
       </Suspense>
     </div>

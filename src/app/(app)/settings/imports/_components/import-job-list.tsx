@@ -124,6 +124,7 @@ export function ProjectsImportJobList({
 }) {
   return (
     <CompleteList
+      surface="page"
       resource="projects.imports"
       copy={COPY}
       rows={jobs}

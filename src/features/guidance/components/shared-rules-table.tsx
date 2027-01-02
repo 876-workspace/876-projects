@@ -290,6 +290,7 @@ export function SharedRulesTable({
       ) : null}
 
       <CompleteList
+        surface="page"
         resource="projects.shared-rules"
         copy={COPY}
         rows={sharedRules}

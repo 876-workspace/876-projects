@@ -40,6 +40,8 @@ export type CompleteListProps<Row extends { id: string }> = {
   header?: { title: ReactNode; actions?: readonly PageAction[] }
   /** Between the header and the rows. */
   children?: ReactNode
+  /** `page` when this list is its page's own, not a part of a record. */
+  surface?: 'page'
 }
 
 const NO_ACTIONS: readonly PageAction[] = []
@@ -59,6 +61,7 @@ export function CompleteList<Row extends { id: string }>({
   error = null,
   header,
   children,
+  surface,
 }: CompleteListProps<Row>) {
   const router = useRouter()
   const pathname = usePathname()
@@ -125,7 +128,10 @@ export function CompleteList<Row extends { id: string }>({
       {stateView ?? (
         <ResourceList.Body
           desktop={
-            <Card className="px-card">
+            <Card
+              className="px-card"
+              data-list-surface={surface === 'page' ? '' : undefined}
+            >
               <DataTable
                 columns={columns}
                 data={shown}

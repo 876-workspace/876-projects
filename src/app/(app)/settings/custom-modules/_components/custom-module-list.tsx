@@ -107,6 +107,7 @@ export function ProjectsCustomModuleList({
 
   return (
     <CompleteList
+      surface="page"
       resource="projects.custom-modules"
       copy={COPY}
       rows={modules}

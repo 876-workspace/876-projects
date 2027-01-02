@@ -188,6 +188,7 @@ export function LayoutsSettings({
 
   return (
     <CompleteList
+      surface="page"
       resource="projects.layouts"
       copy={COPY}
       rows={rows}

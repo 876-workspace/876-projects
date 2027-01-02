@@ -94,7 +94,7 @@ export function IssuesSection({
           error={reference.error}
         />
       ) : null}
-      <IssuesListData served={served} />
+      <IssuesListData served={served} surface="page" />
       <ResourceList.Footer />
     </ResourceList.Root>
   )

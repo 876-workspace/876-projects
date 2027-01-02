@@ -166,6 +166,7 @@ export function ProjectsIntegrationClientList({
 
   return (
     <CompleteList
+      surface="page"
       resource="projects.integration-clients"
       copy={COPY}
       rows={clients}

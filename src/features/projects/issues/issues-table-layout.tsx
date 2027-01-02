@@ -29,7 +29,13 @@ const MENU_COLUMN = {
   ),
 }
 
-export function IssuesTableLayout({ issues }: { issues: Issue[] }) {
+export function IssuesTableLayout({
+  issues,
+  surface,
+}: {
+  issues: Issue[]
+  surface?: 'page'
+}) {
   const view = useResourceViewContext()
   const { reference } = useIssuesContext()
   const hrefFor = useIssueHref()
@@ -54,7 +60,10 @@ export function IssuesTableLayout({ issues }: { issues: Issue[] }) {
   )
 
   return (
-    <Card className="px-card">
+    <Card
+      className="px-card"
+      data-list-surface={surface === 'page' ? '' : undefined}
+    >
       <DataTable
         {...table}
         columns={[...columns, MENU_COLUMN]}

@@ -180,6 +180,7 @@ export function ProjectsLabelsTable({
 
   return (
     <CompleteList
+      surface="page"
       resource="projects.labels"
       copy={copy}
       rows={rows}

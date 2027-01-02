@@ -246,7 +246,8 @@ export function ManageViews({
   }
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
+    // The shell already insets the page from md, and the table runs from there.
+    <div className="max-md:px-4 max-md:pt-5 max-md:pb-8 sm:max-md:px-6">
       <PageChrome
         config="pushed-page"
         back={{ href: basePath, label: resource.label }}
@@ -305,7 +306,10 @@ export function ManageViews({
         </div>
       </div>
 
-      <div className="bg-panel rounded-panel border-line overflow-hidden border">
+      <div
+        data-list-surface=""
+        className="bg-panel rounded-panel border-line overflow-hidden border"
+      >
         <Table>
           <TableHeader className="">
             <TableRow>

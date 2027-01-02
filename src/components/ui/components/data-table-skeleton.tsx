@@ -31,7 +31,7 @@ const CELL_DEFAULT_WIDTH: Record<
   badge: '4.5rem',
 }
 
-const MAX_LOADING_ROWS = 5
+const MAX_LOADING_ROWS = 7
 
 function SkeletonCell({ column }: { column: DataTableSkeletonColumn }) {
   const kind = column.cell ?? 'text'
@@ -88,7 +88,7 @@ function DataTableSkeleton({
   className,
 }: {
   columns: DataTableSkeletonColumn[]
-  /** Number of placeholder rows. Capped at 5. */
+  /** Number of placeholder rows. Capped at 7. */
   rows?: number
   /** Wrap in the standard `ds-card` surface, as loaded tables are. */
   card?: boolean

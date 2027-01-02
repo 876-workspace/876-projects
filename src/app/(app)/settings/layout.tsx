@@ -24,7 +24,10 @@ export default async function SettingsLayout({
 
   return (
     <Page>
-      <div className="flex min-w-0 flex-col gap-5 md:flex-row md:gap-5">
+      <div
+        data-list-columns=""
+        className="flex min-w-0 flex-col gap-5 md:flex-row md:gap-5"
+      >
         <div className="min-w-0 md:w-52 md:shrink-0">
           <SettingsNav
             groups={

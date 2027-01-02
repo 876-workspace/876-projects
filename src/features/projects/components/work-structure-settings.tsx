@@ -503,6 +503,7 @@ export function WorkStructureSettings(props: Props) {
       </form>
       <RowActions value={{ pending, remove: (id) => void remove(id) }}>
         <CompleteList<Item>
+          surface="page"
           resource={`projects.${props.kind}`}
           copy={LISTS[props.kind].copy}
           rows={props.items}

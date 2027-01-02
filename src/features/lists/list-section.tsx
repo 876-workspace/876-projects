@@ -32,7 +32,10 @@ export function ListSection<Row extends { id: string }>({
   emptyAction,
   label,
   children,
+  inRecord = false,
 }: {
+  /** The list is a part of a record's page, so its table keeps its card. */
+  inRecord?: boolean
   definition: ListDefinition<Row>
   served: ServedRows<ListPage<Row>>
   actions?: PageAction[]
@@ -86,7 +89,11 @@ export function ListSection<Row extends { id: string }>({
         />
       ) : null}
       {children}
-      <ListRowsData definition={definition} served={served} />
+      <ListRowsData
+        definition={definition}
+        served={served}
+        surface={inRecord ? undefined : 'page'}
+      />
       <ResourceList.Footer />
     </ResourceList.Root>
   )

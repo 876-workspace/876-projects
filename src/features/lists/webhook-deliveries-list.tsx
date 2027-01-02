@@ -118,7 +118,7 @@ export function WebhookDeliveriesList({
   }, [pendingId, router])
 
   return (
-    <ListSection definition={definition} served={served}>
+    <ListSection definition={definition} served={served} inRecord>
       {outcome?.error ? (
         <Callout tone="negative" role="alert" label="Delivery not replayed">
           {outcome.error}

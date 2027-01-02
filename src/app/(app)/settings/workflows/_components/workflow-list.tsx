@@ -58,6 +58,7 @@ export function WorkflowList({
 }) {
   return (
     <CompleteList
+      surface="page"
       resource="projects.workflows"
       copy={COPY}
       rows={types}
