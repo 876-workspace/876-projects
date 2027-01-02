@@ -6,6 +6,7 @@ import {
   isRefusedSessionUpdate,
   SessionUpdateRefusedError,
 } from '../session-updates.js'
+import { withSavedPerson } from '../integration/credentials.js'
 import { retryRejectedServiceToken } from '../integration/service-token-store.js'
 import { cliClientIdentity } from '../version.js'
 import { resolveDaemonCredentials } from './api.js'
@@ -25,8 +26,11 @@ export async function flushPendingSessionUpdates(
 ): Promise<number> {
   const credentials = await resolveDaemonCredentials(homeDir)
   if (!credentials) return 0
-  const { baseUrl, organizationId, credential } = credentials
-  const fetcher = retryRejectedServiceToken(credential, fetchImpl)
+  const { baseUrl, organizationId, actorUserId, credential } = credentials
+  const fetcher = retryRejectedServiceToken(
+    credential,
+    withSavedPerson(actorUserId, fetchImpl)
+  )
   return flushDueSessionUpdates(
     homeDir,
     organizationId,

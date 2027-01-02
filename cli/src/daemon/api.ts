@@ -58,6 +58,7 @@ import {
   createConnectServiceCredential,
   readConnectAccessToken,
   readCredentials,
+  withSavedPerson,
 } from '../integration/credentials.js'
 import {
   createFileServiceTokenStore,
@@ -907,6 +908,8 @@ export type DaemonCredentials = {
   baseUrl: string
   organizationId: string
   userId: string | null
+  /** The person to name on requests: set for a saved login only. */
+  actorUserId?: string
   credential: ServiceCredential
 }
 
@@ -920,6 +923,7 @@ export async function resolveDaemonCredentials(
       baseUrl: stored.projectsApiUrl,
       organizationId: stored.organizationId,
       userId: stored.userId || null,
+      actorUserId: stored.userId,
       // Shared with hooks, the MCP server and other commands: one exchange
       // serves every process until the token expires or is rejected.
       credential: createProjectsServiceCredential({
@@ -1039,7 +1043,7 @@ export async function resolveDaemonApi(
   if (!credentials) return null
   const fetcher = retryRejectedServiceToken(
     credentials.credential,
-    createRetryAfterFetch()
+    withSavedPerson(credentials.actorUserId, createRetryAfterFetch())
   )
   return credentials
     ? createDaemonApi(
@@ -1074,7 +1078,7 @@ export async function resolveVerificationApi(
           client: cliClientIdentity(),
           fetch: retryRejectedServiceToken(
             credentials.credential,
-            createRetryAfterFetch()
+            withSavedPerson(credentials.actorUserId, createRetryAfterFetch())
           ),
         })
       )
