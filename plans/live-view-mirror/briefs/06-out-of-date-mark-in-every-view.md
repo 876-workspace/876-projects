@@ -60,3 +60,13 @@ The tests of `agent-sessions`, `delivery`, `src/features/agents`, `src/features/
 ## Order of the release
 
 `todo_state` is a closed list in the client of today (`sdk/src/resources/live.ts`), so an old web app fails on a new value. Make it an `openEnum` like its neighbours, and release the web app before the API sends the new values.
+
+## Changes the owner approved on the pictures
+
+The owner saw the pictures on 2027-01-02 and approved the mark with two changes:
+
+1. An open card says "Out of date since" once, in the activity line. Take out the second line above the to-dos. Where a view shows the to-dos without that activity line, the words stay above them.
+2. Nothing in an old card looks live. The to-do in progress keeps its place and weight, with a still icon and no spinner. Its live text, such as "Running tests" and "Running" at the right, is not shown. The same holds for each worker that is out of date, and not for a worker beside it that is current.
+
+The stage, such as "Implementing", stays green. Nothing else of the look changes. Test both changes at the level where the view decides them, and take the four pictures again.
+
