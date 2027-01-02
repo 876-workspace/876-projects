@@ -5,6 +5,16 @@ import { createRequire } from 'node:module'
 import { ensureEnvFileDir, PROMPT_FILE_PREFIX } from '../runtimes/env-files.js'
 import type { HarnessId } from '../harness.js'
 
+function flagValue(args: readonly string[], flag: string): string | undefined {
+  for (let i = 1; i < args.length; i++) {
+    const arg = args[i]!
+    if (arg === '--') break
+    if (arg === flag) return args[i + 1]
+    if (arg.startsWith(`${flag}=`)) return arg.slice(flag.length + 1)
+  }
+  return undefined
+}
+
 /**
  * The delegated command builder always appends the prompt last. Move it to a
  * private file before handing the command to any process launcher (including
@@ -19,15 +29,33 @@ export async function workerPromptInput(
   if (!['claude', 'codex', 'agy', 'opencode'].includes(harness)) return command
   const prompt = command.at(-1)!
   const args = command.slice(0, -1)
+  let stdinContent = prompt
   if (harness === 'codex') args.push('-')
-  // Agy's print flag takes a string. An empty value selects print mode with
-  // the prompt read from stdin.
-  if (harness === 'agy') args.push('')
+  if (harness === 'agy') {
+    // Antigravity 1.6.7 rejects `--print ''` with plain text on stdin
+    // ("Error: empty prompt"). stream-json input reads one NDJSON user message
+    // per line from stdin and requires `--output-format stream-json`.
+    if (flagValue(args, '--output-format') !== 'stream-json') return command
+    const inputFormat = flagValue(args, '--input-format')
+    if (inputFormat !== undefined && inputFormat !== 'stream-json') {
+      return command
+    }
+    const hasPrintFlag = args.at(-1) === '--print' || args.at(-1) === '-p'
+    if (inputFormat === undefined) {
+      const insertAt = hasPrintFlag ? args.length - 1 : args.length
+      args.splice(insertAt, 0, '--input-format', 'stream-json')
+    }
+    if (hasPrintFlag) args.push('')
+    stdinContent = `${JSON.stringify({
+      event: 'user',
+      message: { role: 'user', content: prompt },
+    })}\n`
+  }
   const file = join(
     await ensureEnvFileDir(homeDir),
     `${PROMPT_FILE_PREFIX}${randomUUID()}.txt`
   )
-  await writeFile(file, prompt, { mode: 0o600, flag: 'wx' })
+  await writeFile(file, stdinContent, { mode: 0o600, flag: 'wx' })
   if (process.platform === 'win32') {
     const crossSpawn = createRequire(import.meta.url).resolve('cross-spawn')
     return [
