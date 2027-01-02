@@ -112,3 +112,12 @@ The tests of `cli/src/daemon` and `runtime`, a run by hand on a test server with
 - That memory ends with the service. After a restart, a folder whose tasks are gone reads as absent and not as empty. Keep `readTasks` for each session in `~/.876/mirror/<native id>.json`, or ask the server whether it holds a list of the tool, and test it.
 - `machineHeartbeat` in `delivery.machine-service.ts` gets an optional `sessionStates`, handled by the same function as the route of Phase 2, and answers with its result. Follow D07. Remove the activity lines and the heartbeats of observed sessions. The held updates of to-dos stay until Phase 4. The report compares the requests of one hour with one busy session before and after.
 - This phase is released before Phase 4 (D08), so the hooks go on sending lists beside the mirror. Test that a list from a hook, which the server takes as one by hand, never changes the list of a session whose source is `tool`, and that `todosIgnored` in the answer is no failure for the hook.
+
+## Already there from Phase 2
+
+Read `reports/02-state-reported-and-confirmed-by-the-machine.md`. What it asks of this phase:
+
+- Calls of a session no longer count as a sign of its process. Your report with `process: 'running'` is the only one for a chat that the service did not start. Test that a chat which is quiet for 30 minutes stays running.
+- Send `activity` each time, as a line or as `null`. An absent one confirms nothing.
+- The server forgets a fingerprint when anything else changes a to-do, and then answers `todos-needed`. Do not take that for a fault.
+- A request with lists holds at most 4 MB. Split a larger one.
