@@ -102,3 +102,10 @@ Real files in a temporary folder and a small fake server; no fake of the file sy
 ## Verification
 
 The tests of `cli/src/daemon` and `runtime`, a run by hand on a test server with one chat and one worker, and the typecheck of `cli`, `sdk` and `apps/api`.
+
+## Already there from Phase 3a
+
+`sdk/src/session-states.ts`, `mirror/source.ts` and `mirror/sources/claude.ts` exist with their tests. Steps 1 and 4 are done.
+
+- Give the state object that `read` returned back as `before`, not a copy. The memory of the source hangs on that object.
+- That memory ends with the service. After a restart, a folder whose tasks are gone reads as absent and not as empty. Keep `readTasks` for each session in `~/.876/mirror/<native id>.json`, or ask the server whether it holds a list of the tool, and test it.
