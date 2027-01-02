@@ -1,6 +1,6 @@
-# OPEN: Early release of the first phase
+# Early release of the first phase
 
-Status: open
+Status: agreed
 
 ## Context
 
@@ -8,9 +8,7 @@ The standing rule is one release for a whole plan. Until Phase 1 is live, each o
 
 ## Decision
 
-Recommended: release Phase 1 alone as soon as it is reviewed, and the other phases together at the end. Phase 1 changes only the API and its database, so the tools on the machines stay as they are.
-
-The owner decides. No phase waits for this; it only sets the number of releases.
+Phase 1 is released alone as soon as it is reviewed, and the other phases together at the end. The owner approved its merge and release on 2027-01-02. Phase 1 changes only the API and its database, so the tools on the machines stay as they are.
 
 ## Alternatives considered
 

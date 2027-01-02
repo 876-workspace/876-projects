@@ -20,7 +20,7 @@ The plans of December repaired single events: a to-do change goes out as one hoo
 - [One sender for each list](decisions/D03-one-sender-for-each-list.md)
 - [Issue of an orchestrator](decisions/D04-issue-of-an-orchestrator.md)
 - [Time after which a card is out of date](decisions/D05-time-after-which-a-card-is-out-of-date.md)
-- [OPEN: Early release of the first phase](decisions/D06-early-release-of-the-first-phase.md)
+- [Early release of the first phase](decisions/D06-early-release-of-the-first-phase.md)
 
 ## Phases
 

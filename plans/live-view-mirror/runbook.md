@@ -2,8 +2,8 @@
 
 ## Before the start
 
-1. The Projects orchestrator and the owner agree who leads this plan. One session holds PROJ-1807.
-2. The owner answers D06. Without an answer, prepare the early release and ask again when Phase 1 is reviewed.
+1. The owner gave the lead to the session that holds PROJ-1807, on 2027-01-02.
+2. The early release of Phase 1 is approved (D06).
 3. Read `eight76 usage snapshot --refresh` and `eight76 fleet board`. At most three workers at a time.
 
 ## Order
