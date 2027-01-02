@@ -31,7 +31,10 @@ function ReadTheme() {
   return (
     <>
       <p>Mode: {theme.resolvedTheme}</p>
+      <p>Choice: {theme.theme}</p>
       <button onClick={() => theme.setTheme('light')}>Light</button>
+      <button onClick={() => theme.setTheme('dark')}>Dark</button>
+      <button onClick={() => theme.setTheme('system')}>System</button>
     </>
   )
 }
@@ -177,4 +180,70 @@ it('applies a light/dark choice while the personal theme is unavailable', () => 
   expect(screen.getByText('Mode: dark')).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Light' }))
   expect(screen.getByText('Mode: light')).toBeVisible()
+})
+
+it('a second choice during a save wins', async () => {
+  let resolveFirst!: (value: unknown) => void
+  let resolveSecond!: (value: unknown) => void
+  mocks.request
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFirst = resolve
+        })
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSecond = resolve
+        })
+    )
+
+  render(
+    <ThemeProvider>
+      <PersonalThemeBridge
+        workspaceId="org_1"
+        initial={{ value: { mode: 'dark' }, revision: 2 }}
+      />
+      <ReadTheme />
+    </ThemeProvider>
+  )
+
+  expect(await screen.findByText('Choice: dark')).toBeVisible()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Light' }))
+  expect(screen.getByText('Choice: light')).toBeVisible()
+
+  // Second choice while the first save is still in flight shows at once.
+  fireEvent.click(screen.getByRole('button', { name: 'System' }))
+  expect(screen.getByText('Choice: system')).toBeVisible()
+  expect(mocks.request).toHaveBeenCalledTimes(1)
+  expect(mocks.request).toHaveBeenNthCalledWith(1, '/api/personal-theme', {
+    method: 'PATCH',
+    body: JSON.stringify({
+      value: { mode: 'light' },
+      revision: 2,
+      workspaceId: 'org_1',
+    }),
+  })
+
+  // First save returns revision 3; the second choice is then sent with revision 3.
+  resolveFirst({ data: { value: { mode: 'light' }, revision: 3 }, error: null })
+  await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(2))
+  expect(mocks.request).toHaveBeenNthCalledWith(2, '/api/personal-theme', {
+    method: 'PATCH',
+    body: JSON.stringify({
+      value: { mode: 'system' },
+      revision: 3,
+      workspaceId: 'org_1',
+    }),
+  })
+  // Still showing the second choice while it saves.
+  expect(screen.getByText('Choice: system')).toBeVisible()
+
+  resolveSecond({
+    data: { value: { mode: 'system' }, revision: 4 },
+    error: null,
+  })
+  await waitFor(() => expect(screen.getByText('Choice: system')).toBeVisible())
 })

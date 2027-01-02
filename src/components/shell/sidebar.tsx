@@ -10,13 +10,14 @@ import {
   ArrowDownFromLine,
   ChevronDown,
   LogOut,
+  Monitor,
   Moon,
   MoreHorizontalIcon,
   PanelLeftIcon,
   Sun,
 } from '@/components/ui/icons'
 import { useSidebar } from '@/components/ui/components/sidebar'
-import { useTheme } from '@/components/ui/components/theme'
+import { useTheme, type Theme } from '@/components/ui/components/theme'
 import type { OrgSwitcherOrg } from '@/components/ui/components/org-switcher'
 import {
   CommandMenu,
@@ -37,6 +38,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/design-system/overlays/dropdown-menu'
 
@@ -48,6 +51,16 @@ import { SidebarResizeHandle, useSidebarWidth } from './sidebar-resize.js'
 
 /** Groups rendered without a heading, as in Linear's top and bottom rows. */
 const UNTITLED_GROUPS: ReadonlySet<string> = new Set(['primary', 'settings'])
+
+const THEME_OPTIONS: readonly {
+  value: Theme
+  label: string
+  icon: typeof Sun
+}[] = [
+  { value: 'light', label: 'Light', icon: Sun },
+  { value: 'dark', label: 'Dark', icon: Moon },
+  { value: 'system', label: 'System', icon: Monitor },
+]
 
 function prettyGroupLabel(key: string): string {
   return key
@@ -118,7 +131,7 @@ export function Sidebar({
 }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { resolvedTheme, setTheme } = useTheme()
+  const { theme, setTheme } = useTheme()
   const { state, toggleSidebar } = useSidebar()
   const expanded = state === 'expanded'
   const collapsed = !expanded
@@ -483,20 +496,44 @@ export function Sidebar({
                 Install app
               </DropdownMenuItem>
               {uiFeatures.themeSwitcher ? (
-                <DropdownMenuItem
-                  onClick={() =>
-                    setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')
-                  }
-                >
-                  {resolvedTheme === 'dark' ? (
-                    <Sun aria-hidden="true" className="text-fg-muted size-4" />
-                  ) : (
-                    <Moon aria-hidden="true" className="text-fg-muted size-4" />
-                  )}
-                  {resolvedTheme === 'dark'
-                    ? 'Switch to light theme'
-                    : 'Switch to dark theme'}
-                </DropdownMenuItem>
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="border-divider mx-2 my-1.5 border-t"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="text-fg-muted text-caption px-2.5 pt-1 pb-1 font-medium"
+                  >
+                    Theme
+                  </div>
+                  <DropdownMenuRadioGroup
+                    aria-label="Theme"
+                    value={theme}
+                    onValueChange={(value) => {
+                      if (
+                        value === 'light' ||
+                        value === 'dark' ||
+                        value === 'system'
+                      )
+                        setTheme(value)
+                    }}
+                  >
+                    {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
+                      <DropdownMenuRadioItem key={value} value={value}>
+                        <Icon
+                          aria-hidden="true"
+                          className="text-fg-muted size-4"
+                        />
+                        {label}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                  <div
+                    aria-hidden="true"
+                    className="border-divider mx-2 my-1.5 border-t"
+                  />
+                </>
               ) : null}
               <DropdownMenuItem onClick={handleSignOut}>
                 <LogOut aria-hidden="true" className="text-fg-muted size-4" />
