@@ -40,7 +40,7 @@ The owner lets the lead choose between high and medium for each phase (2027-01-0
 | 5 | PROJ-1814, PROJ-1664, PROJ-1815, PROJ-1816, PROJ-1540 | | not started, for Duet |
 | 6 | PROJ-1806 | | runs |
 | 7 | PROJ-1821 | | not started, for Duet |
-| 7a | PROJ-1830 | | runs |
+| 7a | PROJ-1830 | | command reviewed, the inbox joins after Phase 6 |
 | 8 | PROJ-1822 | | not started, for Duet |
 
 ## Each review
