@@ -14,7 +14,7 @@ import { promisify } from 'node:util'
 import type { AgentSession, AgentSessionStatus } from '@876/projects'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 
-import type { Credentials } from './credentials.js'
+import { withSavedPerson, type Credentials } from './credentials.js'
 import { cachedRead, dropCached, writeCached } from '../local-cache.js'
 import { pausingFetch } from './hook-pause.js'
 import { readSessionState } from '../session-state.js'
@@ -451,7 +451,12 @@ export function createHookSessionApi(
       organizationId: credentials.organizationId,
       credential,
     },
-    retryRejectedServiceToken(credential, fetchImpl),
+    retryRejectedServiceToken(
+      credential,
+      'delegationToken' in credentials
+        ? fetchImpl
+        : withSavedPerson(credentials.userId, fetchImpl)
+    ),
     local === undefined
       ? undefined
       : {
