@@ -3,6 +3,7 @@
  * the result of the `Agent` call, or the notice of one that ran in the
  * background.
  */
+import { statSync } from 'node:fs'
 import { open } from 'node:fs/promises'
 
 import type { HookEndInput } from '../../integration/hook-client.js'
@@ -10,6 +11,9 @@ import { handBackEnd } from '../../integration/hook-run.js'
 
 /** The tail read first, and the most read in one pass after that. */
 const SCAN_BYTES = 256 * 1024
+
+/** A sub-agent's answer counts as its end once its file rested this long. */
+const ANSWER_RESTS_MS = 5_000
 
 export type Waiting = { agentId: string; toolUseId?: string }
 
@@ -133,5 +137,19 @@ export async function scanForEnds(
     return { offset: next, ends }
   } finally {
     await handle.close()
+  }
+}
+
+/** A sub-agent that runs in the background ends with its own answer. */
+export function answeredAndRested(
+  transcriptFile: string,
+  activityKind: string | undefined,
+  now: number
+): boolean {
+  if (activityKind !== 'waiting') return false
+  try {
+    return now - statSync(transcriptFile).mtimeMs >= ANSWER_RESTS_MS
+  } catch {
+    return false
   }
 }

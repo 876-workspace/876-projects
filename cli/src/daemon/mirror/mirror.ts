@@ -20,7 +20,7 @@ import type { HookEndInput } from '../../integration/hook-client.js'
 import { handBackEnd } from '../../integration/hook-run.js'
 import type { SessionToMirror } from './sessions.js'
 import type { ToolSource, ToolState } from './source.js'
-import { scanForEnds } from './subagent-end.js'
+import { answeredAndRested, scanForEnds } from './subagent-end.js'
 
 const TICK_MS = 1_000
 const LOOK_EVERY_MS = 2_000
@@ -30,8 +30,6 @@ const LISTS_EVERY_MS = 5_000
 const RETRY_FIRST_MS = 2_000
 const RETRY_MAX_MS = 60_000
 const REBIND_EVERY_MS = 10 * 60_000
-/** A sub-agent's answer counts as its end once its file rested this long. */
-const ANSWER_RESTS_MS = 5_000
 /** How long a session that is gone is still tried with its last list. */
 const LEAVING_MS = 10 * 60_000
 /** When a session that the server refused is tried again. */
@@ -374,23 +372,19 @@ export function createMirror(options: MirrorOptions) {
       for (const child of children) {
         const end =
           scan.ends.get(child.session.agentId!) ??
-          (answered(child) ? handBackEnd({ status: 'completed' }) : null)
+          (answeredAndRested(
+            child.session.transcriptFile,
+            child.state?.activity?.kind,
+            now()
+          )
+            ? handBackEnd({ status: 'completed' })
+            : null)
         if (!end) continue
         const id = child.session.executionId
         if (changed(child) && now() >= listsAfter) await sendLists([child])
         await options.endSession(id, end)
         finish(id)
       }
-    }
-  }
-
-  /** A sub-agent that runs in the background ends with its own answer. */
-  function answered({ session, state }: Tracked): boolean {
-    if (state?.activity?.kind !== 'waiting') return false
-    try {
-      return now() - statSync(session.transcriptFile).mtimeMs >= ANSWER_RESTS_MS
-    } catch {
-      return false
     }
   }
 

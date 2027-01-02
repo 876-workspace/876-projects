@@ -560,6 +560,8 @@ function usage(out: CliOutput): number {
   out.log(
     '       eight76 reparent <executionId> (--parent <id> | --root) [--json]'
   )
+  out.log('       eight76 check --changed')
+  out.log('       eight76 check live-view [--json] [--session <id>]')
   out.log('       eight76 cancel <executionId> [--reason <text>]')
   out.log('       eight76 restart --execution <id> [--reason <text>] [--json]')
   out.log('       eight76 accounts <list|add|map|detect|set-window>')
@@ -2292,6 +2294,14 @@ export async function runCli(
       )
       return false
     })
+  if (group === 'check' && command === 'live-view') {
+    const { commandCheckLiveView } = await import('./check-live-view.js')
+    return commandCheckLiveView(
+      env,
+      out,
+      rest.filter((a): a is string => a !== undefined)
+    )
+  }
   if (group === 'check') {
     const { commandCheck } = await import('./check.js')
     return commandCheck(argv.slice(1), out)

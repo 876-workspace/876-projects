@@ -44,6 +44,8 @@ import { createTranscriptAttacher } from './taps/attach.js'
 import { createMirror, type Mirror } from './mirror/mirror.js'
 import { createSessionList } from './mirror/sessions.js'
 import { createClaudeSource } from './mirror/sources/claude.js'
+import { createLiveViewRun, readLiveMachine } from './mirror/live-view-run.js'
+import { createToolReader } from '../check-live-view.js'
 import {
   createObserverRetryState,
   type ObserverRetryState,
@@ -786,6 +788,20 @@ export async function runDaemon(
           return undefined
         })
     : undefined
+  const readTools = createToolReader({
+    homeDir: options.homeDir,
+    entries: () => Object.values(state.entries),
+  })
+  const liveViewRun = createLiveViewRun({
+    tools: async () => (await readTools()).tools,
+    live: async (after) => {
+      const connection = await delegationApi()
+      if (!connection) throw new Error('no-credentials')
+      return readLiveMachine(connection, id, after)
+    },
+    stateFile: join(options.homeDir, '.876', 'mirror', 'live-view-check.json'),
+    log: (message) => void log(message),
+  })
   running = new Engine({
     homeDir: options.homeDir,
     paths,
@@ -1093,11 +1109,13 @@ export async function runDaemon(
         cleanup.stop()
         await observer.stop()
         const mirrorStopped = mirror.stop()
+        const checkStopped = liveViewRun.stop()
         running.stop()
         const rexStopped = rex.stop()
         await Promise.race([
           Promise.allSettled([
             mirrorStopped,
+            checkStopped,
             commandChannel.settle(),
             delegateStarter.stop(),
             rexStopped,
@@ -1431,6 +1449,7 @@ export async function runDaemon(
   stopOfflineSync = () => clearInterval(offlineTimer)
   tickOffline()
   mirror.start()
+  liveViewRun.start()
   heavy.start()
   cleanup.start()
   stopSessionUpdates = startSessionUpdateFlush(

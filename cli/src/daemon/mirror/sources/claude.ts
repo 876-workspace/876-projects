@@ -408,6 +408,8 @@ export type ClaudeSourceOptions = {
    * is emptied still reads as an empty list after a restart of the service.
    */
   memoryDir?: string
+  /** False reads that memory and never writes it, for a check that only reads. */
+  keepMemory?: boolean
 }
 
 export function createClaudeSource(
@@ -435,7 +437,7 @@ export function createClaudeSource(
   /** A memory that cannot be kept only costs the empty list after a restart. */
   const keepReadTasks = async (session: MirroredSession) => {
     const file = memoryFile(session)
-    if (!file) return
+    if (!file || options.keepMemory === false) return
     await mkdir(options.memoryDir!, { recursive: true, mode: 0o700 })
       .then(() => writeFile(file, '{"readTasks":true}\n', { mode: 0o600 }))
       .catch(() => {})

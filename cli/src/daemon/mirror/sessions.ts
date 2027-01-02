@@ -252,3 +252,35 @@ export function createSessionList(options: SessionListOptions) {
     return [...sessions.values()]
   }
 }
+
+export type SessionWithoutSource = { executionId: string; harness: string }
+
+/** The running sessions of tools that no `ToolSource` reads yet. */
+export async function listWithoutSource(
+  options: Pick<SessionListOptions, 'homeDir' | 'entries'>
+): Promise<SessionWithoutSource[]> {
+  const found = new Map<string, string>()
+  const add = async (
+    executionId: string | null | undefined,
+    harness: string | undefined,
+    pid: number,
+    startTime: string
+  ) => {
+    if (
+      executionId &&
+      harness &&
+      !isClaude(harness) &&
+      (await isHolderAlive(pid, startTime))
+    )
+      found.set(executionId, harness)
+  }
+  for (const entry of options.entries()) {
+    if (!entry.managed || entry.phase !== 'running') continue
+    if (entry.pid === null || !entry.startTime || !entry.nativeRef) continue
+    const ref = parseNativeRef(entry.nativeRef)
+    await add(entry.executionId, ref?.harness, entry.pid, entry.startTime)
+  }
+  for (const entry of await scanPidRegistry(options.homeDir))
+    await add(entry.executionId, entry.harness, entry.pid, entry.startTime)
+  return [...found].map(([executionId, harness]) => ({ executionId, harness }))
+}

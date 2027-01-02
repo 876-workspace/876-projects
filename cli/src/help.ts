@@ -15,6 +15,7 @@ export const COMMAND_TABLE: Readonly<Record<string, readonly string[]>> = {
   ],
   cancel: [],
   catalog: ['search', 'families', 'family', 'developers'],
+  check: ['live-view'],
   children: [],
   claim: [],
   commits: ['record'],
