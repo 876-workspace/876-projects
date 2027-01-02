@@ -1,6 +1,10 @@
 export const OBSERVER_BACKOFF_INITIAL_MS = 5_000
 export const OBSERVER_BACKOFF_MAX_MS = 300_000
 
+/** The refusal of a server for an observer that it stopped and can resume. */
+export const isStoppedObserverRefusal = (message: string | null): boolean =>
+  /belongs to stopped observer|has already stopped/i.test(message ?? '')
+
 export type ObserverRetryFailure = {
   shouldLog: boolean
   delayMs: number

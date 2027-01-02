@@ -26,6 +26,7 @@ import {
   type MachineEnrollment,
   type MachineHeartbeat,
   type MachineOpenSession,
+  type MachineSessionStateResult,
   type MachineSessionStates,
   type MachineSessionStatesResponse,
   type machineSessionsQuerySchema,
@@ -38,6 +39,7 @@ import {
 } from '../agent-sessions/agent-session.machine-reads.js'
 import { reportSessionStates } from '../agent-sessions/session-state.service.js'
 import { z } from 'zod'
+import { getLogger } from '../../platform/logger.js'
 import { getError } from '../../http/errors.js'
 import {
   fromDbUnixSeconds,
@@ -67,6 +69,8 @@ import {
   isMachineOnline,
   latestTimestamp,
 } from './delivery.machine-identity.js'
+
+const log = getLogger('delivery')
 
 export function selectMatchingMachines(
   rows: MachineRow[],
@@ -584,6 +588,7 @@ export async function machineHeartbeat(
       environmentUrl: string | null
     }[]
     claimsVersion?: string
+    sessionStates?: MachineSessionStateResult[]
   }>
 > {
   const tenant = await resolveEnabledTenant(organizationId)
@@ -610,6 +615,18 @@ export async function machineHeartbeat(
     }
   if (body.facts && body.facts.osFingerprint !== credential.osFingerprint)
     return { data: null, error: getError('projects/forbidden') }
+  // Before the heartbeat is recorded: recording it ends the sessions that were
+  // not heard of, and these are heard of now. A failure here never costs the
+  // machine its heartbeat or its commands.
+  const sessionStates = body.sessionStates?.length
+    ? await reportSessionStates(organizationId, tenant, machineId, {
+        sessions: body.sessionStates,
+      }).catch((error: unknown) => {
+        log.warn({ err: error }, 'heartbeat-session-states-failed')
+        return null
+      })
+    : null
+  if (sessionStates?.error) return sessionStates
   const row = await repository.recordMachineHeartbeat(
     tenant.data.id,
     machineId,
@@ -663,6 +680,9 @@ export async function machineHeartbeat(
       commands: commands.map(serializeCommand),
       acceptedT3Executions,
       claimsVersion,
+      ...(sessionStates?.data
+        ? { sessionStates: sessionStates.data.data }
+        : {}),
     },
     error: null,
   }

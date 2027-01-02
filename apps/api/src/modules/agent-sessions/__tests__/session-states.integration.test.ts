@@ -539,6 +539,85 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect((await row(worker)).taskId).toBe(stored.assignedTasks[3]!.id)
     })
 
+    it('opens a chat again that was ended only because its machine was silent', async () => {
+      const items = [todo('1', 'Read'), todo('2', 'Write', 'in_progress')]
+      const lose = async (id: string, runtimeStatus: string) => {
+        await send(id, items)
+        await prisma.execution.update({
+          where: { id },
+          data: {
+            status: 'canceled',
+            sessionOutcome: 'canceled',
+            finishedAt: now(),
+            reportSummary: 'Lost',
+          },
+        })
+        await prisma.executionRuntimeBinding.update({
+          where: { executionId: id },
+          data: { runtimeStatus },
+        })
+        await prisma.runTask.updateMany({
+          where: { assignedExecutionId: id },
+          data: { status: 'skipped' },
+        })
+      }
+      const silent = await open()
+      const stopped = await open()
+      const replaced = await open()
+      const successor = await open()
+      const worker = await open()
+      await lose(silent, 'lost')
+      await lose(stopped, 'cancelled')
+      await lose(replaced, 'lost')
+      await lose(worker, 'lost')
+      await prisma.execution.updateMany({
+        where: { id: { in: [replaced, successor] } },
+        data: { nativeRef: `claude:${suffix}` },
+      })
+      await prisma.executionRuntimeBinding.update({
+        where: { executionId: worker },
+        data: { authority: 'projects' },
+      })
+      const todos = await list(items, false)
+
+      const answered = await report(
+        [silent, stopped, replaced, worker].map((id) => entry(id, { todos }))
+      )
+
+      expect(
+        answered.body.data.data.map((d: { state: string }) => d.state)
+      ).toEqual(['todos-needed', 'refused', 'refused', 'refused'])
+      expect(await row(silent)).toMatchObject({
+        status: 'running',
+        finishedAt: null,
+        sessionOutcome: null,
+        reportSummary: null,
+        runtimeBinding: { runtimeStatus: 'running' },
+      })
+      await send(silent, items)
+      expect(
+        (await row(silent)).assignedTasks.map((task) => task.status)
+      ).toEqual(['pending', 'in-progress'])
+    })
+
+    it('takes the states that go along in the heartbeat of the machine', async () => {
+      const id = await open()
+      const todos = await list([todo('1', 'Read')], false)
+      const beat = (sessionStates?: unknown[]) =>
+        request(app)
+          .post(`${base}/delivery/machines/${machineId}/heartbeat`)
+          .set({ 'x-876-machine-token': token })
+          .send(sessionStates ? { sessionStates } : {})
+
+      const answered = await beat([entry(id, { todos, activity: null })])
+
+      expect(answered.body.data.sessionStates).toEqual([
+        { session: id, state: 'todos-needed' },
+      ])
+      expect((await row(id)).activityConfirmedAt).not.toBeNull()
+      expect((await beat()).body.data).not.toHaveProperty('sessionStates')
+    })
+
     it('takes no report without the key of this machine', async () => {
       const id = await open()
       const before = await row(id)

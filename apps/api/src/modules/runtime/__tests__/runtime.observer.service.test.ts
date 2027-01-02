@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   retrieveObserver: vi.fn(),
   createObserver: vi.fn(),
   updateObserver: vi.fn(),
+  resumeObserver: vi.fn(),
   createObserverCredential: vi.fn(),
   findCredentialByHash: vi.fn(),
   revokeObserverCredential: vi.fn(),
@@ -56,6 +57,7 @@ vi.mock('../runtime.repository.js', () => ({
   retrieveObserver: mocks.retrieveObserver,
   createObserver: mocks.createObserver,
   updateObserver: mocks.updateObserver,
+  resumeObserver: mocks.resumeObserver,
   createObserverCredential: mocks.createObserverCredential,
   findCredentialByHash: mocks.findCredentialByHash,
   revokeObserverCredential: mocks.revokeObserverCredential,
@@ -218,9 +220,16 @@ describe('registerObserver', () => {
     expect(result.error?.message).toContain('projectId')
   })
 
-  it('attributes adapterInstanceId when re-registering a stopped observer', async () => {
+  it('resumes a stopped observer for the same session and project', async () => {
     mocks.findObserverBySession.mockResolvedValue(
-      observerRow({ stoppedAt: 2000n })
+      observerRow({ stoppedAt: 2000n, health: 'stopped' })
+    )
+    mocks.resumeObserver.mockImplementation(
+      async (existing: object, data: object) => ({
+        ...existing,
+        ...data,
+        stoppedAt: null,
+      })
     )
 
     const result = await service.registerObserver('org_1', {
@@ -230,10 +239,27 @@ describe('registerObserver', () => {
       adapterInstanceId: 'adapter_1',
     })
 
-    expect(result.data).toBeNull()
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({ id: 'rtobs_1', stoppedAt: null })
+    expect(result.data?.health).not.toBe('stopped')
+    expect(mocks.createObserver).not.toHaveBeenCalled()
+  })
+
+  it('keeps a stopped observer refused when it names another project', async () => {
+    mocks.findObserverBySession.mockResolvedValue(
+      observerRow({ stoppedAt: 2000n })
+    )
+
+    const result = await service.registerObserver('org_1', {
+      projectId: 'prj_other',
+      externalSessionId: 'native_1',
+      harnessKey: 'claude-code',
+      adapterInstanceId: 'adapter_1',
+    })
+
     expect(result.error?.code).toBe('projects/runtime-observer-conflict')
-    expect(result.error?.param).toBe('adapterInstanceId')
-    expect(result.error?.message).toContain('adapterInstanceId')
+    expect(result.error?.param).toBe('projectId')
+    expect(mocks.resumeObserver).not.toHaveBeenCalled()
   })
 
   it('attributes observerId on missing observer heartbeat and credential mint', async () => {

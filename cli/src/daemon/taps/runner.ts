@@ -18,9 +18,11 @@ import {
 } from '@876/projects/runtime/tap'
 
 import { hostEnvironmentFromProcess } from '../../env.js'
-import type {
-  HookEvent,
-  HookHarness,
+import {
+  isAgentTool,
+  isSessionStartTool,
+  type HookEvent,
+  type HookHarness,
 } from '../../integration/hook-normalize.js'
 import type { OutputUsage, ParsedTapEvent, StreamParser } from './types.js'
 
@@ -34,6 +36,19 @@ const MAX_PENDING_EVENTS = 2_000
 const VOLUME_WINDOW_MS = 24 * 60 * 60 * 1_000
 const VOLUME_CAP_EVENTS = 5_000
 const UNKNOWN_STREAK_LIMIT = 3
+
+/**
+ * A call of an ordinary tool only feeds the to-dos and the activity line. For
+ * a harness that the mirror reads, those come from the tool's own record.
+ */
+function mirrored(harness: HookHarness, event: HookEvent): boolean {
+  return (
+    harness === 'claude-code' &&
+    event.kind === 'tool' &&
+    !isAgentTool(event.toolName) &&
+    !isSessionStartTool(event.toolName, event.toolInput)
+  )
+}
 
 export interface TapSink {
   /** Registers (or resumes) the observer once the native session id is known; null when the API is unreachable. */
@@ -316,6 +331,7 @@ export class TapRunner {
     }
 
     for (const hook of parsed.hooks) {
+      if (mirrored(this.options.harness, hook)) continue
       try {
         await this.options.sink.handleHook(this.options.harness, hook)
       } catch {

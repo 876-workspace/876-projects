@@ -1098,6 +1098,84 @@ describe('transcript attacher', () => {
     expect(warns).toHaveLength(1)
   })
 
+  it('asks again after a refusal of an observer that has stopped', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'attach-stopped-observer-'))
+    dirs.push(home)
+    const claudeDir = join(home, '.claude', 'projects', '-repo')
+    await mkdir(claudeDir, { recursive: true })
+    const sessionFile = join(claudeDir, 'st-sess.jsonl')
+    await writeFile(sessionFile, '{"type":"user","sessionId":"st-sess"}\n')
+    await utimes(sessionFile, BASE_NOW / 1000, BASE_NOW / 1000)
+
+    const { api } = makeFakeApi()
+    const registerMock = vi.fn<
+      (input: Record<string, unknown>) => Promise<{
+        data: null
+        error: string
+        code: string
+        status: number
+      }>
+    >(async () => ({
+      data: null,
+      error:
+        'adapterInstanceId "a" belongs to stopped observer rtobs_1. | code: projects/runtime-observer-conflict',
+      code: 'projects/runtime-observer-conflict',
+      status: 409,
+    }))
+    ;(api.launch as { registerObserver: unknown }).registerObserver =
+      registerMock
+    const warns: string[] = []
+    let hookSeen = false
+
+    const attacher = createTranscriptAttacher({
+      homeDir: home,
+      outbox: () => ({ enqueue: async () => undefined }),
+      api: () => api,
+      handleHook: async () => {
+        hookSeen = true
+      },
+      now: () => Date.now(),
+      warn: (msg) => warns.push(msg),
+    })
+    activeAttachers.push(attacher)
+
+    const table: ProcessTable = new Map()
+    const processes: ObservedProcess[] = []
+    addProc(table, processes, {
+      pid: 703,
+      harness: 'claude',
+      args: ['claude', '--session-id', 'st-sess'],
+      elapsedSeconds: 5,
+      env: { HOME: home, PROJECTS_LIVE_CAPTURE: 'tool-metadata' },
+    })
+
+    await attacher.reconcile({ table, processes })
+
+    await writeFile(
+      sessionFile,
+      `${await readFile(sessionFile, 'utf8')}${JSON.stringify({
+        type: 'assistant',
+        sessionId: 'st-sess',
+        isSidechain: false,
+        message: {
+          id: 'msg_st1',
+          model: 'claude-fable-5-2',
+          content: [{ type: 'thinking', thinking: 't' }],
+          usage: { input_tokens: 1, output_tokens: 1 },
+        },
+      })}\n`
+    )
+    await vi.advanceTimersByTimeAsync(1_000)
+    await waitFor(() => hookSeen && vi.getTimerCount() >= 3)
+    await vi.advanceTimersByTimeAsync(30_000)
+    await waitFor(() => registerMock.mock.calls.length === 1)
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(registerMock).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(30_000)
+    await waitFor(() => registerMock.mock.calls.length === 2)
+    expect(warns).toHaveLength(1)
+  })
+
   it('logs a 403 refused observer registration once per worker even with changing error details and retries quietly with backoff', async () => {
     const home = await mkdtemp(join(tmpdir(), 'attach-refused-403-'))
     dirs.push(home)

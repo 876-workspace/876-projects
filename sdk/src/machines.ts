@@ -582,6 +582,8 @@ export const machineHeartbeatSchema = z
       .optional(),
     /** The full set of checkouts with uncommitted changes, sent when it changes. */
     checkouts: z.array(checkoutReportSchema).max(100).optional(),
+    /** Every open session, with the fingerprint of its list and no items. */
+    sessionStates: machineSessionStatesSchema.shape.sessions.optional(),
   })
   .strict()
 /** One session execution bound to a machine, for the daemon's orphan check and the usage rescan. */
@@ -642,6 +644,8 @@ export const machineHeartbeatResponseSchema = z.object({
   acceptedT3Executions: z.array(acceptedT3ExecutionSchema).optional(),
   /** Changes whenever any claim or uncommitted work does; the daemon refreshes its path index when it moves. */
   claimsVersion: z.string().optional(),
+  /** One answer for each of the `sessionStates` sent, in the same order. */
+  sessionStates: z.array(machineSessionStateResultSchema).optional(),
 })
 export const fleetAgentSchema = z.object({
   provenance: z.enum(['managed', 'reported', 'observed']),

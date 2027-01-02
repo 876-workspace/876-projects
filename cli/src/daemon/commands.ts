@@ -491,6 +491,13 @@ export async function commandDaemon(
             out.log(`last API error: ${status.lastApiError}`)
           if (status.machineHeartbeat?.error)
             out.log(`last machine publication error: ${status.machineHeartbeat.error}`)
+          if (status.mirror) {
+            out.log(`${status.mirror.sessions} mirrored sessions`)
+            for (const failure of status.mirror.failures)
+              out.log(
+                `mirror: ${failure.call} of ${failure.session} failed: ${failure.code}`
+              )
+          }
           for (const line of formatToolsStatus(toolsStatus)) out.log(line)
           for (const proc of status.processes) {
             const state =

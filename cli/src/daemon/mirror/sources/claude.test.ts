@@ -218,6 +218,38 @@ describe('reader of Claude Code', () => {
     await appendFile(session.transcriptFile, await fixture('answer'))
     const answered = await source.read(session, working)
     expect(answered.activity).toMatchObject({ kind: 'waiting' })
+
+    // A usage limit ends the turn with an entry that the tool writes itself.
+    const at = (second: number) => `2027-01-02T10:01:0${second}.000Z`
+    const text = (value: string) => [{ type: 'text', text: value }]
+    await appendFile(
+      session.transcriptFile,
+      [
+        {
+          type: 'user',
+          timestamp: at(1),
+          message: { role: 'user', content: 'Go on' },
+        },
+        {
+          type: 'assistant',
+          timestamp: at(2),
+          isApiErrorMessage: true,
+          message: {
+            role: 'assistant',
+            model: '<synthetic>',
+            stop_reason: 'stop_sequence',
+            content: text('Limit reached'),
+          },
+        },
+      ]
+        .map((entry) => `${JSON.stringify(entry)}\n`)
+        .join('')
+    )
+    const limited = await source.read(session, answered)
+    expect(limited).toMatchObject({
+      activity: { kind: 'waiting' },
+      model: 'claude-sonnet-5-6',
+    })
   })
 
   it('reads no more than the limits from large files', async () => {

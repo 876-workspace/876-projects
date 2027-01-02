@@ -28,7 +28,10 @@ import {
   createClaudeTranscriptParser,
 } from './claude-transcript.js'
 import { createCodexRolloutParser } from './codex-rollout.js'
-import { createObserverRetryState } from './observer-retry.js'
+import {
+  createObserverRetryState,
+  isStoppedObserverRefusal,
+} from './observer-retry.js'
 import type { ObserverTokens } from './observer-tokens.js'
 import { TapRunner, type TapSink } from './runner.js'
 
@@ -64,6 +67,8 @@ function isPermanentObserverFailure(result: {
   status?: number
   code?: string
 }): boolean {
+  // A server resumes a stopped observer; one from before that does after its release.
+  if (isStoppedObserverRefusal(result.error)) return false
   if (
     typeof result.status === 'number' &&
     result.status >= 400 &&
@@ -218,7 +223,8 @@ function cliFlagValue(
   return undefined
 }
 
-function claudeProjectDirNames(cwd: string): string[] {
+/** The names Claude Code can give the project folder of a directory. */
+export function claudeProjectDirNames(cwd: string): string[] {
   const slashEscaped = cwd.replace(/[\\/]/g, '-')
   const nonAlnumEscaped = cwd.replace(/[^a-zA-Z0-9-]/g, '-')
   return slashEscaped === nonAlnumEscaped

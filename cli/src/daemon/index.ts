@@ -41,6 +41,9 @@ import {
 } from './api.js'
 import { createLaunchProjectsClient } from '../projects.js'
 import { createTranscriptAttacher } from './taps/attach.js'
+import { createMirror, type Mirror } from './mirror/mirror.js'
+import { createSessionList } from './mirror/sessions.js'
+import { createClaudeSource } from './mirror/sources/claude.js'
 import {
   createObserverRetryState,
   type ObserverRetryState,
@@ -529,6 +532,7 @@ export async function runDaemon(
         onCommands: (commands) => void runMachineCommands(commands),
       },
       log: (message) => void log(message),
+      sessionStates: () => mirror.heartbeat(),
       readAccountModels: () => collectAccountModels(quotaHost, paths.dir),
       onAcceptedT3Executions: async (accepted) => {
         let queued = false
@@ -573,6 +577,49 @@ export async function runDaemon(
       },
     }
   )
+  const mirror: Mirror = createMirror({
+    sources: [
+      createClaudeSource({
+        memoryDir: join(options.homeDir, '.876', 'mirror'),
+      }),
+    ],
+    sessions: createSessionList({
+      homeDir: options.homeDir,
+      entries: () => Object.values(state.entries),
+    }),
+    send: async (sessions) => {
+      const held = await readMachineCredential(options.homeDir)
+      const client = api()
+      if (!held || held.machineId !== id || !client?.sessionStates)
+        return { error: 'no-credentials' }
+      return client.sessionStates(id, held.credential, { sessions })
+    },
+    endSession: async (executionId, end) => {
+      await outbox.enqueue(`mirror-end:${executionId}`, executionId, {
+        kind: 'end-session',
+        body: end,
+      })
+    },
+    rebind: async ({ binding }) => {
+      await outbox.enqueue(
+        `bind:${binding.executionId}`,
+        binding.executionId,
+        {
+          kind: 'bind',
+          body: {
+            provider: binding.threadRef ? 't3' : '876-daemon',
+            authority: binding.managed ? 'projects' : 'observed',
+            pid: binding.pid,
+            pidStartTime: binding.startTime,
+            machineId: id,
+            ...(binding.threadRef ? { threadRef: binding.threadRef } : {}),
+          },
+        },
+        true
+      )
+    },
+    log: (message) => void log(message),
+  })
   /** Set once the notice cache exists. */
   let clearNotices: () => void = () => {}
   outbox = new Outbox(
@@ -802,6 +849,7 @@ export async function runDaemon(
           .catch(() => undefined)
       },
     },
+    mirrored: (executionId) => mirror.reports(executionId),
     onLaunchWaiting: (accountRef) => void keepAlive.launchWaiting(accountRef),
     sessionArtifacts: createSessionArtifacts({
       homeDir: options.homeDir,
@@ -1044,10 +1092,12 @@ export async function runDaemon(
         commandChannel.stop()
         cleanup.stop()
         await observer.stop()
+        const mirrorStopped = mirror.stop()
         running.stop()
         const rexStopped = rex.stop()
         await Promise.race([
           Promise.allSettled([
+            mirrorStopped,
             commandChannel.settle(),
             delegateStarter.stop(),
             rexStopped,
@@ -1192,6 +1242,7 @@ export async function runDaemon(
       outboxDepth: outbox.depth,
       lastApiError,
       machineHeartbeat: machine.heartbeatStatus,
+      mirror: mirror.status(),
       memoryRssMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
       headroom: await running.headroom(),
     }),
@@ -1379,6 +1430,7 @@ export async function runDaemon(
   offlineTimer.unref()
   stopOfflineSync = () => clearInterval(offlineTimer)
   tickOffline()
+  mirror.start()
   heavy.start()
   cleanup.start()
   stopSessionUpdates = startSessionUpdateFlush(

@@ -198,9 +198,7 @@ describe('TapRunner', () => {
   it('accepts live output lines without a transcript file', async () => {
     const ctx = await setup()
 
-    await ctx.runner.feed(
-      JSON.stringify({ taps: [{ kind: 'turn.started' }] })
-    )
+    await ctx.runner.feed(JSON.stringify({ taps: [{ kind: 'turn.started' }] }))
     await ctx.runner.stop({ endClass: 'ok', at: Date.now() })
 
     expect(ctx.batches.flat()).toContainEqual(
@@ -218,7 +216,9 @@ describe('TapRunner', () => {
     await vi.advanceTimersByTimeAsync(30_000)
     await waitFor(() => ctx.batches.length === 1)
     ctx.runner.forgetObserver()
-    await ctx.runner.feed(JSON.stringify({ taps: [{ kind: 'turn.completed' }] }))
+    await ctx.runner.feed(
+      JSON.stringify({ taps: [{ kind: 'turn.completed' }] })
+    )
     await ctx.runner.stop({ endClass: 'ok', at: Date.now() })
 
     expect(ctx.ensureObserver).toHaveBeenCalledTimes(2)
@@ -322,6 +322,33 @@ describe('TapRunner', () => {
     expect(ctx.batches).toHaveLength(2)
     expect(ctx.batches[1]).toHaveLength(1)
   })
+
+  it.each([
+    ['claude-code' as const, ['Agent']],
+    ['codex' as const, ['Bash', 'Agent']],
+  ])(
+    'hands the tool calls of %s on only where the mirror does not read them',
+    async (harness, expected) => {
+      const ctx = await setup({ level: 'off', harness })
+      const call = (toolName: string): HookEvent => ({
+        kind: 'tool',
+        nativeId: 'native_1',
+        toolName,
+        toolInput: {},
+        toolResponse: undefined,
+      })
+      await writeFile(
+        ctx.file,
+        JSON.stringify({ hooks: [call('Bash'), call('Agent')] })
+      )
+
+      await ctx.runner.stop({ endClass: 'ok', at: Date.now() })
+
+      expect(
+        ctx.hookCalls.map((event) => event.kind === 'tool' && event.toolName)
+      ).toEqual(expected)
+    }
+  )
 
   it('runs handleHook on level off without calling ensureObserver or enqueue', async () => {
     const ctx = await setup({ level: 'off' })
@@ -597,7 +624,10 @@ describe('TapRunner', () => {
       cwd: dir,
       level: 'off',
       provenance: 'stream',
-      parser: createClaudeStreamParser({ cwd: dir, nativeSessionId: 'native_synth' }),
+      parser: createClaudeStreamParser({
+        cwd: dir,
+        nativeSessionId: 'native_synth',
+      }),
       sink: {
         ensureObserver: async () => ({ observerId: 'obs_1' }),
         enqueue: async () => {},
@@ -632,7 +662,10 @@ describe('TapRunner', () => {
       cwd: dir,
       level: 'off',
       provenance: 'stream',
-      parser: createClaudeStreamParser({ cwd: dir, nativeSessionId: 'native_real' }),
+      parser: createClaudeStreamParser({
+        cwd: dir,
+        nativeSessionId: 'native_real',
+      }),
       sink: {
         ensureObserver: async () => ({ observerId: 'obs_2' }),
         enqueue: async () => {},
@@ -675,7 +708,10 @@ describe('TapRunner', () => {
       cwd: dir,
       level: 'lifecycle',
       provenance: 'stream',
-      parser: createClaudeStreamParser({ cwd: dir, nativeSessionId: 'native_q' }),
+      parser: createClaudeStreamParser({
+        cwd: dir,
+        nativeSessionId: 'native_q',
+      }),
       sink: {
         ensureObserver: async () => ({ observerId: 'obs_q' }),
         enqueue: async () => {},
