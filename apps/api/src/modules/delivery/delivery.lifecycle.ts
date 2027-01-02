@@ -1,4 +1,8 @@
-import type { ExecutionStatus, RunStatus } from '@876/projects/contracts'
+import {
+  AGENT_PROCESS_STALE_MS,
+  type ExecutionStatus,
+  type RunStatus,
+} from '@876/projects/contracts'
 
 /** Marks the one standing Issue per project that holds unplanned hook sessions. */
 export { STANDING_SESSION_ACTOR_ID as UNPLANNED_ACTOR_ID } from '@876/projects/contracts'
@@ -60,11 +64,55 @@ export function completionSteps(status: RunStatus): readonly RunStatus[] {
 }
 
 export const TERMINAL_RUN_STATUSES: readonly string[] = [
-  'completed', 'canceled', 'failed',
+  'completed',
+  'canceled',
+  'failed',
 ]
 
 export function isTerminalRunStatus(status: string): boolean {
   return TERMINAL_RUN_STATUSES.includes(status)
+}
+
+/** Runtime provider of a cloud agent's session. 876 cannot see its process. */
+export const HANDOFF_RUNTIME_PROVIDER = 'handoff'
+
+/** Runtime statuses of a process that was started and reported no exit. */
+export const HEARD_RUNTIME_STATUSES: readonly string[] = [
+  'starting',
+  'connected',
+  'running',
+]
+
+/** The latest time in Unix seconds at which a process was no longer heard. */
+export const heardCutoff = (nowMs: number): bigint =>
+  BigInt(Math.floor((nowMs - AGENT_PROCESS_STALE_MS) / 1000))
+
+/**
+ * Whether a closed Run ends a session that records no end of its own: not while
+ * its process is still heard. A cloud agent has none, so its Run ends it. The
+ * live SQL and the sweep repeat this rule.
+ */
+export function endedWithRun(
+  runStatus: string,
+  binding:
+    | {
+        provider?: string | null
+        runtimeStatus?: string | null
+        heartbeatAt?: bigint | number | null
+        runtimeUpdatedAt?: bigint | number | null
+      }
+    | null
+    | undefined,
+  nowMs: number
+): boolean {
+  if (!isTerminalRunStatus(runStatus)) return false
+  const heardAt = binding?.heartbeatAt ?? binding?.runtimeUpdatedAt ?? null
+  return !(
+    heardAt !== null &&
+    binding?.provider !== HANDOFF_RUNTIME_PROVIDER &&
+    HEARD_RUNTIME_STATUSES.includes(binding?.runtimeStatus ?? '') &&
+    BigInt(heardAt) > heardCutoff(nowMs)
+  )
 }
 
 export function canTransitionRun(from: RunStatus, to: RunStatus): boolean {

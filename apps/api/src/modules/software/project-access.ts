@@ -99,6 +99,8 @@ export type KnowledgeActor = {
   operatorRead?: boolean
   /** True when the caller is inactive or lacks Projects access (fail closed: hidden). */
   denied?: boolean
+  /** Denied because the caller's own session names no person. */
+  noPerson?: boolean
   /** Precomputed readable project IDs for organization-level reads, when active. */
   readableProjectIds?: ReadonlySet<string> | null
   /** Precomputed editable project IDs for organization-level writes, when active. */
@@ -222,6 +224,10 @@ export function recordNameAccess(
     }
   }
 }
+
+/** Whether the caller is a session that names no person. */
+const namesNoPerson = (actor: KnowledgeActor): boolean =>
+  actor.kind === 'agent' && actor.launcher?.noPerson === true
 
 /** Answers an access failure thrown while resolving the caller; false when it is not one. */
 export function sendAccessFailure(res: Response, error: unknown): boolean {
@@ -482,6 +488,17 @@ async function resolvePersonFromDirectory(
   return { person: matches[0]!, peopleCount: people.length }
 }
 
+/** Whether a person is an active member with access to Projects. */
+export async function isProjectsMember(
+  organizationId: string,
+  userId: string
+): Promise<boolean> {
+  const { person } = await resolvePersonFromDirectory(organizationId, null, {
+    userId,
+  })
+  return person !== null && !personToIdentity(null, person).denied
+}
+
 /**
  * Resolves the launcher person's authority ceiling for an agent or Execution.
  * Ordinary sessions inherit the person's authority. A delegated credential
@@ -505,7 +522,9 @@ async function resolveAgentLauncher(
   let launcherUserId = options.launcherUserId ?? null
   const launcherMembershipId = options.launcherMembershipId ?? null
 
-  const deniedLauncher = (): {
+  const deniedLauncher = (
+    noPerson = false
+  ): {
     delegatedProjectId: null
     launcher: KnowledgeActor
   } => ({
@@ -519,6 +538,7 @@ async function resolveAgentLauncher(
       delegatedProjectId: null,
       organizationId,
       denied: true,
+      ...(noPerson ? { noPerson } : {}),
     },
   })
 
@@ -527,6 +547,7 @@ async function resolveAgentLauncher(
       ? await prisma.execution.findFirst({
           where: { tenantId, id: options.executionId },
           select: {
+            personUserId: true,
             run: { select: { projectId: true, createdByUserId: true } },
           },
         })
@@ -534,10 +555,14 @@ async function resolveAgentLauncher(
     if (execution) {
       if (options.scopeToRunProject) {
         delegatedProjectId = execution.run?.projectId ?? null
-        launcherUserId ??= execution.run?.createdByUserId ?? null
+        // A delegated worker stays on its Run's Project. Without a person
+        // the creator of the Run still limits it there: a launcher without a
+        // signed claim only refuses, so this gives the worker nothing.
+        launcherUserId ??=
+          execution.personUserId ?? execution.run?.createdByUserId ?? null
       } else if (!launcherUserId && !launcherMembershipId) {
-        launcherUserId = execution.run?.createdByUserId ?? null
-        if (!launcherUserId) return deniedLauncher()
+        launcherUserId = execution.personUserId
+        if (!launcherUserId) return deniedLauncher(true)
       }
     } else if (options.explicitSessionHeader) {
       // An explicit x-876-agent-session that is not in this tenant: fail closed,
@@ -1355,6 +1380,8 @@ export async function resolveProjectScope(
 ): Promise<
   { scope: ProjectScope; error: null } | { scope: null; error: ProjectsError }
 > {
+  if (namesNoPerson(actor))
+    return { scope: null, error: getError('agent-sessions/no-person') }
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { scope: null, error: getError('projects/tenant-not-found') }
@@ -1418,6 +1445,8 @@ export function requireProjectAccess(
         }
         return next()
       }
+      if (namesNoPerson(actor))
+        return sendProjectsError(res, 'agent-sessions/no-person')
       const directProjectId = routeParam(req.params?.projectId)
       const projectId =
         directProjectId ??

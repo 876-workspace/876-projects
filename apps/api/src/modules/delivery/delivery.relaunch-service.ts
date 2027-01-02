@@ -6,6 +6,7 @@ import {
   type RelaunchExecutionResult,
 } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
+import type { PersonProof } from '../agent-sessions/agent-session.owner.js'
 import type { ServiceResult } from '../../http/result.js'
 import {
   cancelExecution,
@@ -47,7 +48,9 @@ export async function relaunchExecution(
   organizationId: string,
   executionId: string,
   rawInput: RelaunchExecutionInput,
-  callerExecutionId?: string
+  callerExecutionId?: string,
+  /** What the request proves about the person of the new attempt. */
+  proof?: PersonProof
 ): Promise<ServiceResult<RelaunchExecutionResult>> {
   // Workers relaunch through `876 delegate`; this is the person's button.
   if (callerExecutionId)
@@ -161,7 +164,10 @@ export async function relaunchExecution(
         ...(claim?.branch ? { branch: claim.branch } : {}),
       }),
       null,
-      input.actorUserId
+      input.actorUserId,
+      undefined,
+      undefined,
+      proof
     )
     if (created.error) return created
 

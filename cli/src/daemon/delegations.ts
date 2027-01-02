@@ -1,5 +1,6 @@
 import { reportFileState } from './worker-file-report.js'
 import { createRetryAfterFetch } from './retry-after.js'
+import { withSavedPerson } from '../integration/credentials.js'
 import { retryRejectedServiceToken } from '../integration/service-token-store.js'
 import {
   chmod,
@@ -195,8 +196,12 @@ export async function resolveDelegationApi(
 ): Promise<DelegationApi | null> {
   const credentials = await resolveDaemonCredentials(homeDir)
   if (!credentials) return null
-  const { baseUrl, organizationId, userId, credential } = credentials
-  const fetcher = retryRejectedServiceToken(credential, createRetryAfterFetch())
+  const { baseUrl, organizationId, userId, actorUserId, credential } =
+    credentials
+  const fetcher = retryRejectedServiceToken(
+    credential,
+    withSavedPerson(actorUserId, createRetryAfterFetch())
+  )
   return {
     baseUrl,
     organizationId,

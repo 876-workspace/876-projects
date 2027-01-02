@@ -6,6 +6,9 @@ import { sessionInclude } from './agent-session.mapper.js'
 import {
   isTerminalExecutionStatus,
   TERMINAL_EXECUTION_STATUS_LIST,
+  HANDOFF_RUNTIME_PROVIDER,
+  HEARD_RUNTIME_STATUSES,
+  heardCutoff,
   TERMINAL_RUN_STATUSES,
 } from '../delivery/delivery.lifecycle.js'
 import { expirePendingAccessRequests } from '../delivery/index.js'
@@ -196,6 +199,7 @@ export const retrieveUpdated = (
 /** What starting under a session reads of it, before and after locking it. */
 const parentSelect = {
   id: true,
+  personUserId: true,
   runId: true,
   briefId: true,
   assignedIssueId: true,
@@ -227,6 +231,7 @@ export const retrieveParent = (
 /** What a repeated start reads of the session it finds. */
 const openSessionSelect = {
   id: true,
+  personUserId: true,
   tenantId: true,
   runId: true,
   parentExecutionId: true,
@@ -270,6 +275,28 @@ export const listOpenForMetrics = (
     include: sessionInclude,
   })
 
+/** As `endedWithRun`: in an open Run, or with a process that is still heard. */
+const notEndedWithRun = () => {
+  const cutoff = heardCutoff(Date.now())
+  return {
+    OR: [
+      { run: { status: { notIn: [...TERMINAL_RUN_STATUSES] } } },
+      {
+        runtimeBinding: {
+          is: {
+            provider: { not: HANDOFF_RUNTIME_PROVIDER },
+            runtimeStatus: { in: [...HEARD_RUNTIME_STATUSES] },
+            OR: [
+              { heartbeatAt: { gt: cutoff } },
+              { heartbeatAt: null, runtimeUpdatedAt: { gt: cutoff } },
+            ],
+          },
+        },
+      },
+    ],
+  } satisfies Prisma.ExecutionWhereInput
+}
+
 /** The newest open execution registered under a harness native session ref. */
 export const findOpenByNativeRef = (
   tx: Prisma.TransactionClient,
@@ -283,7 +310,7 @@ export const findOpenByNativeRef = (
       finishedAt: null,
       sessionOutcome: null,
       status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST] },
-      run: { status: { notIn: [...TERMINAL_RUN_STATUSES] } },
+      ...notEndedWithRun(),
     },
     orderBy: [{ startedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
     select: openSessionSelect,
@@ -327,7 +354,7 @@ export const listOpenOnMachine = (tenantId: string, machineId: string) =>
       finishedAt: null,
       sessionOutcome: null,
       status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST] },
-      run: { status: { notIn: [...TERMINAL_RUN_STATUSES] } },
+      ...notEndedWithRun(),
       runtimeBinding: { is: { tenantId, machineId } },
     },
     orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
@@ -1220,6 +1247,7 @@ export async function startLookups(
 
 const ownershipSelect = {
   id: true,
+  personUserId: true,
   runtimeBinding: {
     select: {
       account: true,
@@ -1251,6 +1279,7 @@ export function listOwnershipFacts(
 const sessionLineSelect = {
   ...ownershipSelect,
   parentExecutionId: true,
+  launchedByExecutionId: true,
   runId: true,
   assignedIssueId: true,
   run: { select: { projectId: true, issueId: true } },

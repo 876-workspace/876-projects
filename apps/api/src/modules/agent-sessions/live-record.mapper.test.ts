@@ -85,6 +85,7 @@ const issue = (digit: string): RecordIssue => ({
   goalId: id('ms', digit),
   creatorActorId: null,
   projectId: id('prj'),
+  closed: false,
 })
 
 function source(extra: Partial<RecordSource> = {}): RecordSource {
@@ -181,6 +182,7 @@ describe('live records', () => {
     const orchestrator = orchestratorRecord(
       source({
         session: busy,
+        cardIssues: ['1', '2', '3', '4', '5'].map((n) => id('iss', n)),
         preview: Array(4).fill({
           state: 'finished',
           harness: 'claude-code',

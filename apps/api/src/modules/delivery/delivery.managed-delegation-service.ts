@@ -24,7 +24,10 @@ import {
   resolveCatalogModel,
 } from '../ai-catalog/index.js'
 import {
+  NO_PERSON_PROOF,
+  personOfNewSession,
   withParentRights,
+  type PersonProof,
   type SessionAnswer,
 } from '../agent-sessions/agent-session.owner.js'
 import {
@@ -51,11 +54,7 @@ import * as repository from './delivery.repository.js'
 import { resolveBriefIssueId } from './delivery.brief-issue.js'
 import { checkDelegation } from './delivery.execution-policy-service.js'
 import { advanceForDeliverySafely, resolveIssue } from '../issues/index.js'
-import {
-  claimIssue,
-  claimRefusal,
-  releaseForExecutions,
-} from '../issue-claims/index.js'
+import { claimIssue, claimRefusal } from '../issue-claims/index.js'
 import type {
   CreateDelegationBody,
   ListDelegationsQuery,
@@ -372,7 +371,9 @@ async function launchDelegation(
   actorUserId?: string | null,
   createdByUserId = actorUserId,
   /** Whether the caller may launch a worker for this session. */
-  askParent?: (sessionId: string) => Promise<SessionAnswer>
+  askParent?: (sessionId: string) => Promise<SessionAnswer>,
+  /** What the request proves about the person of the worker. */
+  proof: PersonProof = NO_PERSON_PROOF
 ): Promise<ServiceResult<DelegationStatus>> {
   const independent = body.independent === true
   // An independent launch escapes its launcher, so a delegated worker token
@@ -469,6 +470,14 @@ async function launchDelegation(
   }
 
   const timestamp = now()
+  const personUserId = await personOfNewSession({
+    ...proof,
+    hasParent: Boolean(parent),
+    parentPersonUserId: parent?.personUserId ?? null,
+  })
+  // A Run this launch opens is the launching person's.
+  const runCreatorUserId =
+    parent?.personUserId ?? createdByUserId ?? personUserId
   const settingsByProject = new Map<
     string | null,
     ReturnType<typeof readLaunchSettings>
@@ -492,7 +501,7 @@ async function launchDelegation(
         tenantId,
         issue,
         title,
-        createdByUserId,
+        runCreatorUserId,
         timestamp
       ),
       error: null,
@@ -903,6 +912,7 @@ async function launchDelegation(
       execution: {
         id: executionId,
         assignedIssueId: effectiveIssue?.id ?? targetRun.issueId,
+        personUserId,
         stepId: briefStepId,
         briefId,
         parentExecutionId: lineage?.id ?? null,
@@ -962,12 +972,12 @@ async function launchDelegation(
       // The Issue claim, its conflict checks and the status move share the
       // delegation's transaction: a refused claim creates no worker.
       afterCreate: async (tx) => {
-        if (createdByUserId && targetRun.createdByUserId === null)
+        if (runCreatorUserId && targetRun.createdByUserId === null)
           await repository.setOpenRunCreatorIfMissing(
             tx,
             tenantId,
             targetRun.id,
-            createdByUserId
+            runCreatorUserId
           )
         if (targetIsStanding) return
         const claimedProjectId =
@@ -991,126 +1001,6 @@ async function launchDelegation(
           join: body.join ?? false,
           timestamp,
         })
-        let rebindParentFrom: { runId: string; issueId: string } | null = null
-        if (
-          lineage &&
-          !lineage.parentExecutionId &&
-          !lineage.briefId &&
-          lineage.runId !== targetRun.id &&
-          typeof tx.run?.findFirst === 'function'
-        ) {
-          const parentRun = await tx.run.findFirst({
-            where: { tenantId, id: lineage.runId },
-            select: {
-              id: true,
-              issueId: true,
-              issue: { select: { creatorActorId: true } },
-            },
-          })
-          if (parentRun?.issue?.creatorActorId === UNPLANNED_ACTOR_ID) {
-            rebindParentFrom = {
-              runId: parentRun.id,
-              issueId: parentRun.issueId,
-            }
-          }
-        }
-        if (
-          lineage &&
-          rebindParentFrom &&
-          typeof tx.execution?.update === 'function'
-        ) {
-          await tx.execution.update({
-            where: { id: lineage.id },
-            data: {
-              runId: targetRun.id,
-              assignedIssueId: null,
-              updatedAt: timestamp,
-            },
-          })
-          const movedIds = [lineage.id]
-          if (typeof tx.execution?.findMany === 'function') {
-            const openSubagents = await tx.execution.findMany({
-              where: {
-                tenantId,
-                parentExecutionId: lineage.id,
-                runId: rebindParentFrom.runId,
-                briefId: null,
-                finishedAt: null,
-                sessionOutcome: null,
-              },
-              select: { id: true },
-            })
-            if (openSubagents.length > 0) {
-              const subIds = openSubagents.map((sub) => sub.id)
-              movedIds.push(...subIds)
-              await tx.execution.updateMany({
-                where: { tenantId, id: { in: subIds } },
-                data: {
-                  runId: targetRun.id,
-                  assignedIssueId: null,
-                  updatedAt: timestamp,
-                },
-              })
-            }
-          }
-          if (typeof tx.runTask?.updateMany === 'function') {
-            await tx.runTask.updateMany({
-              where: {
-                tenantId,
-                assignedExecutionId: { in: movedIds },
-                issueId: rebindParentFrom.issueId,
-                planId: null,
-                key: null,
-              },
-              data: {
-                projectId: targetRun.projectId,
-                issueId: targetRun.issueId,
-                updatedAt: timestamp,
-              },
-            })
-          }
-          if (typeof tx.runTaskAttempt?.updateMany === 'function') {
-            await tx.runTaskAttempt.updateMany({
-              where: {
-                tenantId,
-                executionId: { in: movedIds },
-                runId: rebindParentFrom.runId,
-              },
-              data: {
-                runId: targetRun.id,
-                updatedAt: timestamp,
-              },
-            })
-          }
-          if (typeof releaseForExecutions === 'function') {
-            await releaseForExecutions(
-              tx,
-              tenantId,
-              movedIds,
-              'moved',
-              timestamp
-            )
-          }
-          await claimIssue(tx, {
-            organizationId,
-            tenantId,
-            projectId: claimedProjectId,
-            issueId: targetIssueId,
-            runId: targetRun.id,
-            executionId: lineage.id,
-            parentExecutionId: null,
-            harnessKey: lineage.harnessKey ?? null,
-            accountLabel: null,
-            ownerUserId: actorUserId ?? null,
-            ownerName: body.holderName ?? null,
-            machineId: body.machineId ?? null,
-            scopePaths: [],
-            repository: body.repository ?? null,
-            branch: body.branch ?? null,
-            join: true,
-            timestamp,
-          })
-        }
       },
     })
   } catch (error) {

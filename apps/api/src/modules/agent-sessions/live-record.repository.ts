@@ -10,8 +10,11 @@ import {
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { bigints, readSections } from '../../db/json-sections.js'
 import {
+  HEARD_RUNTIME_STATUSES,
+  heardCutoff,
   TERMINAL_EXECUTION_STATUS_LIST,
   TERMINAL_RUN_STATUSES,
+  UNPLANNED_ACTOR_ID,
 } from '../delivery/delivery.lifecycle.js'
 import { HANDOFF_RUNTIME_PROVIDER } from '../delivery/handoff-runtime.js'
 import { WAITING_STATES } from '../execution-requests/execution-request.policy.js'
@@ -95,7 +98,9 @@ export async function agentSummaries(
   tx: Prisma.TransactionClient,
   tenantId: string,
   rootIds: readonly string[],
-  readableProjectIds?: ReadonlySet<string>
+  readableProjectIds?: ReadonlySet<string>,
+  /** The moment the processes are judged at, in milliseconds. */
+  at = Date.now()
 ): Promise<Map<string, AgentSummary>> {
   const summaries = new Map<string, AgentSummary>(
     rootIds.map((id) => [
@@ -152,8 +157,13 @@ export async function agentSummaries(
           WHEN e.status IN ('completed', 'canceled') THEN 'finished'
           WHEN e.status = ANY(${[...TERMINAL_EXECUTION_STATUS_LIST]}::text[])
             OR e.finished_at IS NOT NULL THEN 'failed'
-          WHEN r.status = 'failed' THEN 'failed'
-          WHEN r.status = ANY(${[...TERMINAL_RUN_STATUSES]}::text[]) THEN 'finished'
+          -- As endedWithRun: a process that is still heard runs on.
+          WHEN r.status = ANY(${[...TERMINAL_RUN_STATUSES]}::text[])
+            AND NOT COALESCE(
+              b.runtime_status = ANY(${[...HEARD_RUNTIME_STATUSES]}::text[])
+              AND COALESCE(b.heartbeat_at, b.runtime_updated_at) > ${heardCutoff(at)},
+              false)
+            THEN CASE r.status WHEN 'failed' THEN 'failed' ELSE 'finished' END
           WHEN e.status = 'queued' OR b.runtime_status = 'pending' THEN 'queued'
           ELSE 'running'
         END AS state,
@@ -267,6 +277,14 @@ export type RecordIssue = {
   goalId: string | null
   creatorActorId: string | null
   projectId: string | null
+  /** Completed or canceled. */
+  closed: boolean
+}
+
+/** An orchestrator of a page, and its agents that run or wait, in order. */
+export type Card = {
+  rootId: string
+  agents: readonly { id: string; launchIssueId: string | null }[]
 }
 
 type SessionRecord = Omit<RecordSession, 'binding' | 'tasks' | 'tool'> & {
@@ -284,18 +302,31 @@ type ToolRecord = Omit<RuntimeItemInput, 'startedAt' | 'endedAt'> & {
 export async function recordRows(
   tx: Prisma.TransactionClient,
   tenantId: string,
-  ids: readonly string[]
+  ids: readonly string[],
+  cards: readonly Card[] = []
 ): Promise<{
   sessions: Map<string, RecordSession>
   issues: Map<string, RecordIssue>
+  /**
+   * By orchestrator: the Issues it claims, then those of its agents. Which of
+   * them the card names is decided by the record.
+   */
+  cardIssues: Map<string, string[]>
 }> {
-  if (!ids.length) return { sessions: new Map(), issues: new Map() }
+  if (!ids.length)
+    return { sessions: new Map(), issues: new Map(), cardIssues: new Map() }
+  const roots = cards.map((card) => card.rootId)
+  const agents = cards.flatMap((card) => card.agents)
+  const agentIds = agents.map((agent) => agent.id)
+  const launchIssueIds = agents.flatMap((agent) => agent.launchIssueId ?? [])
   const found = await readSections<{
     sessions: SessionRecord
     tasks: RecordTask & { executionId: string }
     issues: RecordIssue
     reports: { executionId: string; id: string }
     tools: ToolRecord
+    claims: { executionId: string; issueId: string }
+    work: { id: string; assignedIssueId: string | null; runIssueId: string }
   }>(
     tx,
     {
@@ -347,7 +378,8 @@ export async function recordRows(
       tasks: Prisma.sql`SELECT * FROM todos ORDER BY position, id`,
       issues: Prisma.sql`
         SELECT i.id, i.identifier, i.title, i.status, i.goal_id AS "goalId",
-          i.creator_actor_id AS "creatorActorId", i.project_id AS "projectId"
+          i.creator_actor_id AS "creatorActorId", i.project_id AS "projectId",
+          (i.completed_at IS NOT NULL OR i.canceled_at IS NOT NULL) AS closed
         FROM projects_issues i
         WHERE i.tenant_id = ${tenantId} AND i.id IN (
           SELECT assigned_issue_id FROM shown WHERE assigned_issue_id IS NOT NULL
@@ -355,7 +387,18 @@ export async function recordRows(
             WHERE r.tenant_id = ${tenantId} AND r.id IN (SELECT run_id FROM shown)
           UNION SELECT "issueId" FROM todos
           UNION SELECT d.issue_id FROM projects_run_dispatch_items d
-            WHERE d.tenant_id = ${tenantId} AND d.task_id = ANY(${[...ids]}::text[]))`,
+            WHERE d.tenant_id = ${tenantId} AND d.task_id = ANY(${[...ids]}::text[])
+          UNION SELECT issue_id FROM claimed
+          UNION SELECT assigned_issue_id FROM work
+            WHERE assigned_issue_id IS NOT NULL
+          UNION SELECT run_issue_id FROM work
+          UNION SELECT unnest(${launchIssueIds}::text[]))`,
+      claims: Prisma.sql`SELECT execution_id AS "executionId",
+          issue_id AS "issueId"
+        FROM claimed ORDER BY started_at, id`,
+      work: Prisma.sql`SELECT id, assigned_issue_id AS "assignedIssueId",
+          run_issue_id AS "runIssueId"
+        FROM work`,
       reports: Prisma.sql`
         SELECT DISTINCT ON (execution_id) execution_id AS "executionId", id
         FROM projects_execution_reports
@@ -382,6 +425,16 @@ export async function recordRows(
         FROM projects_run_tasks
         WHERE tenant_id = ${tenantId}
           AND assigned_execution_id IN (SELECT id FROM shown)
+      ), claimed AS MATERIALIZED (
+        SELECT id, execution_id, issue_id, started_at
+        FROM projects_issue_claims
+        WHERE tenant_id = ${tenantId} AND released_at IS NULL
+          AND execution_id = ANY(${roots}::text[])
+      ), work AS MATERIALIZED (
+        SELECT e.id, e.assigned_issue_id, r.issue_id AS run_issue_id
+        FROM projects_executions e
+        JOIN projects_runs r ON r.tenant_id = e.tenant_id AND r.id = e.run_id
+        WHERE e.tenant_id = ${tenantId} AND e.id = ANY(${agentIds}::text[])
       )`
   )
   const tasks = new Map<string, RecordTask[]>()
@@ -392,8 +445,32 @@ export async function recordRows(
   }
   const reports = new Map(found.reports.map((row) => [row.executionId, row.id]))
   const tools = new Map(found.tools.map((row) => [row.executionId, row]))
+  const issues = new Map(found.issues.map((issue) => [issue.id, issue]))
+  const work = new Map(found.work.map((row) => [row.id, row]))
+  // The Issue an agent works on, as its own record picks it.
+  const workOf = (agent: Card['agents'][number]): string[] => {
+    const row = work.get(agent.id)
+    const own = row
+      ? [row.assignedIssueId, row.runIssueId]
+      : [agent.launchIssueId]
+    const id = own.find(
+      (id) => id && issues.get(id)?.creatorActorId !== UNPLANNED_ACTOR_ID
+    )
+    return id ? [id] : []
+  }
   return {
-    issues: new Map(found.issues.map((issue) => [issue.id, issue])),
+    issues,
+    cardIssues: new Map(
+      cards.map((card) => [
+        card.rootId,
+        [
+          ...found.claims
+            .filter((claim) => claim.executionId === card.rootId)
+            .map((claim) => claim.issueId),
+          ...card.agents.flatMap(workOf),
+        ],
+      ])
+    ),
     sessions: new Map(
       found.sessions.map(({ binding, ...session }) => {
         const tool = tools.get(session.id)

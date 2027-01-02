@@ -28,7 +28,10 @@ import {
   sanitizeTerminationReason,
 } from '@876/projects/agent-end-reason'
 import { normalizeExecutionRole } from '@876/projects/contracts'
-import { redactSecretShapes, redactSecretsIn } from '@876/projects/secret-shapes'
+import {
+  redactSecretShapes,
+  redactSecretsIn,
+} from '@876/projects/secret-shapes'
 import {
   isBriefClosedForAttempts,
   resolveLatestBriefAttemptId,
@@ -67,6 +70,9 @@ import { bindExecutionToCorrection } from '../reviews/reviews.service.js'
 import {
   withParentRights,
   type SessionAnswer,
+  NO_PERSON_PROOF,
+  personOfNewSession,
+  type PersonProof,
   type SessionGrant,
 } from '../agent-sessions/agent-session.owner.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
@@ -501,6 +507,7 @@ export async function recordExternalExecution(
     recordedByUserId: string | null
     canReadIssue: (id: string) => Promise<boolean>
     askParent?: (sessionId: string) => Promise<SessionAnswer>
+    proof?: PersonProof
   }
 ) {
   const pullRequestUrl = canonicalExternalPullRequest(input.pullRequestUrl)
@@ -520,6 +527,7 @@ export async function recordExternalExecution(
     },
     {
       ...(options.askParent ? { askParent: options.askParent } : {}),
+      ...(options.proof ? { proof: options.proof } : {}),
       externalWork: {
         evidence: {
           harness: input.harness,
@@ -532,6 +540,16 @@ export async function recordExternalExecution(
       },
     }
   )
+}
+
+/** The stored person of a session that gets a child. */
+async function personOfExecution(
+  tenantId: string,
+  executionId: string | null
+): Promise<string | null> {
+  if (!executionId) return null
+  const execution = await repository.retrieveExecution(tenantId, executionId)
+  return execution?.personUserId ?? null
 }
 
 /** Creates the Execution, and asks for the rights once more when the parent's owner changed meanwhile. */
@@ -549,6 +567,8 @@ export async function createExecution(
 type CreateExecutionOptions = {
   /** Whether the caller may put an Execution under this session. */
   askParent?: (sessionId: string) => Promise<SessionAnswer>
+  /** What the request proves about the person of the new Execution. */
+  proof?: PersonProof
   exclusiveTask?: boolean
   externalWork?: {
     evidence: ExternalExecutionEvidence
@@ -796,11 +816,17 @@ async function writeExecution(
   // Catalogue attribution never blocks creation: unknown models, harnesses,
   // and options resolve to null + observations, never errors.
   const attribution = await attributeExecutionRuntime(tenantId, selection)
+  const personUserId = await personOfNewSession({
+    ...(options.proof ?? NO_PERSON_PROOF),
+    hasParent: Boolean(parentExecutionId),
+    parentPersonUserId: await personOfExecution(tenantId, parentExecutionId),
+  })
   try {
     row = await repository.createExecution({
       id: executionId,
       tenantId,
       runId: run.data.id,
+      personUserId,
       assignedIssueId: assignedIssue?.id ?? null,
       stepId: body.stepId ?? null,
       briefId: body.briefId ?? null,
@@ -1751,6 +1777,8 @@ export async function updateCheck(
 
 type BriefAttemptRequest = JoinBriefAttemptBody & {
   allowOpenDecisions?: boolean
+  /** What the request proves about the person of a new attempt. */
+  proof?: PersonProof
   /** Whether the caller may put a new attempt under this session. */
   askParent?: (sessionId: string) => Promise<SessionAnswer>
   /** Whether the caller may change the session that it names as its own. */
@@ -1765,7 +1793,9 @@ export async function joinBriefAttempt(
   briefId: string,
   body: BriefAttemptRequest
 ): ReturnType<typeof placeBriefAttempt> {
-  return withParentRights(() => placeBriefAttempt(organizationId, briefId, body))
+  return withParentRights(() =>
+    placeBriefAttempt(organizationId, briefId, body)
+  )
 }
 
 async function placeBriefAttempt(
@@ -1805,9 +1835,7 @@ async function placeBriefAttempt(
   let confirmCaller: SessionGrant['confirm'] | undefined
   if (
     caller &&
-    (caller.briefId !== storedBrief.id ||
-      body.correction ||
-      body.writesSession)
+    (caller.briefId !== storedBrief.id || body.correction || body.writesSession)
   ) {
     const answer = await body.askSession?.(caller.id)
     if (answer?.error) return { data: null, error: answer.error }
@@ -2160,12 +2188,20 @@ async function placeBriefAttempt(
         )
         const { start: startAgentSession } =
           await import('../agent-sessions/agent-session.service.js')
-        const parentSessionResult = await startAgentSession(organizationId, {
-          title: 'Agent session',
-          projectId: run.data.projectId,
-          nativeRef: body.parent.nativeRef,
-          identity: { harness: refHarness, source: 'observed' },
-        })
+        const parentSessionResult = await startAgentSession(
+          organizationId,
+          {
+            title: 'Agent session',
+            projectId: run.data.projectId,
+            nativeRef: body.parent.nativeRef,
+            identity: { harness: refHarness, source: 'observed' },
+          },
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          body.proof
+        )
         if (parentSessionResult.error)
           return { data: null, error: parentSessionResult.error }
         parentExecutionId = parentSessionResult.data.session.id
@@ -2216,12 +2252,26 @@ async function placeBriefAttempt(
       : null)
 
   const briefSnapshot = parseBriefSnapshot(storedBrief.snapshot)
+  // An attempt that replaces its caller is the same chat, so it keeps whose it
+  // was when neither the request nor a parent names a person.
+  const proof = body.proof ?? NO_PERSON_PROOF
+  const personUserId =
+    (await personOfNewSession({
+      ...proof,
+      // A person stored for this chat comes before one merely stated now.
+      statedUserId: caller?.personUserId ? null : proof.statedUserId,
+      hasParent: Boolean(parentExecutionId),
+      parentPersonUserId: await personOfExecution(tenantId, parentExecutionId),
+    })) ??
+    caller?.personUserId ??
+    null
   let createdRow: ExecutionRow | null
   try {
     createdRow = await repository.createExecution({
       id: executionId,
       tenantId,
       runId: run.data.id,
+      personUserId,
       assignedIssueId: issueId,
       stepId: targetStepId,
       briefId: storedBrief.id,

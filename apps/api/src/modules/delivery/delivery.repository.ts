@@ -357,15 +357,23 @@ export async function createNumberedRun(
   return row as RunRow
 }
 
-export async function findExecutionRunCreator(
+/** The person of a session, and the recorded creator of its Run. */
+export async function findExecutionPerson(
   organizationId: string,
   executionId: string
-): Promise<string | null> {
+): Promise<{
+  personUserId: string | null
+  runCreatorUserId: string | null
+} | null> {
   const execution = await prisma.execution.findFirst({
     where: { id: executionId, tenant: { organizationId } },
-    select: { run: { select: { createdByUserId: true } } },
+    select: { personUserId: true, run: { select: { createdByUserId: true } } },
   })
-  return execution?.run.createdByUserId ?? null
+  if (!execution) return null
+  return {
+    personUserId: execution.personUserId,
+    runCreatorUserId: execution.run.createdByUserId,
+  }
 }
 
 export async function setOpenRunCreatorIfMissing(
@@ -4117,7 +4125,8 @@ export async function retrieveDelegationGrant(
     ExecutionRow,
     'status' | 'parentExecutionId' | 'briefId' | 'role'
   > | null
-  createdByUserId: string | null
+  /** The person of the session that holds the token. */
+  personUserId: string | null
 } | null> {
   const [row] = await prisma.$queryRaw<
     {
@@ -4128,7 +4137,7 @@ export async function retrieveDelegationGrant(
       parentExecutionId: string | null
       executionBriefId: string | null
       executionRole: string | null
-      createdByUserId: string | null
+      personUserId: string | null
     }[]
   >(Prisma.sql`
     SELECT json_build_object(
@@ -4144,12 +4153,10 @@ export async function retrieveDelegationGrant(
       e.parent_execution_id AS "parentExecutionId",
       e.brief_id AS "executionBriefId",
       e.role AS "executionRole",
-      r.created_by_user_id AS "createdByUserId"
+      e.person_user_id AS "personUserId"
     FROM projects_delegation_tokens t
     LEFT JOIN projects_executions e
       ON e.tenant_id = t.tenant_id AND e.id = t.execution_id
-    LEFT JOIN projects_runs r
-      ON r.tenant_id = t.tenant_id AND r.id = t.run_id
     WHERE t.tenant_id = ${tenantId} AND t.token_hash = ${tokenHash}
   `)
   if (!row) return null
@@ -4168,7 +4175,7 @@ export async function retrieveDelegationGrant(
             briefId: row.executionBriefId,
             role: row.executionRole ?? '',
           },
-    createdByUserId: row.createdByUserId,
+    personUserId: row.personUserId,
   }
 }
 
@@ -4320,6 +4327,8 @@ export async function createExecution(
     tenantId: string
     runId: string
     assignedIssueId?: string | null
+    /** From `personOfNewSession`. */
+    personUserId: string | null
     stepId: string | null
     briefId: string | null
     briefSnapshot?: Prisma.InputJsonValue | null
@@ -5637,6 +5646,8 @@ export async function createManagedDelegation(params: {
   execution: {
     id: string
     assignedIssueId: string | null
+    /** From `personOfNewSession`. */
+    personUserId: string | null
     stepId: string | null
     briefId: string
     parentExecutionId: string | null
@@ -5800,6 +5811,7 @@ export async function createManagedDelegation(params: {
         tenantId: params.tenantId,
         runId: params.runId,
         assignedIssueId: params.execution.assignedIssueId,
+        personUserId: params.execution.personUserId,
         stepId: params.execution.stepId,
         briefId: params.execution.briefId,
         briefRevisionId: await currentBriefRevisionId(

@@ -62,7 +62,7 @@ export async function admitRunCompletion(input: {
       runId: true,
       role: true,
       status: true,
-      run: { select: { createdByUserId: true } },
+      personUserId: true,
     },
   })
   const caller =
@@ -85,7 +85,7 @@ export async function admitRunCompletion(input: {
     (finalizingExecutionId ?? caller.id) !== caller.id
   )
     return refuse(getError('projects/forbidden'))
-  const person = input.requestUserId ?? caller.run.createdByUserId
+  const person = input.requestUserId ?? caller.personUserId
   if (
     !person ||
     (person !== run.data.createdByUserId &&
