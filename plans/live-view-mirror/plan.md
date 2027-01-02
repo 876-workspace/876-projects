@@ -21,6 +21,8 @@ The plans of December repaired single events: a to-do change goes out as one hoo
 - [Issue of an orchestrator](decisions/D04-issue-of-an-orchestrator.md)
 - [Time after which a card is out of date](decisions/D05-time-after-which-a-card-is-out-of-date.md)
 - [Early release of the first phase](decisions/D06-early-release-of-the-first-phase.md)
+- [Requests of the mirror](decisions/D07-requests-of-the-mirror.md)
+- [Two releases and the part for Duet](decisions/D08-two-releases-and-the-part-for-duet.md)
 
 ## Phases
 
@@ -35,8 +37,11 @@ The plans of December repaired single events: a to-do change goes out as one hoo
 | 4 | Hooks as a reminder and failures that are seen | PROJ-1812, PROJ-1802, PROJ-1817, PROJ-1818, PROJ-1819, PROJ-1804 | 3 | briefs/04-hooks-as-a-reminder-and-failures-that-are-seen.md |
 | 5 | Lists of Codex, Grok, opencode and Antigravity | PROJ-1814, PROJ-1664, PROJ-1815, PROJ-1816, PROJ-1540 | 3 | briefs/05-lists-of-codex-grok-opencode-and-antigravity.md |
 | 6 | Out of date mark in every view | PROJ-1806 | 2 | briefs/06-out-of-date-mark-in-every-view.md |
-| 7 | Comparison with real tools before a release | PROJ-1821 | 4, 5, 6 | briefs/07-comparison-with-real-tools-before-a-release.md |
+| 7 | Comparison with real tools before a release | PROJ-1821 | 4, 5, 7a | briefs/07-comparison-with-real-tools-before-a-release.md |
+| 7a | Command that compares a machine with the live view | PROJ-1830 | 3, 6 | briefs/07a-command-that-compares-a-machine-with-the-live-view.md |
 | 8 | Guide to agent state | PROJ-1822 | 7 | briefs/08-guide-to-agent-state.md |
+
+Phases 2, 3, 6 and 7a are released first. Duet builds 4, 5, 7 and 8 after that (D08).
 
 Phase 6 can run beside Phase 3. Phases 4 and 5 can run side by side: 4 owns `cli/src/integration` and `mcp/src`, 5 owns `cli/src/daemon/mirror/sources` and the setup of the tools. At most three workers run at a time.
 
@@ -63,3 +68,4 @@ Phase 6 can run beside Phase 3. Phases 4 and 5 can run side by side: 4 owns `cli
 4. The agent service is restarted during a session, and then the network is blocked for ten minutes. Both times the lists are equal again within a minute, without a step by the agent.
 5. With the service stopped, the card says that it is out of date within three minutes, or follows through the hooks.
 6. A worker of each of the five tools shows its steps.
+7. Requests and processor time of the Projects API for each open session and hour are not higher than in the week before (D07).

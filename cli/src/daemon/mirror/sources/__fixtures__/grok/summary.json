@@ -1,0 +1,11 @@
+{
+  "info": {
+    "id": "00000000-0000-7000-8000-000000000001",
+    "cwd": "/work/shop"
+  },
+  "current_model_id": "grok-4.7",
+  "reasoning_effort": "high",
+  "session_kind": "headless",
+  "agent_name": "grok-build-plan",
+  "num_messages": 4
+}

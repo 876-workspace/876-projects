@@ -54,7 +54,7 @@ Seen on hz-main with version 2.1.358 on 2027-01-02:
 3. **Loop** in `mirror/mirror.ts`, one for the service:
    - Every 2 s: `stat` of the places of each session. Read a source only when a time or size changed, or a hook asked for it (Phase 4, `mirror.look` on the socket).
    - A changed state goes out after 1 s of rest and at the latest 5 s after the first change.
-   - Every 60 s: one request with the fingerprint of every session.
+   - Every 60 s: the fingerprints and activity of every open session go along in the heartbeat of the machine (D07), not in a request of their own. Without an open session nothing is added.
    - `todos-needed` leads to a request with `items` at once. `refused` with `session-ended` or `not-found` stops the mirror of that session. `not-on-this-machine` sends the binding again through the present `bind` operation, once in ten minutes, and is logged.
    - A failed request is tried again after 2, 4, 8 up to 60 s. Nothing is queued: each try sends the present state.
    - Each refusal and failure is logged with session, call and error code, once for each new reason, and is kept in memory for `daemon status`.
@@ -74,7 +74,8 @@ Seen on hz-main with version 2.1.358 on 2027-01-02:
 | --- | --- |
 | Work of one pass over 20 quiet sessions | 20 ms of processor time |
 | Bytes read for one changed session | 1 MB, except the one search for `TodoWrite` |
-| Requests of a quiet machine | 1 a minute |
+| Requests of a quiet machine | None besides the heartbeat it sends today |
+| Requests for changed lists | 1 in 5 s for the whole machine |
 
 ## Tests to write
 
@@ -109,3 +110,14 @@ The tests of `cli/src/daemon` and `runtime`, a run by hand on a test server with
 
 - Give the state object that `read` returned back as `before`, not a copy. The memory of the source hangs on that object.
 - That memory ends with the service. After a restart, a folder whose tasks are gone reads as absent and not as empty. Keep `readTasks` for each session in `~/.876/mirror/<native id>.json`, or ask the server whether it holds a list of the tool, and test it.
+- `machineHeartbeat` in `delivery.machine-service.ts` gets an optional `sessionStates`, handled by the same function as the route of Phase 2, and answers with its result. Follow D07. Remove the activity lines and the heartbeats of observed sessions. The held updates of to-dos stay until Phase 4. The report compares the requests of one hour with one busy session before and after.
+- This phase is released before Phase 4 (D08), so the hooks go on sending lists beside the mirror. Test that a list from a hook, which the server takes as one by hand, never changes the list of a session whose source is `tool`, and that `todosIgnored` in the answer is no failure for the hook.
+
+## Already there from Phase 2
+
+Read `reports/02-state-reported-and-confirmed-by-the-machine.md`. What it asks of this phase:
+
+- Calls of a session no longer count as a sign of its process. Your report with `process: 'running'` is the only one for a chat that the service did not start. Test that a chat which is quiet for 30 minutes stays running.
+- Send `activity` each time, as a line or as `null`. An absent one confirms nothing.
+- The server forgets a fingerprint when anything else changes a to-do, and then answers `todos-needed`. Do not take that for a fault.
+- A request with lists holds at most 4 MB. Split a larger one.

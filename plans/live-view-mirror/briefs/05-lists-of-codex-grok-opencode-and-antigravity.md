@@ -16,7 +16,7 @@ Each of the four tools has a `ToolSource`, and a launched worker and a manual se
 
 ## Sources
 
-Read on hz-main on 2027-01-02. "To settle" is the first step of this phase: start one session of the tool, let it write and change a list of three, and keep the files as fixtures without private text.
+Read on hz-main on 2027-01-02. The lead puts sample files without private text into `cli/src/daemon/mirror/sources/__fixtures__`, with a `README.md` that says what was settled and what was not. Where a point is still open, build the way that the README names and list it in the report.
 
 | Tool | List | Key | State |
 | --- | --- | --- | --- |
@@ -58,8 +58,7 @@ For each tool, on its fixtures: read, one change, an empty list, a missing file,
 
 ## Acceptance criteria
 
-- [ ] A launched worker of each tool showed three steps and a change on a test server, or the report says which was not run and why.
-- [ ] The table above has no "to settle" left.
+- [ ] Each source reads its sample files, and the report names each point that only a run with the real tool can prove. The lead does these runs.
 
 ## Verification
 
