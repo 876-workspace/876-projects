@@ -14,6 +14,7 @@ import {
   type AgentSessionOutcome,
   type AgentSessionStage,
   type LiveAgentCounts,
+  type LiveAgentPreview,
   type LiveAgent,
   type LiveBrief,
   type LiveGoal,
@@ -168,6 +169,8 @@ export type RecordSource = {
   /** Whether the viewer may see the machine, account and queue detail. */
   detail: boolean
   counts: LiveAgentCounts
+  /** Of an orchestrator only. */
+  preview?: LiveAgentPreview[]
   issues: ReadonlyMap<string, RecordIssue>
   /** Unset when the viewer reads every Project. */
   readable?: ReadonlySet<string>
@@ -391,6 +394,7 @@ export function orchestratorRecord(source: RecordSource): LiveOrchestrator {
     goal: own?.goalId ?? null,
     issues: issues.map((issue) => issue.id),
     issue_keys: issues.map((issue) => issue.identifier),
+    agent_preview: source.preview ?? [],
   }
 }
 

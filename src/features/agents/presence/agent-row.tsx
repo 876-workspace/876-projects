@@ -11,7 +11,7 @@ import { UNKNOWN_HARNESS } from './identity'
 import { HarnessMark } from './harness-mark'
 import { identityLine, shortName } from './row-face'
 import { SwapText } from './swap-text'
-import type { PresenceExecution } from './types'
+import type { AvatarAgent, PresenceExecution } from './types'
 import {
   formatReasoningEffortLabel,
   reasoningEffortFraction,
@@ -196,7 +196,7 @@ function BrandTile({
 
 /** Brand accent for an agent: its harness, else its model provider. */
 export function agentAccentStyle(
-  execution: PresenceExecution
+  execution: Pick<PresenceExecution, 'harnessIconKey' | 'modelIconKey'>
 ): CSSProperties | undefined {
   const accent =
     resolveBrandAccent(execution.harnessIconKey) ??
@@ -215,7 +215,7 @@ export function AgentAvatar({
   showState = true,
   label,
 }: {
-  execution: PresenceExecution
+  execution: AvatarAgent
   /** `xs` is a bare logo without the live dot, for a line of text. */
   size?: 'md' | 'sm' | 'xs'
   /** Off where a status beside it already says whether the agent is live. */

@@ -178,7 +178,16 @@ describe('live records', () => {
         issueId: id('iss', n),
       })),
     })
-    const orchestrator = orchestratorRecord(source({ session: busy }))
+    const orchestrator = orchestratorRecord(
+      source({
+        session: busy,
+        preview: Array(4).fill({
+          state: 'finished',
+          harness: 'claude-code',
+          model: 'claude-sonnet-5-5',
+        }),
+      })
+    )
     const agent = agentRecord(
       source({
         session: {

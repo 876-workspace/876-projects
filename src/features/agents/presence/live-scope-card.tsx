@@ -169,6 +169,10 @@ export function LiveScopeCard({
         !execution.supersededBy || !childIds.has(execution.supersededBy)
     )
     .sort((a, b) => Number(b.live) - Number(a.live))
+  const logos = model.workerLogos ?? {
+    shown: current.slice(0, 4),
+    more: Math.max(current.length - 4, 0),
+  }
   // Level 1 names no worker or tool: counts and activity are the sign of work.
   const countedWork = Boolean(
     agentCounts &&
@@ -407,9 +411,9 @@ export function LiveScopeCard({
         ) : null}
         {orchestrated ? (
           <div className="border-line flex min-w-0 items-center gap-3 border-y py-3">
-            {current.length ? (
+            {logos.shown.length ? (
               <span aria-hidden className="flex shrink-0 items-center ps-1.5">
-                {current.slice(0, 4).map((child) => (
+                {logos.shown.map((child) => (
                   <span
                     key={child.id}
                     className="ring-card -ms-1.5 rounded-[10px] ring-2"
@@ -417,9 +421,9 @@ export function LiveScopeCard({
                     <AgentAvatar execution={child} size="sm" />
                   </span>
                 ))}
-                {current.length > 4 ? (
+                {logos.more ? (
                   <span className="bg-filled text-fg-muted ring-card -ms-1.5 inline-flex h-7 min-w-7 items-center justify-center rounded-[10px] px-1 text-[11px] font-medium tabular-nums ring-2">
-                    +{current.length - 4}
+                    +{logos.more}
                   </span>
                 ) : null}
               </span>

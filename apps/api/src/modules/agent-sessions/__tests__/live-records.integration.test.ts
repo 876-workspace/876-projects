@@ -468,6 +468,13 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
 
       expect(all!.agent_counts).toEqual(countsOf(everything))
       expect(some!.agent_counts).toEqual(countsOf(visible))
+      // Regression: PROJ-1792, no worker logos on a closed card.
+      const logos = (agents: LiveAgent[]) =>
+        agents
+          .slice(0, 4)
+          .map(({ state, harness, model }) => ({ state, harness, model }))
+      expect(all!.agent_preview).toEqual(logos(everything))
+      expect(some!.agent_preview).toEqual(logos(visible))
       expect(some!.agent_counts.total).toBe(all!.agent_counts.total - 1)
       expect(visible.map((agent) => agent.id)).toContain(promoted)
       expect(visible.map((agent) => agent.id)).not.toContain(hidden)

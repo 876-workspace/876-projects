@@ -42,11 +42,14 @@ vi.mock('./agent-session.tree-repository.js', () => {
 })
 vi.mock('./live-record.repository.js', () => ({
   queuedLaunches: async () => [],
-  agentCounts: async (_tx: unknown, _tenant: string, ids: string[]) =>
+  agentSummaries: async (_tx: unknown, _tenant: string, ids: string[]) =>
     new Map(
       ids.map((id) => [
         id,
-        { queued: 0, running: 0, finished: 0, failed: 0, total: 0 },
+        {
+          counts: { queued: 0, running: 0, finished: 0, failed: 0, total: 0 },
+          preview: [],
+        },
       ])
     ),
   recordRows: async (_tx: unknown, _tenant: string, ids: string[]) => ({

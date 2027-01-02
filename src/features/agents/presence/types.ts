@@ -16,6 +16,21 @@ export type PresenceReport = {
   status: string
 }
 
+/** What draws the logo of an agent and its live dot. */
+export type AvatarAgent = Pick<
+  PresenceExecution,
+  | 'id'
+  | 'live'
+  | 'queued'
+  | 'launchFailed'
+  | 'endReason'
+  | 'harnessName'
+  | 'harnessIconKey'
+  | 'modelKey'
+  | 'modelName'
+  | 'modelIconKey'
+>
+
 /** How the run is organised, derived from the session tree. */
 export type PresenceShape = 'solo' | 'orchestrated' | 'chain'
 
@@ -172,6 +187,11 @@ export type PresenceCardModel = {
    * live records, which holds no row of them.
    */
   agentCounts?: LiveAgentCounts
+  /**
+   * The logos of the workers, from level 1 of the live records. The open card
+   * keeps them, so opening it does not change them.
+   */
+  workerLogos?: { shown: AvatarAgent[]; more: number }
   /** Other top-level sessions of the Run, listed on the lead's card. */
   peerIds?: string[]
   todos: PresenceTodo[]

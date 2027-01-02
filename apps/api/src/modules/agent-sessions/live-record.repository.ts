@@ -1,7 +1,10 @@
 /** The statements of the live records. Each reads a whole page at once. */
 import {
+  compareLiveAgents,
+  LIVE_LIMITS,
   RUN_STATUSES,
   type LiveAgentCounts,
+  type LiveAgentPreview,
   type LiveState,
 } from '@876/projects/contracts'
 import { Prisma } from '../../db/generated/prisma/client.js'
@@ -75,29 +78,47 @@ export async function queuedLaunches(
   return launches
 }
 
+/** What the record of a root says about its agents. */
+export type AgentSummary = {
+  counts: LiveAgentCounts
+  preview: LiveAgentPreview[]
+}
+
+// Only the state places one agent of a preview before another.
+const inState = (state: LiveState) => ({ id: '', state, started_at: 0 })
+
 /**
  * The agents under each root, however long ago they ended. The walk follows
  * `lineageOutlines`, and the states are those of `liveState`.
  */
-export async function agentCounts(
+export async function agentSummaries(
   tx: Prisma.TransactionClient,
   tenantId: string,
   rootIds: readonly string[],
   readableProjectIds?: ReadonlySet<string>
-): Promise<Map<string, LiveAgentCounts>> {
-  const counts = new Map<string, LiveAgentCounts>(
+): Promise<Map<string, AgentSummary>> {
+  const summaries = new Map<string, AgentSummary>(
     rootIds.map((id) => [
       id,
-      { queued: 0, running: 0, finished: 0, failed: 0, total: 0 },
+      {
+        counts: { queued: 0, running: 0, finished: 0, failed: 0, total: 0 },
+        preview: [],
+      },
     ])
   )
-  if (!rootIds.length) return counts
+  if (!rootIds.length) return summaries
   const ids = [...rootIds]
   const readable = readableProjectIds
     ? Prisma.sql`AND r.project_id = ANY(${[...readableProjectIds]}::text[])`
     : Prisma.empty
   const rows = await tx.$queryRaw<
-    { rootId: string; state: LiveState; count: number }[]
+    {
+      rootId: string
+      state: LiveState
+      count: number
+      /** The newest of them. */
+      first: Omit<LiveAgentPreview, 'state'>[]
+    }[]
   >(Prisma.sql`
     WITH RECURSIVE roots AS (
       SELECT unnest(${ids}::text[]) AS id
@@ -119,7 +140,7 @@ export async function agentCounts(
       -- Once each, also when stored parents form a circle.
       SELECT DISTINCT root_id, id FROM walk
     ), launches AS MATERIALIZED (
-      SELECT d.task_id, d.parent_execution_id, d.run_id
+      SELECT d.task_id, d.parent_execution_id, d.run_id, d.created_at
       FROM projects_run_dispatch_items d
       WHERE d.tenant_id = ${tenantId}
         AND d.state = ANY(${OPEN_LAUNCH_STATES}::text[])
@@ -135,7 +156,11 @@ export async function agentCounts(
           WHEN r.status = ANY(${[...TERMINAL_RUN_STATUSES]}::text[]) THEN 'finished'
           WHEN e.status = 'queued' OR b.runtime_status = 'pending' THEN 'queued'
           ELSE 'running'
-        END AS state
+        END AS state,
+        COALESCE(NULLIF(b.harness, ''), e.harness_key) AS harness,
+        COALESCE(NULLIF(b.model, ''), e.raw_model_identifier, e.model_key)
+          AS model,
+        COALESCE(e.started_at, e.created_at) AS begun
       FROM members m
       ${lookup(tenantId, Prisma.sql`found.id = m.id`)}
       JOIN projects_runs r ON r.tenant_id = e.tenant_id AND r.id = e.run_id
@@ -145,21 +170,30 @@ export async function agentCounts(
         AND b.provider IS DISTINCT FROM ${HANDOFF_RUNTIME_PROVIDER}
         AND ${isSessionExecution} ${readable}
       UNION
-      SELECT m.root_id, d.task_id, 'queued'
+      SELECT m.root_id, d.task_id, 'queued', NULL, NULL, min(d.created_at)
       FROM members m
       JOIN launches d ON d.parent_execution_id = m.id
       JOIN projects_runs r ON r.tenant_id = ${tenantId} AND r.id = d.run_id
       WHERE NOT EXISTS (SELECT 1 FROM projects_executions begun
         WHERE begun.tenant_id = ${tenantId} AND begun.id = d.task_id) ${readable}
+      GROUP BY m.root_id, d.task_id
     )
-    SELECT root_id AS "rootId", state, count(*)::int AS count
+    SELECT root_id AS "rootId", state, count(*)::int AS count,
+      to_json((array_agg(json_build_object('harness', harness, 'model', model)
+        ORDER BY begun DESC, id))[1:${LIVE_LIMITS.preview}::int]) AS first
     FROM counted GROUP BY root_id, state`)
-  for (const { rootId, state, count } of rows) {
-    const total = counts.get(rootId)!
-    total[state] = count
-    total.total += count
+  rows.sort((a, b) => compareLiveAgents(inState(a.state), inState(b.state)))
+  for (const { rootId, state, count, first } of rows) {
+    const { counts, preview } = summaries.get(rootId)!
+    counts[state] = count
+    counts.total += count
+    preview.push(
+      ...first
+        .slice(0, LIVE_LIMITS.preview - preview.length)
+        .map((agent) => ({ state, ...agent }))
+    )
   }
-  return counts
+  return summaries
 }
 
 export type RecordBinding = {
